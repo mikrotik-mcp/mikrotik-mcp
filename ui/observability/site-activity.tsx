@@ -35,6 +35,7 @@ import "./monitoring.css";
 import "./site-activity.css";
 
 type Visit = {
+  router?: string;
   client: string;
   destination: string;
   domain: string | null;
@@ -91,6 +92,7 @@ function locationLabel(location?: SiteIpLocation) {
 }
 
 type ActivityPayload = {
+  addressLists?: Record<string, Record<string, Record<string, string>[] | null>>;
   locations?: Locations;
   routers: string[];
   to: number;
@@ -477,6 +479,21 @@ export function SiteActivityView() {
   });
   const location = (ip: string) => locationLabel(payload?.locations?.[ip]);
   const annotated = (ip: string) => [ip, location(ip)].filter(Boolean).join(" · ");
+  const matches = (v: Visit, ip: string) => payload?.addressLists?.[v.router ?? ""]?.[ip];
+  function membership(v: Visit, ip: string) {
+    if (!ip) return "";
+    if (!v.router) return "Address lists · router unknown";
+    const rows = matches(v, ip);
+    if (!rows) return "Address lists unavailable";
+    if (!rows.length) return "No address-list match";
+    return rows
+      .map((r) =>
+        [r.list, ["true", "yes"].includes(String(r.disabled)) ? "(disabled)" : "", r.comment]
+          .filter(Boolean)
+          .join(" · "),
+      )
+      .join(" / ");
+  }
   const firstRow = page * PAGE_SIZE + 1;
   const lastRow = page * PAGE_SIZE + visits.length;
 
@@ -518,6 +535,35 @@ export function SiteActivityView() {
             { label: "Last seen", value: new Date(v.lastSeen).toLocaleString() },
           ]}
         />
+        {[
+          ["Client", v.client],
+          ["Destination", v.destination],
+        ].map(
+          ([label, ip]) =>
+            ip && (
+              <section key={label}>
+                <h3>
+                  {label} address lists · {ip}
+                </h3>
+                {v.router && <small>Current entries on {v.router} · refreshed every minute</small>}
+                <p>{membership(v, ip)}</p>
+                {matches(v, ip)?.map((row, index) => (
+                  <details key={row[".id"] ?? index}>
+                    <summary>
+                      {row.list} · {row.address}
+                      {row.comment && ` · ${row.comment}`}
+                    </summary>
+                    <DetailList
+                      items={Object.entries(row).map(([key, value]) => ({
+                        label: key,
+                        value: String(value),
+                      }))}
+                    />
+                  </details>
+                ))}
+              </section>
+            ),
+        )}
       </RowDrawer>
     );
   })();
@@ -1047,6 +1093,7 @@ export function SiteActivityView() {
                           <span className="monitor-chip">{sourceLabel[v.source]}</span>
                         </span>
                         <small>{location(v.destination)}</small>
+                        <small>{membership(v, v.destination)}</small>
                       </span>
                       <span className="site-cell site-who-cell">
                         <span
@@ -1060,6 +1107,7 @@ export function SiteActivityView() {
                           {v.client}
                         </span>
                         <small>{location(v.client)}</small>
+                        <small>{membership(v, v.client)}</small>
                       </span>
                       <span data-col="seen" className="site-num">
                         <span className="sr-only">Seen </span>

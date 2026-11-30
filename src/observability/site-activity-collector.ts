@@ -70,16 +70,19 @@ export async function startSiteActivityCollector(
   history?: OpenVpnHistoryStore,
   dnsStatus = { listening: false },
 ): Promise<() => void> {
-  function matchesSender(device: string, address?: string) {
-    if (!address) return false;
+  function senderDevice(address?: string) {
+    if (!address) return "";
     const matches = Object.entries(getConfig().devices).filter(
       ([, d]) => !d.mac && (d.host === address || d.fallbackHosts?.includes(address)),
     );
-    return matches.length === 1 && matches[0][0] === device && !matches[0][1].disabled;
+    return matches.length === 1 && !matches[0][1].disabled ? matches[0][0] : "";
   }
   const unsubscribe = getFlowCollector().subscribe((records) => {
     const { device } = store.policy();
-    store.flows(device ? records.filter((r) => matchesSender(device, r.exporter)) : records);
+    for (const [exporter, group] of Map.groupBy(records, (r) => r.exporter)) {
+      const router = senderDevice(exporter);
+      if (!device || device === router) store.flows(group, router);
+    }
   });
   let socket: ReturnType<typeof createSocket> | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -166,7 +169,8 @@ export async function startSiteActivityCollector(
     socket = receiver;
     receiver.on("message", (packet, sender) => {
       const { device } = store.policy();
-      if (device && !matchesSender(device, sender.address)) return;
+      const router = senderDevice(sender.address);
+      if (device && device !== router) return;
       const decoded = decodeTzsp(new Uint8Array(packet));
       if (decoded?.encap !== 1 || !decoded.frame) return;
       dnsPackets++;
@@ -179,6 +183,7 @@ export async function startSiteActivityCollector(
             answer.domain,
             answer.expires,
             answer.seen,
+            router,
           );
       } catch (e) {
         logger.warn(`Site DNS evidence could not be saved: ${String(e)}`);
@@ -244,6 +249,7 @@ export async function startSiteActivityCollector(
               connection.destination,
               Date.now(),
               connection.bytes,
+              device,
             );
         } catch {
           // Proxy disabled or router unreachable; the next pass will retry.
@@ -256,7 +262,7 @@ export async function startSiteActivityCollector(
           );
           if (store.policy().device !== policy.device) continue;
           for (const visit of parseProxyLogRows(output, device))
-            store.proxy(visit.id, visit.client, visit.host, Date.now());
+            store.proxy(visit.id, visit.client, visit.host, Date.now(), device);
         } catch {
           // Router offline, logging disabled, or Safe Mode busy: retry next pass.
         }

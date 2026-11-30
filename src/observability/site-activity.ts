@@ -7,6 +7,7 @@ import { ipv6 } from "../flows/decode";
 import { isPublicIpLiteral } from "./geo";
 
 export interface SiteVisit {
+  router: string;
   client: string;
   destination: string;
   domain: string | null;
@@ -51,10 +52,23 @@ export interface SiteSummary {
 }
 
 export interface SiteActivityStore {
-  answer(client: string, destination: string, domain: string, expires: number, seen: number): void;
-  flows(records: FlowRecord[]): void;
-  proxy(id: string, client: string, host: string, at: number): void;
-  proxyDestination(client: string, destination: string, at: number, bytes: number): void;
+  answer(
+    client: string,
+    destination: string,
+    domain: string,
+    expires: number,
+    seen: number,
+    router?: string,
+  ): void;
+  flows(records: FlowRecord[], router?: string): void;
+  proxy(id: string, client: string, host: string, at: number, router?: string): void;
+  proxyDestination(
+    client: string,
+    destination: string,
+    at: number,
+    bytes: number,
+    router?: string,
+  ): void;
   identify(rows: SiteIdentity[]): void;
   policy(): SitePolicy;
   setPolicy(policy: SitePolicy): void;
@@ -253,7 +267,14 @@ class SqliteSiteActivityStore implements SiteActivityStore {
         until: saved.until,
       };
   }
-  answer(client: string, destination: string, domain: string, expires: number, seen: number): void {
+  answer(
+    client: string,
+    destination: string,
+    domain: string,
+    expires: number,
+    seen: number,
+    router = this.currentPolicy.device ?? "",
+  ): void {
     if (
       !isIP(client) ||
       !this.allows(client, seen) ||
@@ -264,9 +285,9 @@ class SqliteSiteActivityStore implements SiteActivityStore {
       return;
     this.db
       .query("INSERT OR IGNORE INTO site_router_dns VALUES (?,?,?,?,?,?)")
-      .run(this.currentPolicy.device ?? "", client, destination, domain, seen, expires);
+      .run(router, client, destination, domain, seen, expires);
   }
-  flows(records: FlowRecord[]): void {
+  flows(records: FlowRecord[], router = this.currentPolicy.device ?? ""): void {
     const match = this.db.query(
       "SELECT DISTINCT domain FROM site_router_dns WHERE router=? AND client=? AND destination=? AND seen<=? AND expires>=? LIMIT 2",
     );
@@ -284,16 +305,10 @@ class SqliteSiteActivityStore implements SiteActivityStore {
           ![6, 17].includes(r.protocol)
         )
           continue;
-        const domains = match.all(
-          this.currentPolicy.device ?? "",
-          r.src,
-          r.dst,
-          r.start,
-          r.start,
-        ) as { domain: string }[];
+        const domains = match.all(router, r.src, r.dst, r.start, r.start) as { domain: string }[];
         const domain = domains.length === 1 ? domains[0].domain : "";
         upsert.run(
-          this.currentPolicy.device ?? "",
+          router,
           r.src,
           r.dst,
           domain,
@@ -306,7 +321,13 @@ class SqliteSiteActivityStore implements SiteActivityStore {
       }
     })();
   }
-  proxy(id: string, client: string, host: string, at: number): void {
+  proxy(
+    id: string,
+    client: string,
+    host: string,
+    at: number,
+    router = this.currentPolicy.device ?? "",
+  ): void {
     if (!id || !isIP(client) || !this.allows(client, at) || !validSiteHost(host)) return;
     this.db.transaction(() => {
       const inserted = this.db
@@ -317,27 +338,23 @@ class SqliteSiteActivityStore implements SiteActivityStore {
         .query(`INSERT INTO site_router_activity VALUES (?,?,?,?,?,?,?,?,?,1)
         ON CONFLICT(router,client,destination,domain,source,bucket) DO UPDATE SET
         last_seen=MAX(last_seen,excluded.last_seen),connections=connections+1`)
-        .run(
-          this.currentPolicy.device ?? "",
-          client,
-          "",
-          host,
-          "proxy",
-          Math.floor(at / 300_000) * 300_000,
-          at,
-          at,
-          0,
-        );
+        .run(router, client, "", host, "proxy", Math.floor(at / 300_000) * 300_000, at, at, 0);
     })();
   }
-  proxyDestination(client: string, destination: string, at: number, bytes: number): void {
+  proxyDestination(
+    client: string,
+    destination: string,
+    at: number,
+    bytes: number,
+    router = this.currentPolicy.device ?? "",
+  ): void {
     if (!isIP(client) || !this.allows(client, at) || !isPublicIpLiteral(destination)) return;
     this.db
       .query(`INSERT INTO site_router_activity VALUES (?,?,?,?,?,?,?,?,?,1)
       ON CONFLICT(router,client,destination,domain,source,bucket) DO UPDATE SET
       last_seen=MAX(last_seen,excluded.last_seen),bytes=MAX(bytes,excluded.bytes)`)
       .run(
-        this.currentPolicy.device ?? "",
+        router,
         client,
         destination,
         "",
@@ -419,9 +436,9 @@ class SqliteSiteActivityStore implements SiteActivityStore {
   visits(filters: SiteFilters, offset: number, limit = 100): SiteVisit[] {
     const rows = this.db
       .query(`${SqliteSiteActivityStore.ENRICHED}
-      SELECT client,destination,domain,source,kind,owner,device,MIN(first_seen) firstSeen,MAX(last_seen) lastSeen,SUM(bytes) bytes,SUM(connections) connections
+      SELECT client,destination,domain,source,kind,owner,device,router,MIN(first_seen) firstSeen,MAX(last_seen) lastSeen,SUM(bytes) bytes,SUM(connections) connections
       FROM enriched WHERE (?='' OR kind=?) AND (?='' OR owner=?)
-      GROUP BY client,destination,domain,source,kind,owner,device ORDER BY lastSeen DESC LIMIT ? OFFSET ?`)
+      GROUP BY client,destination,domain,source,kind,owner,device,router ORDER BY lastSeen DESC LIMIT ? OFFSET ?`)
       .all(...this.filterArgs(filters), limit, offset) as (SiteVisit & { domain: string })[];
     return rows.map((r) => ({ ...r, domain: r.domain || null }));
   }

@@ -1,3 +1,4 @@
+import { siteAddressMatches } from "./site-address-lists";
 import { lookupIpLocation } from "../core/ip-location";
 import { isPublicIpLiteral } from "./geo";
 import { isIP } from "node:net";
@@ -149,12 +150,30 @@ export async function siteActivityRoutes(
         }),
       ),
     );
+    const addressLists = Object.fromEntries(
+      await Promise.all(
+        [
+          ...Map.groupBy(
+            visits.filter((v) => routers.includes(v.router)),
+            (v) => v.router,
+          ),
+        ].map(async ([router, rows]) => {
+          const ips = [
+            ...new Set(
+              rows.flatMap((row) => [row.client, row.destination]).filter((ip) => isIP(ip)),
+            ),
+          ];
+          return [router, await siteAddressMatches(router, ips)];
+        }),
+      ),
+    );
     return Response.json({
       from,
       to,
       routers,
       clients,
       locations,
+      addressLists,
       identities,
       policy: store.policy(),
       visits,
