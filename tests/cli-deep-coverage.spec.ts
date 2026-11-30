@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   exists: vi.fn(),
 }));
 
+vi.mock("../src/core/ip-location", () => ({ startIpLocationUpdates: () => ({ stop: vi.fn() }) }));
 vi.mock("../src/config", () => ({ loadConfig: mocks.config }));
 vi.mock("../src/core/runtime", () => ({
   getConfig: () => ({ devices: {} }),

@@ -1,24 +1,10 @@
-/**
- * IP geolocation for the dashboard — resolves each configured device's public IP
- * to a country (ISO code) so the UI can show a flag next to it.
- *
- * A device's `host` may be a public IP, a private/LAN IP, or a hostname. Only a
- * PUBLIC address geolocates meaningfully, so private/loopback/link-local ranges
- * (and MAC-Telnet devices, which have no IP) are skipped and yield no flag. The
- * lookup uses the free, key-less ipkit.ir API (falling back to ipquery.io if it
- * doesn't answer) and is cached for a day — a device's country effectively never
- * changes, so we never hammer the endpoint.
- *
- * Like the health probes, this only runs when the dashboard is enabled, so the
- * offline test runner never performs network I/O.
- */
+/** Device and client IP geolocation from local MMDB files. */
+import { lookupIpLocation } from "../core/ip-location";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import { getAsnOrganizationLabel } from "../core/asn-organization";
 import { getConfig, onConfigChanged } from "../core/runtime";
 import { logger } from "../logger";
-
-const LOG_TAG = "mikrotik-mcp";
 
 export interface DeviceGeo {
   /** ISO 3166-1 alpha-2 country code, lowercase (the circle-flags SVG filename). */
@@ -120,57 +106,12 @@ function toGeo(
   return geo;
 }
 
-/** Primary provider: ipkit.ir. Content-negotiates, so ask for JSON explicitly. */
-async function fetchIpkit(ip: string): Promise<DeviceGeo | null> {
-  const res = await fetch(`https://ipkit.ir/${ip}`, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) throw new Error(`ipkit HTTP ${res.status}`);
-  const d = (await res.json()) as {
-    country?: string;
-    country_code?: string;
-    city?: string;
-    is_private?: boolean;
-    asn?: unknown;
-    asn_organization?: unknown;
-  };
-  if (d.is_private) return null; // provider flags a non-routable IP
-  return toGeo(d.country, d.country_code, d.city, d.asn, d.asn_organization);
-}
-
-/** Fallback provider: ipquery.io (nested under `location`). */
-async function fetchIpquery(ip: string): Promise<DeviceGeo | null> {
-  const res = await fetch(`https://api.ipquery.io/${ip}`, { signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`ipquery HTTP ${res.status}`);
-  const d = (await res.json()) as {
-    location?: { country?: string; country_code?: string; city?: string };
-    isp?: { asn?: unknown; org?: unknown };
-  };
-  return toGeo(
-    d.location?.country,
-    d.location?.country_code,
-    d.location?.city,
-    d.isp?.asn,
-    d.isp?.org,
-  );
-}
-
-/** Geolocate a public IP, trying ipkit.ir first and falling back to ipquery.io. */
 async function fetchGeo(ip: string): Promise<DeviceGeo | null> {
   try {
-    return await fetchIpkit(ip);
-  } catch (e) {
-    logger.warn(
-      `[${LOG_TAG}] ipkit geo failed for ${ip}, trying ipquery: ${e instanceof Error ? e.message : String(e)}`,
-    );
-  }
-  try {
-    return await fetchIpquery(ip);
-  } catch (e) {
-    logger.warn(
-      `[${LOG_TAG}] geo lookup failed for ${ip}: ${e instanceof Error ? e.message : String(e)}`,
-    );
+    const d = await lookupIpLocation(ip);
+    return toGeo(d.country, d.country_code, d.cityName, d.asnNumber, d.asn_organization);
+  } catch (error) {
+    logger.warn(`Local IP lookup failed: ${String(error)}`);
     return null;
   }
 }
@@ -179,6 +120,7 @@ export interface IpGeo {
   status: "pending" | "resolved" | "private" | "unavailable";
   countryCode?: string;
   country?: string;
+  city?: string;
   asn?: string;
   asnOrganization?: string;
 }
@@ -216,6 +158,7 @@ function drainGeoQueue(): void {
             countryCode: geo.countryCode,
             country: geo.country,
           };
+          if (geo.city) result.city = geo.city;
           if (geo.asn) result.asn = geo.asn;
           if (geo.asnOrganization) result.asnOrganization = geo.asnOrganization;
           job.entry.result = result;

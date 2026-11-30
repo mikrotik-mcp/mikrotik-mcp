@@ -1134,7 +1134,7 @@ export const moduleCatalog: ModuleInfo[] = [
     slug: "ip-intelligence",
     group: "System & Ops",
     description:
-      "Host-side public IP metadata from ipquery and ipkit, with full provider payloads and independent errors. No router I/O.",
+      "Host-side public IP metadata from local City and ASN databases, with full provider payloads and independent errors. No router I/O.",
     tools: ipIntelligenceTools,
   },
   {

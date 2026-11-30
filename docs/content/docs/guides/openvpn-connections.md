@@ -19,10 +19,7 @@ name and ASN, such as `AS44244`. Both the organization and ASN are searchable.
 The same details appear when reviewing a disconnect. This is the location of the public **client source**, not the assigned
 tunnel IP or a claim about the person's nationality/location.
 
-Country lookups use the dashboard's existing `ipkit.ir` provider (with `ipquery.io`
-fallback), from the MCP host. Only the public source IP is sent—not usernames,
-session IDs or credentials. Private, loopback, link-local and invalid addresses
-are never queried. Results are shared by IP across routers for 24 hours; failed
+Country, city and ASN lookups use local City and ASN databases. Results are shared by IP across routers for 24 hours; failed
 lookups retry after five minutes. At most four lookups run concurrently, with a
 bounded cache/queue. Lookups do not block session reads: a globe indicates a
 pending, unavailable or private source, with an explanatory tooltip. Flag SVGs

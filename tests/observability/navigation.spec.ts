@@ -78,7 +78,7 @@ test("navigation search finds labels, descriptions and groups without changing r
 });
 
 test.each([
-  ["ipquery", "ip-intelligence"],
+  ["maxmind", "ip-intelligence"],
   ["wifi", "capsman"],
   ["wireless", "capsman"],
   ["user manager", "aaa"],

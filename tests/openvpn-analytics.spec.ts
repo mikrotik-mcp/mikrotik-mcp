@@ -6,7 +6,7 @@ import {
   clearOpenVpnGeoMemoryCache,
   computeOpenVpnUsageReport,
   enrichOpenVpnCallerIps,
-  fetchIpuRevueGeoInfo,
+  lookupOpenVpnGeoInfo,
   formatOpenVpnUsageReport,
   normalizeOpenVpnQuery,
   normalizeRouterDateTime,
@@ -274,53 +274,29 @@ describe("OpenVPN usage & accounting analytics", () => {
     expect(md).toContain("## 6. Structured JSON Data");
   });
 
-  test("enriches public client IPs via https://ipu.revue.ir/[ip]/json and filters by country, city, and asn_organization", async () => {
-    const mockFetch = vi.fn(async (url: unknown) => {
-      const urlStr = String(url);
-      if (urlStr.includes("86.104.81.119")) {
-        return new Response(
-          JSON.stringify({
-            ip: "86.104.81.119",
-            network: "86.104.81.0/24",
-            network_source: "city",
-            continent: "Asia",
-            country: "Iran",
-            country_code: "IR",
-            region: "Tehran",
-            city: "Tehran",
-            timezone: "Asia/Tehran",
-            latitude: 35.7219,
-            longitude: 51.3347,
-            accuracy_radius: null,
-            asn: 58224,
-            asn_organization: "Iran Telecommunication Company PJS",
-            private_address: false,
-            ipv6: false,
-            address_type: "unicast",
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      }
-      return new Response(
-        JSON.stringify({
-          ip: "5.113.12.177",
-          network: "5.113.0.0/16",
-          continent: "Asia",
-          country: "Iran",
-          country_code: "IR",
-          region: "Fars",
-          city: "Shiraz",
-          asn: 44244,
-          asn_organization: "Iran Cell Service and Communication Company",
-          private_address: false,
-          ipv6: false,
-          address_type: "unicast",
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    }) as unknown as typeof fetch;
+  test("enriches public client IPs from local MMDB records and filters by country, city, and asn_organization", async () => {
+    const mockLookup = vi.fn(async (ip: string) => {
+      const tci = ip === "86.104.81.119";
+      return {
+        country: "Iran",
+        country_code: "IR",
+        region: tci ? "Tehran" : "Fars",
+        cityName: tci ? "Tehran" : "Shiraz",
+        network: tci ? "86.104.81.0/24" : "5.113.0.0/16",
+        asnNumber: tci ? 58224 : 44244,
+        asn_organization: tci
+          ? "Iran Telecommunication Company PJS"
+          : "Iran Cell Service and Communication Company",
+        city: null,
+        asn: null,
+        continent: "Asia",
+        timezone: "Asia/Tehran",
+        latitude: undefined,
+        longitude: undefined,
+      };
+    });
 
-    const singleGeo = await fetchIpuRevueGeoInfo("86.104.81.119", mockFetch);
+    const singleGeo = await lookupOpenVpnGeoInfo("86.104.81.119", mockLookup);
     expect(singleGeo).toMatchObject({
       ip: "86.104.81.119",
       country: "Iran",
@@ -334,7 +310,7 @@ describe("OpenVPN usage & accounting analytics", () => {
     });
 
     // Private IPs are skipped without network I/O
-    expect(await fetchIpuRevueGeoInfo("192.168.1.10", mockFetch)).toBeNull();
+    expect(await lookupOpenVpnGeoInfo("192.168.1.10", mockLookup)).toBeNull();
 
     const payload: RawRouterOpenVpnPayload = {
       clock: { date: "2026-11-26", time: "20:00:00", "gmt-offset": 12600 },
@@ -375,7 +351,7 @@ describe("OpenVPN usage & accounting analytics", () => {
 
     const geoByIp = new Map<string, OpenVpnGeoInfo>();
     await enrichOpenVpnCallerIps(payload, [], geoByIp, {
-      fetchFn: mockFetch,
+      lookup: mockLookup,
       persistToSqlite: false,
     });
 

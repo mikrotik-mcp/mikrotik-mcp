@@ -88,7 +88,7 @@ export const PAGE_SEARCH_TERMS: Partial<Record<ViewId, string>> = {
   terminal: "terminal console cli shell winbox command run ssh routeros script history favourites",
   bandwidth: "tunnel speed throughput bandwidth test tcp udp transmit receive",
   "ip-intelligence":
-    "ip lookup ipquery ipkit geo asn organization isp location vpn proxy tor reputation",
+    "ip lookup mmdb maxmind geo asn organization isp location vpn proxy tor reputation",
   capsman: "wifi wireless access points roaming",
   aaa: "radius user manager authentication accounting profiles",
   fabric: "bridge switch ports layer2",

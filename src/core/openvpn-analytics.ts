@@ -20,7 +20,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { isIP } from "node:net";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { getAsnOrganizationLabel } from "./asn-organization";
+import { lookupIpLocation } from "./ip-location";
 import { executeMikrotikCommand } from "./connector";
 import type { ToolContext } from "./context";
 import { openVpnClientBytes } from "./openvpn-sessions";
@@ -36,7 +36,7 @@ const DEFAULT_SESSION_LIMIT = 100;
 const MAX_SESSION_LIMIT = 1000;
 const SESSION_CMD_TIMEOUT_MS = 60_000;
 const GEO_LOOKUP_CONCURRENCY = 6;
-const GEO_LOOKUP_TIMEOUT_MS = 4000;
+
 const GEO_LOOKUP_MAX_IPS_PER_CALL = 200;
 const GEO_CACHE_TTL_MS = 14 * 24 * 60 * 60_000;
 
@@ -156,21 +156,21 @@ export const AnalyzeOpenVpnUsageSchema = z.object({
     .trim()
     .optional()
     .describe(
-      "Filter sessions by client IP country name or 2-letter ISO code (e.g. `'Iran'`, `'IR'`, `'Germany'`, `'DE'`), resolved via `https://ipu.revue.ir/<ip>/json`.",
+      "Filter sessions by client IP country name or 2-letter ISO code (e.g. `'Iran'`, `'IR'`, `'Germany'`, `'DE'`), resolved via the local City and ASN databases.",
     ),
   city: z
     .string()
     .trim()
     .optional()
     .describe(
-      "Filter sessions by client IP city (e.g. `'Tehran'`, `'Shiraz'`), resolved via `https://ipu.revue.ir/<ip>/json`.",
+      "Filter sessions by client IP city (e.g. `'Tehran'`, `'Shiraz'`), resolved via the local City and ASN databases.",
     ),
   asn_organization: z
     .string()
     .trim()
     .optional()
     .describe(
-      "Filter sessions by client IP ASN / ISP organization name or ASN number (e.g. `'Iran Telecommunication'`, `'Asiatech'`, `'Irancell'`, `'58224'`), resolved via `https://ipu.revue.ir/<ip>/json`. Alias: `isp`, `asn`.",
+      "Filter sessions by client IP ASN / ISP organization name or ASN number (e.g. `'Iran Telecommunication'`, `'Asiatech'`, `'Irancell'`, `'58224'`), resolved via the local City and ASN databases. Alias: `isp`, `asn`.",
     ),
   isp: z.string().trim().optional().describe("Alias for `asn_organization`."),
   asn: z.string().trim().optional().describe("Alias for `asn_organization`."),
@@ -178,7 +178,7 @@ export const AnalyzeOpenVpnUsageSchema = z.object({
     .boolean()
     .default(true)
     .describe(
-      "When true (default), resolve every unique client source IP via `https://ipu.revue.ir/<ip>/json` (cached locally in SQLite) to attach `country`, `city`, `asn`, and `asn_organization` to each session, daily breakdown, and user summary.",
+      "When true (default), resolve every unique client source IP via the local City and ASN databases (cached locally in SQLite) to attach `country`, `city`, `asn`, and `asn_organization` to each session, daily breakdown, and user summary.",
     ),
   status: z
     .enum(["all", "active", "closed"])
@@ -2191,98 +2191,33 @@ export function clearOpenVpnGeoMemoryCache(): void {
 }
 
 /**
- * Fetch IP geolocation and ASN metadata from `https://ipu.revue.ir/<ip>/json`.
+ * Fetch IP geolocation and ASN metadata from the local City and ASN databases.
  */
-export async function fetchIpuRevueGeoInfo(
+export async function lookupOpenVpnGeoInfo(
   ip: string,
-  fetchFn: typeof fetch = fetch,
-  timeoutMs = GEO_LOOKUP_TIMEOUT_MS,
+  lookup = lookupIpLocation,
 ): Promise<OpenVpnGeoInfo | null> {
   const cleanIp = sourceIpLiteral(ip) ?? ip.trim();
-  if (!cleanIp || isIP(cleanIp) === 0 || !isPublicIpLiteral(cleanIp)) return null;
-
-  const res = await fetchFn(`https://ipu.revue.ir/${encodeURIComponent(cleanIp)}/json`, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!res.ok) return null;
-  const d = (await res.json()) as {
-    ip?: unknown;
-    network?: unknown;
-    continent?: unknown;
-    country?: unknown;
-    country_code?: unknown;
-    region?: unknown;
-    city?: unknown;
-    timezone?: unknown;
-    latitude?: unknown;
-    longitude?: unknown;
-    asn?: unknown;
-    asn_organization?: unknown;
-    private_address?: unknown;
-    ipv6?: unknown;
-    address_type?: unknown;
-  };
-  if (d.private_address === true) return null;
-
-  const country = typeof d.country === "string" && d.country.trim() ? d.country.trim() : undefined;
-  const countryCode =
-    typeof d.country_code === "string" && /^[a-z]{2}$/i.test(d.country_code.trim())
-      ? d.country_code.trim().toLowerCase()
-      : undefined;
-  const region = typeof d.region === "string" && d.region.trim() ? d.region.trim() : undefined;
-  const city = typeof d.city === "string" && d.city.trim() ? d.city.trim() : undefined;
-  const continent =
-    typeof d.continent === "string" && d.continent.trim() ? d.continent.trim() : undefined;
-  const network = typeof d.network === "string" && d.network.trim() ? d.network.trim() : undefined;
-  const timezone =
-    typeof d.timezone === "string" && d.timezone.trim() ? d.timezone.trim() : undefined;
-  const latitude =
-    typeof d.latitude === "number" && Number.isFinite(d.latitude) ? d.latitude : undefined;
-  const longitude =
-    typeof d.longitude === "number" && Number.isFinite(d.longitude) ? d.longitude : undefined;
-
-  const asnMatch =
-    typeof d.asn === "string" || typeof d.asn === "number"
-      ? /^(?:AS)?(\d+)$/i.exec(String(d.asn).trim())
-      : null;
-  const asnNumber = asnMatch ? Number(asnMatch[1]) : undefined;
-  const asn =
-    asnNumber !== undefined && Number.isSafeInteger(asnNumber) && asnNumber > 0
-      ? `AS${asnNumber}`
-      : undefined;
-
-  const rawOrg =
-    typeof d.asn_organization === "string" && d.asn_organization.trim()
-      ? d.asn_organization
-          .replace(/\p{Cc}/gu, " ")
-          .trim()
-          .slice(0, 256)
-      : undefined;
-  const friendlyOrg = getAsnOrganizationLabel(asn, rawOrg);
-  const asnOrganization = rawOrg || friendlyOrg;
-
-  if (!country && !countryCode && !city && !asn && !asnOrganization) return null;
-
+  if (!isPublicIpLiteral(cleanIp)) return null;
+  const d = await lookup(cleanIp);
+  if (!d.country_code && !d.cityName && !d.asnNumber && !d.asn_organization) return null;
   return {
     ip: cleanIp,
-    ...(network ? { network } : {}),
-    ...(continent ? { continent } : {}),
-    ...(country ? { country } : {}),
-    ...(countryCode ? { countryCode } : {}),
-    ...(region ? { region } : {}),
-    ...(city ? { city } : {}),
-    ...(timezone ? { timezone } : {}),
-    ...(latitude !== undefined ? { latitude } : {}),
-    ...(longitude !== undefined ? { longitude } : {}),
-    ...(asn ? { asn } : {}),
-    ...(asnNumber !== undefined ? { asnNumber } : {}),
-    ...(asnOrganization ? { asnOrganization, organization: asnOrganization } : {}),
-    ...(typeof d.private_address === "boolean" ? { privateAddress: d.private_address } : {}),
-    ...(typeof d.ipv6 === "boolean" ? { ipv6: d.ipv6 } : {}),
-    ...(typeof d.address_type === "string" && d.address_type
-      ? { addressType: d.address_type }
-      : {}),
+    network: d.network,
+    country: d.country,
+    countryCode: d.country_code?.toLowerCase(),
+    city: d.cityName,
+    region: d.region,
+    continent: d.continent,
+    timezone: d.timezone,
+    latitude: d.latitude,
+    longitude: d.longitude,
+    asnNumber: d.asnNumber,
+    asn: d.asnNumber ? `AS${d.asnNumber}` : undefined,
+    organization: d.asn_organization,
+    asnOrganization: d.asn_organization,
+    ipv6: isIP(cleanIp) === 6,
+    privateAddress: false,
   };
 }
 
@@ -2464,7 +2399,7 @@ async function persistGeoCacheEntries(entries: OpenVpnGeoInfo[]): Promise<void> 
 }
 
 /**
- * Enrich unique public client IPs found in the router payload via `https://ipu.revue.ir/<ip>/json`
+ * Enrich unique public client IPs found in the router payload via the local City and ASN databases
  * when not already present with full city/ASN details in `geoByIp`.
  */
 export async function enrichOpenVpnCallerIps(
@@ -2472,7 +2407,7 @@ export async function enrichOpenVpnCallerIps(
   historyRows: LocalHistoryFallbackRow[],
   geoByIp: Map<string, OpenVpnGeoInfo>,
   options: {
-    fetchFn?: typeof fetch;
+    lookup?: typeof lookupIpLocation;
     persistToSqlite?: boolean;
   } = {},
 ): Promise<Map<string, OpenVpnGeoInfo>> {
@@ -2500,7 +2435,7 @@ export async function enrichOpenVpnCallerIps(
     rawByClean.set(clean, list);
 
     const existing = geoByIp.get(clean) ?? geoByIp.get(rawIp);
-    // Fetch from ipu.revue.ir if missing or if cached entry lacks city or raw ASN organization
+    // Look up locally if missing or if cached entry lacks city or raw ASN organization
     if (!existing || !existing.city || !existing.asnOrganization) {
       if (!ipsToFetch.includes(clean)) {
         ipsToFetch.push(clean);
@@ -2515,7 +2450,7 @@ export async function enrichOpenVpnCallerIps(
   if (boundedIps.length === 0) return geoByIp;
 
   const newlyResolved: OpenVpnGeoInfo[] = [];
-  const fetchFn = options.fetchFn ?? fetch;
+
   let cursor = 0;
 
   const workers = Array.from(
@@ -2526,7 +2461,7 @@ export async function enrichOpenVpnCallerIps(
         const ip = boundedIps[idx];
         if (!ip) continue;
         try {
-          const info = await fetchIpuRevueGeoInfo(ip, fetchFn);
+          const info = await lookupOpenVpnGeoInfo(ip, options.lookup);
           if (info) {
             const merged: OpenVpnGeoInfo = {
               ...geoByIp.get(ip),

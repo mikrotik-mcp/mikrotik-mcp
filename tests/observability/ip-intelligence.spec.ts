@@ -23,7 +23,7 @@ const report = {
   lookedUpAt: 1000,
   expiresAt: 301000,
   providers: {
-    ipquery: {
+    city: {
       status: "ready",
       data: {
         isp: { org: "Example Network", asn: "AS13335" },
@@ -31,7 +31,7 @@ const report = {
         extra: null,
       },
     },
-    ipkit: { status: "error", error: "Provider returned HTTP 429" },
+    asn: { status: "error", error: "Provider returned HTTP 429" },
   },
 };
 beforeEach(async () => {
@@ -78,7 +78,7 @@ test("searches all returned fields and copies/exports the complete report", asyn
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
   await submit();
-  const input = host.querySelector('[aria-label="Search ipquery fields"]') as HTMLInputElement;
+  const input = host.querySelector('[aria-label="Search city fields"]') as HTMLInputElement;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "risk");
     input.dispatchEvent(new Event("input", { bubbles: true }));

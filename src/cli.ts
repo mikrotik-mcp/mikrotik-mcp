@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { startIpLocationUpdates } from "./core/ip-location";
 import { startBandwidthScheduler, stopBandwidthScheduler } from "./bandwidth/service";
 /**
  * Command-line entry point for the MikroTik MCP server.
@@ -247,6 +248,7 @@ async function main(): Promise<void> {
   }
   const cfg = loadConfig();
   setConfig(cfg);
+  const ipUpdates = startIpLocationUpdates();
   startRoutingMonitor();
   startFlightRecorder();
   await printBanner();
@@ -359,6 +361,7 @@ async function main(): Promise<void> {
     stopAlertSampler();
     stopScheduler();
     stopAttackDetection();
+    ipUpdates.stop();
     stopRoutingMonitor();
     stopFlightRecorder();
     process.exit(0);

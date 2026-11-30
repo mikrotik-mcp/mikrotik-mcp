@@ -234,9 +234,9 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
     ],
   },
   "ip-intelligence": {
-    what: "Compare complete public IP metadata from ipquery and ipkit, without router I/O.",
+    what: "Compare complete public IP metadata from local City and ASN databases, without router I/O.",
     tips: [
-      "Public IPs are sent to both providers only when you submit; private addresses stay local.",
+      "Submitted addresses are looked up on the MCP host using the local City and ASN files.",
       "Search every returned field, compare the sources or export the full JSON report.",
       "Results are cached for five minutes; partial failures for thirty seconds. Provider claims are not identity or routing evidence.",
     ],

@@ -8,11 +8,12 @@ import {
   stopGeoLookups,
 } from "../../src/observability/geo";
 
-const mocks = vi.hoisted(() => ({ getConfig: vi.fn(), lookup: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getConfig: vi.fn(), lookup: vi.fn(), geo: vi.fn() }));
 vi.mock("../../src/core/runtime", () => ({
   getConfig: mocks.getConfig,
   onConfigChanged: vi.fn(),
 }));
+vi.mock("../../src/core/ip-location", () => ({ lookupIpLocation: mocks.geo }));
 vi.mock("node:dns/promises", () => ({ lookup: mocks.lookup }));
 
 function route(path: string, method = "GET") {
@@ -39,10 +40,7 @@ describe("geo uncovered paths", () => {
   });
 
   test("refresh skips MAC and private hosts, resolves public hostnames, and uses cache", async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ country: "Germany", country_code: "DE", city: "Berlin" }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
+    mocks.geo.mockResolvedValue({ country: "Germany", country_code: "DE", cityName: "Berlin" });
     mocks.getConfig.mockReturnValue({
       devices: {
         "mac-only": { mac: "00:11:22:33:44:55" },
@@ -55,12 +53,12 @@ describe("geo uncovered paths", () => {
     expect(getDeviceGeo("mac-only")).toBeNull();
     expect(getDeviceGeo("private")).toBeNull();
     expect(getDeviceGeo("public")).toMatchObject({ countryCode: "de", city: "Berlin" });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(mocks.geo).toHaveBeenCalledTimes(1);
     await refreshGeo();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(mocks.geo).toHaveBeenCalledTimes(1);
   });
 
-  test("failed DNS and both failed providers leave no cached country", async () => {
+  test("failed DNS and missing database records leave no cached country", async () => {
     mocks.getConfig.mockReturnValue({
       devices: {
         "dns-fails": { host: "dns-fails.example" },
@@ -68,7 +66,7 @@ describe("geo uncovered paths", () => {
       },
     });
     mocks.lookup.mockRejectedValue(new Error("NXDOMAIN"));
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    mocks.geo.mockResolvedValue({});
     await refreshGeo();
     expect(getDeviceGeo("dns-fails")).toBeNull();
     expect(getDeviceGeo("provider-fails")).toBeNull();

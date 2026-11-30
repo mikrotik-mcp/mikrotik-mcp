@@ -48,7 +48,7 @@ function clock(ms: number): string {
   return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-const PROVIDERS = ["ipquery", "ipkit"] as const;
+const PROVIDERS = ["city", "asn"] as const;
 
 function elapsed(result: IpProviderResult): string {
   return result.elapsedMs === undefined
@@ -66,7 +66,7 @@ function ProviderCard({ name, result }: { name: string; result: IpProviderResult
     paths
       .map((path) => rows.find(([key]) => key === path)?.[1])
       .find((value) => value && value !== "null") ?? "Not reported";
-  const countryCode = get("location.country_code", "country_code");
+  const countryCode = get("country.iso_code", "location.country_code", "country_code");
   return (
     <section className="monitor-panel ipi-provider" aria-label={`${name} result`}>
       <header className="monitor-panel-head">
@@ -98,8 +98,18 @@ function ProviderCard({ name, result }: { name: string; result: IpProviderResult
           <div className="ipi-summary">
             <div className="glass">
               <span className="monitor-hint">Network organization</span>
-              <b>{get("isp.org", "asn_organization", "organization", "org")}</b>
-              <span className="ipi-mono-mut">{get("isp.asn", "asn")}</span>
+              <b>
+                {get(
+                  "autonomous_system_organization",
+                  "isp.org",
+                  "asn_organization",
+                  "organization",
+                  "org",
+                )}
+              </b>
+              <span className="ipi-mono-mut">
+                {get("autonomous_system_number", "isp.asn", "asn")}
+              </span>
             </div>
             <div className="glass">
               <span className="monitor-hint">Approximate location</span>
@@ -107,9 +117,9 @@ function ProviderCard({ name, result }: { name: string; result: IpProviderResult
                 {/^[a-z]{2}$/i.test(countryCode) && (
                   <span className="monitor-chip">{countryCode.toUpperCase()}</span>
                 )}
-                {get("location.country", "country")}
+                {get("country.names.en", "location.country", "country")}
               </b>
-              <span className="ipi-city">{get("location.city", "city")}</span>
+              <span className="ipi-city">{get("city.names.en", "location.city", "city")}</span>
             </div>
           </div>
           <div className="ipi-field-search">
@@ -224,7 +234,7 @@ export function IpIntelligenceView() {
             An IP. <span className="s">Two perspectives.</span>
           </>
         }
-        lead="See the network behind an address. Compare its organization, location and risk from two sources, with every field kept."
+        lead="See the network behind an address. Look up its location and network organization in local databases."
         actions={
           <form
             className="ipi-lookup glass"
@@ -265,8 +275,7 @@ export function IpIntelligenceView() {
               </MonitorButton>
             </div>
             <span className="monitor-hint">
-              Only when you submit: public IPs go to ipquery and ipkit from the MCP host. Private
-              addresses stay local. No router changes.
+              Public IP addresses are looked up in local City and ASN databases.
             </span>
           </form>
         }
