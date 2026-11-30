@@ -378,3 +378,276 @@
     min-width: 540px;
   }
 }
+
+.addr-copy-panel {
+  --wire: color-mix(in srgb, var(--atlas-blue) 45%, var(--border));
+  --signal: var(--success);
+  border: 1px solid var(--wire);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--card);
+}
+.patch-head,
+.addr-copy-panel footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 22px;
+}
+.patch-head {
+  border-bottom: 1px solid var(--border);
+}
+.patch-mark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--atlas-blue) 13%, transparent);
+  color: var(--atlas-blue);
+}
+.patch-head h2 {
+  font-size: clamp(16px, 1.5vw, 23px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.patch-family,
+.patch-lists legend span {
+  font:
+    11px ui-monospace,
+    monospace;
+  color: var(--atlas-blue);
+}
+.patch-family {
+  margin-inline-start: auto;
+  border: 1px solid var(--wire);
+  border-radius: 20px;
+  padding: 4px 9px;
+}
+.addr-copy-steps {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(145px, 0.74fr) minmax(190px, 1.5fr) minmax(160px, 1fr);
+  gap: clamp(18px, 2.4vw, 40px);
+  padding: 22px;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--atlas-blue) 18%, transparent) 0.8px,
+    transparent 0.9px
+  );
+  background-size: 12px 12px;
+}
+.addr-copy-steps fieldset {
+  min-width: 0;
+  position: relative;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.addr-copy-steps legend {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--foreground);
+  padding: 0;
+  margin-bottom: 10px;
+}
+.patch-lists legend span {
+  margin-left: 6px;
+  font-weight: 400;
+}
+.patch-source {
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--wire);
+  border-radius: 10px;
+}
+.patch-source legend {
+  background: var(--card);
+  padding: 0 5px;
+  margin: 0 8px;
+}
+.patch-hardware {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 12px;
+  color: var(--atlas-blue);
+}
+.patch-hardware svg {
+  margin-right: auto;
+}
+.patch-hardware span {
+  display: block;
+  width: 8px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--wire);
+}
+.patch-hardware span:last-child {
+  background: var(--signal);
+}
+.patch-source > button,
+.patch-source > [role="combobox"] {
+  margin: 0 9px;
+  max-width: calc(100% - 18px);
+}
+.patch-source > small {
+  display: block;
+  padding: 6px 12px 12px;
+  font:
+    11px ui-monospace,
+    monospace;
+}
+.patch-source::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 45%;
+  width: clamp(18px, 2.4vw, 40px);
+  border-top: 1px dashed var(--wire);
+}
+.patch-chips,
+.patch-branches {
+  max-height: 174px;
+  overflow: auto;
+}
+.patch-chips {
+  display: flex;
+  align-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px;
+}
+.patch-chips button,
+.patch-branch button {
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+}
+.patch-chips button {
+  max-width: 100%;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.patch-chips span,
+.patch-branch button span {
+  overflow-wrap: anywhere;
+}
+.patch-chips svg,
+.patch-branch svg {
+  flex-shrink: 0;
+}
+.patch-chips small {
+  font:
+    10px ui-monospace,
+    monospace;
+  border-left: 1px solid var(--border);
+  padding-left: 6px;
+}
+.patch-chips button[aria-pressed="true"] {
+  border-color: var(--atlas-blue);
+  background: color-mix(in srgb, var(--atlas-blue) 14%, var(--card));
+  color: var(--atlas-blue);
+}
+.patch-branch {
+  padding: 3px 2px 3px 20px;
+  position: relative;
+}
+.patch-branch::before,
+.patch-branch::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  border-color: var(--wire);
+  border-style: solid;
+  border-width: 0;
+}
+.patch-branch::before {
+  top: 0;
+  bottom: 0;
+  border-left-width: 1px;
+}
+.patch-branch:last-child::before {
+  bottom: 50%;
+}
+.patch-branch::after {
+  top: 50%;
+  width: 17px;
+  border-top-width: 1px;
+}
+.patch-branch[data-selected="true"]::after {
+  border-color: var(--signal);
+  border-top-width: 2px;
+}
+.patch-branch button {
+  width: 100%;
+  min-height: 35px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.patch-branch i {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  border-radius: 50%;
+  height: 17px;
+  width: 17px;
+  flex-shrink: 0;
+  border: 1px solid var(--wire);
+}
+.patch-branch button[aria-pressed="true"] {
+  border-color: var(--signal);
+  background: color-mix(in srgb, var(--signal) 8%, var(--card));
+}
+.patch-branch button[aria-pressed="true"] i {
+  color: var(--signal);
+}
+.patch-chips button:focus-visible,
+.patch-branch button:focus-visible {
+  outline: 2px solid var(--atlas-blue);
+  outline-offset: 1px;
+}
+.patch-chips button:hover:not(:disabled),
+.patch-branch button:hover:not(:disabled) {
+  border-color: var(--atlas-blue);
+}
+.addr-copy-panel footer {
+  border-top: 1px solid var(--border);
+  justify-content: space-between;
+  background: color-mix(in srgb, var(--atlas-blue) 4%, var(--card));
+}
+.addr-copy-panel footer > div {
+  display: grid;
+  gap: 3px;
+}
+.addr-copy-panel ul {
+  padding: 0 22px 14px;
+  font-size: 13px;
+}
+@media (max-width: 850px) {
+  .addr-copy-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+  .patch-source::after {
+    display: none;
+  }
+  .patch-chips,
+  .patch-branches {
+    max-height: 145px;
+  }
+  .addr-copy-panel footer {
+    align-items: start;
+    flex-direction: column;
+  }
+  .patch-head,
+  .addr-copy-panel footer,
+  .addr-copy-steps {
+    padding: 15px;
+  }
+}
