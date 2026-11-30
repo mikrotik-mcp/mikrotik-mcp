@@ -123,6 +123,7 @@ import { clock, FEED_CAP, num, sval } from "./format";
 import { JsonView } from "./highlight";
 import { useLiveStream, useReveals } from "./hooks";
 import { DriftView } from "./drift";
+import { AddressListsView } from "./address-lists";
 import { FilesView } from "./files";
 import { TerminalView } from "./terminal";
 import { TransactionsView } from "./transactions";
@@ -463,6 +464,13 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
       "Tab completes from the router. The router also checks the syntax before you press Enter.",
       "Broadcast runs one command in every open pane. Destructive commands ask first.",
       "Auto-retry never repeats a change that may already have run.",
+    ],
+  },
+  "address-lists": {
+    what: "Manage firewall address lists on each router.",
+    tips: [
+      "Match an IP against addresses, prefixes and ranges.",
+      "Select list names to copy their static entries to another router.",
     ],
   },
   files: {
@@ -944,6 +952,7 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
         <path d="M3 16.5 12 21 21 16.5" />
       </>
     ),
+    "address-lists": <path d="M4 6h16M4 12h16M4 18h16M8 4v16" />,
     files: (
       <>
         <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
@@ -1877,6 +1886,7 @@ function App(): ReactNode {
                 {view === "round-trip" && <RoundTripView />}
 
                 {view === "terminal" && <TerminalView />}
+                {view === "address-lists" && <AddressListsView />}
                 {view === "files" && <FilesView />}
 
                 {/* ── Drift Guard ── */}

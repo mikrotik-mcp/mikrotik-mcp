@@ -65,7 +65,7 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
     id: "configuration",
     label: "Router configuration",
     description: "Understand, plan and audit router changes",
-    views: ["terminal", "files", "explain", "plan", "txn", "drift"],
+    views: ["terminal", "files", "address-lists", "explain", "plan", "txn", "drift"],
   },
   {
     id: "recovery",

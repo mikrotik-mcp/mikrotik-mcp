@@ -2,6 +2,7 @@ import { NAVIGATION_SECTIONS, PAGE_SEARCH_TERMS } from "./navigation-sections";
 
 export type ViewId =
   | "terminal"
+  | "address-lists"
   | "files"
   | "bandwidth"
   | "ip-intelligence"
@@ -122,6 +123,11 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     id: "files",
     label: "Files",
     sub: "The files of every router — search, upload, download, copy between routers",
+  },
+  {
+    id: "address-lists",
+    label: "Address Lists",
+    sub: "Firewall entries, IP membership and router transfers",
   },
   { id: "devices", label: "Devices", sub: "Router management, connectivity & system health" },
   { id: "interfaces", label: "Interfaces", sub: "Every port and tunnel — live traffic & counters" },
