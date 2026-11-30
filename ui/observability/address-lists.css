@@ -1,0 +1,380 @@
+.addr-page {
+  display: grid;
+  gap: 1rem;
+}
+.addr-toolbar,
+.addr-form,
+.addr-filters,
+.addr-actions,
+.addr-entries header,
+.addr-entries footer,
+.addr-names > div {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.addr-grid {
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.addr-lists,
+.addr-entries,
+.addr-form {
+  padding: 1rem;
+}
+.addr-lists,
+.addr-form label,
+.addr-filters label {
+  display: grid;
+  gap: 0.45rem;
+}
+.addr-page small {
+  color: var(--muted-foreground);
+}
+.addr-names {
+  max-height: 55vh;
+  overflow: auto;
+}
+.addr-list {
+  text-align: left;
+  padding: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.addr-list[aria-pressed="true"] {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+.addr-form,
+.addr-filters {
+  flex-wrap: wrap;
+}
+.addr-form label,
+.addr-filters label {
+  font-size: 0.8rem;
+}
+.addr-page input:not([type="checkbox"]) {
+  border: 1px solid var(--border);
+  background: var(--background);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+  color: var(--foreground);
+}
+.addr-scroll {
+  overflow: auto;
+}
+.addr-entries table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.8rem;
+}
+.addr-entries th,
+.addr-entries td {
+  text-align: left;
+  padding: 0.54rem;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.addr-entries header,
+.addr-filters,
+.addr-entries footer {
+  padding-block: 0.65rem;
+}
+.addr-entries footer {
+  justify-content: flex-end;
+}
+.addr-form label:has(input[type="checkbox"]) {
+  display: flex;
+}
+.addr-page [role="alert"] {
+  color: var(--destructive);
+}
+@media (max-width: 800px) {
+  .addr-grid {
+    grid-template-columns: 1fr;
+  }
+  .addr-names {
+    max-height: 12rem;
+  }
+}
+.addr-page {
+  --atlas-blue: light-dark(#29519a, #94b6ff);
+  --atlas-violet: light-dark(#6654aa, #b6a3f5);
+  gap: 18px;
+}
+.addr-overview {
+  display: grid;
+  grid-template-columns: 1.13fr 1fr;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--card);
+}
+.addr-lookup {
+  padding: 23px 28px;
+  background:
+    radial-gradient(
+      ellipse at 85% 12%,
+      color-mix(in srgb, var(--atlas-blue) 15%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(115deg, color-mix(in srgb, var(--atlas-violet) 9%, var(--card)), var(--card));
+  border-right: 1px solid var(--border);
+}
+.addr-lookup-heading,
+.addr-directory-head,
+.addr-distribution header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.addr-lookup-heading {
+  color: var(--atlas-blue);
+  margin-bottom: 13px;
+}
+.addr-overview h2,
+.addr-directory-head h3,
+.addr-entries h3 {
+  margin: 0;
+  font-weight: 650;
+  color: var(--foreground);
+  letter-spacing: -0.035em;
+}
+.addr-lookup h2 {
+  font-size: 22px;
+}
+.addr-lookup-meta {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin-top: 9px;
+}
+.addr-distribution {
+  padding: 20px 26px;
+}
+.addr-distribution header {
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+.addr-distribution h2 {
+  font-size: 16px;
+}
+.addr-meter {
+  display: grid;
+  grid-template-columns: minmax(65px, 1fr) 1.25fr 48px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 3px 0;
+  text-align: left;
+  font-size: 12px;
+}
+.addr-meter span,
+.addr-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.addr-meter strong,
+.addr-list small {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.addr-meter i {
+  height: 6px;
+  background: color-mix(in srgb, var(--atlas-blue) 10%, transparent);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.addr-meter b {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--atlas-blue);
+  border-radius: inherit;
+}
+.addr-meter b[data-rank="1"] {
+  background: var(--atlas-violet);
+}
+.addr-meter b[data-rank="2"] {
+  background: var(--muted-foreground);
+}
+.addr-meter:hover,
+.addr-meter[aria-pressed="true"] {
+  color: var(--atlas-blue);
+}
+.addr-grid {
+  grid-template-columns: clamp(190px, 19vw, 265px) minmax(0, 1fr);
+  gap: 16px;
+}
+.addr-lists,
+.addr-entries {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+.addr-lists {
+  padding: 14px;
+  gap: 9px;
+}
+.addr-directory-head {
+  padding: 3px 5px 10px;
+  color: var(--muted-foreground);
+}
+.addr-directory-head small {
+  margin-left: auto;
+}
+.addr-list {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.addr-list:hover {
+  background: var(--muted);
+}
+.addr-list[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--atlas-blue) 13%, var(--card));
+  color: var(--atlas-blue);
+  box-shadow: inset 2px 0 var(--atlas-blue);
+}
+.addr-names {
+  border-block: 1px solid var(--border);
+  padding-block: 6px;
+}
+.addr-transfer {
+  display: grid;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.addr-entries {
+  padding: 0;
+  overflow: hidden;
+}
+.addr-entries header {
+  padding: 14px 18px;
+  gap: 8px;
+}
+.addr-entries h3 {
+  font-size: 18px;
+}
+.addr-toolbar {
+  margin-left: auto;
+}
+.addr-filters {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) auto;
+  align-items: end;
+  padding: 0 18px 15px;
+}
+.addr-page .addr-filters input,
+.addr-page .addr-lookup input,
+.addr-page .addr-form input {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+}
+.addr-entries th {
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  font-weight: 600;
+}
+.addr-entries th,
+.addr-entries td {
+  padding: 8px 12px;
+}
+.addr-entries th:first-child,
+.addr-entries td:first-child {
+  padding-left: 18px;
+}
+.addr-entries tbody tr:hover {
+  background: color-mix(in srgb, var(--atlas-blue) 5%, var(--card));
+}
+.addr-entries code {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--atlas-blue);
+  font-variant-numeric: tabular-nums;
+}
+.addr-tag {
+  font-size: 11px;
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--atlas-violet) 10%, transparent);
+  color: var(--atlas-violet);
+}
+.addr-comment {
+  color: var(--muted-foreground);
+}
+.addr-state {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+}
+.addr-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.addr-state[data-disabled="true"]::before {
+  background: var(--muted-foreground);
+}
+.addr-entries footer {
+  padding: 10px 18px;
+}
+.addr-scroll {
+  max-height: 65vh;
+}
+.addr-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.addr-form {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.addr-form h3 {
+  width: 100%;
+}
+.addr-entries > p {
+  padding: 12px 18px;
+}
+@media (max-width: 800px) {
+  .addr-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .addr-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .addr-lookup {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .addr-names {
+    max-height: 140px;
+  }
+  .addr-lookup,
+  .addr-distribution {
+    padding: 16px;
+  }
+  .addr-entries header {
+    flex-wrap: wrap;
+  }
+  .addr-entries table {
+    min-width: 540px;
+  }
+}
