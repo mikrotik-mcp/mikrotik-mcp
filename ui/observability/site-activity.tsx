@@ -63,7 +63,35 @@ type Summary = {
   groups: { label: string; observations: number; bytes: number }[];
 };
 type SitePolicy = { device?: string; enabled: boolean; owners: string[]; until: number | null };
+type SiteIpLocation = {
+  public: boolean;
+  country?: string;
+  code?: string;
+  city?: string;
+  organization?: string;
+};
+type Locations = Record<string, SiteIpLocation>;
+
+function locationLabel(location?: SiteIpLocation) {
+  if (!location) return "";
+  if (!location.public) return "Non-public IP";
+  const code = location.code?.toUpperCase() ?? "";
+  const flag = /^[A-Z]{2}$/.test(code)
+    ? String.fromCodePoint(...Array.from(code, (letter) => 127397 + letter.charCodeAt(0)))
+    : "";
+  return (
+    [
+      [flag, location.country || code].filter(Boolean).join(" "),
+      location.city,
+      location.organization,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Location unavailable"
+  );
+}
+
 type ActivityPayload = {
+  locations?: Locations;
   routers: string[];
   to: number;
   clients: string[];
@@ -211,12 +239,14 @@ function useWidth(ref: RefObject<HTMLElement | null>, fallback: number): number 
 }
 
 function DestinationMap({
+  locations,
   tiles,
   measure,
   animateKey,
   total,
   onSearch,
 }: {
+  locations?: Locations;
   tiles: Tile[];
   measure: Measure;
   animateKey: string;
@@ -248,7 +278,7 @@ function DestinationMap({
             aria-label={`${t.name}: ${formatMeasure(t.value, measure)}`}
             {...tipProps(() => ({
               title: t.name,
-              sub: other ? undefined : `#${t.rank + 1}`,
+              sub: locationLabel(locations?.[t.name]) || (other ? undefined : `#${t.rank + 1}`),
               rows: [
                 {
                   label: measure === "bytes" ? "Traffic" : "Observations",
@@ -275,6 +305,9 @@ function DestinationMap({
             <span className="site-tile-name" style={{ fontSize: big ? 14 : 12 }}>
               {t.name}
             </span>
+            {big && locations?.[t.name] && (
+              <span className="site-tile-value">{locationLabel(locations[t.name])}</span>
+            )}
             <span className="site-tile-value">{formatMeasure(t.value, measure)}</span>
           </div>
         );
@@ -442,6 +475,8 @@ export function SiteActivityView() {
     kind: kind === "*" ? "" : kind,
     search,
   });
+  const location = (ip: string) => locationLabel(payload?.locations?.[ip]);
+  const annotated = (ip: string) => [ip, location(ip)].filter(Boolean).join(" · ");
   const firstRow = page * PAGE_SIZE + 1;
   const lastRow = page * PAGE_SIZE + visits.length;
 
@@ -459,7 +494,7 @@ export function SiteActivityView() {
         storageKey="site-activity"
         rowKey={visitKey(v, at)}
         title={v.domain ?? "Unidentified"}
-        meta={`${v.owner || "Unidentified"} · ${v.client}`}
+        meta={`${v.owner || "Unidentified"} · ${annotated(v.client)}`}
         chips={<span className="monitor-chip">{sourceLabel[v.source]}</span>}
         nav={{
           index: at,
@@ -471,12 +506,12 @@ export function SiteActivityView() {
         <DetailList
           items={[
             { label: "Site", value: v.domain ?? "Unidentified" },
-            { label: "Destination IP", value: v.destination, mono: true },
+            { label: "Destination IP", value: annotated(v.destination), mono: true },
             { label: "Source", value: sourceLabel[v.source] },
             { label: "Who", value: v.owner || "Unidentified" },
             { label: "Connection type", value: kindLabel[v.kind] ?? v.kind },
             ...(v.device ? [{ label: "Device", value: v.device }] : []),
-            { label: "Client IP", value: v.client, mono: true },
+            { label: "Client IP", value: annotated(v.client), mono: true },
             { label: "Seen", value: num(v.connections) },
             { label: "Traffic", value: v.bytes ? rowBytes(v.bytes) : "—" },
             { label: "First seen", value: new Date(v.firstSeen).toLocaleString() },
@@ -623,8 +658,8 @@ export function SiteActivityView() {
             </a>
             {busiest && (
               <span className="text-muted-foreground text-[12px]">
-                Busiest: <span className="font-mono">{busiest}</span>
-                {busiestOwner && ` from ${busiestOwner}`}
+                Busiest: <span className="font-mono">{annotated(busiest)}</span>
+                {busiestOwner && ` from ${annotated(busiestOwner)}`}
               </span>
             )}
           </>
@@ -711,7 +746,7 @@ export function SiteActivityView() {
                                 : [...current.owners, name],
                             }))
                           }
-                          label={<span title={name}>{name}</span>}
+                          label={<span title={annotated(name)}>{annotated(name)}</span>}
                         />
                       );
                     })
@@ -829,7 +864,7 @@ export function SiteActivityView() {
           value={owner}
           options={[
             { value: "*", label: "All people & devices" },
-            ...owners.map((name) => ({ value: name, label: name })),
+            ...owners.map((name) => ({ value: name, label: annotated(name) })),
           ]}
           onChange={(v) => {
             setOwner(v);
@@ -841,7 +876,7 @@ export function SiteActivityView() {
           value={client}
           options={[
             { value: "*", label: "All client IPs" },
-            ...(payload?.clients ?? []).map((ip) => ({ value: ip, label: ip })),
+            ...(payload?.clients ?? []).map((ip) => ({ value: ip, label: annotated(ip) })),
           ]}
           onChange={(v) => {
             setClient(v);
@@ -881,6 +916,7 @@ export function SiteActivityView() {
         {tiles.length ? (
           <DestinationMap
             tiles={tiles}
+            locations={payload?.locations}
             measure={measure}
             animateKey={`${loadedKey}:${measure}`}
             total={measure === "bytes" ? (summary?.bytes ?? 0) : (summary?.observations ?? 0)}
@@ -925,7 +961,7 @@ export function SiteActivityView() {
                   <RowMenu
                     key={visitKey(v, i)}
                     title={v.domain ?? v.destination}
-                    sub={`${v.owner || "Unidentified"} · ${v.client} · ${lastSeenLabel(v.lastSeen)}`}
+                    sub={`${v.owner || "Unidentified"} · ${annotated(v.client)} · ${lastSeenLabel(v.lastSeen)}`}
                     onOpen={() => setOpenRow(i)}
                     cells={{
                       site: {
@@ -1010,6 +1046,7 @@ export function SiteActivityView() {
                           </span>
                           <span className="monitor-chip">{sourceLabel[v.source]}</span>
                         </span>
+                        <small>{location(v.destination)}</small>
                       </span>
                       <span className="site-cell site-who-cell">
                         <span
@@ -1017,11 +1054,12 @@ export function SiteActivityView() {
                           className="site-who"
                           title={kindLabel[v.kind] ?? v.kind}
                         >
-                          {v.owner || "Unidentified"}
+                          {annotated(v.owner) || "Unidentified"}
                         </span>
                         <span data-col="client" className="site-mono">
                           {v.client}
                         </span>
+                        <small>{location(v.client)}</small>
                       </span>
                       <span data-col="seen" className="site-num">
                         <span className="sr-only">Seen </span>

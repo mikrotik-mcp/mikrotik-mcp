@@ -203,3 +203,26 @@ test("overlapping client addresses remain separate after changing the recording 
   expect(visits.map((row) => row.device).sort()).toEqual(["home", "office"]);
   store.close();
 });
+
+test("site activity reports local city and ASN for destination and client IPs", async () => {
+  const store = await openSiteActivityStore(":memory:");
+  try {
+    const now = Date.now();
+    store.proxyDestination("10.0.0.2", "8.8.8.8", now, 10);
+    store.proxyDestination("8.8.8.8", "8.8.8.8", now, 20);
+    const url = new URL(`http://localhost/api/site-activity?from=${now - 1000}&to=${now + 1}`);
+    const response = await siteActivityRoutes(new Request(url), url, store);
+    expect((await response?.json()).locations).toEqual({
+      "10.0.0.2": { public: false },
+      "8.8.8.8": {
+        public: true,
+        code: "US",
+        country: "United States",
+        city: expect.any(String),
+        organization: "Google LLC",
+      },
+    });
+  } finally {
+    store.close();
+  }
+});

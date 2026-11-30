@@ -1,3 +1,5 @@
+import { lookupIpLocation } from "../core/ip-location";
+import { isPublicIpLiteral } from "./geo";
 import { isIP } from "node:net";
 import { getFlowCollector } from "../flows/collector";
 import type { SiteActivityStore } from "./site-activity";
@@ -117,15 +119,46 @@ export async function siteActivityRoutes(
         },
       });
     }
+    const clients = store.clients(from, to);
+    const visits = store.visits(filters, offset);
+    const summary = store.summary(filters);
+    const identities = store.identities(from, to);
+    const addresses = new Set(
+      [
+        ...clients,
+        ...visits.flatMap((row) => [row.client, row.destination, row.owner]),
+        ...identities.map((row) => row.owner),
+        ...summary.groups.map((group) => group.label),
+      ].filter((address) => isIP(address)),
+    );
+    const locations = Object.fromEntries(
+      await Promise.all(
+        [...addresses].map(async (ip) => {
+          if (!isPublicIpLiteral(ip)) return [ip, { public: false }];
+          const geo = await lookupIpLocation(ip);
+          return [
+            ip,
+            {
+              public: true,
+              country: geo.country,
+              code: geo.country_code,
+              city: geo.cityName,
+              organization: geo.asn_organization,
+            },
+          ];
+        }),
+      ),
+    );
     return Response.json({
       from,
       to,
       routers,
-      clients: store.clients(from, to),
-      identities: store.identities(from, to),
+      clients,
+      locations,
+      identities,
       policy: store.policy(),
-      visits: store.visits(filters, offset),
-      summary: store.summary(filters),
+      visits,
+      summary,
       collection: {
         flows: getFlowCollector().stats(),
         dnsListening,
