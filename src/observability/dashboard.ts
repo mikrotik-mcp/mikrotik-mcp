@@ -80,6 +80,7 @@ import { startOpenVpnHistorySampler } from "./openvpn-history-sampler";
 import { openSiteActivityStore } from "./site-activity";
 import type { SiteActivityStore } from "./site-activity";
 import { startSiteActivityCollector } from "./site-activity-collector";
+import { addressListRoutes } from "./address-list-routes";
 import { siteActivityRoutes } from "./site-activity-routes";
 import { getFlowCollector } from "../flows/collector";
 import { flowStore } from "../tools/traffic-flow";
@@ -1812,6 +1813,8 @@ export async function runDashboard(
     if (homeResp) return homeResp;
     const terminalResp = await terminalRoutes(req, url);
     if (terminalResp) return terminalResp;
+    const addressListResp = await addressListRoutes(req, url);
+    if (addressListResp) return addressListResp;
     const filesResp = await filesRoutes(req, url);
     if (filesResp) return filesResp;
     if (url.pathname === "/api/client-checks/network" && req.method === "GET")
