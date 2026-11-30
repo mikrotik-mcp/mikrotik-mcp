@@ -299,6 +299,15 @@
 .addr-entries tbody tr:hover {
   background: color-mix(in srgb, var(--atlas-blue) 5%, var(--card));
 }
+.addr-entries tbody tr[data-disabled="true"] {
+  background: color-mix(in srgb, var(--destructive) 13%, var(--card));
+}
+.addr-entries tbody tr[data-disabled="true"]:hover {
+  background: color-mix(in srgb, var(--destructive) 21%, var(--card));
+}
+.addr-entries tbody tr[data-disabled="true"] > td:first-child {
+  box-shadow: inset 3px 0 var(--destructive);
+}
 .addr-entries code {
   font-size: 12px;
   white-space: nowrap;
