@@ -68,18 +68,34 @@ export function parseProxyConnections(
 export async function startSiteActivityCollector(
   store: SiteActivityStore,
   history?: OpenVpnHistoryStore,
+  dnsStatus = { listening: false },
 ): Promise<() => void> {
-  const unsubscribe = getFlowCollector().subscribe((records) => store.flows(records));
-  const socket = createSocket("udp4");
+  function matchesSender(device: string, address?: string) {
+    if (!address) return false;
+    const matches = Object.entries(getConfig().devices).filter(
+      ([, d]) => !d.mac && (d.host === address || d.fallbackHosts?.includes(address)),
+    );
+    return matches.length === 1 && matches[0][0] === device && !matches[0][1].disabled;
+  }
+  const unsubscribe = getFlowCollector().subscribe((records) => {
+    const { device } = store.policy();
+    store.flows(device ? records.filter((r) => matchesSender(device, r.exporter)) : records);
+  });
+  let socket: ReturnType<typeof createSocket> | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
   let dnsPackets = 0;
   let stopped = false;
   let polling = false;
   const proxyEnabled = new Map<string, { enabled: boolean; expires: number }>();
   let lastLanRead = 0;
+  let lastLanDevice = "";
   async function identifyClients() {
+    const selected = store.policy().device;
     const at = Date.now();
     if (history) {
-      const owners = history.activeTunnelOwners(at);
+      const owners = history
+        .activeTunnelOwners(at)
+        .filter((o) => !selected || o.device === selected);
       const unique = owners.filter(
         (owner) => owners.filter((other) => other.ip === owner.ip).length === 1,
       );
@@ -94,14 +110,18 @@ export async function startSiteActivityCollector(
         })),
       );
     }
-    if (at - lastLanRead < 300_000) return;
+
     const cfg = getConfig();
     const defaultDc = cfg.devices[cfg.defaultDevice];
     const device =
-      defaultDc && !defaultDc.disabled && !defaultDc.mac
+      selected ??
+      (defaultDc && !defaultDc.disabled && !defaultDc.mac
         ? cfg.defaultDevice
-        : listDevices().names.find((n) => !cfg.devices[n]?.mac);
-    if (!device) return;
+        : listDevices().names.find((n) => !cfg.devices[n]?.mac));
+    if (!device || !cfg.devices[device] || cfg.devices[device].disabled || cfg.devices[device].mac)
+      return;
+    if (lastLanDevice === device && at - lastLanRead < 300_000) return;
+    lastLanDevice = device;
     lastLanRead = at;
     const ctx = createContext(undefined, device);
     try {
@@ -141,32 +161,44 @@ export async function startSiteActivityCollector(
       logger.warn(`Site client identity read failed: ${String(error)}`);
     }
   }
-  socket.on("message", (packet) => {
-    const decoded = decodeTzsp(new Uint8Array(packet));
-    if (decoded?.encap !== 1 || !decoded.frame) return;
-    dnsPackets++;
-    const at = Date.now();
-    try {
-      for (const answer of dnsAnswers(decoded.frame, at))
-        store.answer(answer.client, answer.destination, answer.domain, answer.expires, answer.seen);
-    } catch (e) {
-      logger.warn(`Site DNS evidence could not be saved: ${String(e)}`);
-    }
-  });
-  socket.on("error", (e) => logger.warn(`Site DNS collector: ${e.message}`));
-  try {
-    await new Promise<void>((resolve, reject) => {
-      socket.once("error", reject);
-      socket.bind(SITE_DNS_PORT, () => {
-        socket.off("error", reject);
-        resolve();
-      });
+  function listenDns() {
+    const receiver = createSocket("udp4");
+    socket = receiver;
+    receiver.on("message", (packet, sender) => {
+      const { device } = store.policy();
+      if (device && !matchesSender(device, sender.address)) return;
+      const decoded = decodeTzsp(new Uint8Array(packet));
+      if (decoded?.encap !== 1 || !decoded.frame) return;
+      dnsPackets++;
+      const at = Date.now();
+      try {
+        for (const answer of dnsAnswers(decoded.frame, at))
+          store.answer(
+            answer.client,
+            answer.destination,
+            answer.domain,
+            answer.expires,
+            answer.seen,
+          );
+      } catch (e) {
+        logger.warn(`Site DNS evidence could not be saved: ${String(e)}`);
+      }
     });
-  } catch (e) {
-    unsubscribe();
-    socket.close();
-    throw e;
+    receiver.once("error", (error) => {
+      dnsStatus.listening = false;
+      receiver.close();
+      socket = undefined;
+      logger.warn(
+        `Site DNS receiver unavailable on UDP ${SITE_DNS_PORT}: ${error.message}; retrying in 30s`,
+      );
+      if (!stopped) retry = setTimeout(listenDns, PROXY_INTERVAL);
+    });
+    receiver.bind(SITE_DNS_PORT, () => {
+      dnsStatus.listening = true;
+      logger.info(`Site activity DNS receiver listening on UDP ${SITE_DNS_PORT}`);
+    });
   }
+  listenDns();
   async function poll() {
     if (polling || stopped) return;
     polling = true;
@@ -180,7 +212,7 @@ export async function startSiteActivityCollector(
       }
       for (const [device, config] of Object.entries(getConfig().devices)) {
         if (stopped) break;
-        if (config.disabled || config.mac) continue;
+        if ((policy.device && policy.device !== device) || config.disabled || config.mac) continue;
         let enabled = proxyEnabled.get(device);
         if (!enabled || enabled.expires < Date.now()) {
           try {
@@ -205,6 +237,7 @@ export async function startSiteActivityCollector(
             createContext(undefined, device),
             { maxMs: 10_000 },
           );
+          if (store.policy().device !== policy.device) continue;
           for (const connection of parseProxyConnections(connections))
             store.proxyDestination(
               connection.client,
@@ -221,6 +254,7 @@ export async function startSiteActivityCollector(
             createContext(undefined, device),
             { maxMs: 10_000 },
           );
+          if (store.policy().device !== policy.device) continue;
           for (const visit of parseProxyLogRows(output, device))
             store.proxy(visit.id, visit.client, visit.host, Date.now());
         } catch {
@@ -240,12 +274,13 @@ export async function startSiteActivityCollector(
   }
   void poll();
   const timer = setInterval(() => void poll(), PROXY_INTERVAL);
-  logger.info(`Site activity DNS receiver listening on UDP ${SITE_DNS_PORT}`);
   return () => {
     stopped = true;
     clearInterval(timer);
     unsubscribe();
-    socket.close();
+    clearTimeout(retry);
+    dnsStatus.listening = false;
+    socket?.close();
     logger.info(`Site activity stopped after ${dnsPackets} DNS mirror packet(s)`);
   };
 }

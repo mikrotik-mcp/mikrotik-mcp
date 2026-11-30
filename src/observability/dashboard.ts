@@ -1664,6 +1664,7 @@ export async function runDashboard(
   } catch (e) {
     logger.warn(`[${SERVER_TAG}] OpenVPN history disabled: ${String(e)}`);
   }
+  const siteDnsStatus = { listening: false };
   let siteActivity: SiteActivityStore | undefined;
   let stopSiteActivity: (() => void) | undefined;
   let dashboardStartedFlows = false;
@@ -1678,7 +1679,11 @@ export async function runDashboard(
   }
   try {
     siteActivity = await openSiteActivityStore(join(dirname(cfg.dbPath), "site-activity.db"));
-    stopSiteActivity = await startSiteActivityCollector(siteActivity, openVpnHistory);
+    stopSiteActivity = await startSiteActivityCollector(
+      siteActivity,
+      openVpnHistory,
+      siteDnsStatus,
+    );
   } catch (e) {
     logger.warn(`[${SERVER_TAG}] Site activity unavailable: ${String(e)}`);
     siteActivity?.close();
@@ -1853,7 +1858,15 @@ export async function runDashboard(
 
     const flowResp = await flowRoutes(req, url);
     if (flowResp) return flowResp;
-    const siteActivityResp = await siteActivityRoutes(req, url, siteActivity);
+    const siteActivityResp = await siteActivityRoutes(
+      req,
+      url,
+      siteActivity,
+      siteDnsStatus.listening,
+      Object.entries(getConfig().devices)
+        .filter(([, d]) => !d.disabled && !d.mac)
+        .map(([name]) => name),
+    );
     if (siteActivityResp) return siteActivityResp;
 
     const rolloutResp = await rolloutRoutes(req, url);

@@ -174,12 +174,32 @@ test("collection policy survives reopening the local database", async () => {
   try {
     const path = join(dir, "activity.db");
     const first = await openSiteActivityStore(path);
-    first.setPolicy({ enabled: false, owners: ["VPN user"], until: null });
+    first.setPolicy({ device: "home", enabled: false, owners: ["VPN user"], until: null });
     first.close();
     const reopened = await openSiteActivityStore(path);
-    expect(reopened.policy()).toEqual({ enabled: false, owners: ["VPN user"], until: null });
+    expect(reopened.policy()).toEqual({
+      device: "home",
+      enabled: false,
+      owners: ["VPN user"],
+      until: null,
+    });
     reopened.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("overlapping client addresses remain separate after changing the recording router", async () => {
+  const store = await openSiteActivityStore(":memory:");
+  const now = Date.now();
+  for (const device of ["office", "home"]) {
+    store.setPolicy({ device, enabled: true, owners: [], until: null });
+    store.proxyDestination("10.0.0.2", "1.1.1.1", now, 100);
+  }
+  const visits = store.visits(
+    { from: now, to: now + 1, client: "", kind: "", owner: "", search: "" },
+    0,
+  );
+  expect(visits.map((row) => row.device).sort()).toEqual(["home", "office"]);
+  store.close();
 });

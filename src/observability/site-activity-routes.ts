@@ -7,6 +7,8 @@ export async function siteActivityRoutes(
   req: Request,
   url: URL,
   store?: SiteActivityStore,
+  dnsListening = false,
+  routers: string[] = [],
 ): Promise<Response | null> {
   if (
     !["/api/site-activity", "/api/site-activity/export", "/api/site-activity/policy"].includes(
@@ -25,6 +27,8 @@ export async function siteActivityRoutes(
       if (!body || typeof body !== "object") throw new Error("Invalid policy");
       const policy = body as Record<string, unknown>;
       if (
+        (policy.device !== undefined &&
+          (typeof policy.device !== "string" || !routers.includes(policy.device))) ||
         typeof policy.enabled !== "boolean" ||
         !Array.isArray(policy.owners) ||
         policy.owners.length > 100 ||
@@ -36,6 +40,7 @@ export async function siteActivityRoutes(
       )
         throw new Error("Invalid policy");
       store.setPolicy({
+        ...(typeof policy.device === "string" ? { device: policy.device } : {}),
         enabled: policy.enabled,
         owners: [...new Set(policy.owners as string[])],
         until: policy.until as number | null,
@@ -115,6 +120,7 @@ export async function siteActivityRoutes(
     return Response.json({
       from,
       to,
+      routers,
       clients: store.clients(from, to),
       identities: store.identities(from, to),
       policy: store.policy(),
@@ -122,6 +128,7 @@ export async function siteActivityRoutes(
       summary: store.summary(filters),
       collection: {
         flows: getFlowCollector().stats(),
+        dnsListening,
         dnsPort: SITE_DNS_PORT,
         proxyLogs: "polled",
       },

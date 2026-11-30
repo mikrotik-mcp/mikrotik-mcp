@@ -29,6 +29,7 @@ export interface SiteIdentity {
   observed: number;
 }
 export interface SitePolicy {
+  device?: string;
   enabled: boolean;
   owners: string[];
   until: number | null;
@@ -224,6 +225,21 @@ class SqliteSiteActivityStore implements SiteActivityStore {
     db.run(
       "CREATE TABLE IF NOT EXISTS site_policy (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL, owners TEXT NOT NULL, until INTEGER)",
     );
+    db.run(
+      "CREATE TABLE IF NOT EXISTS site_policy_device (id INTEGER PRIMARY KEY, device TEXT NOT NULL)",
+    );
+    db.run(
+      "CREATE TABLE IF NOT EXISTS site_router_dns (router TEXT, client TEXT, destination TEXT, domain TEXT, seen INTEGER, expires INTEGER, PRIMARY KEY(router,client,destination,domain,seen))",
+    );
+    db.run(
+      "CREATE TABLE IF NOT EXISTS site_router_activity (router TEXT, client TEXT, destination TEXT, domain TEXT NOT NULL, source TEXT, bucket INTEGER, first_seen INTEGER, last_seen INTEGER, bytes INTEGER, connections INTEGER, PRIMARY KEY(router,client,destination,domain,source,bucket))",
+    );
+    db.run(
+      "CREATE INDEX IF NOT EXISTS site_router_activity_time ON site_router_activity(last_seen)",
+    );
+    const target = db
+      .query<{ device: string }, []>("SELECT device FROM site_policy_device WHERE id=1")
+      .get();
     const saved = db.query("SELECT enabled,owners,until FROM site_policy WHERE id=1").get() as {
       enabled: number;
       owners: string;
@@ -231,6 +247,7 @@ class SqliteSiteActivityStore implements SiteActivityStore {
     } | null;
     if (saved)
       this.currentPolicy = {
+        ...(target?.device ? { device: target.device } : {}),
         enabled: !!saved.enabled,
         owners: JSON.parse(saved.owners) as string[],
         until: saved.until,
@@ -246,15 +263,15 @@ class SqliteSiteActivityStore implements SiteActivityStore {
     )
       return;
     this.db
-      .query("INSERT OR IGNORE INTO site_dns VALUES (?,?,?,?,?)")
-      .run(client, destination, domain, seen, expires);
+      .query("INSERT OR IGNORE INTO site_router_dns VALUES (?,?,?,?,?,?)")
+      .run(this.currentPolicy.device ?? "", client, destination, domain, seen, expires);
   }
   flows(records: FlowRecord[]): void {
     const match = this.db.query(
-      "SELECT DISTINCT domain FROM site_dns WHERE client=? AND destination=? AND seen<=? AND expires>=? LIMIT 2",
+      "SELECT DISTINCT domain FROM site_router_dns WHERE router=? AND client=? AND destination=? AND seen<=? AND expires>=? LIMIT 2",
     );
-    const upsert = this.db.query(`INSERT INTO site_activity VALUES (?,?,?,?,?,?,?,?,1)
-      ON CONFLICT(client,destination,domain,source,bucket) DO UPDATE SET
+    const upsert = this.db.query(`INSERT INTO site_router_activity VALUES (?,?,?,?,?,?,?,?,?,1)
+      ON CONFLICT(router,client,destination,domain,source,bucket) DO UPDATE SET
       first_seen=MIN(first_seen,excluded.first_seen), last_seen=MAX(last_seen,excluded.last_seen),
       bytes=bytes+excluded.bytes, connections=connections+1`);
     this.db.transaction(() => {
@@ -267,9 +284,16 @@ class SqliteSiteActivityStore implements SiteActivityStore {
           ![6, 17].includes(r.protocol)
         )
           continue;
-        const domains = match.all(r.src, r.dst, r.start, r.start) as { domain: string }[];
+        const domains = match.all(
+          this.currentPolicy.device ?? "",
+          r.src,
+          r.dst,
+          r.start,
+          r.start,
+        ) as { domain: string }[];
         const domain = domains.length === 1 ? domains[0].domain : "";
         upsert.run(
+          this.currentPolicy.device ?? "",
           r.src,
           r.dst,
           domain,
@@ -290,19 +314,30 @@ class SqliteSiteActivityStore implements SiteActivityStore {
         .run(id, at);
       if (!inserted.changes) return;
       this.db
-        .query(`INSERT INTO site_activity VALUES (?,?,?,?,?,?,?,?,1)
-        ON CONFLICT(client,destination,domain,source,bucket) DO UPDATE SET
+        .query(`INSERT INTO site_router_activity VALUES (?,?,?,?,?,?,?,?,?,1)
+        ON CONFLICT(router,client,destination,domain,source,bucket) DO UPDATE SET
         last_seen=MAX(last_seen,excluded.last_seen),connections=connections+1`)
-        .run(client, "", host, "proxy", Math.floor(at / 300_000) * 300_000, at, at, 0);
+        .run(
+          this.currentPolicy.device ?? "",
+          client,
+          "",
+          host,
+          "proxy",
+          Math.floor(at / 300_000) * 300_000,
+          at,
+          at,
+          0,
+        );
     })();
   }
   proxyDestination(client: string, destination: string, at: number, bytes: number): void {
     if (!isIP(client) || !this.allows(client, at) || !isPublicIpLiteral(destination)) return;
     this.db
-      .query(`INSERT INTO site_activity VALUES (?,?,?,?,?,?,?,?,1)
-      ON CONFLICT(client,destination,domain,source,bucket) DO UPDATE SET
+      .query(`INSERT INTO site_router_activity VALUES (?,?,?,?,?,?,?,?,?,1)
+      ON CONFLICT(router,client,destination,domain,source,bucket) DO UPDATE SET
       last_seen=MAX(last_seen,excluded.last_seen),bytes=MAX(bytes,excluded.bytes)`)
       .run(
+        this.currentPolicy.device ?? "",
         client,
         destination,
         "",
@@ -325,9 +360,14 @@ class SqliteSiteActivityStore implements SiteActivityStore {
     return { ...this.currentPolicy, owners: [...this.currentPolicy.owners] };
   }
   setPolicy(policy: SitePolicy): void {
-    this.db
-      .query("INSERT OR REPLACE INTO site_policy VALUES (1,?,?,?)")
-      .run(policy.enabled ? 1 : 0, JSON.stringify(policy.owners), policy.until);
+    this.db.transaction(() => {
+      this.db
+        .query("INSERT OR REPLACE INTO site_policy_device VALUES (1,?)")
+        .run(policy.device ?? "");
+      this.db
+        .query("INSERT OR REPLACE INTO site_policy VALUES (1,?,?,?)")
+        .run(policy.enabled ? 1 : 0, JSON.stringify(policy.owners), policy.until);
+    })();
     this.currentPolicy = { ...policy, owners: [...policy.owners] };
   }
   allows(client: string, at: number): boolean {
@@ -336,9 +376,11 @@ class SqliteSiteActivityStore implements SiteActivityStore {
     if (!policy.owners.length) return true;
     const identity = this.db
       .query(
-        "SELECT owner FROM site_identity WHERE client=? AND observed<=? AND observed>=? ORDER BY observed DESC LIMIT 1",
+        "SELECT owner FROM site_identity WHERE client=? AND observed<=? AND observed>=? AND (?='' OR device=?) ORDER BY observed DESC LIMIT 1",
       )
-      .get(client, at, at - 600_000) as { owner: string } | null;
+      .get(client, at, at - 600_000, policy.device ?? "", policy.device ?? "") as {
+      owner: string;
+    } | null;
     return !!identity && policy.owners.includes(identity.owner);
   }
   identities(from: number, to: number): SiteIdentity[] {
@@ -348,12 +390,14 @@ class SqliteSiteActivityStore implements SiteActivityStore {
       )
       .all(from - 600_000, to);
   }
-  private static readonly ENRICHED = `WITH enriched AS (
+  private static readonly ENRICHED = `WITH evidence AS (
+    SELECT '' router, a.* FROM site_activity a UNION ALL SELECT * FROM site_router_activity
+  ), enriched AS (
     SELECT a.*, CASE WHEN a.source='proxy' THEN 'proxy' ELSE COALESCE(i.kind,'unknown') END kind,
       CASE WHEN a.source='proxy' THEN a.client ELSE COALESCE(i.owner,'') END owner,
-      COALESCE(i.device,'') device
-    FROM site_activity a LEFT JOIN site_identity i ON i.rowid=(
-      SELECT rowid FROM site_identity WHERE client=a.client AND observed<=a.last_seen
+      COALESCE(NULLIF(a.router,''), i.device,'') device
+    FROM evidence a LEFT JOIN site_identity i ON i.rowid=(
+      SELECT rowid FROM site_identity WHERE client=a.client AND (a.router='' OR device=a.router) AND observed<=a.last_seen
         AND observed>=a.first_seen-600000 ORDER BY observed DESC LIMIT 1)
     WHERE a.last_seen>=? AND a.first_seen<? AND (?='' OR a.client=?)
       AND (?='' OR a.domain LIKE ? OR a.destination LIKE ?))`;
@@ -400,16 +444,20 @@ class SqliteSiteActivityStore implements SiteActivityStore {
     return (
       this.db
         .query(
-          "SELECT DISTINCT client FROM site_activity WHERE last_seen>=? AND first_seen<? ORDER BY client LIMIT 500",
+          "SELECT client FROM site_activity WHERE last_seen>=? AND first_seen<? UNION SELECT client FROM site_router_activity WHERE last_seen>=? AND first_seen<? ORDER BY client LIMIT 500",
         )
-        .all(from, to) as { client: string }[]
+        .all(from, to, from, to) as { client: string }[]
     ).map((r) => r.client);
   }
   prune(now: number): void {
     this.db.query("DELETE FROM site_dns WHERE expires<?").run(now);
+    this.db.query("DELETE FROM site_router_dns WHERE expires<?").run(now);
     const cutoff = now - 30 * 86_400_000;
     this.db.query("DELETE FROM site_activity WHERE last_seen<?").run(cutoff);
     this.db.query("DELETE FROM site_activity WHERE first_seen>?").run(now + 300_000);
+    this.db
+      .query("DELETE FROM site_router_activity WHERE last_seen<? OR first_seen>?")
+      .run(cutoff, now + 300_000);
     this.db.query("DELETE FROM site_proxy_ids WHERE seen<?").run(cutoff);
     this.db.query("DELETE FROM site_identity WHERE observed<?").run(cutoff - 600_000);
   }

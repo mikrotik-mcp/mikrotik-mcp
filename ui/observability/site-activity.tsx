@@ -62,8 +62,9 @@ type Summary = {
   clients: number;
   groups: { label: string; observations: number; bytes: number }[];
 };
-type SitePolicy = { enabled: boolean; owners: string[]; until: number | null };
+type SitePolicy = { device?: string; enabled: boolean; owners: string[]; until: number | null };
 type ActivityPayload = {
+  routers: string[];
   to: number;
   clients: string[];
   identities: Identity[];
@@ -71,7 +72,8 @@ type ActivityPayload = {
   summary: Summary;
   policy: SitePolicy;
   collection: {
-    flows: { running: boolean; flows: number; storageDropped: number };
+    flows: { running: boolean; packets: number; flows: number; storageDropped: number };
+    dnsListening: boolean;
     dnsPort: number;
   };
   note: string;
@@ -535,13 +537,15 @@ export function SiteActivityView() {
           variant={active ? "ghost" : "glass"}
           icon={active ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
           disabled={savingPolicy}
-          onClick={() =>
-            void savePolicy({
-              ...policy,
-              enabled: !active,
-              until: active ? policy.until : null,
-            })
-          }
+          onClick={() => {
+            if (active) {
+              void savePolicy({ ...policy, enabled: false });
+              return;
+            }
+            setDraftPolicy({ ...policy, enabled: true, until: null });
+            setPolicySearch("");
+            setEditingPolicy(true);
+          }}
         >
           {active ? "Pause collection" : "Start collection"}
         </MonitorButton>
@@ -551,6 +555,8 @@ export function SiteActivityView() {
         <p className="text-muted-foreground text-[12px] leading-[21px]">{subline}</p>
       </div>
       <dl className="monitor-facts">
+        <dt>MikroTik router</dt>
+        <dd>{policy.device ?? "All routers"}</dd>
         <dt>Audience</dt>
         <dd title={policy.owners.length ? policy.owners.join(", ") : undefined}>
           {policy.owners.length ? `${policy.owners.length} selected` : "Every client"}
@@ -563,11 +569,26 @@ export function SiteActivityView() {
         </dd>
         <dt>Retention</dt>
         <dd>Local · 30 days</dd>
+        <dt>DNS mirror receiver</dt>
+        <dd>
+          {payload?.collection.dnsListening ? "Listening" : "Unavailable"} · UDP{" "}
+          {payload?.collection.dnsPort ?? 37009}
+        </dd>
         <dt>Flow collector</dt>
         <dd>
           <span className="inline-flex items-center gap-1.5">
-            <StatusDot tone={payload?.collection.flows.running ? "good" : "warn"} />
-            {payload?.collection.flows.running ? "Online" : "Offline"}
+            <StatusDot
+              tone={
+                payload?.collection.flows.running && payload.collection.flows.packets > 0
+                  ? "good"
+                  : "warn"
+              }
+            />
+            {payload?.collection.flows.running
+              ? payload.collection.flows.packets > 0
+                ? `${payload.collection.flows.packets.toLocaleString()} packets received`
+                : "Listening · no packets received"
+              : "Offline"}
           </span>
         </dd>
       </dl>
@@ -621,9 +642,18 @@ export function SiteActivityView() {
       {policy && editingPolicy && (
         <section className="monitor-panel site-editor" aria-label="Collection settings editor">
           <div>
-            <h3 className="monitor-panel-title">Who to record, and for how long</h3>
+            <h3 className="monitor-panel-title">Collection settings</h3>
             <p className="monitor-panel-desc">Changes apply when you save.</p>
           </div>
+          <MonitorSelect
+            label="MikroTik router"
+            value={draftPolicy.device ?? ""}
+            options={[
+              { value: "", label: "All routers" },
+              ...(payload?.routers ?? []).map((name) => ({ value: name, label: name })),
+            ]}
+            onChange={(device) => setDraftPolicy({ ...draftPolicy, device: device || undefined })}
+          />
           <div className="site-editor-grid">
             <div className="site-editor-card">
               <div>
@@ -739,7 +769,11 @@ export function SiteActivityView() {
                 disabled={savingPolicy}
                 onClick={() => void savePolicy(draftPolicy)}
               >
-                {savingPolicy ? "Saving…" : "Save changes"}
+                {savingPolicy
+                  ? "Saving…"
+                  : draftPolicy.enabled && !active
+                    ? "Start recording"
+                    : "Save changes"}
               </MonitorButton>
             </div>
           </div>
