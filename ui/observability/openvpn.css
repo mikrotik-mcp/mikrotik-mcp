@@ -37,6 +37,15 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
+.ovpn-traffic-change {
+  color: var(--muted-foreground);
+}
+.ovpn-traffic-change[data-direction="increase"] {
+  color: var(--success);
+}
+.ovpn-traffic-change[data-direction="decrease"] {
+  color: var(--destructive);
+}
 .ovpn-down {
   color: var(--success);
 }
@@ -373,10 +382,10 @@
   overflow-x: auto;
 }
 .ovpn-journal-scroll > [role="table"] {
-  min-width: 960px;
+  min-width: 1100px;
 }
 .ovpn-journal-grid {
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 230px 120px 180px 90px 26px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 165px 160px 120px 180px 90px 26px;
 }
 .ovpn-history-user-link {
   width: fit-content;

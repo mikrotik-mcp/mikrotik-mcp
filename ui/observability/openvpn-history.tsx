@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { api, withToken } from "./api";
 import {
+  formatBytes,
   Metric,
   MetricStrip,
   MonitorButton,
@@ -40,6 +41,36 @@ import type {
   HistorySession,
   OpenVpnHistoryReport,
 } from "../../src/observability/openvpn-history";
+
+const percentChange = new Intl.NumberFormat("en", {
+  style: "percent",
+  maximumFractionDigits: 1,
+  signDisplay: "exceptZero",
+});
+
+function trafficChange(current?: number | null, previous?: number | null) {
+  if (current == null || previous == null) return "—";
+  if (previous === 0) return current === 0 ? "0%" : "from zero";
+  const change = (current - previous) / previous;
+  if (change !== 0 && Math.abs(change) < 0.001) return change > 0 ? "+<0.1%" : "−<0.1%";
+  return percentChange.format(change);
+}
+
+function TrafficChange({
+  current,
+  previous,
+}: {
+  current?: number | null;
+  previous?: number | null;
+}) {
+  const delta = current == null || previous == null ? 0 : current - previous;
+  const direction = delta > 0 ? "increase" : delta < 0 ? "decrease" : "neutral";
+  return (
+    <span className="ovpn-traffic-change" data-direction={direction}>
+      {trafficChange(current, previous)}
+    </span>
+  );
+}
 
 /** "Nov 14, 09:50" in local time. */
 const timestamp = (at: number) =>
@@ -491,7 +522,7 @@ export function OpenVpnHistory({ device, controls }: { device: string; controls?
           </section>
           <MonitorPanel
             title="Connection journal"
-            description="Local time · the end is detected between last seen and first absent."
+            description="Local time · the end is detected between last seen and first absent. Traffic shows last observed totals and change from the user’s previous session."
             extra={
               <span className="ovpn-mono ovpn-mut">
                 {total.connections.toLocaleString()} records
@@ -505,6 +536,7 @@ export function OpenVpnHistory({ device, controls }: { device: string; controls?
                   {[
                     "User / source",
                     "Network / country",
+                    "Download / upload",
                     "Started ≈",
                     "Last seen",
                     "End detected",
@@ -576,8 +608,28 @@ export function OpenVpnHistory({ device, controls }: { device: string; controls?
                           {session.organization || session.asn || "Unknown network"}
                         </span>
                         <span className="ovpn-sub ovpn-trunc">
+                          {session.countryCode && <CountryFlag code={session.countryCode} />}{" "}
                           {session.country || "Unknown country"}
                           {session.asn ? ` · ${session.asn}` : ""}
+                        </span>
+                      </span>
+                      <span role="cell" className="ovpn-stack ovpn-stack-2 ovpn-mono">
+                        <span className="ovpn-down">
+                          ↓{" "}
+                          {session.downloadBytes == null ? "—" : formatBytes(session.downloadBytes)}
+                          {" · "}
+                          <TrafficChange
+                            current={session.downloadBytes}
+                            previous={session.previousDownloadBytes}
+                          />
+                        </span>
+                        <span className="ovpn-up">
+                          ↑ {session.uploadBytes == null ? "—" : formatBytes(session.uploadBytes)}
+                          {" · "}
+                          <TrafficChange
+                            current={session.uploadBytes}
+                            previous={session.previousUploadBytes}
+                          />
                         </span>
                       </span>
                       <span role="cell" data-col="started" className="ovpn-stack ovpn-stack-2">

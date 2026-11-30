@@ -125,3 +125,21 @@ test("late enrichment completes ended sessions and unknown uptime does not erase
   expect(report.sessions[0].asn).toBe("AS13335");
   expect(report.sessions[0].uncertain).toBe(1);
 });
+
+test("journal retains the last observed client totals per connection", () => {
+  const store = setup();
+  ingest(store, 100000, [{ ...session, downloadBytes: 200, uploadBytes: 0 }]);
+  ingest(store, 115000, [{ ...session, uptimeSeconds: 25, downloadBytes: 300 }]);
+  ingest(store, 130000, []);
+  ingest(store, 145000, [session]);
+  const [next, ended] = read(store).sessions;
+  expect(ended).toMatchObject({ downloadBytes: 300, uploadBytes: 0 });
+  expect(next).toMatchObject({
+    downloadBytes: null,
+    uploadBytes: null,
+    previousDownloadBytes: 300,
+    previousUploadBytes: 0,
+  });
+  expect(read(store, "ali", 135000).sessions[0].previousDownloadBytes).toBe(300);
+  expect(ended.previousDownloadBytes).toBeNull();
+});

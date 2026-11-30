@@ -17,6 +17,10 @@ export interface HistorySession {
   lastSeen: number;
   ended: number | null;
   uptime: number | null;
+  downloadBytes?: number | null;
+  uploadBytes?: number | null;
+  previousDownloadBytes?: number | null;
+  previousUploadBytes?: number | null;
   uncertain: number;
   country: string;
   countryCode: string;
@@ -87,6 +91,11 @@ export class OpenVpnHistoryStore {
     } catch {
       /* column already exists */
     }
+    const columns = db.query<{ name: string }, []>("PRAGMA table_info(ovpn_history)").all();
+    for (const column of ["downloadBytes", "uploadBytes"]) {
+      if (!columns.some(({ name }) => name === column))
+        db.run(`ALTER TABLE ovpn_history ADD COLUMN ${column} INTEGER`);
+    }
     db.run(`CREATE TABLE IF NOT EXISTS ovpn_ip_geo_cache (
       ip TEXT PRIMARY KEY,
       network TEXT NOT NULL DEFAULT '',
@@ -156,6 +165,7 @@ export class OpenVpnHistoryStore {
           this.db
             .query(`UPDATE ovpn_history SET lastSeen=?,
             started=CASE WHEN uptime IS NULL AND ? IS NOT NULL THEN ? ELSE started END,
+            downloadBytes=COALESCE(?,downloadBytes),uploadBytes=COALESCE(?,uploadBytes),
             uptime=COALESCE(?,uptime),uncertain=MAX(uncertain,?),
             country=CASE WHEN ?='' THEN country ELSE ? END,
             countryCode=CASE WHEN ?='' THEN countryCode ELSE ? END,
@@ -167,6 +177,8 @@ export class OpenVpnHistoryStore {
               at,
               session.uptimeSeconds,
               at - (session.uptimeSeconds ?? 0) * 1000,
+              session.downloadBytes ?? null,
+              session.uploadBytes ?? null,
               session.uptimeSeconds,
               Number(gap || session.uptimeSeconds === null),
               geo?.country ?? "",
@@ -186,7 +198,7 @@ export class OpenVpnHistoryStore {
         } else {
           this.db
             .query(
-              "INSERT INTO ovpn_history (id,device,user,identity,ip,tunnel,started,firstSeen,lastSeen,ended,uptime,uncertain,country,countryCode,asn,organization,geoStatus,city) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              "INSERT INTO ovpn_history (id,device,user,identity,ip,tunnel,started,firstSeen,lastSeen,ended,uptime,uncertain,country,countryCode,asn,organization,geoStatus,city,downloadBytes,uploadBytes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             )
             .run(
               randomUUID(),
@@ -207,6 +219,8 @@ export class OpenVpnHistoryStore {
               geo?.asnOrganization ?? "",
               geo?.status ?? "pending",
               geo?.city ?? "",
+              session.downloadBytes ?? null,
+              session.uploadBytes ?? null,
             );
         }
       }
@@ -315,7 +329,16 @@ export class OpenVpnHistoryStore {
       countries: groups("COALESCE(NULLIF(country,''),'Unknown country')", "MAX(countryCode)"),
       sessions: this.db
         .query<HistorySession, (string | number)[]>(
-          `SELECT * FROM ovpn_history WHERE ${where} ORDER BY started DESC,id LIMIT 50 OFFSET ?`,
+          `WITH page AS (
+             SELECT * FROM ovpn_history WHERE ${where} ORDER BY started DESC,id LIMIT 50 OFFSET ?
+           )
+           SELECT page.*, prev.downloadBytes AS previousDownloadBytes, prev.uploadBytes AS previousUploadBytes
+           FROM page LEFT JOIN ovpn_history prev ON prev.id=(
+             SELECT older.id FROM ovpn_history older
+             WHERE older.device=page.device AND older.user=page.user
+               AND (older.started<page.started OR (older.started=page.started AND older.id>page.id))
+             ORDER BY older.started DESC, older.id LIMIT 1
+           ) ORDER BY page.started DESC,page.id`,
         )
         .all(...args, offset),
       offset,
