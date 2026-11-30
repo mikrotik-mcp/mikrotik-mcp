@@ -37,3 +37,4 @@
 **/*.db
 **/*.db-*
 **/.DS_Store
+assets/iplocation/
