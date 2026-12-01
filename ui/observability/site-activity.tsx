@@ -3,6 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
+  Cable,
+  Network,
+  ShieldCheck,
+  Wifi,
+  UserRound,
+  Waypoints,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -39,7 +46,7 @@ type Visit = {
   client: string;
   destination: string;
   domain: string | null;
-  source: "flow" | "dns+flow" | "proxy";
+  source: "flow" | "dns+flow" | "proxy" | "vpn-sample";
   firstSeen: number;
   lastSeen: number;
   bytes: number;
@@ -120,6 +127,7 @@ const WINDOWS = [
 const sourceLabel: Record<Visit["source"], string> = {
   "dns+flow": "DNS + traffic",
   flow: "Traffic",
+  "vpn-sample": "VPN connection sample",
   proxy: "Web Proxy",
 };
 const kindLabel: Record<string, string> = {
@@ -128,9 +136,41 @@ const kindLabel: Record<string, string> = {
   lan: "LAN",
   "lan-wifi": "LAN / Wi-Fi",
   openvpn: "OpenVPN",
+  wireguard: "WireGuard",
   proxy: "Web Proxy",
   unknown: "Unidentified",
 };
+function visitOwner(v: Visit) {
+  return v.owner && v.owner !== v.client ? v.owner : "Unknown user";
+}
+
+function ClientIdentity({ visit }: { visit: Visit }) {
+  const icons = {
+    wifi: Wifi,
+    lan: Cable,
+    openvpn: ShieldCheck,
+    wireguard: Waypoints,
+    "lan-wifi": Network,
+  };
+  const kind = visit.kind;
+  const Icon = icons[kind as keyof typeof icons] ?? UserRound;
+  return (
+    <span className="site-identity" data-kind={kind}>
+      <span className="site-identity-icon">
+        <Icon size={18} aria-hidden="true" />
+      </span>
+      <span className="site-identity-name">
+        <strong data-col="who" dir="auto">
+          {visitOwner(visit)}
+        </strong>
+        <span className="site-method">
+          {icons[kind as keyof typeof icons] ? kindLabel[kind] : "Unknown connection"}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 const MEASURES: { value: Measure; label: string }[] = [
   { value: "observations", label: "Observations" },
   { value: "bytes", label: "Traffic bytes" },
@@ -511,7 +551,7 @@ export function SiteActivityView() {
         storageKey="site-activity"
         rowKey={visitKey(v, at)}
         title={v.domain ?? "Unidentified"}
-        meta={`${v.owner || "Unidentified"} · ${annotated(v.client)}`}
+        meta={`${visitOwner(v)} · ${annotated(v.client)}`}
         chips={<span className="monitor-chip">{sourceLabel[v.source]}</span>}
         nav={{
           index: at,
@@ -525,7 +565,7 @@ export function SiteActivityView() {
             { label: "Site", value: v.domain ?? "Unidentified" },
             { label: "Destination IP", value: annotated(v.destination), mono: true },
             { label: "Source", value: sourceLabel[v.source] },
-            { label: "Who", value: v.owner || "Unidentified" },
+            { label: "Who", value: visitOwner(v) },
             { label: "Connection type", value: kindLabel[v.kind] ?? v.kind },
             ...(v.device ? [{ label: "Device", value: v.device }] : []),
             { label: "Client IP", value: annotated(v.client), mono: true },
@@ -606,7 +646,7 @@ export function SiteActivityView() {
           icon={<SlidersHorizontal aria-hidden="true" />}
           aria-expanded={editingPolicy}
           onClick={() => {
-            setDraftPolicy(policy);
+            setDraftPolicy({ ...policy, enabled: true, until: ended ? null : policy.until });
             setPolicySearch("");
             setEditingPolicy(!editingPolicy);
           }}
@@ -618,17 +658,15 @@ export function SiteActivityView() {
           variant={active ? "ghost" : "glass"}
           icon={active ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
           disabled={savingPolicy}
-          onClick={() => {
-            if (active) {
-              void savePolicy({ ...policy, enabled: false });
-              return;
-            }
-            setDraftPolicy({ ...policy, enabled: true, until: null });
-            setPolicySearch("");
-            setEditingPolicy(true);
-          }}
+          onClick={() =>
+            void savePolicy({
+              ...policy,
+              enabled: !active,
+              until: policy.until !== null && policy.until <= Date.now() ? null : policy.until,
+            })
+          }
         >
-          {active ? "Pause collection" : "Start collection"}
+          {savingPolicy ? "Saving…" : active ? "Pause collection" : "Start collection"}
         </MonitorButton>
       </div>
       <div>
@@ -988,8 +1026,8 @@ export function SiteActivityView() {
         {visits.length ? (
           <>
             <div className="monitor-thead site-grid site-thead" aria-hidden="true">
+              <span>User &amp; connection</span>
               <span>Destination</span>
-              <span>Who</span>
               <span className="text-right">Seen</span>
               <span className="text-right">Traffic</span>
               <span className="text-right">Last</span>
@@ -1007,7 +1045,7 @@ export function SiteActivityView() {
                   <RowMenu
                     key={visitKey(v, i)}
                     title={v.domain ?? v.destination}
-                    sub={`${v.owner || "Unidentified"} · ${annotated(v.client)} · ${lastSeenLabel(v.lastSeen)}`}
+                    sub={`${visitOwner(v)} · ${annotated(v.client)} · ${lastSeenLabel(v.lastSeen)}`}
                     onOpen={() => setOpenRow(i)}
                     cells={{
                       site: {
@@ -1072,42 +1110,36 @@ export function SiteActivityView() {
                     <div
                       role="button"
                       tabIndex={0}
-                      aria-label={`${v.domain ?? v.destination}, ${v.owner || "Unidentified"}, ${lastSeenLabel(v.lastSeen)}`}
+                      aria-label={`${v.domain ?? v.destination}, ${visitOwner(v)}, ${lastSeenLabel(v.lastSeen)}`}
                       className="monitor-row site-grid site-row"
                       data-selected={openRow === i || undefined}
                       onClick={() => setOpenRow(i)}
                       onKeyDown={onRowKey(() => setOpenRow(i))}
                     >
-                      <span className="site-cell">
-                        <span
-                          data-col="site"
-                          className="site-title"
-                          title={v.domain ?? v.destination}
-                        >
-                          {v.domain ?? "Unidentified"}
-                        </span>
-                        <span className="site-sub">
-                          <span data-col="ip" className="site-mono">
-                            {v.destination}
-                          </span>
-                          <span className="monitor-chip">{sourceLabel[v.source]}</span>
-                        </span>
-                        <small>{location(v.destination)}</small>
-                        <small>{membership(v, v.destination)}</small>
-                      </span>
-                      <span className="site-cell site-who-cell">
-                        <span
-                          data-col="who"
-                          className="site-who"
-                          title={kindLabel[v.kind] ?? v.kind}
-                        >
-                          {annotated(v.owner) || "Unidentified"}
-                        </span>
-                        <span data-col="client" className="site-mono">
+                      <span className="site-cell site-origin">
+                        <ClientIdentity visit={v} />
+                        <span className="site-mono" data-col="client">
                           {v.client}
                         </span>
                         <small>{location(v.client)}</small>
                         <small>{membership(v, v.client)}</small>
+                      </span>
+                      <span className="site-cell site-endpoint">
+                        <ArrowRight className="site-route-arrow" size={16} aria-hidden="true" />
+                        <strong className="site-title" data-col={v.domain ? "site" : "ip"}>
+                          {v.domain || v.destination}
+                        </strong>
+                        {v.domain && v.destination && (
+                          <span className="site-mono" data-col="ip">
+                            {v.destination}
+                          </span>
+                        )}
+                        <span className="site-sub">
+                          <span className="monitor-chip">{sourceLabel[v.source]}</span>
+                          {v.router}
+                        </span>
+                        <small>{location(v.destination)}</small>
+                        <small>{membership(v, v.destination)}</small>
                       </span>
                       <span data-col="seen" className="site-num">
                         <span className="sr-only">Seen </span>

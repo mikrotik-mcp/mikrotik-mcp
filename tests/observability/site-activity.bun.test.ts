@@ -226,3 +226,65 @@ test("site activity reports local city and ASN for destination and client IPs", 
     store.close();
   }
 });
+
+test("selected router VPN samples retain the peer and deduplicate repeated destinations", async () => {
+  const store = await openSiteActivityStore(":memory:");
+  try {
+    const at = Date.now();
+    store.setPolicy({ enabled: true, device: "home", owners: ["Phone"], until: null });
+    for (const kind of ["openvpn", "wireguard"]) {
+      const client = kind === "openvpn" ? "10.0.0.2" : "10.1.0.2";
+      store.identify([{ client, owner: "Phone", device: "home", kind, mac: "", observed: at }]);
+      for (let i = 0; i < 2; i++)
+        store.sampleDestination(client, "1.1.1.1", at, 0, "home", "vpn-sample");
+      const visits = store.visits(
+        { from: at - 1, to: at + 1, client, owner: "Phone", kind, search: "" },
+        0,
+      );
+      expect(visits).toHaveLength(1);
+      expect(visits[0]).toMatchObject({
+        router: "home",
+        kind,
+        source: "vpn-sample",
+        bytes: 0,
+        connections: 1,
+      });
+    }
+  } finally {
+    store.close();
+  }
+});
+
+test("proxy evidence preserves router-specific client identity and leaves unmatched clients unknown", async () => {
+  const store = await openSiteActivityStore(":memory:");
+  try {
+    const at = Date.now();
+    const client = "10.0.0.7";
+    store.identify(
+      ["home", "office"].map((device) => ({
+        client,
+        device,
+        owner: device === "home" ? "Phone" : "Laptop",
+        mac: "",
+        kind: device === "home" ? "wifi" : "lan",
+        observed: at,
+      })),
+    );
+    store.proxy("one", client, "example.org", at, "home");
+    store.proxy("two", "10.0.0.8", "example.org", at, "home");
+    const filters = { from: at, to: at + 1, client: "", owner: "", kind: "proxy", search: "" };
+    const visits = store.visits(filters, 0);
+    expect(visits.find((row) => row.client === client)).toMatchObject({
+      kind: "wifi",
+      owner: "Phone",
+      source: "proxy",
+    });
+    expect(visits.find((row) => row.client !== client)).toMatchObject({
+      kind: "unknown",
+      owner: "",
+      source: "proxy",
+    });
+  } finally {
+    store.close();
+  }
+});

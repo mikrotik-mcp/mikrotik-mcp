@@ -71,7 +71,7 @@ export async function siteActivityRoutes(
     (client && !isIP(client)) ||
     search.length > 128 ||
     owner.length > 256 ||
-    !["", "wifi", "lan", "lan-wifi", "openvpn", "proxy", "unknown"].includes(kind) ||
+    !["", "wifi", "lan", "lan-wifi", "openvpn", "wireguard", "proxy", "unknown"].includes(kind) ||
     !Number.isSafeInteger(offset) ||
     offset < 0 ||
     offset > 100_000

@@ -287,3 +287,107 @@
     align-self: center;
   }
 }
+
+.site-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) 4ch 8ch 12ch 26px;
+}
+.site-origin,
+.site-endpoint {
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.site-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  --method-color: var(--muted-foreground);
+}
+.site-identity[data-kind="openvpn"] {
+  --method-color: var(--atlas-blue);
+}
+.site-identity[data-kind="wireguard"] {
+  --method-color: #b19cf0;
+}
+.site-identity[data-kind="wifi"] {
+  --method-color: var(--primary);
+}
+.site-identity[data-kind="lan"],
+.site-identity[data-kind="lan-wifi"] {
+  --method-color: #c49357;
+}
+.site-identity-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border-radius: 10px;
+  color: var(--method-color);
+  background: color-mix(in srgb, var(--method-color) 12%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--method-color) 35%, var(--border));
+}
+.site-identity-name {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.site-identity-name strong,
+.site-endpoint .site-title {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.site-method {
+  color: var(--method-color);
+  font-size: 11px;
+}
+.site-endpoint {
+  position: relative;
+  padding-inline-start: 28px;
+  border-inline-start: 1px solid var(--border);
+}
+.site-route-arrow {
+  position: absolute;
+  inset-inline-start: -8px;
+  top: 8px;
+  background: var(--card);
+  color: var(--muted-foreground);
+}
+.site-origin small,
+.site-endpoint small,
+.site-endpoint .site-sub {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 739px) {
+  .monitor-thead.site-thead {
+    display: none;
+  }
+  .site-grid.site-row {
+    grid-template-columns: minmax(0, 1fr) auto 22px;
+    grid-template-areas: "origin seen more" "endpoint traffic more" "endpoint last more";
+    gap: 7px;
+  }
+  .site-grid.site-row > :nth-child(1) {
+    grid-area: origin;
+  }
+  .site-grid.site-row > :nth-child(2) {
+    grid-area: endpoint;
+  }
+  .site-grid.site-row > :nth-child(3) {
+    grid-area: seen;
+  }
+  .site-grid.site-row > :nth-child(4) {
+    grid-area: traffic;
+  }
+  .site-grid.site-row > :nth-child(5) {
+    grid-area: last;
+  }
+  .site-grid.site-row > :nth-child(6) {
+    grid-area: more;
+  }
+  .site-endpoint {
+    margin-inline-start: 16px;
+    padding-inline-start: 18px;
+  }
+}

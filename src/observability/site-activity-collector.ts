@@ -12,6 +12,8 @@ import { dnsAnswers, proxyVisit } from "./site-activity";
 import type { SiteActivityStore } from "./site-activity";
 import type { OpenVpnHistoryStore } from "./openvpn-history";
 
+import { vpnIdentityCommand, vpnSiteSampleCommand, parseVpnSiteSample } from "./site-vpn-sample";
+
 export const SITE_DNS_PORT = 37009;
 const PROXY_INTERVAL = 30_000;
 const MAX_LOG_BYTES = 250_000;
@@ -127,6 +129,28 @@ export async function startSiteActivityCollector(
     lastLanDevice = device;
     lastLanRead = at;
     const ctx = createContext(undefined, device);
+    if (selected) {
+      try {
+        const output = await executeMikrotikCommand(vpnIdentityCommand, ctx, { maxMs: 10000 });
+        const rows: unknown = JSON.parse(output);
+        if (Array.isArray(rows) && !stopped && store.policy().device === selected) {
+          store.identify(
+            rows
+              .filter((row) => row?.kind === "wireguard" && typeof row.client === "string")
+              .map((row) => ({
+                client: row.client,
+                kind: "wireguard",
+                owner: (typeof row.owner === "string" && row.owner) || row.client,
+                device,
+                mac: "",
+                observed: at,
+              })),
+          );
+        }
+      } catch (error) {
+        logger.warn(`Site VPN identity sample failed: ${String(error)}`);
+      }
+    }
     try {
       const clients = await fetchDevices(ctx);
       let wifi = "";
@@ -215,6 +239,35 @@ export async function startSiteActivityCollector(
       } catch (e) {
         logger.warn(`Site identity sample failed: ${String(e)}`);
       }
+      const selected = policy.device;
+      if (
+        selected &&
+        !getFlowCollector()
+          .stats()
+          .exporterHealth.some(
+            (sender) => !sender.stale && senderDevice(sender.exporter) === selected,
+          ) &&
+        getConfig().devices[selected] &&
+        !getConfig().devices[selected].disabled &&
+        !getConfig().devices[selected].mac
+      ) {
+        try {
+          const output = await executeMikrotikCommand(
+            vpnSiteSampleCommand,
+            createContext(undefined, selected),
+            { maxMs: 10000 },
+          );
+          const at = Date.now();
+          if (!stopped && store.policy().device === selected && store.policy().enabled) {
+            for (const row of parseVpnSiteSample(output)) {
+              store.identify([{ ...row, device: selected, mac: "", observed: at }]);
+              store.sampleDestination(row.client, row.destination, at, 0, selected, "vpn-sample");
+            }
+          }
+        } catch (error) {
+          logger.warn(`Site VPN connection sample failed for ${selected}: ${String(error)}`);
+        }
+      }
       for (const [device, config] of Object.entries(getConfig().devices)) {
         if (stopped) break;
         if ((policy.device && policy.device !== device) || config.disabled || config.mac) continue;
@@ -244,12 +297,13 @@ export async function startSiteActivityCollector(
           );
           if (store.policy().device !== policy.device) continue;
           for (const connection of parseProxyConnections(connections))
-            store.proxyDestination(
+            store.sampleDestination(
               connection.client,
               connection.destination,
               Date.now(),
               connection.bytes,
               device,
+              "proxy",
             );
         } catch {
           // Proxy disabled or router unreachable; the next pass will retry.

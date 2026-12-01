@@ -11,7 +11,7 @@ export interface SiteVisit {
   client: string;
   destination: string;
   domain: string | null;
-  source: "flow" | "dns+flow" | "proxy";
+  source: "flow" | "dns+flow" | "proxy" | "vpn-sample";
   firstSeen: number;
   lastSeen: number;
   bytes: number;
@@ -68,6 +68,14 @@ export interface SiteActivityStore {
     at: number,
     bytes: number,
     router?: string,
+  ): void;
+  sampleDestination(
+    client: string,
+    destination: string,
+    at: number,
+    bytes: number,
+    router: string,
+    source: "proxy" | "vpn-sample",
   ): void;
   identify(rows: SiteIdentity[]): void;
   policy(): SitePolicy;
@@ -348,6 +356,16 @@ class SqliteSiteActivityStore implements SiteActivityStore {
     bytes: number,
     router = this.currentPolicy.device ?? "",
   ): void {
+    this.sampleDestination(client, destination, at, bytes, router, "proxy");
+  }
+  sampleDestination(
+    client: string,
+    destination: string,
+    at: number,
+    bytes: number,
+    router: string,
+    source: "proxy" | "vpn-sample",
+  ): void {
     if (!isIP(client) || !this.allows(client, at) || !isPublicIpLiteral(destination)) return;
     this.db
       .query(`INSERT INTO site_router_activity VALUES (?,?,?,?,?,?,?,?,?,1)
@@ -358,7 +376,7 @@ class SqliteSiteActivityStore implements SiteActivityStore {
         client,
         destination,
         "",
-        "proxy",
+        source,
         Math.floor(at / 300_000) * 300_000,
         at,
         at,
@@ -410,8 +428,8 @@ class SqliteSiteActivityStore implements SiteActivityStore {
   private static readonly ENRICHED = `WITH evidence AS (
     SELECT '' router, a.* FROM site_activity a UNION ALL SELECT * FROM site_router_activity
   ), enriched AS (
-    SELECT a.*, CASE WHEN a.source='proxy' THEN 'proxy' ELSE COALESCE(i.kind,'unknown') END kind,
-      CASE WHEN a.source='proxy' THEN a.client ELSE COALESCE(i.owner,'') END owner,
+    SELECT a.*, COALESCE(i.kind,'unknown') kind,
+      COALESCE(i.owner,'') owner,
       COALESCE(NULLIF(a.router,''), i.device,'') device
     FROM evidence a LEFT JOIN site_identity i ON i.rowid=(
       SELECT rowid FROM site_identity WHERE client=a.client AND (a.router='' OR device=a.router) AND observed<=a.last_seen
@@ -429,6 +447,7 @@ class SqliteSiteActivityStore implements SiteActivityStore {
       `%${f.search}%`,
       f.kind,
       f.kind,
+      f.kind,
       f.owner,
       f.owner,
     ];
@@ -437,13 +456,14 @@ class SqliteSiteActivityStore implements SiteActivityStore {
     const rows = this.db
       .query(`${SqliteSiteActivityStore.ENRICHED}
       SELECT client,destination,domain,source,kind,owner,device,router,MIN(first_seen) firstSeen,MAX(last_seen) lastSeen,SUM(bytes) bytes,SUM(connections) connections
-      FROM enriched WHERE (?='' OR kind=?) AND (?='' OR owner=?)
+      FROM enriched WHERE (?='' OR kind=? OR (?='proxy' AND source='proxy')) AND (?='' OR owner=?)
       GROUP BY client,destination,domain,source,kind,owner,device,router ORDER BY lastSeen DESC LIMIT ? OFFSET ?`)
       .all(...this.filterArgs(filters), limit, offset) as (SiteVisit & { domain: string })[];
     return rows.map((r) => ({ ...r, domain: r.domain || null }));
   }
   summary(filters: SiteFilters): SiteSummary {
-    const where = "FROM enriched WHERE (?='' OR kind=?) AND (?='' OR owner=?)";
+    const where =
+      "FROM enriched WHERE (?='' OR kind=? OR (?='proxy' AND source='proxy')) AND (?='' OR owner=?)";
     const args = this.filterArgs(filters);
     const totals = this.db
       .query(`${SqliteSiteActivityStore.ENRICHED}
