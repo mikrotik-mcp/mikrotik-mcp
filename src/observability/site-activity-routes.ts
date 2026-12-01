@@ -1,9 +1,10 @@
-import { siteAddressMatches } from "./site-address-lists";
+import { numeric } from "../core/address-interval";
+import { siteAddressEntries, siteAddressMatches } from "./site-address-lists";
 import { lookupIpLocation } from "../core/ip-location";
 import { isPublicIpLiteral } from "./geo";
 import { isIP } from "node:net";
 import { getFlowCollector } from "../flows/collector";
-import type { SiteActivityStore } from "./site-activity";
+import type { SiteFilters, SiteActivityStore } from "./site-activity";
 import { SITE_DNS_PORT } from "./site-activity-collector";
 
 export async function siteActivityRoutes(
@@ -14,13 +15,57 @@ export async function siteActivityRoutes(
   routers: string[] = [],
 ): Promise<Response | null> {
   if (
-    !["/api/site-activity", "/api/site-activity/export", "/api/site-activity/policy"].includes(
-      url.pathname,
-    )
+    ![
+      "/api/site-activity",
+      "/api/site-activity/export",
+      "/api/site-activity/policy",
+      "/api/site-activity/live",
+    ].includes(url.pathname)
   )
     return null;
   if (!store)
     return Response.json({ error: "Site activity storage is unavailable" }, { status: 503 });
+  if (url.pathname.endsWith("/live")) {
+    if (req.method !== "GET") return new Response(null, { status: 405 });
+    let cleanup: () => void = () => {};
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const encoder = new TextEncoder();
+        const send = (s: string) => controller.enqueue(encoder.encode(s));
+        let pending: ReturnType<typeof setTimeout> | undefined;
+        const notify = () => {
+          pending ??= setTimeout(() => {
+            pending = undefined;
+            send("data: changed\n\n");
+          }, 250);
+        };
+        const ping = setInterval(() => send(": ping\n\n"), 15000);
+        const abort = () => {
+          cleanup();
+          controller.close();
+        };
+        cleanup = () => {
+          clearInterval(ping);
+          clearTimeout(pending);
+          store.updates.removeEventListener("change", notify);
+          req.signal.removeEventListener("abort", abort);
+        };
+        store.updates.addEventListener("change", notify);
+        req.signal.addEventListener("abort", abort, { once: true });
+        send(": connected\n\n");
+      },
+      cancel() {
+        cleanup();
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "content-type": "text/event-stream",
+        "cache-control": "no-cache, no-transform",
+        "x-accel-buffering": "no",
+      },
+    });
+  }
   if (url.pathname.endsWith("/policy")) {
     if (req.method === "GET") return Response.json(store.policy());
     if (req.method !== "PUT")
@@ -78,7 +123,46 @@ export async function siteActivityRoutes(
   )
     return Response.json({ error: "Invalid activity filters" }, { status: 400 });
   try {
-    const filters = { from, to, client, search, kind, owner };
+    const source = new Set(url.searchParams.getAll("sourceList"));
+    const destination = new Set(url.searchParams.getAll("destinationList"));
+    const filters: SiteFilters = { from, to, client, search, kind, owner };
+    if (source.size) filters.sourceMatches = [];
+    if (destination.size) filters.destinationMatches = [];
+    const listNames = new Set<string>();
+    const unavailable = new Set<string>();
+    const endpoints = store
+      .endpoints(from, to)
+      .filter((row) => routers.includes(row.router) && isIP(row.ip));
+    await Promise.all(
+      [...Map.groupBy(endpoints, (row) => row.router)].map(async ([router, addresses]) => {
+        await Promise.all(
+          [...Map.groupBy(addresses, (row) => isIP(row.ip))].map(async ([family, ips]) => {
+            try {
+              const entries = await siteAddressEntries(router, family);
+              for (const entry of entries) listNames.add(entry.row.list);
+              for (const [names, matches] of [
+                [source, filters.sourceMatches],
+                [destination, filters.destinationMatches],
+              ] as const) {
+                if (!matches) continue;
+                const ranges = entries.filter((entry) => names.has(entry.row.list));
+                for (const { ip } of ips) {
+                  const n = numeric(ip);
+                  if (ranges.some((r) => r.low <= n && n <= r.high)) matches.push([router, ip]);
+                }
+              }
+            } catch {
+              unavailable.add(router);
+            }
+          }),
+        );
+      }),
+    );
+    if (unavailable.size && (source.size || destination.size))
+      return Response.json(
+        { error: `Address lists unavailable for ${[...unavailable].join(", ")}` },
+        { status: 503 },
+      );
     if (url.pathname.endsWith("/export")) {
       const csv = (value: string | number | null) =>
         `"${String(value ?? "")
@@ -174,6 +258,8 @@ export async function siteActivityRoutes(
       clients,
       locations,
       addressLists,
+      listNames: [...listNames].sort(),
+      unavailableLists: [...unavailable],
       identities,
       policy: store.policy(),
       visits,

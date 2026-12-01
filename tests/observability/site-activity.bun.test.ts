@@ -288,3 +288,54 @@ test("proxy evidence preserves router-specific client identity and leaves unmatc
     store.close();
   }
 });
+
+test("address-list endpoint pairs intersect by router before aggregation and pagination", async () => {
+  const store = await openSiteActivityStore(":memory:");
+  try {
+    const at = Date.now();
+    for (const router of ["home", "office"])
+      for (const client of ["10.0.0.2", "10.0.0.3"])
+        for (const destination of ["1.1.1.1", "8.8.8.8"])
+          store.proxyDestination(client, destination, at, 100, router);
+    const filters = {
+      from: at,
+      to: at + 1,
+      client: "",
+      search: "",
+      owner: "",
+      kind: "",
+      sourceMatches: [
+        ["home", "10.0.0.2"],
+        ["home", "10.0.0.3"],
+      ] as [string, string][],
+      destinationMatches: [
+        ["home", "1.1.1.1"],
+        ["office", "8.8.8.8"],
+      ] as [string, string][],
+    };
+    expect(store.summary(filters)).toMatchObject({ observations: 2, destinations: 1, clients: 2 });
+    const rows = store.visits(filters, 1, 1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ router: "home", destination: "1.1.1.1" });
+    expect(store.summary({ ...filters, sourceMatches: [] }).observations).toBe(0);
+  } finally {
+    store.close();
+  }
+});
+
+test("site activity stream notifies clients after a stored observation", async () => {
+  const store = await openSiteActivityStore(":memory:");
+  const url = new URL("http://localhost/api/site-activity/live");
+  const response = await siteActivityRoutes(new Request(url), url, store);
+  const reader = response!.body!.getReader();
+  try {
+    expect(response!.headers.get("content-type")).toContain("text/event-stream");
+    await reader.read();
+    store.proxy("live-1", "10.0.0.2", "example.org", Date.now(), "home");
+    const result = await reader.read();
+    expect(new TextDecoder().decode(result.value)).toContain("data: changed");
+  } finally {
+    await reader.cancel();
+    store.close();
+  }
+});

@@ -333,7 +333,14 @@ export async function startSiteActivityCollector(
     }
   }
   void poll();
-  const timer = setInterval(() => void poll(), PROXY_INTERVAL);
+  let lastPoll = Date.now();
+  const timer = setInterval(() => {
+    const interval = store.policy().device ? 5000 : PROXY_INTERVAL;
+    if (Date.now() - lastPoll >= interval && !polling) {
+      lastPoll = Date.now();
+      void poll();
+    }
+  }, 5000);
   return () => {
     stopped = true;
     clearInterval(timer);

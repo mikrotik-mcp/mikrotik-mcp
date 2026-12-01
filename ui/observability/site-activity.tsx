@@ -1,8 +1,10 @@
+import { SiteAddressDialog } from "./site-address-dialog";
 import { LoadingState } from "./loading-state";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import {
   AlertTriangle,
+  ListPlus,
   ArrowRight,
   Cable,
   Network,
@@ -20,7 +22,16 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Checkbox, DateTimePicker, DetailList, RowDrawer, RowMenu, RowMore, tipProps } from "./kit";
+import {
+  MultiSelect,
+  Checkbox,
+  DateTimePicker,
+  DetailList,
+  RowDrawer,
+  RowMenu,
+  RowMore,
+  tipProps,
+} from "./kit";
 import { api, withToken } from "./api";
 import { bytes, num } from "./format";
 import {
@@ -99,6 +110,8 @@ function locationLabel(location?: SiteIpLocation) {
 }
 
 type ActivityPayload = {
+  listNames?: string[];
+  unavailableLists?: string[];
   addressLists?: Record<string, Record<string, Record<string, string>[] | null>>;
   locations?: Locations;
   routers: string[];
@@ -373,6 +386,8 @@ export function SiteActivityView() {
   const [client, setClient] = useState("*");
   const [owner, setOwner] = useState("*");
   const [kind, setKind] = useState("*");
+  const [sourceLists, setSourceLists] = useState<string[]>([]);
+  const [destinationLists, setDestinationLists] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [windowMs, setWindowMs] = useState(WINDOWS[0].ms);
   const [page, setPage] = useState(0);
@@ -391,7 +406,10 @@ export function SiteActivityView() {
   const [savingPolicy, setSavingPolicy] = useState(false);
   const [policySearch, setPolicySearch] = useState("");
   const rowsRef = useRef<HTMLDivElement>(null);
-  const [openAt, setOpenAt] = useState<{ q: string; i: number } | null>(null);
+  const [adding, setAdding] = useState<Visit | null>(null);
+  const [notice, setNotice] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [openAt, setOpenAt] = useState<{ q: string; key: string } | null>(null);
 
   async function savePolicy(next: SitePolicy) {
     setSavingPolicy(true);
@@ -415,8 +433,25 @@ export function SiteActivityView() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const key = JSON.stringify([client, owner, kind, search, windowMs, page]);
+    const key = JSON.stringify([
+      client,
+      owner,
+      kind,
+      search,
+      windowMs,
+      page,
+      sourceLists,
+      destinationLists,
+    ]);
+    let running = false,
+      queued = false;
     const load = async () => {
+      if (controller.signal.aborted) return;
+      if (running) {
+        queued = true;
+        return;
+      }
+      running = true;
       const to = Date.now();
       const params = new URLSearchParams({
         from: String(to - windowMs),
@@ -427,33 +462,57 @@ export function SiteActivityView() {
         search,
         offset: String(page * PAGE_SIZE),
       });
+      sourceLists.forEach((name) => params.append("sourceList", name));
+      destinationLists.forEach((name) => params.append("destinationList", name));
       try {
         const result = await api<ActivityPayload>(
           `/api/site-activity?${params}`,
           controller.signal,
         );
+        if (controller.signal.aborted) return;
         setPayload(result);
         setLoadedKey(key);
         setError("");
       } catch (e) {
         if (!controller.signal.aborted)
           setError(e instanceof Error ? e.message : "Could not load activity");
+      } finally {
+        running = false;
+        if (queued) {
+          queued = false;
+          void load();
+        }
       }
     };
+    const live = new EventSource(withToken("/api/site-activity/live"));
+    live.onmessage = () => void load();
+    live.onopen = () => void load();
     void load();
     const timer = setInterval(() => void load(), 15_000);
     return () => {
+      live.close();
       controller.abort();
       clearInterval(timer);
     };
-  }, [client, owner, kind, search, windowMs, page]);
+  }, [client, owner, kind, search, windowMs, page, sourceLists, destinationLists, revision]);
 
   useStaggerIn(rowsRef, ".site-row", loadedKey);
-  // A new query shows other rows, so the open row's index no longer points at it.
-  const openRow = openAt && openAt.q === loadedKey ? openAt.i : null;
-  const setOpenRow = (i: number | null): void => setOpenAt(i == null ? null : { q: loadedKey, i });
-
   const visits = payload?.visits ?? [];
+  const visitKey = (v: Visit) =>
+    JSON.stringify([
+      v.router,
+      v.client,
+      v.destination,
+      v.domain,
+      v.source,
+      v.kind,
+      v.owner,
+      v.device,
+    ]);
+  const openRow =
+    openAt?.q === loadedKey ? visits.findIndex((v) => visitKey(v) === openAt.key) : null;
+  const setOpenRow = (i: number | null) =>
+    setOpenAt(i === null ? null : { q: loadedKey, key: visitKey(visits[i]) });
   const summary = payload?.summary;
   const owners = [
     ...new Set(
@@ -508,7 +567,13 @@ export function SiteActivityView() {
         : kind !== "*"
           ? (kindLabel[kind] ?? kind)
           : "everyone";
-  const filtered = search !== "" || kind !== "*" || owner !== "*" || client !== "*";
+  const filtered =
+    sourceLists.length > 0 ||
+    destinationLists.length > 0 ||
+    search !== "" ||
+    kind !== "*" ||
+    owner !== "*" ||
+    client !== "*";
   const exportParams = new URLSearchParams({
     from: String((payload?.to ?? 0) - windowMs),
     to: String(payload?.to ?? 0),
@@ -517,6 +582,9 @@ export function SiteActivityView() {
     kind: kind === "*" ? "" : kind,
     search,
   });
+  sourceLists.forEach((name) => exportParams.append("sourceList", name));
+  destinationLists.forEach((name) => exportParams.append("destinationList", name));
+  const listOptions = (payload?.listNames ?? []).map((name) => ({ value: name, label: name }));
   const location = (ip: string) => locationLabel(payload?.locations?.[ip]);
   const annotated = (ip: string) => [ip, location(ip)].filter(Boolean).join(" · ");
   const matches = (v: Visit, ip: string) => payload?.addressLists?.[v.router ?? ""]?.[ip];
@@ -537,7 +605,6 @@ export function SiteActivityView() {
   const firstRow = page * PAGE_SIZE + 1;
   const lastRow = page * PAGE_SIZE + visits.length;
 
-  const visitKey = (v: Visit, i: number): string => `${v.client}:${v.destination}:${v.domain}:${i}`;
   const visitDrawer = ((): ReactNode => {
     if (openRow == null) return null;
     const v = visits[openRow];
@@ -549,7 +616,7 @@ export function SiteActivityView() {
         onClose={() => setOpenRow(null)}
         label={`Destination details: ${v.domain ?? v.destination}`}
         storageKey="site-activity"
-        rowKey={visitKey(v, at)}
+        rowKey={visitKey(v)}
         title={v.domain ?? "Unidentified"}
         meta={`${visitOwner(v)} · ${annotated(v.client)}`}
         chips={<span className="monitor-chip">{sourceLabel[v.source]}</span>}
@@ -609,6 +676,8 @@ export function SiteActivityView() {
   })();
 
   function clearFilters() {
+    setSourceLists([]);
+    setDestinationLists([]);
     setSearch("");
     setKind("*");
     setOwner("*");
@@ -986,6 +1055,39 @@ export function SiteActivityView() {
         )}
       </div>
 
+      <div className="site-list-filters">
+        <div>
+          <span>Source address lists</span>
+          <MultiSelect
+            label="Source address lists"
+            noun="list"
+            placeholder="Any source list"
+            value={sourceLists}
+            options={listOptions}
+            onChange={(values) => {
+              setSourceLists(values);
+              setPage(0);
+            }}
+          />
+        </div>
+        <div>
+          <span>Destination address lists</span>
+          <MultiSelect
+            label="Destination address lists"
+            noun="list"
+            placeholder="Any destination list"
+            value={destinationLists}
+            options={listOptions}
+            onChange={(values) => {
+              setDestinationLists(values);
+              setPage(0);
+            }}
+          />
+        </div>
+        {!!payload?.unavailableLists?.length && (
+          <small>Address lists unavailable for {payload.unavailableLists.join(", ")}</small>
+        )}
+      </div>
       <MonitorPanel
         title="Destination map"
         description={
@@ -1043,7 +1145,7 @@ export function SiteActivityView() {
               <div ref={rowsRef}>
                 {visits.map((v, i) => (
                   <RowMenu
-                    key={visitKey(v, i)}
+                    key={visitKey(v)}
                     title={v.domain ?? v.destination}
                     sub={`${visitOwner(v)} · ${annotated(v.client)} · ${lastSeenLabel(v.lastSeen)}`}
                     onOpen={() => setOpenRow(i)}
@@ -1157,7 +1259,24 @@ export function SiteActivityView() {
                       >
                         {lastSeenLabel(v.lastSeen)}
                       </time>
-                      <RowMore />
+                      <span className="site-row-actions">
+                        <button
+                          type="button"
+                          className="site-add-ip"
+                          aria-label="Add to address list"
+                          title="Add to address list"
+                          disabled={!payload?.routers.length}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setNotice("");
+                            setAdding(v);
+                          }}
+                        >
+                          <ListPlus size={17} />
+                        </button>
+                        <RowMore />
+                      </span>
                     </div>
                   </RowMenu>
                 ))}
@@ -1196,6 +1315,32 @@ export function SiteActivityView() {
         Clients on encrypted DNS, another VPN or hardware-offloaded paths may be missing. One IP can
         host several sites.
       </p>
+      {notice && (
+        <div role="status" className="site-add-notice">
+          {notice}
+          <button onClick={() => setNotice("")} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      )}
+      {adding && payload && (
+        <SiteAddressDialog
+          client={adding.client}
+          destination={adding.destination}
+          routers={payload.routers}
+          initialRouter={
+            [payload.policy.device, adding.router, ...payload.routers].find(
+              (r) => r && payload.routers.includes(r),
+            ) || ""
+          }
+          onClose={() => setAdding(null)}
+          onSaved={(message) => {
+            setAdding(null);
+            setNotice(message);
+            setRevision((n) => n + 1);
+          }}
+        />
+      )}
       {visitDrawer}
     </div>
   );

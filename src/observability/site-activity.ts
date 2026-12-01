@@ -36,6 +36,8 @@ export interface SitePolicy {
   until: number | null;
 }
 export interface SiteFilters {
+  sourceMatches?: [string, string][];
+  destinationMatches?: [string, string][];
   from: number;
   to: number;
   client: string;
@@ -52,6 +54,7 @@ export interface SiteSummary {
 }
 
 export interface SiteActivityStore {
+  readonly updates: EventTarget;
   answer(
     client: string,
     destination: string,
@@ -82,6 +85,7 @@ export interface SiteActivityStore {
   setPolicy(policy: SitePolicy): void;
   allows(client: string, at: number): boolean;
   identities(from: number, to: number): SiteIdentity[];
+  endpoints(from: number, to: number): { router: string; ip: string }[];
   visits(filters: SiteFilters, offset: number, limit?: number): SiteVisit[];
   summary(filters: SiteFilters): SiteSummary;
   clients(from: number, to: number): string[];
@@ -223,6 +227,7 @@ export function proxyVisit(message: string): { client: string; host: string } | 
 }
 
 class SqliteSiteActivityStore implements SiteActivityStore {
+  readonly updates = new EventTarget();
   private currentPolicy: SitePolicy = { enabled: true, owners: [], until: null };
   constructor(private db: Database) {
     db.run("PRAGMA journal_mode=WAL");
@@ -303,6 +308,7 @@ class SqliteSiteActivityStore implements SiteActivityStore {
       ON CONFLICT(router,client,destination,domain,source,bucket) DO UPDATE SET
       first_seen=MIN(first_seen,excluded.first_seen), last_seen=MAX(last_seen,excluded.last_seen),
       bytes=bytes+excluded.bytes, connections=connections+1`);
+    let changed = false;
     this.db.transaction(() => {
       for (const r of records) {
         if (
@@ -315,6 +321,7 @@ class SqliteSiteActivityStore implements SiteActivityStore {
           continue;
         const domains = match.all(router, r.src, r.dst, r.start, r.start) as { domain: string }[];
         const domain = domains.length === 1 ? domains[0].domain : "";
+        changed = true;
         upsert.run(
           router,
           r.src,
@@ -328,6 +335,7 @@ class SqliteSiteActivityStore implements SiteActivityStore {
         );
       }
     })();
+    if (changed) this.updates.dispatchEvent(new Event("change"));
   }
   proxy(
     id: string,
@@ -337,7 +345,7 @@ class SqliteSiteActivityStore implements SiteActivityStore {
     router = this.currentPolicy.device ?? "",
   ): void {
     if (!id || !isIP(client) || !this.allows(client, at) || !validSiteHost(host)) return;
-    this.db.transaction(() => {
+    const changed = this.db.transaction(() => {
       const inserted = this.db
         .query("INSERT OR IGNORE INTO site_proxy_ids VALUES (?,?)")
         .run(id, at);
@@ -347,7 +355,9 @@ class SqliteSiteActivityStore implements SiteActivityStore {
         ON CONFLICT(router,client,destination,domain,source,bucket) DO UPDATE SET
         last_seen=MAX(last_seen,excluded.last_seen),connections=connections+1`)
         .run(router, client, "", host, "proxy", Math.floor(at / 300_000) * 300_000, at, at, 0);
+      return true;
     })();
+    if (changed) this.updates.dispatchEvent(new Event("change"));
   }
   proxyDestination(
     client: string,
@@ -382,6 +392,7 @@ class SqliteSiteActivityStore implements SiteActivityStore {
         at,
         Math.max(0, bytes),
       );
+    this.updates.dispatchEvent(new Event("change"));
   }
   identify(rows: SiteIdentity[]): void {
     const insert = this.db.query("INSERT OR REPLACE INTO site_identity VALUES (?,?,?,?,?,?)");
@@ -435,7 +446,9 @@ class SqliteSiteActivityStore implements SiteActivityStore {
       SELECT rowid FROM site_identity WHERE client=a.client AND (a.router='' OR device=a.router) AND observed<=a.last_seen
         AND observed>=a.first_seen-600000 ORDER BY observed DESC LIMIT 1)
     WHERE a.last_seen>=? AND a.first_seen<? AND (?='' OR a.client=?)
-      AND (?='' OR a.domain LIKE ? OR a.destination LIKE ?))`;
+      AND (?='' OR a.domain LIKE ? OR a.destination LIKE ?)
+      AND (?='' OR (a.router,a.client) IN (SELECT value->>0,value->>1 FROM json_each(?)))
+      AND (?='' OR (a.router,a.destination) IN (SELECT value->>0,value->>1 FROM json_each(?))))`;
   private filterArgs(f: SiteFilters): (string | number)[] {
     return [
       f.from,
@@ -445,12 +458,23 @@ class SqliteSiteActivityStore implements SiteActivityStore {
       f.search,
       `%${f.search}%`,
       `%${f.search}%`,
+      f.sourceMatches ? "filter" : "",
+      JSON.stringify(f.sourceMatches ?? []),
+      f.destinationMatches ? "filter" : "",
+      JSON.stringify(f.destinationMatches ?? []),
       f.kind,
       f.kind,
       f.kind,
       f.owner,
       f.owner,
     ];
+  }
+  endpoints(from: number, to: number) {
+    return this.db
+      .query<{ router: string; ip: string }, [number, number, number, number]>(
+        `SELECT router,client ip FROM site_router_activity WHERE last_seen>=? AND last_seen<? UNION SELECT router,destination ip FROM site_router_activity WHERE last_seen>=? AND last_seen<?`,
+      )
+      .all(from, to, from, to);
   }
   visits(filters: SiteFilters, offset: number, limit = 100): SiteVisit[] {
     const rows = this.db

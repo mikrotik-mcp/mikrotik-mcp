@@ -33,30 +33,34 @@ export async function readAddressListRows(device: string, family: number) {
   }
   return rows;
 }
+export function siteAddressEntries(device: string, family: number) {
+  const config = getDevice(device);
+  const key = JSON.stringify([device, family]);
+  let saved = cache.get(key);
+  if (!saved || saved.device !== config || saved.until <= Date.now()) {
+    saved = {
+      device: config,
+      until: Date.now() + 60000,
+      reading: readAddressListRows(device, family).then((rows) =>
+        rows.flatMap((row) => {
+          const interval = addressInterval(row.address, family);
+          return interval ? [{ ...interval, row }] : [];
+        }),
+      ),
+    };
+    cache.set(key, saved);
+  }
+  return saved.reading;
+}
 export async function siteAddressMatches(device: string, ips: string[]) {
   const matches: Record<string, Row[] | null> = {};
-  const config = getDevice(device);
+
   await Promise.all(
     [4, 6].map(async (family) => {
       const addresses = ips.filter((ip) => isIP(ip) === family);
       if (!addresses.length) return;
-      const key = JSON.stringify([device, family]);
-      let saved = cache.get(key);
-      if (!saved || saved.device !== config || saved.until <= Date.now()) {
-        saved = {
-          device: config,
-          until: Date.now() + 60000,
-          reading: readAddressListRows(device, family).then((rows) =>
-            rows.flatMap((row) => {
-              const interval = addressInterval(row.address, family);
-              return interval ? [{ ...interval, row }] : [];
-            }),
-          ),
-        };
-        cache.set(key, saved);
-      }
       try {
-        const rows = await saved.reading;
+        const rows = await siteAddressEntries(device, family);
         for (const ip of addresses) {
           const n = numeric(ip);
           matches[ip] = rows.filter((r) => r.low <= n && n <= r.high).map((r) => r.row);
