@@ -43,6 +43,37 @@ describe("RouterOS 7.25 command compatibility", () => {
     expect(command).not.toHaveBeenCalled();
   });
 
+  test("WireGuard peer inventory requests health fields and reads the implicit item ID", async () => {
+    command.mockResolvedValue("");
+    expect(
+      await invoke(wireguardTools, "list_wireguard_peers", {
+        interface_filter: "wg-home",
+        disabled_only: true,
+      }),
+    ).toBe("No WireGuard peers found.");
+    const read = command.mock.calls[0][0];
+    const fields = read.match(/proplist=([^ ]+)/)?.[1].split(",");
+    expect(fields).toEqual(
+      expect.arrayContaining([
+        "public-key",
+        "allowed-address",
+        "endpoint-address",
+        "endpoint-port",
+        "current-endpoint-address",
+        "current-endpoint-port",
+        "last-handshake",
+        "rx",
+        "tx",
+      ]),
+    );
+    // RouterOS returns .id implicitly and rejects it as a requested property.
+    expect(fields).not.toContain(".id");
+    expect(fields).not.toContain("preshared-key");
+    expect(read).toContain('".id"');
+    expect(read).toContain("where interface=wg-home disabled=yes");
+    expect(read).toContain('"unavailable"');
+  });
+
   test("WireGuard sends client MTU and can unset the generated client listen port", async () => {
     await invoke(wireguardTools, "update_wireguard_peer", {
       peer_id: "*A",

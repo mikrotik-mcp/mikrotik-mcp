@@ -25,6 +25,20 @@ const resolvePeerId = ruleResolver("/interface wireguard peers");
 const peerNotFound = (id: string): string =>
   notFoundMessage("WireGuard peer", id, "list_wireguard_peers");
 
+const peerListFields = [
+  "interface",
+  "disabled",
+  "public-key",
+  "allowed-address",
+  "endpoint-address",
+  "endpoint-port",
+  "current-endpoint-address",
+  "current-endpoint-port",
+  "last-handshake",
+  "rx",
+  "tx",
+];
+
 export const wireguardTools: ToolModule = [
   // ── WireGuard Interface Management ────────────────────────────────────────
   defineTool({
@@ -434,12 +448,18 @@ export const wireguardTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Listing WireGuard peers");
-      const filters: string[] = [];
-      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-      if (a.disabled_only) filters.push("disabled=yes");
-
+      const read = new Cmd("/interface wireguard peers print")
+        .raw("as-value")
+        .raw(`proplist=${peerListFields.join(",")}`);
+      if (a.interface_filter || a.disabled_only) {
+        read.raw("where");
+        if (a.interface_filter) read.set("interface", a.interface_filter);
+        if (a.disabled_only) read.set("disabled", "yes");
+      }
+      // as-value includes the internal item ID and does not truncate columns to the SSH terminal width.
+      const fields = [".id", ...peerListFields].map((field) => quoted(field)).join(";");
       const result = await executeMikrotikCommand(
-        `/interface wireguard peers print${whereClause(filters)}`,
+        `:foreach peer in=[${read.build()}] do={ :foreach field in={${fields}} do={ :local value [:tostr ($peer->$field)]; :if ([:len $value]=0) do={ :put ($field . "=" . "unavailable") } else={ :put ($field . "=" . $value) } }; :put "" }`,
         ctx,
       );
       return isEmpty(result) ? "No WireGuard peers found." : `WIREGUARD PEERS:\n\n${result}`;
