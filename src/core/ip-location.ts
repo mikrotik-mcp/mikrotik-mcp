@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import ipaddr from "ipaddr.js";
 import { Reader } from "maxmind";
 import type { CityResponse, AsnResponse } from "maxmind";
@@ -39,24 +40,54 @@ function openLocal() {
   ).then(() => {}));
 }
 
-async function refresh() {
-  await openLocal();
-  const listing = await fetch(
-    `https://api.github.com/repos/${repo}/contents/${folder}?ref=master`,
-    {
-      signal: AbortSignal.timeout(15000),
-    },
-  );
-  if (!listing.ok) throw new Error(`GitHub database listing: HTTP ${listing.status}`);
-  const entries = (await listing.json()) as GitFile[];
-  await mkdir(cacheDir, { recursive: true });
-  for (const kind of files) {
+const maxRetries = 10;
+const downloadTimeoutMs = 20 * 60 * 1000;
+
+class PermanentHttpError extends Error {}
+
+async function withRetry<T>(label: string, operation: () => Promise<T>): Promise<T> {
+  for (let retries = 0; ; retries++) {
     try {
-      await refreshFile(kind, entries);
+      return await operation();
     } catch (error) {
-      logger.warn(`Could not update ${kind}.mmdb: ${String(error)}`);
+      if (error instanceof PermanentHttpError || retries >= maxRetries) throw error;
+      const delay = 1000 * 2 ** retries;
+      logger.warn(`${label}: retry ${retries + 1}/${maxRetries} in ${delay} ms: ${String(error)}`);
+      await sleep(delay);
     }
   }
+}
+
+function checkResponse(response: Response, label: string) {
+  if (response.ok) return;
+  const message = `${label}: HTTP ${response.status}`;
+  if (response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status))
+    throw new PermanentHttpError(message);
+  throw new Error(message);
+}
+
+async function refresh() {
+  await openLocal();
+  const entries = await withRetry("GitHub database listing", async () => {
+    const listing = await fetch(
+      `https://api.github.com/repos/${repo}/contents/${folder}?ref=master`,
+      {
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+    checkResponse(listing, "GitHub database listing");
+    return (await listing.json()) as GitFile[];
+  });
+  await mkdir(cacheDir, { recursive: true });
+  await Promise.all(
+    files.map(async (kind) => {
+      try {
+        await refreshFile(kind, entries);
+      } catch (error) {
+        logger.warn(`Could not update ${kind}.mmdb: ${String(error)}`);
+      }
+    }),
+  );
 }
 type GitFile = { name: string; sha: string; size: number };
 async function refreshFile(kind: Kind, entries: GitFile[]) {
@@ -71,12 +102,15 @@ async function refreshFile(kind: Kind, entries: GitFile[]) {
   )
     throw new Error(`Invalid GitHub metadata for ${name}`);
   if (loaded.get(kind)?.sha === entry.sha) return;
-  const res = await fetch(`https://raw.githubusercontent.com/${repo}/master/${folder}/${name}`, {
-    signal: AbortSignal.timeout(180000),
+  const bytes = await withRetry(name, async () => {
+    const res = await fetch(`https://raw.githubusercontent.com/${repo}/master/${folder}/${name}`, {
+      signal: AbortSignal.timeout(downloadTimeoutMs),
+    });
+    checkResponse(res, name);
+    const data = Buffer.from(await res.arrayBuffer());
+    if (data.length !== entry.size) throw new Error(`Incomplete ${name}`);
+    return data;
   });
-  if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
-  if (bytes.length !== entry.size) throw new Error(`Incomplete ${name}`);
   const next = database(kind, bytes);
   if (next.sha !== entry.sha) throw new Error(`Content hash mismatch for ${name}`);
   const tmp = join(cacheDir, `${name}.${randomUUID()}.tmp`);
