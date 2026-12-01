@@ -30,3 +30,7 @@ coverage
 docs
 raycast
 assets/iplocation/
+.cache
+.mcpb-cache
+.mcpb-build
+.playwright-mcp

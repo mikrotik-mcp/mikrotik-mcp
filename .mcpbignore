@@ -40,3 +40,5 @@ bun.lock
 *.log
 *.sh
 *.ps1
+.cache
+.playwright-mcp
