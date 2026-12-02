@@ -7,12 +7,13 @@ import { readOperationBody, DashboardInputError } from "./bounded-request";
 import { recordToolCall } from "./recorder";
 
 const sections = {
+  // RouterOS returns .id implicitly and rejects it in print proplist.
   scripts: [
     "/system script",
-    ".id,name,owner,comment,policy,dont-require-permissions,run-count,last-started,invalid",
+    "name,owner,comment,policy,dont-require-permissions,run-count,last-started,invalid",
   ],
-  jobs: ["/system script job", ".id,script,owner,started,policy"],
-  environment: ["/system script environment", ".id,name,user,value"],
+  jobs: ["/system script job", "script,owner,started,policy"],
+  environment: ["/system script environment", "name,value"],
 } as const;
 const id = z.string().regex(/^\*[0-9a-f]+$/i);
 const name = z.string().min(1).max(255);
@@ -98,7 +99,7 @@ export async function routerScriptRoutes(req: Request, url: URL) {
       const lines = data.trim().split(/\r?\n/);
       if (lines.pop() !== "scripts-complete")
         throw new Error(
-          "Could not read complete RouterOS script records. This view requires RouterOS JSON serialization.",
+          `RouterOS did not finish reading ${section}. ${looksLikeError(data) && !data.includes("{") ? data.trim().slice(0, 180) : "Refresh to try again."}`,
         );
       return Response.json(
         { rows: lines.filter(Boolean).map((line) => JSON.parse(line)) },

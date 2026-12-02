@@ -280,7 +280,7 @@ function Repository({
       ? ["name", "owner", "comment", "run-count", "last-started"]
       : section === "jobs"
         ? ["script", "owner", "started", "policy"]
-        : ["name", "user", "value"];
+        : ["name", "value"];
   const filtered = rows?.filter((row) =>
     columns.some((k) => text(row[k]).toLowerCase().includes(search.toLowerCase())),
   );

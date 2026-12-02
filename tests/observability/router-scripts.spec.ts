@@ -39,3 +39,17 @@ test("round-trips multiline script source in a detail record", async () => {
   expect(await response?.json()).toEqual({ rows: [row] });
   expect(mocks.run.mock.calls[0]?.[0]).toContain(",source where .id=*1");
 });
+test.each(["scripts", "jobs", "environment"])(
+  "requests supported print fields for %s",
+  async (section) => {
+    const request = new URL(url);
+    request.searchParams.set("section", section);
+    await routerScriptRoutes(new Request(request), request);
+    const fields = String(mocks.run.mock.calls[0]?.[0])
+      .match(/proplist=([^\]]+)/)?.[1]
+      ?.split(",");
+    expect(fields).toBeDefined();
+    expect(fields).not.toContain(".id");
+    if (section === "environment") expect(fields).toEqual(["name", "value"]);
+  },
+);
