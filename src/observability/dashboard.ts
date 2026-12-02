@@ -1757,6 +1757,37 @@ export async function runDashboard(
     ca: typeof configAdmin,
     tl: string,
   ): Promise<Response> {
+    if (url.pathname === "/api/ip-databases" || url.pathname === "/api/ip-databases/download") {
+      const { ipUpdateStatus, saveIpUpdateSettings, updateIpDatabases } =
+        await import("../core/ip-location");
+      if (req.method === "GET" && url.pathname === "/api/ip-databases")
+        return json(ipUpdateStatus());
+      if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const origin = req.headers.get("origin");
+      if (
+        (origin && origin !== url.origin) ||
+        req.headers.get("sec-fetch-site") === "cross-site" ||
+        !req.headers.get("content-type")?.startsWith("application/json")
+      )
+        return json({ error: "A same-origin JSON request is required" }, 403);
+      if (url.pathname.endsWith("/download")) {
+        if (ipUpdateStatus().running)
+          return json({ error: "A database update is already running" }, 409);
+        const selection = z
+          .object({ target: z.enum(["city", "asn", "both"]).default("both") })
+          .strict()
+          .safeParse(await req.json().catch(() => null));
+        if (!selection.success) return json({ error: "Choose city, asn or both" }, 400);
+        void updateIpDatabases(selection.data.target);
+        return json(ipUpdateStatus(), 202);
+      }
+      try {
+        saveIpUpdateSettings(await req.json());
+        return json(ipUpdateStatus());
+      } catch (error) {
+        return json({ error: String(error) }, 400);
+      }
+    }
     if (url.pathname === "/api/interfaces/stream" && req.method === "GET") {
       const device = url.searchParams.get("device");
       if (!device) return json({ error: "device required" }, 400);
