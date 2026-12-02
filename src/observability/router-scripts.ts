@@ -6,6 +6,7 @@ import { getConfig, listDevices } from "../core/runtime";
 import { readOperationBody, DashboardInputError } from "./bounded-request";
 import { recordToolCall } from "./recorder";
 
+const editing = new Set<string>();
 const sections = {
   // RouterOS returns .id implicitly and rejects it in print proplist.
   scripts: [
@@ -25,8 +26,12 @@ const script = z.object({
   skipPermissions: z.boolean(),
 });
 const operation = z.discriminatedUnion("action", [
-  script.extend({ action: z.literal("create") }),
-  script.extend({ action: z.literal("edit"), id }),
+  script.extend({ action: z.literal("create"), preservePolicy: z.boolean().optional() }),
+  script.extend({
+    action: z.literal("edit"),
+    id,
+    baseRevision: z.number().int().positive().optional(),
+  }),
   z.object({ action: z.enum(["run", "launch", "delete", "stop", "unset"]), id }),
   z.object({ action: z.literal("variable"), name, value: z.string().max(65536) }),
   z.object({ action: z.literal("set-variable"), id, value: z.string().max(65536) }),
@@ -42,7 +47,8 @@ export function scriptCommand(body: z.infer<typeof operation>) {
         .set("source", body.source)
         .set("comment", body.comment)
         .bool("dont-require-permissions", body.skipPermissions);
-      if (body.action === "edit" || body.policy) cmd.set("policy", body.policy);
+      if (body.action === "edit" || body.preservePolicy || body.policy)
+        cmd.set("policy", body.policy);
       return cmd.build();
     }
     case "launch":
@@ -71,6 +77,7 @@ export async function routerScriptRoutes(req: Request, url: URL) {
     devices = listDevices();
   let action = "",
     failed = false;
+  let editLock: string | undefined;
   const ts = Date.now();
   try {
     if (config.dashboard.terminal === false)
@@ -83,12 +90,9 @@ export async function routerScriptRoutes(req: Request, url: URL) {
     if (!devices.names.includes(device)) throw new DashboardInputError(400, "Unknown router");
     const run = (cmd: string) =>
       executeMikrotikCommand(cmd, createContext(undefined, device), { maxMs: 30000 });
-    if (req.method === "GET") {
-      const section = z
-        .enum(["scripts", "jobs", "environment"])
-        .parse(url.searchParams.get("section") ?? "scripts");
+    const readRows = async (section: keyof typeof sections, key: string | null) => {
       const [scope, fields] = sections[section];
-      const key = url.searchParams.get("id");
+
       const query = new Cmd(`${scope} print`)
         .raw("as-value")
         .raw(`proplist=${fields}${section === "scripts" && key ? ",source" : ""}`);
@@ -101,19 +105,62 @@ export async function routerScriptRoutes(req: Request, url: URL) {
         throw new Error(
           `RouterOS did not finish reading ${section}. ${looksLikeError(data) && !data.includes("{") ? data.trim().slice(0, 180) : "Refresh to try again."}`,
         );
-      return Response.json(
-        { rows: lines.filter(Boolean).map((line) => JSON.parse(line)) },
-        { headers: { "cache-control": "no-store" } },
-      );
+      return lines.filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>);
+    };
+    const capture = async (key: string, row: Record<string, unknown>) => {
+      if (typeof row.source !== "string" || typeof row.name !== "string")
+        throw new Error("Cannot snapshot incomplete script");
+      const { observeScript } = await import("./script-versions");
+      return observeScript(config.dashboard.dbPath, device, key, {
+        name: row.name,
+        source: row.source,
+        comment: String(row.comment ?? ""),
+        policy: Array.isArray(row.policy) ? row.policy.join(",") : String(row.policy ?? ""),
+        skipPermissions: ["yes", "true"].includes(String(row["dont-require-permissions"])),
+      });
+    };
+    if (req.method === "GET") {
+      const section = z
+        .enum(["scripts", "jobs", "environment"])
+        .parse(url.searchParams.get("section") ?? "scripts");
+      const key = url.searchParams.get("id");
+      const rows = await readRows(section, key);
+      const versions =
+        key && section === "scripts" && rows[0] && url.searchParams.has("history")
+          ? await capture(key, rows[0])
+          : undefined;
+      return Response.json({ rows, versions }, { headers: { "cache-control": "no-store" } });
     }
     if (req.method !== "POST") throw new DashboardInputError(405, "Method not allowed");
     if (config.readOnly) throw new DashboardInputError(403, "Server is read-only");
     const body = operation.parse(JSON.parse(await readOperationBody(req, 2 * 1024 * 1024)));
     action = body.action;
-    const output = await run(`{ ${scriptCommand(body)}; :put "scripts-complete" }`);
+    if (body.action === "edit") {
+      const lock = JSON.stringify([device, body.id]);
+      if (editing.has(lock)) throw new DashboardInputError(409, "Another save is in progress");
+      editing.add(lock);
+      editLock = lock;
+      const [row] = await readRows("scripts", body.id);
+      if (!row) throw new DashboardInputError(404, "Script no longer exists");
+      const history = await capture(body.id, row);
+      if (body.baseRevision && history[0]?.revision !== body.baseRevision)
+        throw new DashboardInputError(
+          409,
+          "Script changed on the router. Reopen the editor before saving.",
+        );
+    }
+    const command =
+      body.action === "create" ? `:put [${scriptCommand(body)}]` : scriptCommand(body);
+    const output = await run(`{ ${command}; :put "scripts-complete" }`);
     const lines = output.trimEnd().split(/\r?\n/);
     if (lines.pop() !== "scripts-complete" || (looksLikeError(output) && action !== "run"))
       throw new Error("Router did not confirm the operation");
+    if (body.action === "create" || body.action === "edit") {
+      const key = body.action === "edit" ? body.id : id.parse(lines[0]);
+      const [row] = await readRows("scripts", key);
+      if (!row) throw new Error("Saved on the router, but the revision could not be read");
+      await capture(key, row);
+    }
     return Response.json(
       { message: lines.join("\n") || "Completed" },
       { headers: { "cache-control": "no-store" } },
@@ -132,6 +179,7 @@ export async function routerScriptRoutes(req: Request, url: URL) {
       },
     );
   } finally {
+    if (editLock) editing.delete(editLock);
     if (action)
       recordToolCall({
         tool: "dashboard_router_scripts",
