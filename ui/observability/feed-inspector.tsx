@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Copy, ExternalLink, FileJson, TriangleAlert } from "lucide-react";
 import { DetailBlock, DetailList, DurationBar, RowDrawer } from "./kit";
+import { CopyButton } from "./atoms";
 import { clock } from "./format";
 import { highlightDeviceOutput } from "./highlight";
 import {
@@ -173,7 +174,22 @@ export function FeedInspector({
                     ? [{ label: "Transport", value: event.deviceTransport.toUpperCase() }]
                     : []),
                   { label: "Risk", value: event.risk },
-                  { label: "Call ID", value: event.id, mono: true },
+                  {
+                    label: "Call ID",
+                    value: (
+                      <span className="inline-flex max-w-full items-center gap-1">
+                        <span className="min-w-0 break-all">{event.id}</span>
+                        <CopyButton
+                          key={event.id}
+                          icon
+                          text={event.id}
+                          title="Copy full call ID"
+                          label="Copy full call ID"
+                        />
+                      </span>
+                    ),
+                    mono: true,
+                  },
                 ]}
               />
               {input}
