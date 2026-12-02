@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from "node:fs";
+import { z } from "zod";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -40,18 +42,112 @@ function openLocal() {
   ).then(() => {}));
 }
 
-const maxRetries = 10;
-const downloadTimeoutMs = 20 * 60 * 1000;
+const settingsSchema = z
+  .object({
+    startup: z.boolean(),
+    scheduled: z.boolean(),
+    timeZone: z
+      .string()
+      .min(1)
+      .max(100)
+      .refine((zone) => {
+        try {
+          return Boolean(Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone);
+        } catch {
+          return false;
+        }
+      }, "Invalid time zone")
+      .default("UTC"),
+    dailyTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+    retries: z.number().int().min(0).max(10),
+    timeoutMinutes: z.number().int().min(1).max(60),
+  })
+  .strict();
+export const ipUpdateSettingsPatch = settingsSchema
+  .partial()
+  .extend({
+    timeZone: settingsSchema.shape.timeZone.removeDefault().optional(),
+  })
+  .refine((patch) => Object.keys(patch).length > 0, "Provide at least one setting");
+const defaults = {
+  startup: true,
+  scheduled: true,
+  dailyTime: "03:00",
+  timeZone: "UTC",
+  retries: 10,
+  timeoutMinutes: 20,
+};
+let settings = { ...defaults };
+const settingsPath = join(cacheDir, "updates.json");
+let job: Bun.CronJob | undefined;
+type FileProgress = {
+  phase:
+    | "Idle"
+    | "Checking"
+    | "Downloading"
+    | "Retrying"
+    | "Verifying"
+    | "Updated"
+    | "Current"
+    | "Failed";
+  received: number;
+  total: number;
+  detail: string;
+};
+const idle = (): FileProgress => ({ phase: "Idle", received: 0, total: 0, detail: "" });
+const progress = { city: idle(), asn: idle() };
+let lastFinished: string | null = null;
+const attemptStarted = { city: 0, asn: 0 };
+function transferStatus(kind: Kind) {
+  const state = progress[kind];
+  const elapsed = (performance.now() - attemptStarted[kind]) / 1000;
+  const bytesPerSecond =
+    state.phase === "Downloading" && elapsed > 0 ? state.received / elapsed : 0;
+  const remaining = state.total - state.received;
+  const finishesAt =
+    bytesPerSecond > 0 && remaining > 0 ? Date.now() + (remaining / bytesPerSecond) * 1000 : null;
+  return { ...state, bytesPerSecond, finishesAt };
+}
+export function ipUpdateStatus() {
+  return {
+    settings,
+    nextDailyAt: globalThis.Bun.cron
+      .parse(dailyExpression(), Date.now(), { tz: settings.timeZone })
+      ?.toISOString(),
+    running: Boolean(updating),
+    files: { city: transferStatus("city"), asn: transferStatus("asn") },
+    lastFinished,
+  };
+}
+export function saveIpUpdateSettings(input: unknown) {
+  const next = settingsSchema.parse(input);
+  mkdirSync(cacheDir, { recursive: true });
+  const tmp = `${settingsPath}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(tmp, JSON.stringify(next));
+    renameSync(tmp, settingsPath);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+  settings = next;
+  schedule();
+}
 
 class PermanentHttpError extends Error {}
 
-async function withRetry<T>(label: string, operation: () => Promise<T>): Promise<T> {
+async function withRetry<T>(
+  label: string,
+  operation: () => Promise<T>,
+  retrying?: (detail: string) => void,
+): Promise<T> {
+  const maxRetries = settings.retries;
   for (let retries = 0; ; retries++) {
     try {
       return await operation();
     } catch (error) {
       if (error instanceof PermanentHttpError || retries >= maxRetries) throw error;
       const delay = 1000 * 2 ** retries;
+      retrying?.(`Retry ${retries + 1}/${maxRetries} in ${delay / 1000}s`);
       logger.warn(`${label}: retry ${retries + 1}/${maxRetries} in ${delay} ms: ${String(error)}`);
       await sleep(delay);
     }
@@ -66,7 +162,7 @@ function checkResponse(response: Response, label: string) {
   throw new Error(message);
 }
 
-async function refresh() {
+async function refresh(selected: readonly Kind[]) {
   await openLocal();
   const entries = await withRetry("GitHub database listing", async () => {
     const listing = await fetch(
@@ -80,10 +176,11 @@ async function refresh() {
   });
   await mkdir(cacheDir, { recursive: true });
   await Promise.all(
-    files.map(async (kind) => {
+    selected.map(async (kind) => {
       try {
         await refreshFile(kind, entries);
       } catch (error) {
+        Object.assign(progress[kind], { phase: "Failed", detail: String(error) });
         logger.warn(`Could not update ${kind}.mmdb: ${String(error)}`);
       }
     }),
@@ -101,16 +198,37 @@ async function refreshFile(kind: Kind, entries: GitFile[]) {
     entry.size > 256 * 1024 * 1024
   )
     throw new Error(`Invalid GitHub metadata for ${name}`);
-  if (loaded.get(kind)?.sha === entry.sha) return;
-  const bytes = await withRetry(name, async () => {
-    const res = await fetch(`https://raw.githubusercontent.com/${repo}/master/${folder}/${name}`, {
-      signal: AbortSignal.timeout(downloadTimeoutMs),
-    });
-    checkResponse(res, name);
-    const data = Buffer.from(await res.arrayBuffer());
-    if (data.length !== entry.size) throw new Error(`Incomplete ${name}`);
-    return data;
-  });
+  const state = progress[kind];
+  state.total = entry.size;
+  if (loaded.get(kind)?.sha === entry.sha) {
+    state.phase = "Current";
+    return;
+  }
+  const bytes = await withRetry(
+    name,
+    async () => {
+      attemptStarted[kind] = performance.now();
+      Object.assign(state, { phase: "Downloading", received: 0, detail: "" });
+      const res = await fetch(
+        `https://raw.githubusercontent.com/${repo}/master/${folder}/${name}`,
+        {
+          signal: AbortSignal.timeout(settings.timeoutMinutes * 60000),
+        },
+      );
+      checkResponse(res, name);
+      if (!res.body) throw new Error(`Empty response for ${name}`);
+      const data = Buffer.allocUnsafe(entry.size);
+      for await (const chunk of res.body) {
+        if (state.received + chunk.length > data.length) throw new Error(`Oversized ${name}`);
+        data.set(chunk, state.received);
+        state.received += chunk.length;
+      }
+      if (state.received !== entry.size) throw new Error(`Incomplete ${name}`);
+      return data;
+    },
+    (detail) => Object.assign(state, { phase: "Retrying", detail }),
+  );
+  state.phase = "Verifying";
   const next = database(kind, bytes);
   if (next.sha !== entry.sha) throw new Error(`Content hash mismatch for ${name}`);
   const tmp = join(cacheDir, `${name}.${randomUUID()}.tmp`);
@@ -118,21 +236,51 @@ async function refreshFile(kind: Kind, entries: GitFile[]) {
     await writeFile(tmp, bytes);
     await rename(tmp, join(cacheDir, name));
     loaded.set(kind, next);
+    state.phase = "Updated";
   } finally {
     await rm(tmp, { force: true });
   }
 }
+export function updateIpDatabases(target: Kind | "both" = "both") {
+  if (updating) return updating;
+  const selected = target === "both" ? files : [target];
+  for (const kind of selected) progress[kind] = { ...idle(), phase: "Checking" };
+  updating = refresh(selected)
+    .catch((error) => {
+      for (const kind of selected)
+        Object.assign(progress[kind], { phase: "Failed", detail: String(error) });
+      logger.warn(`IP database update failed: ${String(error)}`);
+    })
+    .finally(() => {
+      updating = undefined;
+      lastFinished = new Date().toISOString();
+    });
+  return updating;
+}
+function dailyExpression() {
+  const [hour, minute] = settings.dailyTime.split(":").map(Number);
+  return `${minute} ${hour} * * *`;
+}
+function schedule() {
+  job?.stop();
+  job = settings.scheduled
+    ? globalThis.Bun.cron(dailyExpression(), () => updateIpDatabases(), { tz: settings.timeZone })
+    : undefined;
+}
 export function startIpLocationUpdates() {
-  const update = () =>
-    (updating ??= refresh()
-      .catch((error) => {
-        logger.warn(`IP database update failed: ${String(error)}`);
-      })
-      .finally(() => {
-        updating = undefined;
-      }));
-  void update();
-  return globalThis.Bun.cron("0 3 * * *", update, { tz: "UTC" });
+  try {
+    settings = settingsSchema.parse(JSON.parse(readFileSync(settingsPath, "utf8")));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+      logger.warn(`Invalid IP database settings: ${String(error)}`);
+  }
+  schedule();
+  if (settings.startup) void updateIpDatabases();
+  return {
+    stop() {
+      job?.stop();
+    },
+  };
 }
 
 export async function lookupIpLocation(ip: string) {
