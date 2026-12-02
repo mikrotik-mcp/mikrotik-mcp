@@ -794,3 +794,9 @@
     padding: 12px;
   }
 }
+.monitor-btn.rsc-copy-shortcut {
+  color: var(--sig);
+  border-color: color-mix(in srgb, var(--sig) 32%, var(--border));
+  background: color-mix(in srgb, var(--sig) 7%, var(--card));
+  border-radius: 20px;
+}

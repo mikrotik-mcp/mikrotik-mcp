@@ -84,15 +84,17 @@ export function ScriptTransfer({
   device,
   devices,
   rows,
+  initialScripts,
   close,
 }: {
   device: string;
   devices: string[];
   rows: Row[];
+  initialScripts: string[];
   close: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [roots, setRoots] = useState<string[]>([]),
+  const [roots, setRoots] = useState<string[]>(initialScripts),
     [targets, setTargets] = useState<string[]>([]);
   const [plan, setPlan] = useState<Target[]>([]),
     [notes, setNotes] = useState<string[]>([]),

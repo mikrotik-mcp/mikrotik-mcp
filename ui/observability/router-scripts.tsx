@@ -11,6 +11,7 @@ import {
   Activity,
   Braces,
   FileCode2,
+  GitFork,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -332,7 +333,7 @@ function Repository({
 }) {
   const url = `${endpoint}?${new URLSearchParams({ device, section })}`;
   const [policyEdited, setPolicyEdited] = useState(false);
-  const [transfer, setTransfer] = useState(false);
+  const [transfer, setTransfer] = useState<string[] | null>(null);
   const [versions, setVersions] = useState<ScriptVersion[]>([]);
   const [revision, setRevision] = useState(0);
   const [pane, setPane] = useState<"source" | "settings" | "history">("source");
@@ -452,6 +453,25 @@ function Repository({
         displayEnvironmentValue(row.value).toLowerCase().includes(search.toLowerCase())),
   );
   const isScript = section === "scripts";
+  function transferButton(row: Row, inDrawer = false) {
+    if (!isScript || readOnly) return null;
+    const name = text(row.name);
+    return (
+      <MonitorButton
+        className="rsc-copy-shortcut"
+        size="sm"
+        icon={<GitFork size={14} />}
+        aria-label={`Copy ${name} to routers`}
+        disabled={busy || !name || devices.length < 2}
+        onClick={() => {
+          if (inDrawer) setDetail(null);
+          setTransfer([name]);
+        }}
+      >
+        {inDrawer ? "Copy to routers" : "Copy"}
+      </MonitorButton>
+    );
+  }
   const set = (key: keyof typeof empty, value: string | boolean) =>
     setDraft((current) => current && { ...current, [key]: value });
   return (
@@ -481,7 +501,7 @@ function Repository({
           {isScript && !readOnly && (
             <MonitorButton
               disabled={!rows?.length || devices.length < 2}
-              onClick={() => setTransfer(true)}
+              onClick={() => setTransfer([])}
             >
               Copy to routers
             </MonitorButton>
@@ -510,7 +530,8 @@ function Repository({
           device={device}
           devices={devices}
           rows={rows}
-          close={() => setTransfer(false)}
+          initialScripts={transfer}
+          close={() => setTransfer(null)}
         />
       )}
       {error && !draft && <p role="alert">{error}</p>}
@@ -580,6 +601,7 @@ function Repository({
                   <div className="rsc-record-head">
                     <span className="rsc-symbol">{isScript ? <FileCode2 /> : <Braces />}</span>
                     <code>{key}</code>
+                    {transferButton(row)}
                     <RowMore />
                   </div>
                   <h3>{label}</h3>
@@ -622,6 +644,7 @@ function Repository({
       <RowDrawer
         open={Boolean(detail)}
         onClose={() => setDetail(null)}
+        primary={detail && transferButton(detail, true)}
         label="Record details"
         title={text(detail?.name || detail?.script || detail?.[".id"])}
         meta={device}
