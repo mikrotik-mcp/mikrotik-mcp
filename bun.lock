@@ -34,7 +34,7 @@
         "@devframes/plugin-inspect": "1.4.0",
         "@devframes/plugin-inspect--assets": "1.4.0",
         "@devframes/vite": "1.4.0",
-        "@paper-design/shaders-react": "^0.0.83",
+        "@paper-design/shaders-react": "^0.0.84",
         "@resvg/resvg-js": "^2.6.2",
         "@tailwindcss/vite": "^4.3.5",
         "@tanstack/react-virtual": "^3.14.31",
@@ -504,9 +504,9 @@
 
     "@oxlint/plugins": ["@oxlint/plugins@1.79.0", "", {}, "sha512-S0uyoxakDINJ4DPgqxGlEEvrdSMeQb7Z2lKVjxoY2gwsbZbfg2Xr8Klfeo5ZeraHmmdBCELFUHkSe6KEmBpMvg=="],
 
-    "@paper-design/shaders": ["@paper-design/shaders@0.0.83", "", {}, "sha512-RoTFb0SAUyUZqpysYYWpnZgHafgYYhgclpN6C2XVlLYQKF4WwaHjydDS7y0G+jjY8BA4EbCu7F2Lfsj+NllBgg=="],
+    "@paper-design/shaders": ["@paper-design/shaders@0.0.84", "", {}, "sha512-Ujcxv+nMB6Mvp7Ew3fRWU/QtEXSxR4KOZTKrgMkVV7Q66EEuDlhpFasbMcmIs9Qd2mzfnIGDxpYCTS0Q1gdQxA=="],
 
-    "@paper-design/shaders-react": ["@paper-design/shaders-react@0.0.83", "", { "dependencies": { "@paper-design/shaders": "0.0.83" }, "peerDependencies": { "@types/react": "^18 || ^19", "react": "^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-icGsRAvA78NeA/fXOKm0bQFc8oIDJvwyct63PUPxhjZXmlU7ZCnlyEByNphkRo1Xnl8+nl6vhIgs2kMUmCYaWg=="],
+    "@paper-design/shaders-react": ["@paper-design/shaders-react@0.0.84", "", { "dependencies": { "@paper-design/shaders": "0.0.84" }, "peerDependencies": { "@types/react": "^18 || ^19", "react": "^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-Lq7OsitcVnDpZAFzZN3SPWYI9vfuQFsj9o7vmHPWDOLOmiwTFYyGOx7+yngc9+M2zjohn5nNME/SVdbXLIxVrw=="],
 
     "@phun-ky/typeof": ["@phun-ky/typeof@2.0.3", "", {}, "sha512-oeQJs1aa8Ghke8JIK9yuq/+KjMiaYeDZ38jx7MhkXncXlUKjqQ3wEm2X3qCKyjo+ZZofZj+WsEEiqkTtRuE2xQ=="],
 

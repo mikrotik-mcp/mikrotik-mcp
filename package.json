@@ -132,7 +132,7 @@
     "@devframes/plugin-inspect": "1.4.0",
     "@devframes/plugin-inspect--assets": "1.4.0",
     "@devframes/vite": "1.4.0",
-    "@paper-design/shaders-react": "^0.0.83",
+    "@paper-design/shaders-react": "^0.0.84",
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-virtual": "^3.14.31",
