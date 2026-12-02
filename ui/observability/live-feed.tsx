@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { animate, createScope, stagger } from "animejs";
 import type { Scope } from "animejs";
-import { ListFilter } from "lucide-react";
+import { Activity, ArrowUpRight, CircleAlert, ListFilter } from "lucide-react";
 import { num } from "./format";
 import { EASE, tipProps } from "./kit";
 import type { TipCard } from "./kit";
@@ -48,7 +48,7 @@ export function PhoneSwitch({
 export function LiveHeading({ offline, paused }: { offline: boolean; paused: boolean }): ReactNode {
   return (
     <span className="live-feed-heading">
-      {offline ? "Offline" : paused ? "Paused" : "Live"}
+      Live Feed <small>{offline ? "Offline" : paused ? "Paused" : "Streaming"}</small>
       <StatusDot
         tone={offline ? "default" : paused ? "warn" : "good"}
         pulse={!offline && !paused}
@@ -84,7 +84,13 @@ const H = 56;
 const GAP = 4;
 
 /** The calls-per-minute strip: ok calls per minute for the last 30 minutes, failures stacked on top. */
-export function CallsPerMinute({ events }: { events: ToolEvent[] }): ReactNode {
+export function CallsPerMinute({
+  events,
+  onInspect,
+}: {
+  events: ToolEvent[];
+  onInspect: (event: ToolEvent) => void;
+}): ReactNode {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 15_000);
@@ -105,6 +111,14 @@ export function CallsPerMinute({ events }: { events: ToolEvent[] }): ReactNode {
   const bw = (W - GAP * (MINUTES - 1)) / MINUTES;
   const total = ok.reduce((a, b) => a + b, 0) + bad.reduce((a, b) => a + b, 0);
 
+  const latest = events.reduce<ToolEvent | undefined>(
+    (a, e) => (!a || e.ts > a.ts ? e : a),
+    undefined,
+  );
+  const failure = events.reduce<ToolEvent | undefined>(
+    (a, e) => (e.isError && (!a || e.ts > a.ts) ? e : a),
+    undefined,
+  );
   const clock = (t: number) =>
     new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   const card = (i: number): TipCard => {
@@ -152,83 +166,127 @@ export function CallsPerMinute({ events }: { events: ToolEvent[] }): ReactNode {
   }, []);
 
   return (
-    <MonitorPanel
-      className="live-feed-minutes"
-      title="Calls per minute"
-      extra={
-        <span className="monitor-legend">
-          <span>
-            <i style={{ background: "var(--sig)" }} />
-            ok
+    <div className="feed-scope">
+      <MonitorPanel
+        className="live-feed-minutes"
+        title="Calls per minute"
+        extra={
+          <span className="monitor-legend">
+            <span>
+              <i style={{ background: "var(--sig)" }} />
+              ok
+            </span>
+            <span>
+              <i style={{ background: "var(--destructive)" }} />
+              failed
+            </span>
+            <span className="font-mono">last 30 min</span>
           </span>
-          <span>
-            <i style={{ background: "var(--destructive)" }} />
-            failed
-          </span>
-          <span className="font-mono">last 30 min</span>
-        </span>
-      }
-    >
-      <div ref={root} className="pb-1.5">
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          width="100%"
-          height={H}
-          preserveAspectRatio="none"
-          role="img"
-          aria-label={`${num(total)} calls in the last 30 minutes`}
-          className="kit-tips"
-        >
-          {[1, 2, 3].map((k) => (
-            <line
-              key={k}
-              x1="0"
-              x2={W}
-              y1={(H * k) / 4}
-              y2={(H * k) / 4}
-              stroke="var(--line)"
-              strokeDasharray="2 5"
-            />
-          ))}
-          {ok.map((v, i) => {
-            const x = i * (bw + GAP);
-            const bh = (v / max) * (H - 14);
-            const fails = bad[i];
-            const fh = fails ? Math.max(5, (fails / max) * (H - 14)) : 0;
-            return (
-              <g key={i} {...tipProps(() => card(i))}>
-                <rect x={x} y={0} width={bw} height={H} fill="transparent" />
-                {bh > 0 && (
-                  <rect
-                    data-bar=""
-                    x={x}
-                    y={H - bh}
-                    width={bw}
-                    height={bh}
-                    rx="3"
-                    fill="var(--sig)"
-                    opacity=".85"
-                    style={{ transformOrigin: `0 ${H}px` }}
-                  />
-                )}
-                {fh > 0 && (
-                  <rect
-                    data-bar=""
-                    x={x}
-                    y={H - bh - fh - 2}
-                    width={bw}
-                    height={fh}
-                    rx="3"
-                    fill="var(--destructive)"
-                    style={{ transformOrigin: `0 ${H}px` }}
-                  />
-                )}
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-    </MonitorPanel>
+        }
+      >
+        <div className="feed-scope-count">
+          <strong>{num(total)}</strong>
+          <span>calls in 30 minutes</span>
+        </div>
+        <div ref={root} className="feed-plot">
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            width="100%"
+            height={H}
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={`${num(total)} calls in the last 30 minutes`}
+            className="kit-tips"
+          >
+            {[1, 2, 3].map((k) => (
+              <line
+                key={k}
+                x1="0"
+                x2={W}
+                y1={(H * k) / 4}
+                y2={(H * k) / 4}
+                stroke="var(--line)"
+                strokeDasharray="2 5"
+              />
+            ))}
+            {ok.map((v, i) => {
+              const x = i * (bw + GAP);
+              const bh = (v / max) * (H - 14);
+              const fails = bad[i];
+              const fh = fails ? Math.max(5, (fails / max) * (H - 14)) : 0;
+              return (
+                <g key={i} {...tipProps(() => card(i))}>
+                  <rect x={x} y={0} width={bw} height={H} fill="transparent" />
+                  {bh > 0 && (
+                    <rect
+                      data-bar=""
+                      x={x}
+                      y={H - bh}
+                      width={bw}
+                      height={bh}
+                      rx="3"
+                      fill="var(--sig)"
+                      opacity=".85"
+                      style={{ transformOrigin: `0 ${H}px` }}
+                    />
+                  )}
+                  {fh > 0 && (
+                    <rect
+                      data-bar=""
+                      x={x}
+                      y={H - bh - fh - 2}
+                      width={bw}
+                      height={fh}
+                      rx="3"
+                      fill="var(--destructive)"
+                      style={{ transformOrigin: `0 ${H}px` }}
+                    />
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+          {!total && <span className="feed-quiet">No calls in this window</span>}
+        </div>
+        <div className="feed-axis">
+          <span>{clock(start)}</span>
+          <span>{clock(end - MINUTE)}</span>
+        </div>
+      </MonitorPanel>
+      <aside className="feed-bookmarks">
+        {(
+          [
+            ["Latest call", latest, Activity],
+            ["Latest failure", failure, CircleAlert],
+          ] as const
+        ).map(([label, event, Icon]) => (
+          <MonitorButton
+            key={label}
+            className="feed-bookmark"
+            disabled={!event}
+            onClick={() => event && onInspect(event)}
+          >
+            <Icon aria-hidden="true" size={18} />
+            <span>
+              <small>{label}</small>
+              <strong>{event?.tool ?? "None recorded"}</strong>
+              {event && (
+                <em>
+                  {event.device ?? "—"} ·{" "}
+                  {new Date(event.ts).toLocaleString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </em>
+              )}
+            </span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </MonitorButton>
+        ))}
+      </aside>
+    </div>
   );
 }
 

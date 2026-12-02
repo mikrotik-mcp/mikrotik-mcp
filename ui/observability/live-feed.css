@@ -131,3 +131,132 @@
   padding-left: 14px;
   cursor: pointer;
 }
+
+.live-feed-heading small {
+  font: 500 11px/1.5 var(--font-mono, monospace);
+  color: var(--muted-foreground);
+  margin-left: 0.5rem;
+}
+.feed-scope {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(210px, 1fr);
+  gap: 12px;
+}
+.feed-scope .live-feed-minutes {
+  display: block;
+  min-width: 0;
+  background:
+    radial-gradient(
+      ellipse at 0 0,
+      color-mix(in srgb, var(--sig) 10%, transparent),
+      transparent 65%
+    ),
+    var(--card);
+}
+.feed-scope-count {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.feed-scope-count strong {
+  font: 500 clamp(26px, 3vw, 42px)/1 var(--font-mono, monospace);
+  letter-spacing: -0.06em;
+  color: var(--foreground);
+}
+.feed-plot {
+  position: relative;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.feed-quiet {
+  position: absolute;
+  inset: 30% auto auto 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.feed-axis,
+.feed-journal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--muted-foreground);
+}
+.feed-axis {
+  font: 10px/1.7 var(--font-mono, monospace);
+}
+.feed-bookmarks {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 8px;
+  min-width: 0;
+}
+.feed-bookmarks .feed-bookmark {
+  height: auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 14px;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--sig);
+}
+.feed-bookmarks .feed-bookmark:last-child {
+  color: var(--destructive);
+}
+.feed-bookmark span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.feed-bookmark strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 13px var(--font-mono, monospace);
+  color: var(--foreground);
+}
+.feed-bookmark em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.feed-journal-head {
+  padding: 14px 18px 0;
+  gap: 8px;
+  font-size: 11px;
+}
+.feed-journal-head h2 {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--foreground);
+}
+.live-feed-grid[data-failed] {
+  box-shadow: inset 2px 0 var(--destructive);
+}
+@media (max-width: 760px) {
+  .feed-scope {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .feed-bookmarks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+  .feed-bookmarks .feed-bookmark {
+    grid-template-columns: minmax(0, 1fr) 14px;
+    gap: 3px;
+  }
+  .feed-bookmark > svg:first-child {
+    display: none;
+  }
+  .feed-journal-head {
+    padding-inline: 0;
+  }
+}

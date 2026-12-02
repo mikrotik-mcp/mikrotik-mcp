@@ -2122,7 +2122,7 @@ function App(): ReactNode {
                 {view === "feed" && (
                   <section className="live-feed-page grid content-start gap-[18px]">
                     <PageIntro
-                      eyebrow="Every tool call, in real time"
+                      eyebrow="Tool call monitor"
                       heading={<LiveHeading offline={liveMode === "off"} paused={paused} />}
                       status={<FeedStatusLine events={feed} offline={liveMode === "off"} />}
                       controls={
@@ -2186,13 +2186,17 @@ function App(): ReactNode {
                     {feedLoading && !feed.length ? (
                       <LoadingState label="Loading tool call history" />
                     ) : (
-                      <CallsPerMinute events={feed} />
+                      <CallsPerMinute events={feed} onInspect={inspect} />
                     )}
                     {feedLoading && !feed.length ? null : (
                       <section
                         className="monitor-panel live-feed-panel reveal"
                         aria-label="Tool calls"
                       >
+                        <header className="feed-journal-head">
+                          <h2>Call history</h2>
+                          <span>{num(visible.length)} matching calls</span>
+                        </header>
                         <div className="live-feed-filters flex flex-wrap items-center gap-2 px-[18px] py-[14px]">
                           <MonitorSearch
                             className="flex-[1_1_300px]"
