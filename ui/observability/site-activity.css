@@ -428,39 +428,168 @@
   position: fixed;
   inset: 0;
   margin: auto;
-  width: min(390px, 94vw);
-  padding: 22px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--card);
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid var(--input);
+  border-radius: 18px;
+  background: var(--popover);
   color: var(--foreground);
+  box-shadow: 0 24px 80px #03081688;
 }
 .site-add-dialog::backdrop {
-  background: #080c16aa;
+  background: #080c16a8;
+  backdrop-filter: blur(4px);
 }
-.site-add-dialog h2 {
-  font-size: 19px;
+.site-add-head,
+.site-add-dialog footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 22px;
+}
+.site-add-head {
+  border-bottom: 1px solid var(--border);
+}
+.site-add-symbol {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: var(--muted);
+  color: var(--primary);
+  border-radius: 12px;
+}
+.site-add-head h2 {
+  flex: 1;
+  font-size: clamp(18px, 3vw, 23px);
+  font-weight: 620;
+  letter-spacing: -0.035em;
+}
+.site-add-head button {
+  padding: 8px;
+  color: var(--muted-foreground);
+}
+.site-add-fields {
+  min-width: 0;
+  display: grid;
+  gap: 17px;
+  padding: 20px 22px;
+}
+.site-add-fields h3,
+.site-add-fields label > span:first-child {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
   font-weight: 600;
 }
-.site-add-dialog fieldset,
-.site-add-dialog label {
+.site-add-fields small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.site-address-pair {
+  position: relative;
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 18px;
+}
+.site-address-pair button {
+  min-width: 0;
+  padding: 14px 12px;
+  text-align: start;
+  border: 1px solid var(--input);
+  background: var(--card);
+  border-radius: 12px;
+}
+.site-address-pair button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--popover));
+}
+.site-address-pair button span {
+  display: flex;
+  align-items: center;
   gap: 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
 }
-.site-add-dialog fieldset {
-  margin: 16px 0;
-  gap: 12px;
+.site-address-pair button[aria-pressed="true"] span {
+  color: var(--primary);
 }
-.site-add-dialog input,
-.site-add-dialog select {
-  padding: 8px;
+.site-address-pair button span svg:last-child:not(:first-child) {
+  margin-inline-start: auto;
+}
+.site-address-pair b {
+  display: block;
+  margin-top: 8px;
+  font:
+    600 clamp(13px, 2.4vw, 17px)/1.4 var(--font-mt),
+    monospace;
+  overflow-wrap: anywhere;
+}
+.site-pair-arrow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--popover);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.site-router-choices,
+.site-list-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 94px;
+  overflow: auto;
+  padding: 2px;
+}
+.site-list-choices:not(:empty) {
+  margin-top: 7px;
+}
+.site-router-choices button,
+.site-list-choices button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--background);
-  color: var(--foreground);
+  padding: 5px 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.site-router-choices button[aria-pressed="true"],
+.site-list-choices button[aria-pressed="true"] {
+  background: var(--muted);
+  border-color: var(--page-accent);
+  color: var(--page-accent);
+}
+.site-add-dialog button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 .site-add-dialog footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--popover);
+  border-top: 1px solid var(--border);
   justify-content: flex-end;
+}
+.site-add-dialog [role="alert"] {
+  padding: 0 22px 12px;
+  color: var(--destructive);
+}
+@media (max-width: 420px) {
+  .site-add-fields,
+  .site-add-head,
+  .site-add-dialog footer {
+    padding: 14px;
+  }
+  .site-address-pair button {
+    padding: 10px 8px;
+  }
 }
 .site-add-notice {
   position: fixed;

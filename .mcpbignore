@@ -42,3 +42,4 @@ bun.lock
 *.ps1
 .cache
 .playwright-mcp
+assets/iplocation/

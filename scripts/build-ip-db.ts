@@ -2,17 +2,29 @@
  * Run with bun scripts/build-ip-db.ts to rebuild assets/iplocation/{city,asn}.mmdb.
  * Optional: --reconcile-ip 185.129.109.13 checks just that address during a full rebuild.
  * By default, check one address per conflicting source prefix. Confirmed answers
- * select a source record for the prefix; a targeted run changes only the checked IP.
+ * supply location and network fields for the prefix; a targeted run changes only the checked IP.
  * This can involve many single-IP requests on the first full run. Successful
- * lookups are cached for 30 days and survive interrupted builds.
+ * lookups are cached without expiry and exported to ipquery.json.
  * Source downloads are cached and verified against GitHub release SHA-256 digests.
  */
+import { buildBanner, buildLog, buildStage, startProgress, endProgress } from "./ip-db-log";
 import { Database } from "bun:sqlite";
 import ipaddr from "ipaddr.js";
 import { isIP } from "node:net";
 import { join } from "node:path";
 import { file, write, sleep, CryptoHasher } from "bun";
-import { createWriteStream, existsSync, mkdirSync, statSync } from "node:fs";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  statSync,
+  openSync,
+  closeSync,
+  writeFileSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { mkdtemp, rename, rm } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -22,14 +34,7 @@ const RELEASE = "https://api.github.com/repos/sapics/ip-location-db/releases/tag
 const CACHE = join(import.meta.dir, "../.cache/ip-location-db");
 const OUTPUT = join(import.meta.dir, "../assets/iplocation");
 
-// Highest priority first; a later source only adds what earlier ones lack.
-const GEO_SOURCES = [
-  "geolite2-city", // most accurate country/region, city where confident
-  "dbip-city", // a city for nearly every range GeoLite2 leaves at country level
-];
-// the release's country-only files (user-, server-, iptoasn-country)
-// are left out; measured on 2026-11-10 they cover no address these two miss.
-const ASN_SOURCES = ["geolite2-asn", "origin-asn", "dbip-asn", "iptoasn-asn"];
+const sourceFile = /^(.+-(city|country|asn)-ipv[46])\.csv(?:\.gz)?$/;
 const ATTRIBUTION =
   "Merged from github.com/sapics/ip-location-db. This product includes GeoLite2 data created by MaxMind, available from https://www.maxmind.com. IP geolocation by DB-IP (https://db-ip.com), CC BY 4.0.";
 
@@ -238,6 +243,16 @@ export class Trie {
     yield* walk(0, 0);
   }
 
+  lookup(address: Uint8Array) {
+    let node = 0;
+    for (let depth = 0; depth < 128; depth++) {
+      const child = this.slots[node * 2 + bit(address, depth)];
+      if (child <= 0) return ~child;
+      node = child;
+    }
+    throw new Error("Invalid trie depth");
+  }
+
   normalizeLeaves(canonical: Map<number, number>) {
     for (let i = 0; i < this.nodes * 2; i++) {
       const slot = this.slots[i];
@@ -380,6 +395,44 @@ async function sha256(path: string) {
 
 type Asset = { name: string; digest: string; browser_download_url: string };
 
+let ipQueryResumeAt = 0;
+async function fetchJson<T>(
+  url: string,
+  label: string,
+  headers?: Record<string, string>,
+): Promise<T> {
+  const isIpQuery = url.startsWith("https://api.ipquery.io/");
+  for (let retries = 0; ; retries++) {
+    if (isIpQuery) while (Date.now() < ipQueryResumeAt) await sleep(ipQueryResumeAt - Date.now());
+    let response: Response | undefined;
+    let delay = 2 ** retries;
+    try {
+      response = await fetch(url, { headers, verbose: false, signal: AbortSignal.timeout(15000) });
+      if (response.ok) return (await response.json()) as T;
+      const retryAfter = response.headers.get("retry-after");
+      if (retryAfter) {
+        const seconds = /^\d+$/.test(retryAfter)
+          ? Number(retryAfter)
+          : Math.ceil((Date.parse(retryAfter) - Date.now()) / 1000);
+        if (Number.isFinite(seconds)) delay = Math.max(delay, seconds);
+      }
+      if (isIpQuery && response.status === 429)
+        ipQueryResumeAt = Math.max(ipQueryResumeAt, Date.now() + delay * 1000);
+      await response.body?.cancel();
+      throw new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      const status = response?.status;
+      const permanent =
+        status !== undefined && !response?.ok && status !== 408 && status !== 429 && status < 500;
+      if (permanent || retries === 10)
+        throw new Error(`${label}: ${String(error)}`, { cause: error });
+      const reason = status && !response?.ok ? `HTTP ${status}` : "connection or response error";
+      buildLog("retry", `${label} · ${reason} · retry ${retries + 1}/10 in ${delay}s`);
+      await sleep(delay * 1000);
+    }
+  }
+}
+
 /**
  * The release's assets by file name. GitHub's own SHA-256 `digest` is the
  * integrity reference: the project's separate "checksum" release lags behind
@@ -387,28 +440,28 @@ type Asset = { name: string; digest: string; browser_download_url: string };
  */
 async function releaseAssets() {
   const token = process.env.GITHUB_TOKEN;
-  const response = await fetch(RELEASE, {
-    headers: token ? { authorization: `Bearer ${token}` } : {},
-  });
-  if (!response.ok)
-    throw new Error(
-      `GitHub release lookup failed (${response.status}). If rate-limited, set GITHUB_TOKEN.`,
-    );
-  const { assets } = (await response.json()) as { assets: Asset[] };
+  const { assets } = await fetchJson<{ assets: Asset[] }>(
+    RELEASE,
+    "GitHub release",
+    token ? { authorization: `Bearer ${token}` } : undefined,
+  );
   return new Map(assets.map((asset) => [asset.name, asset]));
 }
 
 /** Downloads one release asset into the cache (resumable, checksum-verified). */
-async function download(asset: Asset): Promise<string> {
+async function download(asset: Asset) {
   const { name } = asset;
   const path = `${CACHE}/${name}`;
   const part = `${path}.${process.pid}.part`;
   const expected = asset.digest.replace("sha256:", "");
-  if ((await sha256(path)) === expected) return path;
+  if ((await sha256(path)) === expected) {
+    return { path, cached: true };
+  }
   for (let attempt = 1; ; attempt++) {
     try {
       const have = existsSync(part) ? statSync(part).size : 0;
       const response = await fetch(asset.browser_download_url, {
+        verbose: false,
         signal: AbortSignal.timeout(20 * 60_000),
         headers: have ? { Range: `bytes=${have}-` } : {},
       });
@@ -427,13 +480,16 @@ async function download(asset: Asset): Promise<string> {
         throw new Error("checksum mismatch");
       }
       await rename(part, path);
-      console.error(`  downloaded ${name}`);
-      return path;
+      return { path, cached: false };
     } catch (error) {
       if (attempt === 11)
         throw new Error(
           `Download of ${name} failed: ${String(error)}. If upstream just published an update, run again.`,
         );
+      buildLog(
+        "retry",
+        `${name} · retry ${attempt}/10 in ${2 ** (attempt - 1)}s · ${String(error)}`,
+      );
       await sleep(1000 * 2 ** (attempt - 1));
     }
   }
@@ -463,6 +519,7 @@ async function load(
   trie: Trie,
   path: string,
   record: (fields: string[]) => number,
+  position: string,
 ): Promise<Sample[]> {
   const ids = new Map<string, number>();
   const samples: Sample[] = [];
@@ -470,6 +527,7 @@ async function load(
   const end = new Uint8Array(16);
   const name = path.slice(path.lastIndexOf("/") + 1);
   const ipv6 = name.includes("ipv6");
+  const progress = startProgress(`${position} · ${name}`, "ranges");
   let rows = 0;
   for await (const lines of readLines(path))
     for (const line of lines) {
@@ -486,9 +544,11 @@ async function load(
       if (ipv6 && start.subarray(0, 12).every((byte) => byte === 0)) continue;
       trie.insert(start, end, id);
 
+      if ((rows & 8191) === 0) progress(rows);
       if (rows++ % 1000 === 0) samples.push([line.slice(0, a), id]);
     }
-  console.error(`  merged ${name} (${rows} ranges)`);
+  progress(rows);
+  endProgress();
   return samples;
 }
 
@@ -542,229 +602,363 @@ const countries = new Map(
   ),
 );
 
-// Cache only validated answers. A changed or unavailable service must not
-// silently select an uncorroborated country.
-async function queryCountry(db: Database, ip: string) {
-  const cached = db
-    .query<{ country: string }, [string, number]>(
-      "SELECT country FROM answers WHERE ip=? AND seen>?",
-    )
-    .get(ip, Date.now() - 30 * 86400000);
-  if (cached && countries.has(cached.country)) return cached.country;
-  const url = `https://api.ipquery.io/${encodeURIComponent(ip)}`;
-  for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
-    if ((response.status === 429 || response.status >= 500) && attempt < 3) {
-      const retry = response.headers.get("retry-after");
-      const seconds = retry && /^\d+$/.test(retry) ? Number(retry) : 2 ** attempt;
-      await sleep(seconds * 1000);
-      continue;
+type IpQueryAnswer = { place: string[]; network: string[] };
+const stringField = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+function coordinate(v: unknown, limit: number) {
+  if (v === null || v === undefined || (typeof v !== "number" && !stringField(v))) return "";
+  const n = Number(v);
+  return Number.isFinite(n) && Math.abs(n) <= limit ? String(n) : "";
+}
+function networkNumber(v: unknown) {
+  if (typeof v !== "string" && typeof v !== "number") return "";
+  const match = /^(?:AS)?(\d+)$/i.exec(String(v).trim());
+  const n = Number(match?.[1]);
+  return Number.isInteger(n) && n > 0 && n <= 0xffffffff ? String(n) : "";
+}
+
+const jsonCache = join(CACHE, "ipquery.json");
+
+function exportCache(db: Database) {
+  const temp = `${jsonCache}.${process.pid}.tmp`;
+  // Serialize snapshots across builds so an older export cannot replace a newer one.
+  db.transaction(() => {
+    const fd = openSync(temp, "w");
+    try {
+      writeFileSync(fd, "{");
+      let separator = "\n";
+      let chunk = "";
+      for (const { ip, payload } of db
+        .query<{ ip: string; payload: string }, []>("SELECT ip,payload FROM ip_metadata")
+        .iterate()) {
+        chunk += `${separator}${JSON.stringify(ip)}:${payload}`;
+        separator = ",\n";
+        if (chunk.length >= 65536) {
+          writeFileSync(fd, chunk);
+          chunk = "";
+        }
+      }
+      writeFileSync(fd, `${chunk}\n}\n`);
+    } finally {
+      closeSync(fd);
     }
-    if (!response.ok) throw new Error(`IPQuery returned HTTP ${response.status} for ${ip}`);
-    const data = (await response.json()) as { ip?: string; location?: { country_code?: string } };
-    const country = data.location?.country_code;
-    if (
-      !data.ip ||
-      !isIP(data.ip) ||
-      ipaddr.parse(data.ip).toNormalizedString() !== ipaddr.parse(ip).toNormalizedString() ||
-      !country ||
-      !countries.has(country)
-    )
-      throw new Error(`Invalid IPQuery response for ${ip}`);
-    db.query("INSERT OR REPLACE INTO answers VALUES(?,?,?)").run(ip, country, Date.now());
-    return country;
+    renameSync(temp, jsonCache);
+  }).immediate();
+}
+
+export function openIpQueryCache() {
+  const db = new Database(join(CACHE, "ipquery.sqlite"), { create: true });
+  try {
+    db.run("PRAGMA busy_timeout=30000");
+    db.run(
+      "CREATE TABLE IF NOT EXISTS ip_metadata(ip TEXT PRIMARY KEY,payload TEXT NOT NULL,seen INTEGER NOT NULL)",
+    );
+    if (existsSync(jsonCache) && !db.query("SELECT 1 FROM ip_metadata LIMIT 1").get()) {
+      db.query("INSERT OR IGNORE INTO ip_metadata SELECT key,value,? FROM json_each(?)").run(
+        Date.now(),
+        readFileSync(jsonCache, "utf8"),
+      );
+    }
+    exportCache(db);
+    return db;
+  } catch (error) {
+    db.close();
+    rmSync(`${jsonCache}.${process.pid}.tmp`, { force: true });
+    throw error;
   }
 }
 
-export async function buildCity(files: Map<string, string>, requestedIp?: string) {
-  // [country, state1, state2, city, postcode, latitude, longitude, timezone]
-  const places: string[][] = [];
-  const placeIds = new Map<string, number>();
-  const intern = (place: string[]) => {
-    if (!countries.has(place[0])) return -1; // unknown or non-country code
-    const key = place.join("\t");
-    let id = placeIds.get(key);
-    if (id === undefined) placeIds.set(key, (id = places.push(place) - 1));
-    return id;
+async function queryIp(db: Database, ip: string) {
+  const cached = db
+    .query<{ payload: string }, [string]>("SELECT payload FROM ip_metadata WHERE ip=?")
+    .get(ip);
+  if (cached) return { answer: JSON.parse(cached.payload) as IpQueryAnswer, cached: true };
+  const url = `https://api.ipquery.io/${encodeURIComponent(ip)}`;
+  const data = await fetchJson<{
+    ip?: string;
+    location?: Record<string, unknown>;
+    isp?: Record<string, unknown>;
+  }>(url, `IPQuery · ${ip}`);
+  if (
+    !data.ip ||
+    !isIP(data.ip) ||
+    ipaddr.parse(data.ip).toNormalizedString() !== ipaddr.parse(ip).toNormalizedString()
+  )
+    throw new Error(`Invalid IPQuery response for ${ip}`);
+  const loc = data.location ?? {},
+    isp = data.isp ?? {};
+  const code = stringField(loc.country_code).toUpperCase();
+  const lat = coordinate(loc.latitude, 90),
+    lon = coordinate(loc.longitude, 180);
+  const answer = {
+    place: [
+      countries.has(code) ? code : "",
+      stringField(loc.state),
+      "",
+      stringField(loc.city),
+      stringField(loc.zipcode),
+      lat && lon ? lat : "",
+      lat && lon ? lon : "",
+      stringField(loc.timezone),
+    ],
+    network: [networkNumber(isp.asn), stringField(isp.org) || stringField(isp.isp)],
   };
+  // A matching IP without metadata is a completed lookup. Cache it so the
+  // builder can keep its local fallback and move on, including after a restart.
+  db.query("INSERT OR REPLACE INTO ip_metadata VALUES(?,?,?)").run(
+    ip,
+    JSON.stringify(answer),
+    Date.now(),
+  );
+  return { answer, cached: false };
+}
 
-  // DB-IP rows carry no timezone, so learn it from GeoLite2: per city, then
-  // per region or country when every GeoLite2 row there agrees ("" = they don't).
-  const zones = new Map<string, string>();
-  const learn = (key: string, zone: string) =>
-    zones.set(key, (zones.get(key) ?? zone) === zone ? zone : "");
-
-  const alternatives = new Map<number, number>();
-  const primary = new Map<number, number>();
-  let resolving = false;
-  const merged = new Map<number, number>();
-  const trie = new Trie((old, id) => {
-    if (resolving || old < 0) return id;
-    const key = old * 2 ** 24 + id;
-    let result = merged.get(key);
-    if (result === undefined) {
-      const [a, b] = [places[old], places[id]];
-      // Take the newcomer's city only when it refines, not contradicts, what we have.
-      const refines = !a[3] && b[3] && a[0] === b[0] && (!a[1] || a[1] === b[1]);
-      result = refines ? id : old;
-      if (a[0] !== b[0]) {
-        result = places.push(a) - 1;
-        alternatives.set(result, id);
-        primary.set(result, old);
-      }
-      merged.set(key, result);
+// A leaf retains all source candidates until their nonempty fields agree or
+// IPQuery resolves their disagreement. Sorting candidate values makes partial
+// and targeted builds independent of the order in which the sources were read.
+async function buildDatabase(
+  files: Map<string, string>,
+  kind: "city" | "asn",
+  requestedIp?: string,
+) {
+  const records: string[][] = [];
+  const interned = new Map<string, number>();
+  function intern(fields: string[]) {
+    const key = JSON.stringify(fields);
+    let id = interned.get(key);
+    if (id === undefined) {
+      id = records.push(fields) - 1;
+      interned.set(key, id);
     }
+    return id;
+  }
+  // City CSV: country, province, district, city, postcode, latitude, longitude, timezone.
+  // City and country inputs have a validated country code in column zero.
+  const candidates = new Map<number, number[]>();
+  const combinations = new Map<string, number>();
+  const fallback = new Map<number, number>();
+  const mergeCache = new Map<number, number>();
+  let writing = false;
+  const trie = new Trie((old, id) => {
+    if (writing || old < 0 || old === id) return id;
+    const pair = old * 2 ** 24 + id;
+    const hit = mergeCache.get(pair);
+    if (hit !== undefined) return hit;
+    const ids = [...new Set([...(candidates.get(old) ?? [old]), id])].sort((a, b) => a - b);
+    const key = ids.join(",");
+    let result = combinations.get(key);
+    if (result === undefined) {
+      const rows = ids
+        .map((i) => records[i])
+        .sort(
+          (a, b) =>
+            b.filter(Boolean).length - a.filter(Boolean).length ||
+            JSON.stringify(a).localeCompare(JSON.stringify(b), "en"),
+        );
+      const base = rows[0];
+      const conflict = kind === "city" && rows.some((row) => row[0] !== base[0]);
+      const merged =
+        kind === "asn" || conflict ? base : base.map((_, k) => rows.find((r) => r[k])?.[k] ?? "");
+      result = intern(merged);
+      if (conflict) {
+        const marker = records.push(merged) - 1;
+        candidates.set(marker, ids);
+        fallback.set(marker, result);
+        result = marker;
+      }
+      combinations.set(key, result);
+    }
+    mergeCache.set(pair, result);
     return result;
   });
-
-  let samples: Sample[] = [];
-  for (const source of GEO_SOURCES)
-    for (const version of ["ipv4", "ipv6"]) {
-      const rows = await load(trie, files.get(`${source}-${version}`)!, (fields) => {
-        if (fields.length !== 8) throw new Error(`Unexpected ${source} row: ${fields.join(",")}`);
-        const [country, state, , city, , , , zone] = fields;
-        if (zone) {
-          if (city) learn(`${country}|${state}|${city}`, zone);
-          if (state) learn(`${country}|${state}`, zone);
-          learn(country, zone);
-        } else {
-          // DB-IP adds a district: "Austin (Las Cimas Office Park)".
-          const base = city.replace(/ \(.*\)$/, "");
-          fields[7] =
-            zones.get(`${country}|${state}|${base}`) ||
-            zones.get(`${country}|${state}`) ||
-            zones.get(country) ||
-            "";
+  const samples: Sample[] = [];
+  const sources = [...files.keys()]
+    .filter((name) =>
+      kind === "city" ? /-(city|country)-ipv[46]$/.test(name) : /-asn-ipv[46]$/.test(name),
+    )
+    .sort();
+  if (!sources.length) throw new Error(`No source files for ${kind}`);
+  for (const [index, source] of sources.entries()) {
+    const countryOnly = /-country-ipv[46]$/.test(source);
+    const rows = await load(
+      trie,
+      files.get(source)!,
+      (fields) => {
+        if (countryOnly) {
+          if (fields.length !== 1) throw new Error(`Invalid ${source} record`);
+          return countries.has(fields[0]) ? intern([fields[0], "", "", "", "", "", "", ""]) : -1;
         }
-        return intern(fields);
-      });
-      if (source === GEO_SOURCES[0]) samples = samples.concat(rows);
-    }
-
-  const overrides = new Map<string, string>();
-
-  const target = requestedIp ? Buffer.alloc(16) : undefined;
-  if (target && requestedIp) parseIP(requestedIp, target);
-  const db = new Database(join(CACHE, "ipquery.sqlite"), { create: true });
-  db.run(
-    "CREATE TABLE IF NOT EXISTS answers(ip TEXT PRIMARY KEY,country TEXT NOT NULL,seen INTEGER NOT NULL)",
-  );
-  let checked = 0,
-    changed = 0,
-    unresolved = 0;
-  try {
-    resolving = true;
-    // The generator walks the tree: defer writes until traversal finishes.
-    const fixes: { start: Buffer; end: Buffer; id: number }[] = [];
-    for (const range of trie.conflicts(new Set(alternatives.keys()))) {
-      if (target && (target.compare(range.start) < 0 || target.compare(range.end) > 0)) continue;
-      const v4 = range.start.subarray(0, 12).every((n) => n === 0);
-      if (requestedIp && (isIP(requestedIp) === 4) !== v4) continue;
-      const ip =
-        requestedIp ?? ipaddr.fromByteArray([...range.start.subarray(v4 ? 12 : 0)]).toString();
-      const country = await queryCountry(db, ip);
-      checked++;
-      const second = alternatives.get(range.id)!;
-      if (country === places[second][0]) {
-        fixes.push({ start: target ?? range.start, end: target ?? range.end, id: second });
-        changed++;
-      } else if (country !== places[range.id][0]) unresolved++;
-    }
-    for (const fix of fixes) trie.insert(fix.start, fix.end, fix.id);
-    // Verify sampled records against the explicit reconciliation decisions.
-    fixes.sort((a, b) => a.start.compare(b.start));
-    for (const [ip] of samples) {
-      const address = Buffer.alloc(16);
-      parseIP(ip, address);
-      let lo = 0,
-        hi = fixes.length;
-      while (lo < hi) {
-        const mid = Math.floor((lo + hi) / 2);
-        if (fixes[mid].end.compare(address) < 0) lo = mid + 1;
-        else hi = mid;
-      }
-      const fix = fixes[lo];
-      if (fix && fix.start.compare(address) <= 0) overrides.set(ip, places[fix.id][0]);
-    }
-    console.error(
-      `Country reconciliation: ${checked} checked, ${changed} selected DB-IP, ${unresolved} lacked agreement.`,
+        if (kind === "city") {
+          if (fields.length !== 8) throw new Error(`Invalid ${source} record`);
+          if (!countries.has(fields[0])) return -1;
+          fields[5] = coordinate(fields[5], 90);
+          fields[6] = coordinate(fields[6], 180);
+          if (!fields[5] || !fields[6]) {
+            fields[5] = "";
+            fields[6] = "";
+          }
+          return intern(fields);
+        }
+        const asn = networkNumber(fields[0]);
+        return asn ? intern([asn, fields[1] ?? ""]) : -1;
+      },
+      `File ${index + 1}/${sources.length}`,
     );
-  } finally {
-    db.close();
-    resolving = false;
+    samples.push(...rows);
   }
-  trie.normalizeLeaves(primary);
-  const bytes = trie.toMMDB(
-    "IPU-City",
-    `IPU City (${GEO_SOURCES.join(" + ")}). ${ATTRIBUTION}`,
-    (id) => {
-      const [country, state1, state2, city, postcode, lat, lon, zone] = places[id];
+  if (kind === "city" && candidates.size > 0) {
+    const target = requestedIp ? Buffer.from(ipaddr.parse(requestedIp).toByteArray()) : undefined;
+    const address = target?.length === 4 ? Buffer.concat([Buffer.alloc(12), target]) : target;
+    const db = openIpQueryCache();
+    const markers = new Set(candidates.keys());
+    function* conflicts() {
+      for (const range of trie.conflicts(markers)) {
+        if (address && (address.compare(range.start) < 0 || address.compare(range.end) > 0))
+          continue;
+        const v4 = range.start.subarray(0, 12).every((n) => n === 0);
+        if (!requestedIp || (isIP(requestedIp) === 4) === v4) yield { range, v4 };
+      }
+    }
+    let checked = 0,
+      unavailable = 0,
+      cached = 0;
+    try {
+      const concurrency = Number(process.env.IPQUERY_CONCURRENCY ?? 45);
+      if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64)
+        throw new Error("IPQUERY_CONCURRENCY must be an integer from 1 to 64");
+      let total = 0;
+      const pending = conflicts();
+      while (!pending.next().done) total++;
+      const progress = startProgress(
+        `Country conflicts · ×${Math.min(total, concurrency)}`,
+        "prefixes",
+        total,
+      );
+      const fixes: { start: Buffer; end: Buffer; id: number }[] = [];
+      const queue = conflicts();
+      let stopped = false;
+      async function worker() {
+        try {
+          for (;;) {
+            if (stopped) return;
+            const next = queue.next();
+            if (next.done) return;
+            const { range, v4 } = next.value;
+            const ip =
+              requestedIp ??
+              ipaddr.fromByteArray([...range.start.subarray(v4 ? 12 : 0)]).toString();
+            const result = await queryIp(db, ip);
+            const { answer } = result;
+            if (result.cached) cached++;
+            checked++;
+            progress(
+              checked,
+              `${cached} cached · ${checked - cached} API · ${total - checked} left`,
+            );
+            const values = answer.place;
+            if (!values[0]) {
+              unavailable++;
+              continue;
+            }
+            // Fill missing API fields only from compatible candidates that agree.
+            const options = candidates
+              .get(range.id)!
+              .map((id) => records[id])
+              .filter(
+                (r) =>
+                  r[0] === values[0] &&
+                  [1, 3].every(
+                    (k) => !values[k] || !r[k] || values[k].toLowerCase() === r[k].toLowerCase(),
+                  ),
+              );
+            const resolved = values.map((v, k) => {
+              if (v) return v;
+              const choices = new Set(options.map((r) => r[k]).filter(Boolean));
+              return choices.size === 1 ? [...choices][0] : "";
+            });
+            const id = intern(resolved);
+            fixes.push({ start: address ?? range.start, end: address ?? range.end, id });
+            if (requestedIp) samples.push([requestedIp, id]);
+          }
+        } catch (error) {
+          stopped = true;
+          throw error;
+        }
+      }
+      const workers = Array.from({ length: Math.min(total, concurrency) }, worker);
+      const results = await Promise.allSettled(workers);
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
+      writing = true;
+      for (const fix of fixes) trie.insert(fix.start, fix.end, fix.id);
+    } finally {
+      try {
+        exportCache(db);
+      } finally {
+        db.close();
+      }
+    }
+    buildLog(
+      "check",
+      `${kind}: checked ${checked} conflicting prefixes, ${unavailable} prefixes kept local data because IPQuery supplied no country.`,
+    );
+    endProgress();
+    trie.normalizeLeaves(fallback);
+  }
+  function record(id: number) {
+    const row = records[id];
+    if (kind === "asn")
       return {
-        ...countries.get(country),
-        ...(state1 && {
-          subdivisions: [state1, state2].filter(Boolean).map((name) => ({ names: { en: name } })),
-        }),
-        ...(city && { city: { names: { en: city } } }),
-        ...(postcode && { postal: { code: postcode } }),
-        ...((lat || zone) && {
-          location: {
-            ...(lat && { latitude: Number(lat), longitude: Number(lon) }),
-            ...(zone && { time_zone: zone }),
-          },
-        }),
+        autonomous_system_number: new UInt(6, Number(row[0])),
+        ...(row[1] && { autonomous_system_organization: row[1] }),
       };
-    },
+    const [country, region, district, city, postcode, lat, lon, zone] = row;
+    return {
+      ...countries.get(country),
+      ...(region && {
+        subdivisions: [region, district].filter(Boolean).map((en) => ({ names: { en } })),
+      }),
+      ...(city && { city: { names: { en: city } } }),
+      ...(postcode && { postal: { code: postcode } }),
+      ...(((lat && lon) || zone) && {
+        location: {
+          ...(lat && lon && { latitude: Number(lat), longitude: Number(lon) }),
+          ...(zone && { time_zone: zone }),
+        },
+      }),
+    };
+  }
+  const type = kind === "city" ? "City" : "ASN";
+  const bytes = trie.toMMDB(
+    type,
+    `${type} (${[...new Set(sources.map((name) => name.slice(0, -5)))].join(" + ")}${kind === "city" ? "; IPQuery reconciliation" : ""}). ${ATTRIBUTION}`,
+    record,
   );
-  verify(bytes, samples, (found, id, ip) => {
-    const record = found as { country?: { iso_code?: string } } | null;
-    return record?.country?.iso_code === (overrides.get(ip) ?? places[id][0]);
+  const buffer = Buffer.alloc(16);
+  verify(bytes, samples, (found, _id, ip) => {
+    parseIP(ip, buffer);
+    const id = trie.lookup(buffer);
+    if (id < 0 || !found) return false;
+    const row = records[id];
+    if (kind === "asn") {
+      const result = found as {
+        autonomous_system_number: number;
+        autonomous_system_organization?: string;
+      };
+      return (
+        result.autonomous_system_number === Number(row[0]) &&
+        (result.autonomous_system_organization ?? "") === row[1]
+      );
+    }
+    const result = found as { country?: { iso_code?: string }; city?: { names: { en: string } } };
+    return result.country?.iso_code === row[0] && (result.city?.names.en ?? "") === row[3];
   });
   return bytes;
 }
 
-export async function buildASN(files: Map<string, string>) {
-  const owners: [number: number, organization: string][] = [];
-  const ownerIds = new Map<string, number>();
-  // Best-known name per ASN, for rows (mostly origin-asn) that come without one.
-  const organizations = new Map<number, string>();
-  const trie = new Trie((old, id) => (old < 0 ? id : old));
-  let samples: Sample[] = [];
-  for (const source of ASN_SOURCES)
-    for (const version of ["ipv4", "ipv6"]) {
-      const rows = await load(
-        trie,
-        files.get(`${source}-${version}`)!,
-        ([number, organization = ""]) => {
-          if (!(Number(number) > 0)) return -1;
-          if (organization && !organizations.has(Number(number)))
-            organizations.set(Number(number), organization);
-          const key = `${number}\t${organization}`;
-          let id = ownerIds.get(key);
-          if (id === undefined)
-            ownerIds.set(key, (id = owners.push([Number(number), organization]) - 1));
-          return id;
-        },
-      );
-      if (source === ASN_SOURCES[0]) samples = samples.concat(rows);
-    }
-  const bytes = trie.toMMDB(
-    "IPU-ASN",
-    `IPU ASN (${ASN_SOURCES.join(" + ")}). ${ATTRIBUTION}`,
-    (id) => {
-      const [number, organization] = owners[id];
-      const name = organization || organizations.get(number);
-      return {
-        autonomous_system_number: new UInt(6, number),
-        ...(name && { autonomous_system_organization: name }),
-      };
-    },
-  );
-  verify(bytes, samples, (found, id) => {
-    const record = found as { autonomous_system_number?: number } | null;
-    return record?.autonomous_system_number === owners[id][0];
-  });
-  return bytes;
-}
+export const buildCity = (files: Map<string, string>, ip?: string) =>
+  buildDatabase(files, "city", ip);
+export const buildASN = (files: Map<string, string>, ip?: string) =>
+  buildDatabase(files, "asn", ip);
 
 /** Reads the finished file back and checks sampled rows of the top-priority source. */
 function verify(
@@ -778,46 +972,84 @@ function verify(
     throw new Error(
       `Built database failed read-back for ${bad.length}/${samples.length} sampled ranges (first: ${bad[0]?.[0]}).`,
     );
-  console.error(
-    `  verified ${samples.length} sampled ranges, ${(bytes.length / 1e6).toFixed(1)} MB`,
+  buildLog(
+    "check",
+    `${samples.length.toLocaleString("en-US")} sampled ranges verified · ${(bytes.length / 1e6).toFixed(1)} MB`,
   );
 }
 
-if (import.meta.main) {
+async function main() {
   const args = process.argv.slice(2);
   if (args.length && (args.length !== 2 || args[0] !== "--reconcile-ip" || !isIP(args[1])))
     throw new Error("Usage: bun scripts/build-ip-db.ts [--reconcile-ip IP]");
+  buildBanner(args[1]);
   const started = performance.now();
   mkdirSync(CACHE, { recursive: true });
-  const names = [...GEO_SOURCES, ...ASN_SOURCES].flatMap((source) =>
-    ["ipv4", "ipv6"].map((version) => `${source}-${version}`),
-  );
-  console.error(`Fetching ${names.length} source files into ${CACHE}/ ...`);
   const assets = await releaseAssets();
+  const selected = new Map<string, Asset>();
+  for (const asset of assets.values()) {
+    const match = sourceFile.exec(asset.name);
+    if (!match) continue;
+    if (!selected.has(match[1]) || asset.name.endsWith(".gz")) selected.set(match[1], asset);
+  }
+  for (const kind of ["city", "asn", "country"]) {
+    for (const family of ["ipv4", "ipv6"]) {
+      if (![...selected.keys()].some((name) => name.endsWith(`-${kind}-${family}`)))
+        throw new Error(`Release is missing ${kind} sources for ${family}`);
+    }
+  }
+  buildStage(1, `Verify ${selected.size} source files`);
+  const sourceProgress = startProgress("Verified sources", "files", selected.size);
   const files = new Map<string, string>();
-  const queue = [...names];
+  const queue = [...selected.entries()];
+  let cacheHits = 0,
+    verifiedBytes = 0;
   await Promise.all(
     Array.from({ length: 4 }, async () => {
       while (queue.length) {
-        const name = queue.shift()!;
-        const file = `${name}.csv${name.includes("-city-") ? ".gz" : ""}`;
-        const asset = assets.get(file);
-        if (!asset?.digest) throw new Error(`Release has no usable asset named ${file}.`);
-        files.set(name, await download(asset));
+        const [name, asset] = queue.shift()!;
+        if (!asset.digest) throw new Error(`Missing release checksum for ${asset.name}`);
+        const result = await download(asset);
+        files.set(name, result.path);
+        if (result.cached) cacheHits++;
+        verifiedBytes += statSync(result.path).size;
+        sourceProgress(
+          files.size,
+          `${cacheHits} cached · ${files.size - cacheHits} downloaded · ${(verifiedBytes / 1048576).toFixed(1)} MiB verified`,
+        );
       }
     }),
   );
   mkdirSync(OUTPUT, { recursive: true });
   const staging = await mkdtemp(join(OUTPUT, ".build-"));
   try {
+    buildStage(2, "Build City database");
     await write(join(staging, "city.mmdb"), await buildCity(files, args[1]));
-    await write(join(staging, "asn.mmdb"), await buildASN(files));
-    for (const file of ["city.mmdb", "asn.mmdb"])
+    buildStage(3, "Build ASN database");
+    await write(join(staging, "asn.mmdb"), await buildASN(files, args[1]));
+    buildStage(4, "Install verified databases");
+    const install = startProgress("Installed databases", "files", 2);
+    let installed = 0;
+    for (const file of ["city.mmdb", "asn.mmdb"]) {
       await rename(join(staging, file), join(OUTPUT, file));
+      install(++installed);
+    }
+    endProgress();
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
-  console.error(
-    `Updated assets/iplocation in ${((performance.now() - started) / 1000).toFixed(0)}s.`,
+  buildLog(
+    "done",
+    `Updated assets/iplocation/{city,asn}.mmdb in ${((performance.now() - started) / 1000).toFixed(0)}s.`,
   );
+}
+
+if (import.meta.main) {
+  try {
+    await main();
+  } catch (error) {
+    endProgress();
+    buildLog("error", error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }
