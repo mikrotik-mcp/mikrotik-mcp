@@ -22,7 +22,7 @@ const script = z.object({
   name,
   source: z.string().max(512 * 1024),
   comment: z.string().max(4096),
-  policy: z.string().regex(/^[a-z,-]*$/),
+  policy: z.string().regex(/^(?:[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)*)?$/),
   skipPermissions: z.boolean(),
 });
 const operation = z.discriminatedUnion("action", [

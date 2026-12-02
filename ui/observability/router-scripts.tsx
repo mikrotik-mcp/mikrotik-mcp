@@ -4,6 +4,7 @@ import { RowDrawer } from "./kit/drawer";
 import type { ScriptVersion, ScriptSnapshot } from "../../src/observability/script-versions";
 import { diffLines } from "../../src/core/diff";
 import { UnifiedDiff } from "./diff-view";
+import { ScriptPolicyPicker } from "./script-policy-picker";
 import { ScriptTransfer } from "./script-transfer";
 import { SourceEditor } from "./router-script-editor";
 import {
@@ -330,6 +331,7 @@ function Repository({
   lock: (v: boolean) => void;
 }) {
   const url = `${endpoint}?${new URLSearchParams({ device, section })}`;
+  const [policyEdited, setPolicyEdited] = useState(false);
   const [transfer, setTransfer] = useState(false);
   const [versions, setVersions] = useState<ScriptVersion[]>([]);
   const [revision, setRevision] = useState(0);
@@ -493,6 +495,7 @@ function Repository({
                 setVersions([]);
                 setRevision(0);
                 setPane("source");
+                setPolicyEdited(false);
                 setDraft({ ...empty });
               }}
             >
@@ -677,6 +680,7 @@ function Repository({
                 onClick={() =>
                   void write({
                     ...draft,
+                    preservePolicy: policyEdited,
                     baseRevision: versions[0]?.revision,
                     action: isScript
                       ? draft.id
@@ -794,13 +798,16 @@ function Repository({
                         onChange={(v) => set("comment", v)}
                       />
                     </Field>
-                    <Field label="Policies (comma-separated)">
-                      <TextInput
-                        disabled={readOnly}
-                        value={draft.policy}
-                        onChange={(v) => set("policy", v)}
-                      />
-                    </Field>
+                    <ScriptPolicyPicker
+                      device={device}
+                      disabled={readOnly || busy}
+                      value={draft.policy}
+                      useDefault={!draft.id && !policyEdited}
+                      onChange={(v) => {
+                        setPolicyEdited(true);
+                        set("policy", v);
+                      }}
+                    />
                     <label className="rsc-actions">
                       <MonitorSwitch
                         label="Skip caller permission check"

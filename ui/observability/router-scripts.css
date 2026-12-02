@@ -574,3 +574,53 @@
 .rsc-transfer-entry small {
   color: var(--muted-foreground);
 }
+.rsc-permissions {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.rsc-permissions header,
+.rsc-policy-custom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rsc-permissions header svg {
+  color: var(--sig);
+}
+.rsc-permissions header small {
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.rsc-policy-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 10px;
+}
+.rsc-policy-groups fieldset {
+  min-width: 0;
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: 8px;
+}
+.rsc-policy-groups legend {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin-bottom: 5px;
+}
+.rsc-policy-groups button {
+  margin: 2px;
+  font-family: var(--font-mono, monospace);
+}
+.rsc-policy-groups button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--sig) 55%, transparent);
+  color: var(--sig);
+  background: color-mix(in srgb, var(--sig) 9%, var(--background));
+}
+.rsc-policy-custom {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
