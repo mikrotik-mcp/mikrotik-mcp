@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { Copy, ExternalLink, FileJson, TriangleAlert } from "lucide-react";
 import { DetailBlock, DetailList, DurationBar, RowDrawer } from "./kit";
 import { clock } from "./format";
+import { highlightDeviceOutput } from "./highlight";
 import {
   formatBytes,
   formatMs,
@@ -112,7 +113,9 @@ export function FeedInspector({
   );
   const output = !event.isError && (
     <DetailBlock label="Output" aside={formatBytes(event.outputBytes)}>
-      <pre className="monitor-pre break-words">{event.output || "No output"}</pre>
+      <pre className="monitor-pre break-words">
+        {event.output ? highlightDeviceOutput(event.output) : "No output"}
+      </pre>
     </DetailBlock>
   );
 
