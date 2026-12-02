@@ -1,3 +1,4 @@
+import { JsonView } from "./highlight";
 import { LoadingState } from "./loading-state";
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Copy, Download, Globe2, Search, Shield, ShieldCheck } from "lucide-react";
@@ -154,7 +155,7 @@ function ProviderCard({ name, result }: { name: string; result: IpProviderResult
               <span className="ipi-mono-mut">raw</span>
             </summary>
             <ScrollArea className="h-64">
-              <pre className="monitor-pre">{JSON.stringify(result.data, null, 2)}</pre>
+              <JsonView value={result.data} />
             </ScrollArea>
           </details>
         </>
