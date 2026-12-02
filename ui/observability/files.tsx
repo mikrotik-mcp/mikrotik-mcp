@@ -5,6 +5,7 @@
  * text files). Every upload, download and router-to-router copy goes through
  * one queue, shown with its progress in the transfers dock.
  */
+import { TransferProgress } from "./transfer-progress";
 import type { DockviewApi, DockviewReadyEvent, DockviewTheme } from "dockview-react";
 import { DockviewReact } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
@@ -124,14 +125,11 @@ function TransferRow({ item }: { item: Transfer }): ReactNode {
       <span className="rt" title={`${here(item.from)} → ${here(item.to)}`}>
         {here(item.from)} → {here(item.to)}
       </span>
-      <span
-        className="pb"
-        role="progressbar"
-        aria-label={`${item.name} progress`}
-        aria-valuenow={Math.round(part * 100)}
-      >
-        <i style={{ width: `${part * 100}%` }} data-run={item.status === "active" || undefined} />
-      </span>
+      <TransferProgress
+        part={part}
+        label={`${item.name} progress`}
+        active={item.status === "active"}
+      />
       <span
         className="st"
         data-tone={item.status === "done" ? "ok" : item.status === "error" ? "bad" : undefined}
