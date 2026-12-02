@@ -392,12 +392,14 @@ export const wireguardTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      const publicKey = a.public_key.trim();
+      if (!publicKey) return "A peer public key is required.";
       ctx.info(
-        `Adding WireGuard peer: interface=${a.interface}, public_key=${a.public_key.slice(0, 12)}...`,
+        `Adding WireGuard peer: interface=${a.interface}, public_key=${publicKey.slice(0, 12)}...`,
       );
       const cmd = new Cmd("/interface wireguard peers add")
         .set("interface", a.interface)
-        .set("public-key", a.public_key)
+        .set("public-key", publicKey)
         .set("allowed-address", a.allowed_address)
         .opt("endpoint-address", a.endpoint_address)
         .opt("endpoint-port", a.endpoint_port)
@@ -420,7 +422,7 @@ export const wireguardTools: ToolModule = [
       if (looksLikeError(result)) return `Failed to add WireGuard peer: ${result}`;
 
       const details = await executeMikrotikCommand(
-        `/interface wireguard peers print detail where interface=${quoted(a.interface)} public-key=${quoted(a.public_key)}`,
+        `/interface wireguard peers print detail where interface=${quoted(a.interface)} public-key=${quoted(publicKey)}`,
         ctx,
       );
       return details.trim()
@@ -560,12 +562,14 @@ export const wireguardTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      const publicKey = a.public_key?.trim();
+      if (a.public_key && !publicKey) return "A peer public key cannot contain only whitespace.";
       ctx.info(`Updating WireGuard peer: peer_id=${a.peer_id}`);
       const id = await resolvePeerId(a.peer_id, ctx);
       if (!id) return peerNotFound(a.peer_id);
       const base = `/interface wireguard peers set ${id}`;
       const cmd = new Cmd(base)
-        .raw(a.public_key !== undefined ? `public-key=${quoteValue(a.public_key)}` : null)
+        .raw(publicKey !== undefined ? `public-key=${quoteValue(publicKey)}` : null)
         .raw(
           a.allowed_address !== undefined
             ? `allowed-address=${quoteValue(a.allowed_address)}`

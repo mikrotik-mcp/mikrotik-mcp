@@ -74,6 +74,22 @@ describe("RouterOS 7.25 command compatibility", () => {
     expect(read).toContain('"unavailable"');
   });
 
+  test.each(["abc+/=", " \tabc+/=\r\n"])(
+    "WireGuard uses the same canonical public key for add, lookup and rekey (%j)",
+    async (public_key) => {
+      await invoke(wireguardTools, "add_wireguard_peer", {
+        interface: "wg0",
+        allowed_address: "10.0.0.1/32",
+        public_key,
+      });
+      expect(command.mock.calls[0][0]).toContain('public-key="abc+/="');
+      expect(command.mock.calls[1][0]).toContain('public-key="abc+/="');
+      command.mockClear();
+      await invoke(wireguardTools, "update_wireguard_peer", { peer_id: "*A", public_key });
+      expect(command.mock.calls.some(([cmd]) => cmd.includes('public-key="abc+/="'))).toBe(true);
+    },
+  );
+
   test("WireGuard sends client MTU and can unset the generated client listen port", async () => {
     await invoke(wireguardTools, "update_wireguard_peer", {
       peer_id: "*A",
