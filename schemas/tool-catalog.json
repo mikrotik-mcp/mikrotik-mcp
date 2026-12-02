@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.30.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1018,
+  "toolCount": 1021,
   "tools": [
     {
       "name": "create_client_check",
@@ -2228,6 +2228,95 @@
           }
         },
         "required": ["pending_id", "revision"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_ip_database_status",
+      "title": "Read IP Database Settings and Download Status",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read the MCP host's City and ASN database update settings, last check and per-file transfer status, including bytes received, speed in bytes/second and estimated finish (Unix milliseconds). Poll this tool after download_ip_databases.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_ip_database_settings",
+      "title": "Update IP Database Download Settings",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Persist partial changes to the host's City and ASN updater and reconfigure its daily schedule immediately. Set startup or scheduled checks, dailyTime (24-hour HH:mm), timeZone (IANA name), retries (0–10), or timeoutMinutes (1–60). Omitted fields keep their current values.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "object",
+            "properties": {
+              "startup": {
+                "type": "boolean"
+              },
+              "scheduled": {
+                "type": "boolean"
+              },
+              "timeZone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "dailyTime": {
+                "type": "string",
+                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              "retries": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10
+              },
+              "timeoutMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["changes"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "download_ip_databases",
+      "title": "Check and Download IP Databases",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Compare GitHub checksums and download changed City or ASN databases in the background. Choose city, asn or both. If an update is already running, poll get_ip_database_status and retry the requested target once idle.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "target": {
+            "default": "both",
+            "type": "string",
+            "enum": ["city", "asn", "both"]
+          }
+        },
+        "required": ["target"],
         "additionalProperties": false
       }
     },

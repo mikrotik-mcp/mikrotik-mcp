@@ -170,7 +170,7 @@
       "slug": "mcp-settings",
       "label": "MCP Settings",
       "group": "Discovery & Meta",
-      "description": "Read, validate, preview and safely update MCP host settings with local backups, revision checks and timed rollback. Never changes routers, credentials or access ceilings.",
+      "description": "Read, validate, preview and safely update MCP host settings with local backups, revision checks and timed rollback. Manage City and ASN database downloads, progress and scheduling.",
       "alwaysOn": false,
       "tools": [
         "get_mcp_settings",
@@ -178,7 +178,10 @@
         "preview_mcp_settings",
         "update_mcp_settings",
         "confirm_mcp_settings",
-        "rollback_mcp_settings"
+        "rollback_mcp_settings",
+        "get_ip_database_status",
+        "update_ip_database_settings",
+        "download_ip_databases"
       ]
     },
     {
@@ -2943,6 +2946,34 @@
     },
     {
       "name": "rollback_mcp_settings",
+      "module": "mcp-settings",
+      "group": "Discovery & Meta",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_ip_database_status",
+      "module": "mcp-settings",
+      "group": "Discovery & Meta",
+      "noDevice": true,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_ip_database_settings",
+      "module": "mcp-settings",
+      "group": "Discovery & Meta",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "download_ip_databases",
       "module": "mcp-settings",
       "group": "Discovery & Meta",
       "noDevice": true,

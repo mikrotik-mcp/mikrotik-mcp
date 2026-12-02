@@ -1,6 +1,6 @@
 ---
 title: "MCP Settings"
-description: "Read, validate, preview and safely update MCP host settings with local backups, revision checks and timed rollback. Never changes routers, credentials or access ceilings."
+description: "Read, validate, preview and safely update MCP host settings with local backups, revision checks and timed rollback. Manage City and ASN database downloads, progress and scheduling."
 ---
 
 ## Tools
@@ -11,6 +11,9 @@ description: "Read, validate, preview and safely update MCP host settings with l
 - [Safely Update MCP Settings](#update_mcp_settings)
 - [Keep a Pending MCP Settings Change](#confirm_mcp_settings)
 - [Revert a Pending MCP Settings Change](#rollback_mcp_settings)
+- [Read IP Database Settings and Download Status](#get_ip_database_status)
+- [Update IP Database Download Settings](#update_ip_database_settings)
+- [Check and Download IP Databases](#download_ip_databases)
 
 ## get_mcp_settings
 
@@ -72,3 +75,31 @@ Restore the host-side config backup for a still-pending update_mcp_settings chan
 | ------------ | -------- | --------------------------------------------------------------------------------------------------------------- |
 | `pending_id` | Yes      | `{"type":"string","minLength":1}`                                                                               |
 | `revision`   | Yes      | Revision returned by update_mcp_settings or get_mcp_settings. `{"type":"string","minLength":64,"maxLength":64}` |
+
+## get_ip_database_status
+
+**Read IP Database Settings and Download Status** · Risk: **read**
+
+Read the MCP host's City and ASN database update settings, last check and per-file transfer status, including bytes received, speed in bytes/second and estimated finish (Unix milliseconds). Poll this tool after download_ip_databases.
+
+No tool-specific parameters.
+
+## update_ip_database_settings
+
+**Update IP Database Download Settings** · Risk: **write**
+
+Persist partial changes to the host's City and ASN updater and reconfigure its daily schedule immediately. Set startup or scheduled checks, dailyTime (24-hour HH:mm), timeZone (IANA name), retries (0–10), or timeoutMinutes (1–60). Omitted fields keep their current values.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                                         |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `changes` | Yes      | `{"type":"object","properties":{"startup":{"type":"boolean"},"scheduled":{"type":"boolean"},"timeZone":{"type":"string","minLength":1,"maxLength":100},"dailyTime":{"type":"string","pattern":"^(?:[01]\\d\|2[0-3]):[0-5]\\d$"},"retries":{"type":"integer","minimum":0,"maximum":10},"timeoutMinutes":{"type":"integer","minimum":1,"maximum":60}},"additionalProperties":false}` |
+
+## download_ip_databases
+
+**Check and Download IP Databases** · Risk: **write**
+
+Compare GitHub checksums and download changed City or ASN databases in the background. Choose city, asn or both. If an update is already running, poll get_ip_database_status and retry the requested target once idle.
+
+| Parameter | Required | Definition                                                        |
+| --------- | -------- | ----------------------------------------------------------------- |
+| `target`  | Yes      | `{"default":"both","type":"string","enum":["city","asn","both"]}` |

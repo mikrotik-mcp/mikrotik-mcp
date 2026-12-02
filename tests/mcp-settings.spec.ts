@@ -242,8 +242,8 @@ describe("MCP settings safe workflow", () => {
     );
   });
 
-  test("all six tools are host-only with correct risk annotations", () => {
-    expect(mcpSettingsTools).toHaveLength(6);
+  test("all settings tools are host-only with correct risk annotations", () => {
+    expect(mcpSettingsTools).toHaveLength(9);
     for (const tool of mcpSettingsTools) {
       expect(tool.noDevice).toBe(true);
       expect(tool.annotations.readOnlyHint === true).toBe(/^(get|preview)_/.test(tool.name));

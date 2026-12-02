@@ -1,3 +1,10 @@
+import { z } from "zod";
+import {
+  ipUpdateSettingsPatch,
+  ipUpdateStatus,
+  saveIpUpdateSettings,
+  updateIpDatabases,
+} from "../core/ip-location";
 import {
   getMcpSettingsService,
   McpSettingsPatchSchema,
@@ -71,5 +78,46 @@ export const mcpSettingsTools: ToolModule = [
       "Restore the host-side config backup for a still-pending update_mcp_settings change. Requires its pending_id and current revision. Refuses dashboard-owned transactions or changes that would overwrite newer configuration. Restores configured values only; no router changes, server restart or deletion of knowledge data.",
     inputSchema: McpSettingsPendingSchema.shape,
     handler: (args) => render(getMcpSettingsService().finish(args, "rollback")),
+  }),
+  defineTool({
+    name: "get_ip_database_status",
+    title: "Read IP Database Settings and Download Status",
+    noDevice: true,
+    annotations: READ,
+    description:
+      "Read the MCP host's City and ASN database update settings, last check and per-file transfer status, including bytes received, speed in bytes/second and estimated finish (Unix milliseconds). Poll this tool after download_ip_databases.",
+    handler: () => render(ipUpdateStatus()),
+  }),
+  defineTool({
+    name: "update_ip_database_settings",
+    title: "Update IP Database Download Settings",
+    noDevice: true,
+    annotations: WRITE,
+    description:
+      "Persist partial changes to the host's City and ASN updater and reconfigure its daily schedule immediately. Set startup or scheduled checks, dailyTime (24-hour HH:mm), timeZone (IANA name), retries (0–10), or timeoutMinutes (1–60). Omitted fields keep their current values.",
+    inputSchema: { changes: ipUpdateSettingsPatch },
+    handler: ({ changes }) => {
+      saveIpUpdateSettings({ ...ipUpdateStatus().settings, ...changes });
+      return render(ipUpdateStatus());
+    },
+  }),
+  defineTool({
+    name: "download_ip_databases",
+    title: "Check and Download IP Databases",
+    noDevice: true,
+    annotations: WRITE,
+    description:
+      "Compare GitHub checksums and download changed City or ASN databases in the background. Choose city, asn or both. If an update is already running, poll get_ip_database_status and retry the requested target once idle.",
+    inputSchema: { target: z.enum(["city", "asn", "both"]).default("both") },
+    handler: ({ target }) => {
+      if (ipUpdateStatus().running)
+        return render({
+          started: false,
+          reason: "Update already running",
+          status: ipUpdateStatus(),
+        });
+      void updateIpDatabases(target);
+      return render({ started: true, target, status: ipUpdateStatus() });
+    },
   }),
 ];

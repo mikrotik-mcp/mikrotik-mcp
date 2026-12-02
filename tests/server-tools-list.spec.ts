@@ -43,6 +43,16 @@ describe("tools/list over the real MCP transport (offline)", () => {
           (tool) => tool.name.endsWith("_mcp_settings") || tool.name === "get_mcp_settings_schema",
         );
         expect(settings).toHaveLength(readOnly ? 3 : 6);
+        expect(
+          tools
+            .filter((tool) => tool.name.includes("ip_database"))
+            .map((tool) => tool.name)
+            .sort(),
+        ).toEqual(
+          readOnly
+            ? ["get_ip_database_status"]
+            : ["download_ip_databases", "get_ip_database_status", "update_ip_database_settings"],
+        );
         for (const tool of settings)
           expect(tool.inputSchema.properties).not.toHaveProperty("device");
         expect(

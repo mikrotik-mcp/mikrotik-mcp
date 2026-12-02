@@ -78,6 +78,7 @@ describe("update_* tools", () => {
       "update_alert_rule",
       "update_feedback",
       "update_mcp_settings",
+      "update_ip_database_settings",
       "update_device_mode_features",
       "update_bgp_instance_med_comparison",
       "update_container",

@@ -297,7 +297,7 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Discovery & Meta",
     description:
       "Read, validate, preview and safely update MCP host settings with local backups, " +
-      "revision checks and timed rollback. Never changes routers, credentials or access ceilings.",
+      "revision checks and timed rollback. Manage City and ASN database downloads, progress and scheduling.",
     tools: mcpSettingsTools,
   },
   {

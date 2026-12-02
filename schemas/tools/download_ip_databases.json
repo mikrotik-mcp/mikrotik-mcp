@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "download_ip_databases",
+  "type": "object",
+  "properties": {
+    "target": {
+      "default": "both",
+      "type": "string",
+      "enum": ["city", "asn", "both"]
+    }
+  },
+  "required": ["target"],
+  "additionalProperties": false
+}
