@@ -1,0 +1,66 @@
+.rsc-page,
+.rsc-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.rsc-scroll {
+  overflow: auto;
+  margin-top: 12px;
+}
+.rsc-scroll table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+.rsc-scroll :is(td, th) {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
+.rsc-scroll th {
+  color: var(--muted-foreground);
+  text-transform: capitalize;
+  font-size: 12px;
+}
+.rsc-actions,
+.rsc-editor label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rsc-editor {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 48vh;
+  background: var(--background);
+  --term-syn-path: var(--chart-2);
+  --term-syn-command: var(--foreground);
+  --term-syn-argument: var(--chart-1);
+  --term-syn-value: var(--foreground);
+  --term-syn-string: var(--success);
+  --term-syn-number: var(--chart-5);
+  --term-syn-variable: var(--chart-2);
+  --term-syn-keyword: var(--warning);
+  --term-syn-comment: var(--muted-foreground);
+  --term-syn-operator: var(--chart-1);
+  --term-syn-punctuation: var(--muted-foreground);
+}
+.rsc-editor label {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--background);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.rsc-editor small {
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.rsc-editor > div {
+  min-height: 180px;
+  font: 13px/1.65 var(--font-mono, monospace);
+}

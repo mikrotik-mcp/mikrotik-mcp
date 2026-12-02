@@ -124,6 +124,7 @@ import { clock, FEED_CAP, num, sval } from "./format";
 import { JsonView } from "./highlight";
 import { useLiveStream, useReveals } from "./hooks";
 import { DriftView } from "./drift";
+import { RouterScripts } from "./router-scripts";
 import { AddressListsView } from "./address-lists";
 import { FilesView } from "./files";
 import { TerminalView } from "./terminal";
@@ -465,6 +466,13 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
       "Tab completes from the router. The router also checks the syntax before you press Enter.",
       "Broadcast runs one command in every open pane. Destructive commands ask first.",
       "Auto-retry never repeats a change that may already have run.",
+    ],
+  },
+  scripts: {
+    what: "Manage the selected router’s scripts, running jobs and global environment.",
+    tips: [
+      "Save changes before running a script.",
+      "Jobs lists active executions. Stop a job to end that execution.",
     ],
   },
   "address-lists": {
@@ -953,6 +961,7 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
         <path d="M3 16.5 12 21 21 16.5" />
       </>
     ),
+    scripts: <path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-15-2 20" />,
     "address-lists": <path d="M4 6h16M4 12h16M4 18h16M8 4v16" />,
     files: (
       <>
@@ -1887,6 +1896,7 @@ function App(): ReactNode {
                 {view === "round-trip" && <RoundTripView />}
 
                 {view === "terminal" && <TerminalView />}
+                {view === "scripts" && <RouterScripts />}
                 {view === "address-lists" && <AddressListsView />}
                 {view === "files" && <FilesView />}
 

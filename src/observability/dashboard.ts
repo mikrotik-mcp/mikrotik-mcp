@@ -80,6 +80,7 @@ import { startOpenVpnHistorySampler } from "./openvpn-history-sampler";
 import { openSiteActivityStore } from "./site-activity";
 import type { SiteActivityStore } from "./site-activity";
 import { startSiteActivityCollector } from "./site-activity-collector";
+import { routerScriptRoutes } from "./router-scripts";
 import { addressListRoutes } from "./address-list-routes";
 import { siteActivityRoutes } from "./site-activity-routes";
 import { getFlowCollector } from "../flows/collector";
@@ -1844,6 +1845,8 @@ export async function runDashboard(
     if (homeResp) return homeResp;
     const terminalResp = await terminalRoutes(req, url);
     if (terminalResp) return terminalResp;
+    const scriptsResponse = await routerScriptRoutes(req, url);
+    if (scriptsResponse) return scriptsResponse;
     const addressListResp = await addressListRoutes(req, url);
     if (addressListResp) return addressListResp;
     const filesResp = await filesRoutes(req, url);
