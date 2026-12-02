@@ -1,3 +1,5 @@
+import { Router, FileCode2, GitFork, ArrowRight, Layers, Search } from "lucide-react";
+import { TextInput } from "./kit/field";
 import { useState } from "react";
 import { api, postJson } from "./api";
 import { Checkbox } from "./kit/choices";
@@ -89,6 +91,7 @@ export function ScriptTransfer({
   rows: Row[];
   close: () => void;
 }) {
+  const [query, setQuery] = useState("");
   const [roots, setRoots] = useState<string[]>([]),
     [targets, setTargets] = useState<string[]>([]);
   const [plan, setPlan] = useState<Target[]>([]),
@@ -187,8 +190,7 @@ export function ScriptTransfer({
     <MonitorDialog
       open
       title="Copy scripts between routers"
-      eyebrow={device}
-      width={760}
+      width={880}
       closeDisabled={busy}
       onOpenChange={(open) => {
         if (!open && !busy) close();
@@ -210,6 +212,7 @@ export function ScriptTransfer({
             </MonitorButton>
           )}
           <MonitorButton
+            icon={<ArrowRight size={15} />}
             variant="primary"
             disabled={
               busy ||
@@ -225,47 +228,97 @@ export function ScriptTransfer({
       }
     >
       <div className="rsc-transfer">
+        <div className="rsc-route" aria-label="Transfer route">
+          <div className="rsc-endpoint">
+            <Router />
+            <div>
+              <small>Source router</small>
+              <strong>{device}</strong>
+            </div>
+          </div>
+          <div className="rsc-route-link">
+            <span />
+            <FileCode2 />
+            <span />
+          </div>
+          <div className="rsc-endpoint">
+            <GitFork />
+            <div>
+              <small>Destination</small>
+              <strong>
+                {targets.length === 1
+                  ? targets[0]
+                  : targets.length
+                    ? `${targets.length} routers`
+                    : "Choose routers"}
+              </strong>
+            </div>
+          </div>
+        </div>
         {!plan.length ? (
-          <>
-            <p>
-              Choose scripts from {device}. Referenced scripts with literal names are included
-              recursively.
-            </p>
-            <div className="rsc-transfer-picks">
-              {[
-                {
-                  label: "Source scripts",
-                  items: rows.map((r) => String(r.name)),
-                  selected: roots,
-                  set: setRoots,
-                },
-                {
-                  label: "Destination routers",
-                  items: devices.filter((d) => d !== device),
-                  selected: targets,
-                  set: setTargets,
-                },
-              ].map((group) => (
-                <fieldset key={group.label}>
-                  <legend>{group.label}</legend>
-                  {group.items.map((name) => (
-                    <label key={name}>
+          <div className="rsc-transfer-picks">
+            <section aria-label="Source scripts">
+              <h3>
+                <Layers size={17} /> Source scripts{" "}
+                <small>
+                  {roots.length} / {rows.length}
+                </small>
+              </h3>
+              <TextInput
+                label="Search source scripts"
+                icon={<Search size={14} />}
+                placeholder="Find a script…"
+                value={query}
+                onChange={setQuery}
+              />
+              <div className="rsc-pick-list">
+                {rows
+                  .filter((r) => String(r.name).toLowerCase().includes(query.trim().toLowerCase()))
+                  .map((r) => String(r.name))
+                  .map((name) => (
+                    <label key={name} data-picked={roots.includes(name)}>
                       <Checkbox
-                        checked={group.selected.includes(name)}
+                        checked={roots.includes(name)}
                         disabled={busy}
-                        onCheckedChange={() => group.set(toggle(group.selected, name))}
+                        onCheckedChange={() => setRoots(toggle(roots, name))}
                       />
-                      {name}
+                      <code>{name}</code>
                     </label>
                   ))}
-                </fieldset>
-              ))}
-            </div>
-          </>
+                {!rows.some((r) =>
+                  String(r.name).toLowerCase().includes(query.trim().toLowerCase()),
+                ) && <p>No matching scripts.</p>}
+              </div>
+            </section>
+            <section aria-label="Destination routers">
+              <h3>
+                <GitFork size={17} /> Destination routers <small>{targets.length} selected</small>
+              </h3>
+              <div className="rsc-target-list">
+                {devices
+                  .filter((d) => d !== device)
+                  .map((name) => (
+                    <label key={name} data-picked={targets.includes(name)}>
+                      <Router size={18} />
+                      <strong>{name}</strong>
+                      <Checkbox
+                        checked={targets.includes(name)}
+                        disabled={busy}
+                        onCheckedChange={() => setTargets(toggle(targets, name))}
+                      />
+                    </label>
+                  ))}
+              </div>
+              <p className="rsc-transfer-note">
+                <Layers size={16} /> Preview includes scripts referenced by literal name, including
+                nested dependencies.
+              </p>
+            </section>
+          </div>
         ) : (
           <>
             <p>
-              Identical scripts are reused. A conflict skips the entire destination. Router
+              Identical scripts are reused. Conflicting destinations are skipped. Router
               configuration and runtime globals must exist separately.
             </p>
             {notes.length > 0 && (
@@ -285,7 +338,7 @@ export function ScriptTransfer({
                 {target.items.map((i) => (
                   <div className="rsc-transfer-entry" key={i.script.name}>
                     <code>{i.script.name}</code>
-                    <small>
+                    <small data-state={i.state}>
                       {roots.includes(i.script.name) ? "Selected" : "Dependency"} · {i.state}
                     </small>
                   </div>

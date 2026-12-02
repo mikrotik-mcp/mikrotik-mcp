@@ -624,3 +624,173 @@
   border-top: 1px solid var(--border);
   padding-top: 12px;
 }
+.rsc-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(50px, 0.55fr) minmax(0, 1fr);
+  align-items: center;
+  padding: clamp(12px, 3vw, 26px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background:
+    radial-gradient(
+        circle at 1px 1px,
+        color-mix(in srgb, var(--muted-foreground) 18%, transparent) 1px,
+        transparent 1.2px
+      )
+      0 0/14px 14px,
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--sig) 10%, var(--card)),
+      var(--card) 50%,
+      color-mix(in srgb, var(--chart-2) 12%, var(--card))
+    );
+}
+.rsc-endpoint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.rsc-endpoint:last-child {
+  justify-self: end;
+}
+.rsc-endpoint > svg {
+  box-sizing: content-box;
+  padding: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 10px;
+  color: var(--sig);
+  flex: none;
+}
+.rsc-endpoint:last-child > svg {
+  color: var(--chart-2);
+}
+.rsc-endpoint small,
+.rsc-endpoint strong {
+  display: block;
+}
+.rsc-endpoint small,
+.rsc-transfer-note,
+.rsc-transfer-picks h3 small {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.rsc-endpoint strong {
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, 2vw, 21px);
+}
+.rsc-route-link {
+  display: flex;
+  align-items: center;
+  color: var(--sig);
+  padding-inline: 6px;
+  gap: 4px;
+}
+.rsc-route-link span {
+  flex: 1;
+  border-top: 1px dashed var(--muted-foreground);
+}
+.rsc-route-link svg {
+  width: 20px;
+}
+.rsc-transfer-picks {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+}
+.rsc-transfer .rsc-transfer-picks section {
+  max-height: none;
+  overflow: visible;
+  background: var(--card);
+  min-width: 0;
+}
+.rsc-transfer section h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+.rsc-transfer-picks h3 small {
+  margin-left: auto;
+  font-weight: 400;
+}
+.rsc-pick-list,
+.rsc-target-list {
+  display: grid;
+  gap: 4px;
+  max-height: 34vh;
+  overflow: auto;
+  padding: 2px;
+}
+.rsc-pick-list {
+  margin-top: 8px;
+}
+.rsc-pick-list label,
+.rsc-target-list label {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.rsc-target-list label {
+  padding: 12px;
+  border-color: var(--border);
+}
+.rsc-target-list strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+.rsc-pick-list code {
+  font-size: 12px;
+  min-width: 0;
+}
+.rsc-pick-list [data-picked="true"],
+.rsc-target-list [data-picked="true"] {
+  background: color-mix(in srgb, var(--sig) 9%, var(--card));
+  border-color: color-mix(in srgb, var(--sig) 44%, var(--border));
+}
+.rsc-transfer-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 4px 0;
+}
+.rsc-transfer-note svg {
+  flex: none;
+}
+.rsc-transfer-entry [data-state] {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--card);
+}
+.rsc-transfer-entry [data-state="Create"] {
+  color: var(--sig);
+}
+.rsc-transfer-entry [data-state="Conflict"] {
+  color: var(--destructive);
+}
+@media (max-width: 620px) {
+  .rsc-transfer-picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rsc-endpoint {
+    display: block;
+  }
+  .rsc-endpoint > svg {
+    width: 16px;
+    height: 16px;
+    padding: 5px;
+  }
+  .rsc-pick-list {
+    max-height: 25vh;
+  }
+  .rsc-transfer {
+    padding: 12px;
+  }
+}
