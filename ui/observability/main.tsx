@@ -9,6 +9,7 @@
  * makes. Charts are hand-rolled SVG (no chart library). A `?token=` in the URL
  * is forwarded to every API call and the live stream when the server requires it.
  */
+import { IpDatabaseSettings } from "./ip-database-settings";
 import { isLetterKey } from "./kit/keys";
 import { LoadingState } from "./loading-state";
 import type { ReactNode } from "react";
@@ -2042,6 +2043,7 @@ function App(): ReactNode {
                           </div>
                         )}
                       </MonitorPanel>
+                      <IpDatabaseSettings />
                       <div className="config-bottom">
                         <MonitorPanel
                           title="Version history"
