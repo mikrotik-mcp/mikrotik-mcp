@@ -40,6 +40,8 @@ The first sample sets the baseline. Subsequent deltas are recorded in the hour i
 
 ## Connect a managed router
 
+For image tags, required mounts and release commands, see [SOCKS5 and Telegram MTProxy images](/docs/guides/telegram-proxy-images).
+
 Add these optional fields to that router's entry in the devices configuration. The SOCKS5 entry identifies an existing container by its exact name. The MTProxy entry identifies a private Telemt administration endpoint. Store the bearer token in an owner-readable file on the dashboard host and set Telemt's administration authorization header to the matching bearer value.
 
 ```json

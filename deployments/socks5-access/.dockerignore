@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!LICENSE
+!build-runtime
+!go.mod
+!main.go
+!usage.go
+!haproxy.cfg
+!pam-sockd
+!start-socks
+!stunnel.conf

@@ -1,13 +1,127 @@
-# Private Telemt usage metrics
+# Telegram MTProxy with private usage metrics
 
-The dashboard reads Telemt's per-user Prometheus counters over the existing private HTTPS management origin. The public Telegram listener keeps its existing address and port. The supplied HAProxy configuration authenticates `GET /metrics` and passes other requests to Telemt's administration API.
+`alimaster/mikrotik-telemt-usage` runs the Telegram proxy and its private management gateway in one container. It bundles the upstream Telemt 3.5.17 binary, HAProxy, stunnel and tini for Linux AMD64 and ARM64. The MikroTik MCP project packages this image independently. The upstream copyright and license are included at `/usr/share/doc/telemt/LICENSE`. [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-telemt-usage) · [Upstream release](https://github.com/telemt/telemt/releases/tag/3.5.17)
 
-## RouterOS container layout
+| Container port | Purpose                                                           | Where to expose it                       |
+| -------------- | ----------------------------------------------------------------- | ---------------------------------------- |
+| TCP 2443       | Telegram client connections                                       | Public proxy address                     |
+| TCP 9444       | HTTPS for the Telemt control API and authenticated `GET /metrics` | Loopback or a private management network |
 
-For the Bash, tini and stunnel container used with Telemt 3.5.17, install `start-mtproxy` as `/data/start-mtproxy-usage` and `haproxy.cfg` as `/data/usage-haproxy.cfg`. Mount the ARM64 HAProxy binary, musl loader and corresponding libraries read-only at `/opt/proxy-haproxy`. The start script expects `haproxy`, `ld-musl-aarch64.so.1` and `lib/` below that directory.
+## Run the image
 
-In the existing Telemt TOML configuration, set `server.metrics_listen` to `127.0.0.1:9092` and `server.api.listen` to `127.0.0.1:9093`. Enable per-user telemetry. Keep the existing private TLS terminator forwarding to `127.0.0.1:9091`, which HAProxy serves.
+Mount a writable directory at `/data`. Telemt saves user changes by replacing `config.toml`, so it needs write access to the directory. Provide `/data/admin.crt` (PEM certificate chain) and `/data/admin.key` (PEM private key) for the private management address.
 
-Use the container entrypoint `/bin/bash` with the command `/data/start-mtproxy-usage`. On startup the script reads the quoted single-line `auth_header = "Bearer …"` value from `[server.api]` and writes the match rule into its private runtime directory. Restart the wrapper when rotating this bearer. Other installations can use an existing authenticated reverse proxy to provide the same endpoint.
+If you already operate Telemt, keep your data and user settings. Configure `server.metrics_listen` as `127.0.0.1:9092`, `server.api.listen` as `127.0.0.1:9093` and `general.telemetry.user_enabled` as `true`. Enable the API and set a single quoted `auth_header = "Bearer …"` on its own line in `[server.api]`. The gateway reads this header on startup. Restart the container when rotating the bearer.
 
-Verify that an unauthenticated metrics request is rejected, an authenticated GET returns the Telemt counters and an authenticated API request still succeeds. Then set `mtproxy.usageMetrics` to `true` for the device in the dashboard configuration. The dashboard records the managed username, upload, download, connection counters and sampled concurrency. Source IP labels and credential data are discarded.
+For a new installation, run the following in a fresh directory outside your checkout. Replace `proxy.example.net` with the public hostname Telegram clients will use. This example starts in secure MTProxy mode with direct Telegram connections. Telemt requires at least one configured user, so the example creates a disabled bootstrap entry. Issue personal credentials from the RADIUS manager in the dashboard.
+
+```sh
+umask 077
+mkdir -m 700 telemt-data
+TELEGRAM_HOST=proxy.example.net
+openssl rand -hex 32 > telemt.token
+
+cat > telemt-data/config.toml <<TOML
+[general]
+use_middle_proxy = false
+
+[general.modes]
+classic = false
+secure = true
+tls = false
+
+[general.links]
+public_host = "${TELEGRAM_HOST}"
+public_port = 2443
+
+[general.telemetry]
+user_enabled = true
+
+[server]
+port = 2443
+metrics_listen = "127.0.0.1:9092"
+metrics_whitelist = ["127.0.0.1/32"]
+
+[[server.listeners]]
+ip = "0.0.0.0"
+
+[server.api]
+enabled = true
+listen = "127.0.0.1:9093"
+whitelist = ["127.0.0.1/32"]
+auth_header = "Bearer $(cat telemt.token)"
+read_only = false
+
+[censorship]
+mask = false
+tls_emulation = false
+
+[access.users]
+bootstrap = "$(openssl rand -hex 16)"
+
+[access.user_enabled]
+bootstrap = false
+TOML
+```
+
+For a local dashboard, create a certificate for the loopback address. For a dashboard on another machine, supply a certificate for its private API hostname and bind the management port to the corresponding private interface.
+
+```sh
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+  -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+  -keyout telemt-data/admin.key -out telemt-data/admin.crt
+
+docker run -d --name mikrotik-telemt-usage --restart unless-stopped \
+  -p 2443:2443/tcp -p 127.0.0.1:9444:9444/tcp \
+  --mount "type=bind,src=${PWD}/telemt-data,dst=/data" \
+  docker.io/alimaster/mikrotik-telemt-usage:1.0.0
+```
+
+Check the management gateway. The first request should return 403. The authenticated requests should each return 200.
+
+```sh
+ORIGIN=https://127.0.0.1:9444
+curl --cacert telemt-data/admin.crt -so /dev/null -w '%{http_code}\n' "${ORIGIN}/metrics"
+for endpoint_path in /metrics /v1/users; do
+  printf 'Authorization: Bearer %s\n' "$(cat telemt.token)" | \
+    curl --cacert telemt-data/admin.crt -fsS -H @- -o /dev/null -w '%{http_code}\n' "${ORIGIN}${endpoint_path}"
+done
+```
+
+Set the dashboard device's `mtproxy.apiUrl` to the private HTTPS origin, `mtproxy.tokenFrom` to `file:/absolute/path/to/telemt.token`, `mtproxy.caFile` to the trusted CA certificate (the public `admin.crt` for the local example), and `mtproxy.usageMetrics` to `true`. The dashboard stores sampled upload, download, connection counts and concurrency by managed username. [Dashboard setup for the proxy images](https://mikrotik-mcp.usestrict.dev/docs/guides/telegram-proxy-images)
+
+## Use on RouterOS
+
+Use the published image as the container's remote image and mount persistent storage at `/data`. Use the image's default entrypoint and command. Forward the public Telegram port to the container's veth address and allow the management port only from the dashboard's private network. The image includes HAProxy and its configuration.
+
+Existing **ARM64 overlay** installations can continue using their original image. Install `start-mtproxy` as `/data/start-mtproxy-usage` and `haproxy.cfg` as `/data/usage-haproxy.cfg`. Keep the older HAProxy binary, musl loader and corresponding libraries mounted read-only under `/opt/proxy-haproxy`, and the existing stunnel configuration forwarding to `127.0.0.1:9091`. Set the legacy entrypoint to `/bin/bash` and command to `/data/start-mtproxy-usage`.
+
+## Build and publish
+
+Run these commands from the repository root with Docker Buildx. The deployment directory is the complete build context. Its allowlist admits only the wrapper and gateway configuration. The Dockerfile checks the upstream binary archive for each CPU against its release SHA-256 and copies the matching license.
+
+```sh
+IMAGE=docker.io/alimaster/mikrotik-telemt-usage
+VERSION=1.0.0
+
+docker buildx build --load -t "${IMAGE}:test" deployments/telemt-usage
+```
+
+Test the local image with the run command and the management checks above. Sign in to the publishing account and choose a new version for each release.
+
+```sh
+docker login --username alimaster
+docker buildx build --platform linux/amd64,linux/arm64 \
+  --provenance=false --sbom=false --push \
+  -t "${IMAGE}:${VERSION}" deployments/telemt-usage
+docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+DIGEST=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${IMAGE}:${VERSION}")
+```
+
+Confirm that the index lists both platforms. Run the published `${IMAGE}@${DIGEST}` on each architecture and repeat the gateway checks before promoting the same index to `latest`.
+
+```sh
+docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${DIGEST}"
+docker buildx imagetools inspect "${IMAGE}:latest"
+test "$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${IMAGE}:latest")" = "${DIGEST}"
+```

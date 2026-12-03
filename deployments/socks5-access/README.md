@@ -4,14 +4,83 @@ The home SOCKS5 container sends its native listener and its decrypted TLS connec
 
 The application runs as UID/GID 65534. Its policy directory is mounted read-only at `/run/socks-access`. A regular `policy-v1` file enables the policy. An account is disabled when the directory contains `deny-` followed by the lowercase SHA-256 digest of its exact UTF-8 username. Removing the marker restores access. If the sentinel disappears or policy lookup fails, the gate denies access. A one-second timer rechecks active streams, including idle connections. Toggling a marker removes the affected user's sessions without restarting the proxy.
 
-Run the tests and cross-compile from this directory.
+## Run the Docker image
+
+The [Docker Hub image](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) supports Linux AMD64 and ARM64. It contains the Go gate, Dante, the RADIUS PAM module, HAProxy, stunnel and tini. HAProxy shares TCP 1080 between native SOCKS5 and SOCKS5 over TLS. Telegram's built-in SOCKS5 client uses the native connection and sends its SOCKS5 credentials in cleartext.
+
+Prepare the following inputs before starting the container.
+
+| Input             | Contents                                                                                                                                                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RADIUS_SERVER`   | Reachable RADIUS IPv4 address and UDP authentication port. Register the source address seen by RADIUS as a NAS with the matching shared secret and enable signed responses with Message-Authenticator.               |
+| `./proxy-private` | Private directory containing `radius.secret` (24–128 alphanumeric characters), the PEM certificate chain `server.crt` and PEM private key `server.key`. Use a certificate valid for the hostname clients connect to. |
+| `./proxy-policy`  | Directory with a regular `policy-v1` file. Give UID 65534 permission to traverse this directory and read the policy files.                                                                                           |
+| `socks5-usage`    | Dedicated writable volume for per-user usage. The gate sets the directory owner to UID/GID 65534 at startup.                                                                                                         |
+
+This example binds the listener to the Docker host's loopback interface. Set `RADIUS_SERVER` in your shell and put the three private files in `./proxy-private`.
+
+```sh
+export RADIUS_SERVER=192.168.88.1:1812
+mkdir -p proxy-policy
+chmod 0755 proxy-policy
+touch proxy-policy/policy-v1
+chmod 0644 proxy-policy/policy-v1
+docker volume create socks5-usage
+docker run -d --name socks5-access --restart unless-stopped \
+  -p 127.0.0.1:1080:1080/tcp -e RADIUS_SERVER \
+  --mount "type=bind,src=$PWD/proxy-private,dst=/run/socks-private/tls,readonly" \
+  --mount "type=bind,src=$PWD/proxy-policy,dst=/run/socks-access,readonly" \
+  --mount type=volume,src=socks5-usage,dst=/run/socks-usage \
+  docker.io/alimaster/mikrotik-socks5-access:1.0.0
+docker logs socks5-access
+```
+
+HAProxy, stunnel and the Go gate drop privileges during startup. The supervisor starts as root to initialize mounts and the private RADIUS configuration. Dante selects `eth0` for outbound IPv4 connections. Set `SOCKS_EXTERNAL_IPV4` to an address on the container interface to select it explicitly. To block more destinations, set `SOCKS_DENY_CIDRS` to a space-separated list of IPv4 CIDRs.
+
+### RouterOS
+
+On a Linux ARM64 or AMD64-compatible RouterOS device with container support enabled, set the container registry to Docker Hub and use `alimaster/mikrotik-socks5-access:1.0.0` as the remote image. Assign a VETH with working DNS and a route to the RADIUS server. Configure the environment and mounts from the table above using their exact container paths. Leave the image's entrypoint in place. The VETH receives traffic on TCP 1080. The router's existing firewall, NAT and policy-routing rules control inbound access and the choice of fiber or tunnel.
+
+For dashboard integration, set `socks5.containerName` to the RouterOS container name, set `socks5.accessDirectory` to the RouterOS policy directory and mount its sibling directory with `-usage` appended at `/run/socks-usage`. See the [Telegram proxy images guide](https://mikrotik-mcp.usestrict.dev/docs/guides/telegram-proxy-images).
+
+## Build and publish
+
+Run these commands from `deployments/socks5-access`. The Dockerfile builds the Go gate from source and assembles the runtime in a single filesystem layer. The build context includes only the source and packaging files.
 
 ```sh
 go test -race ./...
+docker buildx build --load -t socks5-access:local .
+```
+
+To publish a release, sign in with push access to the Docker Hub repository. Select a Buildx builder that supports both target architectures and set `VERSION` to the new release tag. The command omits attestation manifests from the image index for RouterOS consumers.
+
+```sh
+docker login --username alimaster
+IMAGE=docker.io/alimaster/mikrotik-socks5-access
+VERSION=1.0.0
+docker buildx build --platform linux/amd64,linux/arm64 \
+  --provenance=false --sbom=false \
+  --tag "${IMAGE}:${VERSION}" --push .
+docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+```
+
+Check for `linux/amd64` and `linux/arm64`, then smoke-test the versioned image with a test RADIUS account. Copy the top-level `Digest` from the inspection output. Promote that exact index to `latest` and check that its digest matches.
+
+```sh
+DIGEST=sha256:...  # Replace with the verified index digest.
+docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${DIGEST}"
+docker buildx imagetools inspect "${IMAGE}:latest"
+```
+
+### Existing mounted deployments
+
+Existing deployments can continue to supply the gate and its configuration as a read-only mount. Run the following command in this directory to cross-compile the gate.
+
+```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags '-s -w' -o /tmp/socks5-access .
 ```
 
-Mount the binary, `start-socks`, `haproxy.cfg`, and `stunnel.conf` read-only under `/opt/socks5-access`. Keep the existing TLS material at `/run/socks-private/tls` and the existing HAProxy binary, loader and libraries at `/opt/socks-direct`. The startup command is `/bin/bash /opt/socks5-access/start-socks`. It copies the gate binary to a private runtime filesystem before execution so the deployment files can be uploaded with mode 0644. The proxy uses its existing external port and routes.
+Mount the binary, `start-socks`, `haproxy.cfg`, and `stunnel.conf` read-only under `/opt/socks5-access`. Keep the existing TLS material at `/run/socks-private/tls`. Earlier ARM64 images also require their mounted HAProxy binary, loader and libraries at `/opt/socks-direct`. The startup command is `/bin/bash /opt/socks5-access/start-socks`. If an uploaded gate has mode 0644, the script copies it to a private executable file before launch.
 
 ## Per-account traffic accounting
 

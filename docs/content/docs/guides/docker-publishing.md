@@ -3,6 +3,8 @@ title: "Publishing to Docker Hub"
 description: "Practical setup, operations and limits for Publishing to Docker Hub."
 ---
 
+The SOCKS5 and Telegram MTProxy services have their own image repositories and build contexts. [Publish the proxy images](/docs/guides/telegram-proxy-images#publish-a-release-to-docker-hub)
+
 Repository: **`alimaster/mikrotik-mcp`**. Publish a versioned multi-platform image,
 verify what the registry serves, then move `latest` to that exact digest. A Git
 release, local build or successful login alone is not a Docker publication.

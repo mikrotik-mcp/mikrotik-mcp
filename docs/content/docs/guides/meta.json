@@ -29,6 +29,7 @@
     "capsman",
     "vlan-segmentation",
     "routeros-containers",
+    "telegram-proxy-images",
     "vpn-guide",
     "openvpn-connections",
     "user-manager-last-connections",

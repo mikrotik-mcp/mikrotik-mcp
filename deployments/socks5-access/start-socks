@@ -48,17 +48,26 @@ DANTE
 /usr/sbin/danted -V -f /run/sockd.conf
 /usr/sbin/danted -f /run/sockd.conf &
 dante_pid=$!
-cat /opt/socks5-access/socks5-access > /run/socks5-access
-chmod 0755 /run/socks5-access
-/run/socks5-access &
+gate=/opt/socks5-access/socks5-access
+if [[ ! -x "$gate" ]]; then
+    # RouterOS uploads for the mounted deployment can arrive with mode 0644.
+    cat "$gate" > /run/socks5-access
+    chmod 0755 /run/socks5-access
+    gate=/run/socks5-access
+fi
+"$gate" &
 gate_pid=$!
 /usr/bin/stunnel4 /opt/socks5-access/stunnel.conf &
 tls_pid=$!
-# Files copied over SFTP may be mode 0644. The loader only needs execute
-# permission on its private runtime copy. HAProxy and libraries only need read.
-cat /opt/socks-direct/ld-musl-aarch64.so.1 > /run/socks-haproxy-loader
-chmod 0700 /run/socks-haproxy-loader
-/run/socks-haproxy-loader --library-path /opt/socks-direct/lib /opt/socks-direct/haproxy -db -f /opt/socks5-access/haproxy.cfg &
+if [[ -x /usr/local/sbin/haproxy ]]; then
+    haproxy=(/usr/local/sbin/haproxy)
+else
+    # The earlier ARM64 image supplies HAProxy and its loader on a read-only mount.
+    cat /opt/socks-direct/ld-musl-aarch64.so.1 > /run/socks-haproxy-loader
+    chmod 0700 /run/socks-haproxy-loader
+    haproxy=(/run/socks-haproxy-loader --library-path /opt/socks-direct/lib /opt/socks-direct/haproxy)
+fi
+"${haproxy[@]}" -db -f /opt/socks5-access/haproxy.cfg &
 proxy_pid=$!
 shutdown() {
     kill "$dante_pid" "$tls_pid" "$proxy_pid" "$gate_pid" 2>/dev/null || true

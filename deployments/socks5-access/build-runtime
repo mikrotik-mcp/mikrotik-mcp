@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+
+# Assemble one root filesystem layer so RouterOS can import the same artifact
+# as Docker. PAM, OpenSSL and NSS load some modules dynamically.
+mkdir -p /runtime/usr/bin /runtime/usr/sbin /runtime/usr/lib /runtime/var /runtime/tmp \
+    /runtime/run/socks-private/tls
+chmod 0700 /runtime/run/socks-private
+chmod 1777 /runtime/tmp
+ln -s usr/bin /runtime/bin
+ln -s usr/sbin /runtime/sbin
+ln -s usr/lib /runtime/lib
+ln -s /run /runtime/var/run
+
+copy_file() {
+    install -D -m "$2" "$1" "/runtime$1"
+}
+
+for executable in /usr/bin/tini /usr/bin/bash /usr/bin/cat /usr/bin/chmod /usr/bin/stunnel4 \
+    /usr/sbin/danted /usr/local/sbin/haproxy /usr/lib/*-linux-gnu/security/pam_radius_auth.so \
+    /usr/lib/*-linux-gnu/security/pam_permit.so; do
+    copy_file "$executable" 0755
+    ldd "$executable" > /tmp/linked-libraries
+    if grep -q 'not found' /tmp/linked-libraries; then
+        cat /tmp/linked-libraries >&2
+        exit 1
+    fi
+    awk '/=> \// { print $3 } /^[[:space:]]*\// { print $1 }' /tmp/linked-libraries |
+        while read -r library; do copy_file "$library" 0755; done
+done
+
+for module in /usr/lib/*-linux-gnu/ossl-modules/*.so /usr/lib/*-linux-gnu/libnss_dns.so.2 \
+    /usr/lib/*-linux-gnu/libnss_files.so.2; do
+    [ ! -f "$module" ] || copy_file "$module" 0755
+done
+for data in /etc/passwd /etc/group /etc/services /etc/protocols /etc/ssl/openssl.cnf; do
+    copy_file "$data" 0644
+done
+printf 'passwd: files\ngroup: files\nhosts: files dns\nnetworks: files\nprotocols: files\nservices: files\n' > /runtime/etc/nsswitch.conf
+for license in /usr/share/doc/*/copyright /usr/share/common-licenses/*; do
+    copy_file "$license" 0644
+done
