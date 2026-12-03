@@ -30,9 +30,15 @@ Accounts start with SOCKS5 allowed. Allowing an account that is globally disable
 
 For Telegram, add a **SOCKS5** proxy and enter the public host, TCP port, User Manager username and password. A direct SOCKS5 connection transmits those login credentials without transport encryption between Telegram and the proxy. Avoid placing the password in a shareable URL.
 
+## Connected users and disconnects
+
+The **Overview** on SOCKS5 and Telegram MTProxy shows the accounts observed with open sockets and the accounts permitted to connect. An eligible SOCKS5 user needs an enabled User Manager account and an allowed SOCKS5 policy. An eligible MTProxy user needs an enabled User Manager account and an enabled, unexpired personal credential. Each row shows the number of open connections at the displayed sample time. An unavailable sample is shown as unknown.
+
+Select a connected account and choose **Disconnect** to close its current sockets on that protocol. The account can reconnect using its existing credentials. Use the RADIUS management link to withdraw future access. Disconnect is available when the dashboard has write permission and the deployed runtime supports targeted closure. Older managed images continue to provide their existing controls and usage data.
+
 ## Read usage history
 
-Both protocol dashboards open on **Overview**. Select a period of 24 hours, 7 days, 30 days, 90 days or **All time** and choose an account to see its upload, download, successful connections and observed peak simultaneous connections. The account table includes the most recent observed activity. Short windows use hourly buckets and longer windows use UTC days. All-time charts group long histories into multi-day intervals while keeping lifetime totals.
+Both protocol dashboards open on **Overview**. Select a period of 24 hours, 7 days, 30 days, 90 days or **All time** and choose an account to see its upload, download, successful connections and observed peak simultaneous connections. The account table includes the most recent observed activity. The account filter retains users with historical observations after they lose permission or their credentials expire. Select **All users** to return to the combined timeline. Short windows use hourly buckets and longer windows use UTC days. All-time charts group long histories into multi-day intervals while keeping lifetime totals.
 
 The dashboard samples in the background every 30 seconds. SOCKS5 counts forwarded payload bytes and successful TCP CONNECT requests. Telemt supplies both byte directions and authenticated connection counters for the personal credentials assigned to this router. A Telegram client can open multiple transport connections during one visit. The peak is the highest simultaneous count seen at a sample.
 

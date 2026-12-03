@@ -12,7 +12,7 @@ Choose one chat mapping and one media mapping. The upstream client guidance asso
 
 ## Run the RADIUS portal and proxy
 
-Version 1.1.4 starts in managed mode. Phones sign in on an HTTPS page using their User Manager credentials and then connect directly from the native WhatsApp app. A successful login authorizes the public source IP seen by the container for one hour by default, capped by the RADIUS `Session-Timeout` attribute. Every device behind that same public IP can use the relay during that time. A phone that switches networks must sign in again.
+Version 1.2.0 starts in managed mode. Phones sign in on an HTTPS page using their User Manager credentials and then connect directly from the native WhatsApp app. A successful login authorizes the public source IP seen by the container for one hour by default, capped by the RADIUS `Session-Timeout` attribute. Every device behind that same public IP can use the relay during that time. A phone that switches networks must sign in again.
 
 Use a DNS-only record with your provider, pointing directly to the ingress IP. Substitute your own hostname for `wa.example.net`. Prepare two private directories outside the source checkout.
 
@@ -33,11 +33,11 @@ docker volume create whatsapp-usage
 docker run -d --name whatsapp-proxy --restart unless-stopped \
   -e WA_ACCESS_MODE=radius -e WA_PORTAL_HOST=wa.example.net \
   -e SSL_DNS=wa.example.net -e RADIUS_SERVER=192.0.2.1:1812 \
-  -p 443:443/tcp -p 587:587/tcp -p 8443:8443/tcp \
+  -p 80:80/tcp -p 443:443/tcp -p 587:587/tcp -p 8443:8443/tcp \
   --mount "type=bind,src=${PWD}/wa-access,dst=/run/whatsapp-access,readonly" \
   --mount "type=bind,src=${PWD}/wa-private,dst=/run/whatsapp-private,readonly" \
   --mount type=volume,source=whatsapp-usage,target=/run/whatsapp-usage \
-  docker.io/alimaster/mikrotik-whatsapp-proxy:1.1.4
+  docker.io/alimaster/mikrotik-whatsapp-proxy:1.2.0
 ```
 
 For a standalone test, grant a test account by creating its marker. On RouterOS, manage this setting in the dashboard.
@@ -48,12 +48,13 @@ USER_DIGEST=$(printf '%s' "${USER_NAME}" | openssl dgst -sha256 -r | cut -d' ' -
 touch "wa-access/allow-${USER_DIGEST}"
 ```
 
-Open `https://wa.example.net:8443/` on the same connection the phone will use for WhatsApp. After signing in, tap **Open WhatsApp** or enter the displayed address and ports under **Settings → Storage and data → Proxy → Set up proxy**. The success page includes the expiry in UTC. [WhatsApp Help Center](https://faq.whatsapp.com/520504143274092)
+Open `http://wa.example.net/` or `https://wa.example.net:8443/` on the same connection the phone will use for WhatsApp. After signing in, tap **Open WhatsApp** or enter the displayed address and ports under **Settings → Storage and data → Proxy → Set up proxy**. The success page includes the expiry in UTC. [WhatsApp Help Center](https://faq.whatsapp.com/520504143274092)
 
 The password field supports password managers and has an eye button to show or hide what you entered. If the browser cookie expires, enter the password again in the refreshed form. If it keeps refreshing, open the portal in the phone’s browser and allow cookies for the site. The portal sends a `noindex` directive on its HTTP responses and sign-in page.
 
 ### Ports, expiry and certificates
 
+- Publish TCP 80 for automatic browser redirects. Both `http://wa.example.net/` and `http://wa.example.net:8443/` open the HTTPS sign-in page. If external NAT publishes HTTPS on another port, set `WA_PORTAL_PORT` to that public port and use the same portal port in the dashboard configuration. The default is 8443. Requests containing credentials are accepted only over TLS.
 - Set `WA_CHAT_PORT` and `WA_MEDIA_PORT` to the public port numbers presented to phones (defaults 443 and 587). For example, to publish a custom chat port of 55222, map `-p 55222:5222/tcp` and set `WA_CHAT_PORT=55222`. Set `WA_PROXY_HOST` if the relay hostname differs from `WA_PORTAL_HOST`.
 - Set `WA_LEASE_SECONDS` to 1–86400 seconds (default 3600). A restart clears all grants. The gate checks policy and expiry every second, including idle connections. Revoking a user removes only that person's grant. Active connections close when the last eligible grant for their IP ends. Disabling an account on the RADIUS server blocks subsequent logins. Revoke its WhatsApp marker to end an existing grant before expiry.
 - The portal trusts the peer IP on the TCP connection. Preserve client source addresses through destination NAT for **both** the portal and the proxy. Placing either behind a source-NAT or HTTP reverse proxy can grant its address to other clients or prevent a user's two addresses from matching.
@@ -86,12 +87,12 @@ From the repository root, build a local image, then exercise chat, media and the
 
 ```sh
 IMAGE=docker.io/alimaster/mikrotik-whatsapp-proxy
-VERSION=1.1.4
+VERSION=1.2.0
 go -C deployments/whatsapp-proxy/portal test -race ./...
 docker buildx build --load --tag "${IMAGE}:test" deployments/whatsapp-proxy
 ```
 
-The DNS regression test supplies A and AAAA records for both upstreams on an isolated IPv4-only Docker network, then verifies that chat and media reach their IPv4 origins. Run it against each platform of the release candidate with Python 3 and Docker.
+The DNS regression test supplies A and AAAA records for both upstreams on an isolated IPv4-only Docker network, then verifies both transports and a SHA-256 receipt for a 2 MiB media upload. The fixture replies two seconds after the sender finishes writing. The media proxy allows up to 60 seconds of inactivity while one direction is closed. Run it against each platform of the release candidate with Python 3 and Docker.
 
 ```sh
 python3 deployments/whatsapp-proxy/tests/dualstack.py "${IMAGE}:${VERSION}" linux/amd64

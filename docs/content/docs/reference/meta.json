@@ -118,6 +118,7 @@
     "---Security---",
     "firewall-filter",
     "firewall-raw",
+    "proxy-clients",
     "socks",
     "mtproxy",
     "whatsapp-proxy",

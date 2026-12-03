@@ -25,7 +25,7 @@ export const setInput = z.strictObject({
     ),
   enabled: z.boolean(),
 });
-async function accounts(ctx: ToolContext, name?: string) {
+export async function listProxyRadiusAccounts(ctx: ToolContext, name?: string) {
   const found = await readProxyRows({ kind: "accounts", name }, ctx);
   const names = new Set<string>();
   const result = found.map((row) => {
@@ -145,7 +145,7 @@ export function accountPolicy(protocol: Protocol) {
     const scoped = { ...ctx, device };
     await verifyProxyMount(target.containerName, scoped, mount, "ro", target.accessDirectory);
     const [users, marked] = await Promise.all([
-      accounts(scoped),
+      listProxyRadiusAccounts(scoped),
       withDeviceSftp(device, "read", async (sftp) => {
         guard(device, false, target);
         return markers(sftp, target.accessDirectory);
@@ -184,7 +184,7 @@ export function accountPolicy(protocol: Protocol) {
     await verifyProxyMount(target.containerName, scoped, mount, "ro", target.accessDirectory);
     // A deleted WhatsApp account can still have an eligibility marker to revoke.
     if (protocol !== "whatsapp" || input.enabled) {
-      const [account] = await accounts(scoped, input.username);
+      const [account] = await listProxyRadiusAccounts(scoped, input.username);
       if (protocol === "whatsapp" && account.globalDisabled)
         throw new ProxyFileError(
           409,

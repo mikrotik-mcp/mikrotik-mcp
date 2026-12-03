@@ -4,10 +4,10 @@ import { assertDeviceAccess } from "../core/scoped-access";
 import { readMtproxyUsage } from "../mtproxy/service";
 import { getSocks5UsageSnapshot, socks5UsageReadTools } from "../socks5/usage";
 import { getSafeModeManager } from "../ssh/safe-mode";
-import { proxyUsageInterval } from "./proxy-usage-history";
+import { proxyUsageInterval, sharedWhatsAppAccount } from "./proxy-usage-history";
 import type { ProxyProtocol, ProxyUsageStore, UsageReading } from "./proxy-usage-history";
 
-function assertReadable(device: string, protocol: ProxyProtocol) {
+export function assertUsageReadable(device: string, protocol: ProxyProtocol) {
   if (protocol === "whatsapp") return assertWhatsAppUsageAccess(device);
   const permissions = protocol === "socks5" ? socks5UsageReadTools : ["list_mtproxy_users"];
   for (const permission of permissions) assertDeviceAccess([device], permission, "READ");
@@ -29,7 +29,7 @@ export async function proxyUsageRoutes(req: Request, url: URL, store?: ProxyUsag
   const username = url.searchParams.get("username");
   if (
     !requested ||
-    (protocol !== "socks5" && protocol !== "mtproxy") ||
+    (protocol !== "socks5" && protocol !== "mtproxy" && protocol !== "whatsapp") ||
     (days !== "all" && ![1, 7, 30, 90].includes(days)) ||
     (username !== null &&
       (!username || Buffer.byteLength(username) > 255 || /\p{Cc}/u.test(username)))
@@ -42,12 +42,13 @@ export async function proxyUsageRoutes(req: Request, url: URL, store?: ProxyUsag
     return json({ error: "Unknown or disabled router." }, 404);
   }
   try {
-    assertReadable(device, protocol);
+    assertUsageReadable(device, protocol);
+    if (protocol === "whatsapp") assertDeviceAccess([device], "list_whatsapp_user_access", "READ");
   } catch {
     return json({ error: "Proxy usage is outside the current access scope." }, 403);
   }
   if (!store) return json({ error: "Proxy usage storage is unavailable." }, 503);
-  return json(store.report(device, protocol, days, username, configured(device, protocol)));
+  return json(store.accountReport(device, protocol, days, username, configured(device, protocol)));
 }
 
 export function startProxyUsageSampler(store: ProxyUsageStore) {
@@ -59,7 +60,7 @@ export function startProxyUsageSampler(store: ProxyUsageStore) {
     const target = getDevice(device);
     const ts = Date.now();
     try {
-      assertReadable(device, protocol);
+      assertUsageReadable(device, protocol);
       if (!store.claim(device, protocol, ts)) return;
     } catch {
       return;
@@ -69,14 +70,47 @@ export function startProxyUsageSampler(store: ProxyUsageStore) {
       let reading: UsageReading;
       if (protocol === "mtproxy") {
         const { users, uptimeMs } = await readMtproxyUsage(device);
-        reading = { users, epoch: target.mtproxy!.apiUrl, startedAt: Date.now() - uptimeMs };
+        reading = {
+          users,
+          epoch: target.mtproxy!.apiUrl,
+          startedAt: Date.now() - uptimeMs,
+          sampledAt: ts,
+        };
       } else if (protocol === "whatsapp") {
-        reading = await readWhatsAppUsage(device);
+        const data = await readWhatsAppUsage(device, undefined, true);
+        if (stopped || target !== getDevice(device)) return;
+        assertUsageReadable(device, protocol);
+        store.record(device, protocol, ts, data);
+        // Aggregate history belongs to HAProxy. A bad or unauthorized per-user sample
+        // cannot change the collection state or baseline of the channel series.
+        try {
+          assertDeviceAccess([device], "list_whatsapp_user_access", "READ");
+        } catch {
+          return;
+        }
+        try {
+          if (!data.accounts) throw new Error("Missing gate sample");
+          const { epoch, sampledAt, users, shared } = data.accounts;
+          store.record(device, "whatsapp-accounts", ts, {
+            epoch: data.epoch,
+            generation: epoch,
+            sampledAt,
+            users: [...users, { username: sharedWhatsAppAccount, ...shared }],
+            disconnectSupported: data.disconnectSupported,
+          });
+        } catch {
+          try {
+            store.failure(device, "whatsapp-accounts", ts);
+          } catch {
+            /* Retry on the next sample. */
+          }
+        }
+        return;
       } else {
         reading = await getSocks5UsageSnapshot(device);
       }
       if (!stopped && target === getDevice(device)) {
-        assertReadable(device, protocol);
+        assertUsageReadable(device, protocol);
         store.record(device, protocol, ts, reading);
       }
     } catch {

@@ -2,6 +2,10 @@ import { chmodSync } from "node:fs";
 import type { Database } from "bun:sqlite";
 
 export type ProxyProtocol = "socks5" | "mtproxy" | "whatsapp";
+// Channel counters and named accounts are independent sources. This preserves existing
+// channel history and usernames such as "chat" or "media" without double-counting.
+type StoredProtocol = ProxyProtocol | "whatsapp-accounts";
+export const sharedWhatsAppAccount = "\u0001";
 export type WhatsAppChannel = "chat" | "media";
 type ChannelSignal = { activeConnections: number; backendUp: boolean | null };
 export type WhatsAppLive = { sampledAt: number } & Record<WhatsAppChannel, ChannelSignal>;
@@ -19,6 +23,9 @@ export interface UsageReading {
   epoch: string;
   /** Estimated Telemt process start. SOCKS counters persist across process restarts. */
   startedAt?: number;
+  sampledAt?: number;
+  historyMaxAgeMs?: number;
+  disconnectSupported?: boolean;
   users: AccountCounters[];
   /** HAProxy counters reset with each process generation. */
   generation?: string;
@@ -43,6 +50,8 @@ export interface ProxyUsageHistory {
   to: number;
   bucketMs: number;
   totals: ProxyMetrics;
+  shared?: ProxyMetrics;
+  knownUsers?: string[];
   series: ({ ts: number } & ProxyMetrics)[];
   users: ({ username: string; lastActivityAt: number | null } & ProxyMetrics)[];
 }
@@ -84,6 +93,15 @@ export class ProxyUsageStore {
       CREATE TABLE IF NOT EXISTS whatsapp_signal(
         device TEXT PRIMARY KEY, generation TEXT NOT NULL, sampledAt INTEGER NOT NULL,
         chatActive INTEGER NOT NULL, mediaActive INTEGER NOT NULL, chatUp INTEGER, mediaUp INTEGER);
+      CREATE TABLE IF NOT EXISTS whatsapp_account_generation(device TEXT PRIMARY KEY, generation TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS proxy_sample_cadence(
+        device TEXT, protocol TEXT, maxAgeMs INTEGER NOT NULL, PRIMARY KEY(device,protocol));
+      CREATE TABLE IF NOT EXISTS proxy_presence(
+        device TEXT, protocol TEXT, username TEXT, active INTEGER NOT NULL,
+        PRIMARY KEY(device,protocol,username));
+      CREATE TABLE IF NOT EXISTS proxy_presence_source(
+        device TEXT, protocol TEXT, sampledAt INTEGER NOT NULL, disconnectSupported INTEGER NOT NULL,
+        PRIMARY KEY(device,protocol));
       CREATE TABLE IF NOT EXISTS proxy_source(
         device TEXT, protocol TEXT, firstSample INTEGER, lastSample INTEGER, lastAttempt INTEGER NOT NULL,
         epoch TEXT, startedAt INTEGER, PRIMARY KEY(device,protocol));
@@ -95,9 +113,10 @@ export class ProxyUsageStore {
       CREATE TABLE IF NOT EXISTS proxy_hour(
         device TEXT, protocol TEXT, bucket INTEGER, username TEXT, up INTEGER, down INTEGER,
         connections INTEGER, peak INTEGER, activity INTEGER, PRIMARY KEY(device,protocol,bucket,username));
+      CREATE INDEX IF NOT EXISTS proxy_hour_account ON proxy_hour(device,protocol,username,bucket);
     `);
   }
-  private source(device: string, protocol: ProxyProtocol) {
+  private source(device: string, protocol: StoredProtocol) {
     return this.db
       .query<Source, [string, string]>("SELECT * FROM proxy_source WHERE device=? AND protocol=?")
       .get(device, protocol);
@@ -120,18 +139,45 @@ export class ProxyUsageStore {
       ts,
     ]);
   }
-  failure(device: string, protocol: ProxyProtocol, ts: number) {
+  failure(device: string, protocol: StoredProtocol, ts: number) {
     this.db.run(
       `INSERT INTO proxy_source(device,protocol,lastAttempt) VALUES(?,?,?)
       ON CONFLICT(device,protocol) DO UPDATE SET lastAttempt=MAX(lastAttempt,excluded.lastAttempt)`,
       [device, protocol, ts],
     );
   }
-  record(device: string, protocol: ProxyProtocol, ts: number, reading: UsageReading) {
+  record(device: string, protocol: StoredProtocol, ts: number, reading: UsageReading) {
     this.db
       .transaction(() => {
         const source = this.source(device, protocol);
         if (source?.lastSample != null && ts <= source.lastSample) return;
+        if (reading.sampledAt !== undefined) {
+          const last = this.presenceSource(device, protocol);
+          if (last && last.sampledAt >= reading.sampledAt && source?.epoch === reading.epoch)
+            return;
+          if (reading.historyMaxAgeMs !== undefined && last?.maxAgeMs !== reading.historyMaxAgeMs) {
+            this.db.run("INSERT OR REPLACE INTO proxy_sample_cadence VALUES(?,?,?)", [
+              device,
+              protocol,
+              reading.historyMaxAgeMs,
+            ]);
+          }
+          this.db.run("INSERT OR REPLACE INTO proxy_presence_source VALUES(?,?,?,?)", [
+            device,
+            protocol,
+            reading.sampledAt,
+            Number(reading.disconnectSupported === true),
+          ]);
+          this.db.run("DELETE FROM proxy_presence WHERE device=? AND protocol=?", [
+            device,
+            protocol,
+          ]);
+          const live = this.db.query("INSERT INTO proxy_presence VALUES(?,?,?,?)");
+          for (const row of reading.users) {
+            if (row.activeConnections > 0)
+              live.run(device, protocol, row.username, row.activeConnections);
+          }
+        }
         const baseline = this.db
           .query<
             { username: string; up: number; down: number; connections: number },
@@ -157,7 +203,21 @@ export class ProxyUsageStore {
             media.backendUp === null ? null : Number(media.backendUp),
           ]);
         }
+        let gateRestarted = false;
+        if (protocol === "whatsapp-accounts" && reading.generation) {
+          const last = this.db
+            .query<{ generation: string }, [string]>(
+              "SELECT generation FROM whatsapp_account_generation WHERE device=?",
+            )
+            .get(device);
+          gateRestarted = !!last && last.generation !== reading.generation;
+          this.db.run("INSERT OR REPLACE INTO whatsapp_account_generation VALUES(?,?)", [
+            device,
+            reading.generation,
+          ]);
+        }
         const restarted =
+          gateRestarted ||
           (signal !== null && signal.generation !== reading.generation) ||
           (source?.startedAt != null &&
             reading.startedAt != null &&
@@ -237,9 +297,89 @@ export class ProxyUsageStore {
       })
       .immediate();
   }
-  report(
+  private presenceSource(device: string, protocol: StoredProtocol) {
+    return this.db
+      .query<
+        { sampledAt: number; disconnectSupported: number; maxAgeMs: number | null },
+        [string, string]
+      >(
+        `SELECT sampledAt,disconnectSupported,maxAgeMs FROM proxy_presence_source
+          LEFT JOIN proxy_sample_cadence USING(device,protocol) WHERE device=? AND protocol=?`,
+      )
+      .get(device, protocol);
+  }
+  online(device: string, protocol: ProxyProtocol, now = Date.now()) {
+    const source = protocol === "whatsapp" ? "whatsapp-accounts" : protocol;
+    // Read timestamp and rows in one snapshot, including when another dashboard owns polling.
+    return this.db.transaction(() => {
+      const current = this.presenceSource(device, source);
+      const history = this.source(device, source);
+      if (
+        (history?.lastSample != null && history.lastAttempt > history.lastSample) ||
+        !current ||
+        now - current.sampledAt > 3 * proxyUsageInterval ||
+        current.sampledAt - now > 30_000
+      )
+        return null;
+      const users = this.db
+        .query<{ username: string; active: number }, [string, string]>(
+          "SELECT username,active FROM proxy_presence WHERE device=? AND protocol=?",
+        )
+        .all(device, source);
+      return {
+        sampledAt: current.sampledAt,
+        disconnectSupported: !!current.disconnectSupported,
+        users: users.filter((row) => row.username !== sharedWhatsAppAccount),
+        sharedActive:
+          protocol === "whatsapp"
+            ? (users.find((row) => row.username === sharedWhatsAppAccount)?.active ?? 0)
+            : null,
+      };
+    })();
+  }
+  accountReport(
     device: string,
     protocol: ProxyProtocol,
+    days: number | "all",
+    username: string | null,
+    configured: boolean,
+    to = Date.now(),
+  ) {
+    const source = protocol === "whatsapp" ? "whatsapp-accounts" : protocol;
+    const knownUsers = this.db
+      .query<{ username: string }, [string, string, string]>(
+        "SELECT DISTINCT username FROM proxy_hour WHERE device=? AND protocol=? AND username<>'' AND username<>? ORDER BY username",
+      )
+      .all(device, source, sharedWhatsAppAccount)
+      .map((u) => u.username);
+    if (protocol !== "whatsapp")
+      return { ...this.report(device, protocol, days, username, configured, to), knownUsers };
+    const accounts = this.report(device, "whatsapp-accounts", days, username, configured, to);
+    const shared = accounts.users.find((row) => row.username === sharedWhatsAppAccount);
+    const users = accounts.users.filter((row) => row.username !== sharedWhatsAppAccount);
+    // Aggregate channel history also includes coverage predating the per-account collector.
+    const all =
+      username === null ? this.report(device, "whatsapp", days, null, configured, to) : accounts;
+    return {
+      ...all,
+      users,
+      knownUsers,
+      ...(shared && username === null
+        ? {
+            shared: {
+              bytes: shared.bytes,
+              uploadBytes: shared.uploadBytes,
+              downloadBytes: shared.downloadBytes,
+              connections: shared.connections,
+              peakActive: shared.peakActive,
+            },
+          }
+        : {}),
+    };
+  }
+  report(
+    device: string,
+    protocol: StoredProtocol,
     days: number | "all",
     username: string | null,
     configured: boolean,
@@ -247,6 +387,7 @@ export class ProxyUsageStore {
   ): ProxyUsageHistory {
     const source = this.source(device, protocol);
     const day = 24 * hour;
+    const published = this.presenceSource(device, protocol);
     const first = source?.firstSample ?? to;
     const bucketMs =
       days === "all"
@@ -299,7 +440,8 @@ export class ProxyUsageStore {
           ? "waiting"
           : lastSampleAt === null ||
               source.lastAttempt > lastSampleAt ||
-              to - lastSampleAt > proxyUsageInterval * 3
+              to - (published?.sampledAt ?? lastSampleAt) >
+                (published?.maxAgeMs ?? proxyUsageInterval * 3)
             ? "unavailable"
             : "collecting",
       intervalMs: proxyUsageInterval,

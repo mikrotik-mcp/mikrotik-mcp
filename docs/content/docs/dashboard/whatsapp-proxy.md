@@ -15,6 +15,12 @@ Open **Users & VPN → WhatsApp Proxy** and choose the router hosting the relay.
 
 The portal validates the account with RADIUS and grants its source IP a temporary lease. People behind the same NAT or carrier gateway can share that lease. Revoking WhatsApp permission withdraws that account's grant. An IP with another valid grant remains eligible. Restarting the relay clears its leases.
 
+## Connected and eligible users
+
+The first tab shows users with measured open sockets and the RADIUS accounts allowed to sign in. Select a connected user and choose **Disconnect** to end that account's current leases and attributable tunnels. The account can sign in again. To withdraw future sign-in rights, follow the RADIUS management link and revoke WhatsApp access. On a shared IP, another account with a valid grant can continue using the relay.
+
+Use **All users** for combined traffic, or choose a username to see its upload, download, connections and peak activity for the selected period. A connection admitted while the public IP has exactly one valid lease is attributed to that lease holder. If several accounts have grants on the IP when the connection opens, the relay counts the socket and its bytes as shared. The dashboard identifies this traffic separately. Connections that predate the account-aware runtime contribute to channel history only. An account with permission and no recent session appears in the eligible list.
+
 ## Connect a phone
 
 1. In **Connect a phone → 1. Sign in**, scan the portal QR code with the phone camera or open its HTTPS link in the phone browser. Sign in using the network that WhatsApp will use. A switch between Wi-Fi and mobile data can change the public IP and require a new sign-in.
@@ -30,12 +36,14 @@ If portal sign-in succeeds but WhatsApp still shows both connections offline, ch
 
 Point your public DNS record directly at the ingress address. The HTTPS portal needs a trusted certificate for that hostname. Use a DNS-only record when the DNS provider's HTTP proxy does not support raw TCP for the chat and media ports. Forward the configured portal, chat and media TCP ports through the router and any upstream modem. Retain the source IP through to the container so a sign-in authorizes the correct network.
 
-| Public port                                | Container port                       | Purpose                                             |
-| ------------------------------------------ | ------------------------------------ | --------------------------------------------------- |
-| 80 when automatic certificates are enabled | 80                                   | HTTP-01 challenges for initial issuance and renewal |
-| 8443 by default                            | 8443                                 | HTTPS portal for RADIUS sign-in                     |
-| 443, or a chosen custom port               | 443 for TLS, 5222 for custom raw TCP | WhatsApp chat                                       |
-| 587 by default                             | 587                                  | Media                                               |
+| Public port                  | Container port                       | Purpose                                              |
+| ---------------------------- | ------------------------------------ | ---------------------------------------------------- |
+| 80                           | 80                                   | Redirect to HTTPS and handle ACME HTTP-01 challenges |
+| 8443 by default              | 8443                                 | HTTPS portal for RADIUS sign-in                      |
+| 443, or a chosen custom port | 443 for TLS, 5222 for custom raw TCP | WhatsApp chat                                        |
+| 587 by default               | 587                                  | Media                                                |
+
+With image 1.2.0 or later, entering the portal hostname over HTTP opens the HTTPS sign-in page. Plain HTTP on the explicit portal port also redirects. Set `WA_PORTAL_PORT` on the container if the external HTTPS port differs from 8443.
 
 The native client associates chat TLS with port 443. Inspect the listener mappings when chat connects and media does not, or when the public chat port differs from 443. [Upstream port guidance](https://github.com/WhatsApp/proxy/blob/f48d4b1271e01f61674d5e20980dd06d2e002857/FAQ.md)
 
@@ -49,7 +57,7 @@ The native client associates chat TLS with port 443. Inspect the listener mappin
 | Peak concurrent     | Highest sampled concurrency in the selected window.                                                                                         |
 | Upstream health     | The relay's last TCP check to the corresponding WhatsApp backend. Phone connectivity also depends on DNS, the IP lease and port forwarding. |
 
-Select **Both channels**, **Chat** or **Media** and choose a reporting period. The first snapshot establishes a baseline. Later samples supply deltas for the dashboard's usage history. A restart begins a new counter epoch. If fresh snapshots stop, check the selected container and its writable usage mount. The WhatsApp connection carries no username. The portal identifies the person who requested the lease, while traffic totals are measured by channel.
+Select **Both channels**, **Chat** or **Media** and choose a reporting period. The first snapshot establishes a baseline. Later samples supply deltas for the dashboard's usage history. A restart begins a new counter epoch. If fresh snapshots stop, check the selected container and its writable usage mount. The portal identifies the account that requested each IP lease. The relay measures channel totals independently from the per-account gate counters.
 
 ## Install the image
 

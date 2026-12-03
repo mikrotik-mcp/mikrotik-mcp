@@ -1,10 +1,19 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./api";
 import { MonitorEmpty, RouterPicker } from "./monitoring-ui";
 import type { DevicesPayload } from "./types";
 
-export function useProxyRead<T>(url: string, revision: number, interval: number) {
+export function useProxyRead<T>(
+  url: string,
+  revision: number,
+  interval: number,
+  {
+    retainOnError = true,
+    onFailure,
+  }: { retainOnError?: boolean; onFailure?: (denied: boolean) => void } = {},
+) {
+  const notifyFailure = useEffectEvent((denied: boolean) => onFailure?.(denied));
   const [result, setResult] = useState<{ url: string; data?: T; error?: string }>({ url });
   // An older poll can complete after a confirmed write. Discard its stale snapshot.
   const generation = useRef(0);
@@ -25,12 +34,16 @@ export function useProxyRead<T>(url: string, revision: number, interval: number)
         const data = await api<T>(url, controller.signal);
         if (!controller.signal.aborted && started === generation.current) setResult({ url, data });
       } catch (e) {
-        if (!controller.signal.aborted && started === generation.current)
+        const denied =
+          e instanceof Error && "status" in e && (e.status === 401 || e.status === 403);
+        if (!controller.signal.aborted && started === generation.current) {
+          notifyFailure(denied);
           setResult((previous) => ({
             url,
-            data: previous.url === url ? previous.data : undefined,
+            data: !denied && retainOnError && previous.url === url ? previous.data : undefined,
             error: e instanceof Error ? e.message : "Could not read router.",
           }));
+        }
       } finally {
         if (!controller.signal.aborted) timer = setTimeout(read, interval);
       }
@@ -40,7 +53,7 @@ export function useProxyRead<T>(url: string, revision: number, interval: number)
       controller.abort();
       clearTimeout(timer);
     };
-  }, [url, revision, interval]);
+  }, [url, revision, interval, retainOnError]);
   return { ...(result.url === url ? result : { url }), updateConfirmed };
 }
 export function ProxyDevice({

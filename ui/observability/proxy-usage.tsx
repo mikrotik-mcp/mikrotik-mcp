@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, ChartNoAxesColumn, UsersRound } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -16,6 +16,8 @@ import {
 } from "./monitoring-ui";
 import { useProxyRead } from "./proxy-board";
 import { ProxyWaiting } from "./proxy-overview";
+import { ProxyPresence, proxyNames } from "./proxy-presence";
+import { OpenVpnTreemap } from "./openvpn-graphics";
 
 export type HistoryPeriod = 1 | 7 | 30 | 90 | "all";
 const dayMs = 86_400_000;
@@ -179,29 +181,62 @@ const statusLabels = {
   unconfigured: "Collection not configured",
 };
 
-export function ProxyUsage({ protocol, device }: { protocol: ProxyProtocol; device: string }) {
-  const [days, setDays] = useState<HistoryPeriod>(7);
+export function ProxyUsage({
+  protocol,
+  device,
+  period,
+}: {
+  protocol: ProxyProtocol;
+  device: string;
+  period?: { days: HistoryPeriod; onChange: (days: HistoryPeriod) => void };
+}) {
+  const [localPeriod, setLocalPeriod] = useState<HistoryPeriod>(7);
+  const days = period?.days ?? localPeriod;
+  const setDays = period?.onChange ?? setLocalPeriod;
   const [username, setUsername] = useState("");
   const [inspected, setInspected] = useState<string | null>(null);
   const [view, setView] = useState<MetricView>("traffic");
+  const [ranking, setRanking] = useState<"rank" | "share">("rank");
+  const timeline = useRef<HTMLHeadingElement>(null);
   const params = new URLSearchParams({ device, protocol, days: String(days) });
   if (username) params.set("username", username);
-  const { data, error } = useProxyRead<ProxyUsageHistory>(`/api/proxy-usage?${params}`, 0, 30_000);
+  const { data, error } = useProxyRead<ProxyUsageHistory>(`/api/proxy-usage?${params}`, 0, 30_000, {
+    onFailure: (denied) => {
+      if (denied) {
+        setUsername("");
+        setInspected(null);
+      }
+    },
+  });
   const totals = data?.totals;
   const users = [...(data?.users ?? [])].sort(
     (a, b) => b.bytes - a.bytes || a.username.localeCompare(b.username),
   );
   const activeUsers = users.filter((u) => u.bytes || u.connections || u.peakActive);
+  const measuredUsers = users.filter((user) => user.bytes > 0);
+  const attributedTotal = measuredUsers.reduce((sum, user) => sum + user.bytes, 0);
+  const tiles = measuredUsers
+    .slice(0, 6)
+    .map((user) => ({ name: user.username, detail: user.username, value: user.bytes }));
+  const rest = measuredUsers.slice(6);
+  if (rest.length)
+    tiles.push({
+      name: "Other accounts",
+      detail: `${rest.length} accounts`,
+      value: rest.reduce((sum, user) => sum + user.bytes, 0),
+    });
   const selectedUsers = username ? users.filter((u) => u.username === username) : users;
   const detail = selectedUsers.find((user) => user.username === inspected);
   const samples = Boolean(data?.series.length);
   const status = data?.status;
+  const usernames = new Set([...(data?.knownUsers ?? []), ...users.map((user) => user.username)]);
+  if (username) usernames.add(username);
   const options = [
     { value: "", label: "All users" },
-    ...users.map((u) => ({ value: u.username, label: u.username })),
+    ...[...usernames]
+      .sort((a, b) => a.localeCompare(b))
+      .map((user) => ({ value: user, label: user })),
   ];
-  if (username && !users.some((u) => u.username === username))
-    options.push({ value: username, label: username });
   const statusTone =
     status === "collecting" ? "good" : status === "unavailable" ? "warn" : "default";
   const emptyTitle =
@@ -212,10 +247,26 @@ export function ProxyUsage({ protocol, device }: { protocol: ProxyProtocol; devi
         : "No measured intervals in this window";
   return (
     <div className="proxy-usage">
+      <ProxyPresence
+        device={device}
+        protocol={protocol}
+        historyUsers={users}
+        period={days === "all" ? "All time" : days === 1 ? "Last 24h" : `Last ${days} days`}
+        onTrend={(user) => {
+          setUsername(user);
+          timeline.current?.focus();
+        }}
+      />
       <div className="proxy-controls">
         <div>
-          <h2>Usage history</h2>
-          {data && <StatusBadge tone={statusTone}>{statusLabels[data.status]}</StatusBadge>}
+          <h2 ref={timeline} tabIndex={-1}>
+            Usage history
+          </h2>
+          {data && (
+            <StatusBadge tone={error ? "warn" : statusTone}>
+              {error ? "Last recorded data" : statusLabels[data.status]}
+            </StatusBadge>
+          )}
         </div>
         <div className="proxy-filters">
           <Select
@@ -239,6 +290,23 @@ export function ProxyUsage({ protocol, device }: { protocol: ProxyProtocol; devi
         <MonitorNote role="alert" tone="bad">
           {error}
         </MonitorNote>
+      )}
+      {protocol === "whatsapp" && (
+        <div className="proxy-accounting-note">
+          <p className="proxy-attribution">
+            A connection is assigned to the sole signed-in account on its IP when it opens. The
+            overall total also includes shared-IP traffic and earlier channel measurements.
+          </p>
+          {data?.shared && (
+            <p className="proxy-shared-total">
+              <b>Shared IPs</b>
+              <span>{bytes(data.shared.bytes)} transferred</span>
+              {data.shared.connections != null && (
+                <span>{num(data.shared.connections)} connections</span>
+              )}
+            </p>
+          )}
+        </div>
       )}
       <MetricStrip label="Measured proxy usage" minCell={130}>
         <Metric
@@ -275,7 +343,15 @@ export function ProxyUsage({ protocol, device }: { protocol: ProxyProtocol; devi
       <div className="proxy-chart-grid">
         <MonitorPanel
           className="proxy-timeline"
-          title="Activity over time"
+          title={
+            username ? (
+              <>
+                Activity over time · <bdi>{username}</bdi>
+              </>
+            ) : (
+              "Activity over time"
+            )
+          }
           description={
             data
               ? data.bucketMs < dayMs
@@ -336,27 +412,43 @@ export function ProxyUsage({ protocol, device }: { protocol: ProxyProtocol; devi
         <MonitorPanel
           className="proxy-ranking"
           title="Highest transfer"
-          description="Across all users in this window"
+          description="Across measured accounts in this window"
+          extra={
+            <Segmented
+              value={ranking}
+              label="User distribution"
+              onChange={setRanking}
+              options={[
+                { value: "rank", label: "Rank" },
+                { value: "share", label: "Share" },
+              ]}
+            />
+          }
         >
-          {activeUsers.some((u) => u.bytes > 0) ? (
+          {measuredUsers.length && ranking === "share" ? (
+            <OpenVpnTreemap
+              tiles={tiles}
+              total={attributedTotal}
+              metric="Transfer"
+              formatValue={bytes}
+              percent={(value, total) => Math.round((100 * value) / total)}
+            />
+          ) : measuredUsers.length ? (
             <TalkerBars
-              items={activeUsers
-                .filter((u) => u.bytes > 0)
-                .slice(0, 5)
-                .map((u) => ({
-                  key: u.username,
-                  label: u.username,
-                  value: bytes(u.bytes),
-                  pct: (100 * u.bytes) / activeUsers[0].bytes,
-                  tone: "good",
-                  tip: {
-                    title: u.username,
-                    rows: [
-                      { label: "Transfer", value: bytes(u.bytes) },
-                      { label: "Connections", value: displayCount(u.connections) },
-                    ],
-                  },
-                }))}
+              items={measuredUsers.slice(0, 5).map((u) => ({
+                key: u.username,
+                label: u.username,
+                value: bytes(u.bytes),
+                pct: (100 * u.bytes) / activeUsers[0].bytes,
+                tone: "good",
+                tip: {
+                  title: u.username,
+                  rows: [
+                    { label: "Transfer", value: bytes(u.bytes) },
+                    { label: "Connections", value: displayCount(u.connections) },
+                  ],
+                },
+              }))}
             />
           ) : (
             <ProxyWaiting title={data ? "No user traffic recorded" : "Waiting for usage"} />
@@ -406,7 +498,7 @@ export function ProxyUsage({ protocol, device }: { protocol: ProxyProtocol; devi
                   <RowMenu
                     key={user.username}
                     title={user.username}
-                    sub={protocol === "mtproxy" ? "Telegram MTProxy usage" : "SOCKS5 usage"}
+                    sub={`${proxyNames[protocol]} usage`}
                     onOpen={() => setInspected(user.username)}
                     copies={[{ label: "Username", value: user.username }]}
                     opens={[
@@ -472,7 +564,7 @@ export function ProxyUsage({ protocol, device }: { protocol: ProxyProtocol; devi
           onClose={() => setInspected(null)}
           label={`Proxy usage for ${detail.username}`}
           title={<bdi>{detail.username}</bdi>}
-          meta={`${protocol === "mtproxy" ? "Telegram MTProxy" : "SOCKS5"} · ${device} · ${days === "all" ? "All time" : `Last ${days} ${days === 1 ? "day" : "days"}`}`}
+          meta={`${proxyNames[protocol]} · ${device} · ${days === "all" ? "All time" : `Last ${days} ${days === 1 ? "day" : "days"}`}`}
         >
           <DetailList
             items={[

@@ -15,7 +15,8 @@ export const withToken = (path: string): string =>
 async function responseError(res: Response): Promise<Error> {
   const body: unknown = await res.json().catch(() => null);
   if (body && typeof body === "object" && "error" in body) {
-    if (typeof body.error === "string" && body.error.trim()) return new Error(body.error);
+    if (typeof body.error === "string" && body.error.trim())
+      return Object.assign(new Error(body.error), { status: res.status });
   }
   // A proxy/HTML error does not prove the router is disconnected. Never render
   // its raw body (which can contain a stack trace or a complete HTML document).
@@ -25,7 +26,7 @@ async function responseError(res: Response): Promise<Error> {
       : res.status === 403
         ? "This request is not permitted. Check the dashboard access scope."
         : `The dashboard could not complete this request (HTTP ${res.status}). Please try again.`;
-  return new Error(message);
+  return Object.assign(new Error(message), { status: res.status });
 }
 
 /** Keep validation payloads, but do not let a lost device masquerade as an operation result. */

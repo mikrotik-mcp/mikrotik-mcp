@@ -9,3 +9,4 @@
 !pam-sockd
 !start-socks
 !stunnel.conf
+!control.go

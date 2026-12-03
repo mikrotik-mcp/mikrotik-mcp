@@ -14,20 +14,29 @@ import (
 	"time"
 )
 
-type grantSet map[string]time.Time
+type lease struct {
+	username string
+	expiry   time.Time
+}
+type grantSet map[string]lease
 type stream struct {
 	ip       netip.Addr
 	upstream *net.TCPConn
+	account  *trafficAccount
+	ownerKey string
 }
 type gate struct {
 	mu        sync.Mutex
 	directory string
+	accounts  map[string]*trafficAccount
+	shared    trafficAccount
+	control   *sessionControl
 	leases    map[netip.Addr]grantSet
 	streams   map[*net.TCPConn]*stream
 }
 
 func newGate(dir string) *gate {
-	return &gate{directory: dir, leases: make(map[netip.Addr]grantSet), streams: make(map[*net.TCPConn]*stream)}
+	return &gate{directory: dir, accounts: make(map[string]*trafficAccount), leases: make(map[netip.Addr]grantSet), streams: make(map[*net.TCPConn]*stream)}
 }
 func keyFor(user string) string {
 	digest := sha256.Sum256([]byte(user))
@@ -40,9 +49,10 @@ func regular(path string) bool {
 func (g *gate) eligible(key string) bool {
 	return regular(filepath.Join(g.directory, "policy-v1")) && regular(filepath.Join(g.directory, "allow-"+key))
 }
-func (g *gate) grant(ip netip.Addr, key string, expiry time.Time) bool {
+func (g *gate) grant(ip netip.Addr, username string, expiry time.Time) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	key := keyFor(username)
 	if !g.eligible(key) {
 		return false
 	}
@@ -57,13 +67,13 @@ func (g *gate) grant(ip netip.Addr, key string, expiry time.Time) bool {
 	if _, ok := users[key]; !ok && len(users) >= 64 {
 		return false
 	}
-	users[key] = expiry
+	users[key] = lease{username, expiry}
 	return true
 }
 func (g *gate) activeLocked(ip netip.Addr, now time.Time) bool {
 	users := g.leases[ip]
-	for key, expiry := range users {
-		if !expiry.After(now) || !g.eligible(key) {
+	for key, grant := range users {
+		if !grant.expiry.After(now) || !g.eligible(key) {
 			delete(users, key)
 		}
 	}
@@ -73,9 +83,45 @@ func (g *gate) activeLocked(ip netip.Addr, now time.Time) bool {
 	}
 	return true
 }
+
+// Closed streams leave the live gauge immediately. Deferred cleanup is idempotent.
+func (g *gate) closeExpiredLocked() {
+	for client, s := range g.streams {
+		users := g.leases[s.ip]
+		_, ownerValid := users[s.ownerKey]
+		if len(users) > 0 && (s.ownerKey == "" || ownerValid) {
+			continue
+		}
+		client.Close()
+		if s.upstream != nil {
+			s.upstream.Close()
+		}
+		g.finishLocked(client)
+	}
+}
+
+func (g *gate) finishLocked(client *net.TCPConn) {
+	if s := g.streams[client]; s != nil {
+		s.account.active--
+		delete(g.streams, client)
+	}
+}
+
+func (g *gate) disconnect(key string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for ip, users := range g.leases {
+		delete(users, key)
+		if len(users) == 0 {
+			delete(g.leases, ip)
+		}
+	}
+	g.closeExpiredLocked()
+}
 func (g *gate) sweep(ctx context.Context) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+	var lastSample time.Time
 	for {
 		select {
 		case <-ctx.Done():
@@ -85,16 +131,16 @@ func (g *gate) sweep(ctx context.Context) {
 			for ip := range g.leases {
 				g.activeLocked(ip, now)
 			}
-			for client, stream := range g.streams {
-				if len(g.leases[stream.ip]) == 0 {
-					client.Close()
-					if stream.upstream != nil {
-						stream.upstream.Close()
+			g.closeExpiredLocked()
+			g.mu.Unlock()
+			if g.control != nil {
+				_ = g.control.poll(now, g.disconnect)
+				if now.Sub(lastSample) >= 5*time.Second {
+					if g.publishAccounts(g.control, now) == nil {
+						lastSample = now
 					}
-					delete(g.streams, client)
 				}
 			}
-			g.mu.Unlock()
 		}
 	}
 }
@@ -108,7 +154,14 @@ func (g *gate) serve(listener *net.TCPListener, backend string) error {
 		g.mu.Lock()
 		ok := len(g.streams) < 512 && g.activeLocked(ip, time.Now())
 		if ok {
-			g.streams[client] = &stream{ip: ip}
+			grants := g.leases[ip]
+			s := &stream{ip: ip, account: g.admitStream(grants)}
+			if len(grants) == 1 {
+				for key := range grants {
+					s.ownerKey = key
+				}
+			}
+			g.streams[client] = s
 		}
 		g.mu.Unlock()
 		if !ok {
@@ -116,7 +169,7 @@ func (g *gate) serve(listener *net.TCPListener, backend string) error {
 			continue
 		}
 		go func() {
-			defer func() { client.Close(); g.mu.Lock(); delete(g.streams, client); g.mu.Unlock() }()
+			defer func() { client.Close(); g.mu.Lock(); g.finishLocked(client); g.mu.Unlock() }()
 			upstream, err := net.DialTimeout("tcp4", backend, 3*time.Second)
 			if err != nil {
 				return
@@ -140,8 +193,12 @@ func (g *gate) serve(listener *net.TCPListener, backend string) error {
 			upstream.SetWriteDeadline(time.Time{})
 			// A client may finish sending before the backend finishes replying.
 			done := make(chan struct{})
-			go func() { io.Copy(upstream, client); upstream.(*net.TCPConn).CloseWrite(); close(done) }()
-			io.Copy(client, upstream)
+			go func() {
+				io.Copy(trafficWriter{upstream, &stream.account.upload}, client)
+				upstream.(*net.TCPConn).CloseWrite()
+				close(done)
+			}()
+			io.Copy(trafficWriter{client, &stream.account.download}, upstream)
 			client.CloseWrite()
 			<-done
 		}()

@@ -42,8 +42,14 @@ const short = (label: string) => (label.length > 14 ? `${label.slice(0, 13)}…`
 /** Hub-and-spoke map: OVPN in the middle, one node per connected user. */
 export function OpenVpnRadar({
   nodes,
+  protocol = "OpenVPN",
+  hub = "OVPN",
+  showCounterStatus = true,
 }: {
   nodes: { label: string; sessions: number; status: OvpnRadarStatus }[];
+  protocol?: string;
+  hub?: string;
+  showCounterStatus?: boolean;
 }): ReactNode {
   const root = useRef<SVGSVGElement>(null);
   const scope = useRef<Scope | null>(null);
@@ -79,11 +85,15 @@ export function OpenVpnRadar({
       led: n.status === "warn" ? "warn" : "ok",
       rows: [
         { label: "Sessions", value: n.sessions.toLocaleString() },
-        {
-          label: "Traffic counters",
-          value: n.status === "warn" ? "Not reported" : "Reported",
-          color: STATUS_COLOR[n.status],
-        },
+        ...(showCounterStatus
+          ? [
+              {
+                label: "Traffic counters",
+                value: n.status === "warn" ? "Not reported" : "Reported",
+                color: STATUS_COLOR[n.status],
+              },
+            ]
+          : []),
       ],
     },
   }));
@@ -123,7 +133,7 @@ export function OpenVpnRadar({
       width="100%"
       height={RADAR_H}
       role="img"
-      aria-label={`Connected OpenVPN users: ${shown.map((n) => n.title).join(", ") || "none"}`}
+      aria-label={`Connected ${protocol} users: ${shown.map((n) => n.title).join(", ") || "none"}`}
     >
       {[70, 115, 145].map((r) => (
         <circle
@@ -138,7 +148,7 @@ export function OpenVpnRadar({
       ))}
       {placed.map((n) => (
         <line
-          key={`spoke-${n.label}`}
+          key={`spoke-${n.title}`}
           className="ovpn-radar-spoke"
           x1={cx}
           y1={cy}
@@ -167,11 +177,11 @@ export function OpenVpnRadar({
         fill="var(--foreground)"
         letterSpacing=".08em"
       >
-        OVPN
+        {hub}
       </text>
       {placed.map((n) => (
         <g
-          key={n.label}
+          key={n.title}
           className="ovpn-radar-node"
           style={{ transformOrigin: `${n.x}px ${n.y}px` }}
           {...tipProps(n.card)}
@@ -331,10 +341,14 @@ export function OpenVpnTreemap({
   tiles,
   total,
   percent,
+  metric = "Connections",
+  formatValue = (value) => value.toLocaleString(),
 }: {
   tiles: TreemapTile[];
   total: number;
   percent: (value: number, total: number) => number;
+  metric?: string;
+  formatValue?: (value: number) => string;
 }): ReactNode {
   const rows = [tiles.slice(0, 3), tiles.slice(3)].filter((row) => row.length);
   const tone = (tile: TreemapTile, index: number) =>
@@ -346,7 +360,11 @@ export function OpenVpnTreemap({
           ? "acc"
           : "rest";
   return (
-    <div className="ovpn-treemap kit-tips" role="list" aria-label="Share of connections">
+    <div
+      className="ovpn-treemap kit-tips"
+      role="list"
+      aria-label={`Share of ${metric.toLowerCase()}`}
+    >
       {rows.map((row, r) => (
         <div key={r} className="ovpn-treemap-row" data-row={r}>
           {row.map((tile, i) => {
@@ -363,15 +381,15 @@ export function OpenVpnTreemap({
                   title: tile.name,
                   sub: tile.detail && tile.detail !== tile.name ? tile.detail : undefined,
                   rows: [
-                    { label: "Connections", value: tile.value.toLocaleString() },
+                    { label: metric, value: formatValue(tile.value) },
                     { label: "Share", value: `${share}%` },
-                    { label: "All connections", value: total.toLocaleString() },
+                    { label: `All ${metric.toLowerCase()}`, value: formatValue(total) },
                   ],
                 })}
               >
                 <span className="ovpn-treemap-name">{tile.name}</span>
                 <span className="ovpn-treemap-n">
-                  {tile.value.toLocaleString()} · {share}%
+                  {formatValue(tile.value)} · {share}%
                 </span>
               </div>
             );

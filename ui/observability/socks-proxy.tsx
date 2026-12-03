@@ -57,7 +57,9 @@ function SocksWorkspace({ device, picker }: { device: string; picker: ReactNode 
   const [revision, setRevision] = useState(0);
   const [tab, setTab] = useState<Tab>("usage");
   const path = `/api/socks/service?device=${encodeURIComponent(device)}`;
-  const { data, error: loadError } = useProxyRead<Service>(path, revision, 30_000);
+  const { data, error: loadError } = useProxyRead<Service>(path, revision, 30_000, {
+    retainOnError: false,
+  });
   const container = data?.container;
   const [action, setAction] = useState<Action | null>(null);
   const [settings, setSettings] = useState<Settings>({

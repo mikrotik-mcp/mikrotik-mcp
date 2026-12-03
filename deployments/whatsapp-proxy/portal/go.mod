@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/caddyserver/certmagic v0.25.6
+	github.com/soheilhy/cmux v0.1.5
 	golang.org/x/net v0.62.0
 	layeh.com/radius v0.0.0-20231213012653-1006025d24f8
 )

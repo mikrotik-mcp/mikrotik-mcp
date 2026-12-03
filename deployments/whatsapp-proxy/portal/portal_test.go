@@ -44,7 +44,7 @@ func TestLeaseUnionAndPolicyLoss(t *testing.T) {
 	now := time.Now()
 	a := allow(t, dir, "Ali")
 	b := allow(t, dir, "ali")
-	if g.grant(ip, keyFor("ali"), now.Add(time.Hour)) {
+	if g.grant(ip, "ali", now.Add(time.Hour)) {
 		t.Fatal("missing sentinel allowed grant")
 	}
 	sentinel := filepath.Join(dir, "policy-v1")
@@ -52,7 +52,7 @@ func TestLeaseUnionAndPolicyLoss(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, user := range []string{"Ali", "ali"} {
-		if !g.grant(ip, keyFor(user), now.Add(time.Hour)) {
+		if !g.grant(ip, user, now.Add(time.Hour)) {
 			t.Fatal("expected grant")
 		}
 	}

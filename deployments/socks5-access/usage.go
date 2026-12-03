@@ -16,7 +16,7 @@ import (
 const usageDirectory = "/run/socks-usage"
 const usageFile = "usage-v1.json"
 const maxSnapshotBytes = 16 << 20
-const heartbeatInterval = 10 * time.Minute
+const heartbeatInterval = time.Minute
 
 type userUsage struct {
 	Username          string `json:"username"`

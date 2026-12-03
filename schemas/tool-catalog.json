@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.31.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1045,
+  "toolCount": 1046,
   "tools": [
     {
       "name": "create_client_check",
@@ -16051,6 +16051,33 @@
             "type": "string"
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "disconnect_proxy_user",
+      "title": "Disconnect Proxy Sessions for One Account",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "End the current connections of one named user of a managed SOCKS5, WhatsApp or Telegram proxy. Keeps protocol eligibility and credentials. On WhatsApp the named user's portal leases also end and shared-IP tunnels may continue for other accounts. Requires a runtime supporting a confirmed, targeted disconnect.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "protocol": {
+            "type": "string",
+            "enum": ["socks5", "mtproxy", "whatsapp"]
+          },
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "required": ["protocol", "username"],
         "additionalProperties": false
       }
     },

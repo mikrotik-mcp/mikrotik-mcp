@@ -70,6 +70,17 @@ func (g *gate) recheck() {
 	}
 }
 
+// Close only the existing sessions bound to this authenticated principal.
+func (g *gate) disconnect(digest string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for s, key := range g.active {
+		if key == "deny-"+digest {
+			s.close()
+		}
+	}
+}
+
 func sized(r io.Reader) ([]byte, error) {
 	var n [1]byte
 	if _, err := io.ReadFull(r, n[:]); err != nil {
@@ -298,7 +309,12 @@ func main() {
 		}
 	}
 	g := &gate{directory: policyPath, backend: "127.0.0.1:1081", active: make(map[*session]string)}
+	var control *sessionControl
 	if withAccounting {
+		control, err = newControl(usageDirectory)
+		if err != nil {
+			log.Fatal(err)
+		}
 		g.usage, err = loadAccounting(usageDirectory)
 		if err != nil {
 			log.Fatalf("open accounting: %v", err)
@@ -327,8 +343,11 @@ func main() {
 		log.Fatal(err)
 	}
 	go func() {
-		for range time.Tick(time.Second) {
+		for now := range time.Tick(time.Second) {
 			g.recheck()
+			if control != nil {
+				_ = control.poll(now, g.disconnect)
+			}
 		}
 	}()
 	slots := make(chan struct{}, maxSessions)

@@ -20,7 +20,7 @@ import {
 } from "./monitoring-ui";
 import { ProxyDevice, useProxyRead } from "./proxy-board";
 import { ProxyWaiting } from "./proxy-overview";
-import { historyPeriods, ProxyHistoryBars } from "./proxy-usage";
+import { ProxyHistoryBars, ProxyUsage } from "./proxy-usage";
 import type { HistoryPeriod, MetricView } from "./proxy-usage";
 import type { DevicesPayload } from "./types";
 import { verifiedPortal, WhatsAppConnection } from "./whatsapp-connection";
@@ -230,6 +230,7 @@ function WhatsAppWorkspace({ device, picker }: { device: string; picker: ReactNo
     `/api/whatsapp/service?device=${encodeURIComponent(device)}`,
     revision,
     30_000,
+    { retainOnError: false },
   );
   const params = new URLSearchParams({ device, days: String(days), channel });
   const { data: history, error: historyError } = useProxyRead<WhatsAppUsageHistory>(
@@ -316,119 +317,112 @@ function WhatsAppWorkspace({ device, picker }: { device: string; picker: ReactNo
           read-only and its managed snapshot is current.
         </MonitorNote>
       )}
-      {(service?.configured || measured) && (
-        <>
-          <MonitorTabs
-            label="WhatsApp Proxy views"
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { value: "usage", label: "Traffic history" },
-              { value: "service", label: "Relay details" },
-            ]}
+      <>
+        <MonitorTabs
+          label="WhatsApp Proxy views"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: "usage", label: "Overview" },
+            { value: "service", label: "Relay details" },
+          ]}
+        />
+        {tab === "service" && service?.configured && (
+          <RelayService
+            data={service}
+            device={device}
+            loadFailed={!!serviceError}
+            refresh={() => setRevision((value) => value + 1)}
           />
-          {tab === "service" && service?.configured && (
-            <RelayService
-              data={service}
-              device={device}
-              loadFailed={!!serviceError}
-              refresh={() => setRevision((value) => value + 1)}
-            />
-          )}
-          {tab === "service" && !service?.configured && (
-            <ProxyWaiting title="No managed relay on this router" />
-          )}
-          {tab === "usage" && (
-            <>
-              <div className="wa-history-controls">
+        )}
+        {tab === "service" && !service?.configured && (
+          <ProxyWaiting title="No managed relay on this router" />
+        )}
+        {tab === "usage" && (
+          <>
+            <ProxyUsage device={device} protocol="whatsapp" period={{ days, onChange: setDays }} />
+            <h2 className="wa-channel-heading">Chat and media channels</h2>
+            <div className="wa-history-controls">
+              <Segmented
+                label="History channel"
+                value={channel}
+                onChange={setChannel}
+                options={[...channelOptions]}
+              />
+            </div>
+            {historyError && (
+              <MonitorNote tone="bad" role="alert">
+                {historyError}
+                {history && " Showing the last recorded channel measurements."}
+              </MonitorNote>
+            )}
+            {history?.status === "unavailable" && (
+              <MonitorNote tone="warn">
+                Current measurements are unavailable.
+                {history.lastSampleAt &&
+                  ` Last sample: ${new Date(history.lastSampleAt).toLocaleString()}.`}
+              </MonitorNote>
+            )}
+            <MetricStrip label="Recorded channel totals" minCell={120}>
+              <Metric
+                label="Upload"
+                value={totals?.uploadBytes != null ? bytes(totals.uploadBytes) : "—"}
+              />
+              <Metric
+                label="Download"
+                value={totals?.downloadBytes != null ? bytes(totals.downloadBytes) : "—"}
+              />
+              <Metric
+                label="Connections"
+                value={totals?.connections != null ? num(totals.connections) : "—"}
+                hint="Connection starts"
+              />
+              <Metric
+                label="Peak concurrent"
+                value={totals ? num(totals.peakActive) : "—"}
+                hint="At a recorded sample"
+              />
+            </MetricStrip>
+            <MonitorPanel
+              title={
+                channel === "all" ? "Chat and media activity" : `${channelNames[channel]} activity`
+              }
+              description="Traffic totals are recorded by channel and shared across WhatsApp clients."
+              extra={
                 <Segmented
-                  label="History channel"
-                  value={channel}
-                  onChange={setChannel}
-                  options={[...channelOptions]}
+                  value={measure}
+                  onChange={setMeasure}
+                  label="Chart metric"
+                  options={[
+                    { value: "traffic", label: "Traffic" },
+                    { value: "connections", label: "Connections" },
+                  ]}
                 />
-                <Segmented
-                  label="History period"
-                  value={days}
-                  onChange={setDays}
-                  options={historyPeriods}
-                />
-              </div>
-              {historyError && (
-                <MonitorNote tone="bad" role="alert">
-                  {historyError}
-                </MonitorNote>
+              }
+            >
+              {measured ? (
+                <ProxyHistoryBars data={history} view={measure} />
+              ) : (
+                <ProxyWaiting
+                  title={
+                    history?.status === "unconfigured"
+                      ? "Usage collection is off"
+                      : history?.status === "unavailable" || historyError
+                        ? "No recorded measurements in this window"
+                        : history
+                          ? "Waiting for recorded traffic"
+                          : "Loading traffic history"
+                  }
+                >
+                  {history?.status === "unconfigured"
+                    ? "Set the device’s usage directory and mount it on the relay to start recording."
+                    : "The first sample sets the baseline for subsequent measurements."}
+                </ProxyWaiting>
               )}
-              {history?.status === "unavailable" && (
-                <MonitorNote tone="warn">
-                  Current measurements are unavailable.
-                  {history.lastSampleAt &&
-                    ` Last sample: ${new Date(history.lastSampleAt).toLocaleString()}.`}
-                </MonitorNote>
-              )}
-              <MetricStrip label="Recorded channel totals" minCell={120}>
-                <Metric
-                  label="Upload"
-                  value={totals?.uploadBytes != null ? bytes(totals.uploadBytes) : "—"}
-                />
-                <Metric
-                  label="Download"
-                  value={totals?.downloadBytes != null ? bytes(totals.downloadBytes) : "—"}
-                />
-                <Metric
-                  label="Connections"
-                  value={totals?.connections != null ? num(totals.connections) : "—"}
-                  hint="Connection starts"
-                />
-                <Metric
-                  label="Peak concurrent"
-                  value={totals ? num(totals.peakActive) : "—"}
-                  hint="At a recorded sample"
-                />
-              </MetricStrip>
-              <MonitorPanel
-                title={
-                  channel === "all"
-                    ? "Chat and media activity"
-                    : `${channelNames[channel]} activity`
-                }
-                description="Traffic totals are recorded by channel and shared across WhatsApp clients."
-                extra={
-                  <Segmented
-                    value={measure}
-                    onChange={setMeasure}
-                    label="Chart metric"
-                    options={[
-                      { value: "traffic", label: "Traffic" },
-                      { value: "connections", label: "Connections" },
-                    ]}
-                  />
-                }
-              >
-                {measured ? (
-                  <ProxyHistoryBars data={history} view={measure} />
-                ) : (
-                  <ProxyWaiting
-                    title={
-                      history?.status === "unconfigured"
-                        ? "Usage collection is off"
-                        : history?.status === "unavailable" || historyError
-                          ? "No recorded measurements in this window"
-                          : history
-                            ? "Waiting for recorded traffic"
-                            : "Loading traffic history"
-                    }
-                  >
-                    {history?.status === "unconfigured"
-                      ? "Set the device’s usage directory and mount it on the relay to start recording."
-                      : "The first sample sets the baseline for subsequent measurements."}
-                  </ProxyWaiting>
-                )}
-              </MonitorPanel>
-            </>
-          )}
-        </>
-      )}
+            </MonitorPanel>
+          </>
+        )}
+      </>
       {share && portal && endpoint && (
         <WhatsAppConnection
           endpoint={endpoint}

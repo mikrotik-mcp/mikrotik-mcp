@@ -2,6 +2,7 @@
 
 import contextlib
 import csv
+import hashlib
 import io
 import ipaddress
 from pathlib import Path
@@ -39,6 +40,11 @@ class Echo(socketserver.StreamRequestHandler):
             if not self.rfile.readline(128).startswith(b"PROXY "):
                 return
         data = self.rfile.readline(128)
+        if self.server.server_address[1] == 443 and data == b"upload\n":
+            digest = hashlib.sha256(self.rfile.read()).hexdigest().encode()
+            time.sleep(2)
+            self.wfile.write(digest)
+            return
         if data:
             self.wfile.write(data)
 
@@ -63,6 +69,15 @@ def check_transports(host):
             sock.sendall(b"probe\n")
             if sock.makefile("rb").readline(128) != b"probe\n":
                 raise ValueError(f"TCP {port} did not reach its IPv4 origin")
+
+
+def check_media_receipt(host):
+    payload = bytes(range(256)) * 8192
+    with socket.create_connection((host, 587), timeout=8) as sock:
+        sock.sendall(b"upload\n" + payload)
+        sock.shutdown(socket.SHUT_WR)
+        if sock.makefile("rb").read() != hashlib.sha256(payload).hexdigest().encode():
+            raise ValueError("Missing or incomplete media upload receipt")
 
 
 def docker(*args, check=True):
@@ -102,12 +117,17 @@ def test(image, platform):
                     rows = list(csv.DictReader(io.StringIO(body.removeprefix("# "))))
                     statuses = {row["svname"]: row["check_status"] for row in rows}
                     if all(statuses.get(key) == "L4OK" for key in ("g_whatsapp_net_5222", "whatsapp_net_443")):
-                        print(platform, "A+AAAA present; chat and media forwarded over IPv4; both checks L4OK")
-                        return
+                        break
                 except (ValueError, subprocess.CalledProcessError):
                     pass
                 time.sleep(1)
-            raise RuntimeError("chat or media failed to reach its IPv4 origin")
+            else:
+                raise RuntimeError("chat or media failed to reach its IPv4 origin")
+            try:
+                docker("exec", origin, "python", "/test.py", "--media-receipt", container_ip(proxy))
+            except subprocess.CalledProcessError as err:
+                raise RuntimeError(err.stderr.strip()) from err
+            print(platform, "chat and media forwarded over IPv4; delayed 2 MiB upload receipt verified")
     finally:
         docker("rm", "-f", proxy, origin, check=False)
         docker("network", "rm", net, check=False)
@@ -118,5 +138,7 @@ if __name__ == "__main__":
         fixture()
     elif sys.argv[1] == "--probe":
         check_transports(sys.argv[2])
+    elif sys.argv[1] == "--media-receipt":
+        check_media_receipt(sys.argv[2])
     else:
         test(sys.argv[1], sys.argv[2])

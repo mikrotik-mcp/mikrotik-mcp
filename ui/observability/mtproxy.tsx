@@ -40,6 +40,7 @@ function MtProxyWorkspace({ device, picker }: { device: string; picker: ReactNod
     `/api/mtproxy/users?device=${encodeURIComponent(device)}`,
     0,
     30_000,
+    { retainOnError: false },
   );
   const sync = data?.sync;
   return (

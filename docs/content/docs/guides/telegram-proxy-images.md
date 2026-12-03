@@ -11,8 +11,8 @@ description: "Pull, configure and publish the two proxy images used by the RADIU
 Both images support `linux/amd64` and `linux/arm64`. To pull release 1.0.0 on a Docker host, run the command for the service you use.
 
 ```sh
-docker pull docker.io/alimaster/mikrotik-socks5-access:1.0.0
-docker pull docker.io/alimaster/mikrotik-telemt-usage:1.0.0
+docker pull docker.io/alimaster/mikrotik-socks5-access:1.1.0
+docker pull docker.io/alimaster/mikrotik-telemt-usage:1.1.0
 ```
 
 ## Configure SOCKS5

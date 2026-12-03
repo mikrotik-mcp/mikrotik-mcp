@@ -1,0 +1,67 @@
+--- a/src/api/handler/user_routes.rs
++++ b/src/api/handler/user_routes.rs
+@@ -12,6 +12,29 @@
+     body_limit: usize,
+ ) -> Result<Response<Full<Bytes>>, ApiFailure> {
+     let api_cfg = &cfg.server.api;
++    if method == Method::GET && normalized_path == "/v1/mcp/session-control" {
++        let revision = current_revision(&shared.config_path).await?;
++        return Ok(success_response(StatusCode::OK,
++            serde_json::json!({"version": 1, "writable": !api_cfg.read_only}), revision));
++    }
++    if method == Method::POST
++        && let Some(user) = normalized_path.strip_prefix("/v1/users/")
++            .and_then(|path| path.strip_suffix("/disconnect"))
++        && !user.is_empty() && !user.contains('/')
++    {
++        if api_cfg.read_only {
++            return Err(ApiFailure::new(StatusCode::FORBIDDEN, "read_only", "API runs in read-only mode"));
++        }
++        let user = parse_route_username(user)?;
++        let _guard = shared.mutation_lock.lock().await;
++        let (disk, revision) = load_config_for_mutation(&shared.config_path, None).await?;
++        if !disk.access.users.contains_key(user) {
++            return Err(ApiFailure::new(StatusCode::NOT_FOUND, "not_found", "User not found"));
++        }
++        let signalled = shared.proxy_shared.cancel_user_sessions(user);
++        shared.runtime_events.record("api.user.disconnect.ok", format!("username={} signalled={}", user, signalled));
++        return Ok(success_response(StatusCode::OK, serde_json::json!({"username":user, "signalled":signalled}), revision));
++    }
+     if method == Method::GET
+         && let Some(reload_id) = reload_status_route_id(normalized_path)
+     {
+--- a/src/api/mod.rs
++++ b/src/api/mod.rs
+@@ -309,6 +309,8 @@
+         | "/v1/stats/users/quota"
+         | "/v1/stats/users"
+         | "/web-status" => Some(ALLOW_GET),
++        "/v1/mcp/session-control" => Some(ALLOW_GET),
++        _ if user_action_route_matches(path, "/disconnect") => Some(ALLOW_POST),
+         "/v1/system/reload" => Some(ALLOW_POST),
+         "/v1/config/validate" => Some(ALLOW_POST),
+         "/v1/users" => Some(ALLOW_GET_POST),
+--- a/src/proxy/shared_state.rs
++++ b/src/proxy/shared_state.rs
+@@ -329,8 +329,7 @@
+         Some(registration)
+     }
+-
++
+-    /// Cancels all owners of a user in lifecycle tests.
+-    #[cfg(test)]
++    /// Cancels all current owners without changing future admission.
+     pub(crate) fn cancel_user_sessions(&self, user: &str) -> usize {
+         self.user_admission.cancel_user_owners(user)
+     }
+--- a/src/proxy/user_admission.rs
++++ b/src/proxy/user_admission.rs
+@@ -537,7 +537,6 @@
+     }
+-
++
+     /// Cancels all current owners without changing admission policy.
+-    #[cfg(test)]
+     pub(crate) fn cancel_user_owners(&self, user: &str) -> usize {
+         let tokens = self.state.lock().owner_tokens(user);
+         let count = tokens.len();

@@ -155,3 +155,105 @@ test("WhatsApp measures simultaneous channel peaks, rebases a replaced source an
     store.close();
   }
 });
+
+test("uses a separate source for named WhatsApp leases, shared IPs and the original channel timeline", async () => {
+  const { sharedWhatsAppAccount } = await import("../../src/observability/proxy-usage-history");
+  const s = await openProxyUsageStore(":memory:");
+  function put(ts: number, n: number) {
+    s.record("home", "whatsapp", ts, {
+      epoch: "endpoint",
+      generation: "boot",
+      live: {
+        sampledAt: ts,
+        chat: { activeConnections: 1, backendUp: true },
+        media: { activeConnections: 2, backendUp: true },
+      },
+      users: [row("chat", n * 5), row("media", n * 3)],
+    });
+    s.record("home", "whatsapp-accounts", ts, {
+      epoch: "endpoint",
+      generation: "instance1",
+      sampledAt: ts,
+      disconnectSupported: true,
+      users: [row("chat", n, 1), row("media", 2 * n, 0), row(sharedWhatsAppAccount, n, 2)],
+    });
+  }
+  try {
+    put(t, 10);
+    put(t + 30_000, 11);
+    const all = s.accountReport("home", "whatsapp", 1, null, true, t + 31_000);
+    expect(all.totals.bytes).toBe(80);
+    expect(all.shared?.bytes).toBe(10);
+    expect(all.users.map((u) => u.username).sort()).toEqual(["chat", "media"]);
+    expect(s.accountReport("home", "whatsapp", 1, "chat", true, t + 31_000).totals.bytes).toBe(10);
+    expect(s.whatsAppReport("home", 1, "chat", true, t + 31_000).totals.bytes).toBe(50);
+    expect(s.online("home", "whatsapp", t + 30_000)).toEqual({
+      sampledAt: t + 30_000,
+      disconnectSupported: true,
+      sharedActive: 2,
+      users: [{ username: "chat", active: 1 }],
+    });
+    expect(s.online("home", "whatsapp", t + 121_000)).toBeNull();
+    expect(s.online("other", "whatsapp", t + 30_000)).toBeNull();
+    s.record("home", "whatsapp-accounts", t + 150_000, {
+      epoch: "endpoint",
+      generation: "instance2",
+      sampledAt: t + 150_000,
+      users: [row("chat", 3), row(sharedWhatsAppAccount, 0)],
+    });
+    const selected = s.accountReport("home", "whatsapp", 1, "chat", true, t + 150_100);
+    expect(selected.totals.bytes).toBe(40);
+    expect(
+      s.accountReport("home", "whatsapp", 1, null, true, t + 5 * 24 * 3600_000).knownUsers,
+    ).toEqual(["chat", "media"]);
+  } finally {
+    s.close();
+  }
+});
+
+test("frozen SOCKS and WhatsApp account samples cannot manufacture new UTC buckets or active sessions", async () => {
+  const s = await openProxyUsageStore(":memory:");
+  const boundary = Date.UTC(2026, 1, 1, 1);
+  try {
+    for (const protocol of ["socks5", "whatsapp-accounts"] as const) {
+      const liveProtocol = protocol === "socks5" ? "socks5" : "whatsapp";
+      const stamp = boundary - 6_000;
+      const reading = { epoch: "device", sampledAt: stamp, users: [row("jo", 15, 2)] };
+      s.record("r", protocol, stamp, reading);
+      s.record("r", protocol, boundary + 5_000, reading);
+      s.record("r", protocol, boundary + 15_000, { ...reading, sampledAt: stamp - 1 });
+      const report = s.report("r", protocol, 1, "jo", true, boundary + 95_000);
+      expect(report.status).toBe("unavailable");
+      expect(report.lastSampleAt).toBe(stamp);
+      expect(report.series).toHaveLength(1);
+      expect(report.series[0].ts).toBe(boundary - 3600_000);
+      expect(s.online("r", liveProtocol, boundary + 95_000)).toBeNull();
+      s.record("r", protocol, boundary + 100_000, {
+        ...reading,
+        sampledAt: boundary + 100_000,
+        users: [row("jo", 16, 0)],
+      });
+      expect(s.online("r", liveProtocol, boundary + 100_001)?.users).toEqual([]);
+      expect(s.report("r", protocol, 1, "jo", true, boundary + 100_001).series[1]).toMatchObject({
+        peakActive: 0,
+        connections: 1,
+      });
+      s.failure("r", protocol, boundary + 100_002);
+      expect(s.online("r", liveProtocol, boundary + 100_003)).toBeNull();
+    }
+    const legacy = {
+      epoch: "old",
+      sampledAt: boundary - 6_000,
+      users: [row("jo", 15, 2)],
+      historyMaxAgeMs: 20 * 60_000,
+    };
+    s.record("legacy", "socks5", boundary - 6_000, legacy);
+    s.record("legacy", "socks5", boundary + 100_000, legacy);
+    const report = s.report("legacy", "socks5", 1, null, true, boundary + 100_000);
+    expect(report.status).toBe("collecting");
+    expect(report.series).toHaveLength(1);
+    expect(s.online("legacy", "socks5", boundary + 100_000)).toBeNull();
+  } finally {
+    s.close();
+  }
+});

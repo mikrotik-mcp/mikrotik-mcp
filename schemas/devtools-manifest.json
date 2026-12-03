@@ -983,6 +983,14 @@
       "tools": ["list_raw_rules"]
     },
     {
+      "slug": "proxy-clients",
+      "label": "Proxy Clients",
+      "group": "Security",
+      "description": "Manage current user connections across managed SOCKS5, Telegram and WhatsApp proxies.",
+      "alwaysOn": false,
+      "tools": ["disconnect_proxy_user"]
+    },
+    {
       "slug": "socks",
       "label": "SOCKS Proxy",
       "group": "Security",
@@ -6431,6 +6439,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "disconnect_proxy_user",
+      "module": "proxy-clients",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "list_socks5_user_access",

@@ -207,7 +207,7 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		ttl, err := p.login(r.Context(), user, password)
 		expires := time.Now().Add(ttl)
-		if err != nil || !p.gate.grant(ip, key, expires) {
+		if err != nil || !p.gate.grant(ip, user, expires) {
 			http.Error(w, "Access was not granted", 403)
 			return
 		}

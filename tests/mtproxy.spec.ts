@@ -3,6 +3,7 @@ import { z } from "zod";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { DeviceConfigSchema, MikrotikConfigSchema } from "../src/config";
 import { setConfig } from "../src/core/runtime";
+import { mtproxyDisconnectSupported, disconnectMtproxySessions } from "../src/mtproxy/service";
 import { MtproxyReconciler } from "../src/mtproxy/reconciliation";
 import { mtproxyRoutes } from "../src/observability/mtproxy-routes";
 import { mtproxyTools } from "../src/tools/mtproxy";
@@ -503,3 +504,22 @@ test.each(["expiry", "revoke"] as const)(
     expect(request).toHaveBeenCalledTimes(1);
   },
 );
+
+test("session control targets the device-scoped native sessions without modifying the credential", async () => {
+  request
+    .mockResolvedValueOnce(reply({ version: 1, writable: true }))
+    .mockResolvedValueOnce(reply({ username: id, signalled: 2 }));
+  await disconnectMtproxySessions("home", name);
+  expect(request.mock.calls.map(([url, opts]) => [String(url), opts.method])).toEqual([
+    [`${target.apiUrl}/v1/mcp/session-control`, "GET"],
+    [`${target.apiUrl}/v1/users/${id}/disconnect`, "POST"],
+  ]);
+});
+
+test("older or read-only Telemt images never receive a disconnect mutation", async () => {
+  request.mockResolvedValueOnce(new Response("", { status: 404 }));
+  expect(await mtproxyDisconnectSupported("home")).toBe(false);
+  request.mockResolvedValueOnce(reply({ version: 1, writable: false }));
+  await expect(disconnectMtproxySessions("home", name)).rejects.toThrow("does not support");
+  expect(request.mock.calls.every(([, options]) => options.method === "GET")).toBe(true);
+});

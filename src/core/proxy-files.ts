@@ -122,8 +122,8 @@ export async function readUsageFile(
   dir: string,
   entries: FileEntryWithStats[],
   maxBytes: number,
+  name: "usage-v1.json" | "accounts.json" = "usage-v1.json",
 ) {
-  const name = "usage-v1.json";
   const matches = entries.filter((entry) => entry.filename === name);
   if (matches.length !== 1 || !matches[0].attrs.isFile() || matches[0].attrs.size > maxBytes)
     throw new ProxyFileError(409, "A valid accounting snapshot is not available.");

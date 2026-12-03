@@ -1,0 +1,110 @@
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { MikrotikConfigSchema } from "../../src/config";
+import { setConfig } from "../../src/core/runtime";
+import { proxyClientRoutes } from "../../src/observability/proxy-clients";
+import type { ProxyUsageStore } from "../../src/observability/proxy-usage-history";
+const { access, policy, kick, online, audit } = vi.hoisted(() => ({
+  access: vi.fn(),
+  policy: vi.fn(),
+  kick: vi.fn(),
+  online: vi.fn(),
+  audit: vi.fn(),
+}));
+vi.mock("../../src/core/scoped-access", () => ({ assertDeviceAccess: access }));
+vi.mock("../../src/socks5/access", async (original) => ({
+  ...(await original<typeof import("../../src/socks5/access")>()),
+  listSocksAccess: policy,
+}));
+vi.mock("../../src/core/proxy-disconnect-file", async (original) => ({
+  ...(await original<typeof import("../../src/core/proxy-disconnect-file")>()),
+  disconnectFileSessions: kick,
+}));
+vi.mock("../../src/observability/recorder", () => ({ recordToolCall: audit }));
+function request(init?: RequestInit, query = "device=r&protocol=socks5") {
+  const url = new URL(`http://dashboard.local/api/proxy-clients?${query}`);
+  return proxyClientRoutes(new Request(url, init), url, {
+    online,
+  } as unknown as ProxyUsageStore).then((r) => r!);
+}
+beforeEach(() => {
+  vi.resetAllMocks();
+  setConfig(
+    MikrotikConfigSchema.parse({
+      defaultDevice: "r",
+      devices: {
+        r: {
+          socks5: {
+            containerName: "gate",
+            publicHost: "relay.example",
+            publicPort: 1080,
+            accessDirectory: "/disk/policy",
+          },
+        },
+      },
+    }),
+  );
+  online.mockReturnValue({
+    sampledAt: 42,
+    disconnectSupported: true,
+    sharedActive: null,
+    users: [
+      { username: "used", active: 2 },
+      { username: "retired", active: 1 },
+    ],
+  });
+  policy.mockResolvedValue({
+    configured: true,
+    users: [
+      { username: "used", enabled: true },
+      { username: "idle", enabled: true },
+      { username: "retired", enabled: true, globalDisabled: true },
+      { username: "denied", enabled: false },
+    ],
+  });
+});
+test("distinguishes fresh connections, inactive eligible users and in-flight sessions of disabled accounts", async () => {
+  const result = await (await request()).json();
+  expect(result).toMatchObject({ onlineAsOf: 42, eligibilityAvailable: true, canDisconnect: true });
+  expect(result.users).toEqual([
+    { username: "used", eligible: true, active: 2, canDisconnect: true },
+    { username: "retired", eligible: false, active: 1, canDisconnect: true },
+    { username: "idle", eligible: true, active: 0, canDisconnect: false },
+  ]);
+  online.mockReturnValue(null);
+  expect((await (await request()).json()).users).toEqual([
+    { username: "idle", eligible: true, active: null, canDisconnect: false },
+    { username: "used", eligible: true, active: null, canDisconnect: false },
+  ]);
+  policy.mockRejectedValue(new Error("not available"));
+  expect(await (await request()).json()).toMatchObject({
+    eligibilityAvailable: false,
+    onlineAsOf: null,
+    users: [],
+  });
+});
+test("checks device scope and origin before dispatching one targeted, audited protocol operation", async () => {
+  const op = {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: "used" }),
+  };
+  expect(
+    (await request({ ...op, headers: { ...op.headers, origin: "https://other.invalid" } })).status,
+  ).toBe(403);
+  expect((await request({ ...op, body: '{"username":"used","enabled":false}' })).status).toBe(400);
+  access.mockImplementation((_d, name) => {
+    if (name === "disconnect_proxy_user") throw new Error("denied");
+  });
+  expect((await request(op)).status).toBe(403);
+  expect(kick).not.toHaveBeenCalled();
+  access.mockReset();
+  expect((await request(op)).status).toBe(200);
+  expect(kick).toHaveBeenCalledWith("r", "socks5", "used");
+  expect(audit).toHaveBeenCalledWith(
+    expect.objectContaining({ tool: "disconnect_proxy_user", isError: false }),
+  );
+  access.mockImplementation(() => {
+    throw new Error("outside");
+  });
+  expect((await request()).status).toBe(403);
+});

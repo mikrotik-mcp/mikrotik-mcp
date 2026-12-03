@@ -480,3 +480,246 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.proxy-presence {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.4fr);
+  gap: 14px;
+}
+.proxy-presence > .monitor-panel {
+  min-width: 0;
+  align-self: stretch;
+}
+.proxy-presence .proxy-live {
+  background:
+    radial-gradient(
+      ellipse at 50% 62%,
+      color-mix(in srgb, var(--proxy-accent) 8%, transparent),
+      transparent 68%
+    ),
+    var(--card);
+  overflow: hidden;
+}
+.proxy-live .monitor-panel-body {
+  padding-bottom: 12px;
+}
+.proxy-live-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+  padding-block: 0 12px;
+}
+.proxy-live-counts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-inline: 8px;
+  border-inline-start: 1px solid var(--line);
+}
+.proxy-live-counts > div:first-child {
+  padding-inline-start: 0;
+  border: 0;
+}
+.proxy-live-counts strong {
+  font: 600 clamp(22px, 3cqw, 35px)/1 var(--font-mono);
+  letter-spacing: -0.06em;
+  color: var(--foreground);
+}
+.proxy-live-counts div:first-child strong {
+  color: var(--proxy-accent);
+}
+.proxy-live-counts > div > span,
+.proxy-live-stamp,
+.proxy-attribution,
+.proxy-user-info > span,
+.proxy-user-traffic small {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.proxy-live svg.ovpn-radar {
+  display: block;
+  width: 100%;
+  height: clamp(175px, 20cqw, 225px);
+}
+.proxy-live .ovpn-radar text {
+  font-size: 15px;
+}
+.proxy-live-stamp {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 14px 0 0;
+}
+.proxy-live-stamp svg {
+  width: 14px;
+  height: 14px;
+  color: var(--proxy-accent);
+}
+.proxy-live-stamp time,
+.proxy-user-traffic {
+  font-variant-numeric: tabular-nums;
+}
+.proxy-attribution {
+  margin: 0;
+  line-height: 1.6;
+}
+.proxy-live .proxy-attribution {
+  margin-top: 6px;
+}
+.proxy-directory .monitor-panel-head {
+  align-items: center;
+}
+.proxy-directory .monitor-panel-extra {
+  flex: 0 1 152px;
+  min-width: 120px;
+}
+.proxy-directory .monitor-panel-body {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.proxy-directory .monitor-seg {
+  justify-self: start;
+}
+.proxy-directory .proxy-waiting {
+  min-height: 100px;
+}
+.proxy-client-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 19rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.proxy-client-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 9px 2px;
+  border-top: 1px solid var(--line);
+}
+.proxy-user-symbol {
+  width: 27px;
+  height: 27px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--glass);
+  color: var(--muted-foreground);
+}
+.proxy-user-symbol svg {
+  width: 15px;
+  height: 15px;
+}
+.proxy-client-list [data-online="true"] .proxy-user-symbol {
+  background: var(--proxy-halo);
+  color: var(--proxy-accent);
+}
+.proxy-user-info,
+.proxy-user-traffic {
+  display: grid;
+  min-width: 0;
+}
+.proxy-user-info bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.proxy-user-info > span {
+  overflow-wrap: anywhere;
+}
+.proxy-user-traffic {
+  text-align: end;
+}
+.proxy-user-traffic b {
+  font: 500 12px/1.5 var(--font-mono);
+}
+.proxy-client-list .proxy-row-icon {
+  padding: 0;
+  width: 30px;
+  height: 32px;
+  justify-content: center;
+}
+.proxy-row-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.proxy-kick:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--danger);
+}
+.proxy-controls h2 {
+  scroll-margin-block-start: 75px;
+}
+.proxy-controls h2:focus-visible {
+  outline: 2px solid var(--proxy-accent);
+  outline-offset: 3px;
+}
+.proxy-ranking .ovpn-treemap {
+  height: min(230px, 36cqw);
+}
+.wa-channel-heading {
+  margin: 8px 0 0;
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+}
+@container proxy-page (max-width: 810px) {
+  .proxy-presence {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .proxy-live .monitor-panel-body:has(.ovpn-radar) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(110px, 0.7fr);
+    column-gap: 12px;
+    align-items: center;
+  }
+  .proxy-live .ovpn-radar {
+    grid-column: 2;
+    grid-row: 1 / 4;
+  }
+  .proxy-live-counts {
+    border: 0;
+  }
+  .proxy-live .proxy-attribution,
+  .proxy-live .proxy-live-stamp {
+    grid-column: 1;
+  }
+}
+@container proxy-page (max-width: 450px) {
+  .proxy-live .monitor-panel-body:has(.ovpn-radar) {
+    display: block;
+  }
+  .proxy-directory .monitor-panel-extra {
+    flex: 1 1 130px;
+  }
+  .proxy-user-symbol {
+    display: none;
+  }
+  .proxy-client-list li {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+}
+.proxy-accounting-note {
+  display: grid;
+  gap: 6px;
+  border-inline-start: 2px solid var(--proxy-accent);
+  padding-inline-start: 12px;
+}
+.proxy-shared-total {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  font: 500 11px/1.5 var(--font-mono);
+  color: var(--text-secondary);
+}
+.proxy-shared-total b {
+  color: var(--foreground);
+}

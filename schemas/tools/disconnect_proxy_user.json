@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "disconnect_proxy_user",
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "type": "string",
+      "enum": ["socks5", "mtproxy", "whatsapp"]
+    },
+    "username": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    }
+  },
+  "required": ["protocol", "username"],
+  "additionalProperties": false
+}

@@ -275,3 +275,207 @@ test.each([
     expect(host.querySelector('a[href^="https://"], img[alt*="QR"]')).toBeNull();
   },
 );
+
+test.each([
+  ["whatsapp", WhatsAppProxyView],
+  ["socks5", SocksProxyView],
+  ["mtproxy", MtProxyView],
+] as const)(
+  "separates live and eligible %s users, opens individual trends and confirms only the selected disconnect",
+  async (protocol, View) => {
+    const path = `/api/proxy-clients?device=home&protocol=${protocol}`;
+    const online = { username: "Ali & Co", active: 2, eligible: true, canDisconnect: true };
+    const directory = {
+      configured: true,
+      checkedAt: Date.now(),
+      onlineAsOf: Date.now(),
+      canDisconnect: true,
+      eligibilityAvailable: true,
+      sharedActive: protocol === "whatsapp" ? 1 : null,
+      users: [
+        online,
+        { username: "Mina", active: 0, eligible: true, canDisconnect: false },
+        { username: "Revoked", active: 0, eligible: false, canDisconnect: false },
+      ],
+    };
+    vi.mocked(api).mockImplementation(async (url) => {
+      if (url === path) return directory;
+      if (url.startsWith("/api/proxy-usage?"))
+        return { ...usage, shared: protocol === "whatsapp" ? metrics : undefined };
+      if (url.startsWith("/api/whatsapp/usage?")) return { ...usage, channels: [], live: null };
+      return service;
+    });
+    vi.mocked(postJson)
+      .mockResolvedValueOnce({ error: "Relay control unavailable" })
+      .mockResolvedValueOnce({ ok: true });
+    await act(async () => root.render(h(View, { devices })));
+    const list = () => host.querySelector('[aria-label="Proxy users"]');
+    expect(list()?.textContent).toContain(online.username);
+    expect(list()?.textContent).not.toContain("Mina");
+    expect(host.querySelector(".proxy-live-counts")?.textContent).toContain(
+      `${protocol === "whatsapp" ? 3 : 2}Connections`,
+    );
+    if (protocol === "whatsapp")
+      expect(host.querySelector(".proxy-shared-total")?.textContent).toContain("Shared IPs");
+    await click("With access", host.querySelector('[aria-label="Users to display"]')!);
+    expect(list()?.textContent).toContain("Mina");
+    expect(list()?.textContent).not.toContain("Revoked");
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[aria-label="View usage for Mina"]')!.click(),
+    );
+    expect(api).toHaveBeenCalledWith(
+      `/api/proxy-usage?device=home&protocol=${protocol}&days=7&username=Mina`,
+      expect.anything(),
+    );
+    await click("Share", host);
+    expect(host.querySelector('[aria-label="Share of transfer"]')?.textContent).toContain(
+      online.username,
+    );
+    await act(async () =>
+      list()!.querySelector<HTMLButtonElement>('[aria-label="Disconnect Ali & Co"]')!.click(),
+    );
+    const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+    expect(dialog()?.textContent).toContain(
+      protocol === "whatsapp" ? "portal leases" : "credentials can reconnect",
+    );
+    expect(postJson).not.toHaveBeenCalled();
+    await click("Disconnect user", dialog()!);
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain(
+      "Relay control unavailable",
+    );
+    await click("Disconnect user", dialog()!);
+    expect(postJson).toHaveBeenCalledWith(path, { username: "Ali & Co" });
+    expect(dialog()).toBeNull();
+    expect(host.querySelector(".proxy-directory [role=status]")?.textContent).toContain(
+      "Disconnect confirmed",
+    );
+    expect(
+      list()!.querySelector<HTMLButtonElement>('[aria-label="Disconnect Ali & Co"]')?.disabled,
+    ).toBe(true);
+  },
+);
+
+test("unknown live measurements never imply zero users or an actionable disconnect", async () => {
+  vi.mocked(api).mockImplementation(async (path) =>
+    path.startsWith("/api/proxy-clients?")
+      ? {
+          configured: true,
+          checkedAt: 1,
+          onlineAsOf: null,
+          canDisconnect: true,
+          eligibilityAvailable: true,
+          users: [{ username: "Mina", eligible: true, active: null, canDisconnect: false }],
+        }
+      : path.startsWith("/api/proxy-usage?")
+        ? usage
+        : service,
+  );
+  await act(async () => root.render(h(SocksProxyView, { devices })));
+  expect(host.querySelector(".proxy-live-counts strong")?.textContent).toBe("—");
+  expect(host.querySelector(".proxy-directory")?.textContent).toContain(
+    "Awaiting live account data",
+  );
+  await click("With access", host.querySelector('[aria-label="Users to display"]')!);
+  expect(host.querySelector(".proxy-client-list")?.textContent).toContain("Activity unknown");
+  expect(host.querySelector('[aria-label="Disconnect Mina"]')).toBeNull();
+});
+
+test("keeps a retained account selectable when it has no usage in the current window", async () => {
+  fixture({ ...usage, knownUsers: ["Ali & Co", "Former user"] });
+  await act(async () => root.render(h(MtProxyView, { devices })));
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Usage by user"]')!.click(),
+  );
+  const former = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) =>
+    item.textContent?.includes("Former user"),
+  );
+  expect(former).toBeDefined();
+  await act(async () => former!.click());
+  expect(api).toHaveBeenCalledWith(
+    "/api/proxy-usage?device=home&protocol=mtproxy&days=7&username=Former+user",
+    expect.anything(),
+  );
+});
+
+test.each(["Forbidden by access scope", "Directory temporarily unavailable"])(
+  "drops the last readable account directory after a failed refresh (%s)",
+  async (reason) => {
+    let readable = true;
+    vi.mocked(api).mockImplementation(async (url) => {
+      if (url.startsWith("/api/proxy-clients?")) {
+        if (!readable) throw new Error(reason);
+        return {
+          configured: true,
+          checkedAt: 1,
+          onlineAsOf: 1,
+          canDisconnect: true,
+          eligibilityAvailable: true,
+          users: [{ username: "Private name", active: 1, eligible: true, canDisconnect: true }],
+        };
+      }
+      return url.startsWith("/api/proxy-usage?") ? usage : service;
+    });
+    vi.mocked(postJson).mockImplementation(async () => {
+      readable = false;
+      return { ok: true };
+    });
+    await act(async () => root.render(h(SocksProxyView, { devices })));
+    const panel = host.querySelector(".proxy-presence")!;
+    expect(panel.textContent).toContain("Access granted");
+    await act(async () =>
+      panel.querySelector<HTMLButtonElement>('[aria-label="Disconnect Private name"]')!.click(),
+    );
+    await click("Disconnect user", document.querySelector('[role="alertdialog"]')!);
+    expect(panel.querySelector('[role="alert"]')?.textContent).toContain(reason);
+    expect(panel.textContent).not.toContain("Private name");
+    expect(panel.textContent).not.toContain("Access granted");
+    await click("With access", panel);
+    expect(panel.querySelector('[aria-label="Proxy users"]')).toBeNull();
+    expect(panel.querySelectorAll(".proxy-live-counts strong")[2]?.textContent).toBe("—");
+  },
+);
+
+test.each([401, 403])(
+  "a history HTTP %i removes prior charts, the selected identity and historical options on refresh",
+  async (status) => {
+    let denied = false;
+    vi.useFakeTimers();
+    try {
+      vi.mocked(api).mockImplementation(async (url) => {
+        if (url.startsWith("/api/proxy-clients?"))
+          return {
+            configured: true,
+            checkedAt: 1,
+            onlineAsOf: null,
+            canDisconnect: false,
+            eligibilityAvailable: false,
+            users: [],
+          };
+        if (url.startsWith("/api/proxy-usage?")) {
+          if (denied)
+            throw Object.assign(new Error("Historical access is no longer available"), { status });
+          return usage;
+        }
+        return service;
+      });
+      await act(async () => root.render(h(SocksProxyView, { devices })));
+      await click("Ali & Co");
+      expect(host.querySelector(".proxy-timeline")?.textContent).toContain("Ali & Co");
+      denied = true;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_001);
+      });
+      expect(host.querySelector(".proxy-timeline")?.textContent).not.toContain("Ali & Co");
+      expect(host.querySelector(".proxy-usage")?.textContent).not.toContain("Ali & Co");
+      expect(host.querySelector(".proxy-history-plot")).toBeNull();
+      await act(async () =>
+        host
+          .querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Usage by user"]')!
+          .click(),
+      );
+      expect(document.querySelector('[role="listbox"]')?.textContent).not.toContain("Ali & Co");
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

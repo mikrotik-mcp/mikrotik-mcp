@@ -204,6 +204,7 @@ import { webProxyRoutes } from "./web-proxy-routes";
 import { whatsAppRoutes } from "./whatsapp-routes";
 import { socksRoutes } from "./socks-routes";
 import { mtproxyRoutes } from "./mtproxy-routes";
+import { proxyClientRoutes } from "./proxy-clients";
 import { proxyUsageRoutes, startProxyUsageSampler } from "./proxy-usage";
 import { openProxyUsageStore } from "./proxy-usage-history";
 import type { ProxyUsageStore } from "./proxy-usage-history";
@@ -1956,6 +1957,8 @@ export async function runDashboard(
     if (whatsAppResp) return whatsAppResp;
     const socksResp = await socksRoutes(req, url);
     if (socksResp) return socksResp;
+    const proxyClients = await proxyClientRoutes(req, url, proxyUsage);
+    if (proxyClients) return proxyClients;
     const proxyUsageResp = await proxyUsageRoutes(req, url, proxyUsage);
     if (proxyUsageResp) return proxyUsageResp;
     const mtproxyResp = await mtproxyRoutes(req, url, mtproxySync);

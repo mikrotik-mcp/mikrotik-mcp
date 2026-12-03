@@ -10,7 +10,10 @@ test.each([502, 503])("GET preserves device error details on HTTP %s", async (st
     "fetch",
     vi.fn(async () => Response.json({ error }, { status })),
   );
-  await expect(api("/api/aaa/list/radius?device=edge")).rejects.toThrow(error);
+  await expect(api("/api/aaa/list/radius?device=edge")).rejects.toMatchObject({
+    status,
+    message: error,
+  });
 });
 
 test.each([
@@ -25,7 +28,10 @@ test.each([
       "fetch",
       vi.fn(async () => new Response("<html>private stack</html>", { status: Number(status) })),
     );
-    await expect(api("/api/aaa/list/radius")).rejects.toThrow(String(message));
+    await expect(api("/api/aaa/list/radius")).rejects.toMatchObject({
+      status,
+      message: expect.stringContaining(String(message)),
+    });
   },
 );
 

@@ -65,6 +65,7 @@ import { ipAddressTools } from "./ip-address";
 import { ipPoolTools } from "./ip-pool";
 import { ipServiceTools } from "./ip-service";
 import { webProxyTools } from "./web-proxy";
+import { proxyClientTools } from "./proxy-clients";
 import { socksTools } from "./socks";
 import { whatsAppTools } from "./whatsapp";
 import { mtproxyTools } from "./mtproxy";
@@ -741,6 +742,14 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Security",
     description: "Inspect IPv4 raw firewall rules before connection tracking (`/ip firewall raw`).",
     tools: firewallRawTools,
+  },
+  {
+    label: "Proxy Clients",
+    slug: "proxy-clients",
+    group: "Security",
+    description:
+      "Manage current user connections across managed SOCKS5, Telegram and WhatsApp proxies.",
+    tools: proxyClientTools,
   },
   {
     label: "SOCKS Proxy",

@@ -254,6 +254,71 @@ function accountName(device: string, id: string) {
     : null;
 }
 
+/** Older Telemt images keep their normal access-management and metrics APIs. */
+export async function mtproxyDisconnectSupported(name: string): Promise<boolean> {
+  const device = mtproxyDeviceName(name);
+  const target = getDevice(device).mtproxy;
+  if (!target || !canManage(device, "users")) return false;
+  const guard = () => requireCurrentTarget(device, "users", target);
+  try {
+    const response = await request(
+      target,
+      "/v1/mcp/session-control",
+      "GET",
+      undefined,
+      undefined,
+      guard,
+    );
+    guard();
+    return z.object({ version: z.literal(1), writable: z.literal(true) }).safeParse(response.data)
+      .success;
+  } catch (error) {
+    if (error instanceof MtproxyError && error.status === 404) return false;
+    throw error;
+  }
+}
+
+/** Cancel the current owners for one device-scoped native Telegram credential. */
+export async function disconnectMtproxySessions(name: string, username: string): Promise<void> {
+  const device = mtproxyDeviceName(name);
+  const target = getDevice(device).mtproxy;
+  const input = accountInput.parse({ username });
+  if (!target) throw new MtproxyError(409, "MTProxy is not configured.");
+  const guard = () => {
+    assertDeviceAccess([device], "disconnect_proxy_user", "WRITE");
+    requireCurrentTarget(device, "users", target);
+  };
+  guard();
+  if (!(await mtproxyDisconnectSupported(device))) {
+    throw new MtproxyError(409, "This Telemt installation does not support session disconnect.");
+  }
+  const id = credentialId(device, input.username);
+  try {
+    const response = await request(
+      target,
+      `/v1/users/${id}/disconnect`,
+      "POST",
+      undefined,
+      undefined,
+      guard,
+    );
+    guard();
+    if (
+      !z
+        .object({ username: z.literal(id), signalled: z.number().int().nonnegative() })
+        .safeParse(response.data).success
+    )
+      throw new UnconfirmedWrite();
+  } catch (error) {
+    if (error instanceof UnconfirmedWrite)
+      throw new MtproxyError(
+        502,
+        "Disconnect could not be confirmed. Refresh the connected users before retrying.",
+      );
+    throw error;
+  }
+}
+
 export async function readMtproxyUsage(name: string) {
   const device = mtproxyDeviceName(name);
   const target = getDevice(device).mtproxy;

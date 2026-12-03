@@ -29,7 +29,7 @@ FROM scratch
 COPY --from=runtime / /
 LABEL org.opencontainers.image.title="WhatsApp Proxy for MikroTik MCP" \
       org.opencontainers.image.description="WhatsApp chat and media proxy with an HTTPS RADIUS portal, IP access leases and private usage snapshots" \
-      org.opencontainers.image.version="1.1.4" \
+      org.opencontainers.image.version="1.2.0" \
       org.opencontainers.image.source="https://github.com/mikrotik-mcp/mikrotik-mcp"
 EXPOSE 443/tcp 5222/tcp 587/tcp 8443/tcp 80/tcp
 ENTRYPOINT ["/sbin/tini", "-g", "--", "/usr/local/bin/start-proxy"]

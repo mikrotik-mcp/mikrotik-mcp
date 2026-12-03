@@ -61,6 +61,7 @@ test("reads only the configured accounting mount with exact case-sensitive names
     epoch: current.epoch,
     sampledAt: current.sampledAt,
     users: current.users,
+    historyMaxAgeMs: 20 * 60_000,
   });
   expect(mount).toHaveBeenCalledWith(
     expect.objectContaining({ containerName: "gate" }),
@@ -117,4 +118,22 @@ test("an idle heartbeat is current for twenty minutes and a far-future clock is 
     );
     await expect(getSocks5UsageSnapshot("home")).resolves.toHaveProperty("epoch", current.epoch);
   }
+});
+
+test("an installed minute-heartbeat gate rejects frozen usage even if its own control marker is stale", async () => {
+  const now = Date.now();
+  const marker = (mtime: number) => ({
+    filename: "disconnect-v1",
+    attrs: { isFile: () => true, size: 32, mtime },
+  });
+  const file = { filename: "usage-v1.json", attrs: { isFile: () => true, size: 220 } };
+  for (const mtime of [now / 1000, (now - 120000) / 1000]) {
+    directory.mockResolvedValueOnce([file, marker(mtime)]);
+    stream.mockImplementationOnce(() =>
+      Readable.from([Buffer.from(JSON.stringify({ ...current, sampledAt: now - 91_000 }))]),
+    );
+    await expect(getSocks5UsageSnapshot("home")).rejects.toThrow("current snapshot");
+  }
+  directory.mockResolvedValueOnce([file, marker((now - 120000) / 1000)]);
+  expect(await getSocks5UsageSnapshot("home")).toMatchObject({ historyMaxAgeMs: 90_000 });
 });

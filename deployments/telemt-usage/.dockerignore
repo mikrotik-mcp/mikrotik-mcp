@@ -3,3 +3,4 @@
 !haproxy.cfg
 !start-mtproxy
 !stunnel.conf
+!session-control.patch

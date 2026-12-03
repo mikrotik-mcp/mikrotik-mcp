@@ -1,6 +1,6 @@
 # Telegram MTProxy with private usage metrics
 
-`alimaster/mikrotik-telemt-usage` runs the Telegram proxy and its private management gateway in one container. It bundles the upstream Telemt 3.5.17 binary, HAProxy, stunnel and tini for Linux AMD64 and ARM64. The MikroTik MCP project packages this image independently. The upstream copyright and license are included at `/usr/share/doc/telemt/LICENSE`. [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-telemt-usage) · [Upstream release](https://github.com/telemt/telemt/releases/tag/3.5.17)
+`alimaster/mikrotik-telemt-usage` runs the Telegram proxy and its private management gateway in one container. It builds the pinned Telemt 3.5.17 source with a small session-control patch and bundles HAProxy, stunnel and tini for Linux AMD64 and ARM64. The MikroTik MCP project packages this image independently. The upstream copyright and license are included at `/usr/share/doc/telemt/LICENSE`. [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-telemt-usage) · [Upstream release](https://github.com/telemt/telemt/releases/tag/3.5.17)
 
 | Container port | Purpose                                                           | Where to expose it                       |
 | -------------- | ----------------------------------------------------------------- | ---------------------------------------- |
@@ -74,7 +74,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
 docker run -d --name mikrotik-telemt-usage --restart unless-stopped \
   -p 2443:2443/tcp -p 127.0.0.1:9444:9444/tcp \
   --mount "type=bind,src=${PWD}/telemt-data,dst=/data" \
-  docker.io/alimaster/mikrotik-telemt-usage:1.0.0
+  docker.io/alimaster/mikrotik-telemt-usage:1.1.0
 ```
 
 Check the management gateway. The first request should return 403. The authenticated requests should each return 200.
@@ -90,19 +90,25 @@ done
 
 Set the dashboard device's `mtproxy.apiUrl` to the private HTTPS origin, `mtproxy.tokenFrom` to `file:/absolute/path/to/telemt.token`, `mtproxy.caFile` to the trusted CA certificate (the public `admin.crt` for the local example), and `mtproxy.usageMetrics` to `true`. The dashboard stores sampled upload, download, connection counts and concurrency by managed username. [Dashboard setup for the proxy images](https://mikrotik-mcp.usestrict.dev/docs/guides/telegram-proxy-images)
 
+## Session control
+
+The private authenticated endpoint `GET /v1/mcp/session-control` advertises session control and whether writes are enabled. The dashboard resolves the selected router and User Manager account into its existing private Telemt username. `POST /v1/users/{username}/disconnect` signals that user's current native session owners. It preserves the secret, expiry, usage counters and future admission. The response includes the username and number of owners signalled. Telegram may reconnect immediately. Both endpoints inherit Telemt's private listener and bearer authentication, and the mutation respects its read-only setting.
+
 ## Use on RouterOS
 
 Use the published image as the container's remote image and mount persistent storage at `/data`. Use the image's default entrypoint and command. Forward the public Telegram port to the container's veth address and allow the management port only from the dashboard's private network. The image includes HAProxy and its configuration.
+
+Older Telemt binaries support counters and credential management. Native session disconnect requires the binary from image 1.1.0 or later.
 
 Existing **ARM64 overlay** installations can continue using their original image. Install `start-mtproxy` as `/data/start-mtproxy-usage` and `haproxy.cfg` as `/data/usage-haproxy.cfg`. Keep the older HAProxy binary, musl loader and corresponding libraries mounted read-only under `/opt/proxy-haproxy`, and the existing stunnel configuration forwarding to `127.0.0.1:9091`. Set the legacy entrypoint to `/bin/bash` and command to `/data/start-mtproxy-usage`.
 
 ## Build and publish
 
-Run these commands from the repository root with Docker Buildx. The deployment directory is the complete build context. Its allowlist admits only the wrapper and gateway configuration. The Dockerfile checks the upstream binary archive for each CPU against its release SHA-256 and copies the matching license.
+Run these commands from the repository root with Docker Buildx. The deployment directory is the complete build context. Its allowlist admits only the wrapper and gateway configuration. The Dockerfile verifies the upstream source archive against its SHA-256, applies the checked-in patch, builds with the upstream Cargo lockfile, and copies the matching license.
 
 ```sh
 IMAGE=docker.io/alimaster/mikrotik-telemt-usage
-VERSION=1.0.0
+VERSION=1.1.0
 
 docker buildx build --load -t "${IMAGE}:test" deployments/telemt-usage
 ```

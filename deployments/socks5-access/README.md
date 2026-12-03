@@ -31,7 +31,7 @@ docker run -d --name socks5-access --restart unless-stopped \
   --mount "type=bind,src=$PWD/proxy-private,dst=/run/socks-private/tls,readonly" \
   --mount "type=bind,src=$PWD/proxy-policy,dst=/run/socks-access,readonly" \
   --mount type=volume,src=socks5-usage,dst=/run/socks-usage \
-  docker.io/alimaster/mikrotik-socks5-access:1.0.0
+  docker.io/alimaster/mikrotik-socks5-access:1.1.0
 docker logs socks5-access
 ```
 
@@ -39,7 +39,7 @@ HAProxy, stunnel and the Go gate drop privileges during startup. The supervisor 
 
 ### RouterOS
 
-On a Linux ARM64 or AMD64-compatible RouterOS device with container support enabled, set the container registry to Docker Hub and use `alimaster/mikrotik-socks5-access:1.0.0` as the remote image. Assign a VETH with working DNS and a route to the RADIUS server. Configure the environment and mounts from the table above using their exact container paths. Leave the image's entrypoint in place. The VETH receives traffic on TCP 1080. The router's existing firewall, NAT and policy-routing rules control inbound access and the choice of fiber or tunnel.
+On a Linux ARM64 or AMD64-compatible RouterOS device with container support enabled, set the container registry to Docker Hub and use `alimaster/mikrotik-socks5-access:1.1.0` as the remote image. Assign a VETH with working DNS and a route to the RADIUS server. Configure the environment and mounts from the table above using their exact container paths. Leave the image's entrypoint in place. The VETH receives traffic on TCP 1080. The router's existing firewall, NAT and policy-routing rules control inbound access and the choice of fiber or tunnel.
 
 For dashboard integration, set `socks5.containerName` to the RouterOS container name, set `socks5.accessDirectory` to the RouterOS policy directory and mount its sibling directory with `-usage` appended at `/run/socks-usage`. See the [Telegram proxy images guide](https://mikrotik-mcp.usestrict.dev/docs/guides/telegram-proxy-images).
 
@@ -57,7 +57,7 @@ To publish a release, sign in with push access to the Docker Hub repository. Sel
 ```sh
 docker login --username alimaster
 IMAGE=docker.io/alimaster/mikrotik-socks5-access
-VERSION=1.0.0
+VERSION=1.1.0
 docker buildx build --platform linux/amd64,linux/arm64 \
   --provenance=false --sbom=false \
   --tag "${IMAGE}:${VERSION}" --push .
@@ -88,4 +88,6 @@ For durable counters, add a separate read-write mount at `/run/socks-usage`. Its
 
 Each successful SOCKS5 TCP CONNECT increments the authenticated user's connection count. Upstream and downstream counters measure payload bytes forwarded after Dante accepts the destination. This counts concurrent Telegram transports separately. The snapshot also includes the number of open connections per user. It stores usernames and counters. Credentials, client IPs, destinations and payloads are excluded.
 
-The gate writes a complete snapshot by atomic rename every five seconds while counters change, publishes an idle heartbeat every ten minutes, and attempts a final flush on graceful shutdown. The dashboard marks collection unavailable if the last publication is more than twenty minutes old or over five minutes ahead of its clock. A forced termination can lose the last unflushed interval. A restart resets the open-connection gauge and retains cumulative totals and the source epoch. A new empty volume starts a new epoch. Back up the snapshot together with its epoch when moving the service. In the dashboard the history begins when usage collection starts.
+The gate writes a complete snapshot by atomic rename every five seconds while counters change, publishes an idle heartbeat every minute, and attempts a final flush on graceful shutdown. The dashboard marks collection unavailable if the last publication is more than twenty minutes old or over five minutes ahead of its clock. A forced termination can lose the last unflushed interval. A restart resets the open-connection gauge and retains cumulative totals and the source epoch. A new empty volume starts a new epoch. Back up the snapshot together with its epoch when moving the service. In the dashboard the history begins when usage collection starts.
+
+The same private usage directory carries a per-process `disconnect-v1` heartbeat. The dashboard writes a short-lived request to close one authenticated user's current sessions. The gate acknowledges after closing the sockets. The user's RADIUS account, SOCKS permission, other users and accumulated usage stay available. Reconnecting opens a new session.

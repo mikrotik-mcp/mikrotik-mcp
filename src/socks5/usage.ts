@@ -1,5 +1,6 @@
 import { readUsageFile } from "../core/proxy-files";
-import { z } from "zod";
+import { accountSnapshot, uniqueAccounts } from "../core/proxy-account-counters";
+import { hasDisconnectHeartbeat } from "../core/proxy-disconnect-file";
 import { withDeviceSftp } from "../core/connector";
 import { createContext } from "../core/context";
 import { parseFlagLegend, parseRecords } from "../core/routeros-parse";
@@ -8,33 +9,12 @@ import { getDevice } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
 import { SocksAccessError, verifiedDirectoryEntries, verifySocksMount } from "./access";
 
-const counter = z.number().int().nonnegative();
-const snapshot = z
-  .object({
-    version: z.literal(1),
-    epoch: z.string().regex(/^[0-9a-f]{32}$/),
-    sampledAt: z.number().int().positive(),
-    users: z.array(
-      z
-        .object({
-          username: z
-            .string()
-            .min(1)
-            .refine((s) => s.isWellFormed() && Buffer.byteLength(s) <= 253 && !/\p{Cc}/u.test(s)),
-          uploadBytes: counter,
-          downloadBytes: counter,
-          connections: counter,
-          activeConnections: counter,
-        })
-        .refine((u) => u.activeConnections <= u.connections),
-    ),
-  })
-  .refine((s) => new Set(s.users.map((u) => u.username)).size === s.users.length);
-
+const snapshot = accountSnapshot
+  .refine(uniqueAccounts)
+  .refine((s) => s.users.every((u) => Buffer.byteLength(u.username) <= 253));
 const containerDetails = containerTools.find((tool) => tool.name === "get_container")!;
 const maxBytes = 16 * 1024 * 1024;
-const maxAgeMs = 20 * 60_000;
-const clockSkewMs = 5 * 60_000;
+const legacyMaxAgeMs = 20 * 60_000;
 
 export const socks5UsageReadTools = [
   "list_socks5_user_access",
@@ -78,13 +58,24 @@ export async function getSocks5UsageSnapshot(device: string) {
     const value = snapshot.safeParse(await readUsageFile(sftp, source, entries, maxBytes));
     if (!value.success)
       throw new SocksAccessError(502, "The SOCKS accounting snapshot is malformed.");
-    const ageMs = Date.now() - value.data.sampledAt;
-    if (ageMs > maxAgeMs || ageMs < -clockSkewMs)
+    const now = Date.now();
+    // Even an expired control heartbeat identifies the newer one-minute publisher.
+    // Only the older gate is allowed ten-minute idle heartbeats.
+    const managed = entries.some((entry) => entry.filename === "disconnect-v1");
+    const maxAgeMs = managed ? 90_000 : legacyMaxAgeMs;
+    const ageMs = now - value.data.sampledAt;
+    if (ageMs > maxAgeMs || ageMs < -(managed ? 30_000 : 5 * 60_000))
       throw new SocksAccessError(
         503,
         "SOCKS accounting has not published a current snapshot. Check the gate and router clock.",
       );
-    return { epoch: value.data.epoch, sampledAt: value.data.sampledAt, users: value.data.users };
+    return {
+      epoch: value.data.epoch,
+      sampledAt: value.data.sampledAt,
+      users: value.data.users,
+      historyMaxAgeMs: maxAgeMs,
+      ...(hasDisconnectHeartbeat(entries) ? { disconnectSupported: true } : {}),
+    };
   });
   guard();
   return result;
