@@ -72,16 +72,31 @@ test("backup creation confirms the file and reports a device-side failure", asyn
 
 test("low disk backup is downloaded to local vault and removed only after successful transfer", async () => {
   state.low = true;
-  const result = await tool("create_backup").handler({ name: "fixture" }, ctx);
+  const result = await tool("create_backup").handler({ name: "daily, home" }, ctx);
   expect(result).toContain("saved.backup");
-  expect(download).toHaveBeenCalledWith(ctx.device, "fixture.backup");
-  expect(command.mock.calls.map(([text]) => text)).toContain("/file remove fixture.backup");
+  expect(download).toHaveBeenCalledWith(ctx.device, "daily, home.backup");
+  expect(command.mock.calls.map(([text]) => text)).toContain(
+    '/file remove [find where name="daily, home.backup"]',
+  );
 
   command.mockClear();
   download.mockRejectedValueOnce(new Error("SFTP refused"));
   const failed = await tool("create_backup").handler({ name: "fixture" }, ctx);
   expect(failed).toContain("SFTP refused");
-  expect(command.mock.calls.map(([text]) => text)).not.toContain("/file remove fixture.backup");
+  expect(command.mock.calls.some(([text]) => text.startsWith("/file remove"))).toBe(false);
+});
+
+test("low disk backup reports the saved vault copy when the router declines cleanup", async () => {
+  state.low = true;
+  command.mockImplementation(async (text) =>
+    text.startsWith("/file remove") ? "failure: insufficient permissions" : "",
+  );
+  const result = await tool("create_backup").handler({ name: "fixture" }, ctx);
+  expect(result).toContain("local vault as 'saved.backup'");
+  expect(result).toContain(
+    "device cleanup could not be confirmed: failure: insufficient permissions",
+  );
+  expect(result).not.toContain("removed from the device");
 });
 
 test("backup listing handles type and name filters and empty results", async () => {

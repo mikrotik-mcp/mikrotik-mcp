@@ -102,8 +102,11 @@ export const backupTools: ToolModule = [
           const data = await downloadFileFromDevice(ctx.device, deviceFile);
           const device = resolveDeviceName(ctx.device);
           const vaultName = writeBinaryBackup(`${deviceSlug(device)}_${deviceFile}`, data);
-          // Remove the file from the device to free space.
-          await executeMikrotikCommand(`/file remove ${deviceFile}`, ctx);
+          const cleanup = new Cmd("/file remove").raw(`[find where name=${quoted(deviceFile)}]`);
+          const reply = await executeMikrotikCommand(cleanup.build(), ctx);
+          if (reply.trim()) {
+            return `Backup '${deviceFile}' downloaded to local vault as '${vaultName}', but device cleanup could not be confirmed: ${reply}`;
+          }
           return (
             `[LOW DISK — ${disk.usedPct?.toFixed(0)}% used] Backup '${deviceFile}' created, downloaded to ` +
             `local vault as '${vaultName}' (${data.length} bytes) at ${backupDir()}, and removed from ` +

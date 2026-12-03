@@ -26,7 +26,8 @@ const BARE_SAFE = /^[\w.\-:/,*@!]+$/;
 
 /** Quote and escape a value for the RouterOS console if it isn't a bare token. */
 export function quoteValue(value: string | number | boolean): string {
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "number") return Number(value).toString();
   if (value !== "" && BARE_SAFE.test(value)) return value;
   return quoted(value);
 }
@@ -288,12 +289,34 @@ export function flattenLiveOutput(text: string): string {
 }
 
 /**
+ * Render a device-supplied item reference from its permitted digits. Position
+ * numbers are decimal, internal IDs are hexadecimal with a leading asterisk.
+ * Preserve case and leading zeroes for matching RouterOS listings; avoid
+ * converting the whole identifier to a JS number and losing precision.
+ */
+export function parseItemId(input: string): string | undefined {
+  const text = input.trim();
+  const internal = text.startsWith("*");
+  const alphabet = internal ? "0123456789ABCDEFabcdef" : "0123456789";
+  const start = internal ? 1 : 0;
+  if (text.length === start) return undefined;
+  let id = internal ? "*" : "";
+  for (let i = start; i < text.length; i++) {
+    const digit = alphabet.indexOf(text[i]);
+    if (digit < 0) return undefined;
+    id += alphabet[digit];
+  }
+  return id;
+}
+
+/**
  * Extract the internal ID printed by `:put [add …]`, allowing surrounding whitespace
  * and trailing warnings. Ordinals and IDs mentioned inside warnings are not proof
  * of creation and must never become a read-back selector.
  */
 export function extractCreatedId(output: string): string | undefined {
-  return output.trim().match(/^(\*[0-9A-Fa-f]+)(?=\s|$)/)?.[1];
+  const token = output.trimStart().split(/\s/, 1)[0];
+  return token.startsWith("*") ? parseItemId(token) : undefined;
 }
 
 /**

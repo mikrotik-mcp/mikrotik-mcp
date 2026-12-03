@@ -74,19 +74,16 @@ test("update resolves row ID, clears fields and verifies the concrete route", as
 });
 
 test("update distinguishes no changes, write error and failed read-back", async () => {
-  command.mockResolvedValueOnce("*A dst-address=192.0.2.0/24");
+  command.mockResolvedValueOnce("1");
   expect(await run("update_route", { route_id: "*A" })).toBe("No updates specified.");
   expect(issued().filter((text) => text.includes(" set "))).toHaveLength(0);
-  command
-    .mockReset()
-    .mockResolvedValueOnce("*A dst-address=192.0.2.0/24")
-    .mockResolvedValueOnce("failure: denied");
+  command.mockReset().mockResolvedValueOnce("1").mockResolvedValueOnce("failure: denied");
   expect(await run("update_route", { route_id: "*A", gateway: "10.0.0.2" })).toContain(
     "Failed to update route: failure: denied",
   );
   command
     .mockReset()
-    .mockResolvedValueOnce("*A dst-address=192.0.2.0/24")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce("");
   await expect(run("update_route", { route_id: "*A", gateway: "10.0.0.2" })).rejects.toThrow(

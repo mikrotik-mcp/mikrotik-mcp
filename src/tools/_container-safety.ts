@@ -1,6 +1,6 @@
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
-import { Cmd, commandUnsupported, looksLikeError } from "../core/routeros";
+import { Cmd, commandUnsupported, looksLikeError, parseItemId } from "../core/routeros";
 import { redactContainerText } from "../utils/container-redaction";
 
 export const CONTAINER_UNAVAILABLE =
@@ -51,7 +51,10 @@ export async function resolveContainerItem(
     .map((line) => line.trim());
   if (lines[0] === "0" && lines.length === 1)
     throw new Error("Container item not found; no mutation performed.");
-  if (lines[0] === "1" && lines.length === 2 && /^\*[\da-f]+$/i.test(lines[1])) return lines[1];
+  if (lines[0] === "1" && lines.length === 2) {
+    const id = parseItemId(lines[1]);
+    if (id?.startsWith("*")) return id;
+  }
   throw new Error(
     "Ambiguous or unreadable container selection; use a fresh stable .id. No mutation performed.",
   );

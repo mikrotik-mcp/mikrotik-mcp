@@ -101,6 +101,20 @@ test("an inserted management rule is read by its returned ID, never the last row
   expect(command.mock.calls.every(([, ctx]) => ctx.device === "MOM Afranet")).toBe(true);
 });
 
+test("a malformed ordered ID list blocks insertion without shifting positions", async () => {
+  command.mockResolvedValueOnce("*01\nwarning: incomplete listing\n*02");
+  const result = await invoke({ chain: "input", action: "accept", place_before: "1" });
+  expect(result.isError).toBe(true);
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("an ambiguous item count cannot authorize placement", async () => {
+  command.mockResolvedValueOnce("2");
+  const result = await invoke({ chain: "input", action: "accept", place_before: "*A" });
+  expect(result.isError).toBe(true);
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
 test("a read-back exception preserves confirmed creation and warns against duplicate retries", async () => {
   command
     .mockResolvedValueOnce("*10")

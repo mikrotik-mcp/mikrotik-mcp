@@ -9,6 +9,7 @@ import {
   containsRawParserError,
   extractCreatedId,
   indicatesFailure,
+  parseItemId,
   placeBeforeError,
   portConflictError,
   readBackUnavailable,
@@ -125,6 +126,14 @@ describe("portConflictError", () => {
   test("returns undefined for unrelated errors", () => {
     expect(portConflictError("failure: already have such entry", 22)).toBeUndefined();
   });
+});
+
+test("item references preserve significant spelling across transports", () => {
+  expect(parseItemId("  *0aB0  ")).toBe("*0aB0");
+  expect(parseItemId("0002")).toBe("0002");
+  expect(parseItemId("*")).toBeUndefined();
+  expect(parseItemId("other *0aB0")).toBeUndefined();
+  expect(parseItemId("0x01")).toBeUndefined();
 });
 
 describe("extractCreatedId", () => {

@@ -18,25 +18,10 @@
  * the value is not a syntactically valid RouterOS id.
  */
 import { executeMikrotikCommand } from "../core/connector";
-import { isEmpty } from "../core/routeros";
+import { isEmpty, parseItemId } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 
-/**
- * A syntactically valid RouterOS item reference: an internal `.id` (`*` +
- * hex) or a bare decimal row position.
- *
- * Enforced because these values are interpolated into a command: `.id` is not a
- * quotable value position, so `quoteValue` cannot help here and a shape check is
- * what keeps a crafted string from carrying a `;` into the console. Anything
- * that is not one of the two legitimate forms is rejected before it reaches the
- * device.
- */
-const VALID_ID = /^(?:\*[0-9a-fA-F]+|\d+)$/;
-
-/** Return only an entire, verified RouterOS item reference from a response. */
-export function parseItemId(id: string): string | undefined {
-  return id.trim().match(VALID_ID)?.[0];
-}
+export { parseItemId } from "../core/routeros";
 
 /** True when `id` is a well-formed RouterOS `.id` or row position. */
 export function isValidItemId(id: string): boolean {
@@ -52,11 +37,14 @@ export function isValidItemId(id: string): boolean {
 export async function listItemIds(scope: string, ctx: ToolContext): Promise<string[]> {
   const idsRaw = await executeMikrotikCommand(`:foreach i in=[${scope} find] do={:put $i}`, ctx);
   if (isEmpty(idsRaw)) return [];
-  return idsRaw
-    .trim()
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
+  const ids = [];
+  for (const line of idsRaw.trim().split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const id = parseItemId(line);
+    if (!id?.startsWith("*")) throw new Error("The router returned an invalid item ID list.");
+    ids.push(id);
+  }
+  return ids;
 }
 
 /**
@@ -67,8 +55,8 @@ export async function listItemIds(scope: string, ctx: ToolContext): Promise<stri
  */
 export function ruleResolver(scope: string) {
   return async function resolveRuleId(ruleId: string, ctx: ToolContext): Promise<string | null> {
-    const id = ruleId.trim();
-    if (!isValidItemId(id)) return null;
+    const id = parseItemId(ruleId);
+    if (!id) return null;
 
     if (/^\d+$/.test(id)) {
       // Positional row index: pick by index from the ordered id list.
@@ -80,7 +68,7 @@ export function ruleResolver(scope: string) {
 
     // Already prefixed (e.g. `*1F`) — verify it exists.
     const count = await executeMikrotikCommand(`${scope} print count-only where .id=${id}`, ctx);
-    return count.trim() !== "0" ? id : null;
+    return count.trim() === "1" ? id : null;
   };
 }
 

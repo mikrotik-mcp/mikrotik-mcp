@@ -242,6 +242,24 @@ function nextField(chunk: string, from: number): { key: string; valueAt: number 
   }
 }
 
+/** End of a quoted RouterOS value, or its first word if the quote is incomplete. */
+function fieldValueEnd(chunk: string, start: number): number {
+  if (chunk[start] === '"') {
+    for (let at = start + 1; at < chunk.length; at++) {
+      if (chunk[at] === '"') return at + 1;
+      if (chunk[at] === "\\") {
+        at++;
+        if (at === chunk.length || /[\n\r\u2028\u2029]/.test(chunk[at])) break;
+      }
+    }
+    // A later field's opening quote follows "=" and would have closed this
+    // value. After a failed scan, subsequent bare fields need only their own word.
+  }
+  let end = start;
+  while (end < chunk.length && !/\s/.test(chunk[end])) end++;
+  return end;
+}
+
 /** Tokenise `key=value` / `key="quoted value"` pairs from one chunk of text. */
 function parseKvTokens(chunk: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -250,9 +268,9 @@ function parseKvTokens(chunk: string): Record<string, string> {
   // then continuation keys as bare `.suffix=value` (`.band=5ghz-ax`,
   // `.width=20mhz`) that inherit the last head's prefix. Re-expand those to the
   // full `channel.band` / `channel.width` instead of dropping them.
-  const valueToken = /"(?:[^"\\]|\\.)*"|\S*/y;
+  let end = 0;
   let prefix = "";
-  for (let field = nextField(chunk, 0); field; field = nextField(chunk, valueToken.lastIndex)) {
+  for (let field = nextField(chunk, 0); field; field = nextField(chunk, end)) {
     let key = field.key;
     if (key.startsWith(".")) {
       key = prefix + key; // `.band` under `channel.frequency` → `channel.band`
@@ -260,8 +278,8 @@ function parseKvTokens(chunk: string): Record<string, string> {
       const dot = key.indexOf(".");
       prefix = dot > 0 ? key.slice(0, dot) : "";
     }
-    valueToken.lastIndex = field.valueAt;
-    let value = valueToken.exec(chunk)![0];
+    end = fieldValueEnd(chunk, field.valueAt);
+    let value = chunk.slice(field.valueAt, end);
     if (value.startsWith('"') && value.endsWith('"')) {
       value = value.slice(1, -1).replace(/\\(.)/g, "$1");
     }

@@ -21,7 +21,9 @@ function invoke(module: ToolModule, name: string, args: Record<string, unknown>)
 
 beforeEach(() => {
   command.mockReset();
-  command.mockResolvedValue("0 name=fixture");
+  command.mockImplementation(async (text) =>
+    text.includes(" print count-only where .id=") ? "1" : "0 name=fixture",
+  );
 });
 
 describe("RouterOS 7.25 command compatibility", () => {

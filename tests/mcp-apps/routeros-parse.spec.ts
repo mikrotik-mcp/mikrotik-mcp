@@ -148,6 +148,12 @@ describe("parseRecords — detail (key=value) format", () => {
     expect(rows[0]).toMatchObject({ name: "home", ttl: "1d", address: "1.2.3.4" });
   });
 
+  it("recovers later fields after an incomplete quoted word", () => {
+    expect(parseRecords('note="unfinished enabled=yes empty=').rows).toEqual([
+      { note: '"unfinished', enabled: "yes", empty: "" },
+    ]);
+  });
+
   it("skips bare labels and preserves empty assignments, escaped quotes and continued comments", () => {
     const text = [
       '  7\t\tlabel name="router \\"east\\"" note= enabled=yes ;;; first',
