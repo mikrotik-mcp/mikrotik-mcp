@@ -10,7 +10,9 @@ import (
 	"log"
 	"net"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -33,6 +35,7 @@ type gate struct {
 	backend   string
 	mu        sync.Mutex
 	active    map[*session]string
+	usage     *accounting
 }
 
 func markerName(username []byte) string {
@@ -137,7 +140,38 @@ func authenticate(s *session, g *gate) (string, bool) {
 	if _, err = io.ReadFull(b, reply[:]); err != nil || reply != [2]byte{1, 0} {
 		return "", false
 	}
-	return key, true
+	return string(user), true
+}
+
+// A request and its reply use the same address framing (RFC 1928 section 4).
+// Read exactly the handshake bytes, leaving any pipelined application data intact.
+func addressFrame(r io.Reader) ([]byte, error) {
+	frame := make([]byte, 4)
+	if _, err := io.ReadFull(r, frame); err != nil {
+		return nil, err
+	}
+	if frame[0] != 5 || frame[2] != 0 {
+		return nil, errors.New("invalid SOCKS header")
+	}
+	var n int
+	switch frame[3] {
+	case 1:
+		n = net.IPv4len
+	case 4:
+		n = net.IPv6len
+	case 3:
+		var length [1]byte
+		if _, err := io.ReadFull(r, length[:]); err != nil || length[0] == 0 {
+			return nil, errors.New("invalid domain length")
+		}
+		frame = append(frame, length[0])
+		n = int(length[0])
+	default:
+		return nil, errors.New("invalid SOCKS address type")
+	}
+	tail := make([]byte, n+2)
+	_, err := io.ReadFull(r, tail)
+	return append(frame, tail...), err
 }
 
 func (g *gate) handle(client net.Conn) {
@@ -155,12 +189,13 @@ func (g *gate) handle(client net.Conn) {
 	defer backend.Close()
 	backend.SetDeadline(deadline)
 	s := &session{client, backend}
-	key, ok := authenticate(s, g)
+	username, ok := authenticate(s, g)
 	if !ok {
 		client.Write([]byte{1, 1})
 		return
 	}
 	g.mu.Lock()
+	key := markerName([]byte(username))
 	g.active[s] = key
 	g.mu.Unlock()
 	defer func() {
@@ -177,19 +212,81 @@ func (g *gate) handle(client net.Conn) {
 	}
 	client.SetDeadline(time.Time{})
 	backend.SetDeadline(time.Time{})
+	req, err := addressFrame(client)
+	if err != nil {
+		client.Write([]byte{5, 1, 0, 1, 0, 0, 0, 0, 0, 0})
+		return
+	}
+	if _, err = backend.Write(req); err != nil {
+		return
+	}
+	reply, err := addressFrame(backend)
+	if err != nil {
+		return
+	}
+	if _, err = client.Write(reply); err != nil || reply[1] != 0 {
+		return
+	}
+	var upstream, downstream io.Writer = backend, client
+	if g.usage != nil && req[1] == 1 {
+		u := g.usage.start(username)
+		defer g.usage.finish(u)
+		upstream = countedWriter{backend, g.usage, &u.UploadBytes}
+		downstream = countedWriter{client, g.usage, &u.DownloadBytes}
+	}
 	done := make(chan struct{})
 	go func() {
-		io.Copy(backend, client)
+		io.Copy(upstream, client)
 		backend.(*net.TCPConn).CloseWrite()
 		close(done)
 	}()
-	io.Copy(client, backend)
+	io.Copy(downstream, backend)
 	client.(*net.TCPConn).CloseWrite()
 	<-done
 }
 
 func main() {
+	mountInfo, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		log.Fatal(err)
+	}
+	withAccounting := false
+	for _, line := range strings.Split(string(mountInfo), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 5 && fields[4] == usageDirectory {
+			withAccounting = true
+			break
+		}
+	}
 	if os.Geteuid() == 0 {
+		if withAccounting {
+			// Only the dedicated usage mount becomes writable; the policy remains read-only.
+			if err := os.Chown(usageDirectory, 65534, 65534); err != nil {
+				log.Fatal(err)
+			}
+			if err := os.Chmod(usageDirectory, 0700); err != nil {
+				log.Fatal(err)
+			}
+			// Restoring the snapshot through the RouterOS SFTP server can change its
+			// owner. Work on the opened regular file, never follow a link as root.
+			path := filepath.Join(usageDirectory, usageFile)
+			file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+			if err == nil {
+				info, err := file.Stat()
+				if err != nil || !info.Mode().IsRegular() || info.Sys().(*syscall.Stat_t).Nlink != 1 {
+					log.Fatal("unsafe accounting snapshot")
+				}
+				if err := file.Chown(65534, 65534); err != nil {
+					log.Fatal(err)
+				}
+				if err := file.Chmod(0600); err != nil {
+					log.Fatal(err)
+				}
+				file.Close()
+			} else if !errors.Is(err, os.ErrNotExist) {
+				log.Fatal(err)
+			}
+		}
 		if err := syscall.Setgroups(nil); err != nil {
 			log.Fatal(err)
 		}
@@ -201,6 +298,30 @@ func main() {
 		}
 	}
 	g := &gate{directory: policyPath, backend: "127.0.0.1:1081", active: make(map[*session]string)}
+	if withAccounting {
+		g.usage, err = loadAccounting(usageDirectory)
+		if err != nil {
+			log.Fatalf("open accounting: %v", err)
+		}
+		stop := make(chan os.Signal, 1)
+		signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
+		go func() {
+			ticker := time.NewTicker(5 * time.Second)
+			for {
+				select {
+				case <-ticker.C:
+					if err := g.usage.flush(); err != nil {
+						log.Printf("persist accounting: %v", err)
+					}
+				case <-stop:
+					if err := g.usage.flush(); err != nil {
+						log.Printf("persist accounting on shutdown: %v", err)
+					}
+					os.Exit(0)
+				}
+			}
+		}()
+	}
 	l, err := net.Listen("tcp4", "127.0.0.1:1082")
 	if err != nil {
 		log.Fatal(err)

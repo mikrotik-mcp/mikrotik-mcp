@@ -199,6 +199,10 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
       "mtproxy": {
         "type": "object",
         "properties": {
+          "usageMetrics": {
+            "description": "Collect per-user traffic and connections from the bearer-protected /metrics endpoint on the same private Telemt origin.",
+            "type": "boolean"
+          },
           "maxCredentialHours": {
             "description": "Maximum hours until expiry when issuing or renewing a personal MTProxy credential (default 24).",
             "type": "integer",

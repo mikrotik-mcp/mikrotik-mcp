@@ -75,6 +75,7 @@ async function request(
   body?: unknown,
   revision?: string,
   beforeSend?: () => void,
+  metrics = false,
 ) {
   let res: Response;
   const write = method !== "GET";
@@ -118,6 +119,27 @@ async function request(
     if (res.status === 409)
       throw new MtproxyError(409, "Telemt reported a conflict. Refresh the user list.");
     throw new MtproxyError(502, `Telemt rejected the operation (HTTP ${res.status}).`);
+  }
+  if (metrics) {
+    // Prometheus responses contain other operational labels. Retain only the parsed
+    // per-account counters, and bound the read even with chunked transfer encoding.
+    const reader = res.body?.getReader();
+    if (!reader) throw new MtproxyError(502, "Telemt metrics are unavailable.");
+    const chunks: Uint8Array[] = [];
+    let length = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        length += value.byteLength;
+        if (length > 8 * 1024 * 1024)
+          throw new MtproxyError(502, "Telemt metrics exceed the read limit.");
+        chunks.push(value);
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+    }
+    return { data: Buffer.concat(chunks).toString("utf8"), revision: undefined, pending: false };
   }
   const envelope = z
     .object({ ok: z.literal(true), data: z.unknown(), revision: z.string().optional() })
@@ -211,6 +233,78 @@ function requireCurrentTarget(device: string, action: MtproxyAction, target: Tar
 
 function credentialId(device: string, name: string) {
   return prefixOf(device) + Buffer.from(name).toString("base64url");
+}
+
+function accountName(device: string, id: string) {
+  const prefix = prefixOf(device);
+  if (!id.startsWith(prefix)) return null;
+  const suffix = id.slice(prefix.length);
+  const name = Buffer.from(suffix, "base64url").toString("utf8");
+  return username.safeParse(name).success && Buffer.from(name).toString("base64url") === suffix
+    ? name
+    : null;
+}
+
+export async function readMtproxyUsage(device: string) {
+  const target = getDevice(device).mtproxy;
+  if (!target?.usageMetrics)
+    throw new MtproxyError(409, "Telemt usage metrics are not configured.");
+  const guard = () => requireCurrentTarget(device, "users", target);
+  const result = await request(target, "/metrics", "GET", undefined, undefined, guard, true);
+  guard();
+  return parseMtproxyUsage(device, String(result.data));
+}
+
+export function parseMtproxyUsage(device: string, raw: string) {
+  const uptime = /^telemt_uptime_seconds (\d+(?:\.\d+)?)\s*$/m.exec(raw);
+  const emitted =
+    /^telemt_telemetry_user_series_users\{family="stats",status="emitted"\} (\d+)\s*$/m.exec(raw);
+  if (
+    !uptime ||
+    !emitted ||
+    !/^telemt_telemetry_user_enabled 1\s*$/m.test(raw) ||
+    !/^telemt_telemetry_user_series_users\{family="stats",status="suppressed"\} 0\s*$/m.test(raw)
+  )
+    throw new MtproxyError(502, "Complete per-user Telemt metrics are unavailable.");
+  const rows = new Map<
+    string,
+    Partial<Record<"connections" | "activeConnections" | "uploadBytes" | "downloadBytes", number>>
+  >();
+  const keys = {
+    connections_total: "connections",
+    connections_current: "activeConnections",
+    octets_from_client_total: "uploadBytes",
+    octets_to_client_total: "downloadBytes",
+  } as const;
+  const seen = new Set<string>();
+  const lines =
+    /^telemt_user_(connections_total|connections_current|octets_from_client_total|octets_to_client_total)\{user="([A-Za-z0-9_.-]+)"\} (\d+)\s*$/gm;
+  for (const match of raw.matchAll(lines)) {
+    seen.add(match[2]!);
+    const name = accountName(device, match[2]!);
+    if (!name) continue;
+    const key = keys[match[1] as keyof typeof keys];
+    const row = rows.get(name) ?? {};
+    const value = Number(match[3]);
+    if (row[key] !== undefined || !Number.isSafeInteger(value))
+      throw new MtproxyError(502, "Invalid Telemt account counter.");
+    row[key] = value;
+    rows.set(name, row);
+  }
+  if (seen.size !== Number(emitted[1]))
+    throw new MtproxyError(502, "Telemt did not return counters for all emitted users.");
+  const users = Array.from(rows, ([username, row]) => {
+    const { connections, activeConnections, uploadBytes, downloadBytes } = row;
+    if (
+      connections === undefined ||
+      activeConnections === undefined ||
+      uploadBytes === undefined ||
+      downloadBytes === undefined
+    )
+      throw new MtproxyError(502, "Incomplete Telemt account counters.");
+    return { username, connections, activeConnections, uploadBytes, downloadBytes };
+  });
+  return { uptimeMs: Number(uptime[1]) * 1000, users };
 }
 
 function requireRevision(revision: string | undefined) {
@@ -314,13 +408,9 @@ export async function listMtproxy(ctx: ToolContext) {
   const { data } = await request(target, "/v1/users", "GET", undefined, undefined, () =>
     requireCurrentTarget(device, "users", target),
   );
-  const prefix = prefixOf(device);
   const users = validate(z.array(userInfo), data).flatMap((row) => {
-    if (!row.username.startsWith(prefix)) return [];
-    const suffix = row.username.slice(prefix.length);
-    const name = Buffer.from(suffix, "base64url").toString("utf8");
-    if (!username.safeParse(name).success || Buffer.from(name).toString("base64url") !== suffix)
-      return [];
+    const name = accountName(device, row.username);
+    if (name === null) return [];
     return [{ username: name, enabled: row.enabled, expiresAt: row.expiration_rfc3339 ?? null }];
   });
   return { configured: true, users, ...access };

@@ -28,7 +28,6 @@ export const setInput = z.strictObject({
   enabled: z.boolean(),
 });
 type Target = NonNullable<DeviceConfig["socks5"]> & { accessDirectory: string };
-const mountPoint = "/run/socks-access";
 const marker = (name: string) => `deny-${createHash("sha256").update(name, "utf8").digest("hex")}`;
 
 function allowed(device: string, write: boolean) {
@@ -70,7 +69,13 @@ async function readRows(cmd: Cmd, ctx: ToolContext) {
     throw new SocksAccessError(502, "The router did not return verifiable SOCKS access metadata.");
   }
 }
-async function verifyMount(target: Target, ctx: ToolContext) {
+export async function verifySocksMount(
+  target: Target,
+  ctx: ToolContext,
+  mountPoint = "/run/socks-access",
+  mode: "ro" | "rw" = "ro",
+  source = target.accessDirectory,
+) {
   const [containers, mounts] = await Promise.all([
     readRows(
       new Cmd("/container print as-value proplist=name,mountlists where").set(
@@ -98,13 +103,13 @@ async function verifyMount(target: Target, ctx: ToolContext) {
   if (
     relevant.length !== 1 ||
     mount.dst !== mountPoint ||
-    mount.mode !== "ro" ||
+    mount.mode !== mode ||
     typeof mount.src !== "string" ||
-    `/${mount.src.replace(/^\//, "")}` !== target.accessDirectory
+    `/${mount.src.replace(/^\//, "")}` !== source
   )
     throw new SocksAccessError(
       409,
-      "The SOCKS container must mount its configured policy directory read-only at /run/socks-access.",
+      `The SOCKS container must mount its configured directory at ${mountPoint} in ${mode} mode.`,
     );
 }
 
@@ -136,7 +141,7 @@ const directoryEntries = (sftp: SFTPWrapper, path: string) =>
     sftp.readdir(path, (err, items) => (err ? reject(err) : resolve(items)));
   });
 
-async function markers(sftp: SFTPWrapper, dir: string) {
+export async function verifiedDirectoryEntries(sftp: SFTPWrapper, dir: string) {
   // Check each path component in its parent's listing so an unexpected symlink
   // cannot redirect policy writes into an unrelated directory.
   let parent = "/";
@@ -146,11 +151,15 @@ async function markers(sftp: SFTPWrapper, dir: string) {
     if (matches.length !== 1 || !matches[0].attrs.isDirectory())
       throw new SocksAccessError(
         409,
-        "The configured SOCKS policy directory is missing or is not a real directory.",
+        "The configured SOCKS directory is missing or is not a real directory.",
       );
     parent = parent === "/" ? `/${component}` : `${parent}/${component}`;
   }
-  const entries = await directoryEntries(sftp, dir);
+  return directoryEntries(sftp, dir);
+}
+
+async function markers(sftp: SFTPWrapper, dir: string) {
+  const entries = await verifiedDirectoryEntries(sftp, dir);
   const sentinels = entries.filter((e) => e.filename === "policy-v1");
   if (sentinels.length !== 1 || !sentinels[0].attrs.isFile())
     throw new SocksAccessError(
@@ -197,7 +206,7 @@ export async function listSocksAccess(ctx: ToolContext) {
   const target = configured(device);
   if (!target) return { configured: false, canEdit: false, users: [] };
   const scoped = { ...ctx, device };
-  await verifyMount(target, scoped);
+  await verifySocksMount(target, scoped);
   const [users, denied] = await Promise.all([
     accounts(scoped),
     withDeviceSftp(device, "read", async (sftp) => {
@@ -232,7 +241,7 @@ export async function setSocksAccess(ctx: ToolContext, raw: unknown) {
   const scoped = { ...ctx, device };
   const file = marker(input.username);
   const success = { ok: true, ...input };
-  await verifyMount(target, scoped);
+  await verifySocksMount(target, scoped);
   await accounts(scoped, input.username);
   let dispatched = false;
   try {
@@ -255,7 +264,7 @@ export async function setSocksAccess(ctx: ToolContext, raw: unknown) {
   }
   guard(device, true, target);
   try {
-    await verifyMount(target, scoped);
+    await verifySocksMount(target, scoped);
     const after = await withDeviceSftp(device, "read", async (sftp) => {
       guard(device, true, target);
       return markers(sftp, target.accessDirectory);

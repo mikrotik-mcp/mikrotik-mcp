@@ -3,7 +3,7 @@
  * datetime-local inputs. A single date with an optional time, or a range with
  * quick presets.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, Ref } from "react";
 import {
   addDays,
@@ -14,6 +14,8 @@ import {
   isBefore,
   isSameDay,
   isSameMonth,
+  setMonth as setCalendarMonth,
+  setYear,
   startOfDay,
   startOfMonth,
   startOfWeek,
@@ -22,8 +24,13 @@ import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Clock } from "lucide-
 import { cn } from "@/lib/utils";
 import { Floating, useIsPhone } from "./floating";
 import { useField } from "./field-context";
+import { Select } from "./select";
 
 const WEEK = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const MONTHS = Array.from({ length: 12 }, (_, i) => ({
+  value: String(i),
+  label: format(new Date(2000, i, 1), "MMMM"),
+}));
 
 function MonthGrid({
   month,
@@ -45,6 +52,8 @@ function MonthGrid({
   setFocusDay: (d: Date) => void;
 }): ReactNode {
   const grid = useRef<HTMLDivElement>(null);
+  const headerId = useId();
+  const keepHeaderFocus = useRef(false);
   const days = useMemo(() => {
     const first = startOfWeek(startOfMonth(month), { weekStartsOn: 1 });
     const last = endOfMonth(month);
@@ -58,6 +67,10 @@ function MonthGrid({
     return out;
   }, [month]);
   useEffect(() => {
+    if (keepHeaderFocus.current) {
+      keepHeaderFocus.current = false;
+      return;
+    }
     grid.current
       ?.querySelector<HTMLButtonElement>(`[data-day="${format(focusDay, "yyyy-MM-dd")}"]`)
       ?.focus({ preventScroll: true });
@@ -80,16 +93,55 @@ function MonthGrid({
     }
   };
   const today = new Date();
+  const year = month.getFullYear();
+  const firstYear = Math.min(year, today.getFullYear() - 100);
+  const lastYear = Math.max(year, today.getFullYear() + 100);
+  const years = useMemo(
+    () =>
+      Array.from({ length: lastYear - firstYear + 1 }, (_, i) => {
+        const value = String(firstYear + i);
+        return { value, label: value };
+      }),
+    [firstYear, lastYear],
+  );
+  function browse(date: Date) {
+    const first = startOfMonth(date);
+    keepHeaderFocus.current = true;
+    onMonth(first);
+    let active = first;
+    while (isDisabled(active) && active < endOfMonth(first)) active = addDays(active, 1);
+    setFocusDay(isSameMonth(active, first) ? active : first);
+  }
   return (
     <div>
       <div className="kit-cal-hd">
-        <span aria-live="polite">{format(month, "MMMM yyyy")}</span>
+        <div className="kit-cal-caption">
+          <Select
+            id={`${headerId}-month`}
+            label="Calendar month"
+            size="sm"
+            searchable={false}
+            value={String(month.getMonth())}
+            options={MONTHS}
+            onChange={(v) => browse(setCalendarMonth(month, Number(v)))}
+          />
+          <Select
+            id={`${headerId}-year`}
+            label="Calendar year"
+            size="sm"
+            searchable
+            value={String(year)}
+            options={years}
+            searchPlaceholder="Find year"
+            onChange={(v) => browse(setYear(month, Number(v)))}
+          />
+        </div>
         <span className="nv">
           <button
             type="button"
             className="kit-ib"
             aria-label="Previous month"
-            onClick={() => onMonth(addMonths(month, -1))}
+            onClick={() => browse(addMonths(month, -1))}
           >
             <ChevronLeft aria-hidden="true" />
           </button>
@@ -97,7 +149,7 @@ function MonthGrid({
             type="button"
             className="kit-ib"
             aria-label="Next month"
-            onClick={() => onMonth(addMonths(month, 1))}
+            onClick={() => browse(addMonths(month, 1))}
           >
             <ChevronRight aria-hidden="true" />
           </button>

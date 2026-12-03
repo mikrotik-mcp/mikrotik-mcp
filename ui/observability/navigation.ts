@@ -73,12 +73,12 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
   {
     id: "socks5",
     label: "SOCKS5",
-    sub: "Manage the SOCKS5 listener, RADIUS accounts and traffic paths",
+    sub: "Per-user traffic history, listener settings and traffic paths",
   },
   {
     id: "mtproxy",
     label: "Telegram MTProxy",
-    sub: "Issue personal Telegram proxy links, change expiry and revoke access",
+    sub: "Telegram proxy traffic history, connection counts and account activity",
   },
   {
     id: "http-proxy",
@@ -160,7 +160,11 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     label: "Service Health",
     sub: "Approved endpoint checks, contracts and evidence",
   },
-  { id: "aaa", label: "RADIUS & UM", sub: "User accounting, session insights & RADIUS management" },
+  {
+    id: "aaa",
+    label: "RADIUS & UM",
+    sub: "Protocol access, personal proxy links, accounts and session reports",
+  },
   { id: "topology", label: "Topology", sub: "Layer-2 neighbours via MNDP / CDP / LLDP" },
   { id: "round-trip", label: "Round-trip Lab", sub: "Forward and return paths across snapshots" },
   { id: "fabric", label: "L2 Fabric", sub: "Which host sits on which physical bridge port" },
@@ -238,8 +242,23 @@ export function viewGroup(view: ViewId) {
 
 /** Accept only known page hashes; never interpret arbitrary text as a route. */
 export function parseViewHash(hash: string): ViewId | null {
+  if (parseProtocolAccessHash(hash)) return "aaa";
   const id = hash.replace(/^#\/?/, "");
   return VIEWS.find((view) => view.id === id)?.id ?? null;
+}
+
+export type AccessProtocol = "socks5" | "mtproxy";
+
+export function parseProtocolAccessHash(hash: string) {
+  const [path, query] = hash.replace(/^#\/?/, "").split("?", 2);
+  if (path !== "aaa/protocol-access") return null;
+  const params = new URLSearchParams(query);
+  const protocol: AccessProtocol = params.get("protocol") === "mtproxy" ? "mtproxy" : "socks5";
+  return { protocol, device: params.get("device") ?? "" };
+}
+
+export function protocolAccessHash(device: string, protocol: AccessProtocol) {
+  return `#aaa/protocol-access?${new URLSearchParams({ device, protocol })}`;
 }
 
 /** Navigation search stays local; it never searches router data or invokes tools. */

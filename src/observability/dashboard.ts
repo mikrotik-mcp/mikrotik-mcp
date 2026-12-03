@@ -203,6 +203,9 @@ import { voucherIssueRoute } from "./voucher-issue";
 import { webProxyRoutes } from "./web-proxy-routes";
 import { socksRoutes } from "./socks-routes";
 import { mtproxyRoutes } from "./mtproxy-routes";
+import { proxyUsageRoutes, startProxyUsageSampler } from "./proxy-usage";
+import { openProxyUsageStore } from "./proxy-usage-history";
+import type { ProxyUsageStore } from "./proxy-usage-history";
 import { MtproxyReconciler } from "../mtproxy/reconciliation";
 import type { ProxyHistory } from "./web-proxy-history";
 import { openProxyHistory, startProxySampler } from "./web-proxy-history";
@@ -1749,6 +1752,8 @@ export async function runDashboard(
   transportLabel: string,
 ): Promise<DashboardHandle> {
   const mtproxySync = new MtproxyReconciler();
+  let proxyUsage: ProxyUsageStore | undefined;
+  let stopProxyUsage: (() => void) | undefined;
   const store = await openSqliteStore(cfg.dbPath);
   configureRecorder({
     store,
@@ -1777,6 +1782,12 @@ export async function runDashboard(
     logger.warn(`[${SERVER_TAG}] Web proxy history unavailable: ${String(e)}`);
   }
   let openVpnHistory: OpenVpnHistoryStore | undefined;
+  try {
+    proxyUsage = await openProxyUsageStore(join(dirname(cfg.dbPath), "proxy-usage.db"));
+    stopProxyUsage = startProxyUsageSampler(proxyUsage);
+  } catch (e) {
+    logger.warn(`[${SERVER_TAG}] Proxy user history unavailable: ${String(e)}`);
+  }
   let stopOpenVpnHistory: (() => void) | undefined;
   try {
     openVpnHistory = await openOpenVpnHistory(join(dirname(cfg.dbPath), "openvpn-history.db"));
@@ -1938,6 +1949,8 @@ export async function runDashboard(
     if (proxyResp) return proxyResp;
     const socksResp = await socksRoutes(req, url);
     if (socksResp) return socksResp;
+    const proxyUsageResp = await proxyUsageRoutes(req, url, proxyUsage);
+    if (proxyUsageResp) return proxyUsageResp;
     const mtproxyResp = await mtproxyRoutes(req, url, mtproxySync);
     if (mtproxyResp) return mtproxyResp;
     const wireguardResp = await wireguardRoutes(req, url);
@@ -2470,6 +2483,8 @@ export async function runDashboard(
     store,
     stop() {
       mtproxySync.stop();
+      stopProxyUsage?.();
+      proxyUsage?.close();
       stopProxySampler?.();
       proxyHistory?.close();
       stopOpenVpnHistory?.();

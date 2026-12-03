@@ -60,7 +60,11 @@ cat /opt/socks-direct/ld-musl-aarch64.so.1 > /run/socks-haproxy-loader
 chmod 0700 /run/socks-haproxy-loader
 /run/socks-haproxy-loader --library-path /opt/socks-direct/lib /opt/socks-direct/haproxy -db -f /opt/socks5-access/haproxy.cfg &
 proxy_pid=$!
-trap 'kill "$dante_pid" "$tls_pid" "$proxy_pid" "$gate_pid" 2>/dev/null || true' EXIT
+shutdown() {
+    kill "$dante_pid" "$tls_pid" "$proxy_pid" "$gate_pid" 2>/dev/null || true
+    wait "$gate_pid" 2>/dev/null || true
+}
+trap shutdown EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 wait -n "$tls_pid" "$dante_pid" "$proxy_pid" "$gate_pid"

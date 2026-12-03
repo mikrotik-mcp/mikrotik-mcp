@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+if [[ ${1:-} != --run ]]; then
+    exec /usr/bin/tini -- /bin/bash /data/start-mtproxy-usage --run
+fi
+umask 077
+cd /data
+# Use the authorization header configured for this installation. Fail closed if
+# its single literal can't be read. Telemt remains the authority for API writes.
+auth=""
+section=""
+auth_setting='^[[:space:]]*auth_header[[:space:]]*=[[:space:]]*"([Bb]earer [a-zA-Z0-9._~+/-]+=*)"[[:space:]]*$'
+while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ $line =~ ^\[([^]]+)\] ]]; then
+        section=${BASH_REMATCH[1]}
+    elif [[ $section == server.api && $line =~ $auth_setting ]]; then
+        [[ -z "$auth" ]]
+        auth=${BASH_REMATCH[1]}
+    fi
+done < /data/config.toml
+[[ -n "$auth" ]]
+printf '%s\n' "$auth" > /run/telemt-metrics-auth
+unset auth line
+
+cat /opt/proxy-haproxy/ld-musl-aarch64.so.1 > /run/telemt-ha-loader
+chmod 0700 /run/telemt-ha-loader
+start_ha() {
+    /run/telemt-ha-loader --library-path /opt/proxy-haproxy/lib /opt/proxy-haproxy/haproxy "$@" -f /data/usage-haproxy.cfg
+}
+start_ha -c >/dev/null
+start_ha -db &
+ha=$!
+/usr/bin/stunnel4 /etc/mtproxy-admin.conf &
+tls=$!
+/usr/local/bin/telemt /data/config.toml >/dev/null 2>&1 &
+proxy=$!
+trap 'kill "$ha" "$tls" "$proxy" 2>/dev/null || true' EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+wait -n "$ha" "$tls" "$proxy"
+exit 1

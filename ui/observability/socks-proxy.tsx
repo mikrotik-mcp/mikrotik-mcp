@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Settings2 } from "lucide-react";
-import { SocksUserManager } from "./aaa";
-import { SocksUserAccess } from "./socks-user-access";
+import { ProxyHeader } from "./proxy-overview";
+import { ProxyUsage } from "./proxy-usage";
 import { postJson } from "./api";
 import { DetailList, Field, Switch, TextInput } from "./kit";
 import {
@@ -12,7 +12,6 @@ import {
   MonitorNote,
   MonitorPanel,
   MonitorTabs,
-  PageIntro,
   StatusBadge,
 } from "./monitoring-ui";
 import { ProxyDevice, useProxyRead } from "./proxy-board";
@@ -40,9 +39,8 @@ interface Service {
 type Settings = Pick<Container, "startOnBoot" | "logging" | "memoryMax">;
 type Action = "start" | "stop" | "settings";
 const tabs = [
+  { value: "usage", label: "Overview" },
   { value: "service", label: "Service" },
-  { value: "access", label: "User access" },
-  { value: "users", label: "Global RADIUS accounts" },
   { value: "paths", label: "Traffic paths" },
   { value: "native", label: "Native RouterOS" },
 ] as const;
@@ -57,7 +55,7 @@ export function SocksProxyView({ devices }: { devices: DevicesPayload | null }) 
 }
 function SocksWorkspace({ device, picker }: { device: string; picker: ReactNode }) {
   const [revision, setRevision] = useState(0);
-  const [tab, setTab] = useState<Tab>("service");
+  const [tab, setTab] = useState<Tab>("usage");
   const path = `/api/socks/service?device=${encodeURIComponent(device)}`;
   const { data, error: loadError } = useProxyRead<Service>(path, revision, 30_000);
   const container = data?.container;
@@ -122,29 +120,33 @@ function SocksWorkspace({ device, picker }: { device: string; picker: ReactNode 
   const navigation = (
     <MonitorTabs label="SOCKS5 management" value={tab} onChange={setTab} tabs={[...tabs]} />
   );
-  if (tab === "users")
-    return <SocksUserManager device={device} tabs={navigation} router={picker} />;
   const running = container?.state
     .toLowerCase()
     .split(/[,\s]+/)
     .includes("running");
   return (
-    <section className="grid min-w-0 gap-5">
-      <PageIntro
-        eyebrow="Users & VPN"
-        heading="SOCKS5"
-        lead="Manage your SOCKS5 listener, per-user access and outgoing traffic paths."
-        actions={picker}
+    <section className="proxy-workspace" data-protocol="socks5">
+      <ProxyHeader
+        protocol="socks5"
+        device={device}
+        picker={picker}
+        state={
+          loadError
+            ? "Service status unavailable"
+            : container?.state || (data ? "No managed listener" : "Reading listener")
+        }
+        tone={loadError ? "warn" : running ? "good" : "default"}
+        endpoint={data?.endpoint}
       />
       {navigation}
-      {tab !== "access" && loadError && (
+      {loadError && (
         <MonitorNote tone="bad" role="alert">
           {loadError}
         </MonitorNote>
       )}
-      {tab !== "access" && notice && <MonitorNote role="status">{notice}</MonitorNote>}
-      {tab === "access" && <SocksUserAccess device={device} />}
-      {tab !== "access" && !data && !loadError && (
+      {notice && <MonitorNote role="status">{notice}</MonitorNote>}
+      {tab === "usage" && <ProxyUsage device={device} protocol="socks5" />}
+      {tab !== "usage" && !data && !loadError && (
         <MonitorEmpty compact title="Reading SOCKS5 configuration…" />
       )}
       {data && tab === "service" && (

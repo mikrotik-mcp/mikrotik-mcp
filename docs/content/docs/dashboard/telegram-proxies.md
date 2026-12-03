@@ -3,11 +3,15 @@ title: "Telegram proxies"
 description: "Issue personal MTProxy links and manage a RADIUS-backed SOCKS5 listener"
 ---
 
-## Issue a personal MTProxy link
+## Manage protocol access
 
-1. Select the router in **Users & VPN → Telegram MTProxy**.
-2. Choose **Issue link**, enter the exact username of an enabled RouterOS User Manager account, and select an expiry. The device-scoped mapping supports account names up to 35 UTF-8 bytes.
-3. Copy the generated link and deliver it privately to that user. Opening it in Telegram adds the proxy. The link contains a bearer secret and anyone holding it can use it.
+Open **Users & VPN → RADIUS & UM → Protocol access**, select the router, and choose **SOCKS5** or **Telegram MTProxy**. Both protocol dashboards include a **RADIUS protocol access** link that selects the current router and protocol. Global account credentials and profiles are managed in the **User Manager** workspace.
+
+### Issue a personal MTProxy link
+
+1. Choose **Telegram MTProxy** in **Protocol access**.
+2. Choose **Issue link**, search for an eligible User Manager account, and pick an expiry. The calendar has month and year selectors and uses local time. The device-scoped mapping supports account names up to 35 UTF-8 bytes.
+3. Scan the QR code with a phone camera or open the link in Telegram and confirm the proxy. The code is generated locally from the standard Telegram HTTPS proxy link. For manual setup, choose **Settings → Data and Storage → Proxy Settings → Add Proxy → MTProto** in Telegram and enter the server, port and full secret from the receipt. Copy the details before closing the receipt. The link contains a bearer secret and anyone holding it can use it.
 4. Choose **Change expiry** to renew access, **Rotate secret** to replace a lost or shared link, or **Revoke** to withdraw access. Rotation produces a fresh link. The inventory shows usernames and expiry times and omits the secrets.
 
 The official Telegram MTProxy client sends a secret at connection time. User Manager supplies the account identity for administrative issuance and renewal. The service keeps track of which personal key belongs to each account. [Telegram proxy documentation](https://core.telegram.org/proxy)
@@ -16,15 +20,23 @@ While the dashboard is running, it checks managed keys every minute. A confirmed
 
 ## Manage SOCKS5
 
-Open **Users & VPN → SOCKS5** to inspect the configured container, public endpoint, RADIUS endpoint, lifecycle and resource usage. The service controls start or stop that container and change its startup, logging and memory settings. Stop the container before changing its memory limit. Use **Global RADIUS accounts** to manage users, passwords and profile assignments. The routing view shows active routing marks for the container and opens the routing and destination-list editors.
+Open **Users & VPN → SOCKS5** to inspect the configured container, public endpoint, RADIUS endpoint, lifecycle and resource usage. The service controls start or stop that container and change its startup, logging and memory settings. Stop the container before changing its memory limit. The routing view shows active routing marks for the container and opens the routing and destination-list editors.
 
 ### Change one user's SOCKS5 access
 
-Select the router, open **User access**, find the User Manager username and switch its SOCKS5 access off or on. Blocking a user rejects new direct and TLS-wrapped SOCKS5 connections and closes that user's open proxy connections. Other users keep their sessions. The account's password, profiles, OpenVPN access and personal MTProxy keys keep their existing settings.
+Open **RADIUS & UM → Protocol access → SOCKS5**, select the router, find the User Manager username and switch its SOCKS5 access off or on. Blocking a user rejects new direct and TLS-wrapped SOCKS5 connections and closes that user's open proxy connections. Other users keep their sessions. The account's password, profiles, OpenVPN access and personal MTProxy keys keep their existing settings.
 
 Accounts start with SOCKS5 allowed. Allowing an account that is globally disabled in User Manager still leaves RADIUS authentication disabled for that account. The SOCKS5 setting belongs to the exact username and survives container and dashboard restarts. If an operator deletes and later recreates a blocked username, the replacement account inherits its SOCKS5 restriction until an operator allows it.
 
 For Telegram, add a **SOCKS5** proxy and enter the public host, TCP port, User Manager username and password. A direct SOCKS5 connection transmits those login credentials without transport encryption between Telegram and the proxy. Avoid placing the password in a shareable URL.
+
+## Read usage history
+
+Both protocol dashboards open on **Overview**. Select a period of 24 hours, 7 days, 30 days, 90 days or **All time** and choose an account to see its upload, download, successful connections and observed peak simultaneous connections. The account table includes the most recent observed activity. Short windows use hourly buckets and longer windows use UTC days. All-time charts group long histories into multi-day intervals while keeping lifetime totals.
+
+The dashboard samples in the background every 30 seconds. SOCKS5 counts forwarded payload bytes and successful TCP CONNECT requests. Telemt supplies both byte directions and authenticated connection counters for the personal credentials assigned to this router. A Telegram client can open multiple transport connections during one visit. The peak is the highest simultaneous count seen at a sample.
+
+The first sample sets the baseline. Subsequent deltas are recorded in the hour in which the dashboard observes them. A collection gap leaves the missing buckets empty. When cumulative counters survive a gap, their difference appears at the next successful sample. Historical hourly totals remain in `proxy-usage.db` beside the dashboard events database across process restarts and credential revocation.
 
 ## Connect a managed router
 
@@ -42,7 +54,8 @@ Add these optional fields to that router's entry in the devices configuration. T
     "apiUrl": "https://172.22.109.2:9444",
     "tokenFrom": "file:/etc/mikrotik-mcp/telemt.token",
     "caFile": "/etc/mikrotik-mcp/telemt-ca.pem",
-    "maxCredentialHours": 720
+    "maxCredentialHours": 720,
+    "usageMetrics": true
   }
 }
 ```
@@ -50,3 +63,5 @@ Add these optional fields to that router's entry in the devices configuration. T
 Configure Telemt's public link host and port for the Telegram listener. Keep its administration endpoint accessible only to the dashboard host. The optional CA file allows the dashboard to verify a privately issued certificate. The dashboard applies device access scopes and read-only mode to management actions.
 
 Set `socks5.accessDirectory` for a container that runs the SOCKS5 access gate. Mount this dedicated router directory read-only inside the container at `/run/socks-access`. The gate requires its `policy-v1` file and reads one restriction per username. The dashboard uses the router's SFTP connection to update these restrictions. Existing deployments can omit this setting until the gate is installed.
+
+To collect SOCKS5 usage, mount a separate writable directory named after the access directory with the suffix `-usage` at `/run/socks-usage` and install the accounting-capable gate. For MTProxy, enable per-user Telemt telemetry and expose the authenticated `GET /metrics` endpoint on the same private origin as the administration API before setting `usageMetrics`. The configuration in `deployments/telemt-usage/` uses the existing private TLS listener. The Telegram client port only handles proxy traffic. [Telegram proxy link format](https://core.telegram.org/api/links#proxy-links)

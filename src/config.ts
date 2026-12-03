@@ -204,6 +204,12 @@ export const DeviceConfigSchema = z
     /** Private Telemt admin origin. tokenFrom holds the value following "Bearer ". */
     mtproxy: z
       .object({
+        usageMetrics: z
+          .boolean()
+          .optional()
+          .describe(
+            "Collect per-user traffic and connections from the bearer-protected /metrics endpoint on the same private Telemt origin.",
+          ),
         maxCredentialHours: z
           .number()
           .int()

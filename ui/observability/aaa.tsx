@@ -29,6 +29,10 @@ import {
 import { api, postJson } from "./api";
 import { toast } from "./toast-action";
 import type { DevicesPayload } from "./types";
+import { SocksUserAccess } from "./socks-user-access";
+import { RadiusMtproxyAccess } from "./radius-mtproxy-access";
+import { parseProtocolAccessHash, protocolAccessHash } from "./navigation";
+import type { AccessProtocol } from "./navigation";
 import { UmReports } from "./um-reports";
 import { clock, limitationRate } from "./format";
 import { cn } from "@/lib/utils";
@@ -47,6 +51,7 @@ import {
   PageIntro,
   RouterPicker,
   StatusBadge,
+  Segmented,
 } from "./monitoring-ui";
 import type { Tone } from "./monitoring-ui";
 import {
@@ -1552,6 +1557,7 @@ const UM_ASSIGN_CONFIG: EntityConfig = {
 
 // ── tabs ─────────────────────────────────────────────────────────────────────
 type TabId =
+  | "protocol-access"
   | "radius"
   | "users"
   | "profiles"
@@ -1564,6 +1570,7 @@ const TABS: { value: TabId; label: string }[] = [
   { value: "reports", label: "Reports & insights" },
   { value: "radius", label: "RADIUS servers" },
   { value: "users", label: "Users" },
+  { value: "protocol-access", label: "Protocol access" },
   { value: "profiles", label: "Profiles" },
   { value: "limitations", label: "Limitations" },
   { value: "nas", label: "NAS clients" },
@@ -1757,61 +1764,68 @@ function SettingsTab({
   );
 }
 
-const SOCKS_GLOBAL_USERS_CONFIG = {
-  ...UM_USERS_CONFIG,
-  eyebrow: "Global RADIUS accounts",
-  lead: "These User Manager accounts are shared by all RADIUS services. To change only SOCKS5 access, use the User access tab.",
-};
-
-/** Reuse the same account actions, permissions and device scope from the SOCKS5 page. */
-export function SocksUserManager({
-  device,
-  tabs,
-  router,
-}: {
-  device: string;
-  tabs: ReactNode;
-  router: ReactNode;
-}) {
-  return (
-    <section className="aaa-page">
-      <EntityManager
-        config={SOCKS_GLOBAL_USERS_CONFIG}
-        device={device}
-        tabs={tabs}
-        router={router}
-      />
-    </section>
-  );
-}
-
 /** RADIUS client + User Manager (built-in RADIUS server) management. */
 export function AaaView(): ReactNode {
   const [routers, setRouters] = useState<DevicesPayload | null>(null);
-  const [device, setDevice] = useState("");
-  const [tab, setTab] = useState<TabId>("reports");
+  const [choice, setChoice] = useState("");
+  const [route, setRoute] = useState(() => parseProtocolAccessHash(location.hash));
+  const [tab, setTab] = useState<TabId>(route ? "protocol-access" : "reports");
+  useEffect(() => {
+    const followHash = () => {
+      const next = parseProtocolAccessHash(location.hash);
+      setRoute(next);
+      setTab((current) =>
+        next ? "protocol-access" : current === "protocol-access" ? "reports" : current,
+      );
+    };
+    window.addEventListener("hashchange", followHash);
+    return () => window.removeEventListener("hashchange", followHash);
+  }, []);
 
   useEffect(() => {
     void api<DevicesPayload>("/api/devices")
-      .then((r) => {
-        setRouters(r);
-        setDevice((cur) => cur || r.defaultDevice || r.devices[0]?.name || "");
-      })
+      .then(setRouters)
       .catch(() => setRouters({ server: "", defaultDevice: "", devices: [] }));
   }, []);
 
-  const routerOptions = routers?.devices ?? [];
+  const routerOptions = routers?.devices.filter((d) => !d.disabled) ?? [];
+  const fallback = routerOptions.find((d) => d.name === routers?.defaultDevice) ?? routerOptions[0];
+  const requested = route?.device || choice || fallback?.name || "";
+  const device = routerOptions.find((d) => d.name === requested)?.name ?? "";
+  const protocol = route?.protocol ?? "socks5";
+  function openAccess(nextDevice: string, nextProtocol: AccessProtocol) {
+    const hash = protocolAccessHash(nextDevice, nextProtocol);
+    setRoute(parseProtocolAccessHash(hash));
+    setTab("protocol-access");
+    if (location.hash !== hash) location.assign(hash);
+  }
+  function changeTab(next: TabId) {
+    if (next === "protocol-access") return openAccess(device, protocol);
+    if (route) {
+      setRoute(null);
+      setChoice(device);
+      location.assign("#/aaa");
+    }
+    setTab(next);
+  }
   const router =
     routerOptions.length > 0 ? (
       <RouterPicker
         value={device}
-        onChange={setDevice}
+        onChange={(next) =>
+          tab === "protocol-access" ? openAccess(next, protocol) : setChoice(next)
+        }
         routers={routerOptions.map((d) => d.name)}
         defaultRouter={routers?.defaultDevice}
       />
     ) : null;
   const tabs = (
-    <MonitorTabs label="RADIUS & User Manager sections" value={tab} onChange={setTab} tabs={TABS} />
+    <MonitorTabs
+      label="RADIUS & User Manager sections"
+      value={tab}
+      onChange={changeTab}
+      tabs={TABS}
+    />
   );
   const config = ENTITY[tab];
 
@@ -1819,6 +1833,37 @@ export function AaaView(): ReactNode {
     <section className="aaa-page">
       {tab === "reports" ? (
         <UmReports key={device} device={device} tabs={tabs} router={router} />
+      ) : tab === "protocol-access" ? (
+        <>
+          <AaaHead
+            eyebrow="protocol access"
+            heading="Protocol access"
+            lead="Choose which proxy services each User Manager account can use."
+            actions={router}
+            tabs={tabs}
+          />
+          <div className="grid min-w-0 gap-4">
+            <Segmented
+              label="Access protocol"
+              value={protocol}
+              onChange={(next: AccessProtocol) => openAccess(device, next)}
+              options={[
+                { value: "socks5", label: "SOCKS5" },
+                { value: "mtproxy", label: "Telegram MTProxy" },
+              ]}
+            />
+            {!device ? (
+              <MonitorEmpty
+                compact
+                title={routers ? "Select an enabled router" : "Loading routers…"}
+              />
+            ) : protocol === "socks5" ? (
+              <SocksUserAccess key={device} device={device} />
+            ) : (
+              <RadiusMtproxyAccess key={device} device={device} />
+            )}
+          </div>
+        </>
       ) : tab === "settings" ? (
         <SettingsTab key={device} device={device} tabs={tabs} router={router} />
       ) : config ? (

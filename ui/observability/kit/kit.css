@@ -1279,6 +1279,15 @@
     display: flex;
     gap: 4px;
   }
+  .kit-cal-caption {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .kit-cal-caption .kit-trigger {
+    width: auto;
+    font-variant-numeric: tabular-nums;
+  }
   .kit-cal {
     display: grid;
     grid-template-columns: repeat(7, 34px);

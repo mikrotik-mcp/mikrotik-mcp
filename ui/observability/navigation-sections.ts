@@ -90,9 +90,9 @@ export const PAGE_SEARCH_TERMS: Partial<Record<ViewId, string>> = {
   "ip-intelligence":
     "ip lookup mmdb maxmind geo asn organization isp location vpn proxy tor reputation",
   capsman: "wifi wireless access points roaming",
-  socks5: "socks dante proxy radius telegram user manager split routing",
-  mtproxy: "telegram mtproto mtproxy secret personal link revoke expiry radius",
-  aaa: "radius user manager authentication accounting profiles",
+  socks5: "socks dante proxy telegram throughput usage traffic history users split routing",
+  mtproxy: "telegram mtproto mtproxy usage history traffic accounting connections",
+  aaa: "radius user manager authentication accounting profiles protocol access socks5 telegram mtproxy personal link secret issue rotate revoke expiry QR",
   fabric: "bridge switch ports layer2",
   access: "mcp permissions allow deny scope",
   config: "mcp settings configuration server service probes targets",

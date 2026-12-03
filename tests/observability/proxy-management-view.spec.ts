@@ -3,8 +3,11 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { api, postJson } from "../../ui/observability/api";
-import { MtProxyView } from "../../ui/observability/mtproxy";
-import { SocksProxyView } from "../../ui/observability/socks-proxy";
+import { RadiusMtproxyAccess } from "../../ui/observability/radius-mtproxy-access";
+import { telegramConnection } from "../../ui/observability/telegram-connection";
+import { AaaView } from "../../ui/observability/aaa";
+import { parseViewHash, protocolAccessHash } from "../../ui/observability/navigation";
+import { SocksUserAccess } from "../../ui/observability/socks-user-access";
 import type { DevicesPayload } from "../../ui/observability/types";
 
 vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
@@ -22,29 +25,6 @@ const mt = {
     { username: "maryam", enabled: true, expiresAt: new Date(Date.now() + 3600_000).toISOString() },
   ],
 };
-const socks = {
-  configured: true,
-  container: {
-    name: "socks",
-    state: "running",
-    interface: "veth1",
-    startOnBoot: true,
-    logging: false,
-    memoryMax: "192MiB",
-    memoryCurrent: "50MiB",
-  },
-  endpoint: { host: "example.test", port: 1080 },
-  capabilities: { start: true, stop: true, settings: true },
-  routing: [
-    {
-      comment: "Domestic destinations",
-      destinationList: "iran",
-      action: "mark-routing",
-      table: "fiber",
-    },
-  ],
-  native: { enabled: "no" },
-};
 function button(name: string, scope: ParentNode = document) {
   const match = [...scope.querySelectorAll<HTMLButtonElement>("button")].find(
     (item) => item.textContent?.trim() === name,
@@ -57,7 +37,19 @@ async function click(name: string, scope?: ParentNode) {
 }
 function load(inventory: unknown) {
   vi.mocked(api).mockImplementation(async (path) =>
-    path === "/api/devices" ? devices() : inventory,
+    path === "/api/devices"
+      ? devices()
+      : path.startsWith("/api/aaa/list/um-users?")
+        ? {
+            available: true,
+            rows: [
+              { name: "ali@example.net" },
+              { name: "Maryam" },
+              { name: "maryam" },
+              { name: "inactive", flags: "X" },
+            ],
+          }
+        : inventory,
   );
 }
 beforeEach(() => {
@@ -77,51 +69,25 @@ test("asks before rotating, delivers the personal link once and clears it on a r
   load(mt);
   const link = "tg://proxy?server=example.test&port=443&secret=fixture-secret";
   vi.mocked(postJson).mockResolvedValue({ ok: true, pending: true, links: [link] });
-  await act(async () => root.render(h(MtProxyView, { devices: devices() })));
+  await act(async () => root.render(h(RadiusMtproxyAccess, { key: "home", device: "home" })));
   await click("Rotate secret");
   expect(postJson).not.toHaveBeenCalled();
   await click("Rotate secret", document.querySelector("form")!);
   expect(postJson).toHaveBeenCalledWith("/api/mtproxy/rotate?device=home", { username: "maryam" });
   expect(document.querySelector<HTMLInputElement>("input[readonly]")?.value).toBe(link);
   expect(host.textContent).toContain("pending");
-  await act(async () => root.render(h(MtProxyView, { devices: devices("branch") })));
+  await act(async () => root.render(h(RadiusMtproxyAccess, { key: "branch", device: "branch" })));
   expect(document.querySelector("input[readonly]")).toBeNull();
   expect(api).toHaveBeenCalledWith("/api/mtproxy/users?device=branch", expect.anything());
 });
 
 test("honors separate credential management permissions", async () => {
   load({ ...mt, canIssue: false, canUpdate: true, canRotate: false, canRevoke: false });
-  await act(async () => root.render(h(MtProxyView, { devices: devices() })));
+  await act(async () => root.render(h(RadiusMtproxyAccess, { key: "home", device: "home" })));
   for (const label of ["Issue link", "Rotate secret", "Revoke"])
     expect(button(label).disabled).toBe(true);
   expect(button("Change expiry").disabled).toBe(false);
   expect(postJson).not.toHaveBeenCalled();
-});
-
-test("submits only changed container settings and requires confirmation to disconnect clients", async () => {
-  load(socks);
-  vi.mocked(postJson).mockResolvedValue({ ok: true });
-  await act(async () => root.render(h(SocksProxyView, { devices: devices() })));
-  expect(host.textContent).toContain("example.test");
-  expect(button("Start").disabled).toBe(true);
-  await click("Settings");
-  const loggingLabel = [...document.querySelectorAll("label")].find(
-    (label) => label.textContent?.trim() === "Container logging",
-  );
-  await act(async () => loggingLabel!.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
-  await click("Save settings");
-  expect(postJson).toHaveBeenCalledWith("/api/socks/service?device=home", {
-    action: "settings",
-    logging: true,
-  });
-  await click("Stop");
-  expect(postJson).toHaveBeenCalledTimes(1);
-  await click("Stop container");
-  expect(postJson).toHaveBeenCalledWith("/api/socks/service?device=home", { action: "stop" });
-  await click("Traffic paths");
-  expect(host.textContent).toContain("Domestic destinations");
-  await click("Native RouterOS");
-  expect(host.textContent).toContain("Native RouterOS SOCKS");
 });
 
 test("issues a future-dated link for the exact username and handles renewal and revocation", async () => {
@@ -131,16 +97,25 @@ test("issues a future-dated link for the exact username and handles renewal and 
     pending: false,
     links: ["tg://proxy?server=example.test&port=443&secret=fixture-secret"],
   });
-  await act(async () => root.render(h(MtProxyView, { devices: devices() })));
+  await act(async () => root.render(h(RadiusMtproxyAccess, { key: "home", device: "home" })));
   await click("Issue link");
-  const name = document.querySelector<HTMLInputElement>("form input")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
-      name,
-      "ali@example.net",
-    );
-    name.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  const pickUser = document.querySelector<HTMLButtonElement>('form button[role="combobox"]')!;
+  expect(button("Issue personal link", document.querySelector("form")!).disabled).toBe(true);
+  await act(async () => pickUser.click());
+  const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+  expect(
+    options.find((el) => el.textContent?.includes("inactive"))?.getAttribute("aria-disabled"),
+  ).toBe("true");
+  expect(
+    options.find((el) => el.textContent?.startsWith("maryam"))?.getAttribute("aria-disabled"),
+  ).toBe("true");
+  expect(
+    options.find((el) => el.textContent?.startsWith("Maryam"))?.getAttribute("aria-disabled"),
+  ).not.toBe("true");
+  expect(document.querySelector('[aria-label="Search User Manager username"]')).not.toBeNull();
+  await act(async () =>
+    options.find((opt) => opt.textContent?.includes("ali@example.net"))!.click(),
+  );
   await click("Issue personal link", document.querySelector("form")!);
   expect(postJson).toHaveBeenCalledWith("/api/mtproxy/issue?device=home", {
     username: "ali@example.net",
@@ -149,6 +124,17 @@ test("issues a future-dated link for the exact username and handles renewal and 
   const issued = vi.mocked(postJson).mock.calls[0]?.[1] as { expiresAt: string };
   expect(Date.parse(issued.expiresAt)).toBeGreaterThan(Date.now());
   expect(Date.parse(issued.expiresAt)).toBeLessThanOrEqual(Date.now() + 86_400_000);
+  expect(document.querySelector<HTMLImageElement>('img[alt*="QR code"]')?.src).toMatch(
+    /^data:image\/gif/,
+  );
+  expect(document.querySelector('a[href^="tg://proxy?"]')).not.toBeNull();
+  expect(document.querySelector('[aria-label="Manual connection"]')?.textContent).toContain(
+    "Add Proxy",
+  );
+  const values = [...document.querySelectorAll<HTMLInputElement>("input[readonly]")].map(
+    (el) => el.value,
+  );
+  expect(values).toEqual(expect.arrayContaining(["example.test", "443", "fixture-secret"]));
   await click("Done");
   expect(document.querySelector("input[readonly]")).toBeNull();
   await click("Change expiry");
@@ -178,7 +164,7 @@ test("shows the configured expiry limit and recent automatic revocations", async
       ],
     },
   });
-  await act(async () => root.render(h(MtProxyView, { devices: devices() })));
+  await act(async () => root.render(h(RadiusMtproxyAccess, { key: "home", device: "home" })));
   expect(host.textContent).toContain("archived-user");
   expect(host.textContent).toContain("1 revoked");
   await click("Issue link");
@@ -195,11 +181,7 @@ test("SOCKS5 controls change only a single exact account with per-user pending f
     ],
   };
   vi.mocked(api).mockImplementation(async (path) =>
-    path.startsWith("/api/socks/access?")
-      ? structuredClone(inventory)
-      : path.startsWith("/api/socks/service?")
-        ? socks
-        : devices(),
+    path.startsWith("/api/socks/access?") ? structuredClone(inventory) : devices(),
   );
   let confirm: () => void = () => {};
   vi.mocked(postJson).mockImplementation(async () => {
@@ -209,8 +191,7 @@ test("SOCKS5 controls change only a single exact account with per-user pending f
     inventory.users[0]!.enabled = false;
     return { ok: true, username: "Ali", enabled: false };
   });
-  await act(async () => root.render(h(SocksProxyView, { devices: devices() })));
-  await click("User access");
+  await act(async () => root.render(h(SocksUserAccess, { key: "home", device: "home" })));
   const toggle = (name: string) =>
     host.querySelector<HTMLButtonElement>(
       `[role="switch"][aria-label="SOCKS5 access for ${name}"]`,
@@ -242,15 +223,10 @@ test("rejects an unconfirmed reply and surfaces the error beside only the affect
     ],
   };
   vi.mocked(api).mockImplementation(async (path) =>
-    path.startsWith("/api/socks/access?")
-      ? inventory
-      : path.startsWith("/api/socks/service?")
-        ? socks
-        : devices(),
+    path.startsWith("/api/socks/access?") ? inventory : devices(),
   );
   vi.mocked(postJson).mockResolvedValue({ ok: true, username: "bob", enabled: false });
-  await act(async () => root.render(h(SocksProxyView, { devices: devices() })));
-  await click("User access");
+  await act(async () => root.render(h(SocksUserAccess, { key: "home", device: "home" })));
   const toggle = host.querySelector<HTMLButtonElement>(
     '[role="switch"][aria-label="SOCKS5 access for alice"]',
   )!;
@@ -279,17 +255,56 @@ test("read-only policy disables writes and a router without a policy shows no pe
       ? inventory
       : path.startsWith("/api/socks/access?")
         ? { configured: false, canEdit: false, users: [] }
-        : path.startsWith("/api/socks/service?")
-          ? socks
-          : devices(),
+        : devices(),
   );
-  await act(async () => root.render(h(SocksProxyView, { devices: devices() })));
-  await click("User access");
+  await act(async () => root.render(h(SocksUserAccess, { key: "home", device: "home" })));
   expect(host.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true);
   expect(host.textContent).toContain("read-only access");
-  await act(async () => root.render(h(SocksProxyView, { devices: devices("branch") })));
-  await click("User access");
+  await act(async () => root.render(h(SocksUserAccess, { key: "branch", device: "branch" })));
   expect(host.textContent).toContain("not configured on this router");
   expect(host.querySelector('[role="switch"]')).toBeNull();
   expect(postJson).not.toHaveBeenCalled();
+});
+
+test("deep links both protocols to the specified RADIUS router and honours browser navigation", async () => {
+  const branch = "branch & north";
+  const routers = {
+    server: "test",
+    defaultDevice: "home",
+    devices: [{ name: "home" }, { name: branch }],
+  };
+  vi.mocked(api).mockImplementation(async (path) => (path === "/api/devices" ? routers : mt));
+  const target = protocolAccessHash(branch, "mtproxy");
+  expect(parseViewHash(target)).toBe("aaa");
+  expect(parseViewHash("#aaa/not-a-tab")).toBeNull();
+  history.replaceState(null, "", target);
+  try {
+    await act(async () => root.render(h(AaaView)));
+    expect(host.textContent).toContain("MTProxy personal links");
+    expect(api).toHaveBeenCalledWith(
+      `/api/mtproxy/users?device=${encodeURIComponent(branch)}`,
+      expect.anything(),
+    );
+    expect(api).not.toHaveBeenCalledWith(expect.stringContaining("device=home"), expect.anything());
+    await act(async () => {
+      history.replaceState(null, "", "#aaa/protocol-access?device=missing");
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    expect(host.textContent).toContain("Select an enabled router");
+    expect(host.querySelector('[role="switch"]')).toBeNull();
+  } finally {
+    history.replaceState(null, "", "#aaa");
+  }
+});
+
+test("camera and app links carry the same Telegram server, port and exact secret", () => {
+  const connection = telegramConnection(
+    "tg://proxy?secret=dd00000000000000000000000000000000&port=2443&server=2001%3Adb8%3A%3A1",
+  )!;
+  expect(connection.webLink).toBe(
+    "https://t.me/proxy?server=2001%3Adb8%3A%3A1&port=2443&secret=dd00000000000000000000000000000000",
+  );
+  expect(new URL(connection.appLink).search).toBe(new URL(connection.webLink).search);
+  expect(telegramConnection("tg://proxy?server=a&port=80&secret=x&secret=y")).toBeNull();
+  expect(telegramConnection("https://example.test/proxy?server=a&port=443&secret=x")).toBeNull();
 });

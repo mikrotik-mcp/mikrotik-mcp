@@ -392,15 +392,16 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
     ],
   },
   mtproxy: {
-    what: "Manage a personal Telegram proxy secret for each User Manager account on the selected router.",
+    what: "Track Telegram MTProxy traffic and connection activity for this router and individual users.",
     tips: [
-      "Choose Issue link, enter the account name and expiry, then give that user the generated Telegram link. Rotation replaces the previous secret.",
+      "Select a time window or user to inspect recorded usage. Relay status shows when User Manager was last checked.",
+      "Open RADIUS protocol access to issue, rotate or revoke personal Telegram links.",
     ],
   },
   socks5: {
-    what: "Manage the SOCKS5 container, individual proxy access, User Manager accounts and destination routing on the selected router.",
+    what: "Track SOCKS5 usage and manage the listener, container and destination routing on the selected router.",
     tips: [
-      "In User access, allow or block SOCKS5 for each username. Global RADIUS accounts controls the account across all RADIUS services.",
+      "Select a time window or user to inspect recorded traffic and connections. Open RADIUS protocol access to change who may connect.",
       "Choose SOCKS5 in Telegram and enter the listener address, port and User Manager credentials. Plain SOCKS5 sends those credentials in clear text.",
     ],
   },
