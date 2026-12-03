@@ -17,6 +17,13 @@ export const whatsappManagedImages: ReadonlyMap<string, ReadonlySet<string>> = n
       "8cec00f6ab048962400d68ed8946fe5f1d7988bd46b2c1ee2ad36cf8a8044996",
     ]),
   ],
+  [
+    "1.1.4",
+    new Set([
+      "86f48e8e50954b340b5fbb49cfeee86741212a48a0cb16ed33d19378a7c141dc",
+      "ef51061fcf6225d3bd7dec81b797894fd1fe173ae3d952e7a5d3deda7c7c789d",
+    ]),
+  ],
 ]);
 
 export function isManagedWhatsAppImage(tag: unknown, id: unknown) {

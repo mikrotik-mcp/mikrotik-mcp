@@ -22,6 +22,8 @@ The portal validates the account with RADIUS and grants its source IP a temporar
 3. To connect manually, open **Settings → Storage and data → Proxy → Set up proxy** in WhatsApp. Enter the displayed host, chat port, media port and chat TLS setting. Save and enable the proxy.
 4. Send a message, then download a photo to check both routes from the handset. The upstream implementation supports chat and media. Voice and video calls are outside its scope. [WhatsApp Help Center](https://faq.whatsapp.com/520504143274092) · [Upstream proxy](https://github.com/WhatsApp/proxy)
 
+You can select a saved username and password from your browser’s password manager. Tap the eye inside the password field to show or hide the password. If the portal refreshes an expired form, enter the password again. If it keeps refreshing, open the link in the phone’s browser and allow cookies for the portal hostname. The portal sends `noindex` on both the sign-in page and the confirmation page.
+
 If portal sign-in succeeds but WhatsApp still shows both connections offline, check whether a browser privacy relay or network switch gave the browser and the app different public IPs. The lease applies to the IP observed by the portal.
 
 ## Make the endpoint reachable

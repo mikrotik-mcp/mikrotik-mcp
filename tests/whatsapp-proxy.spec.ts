@@ -348,6 +348,8 @@ test("trusts each released WhatsApp config digest only under its own version", (
     ["1.1.0", "1577c9b88b772a8cb07c64f83c88951d7497beb8c5db4575f7349551bc20798d"],
     ["1.1.1", "b05e3a9e780c3038145cb9180c9e89aa9c95477cf915131d116a232be894e3cc"],
     ["1.1.1", "8cec00f6ab048962400d68ed8946fe5f1d7988bd46b2c1ee2ad36cf8a8044996"],
+    ["1.1.4", "86f48e8e50954b340b5fbb49cfeee86741212a48a0cb16ed33d19378a7c141dc"],
+    ["1.1.4", "ef51061fcf6225d3bd7dec81b797894fd1fe173ae3d952e7a5d3deda7c7c789d"],
   ];
   for (const [version, digest] of sources) {
     expect(isManagedWhatsAppImage(version, digest)).toBe(true);

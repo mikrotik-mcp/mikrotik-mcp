@@ -34,6 +34,8 @@ type proxyEndpoint struct {
 type formData struct {
 	Persian  bool
 	Token    string
+	Retry    bool
+	Username string
 	Expiry   string
 	Endpoint proxyEndpoint
 }
@@ -108,11 +110,45 @@ func (p *loginPortal) admit(ip netip.Addr, now time.Time) bool {
 func validCredential(s string, maxBytes int) bool {
 	return len(s) > 0 && len(s) <= maxBytes && utf8.ValidString(s) && strings.IndexFunc(s, unicode.IsControl) == -1
 }
+
+const formCookie = "__Host-wa-form"
+
+func cookieToken(r *http.Request) string {
+	cookie, err := r.Cookie(formCookie)
+	if err != nil || len(cookie.Value) != 48 {
+		return ""
+	}
+	if _, err := hex.DecodeString(cookie.Value); err != nil {
+		return ""
+	}
+	return cookie.Value
+}
+
+func showSignIn(w http.ResponseWriter, r *http.Request, data formData, status int) {
+	// Other open tabs can still submit their form until this browser cookie expires.
+	data.Token = cookieToken(r)
+	if data.Token == "" {
+		var token [24]byte
+		if _, err := rand.Read(token[:]); err != nil {
+			http.Error(w, "Unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		data.Token = hex.EncodeToString(token[:])
+	}
+	http.SetCookie(w, &http.Cookie{Name: formCookie, Value: data.Token, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 600})
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	data.Retry = status == http.StatusForbidden
+	w.WriteHeader(status)
+	loginForm.Execute(w, data)
+}
+
 func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// A native form POST under no-referrer can send Origin: null, even to itself.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'sha256-BOd93siz1yE89xWk8f3+StG6EC2B3GAApZTeKaaiywM='; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
@@ -130,21 +166,11 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	data := formData{Persian: strings.HasPrefix(strings.ToLower(r.Header.Get("Accept-Language")), "fa"), Endpoint: p.endpoint}
 	switch r.Method {
 	case http.MethodGet:
-		var token [24]byte
-		if _, err := rand.Read(token[:]); err != nil {
-			http.Error(w, "Unavailable", 503)
-			return
-		}
-		value := hex.EncodeToString(token[:])
-		http.SetCookie(w, &http.Cookie{Name: "__Host-wa-form", Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 600})
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		data.Token = value
-		loginForm.Execute(w, data)
+		showSignIn(w, r, data, http.StatusOK)
 	case http.MethodPost:
 		if origin := r.Header.Get("Origin"); origin != "" {
-			u, e := url.Parse(origin)
-			if e != nil || u.Scheme != "https" || !strings.EqualFold(u.Host, r.Host) {
-				http.Error(w, "Reload the sign-in form", 403)
+			if !strings.EqualFold(origin, "https://"+r.Host) {
+				showSignIn(w, r, data, http.StatusForbidden)
 				return
 			}
 		}
@@ -153,9 +179,12 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Invalid form", 400)
 			return
 		}
-		cookie, e := r.Cookie("__Host-wa-form")
-		if e != nil || len(cookie.Value) != 48 || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(r.PostForm.Get("csrf"))) != 1 {
-			http.Error(w, "Reload the sign-in form", 403)
+		token := cookieToken(r)
+		if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(r.PostForm.Get("csrf"))) != 1 {
+			if username := r.PostForm.Get("username"); validCredential(username, 253) {
+				data.Username = username
+			}
+			showSignIn(w, r, data, http.StatusForbidden)
 			return
 		}
 		if !p.admit(ip, time.Now()) {
@@ -182,7 +211,6 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Access was not granted", 403)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: "__Host-wa-form", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1})
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		data.Expiry = expires.UTC().Format("15:04 UTC, 2 Jan 2006")
 		loginForm.Execute(w, data)

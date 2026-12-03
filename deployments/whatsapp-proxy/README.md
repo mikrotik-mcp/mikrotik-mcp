@@ -12,7 +12,7 @@ Choose one chat mapping and one media mapping. The upstream client guidance asso
 
 ## Run the RADIUS portal and proxy
 
-Version 1.1.1 starts in managed mode. Phones sign in on an HTTPS page using their User Manager credentials and then connect directly from the native WhatsApp app. A successful login authorizes the public source IP seen by the container for one hour by default, capped by the RADIUS `Session-Timeout` attribute. Every device behind that same public IP can use the relay during that time. A phone that switches networks must sign in again.
+Version 1.1.4 starts in managed mode. Phones sign in on an HTTPS page using their User Manager credentials and then connect directly from the native WhatsApp app. A successful login authorizes the public source IP seen by the container for one hour by default, capped by the RADIUS `Session-Timeout` attribute. Every device behind that same public IP can use the relay during that time. A phone that switches networks must sign in again.
 
 Use a DNS-only record with your provider, pointing directly to the ingress IP. Substitute your own hostname for `wa.example.net`. Prepare two private directories outside the source checkout.
 
@@ -37,7 +37,7 @@ docker run -d --name whatsapp-proxy --restart unless-stopped \
   --mount "type=bind,src=${PWD}/wa-access,dst=/run/whatsapp-access,readonly" \
   --mount "type=bind,src=${PWD}/wa-private,dst=/run/whatsapp-private,readonly" \
   --mount type=volume,source=whatsapp-usage,target=/run/whatsapp-usage \
-  docker.io/alimaster/mikrotik-whatsapp-proxy:1.1.1
+  docker.io/alimaster/mikrotik-whatsapp-proxy:1.1.4
 ```
 
 For a standalone test, grant a test account by creating its marker. On RouterOS, manage this setting in the dashboard.
@@ -49,6 +49,8 @@ touch "wa-access/allow-${USER_DIGEST}"
 ```
 
 Open `https://wa.example.net:8443/` on the same connection the phone will use for WhatsApp. After signing in, tap **Open WhatsApp** or enter the displayed address and ports under **Settings → Storage and data → Proxy → Set up proxy**. The success page includes the expiry in UTC. [WhatsApp Help Center](https://faq.whatsapp.com/520504143274092)
+
+The password field supports password managers and has an eye button to show or hide what you entered. If the browser cookie expires, enter the password again in the refreshed form. If it keeps refreshing, open the portal in the phone’s browser and allow cookies for the site. The portal sends a `noindex` directive on its HTTP responses and sign-in page.
 
 ### Ports, expiry and certificates
 
@@ -84,7 +86,7 @@ From the repository root, build a local image, then exercise chat, media and the
 
 ```sh
 IMAGE=docker.io/alimaster/mikrotik-whatsapp-proxy
-VERSION=1.1.1
+VERSION=1.1.4
 go -C deployments/whatsapp-proxy/portal test -race ./...
 docker buildx build --load --tag "${IMAGE}:test" deployments/whatsapp-proxy
 ```
