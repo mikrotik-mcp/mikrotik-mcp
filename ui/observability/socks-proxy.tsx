@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Settings2 } from "lucide-react";
 import { SocksUserManager } from "./aaa";
+import { SocksUserAccess } from "./socks-user-access";
 import { postJson } from "./api";
 import { DetailList, Field, Switch, TextInput } from "./kit";
 import {
@@ -40,7 +41,8 @@ type Settings = Pick<Container, "startOnBoot" | "logging" | "memoryMax">;
 type Action = "start" | "stop" | "settings";
 const tabs = [
   { value: "service", label: "Service" },
-  { value: "users", label: "RADIUS accounts" },
+  { value: "access", label: "User access" },
+  { value: "users", label: "Global RADIUS accounts" },
   { value: "paths", label: "Traffic paths" },
   { value: "native", label: "Native RouterOS" },
 ] as const;
@@ -131,17 +133,20 @@ function SocksWorkspace({ device, picker }: { device: string; picker: ReactNode 
       <PageIntro
         eyebrow="Users & VPN"
         heading="SOCKS5"
-        lead="Manage the proxy listener, User Manager accounts and outgoing traffic paths."
+        lead="Manage your SOCKS5 listener, per-user access and outgoing traffic paths."
         actions={picker}
       />
       {navigation}
-      {loadError && (
+      {tab !== "access" && loadError && (
         <MonitorNote tone="bad" role="alert">
           {loadError}
         </MonitorNote>
       )}
-      {notice && <MonitorNote role="status">{notice}</MonitorNote>}
-      {!data && !loadError && <MonitorEmpty compact title="Reading SOCKS5 configuration…" />}
+      {tab !== "access" && notice && <MonitorNote role="status">{notice}</MonitorNote>}
+      {tab === "access" && <SocksUserAccess device={device} />}
+      {tab !== "access" && !data && !loadError && (
+        <MonitorEmpty compact title="Reading SOCKS5 configuration…" />
+      )}
       {data && tab === "service" && (
         <>
           <MonitorPanel

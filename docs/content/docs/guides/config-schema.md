@@ -162,6 +162,12 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
             "type": "string",
             "minLength": 1
           },
+          "accessDirectory": {
+            "description": "Policy directory mounted read-only at /run/socks-access by this SOCKS5 container.",
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^\\/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\\/)+[A-Za-z0-9_-][A-Za-z0-9_.-]*$"
+          },
           "publicHost": {
             "anyOf": [
               {

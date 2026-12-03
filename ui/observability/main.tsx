@@ -398,8 +398,9 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
     ],
   },
   socks5: {
-    what: "Manage the SOCKS5 container, User Manager accounts and destination routing on the selected router.",
+    what: "Manage the SOCKS5 container, individual proxy access, User Manager accounts and destination routing on the selected router.",
     tips: [
+      "In User access, allow or block SOCKS5 for each username. Global RADIUS accounts controls the account across all RADIUS services.",
       "Choose SOCKS5 in Telegram and enter the listener address, port and User Manager credentials. Plain SOCKS5 sends those credentials in clear text.",
     ],
   },

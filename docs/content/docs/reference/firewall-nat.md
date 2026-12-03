@@ -5,6 +5,7 @@ description: "NAT rules: src/dst-nat, masquerade, redirect (`/ip firewall nat`).
 
 ## Tools
 
+- [Count Established TCP Connections to an IPv4 Service](#count_established_tcp_connections)
 - [Create IPv4 Firewall NAT Rule](#create_nat_rule)
 - [List IPv4 Firewall NAT Rules](#list_nat_rules)
 - [Get IPv4 Firewall NAT Rule Details](#get_nat_rule)
@@ -13,6 +14,17 @@ description: "NAT rules: src/dst-nat, masquerade, redirect (`/ip firewall nat`).
 - [Move IPv4 Firewall NAT Rule](#move_nat_rule)
 - [Enable IPv4 Firewall NAT Rule](#enable_nat_rule)
 - [Disable IPv4 Firewall NAT Rule](#disable_nat_rule)
+
+## count_established_tcp_connections
+
+**Count Established TCP Connections to an IPv4 Service** · Risk: **read**
+
+Count established IPv4 TCP connections to a service by its actual backend address and port, including direct and destination-NAT clients. Reads RouterOS connection tracking without returning client addresses. This is a point-in-time count of tracked connections.
+
+| Parameter | Required | Definition                                                                                                                                                                   |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `address` | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `port`    | Yes      | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                             |
 
 ## create_nat_rule
 

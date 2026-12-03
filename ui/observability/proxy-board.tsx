@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./api";
 import { MonitorEmpty, RouterPicker } from "./monitoring-ui";
@@ -6,15 +6,26 @@ import type { DevicesPayload } from "./types";
 
 export function useProxyRead<T>(url: string, revision: number, interval: number) {
   const [result, setResult] = useState<{ url: string; data?: T; error?: string }>({ url });
+  // An older poll can complete after a confirmed write. Discard its stale snapshot.
+  const generation = useRef(0);
+  function updateConfirmed(update: (data: T) => T) {
+    generation.current++;
+    setResult((previous) =>
+      previous.url === url && previous.data !== undefined
+        ? { url, data: update(previous.data) }
+        : previous,
+    );
+  }
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function read() {
+      const started = generation.current;
       try {
         const data = await api<T>(url, controller.signal);
-        if (!controller.signal.aborted) setResult({ url, data });
+        if (!controller.signal.aborted && started === generation.current) setResult({ url, data });
       } catch (e) {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted && started === generation.current)
           setResult((previous) => ({
             url,
             data: previous.url === url ? previous.data : undefined,
@@ -30,7 +41,7 @@ export function useProxyRead<T>(url: string, revision: number, interval: number)
       clearTimeout(timer);
     };
   }, [url, revision, interval]);
-  return result.url === url ? result : { url };
+  return { ...(result.url === url ? result : { url }), updateConfirmed };
 }
 export function ProxyDevice({
   devices,

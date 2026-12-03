@@ -184,3 +184,112 @@ test("shows the configured expiry limit and recent automatic revocations", async
   await click("Issue link");
   expect(document.querySelector("form")?.textContent).toContain("72 hours");
 });
+
+test("SOCKS5 controls change only a single exact account with per-user pending feedback", async () => {
+  const inventory = {
+    configured: true,
+    canEdit: true,
+    users: [
+      { username: "Ali", enabled: true, globalDisabled: false },
+      { username: "ali", enabled: false, globalDisabled: true },
+    ],
+  };
+  vi.mocked(api).mockImplementation(async (path) =>
+    path.startsWith("/api/socks/access?")
+      ? structuredClone(inventory)
+      : path.startsWith("/api/socks/service?")
+        ? socks
+        : devices(),
+  );
+  let confirm: () => void = () => {};
+  vi.mocked(postJson).mockImplementation(async () => {
+    await new Promise<void>((done) => {
+      confirm = done;
+    });
+    inventory.users[0]!.enabled = false;
+    return { ok: true, username: "Ali", enabled: false };
+  });
+  await act(async () => root.render(h(SocksProxyView, { devices: devices() })));
+  await click("User access");
+  const toggle = (name: string) =>
+    host.querySelector<HTMLButtonElement>(
+      `[role="switch"][aria-label="SOCKS5 access for ${name}"]`,
+    )!;
+  expect(host.textContent).toContain("Global RADIUS account disabled");
+  expect(toggle("ali").disabled).toBe(false);
+  await act(async () => toggle("Ali").click());
+  expect(toggle("Ali").getAttribute("aria-busy")).toBe("true");
+  expect(toggle("Ali").getAttribute("aria-checked")).toBe("true");
+  expect(toggle("Ali").disabled).toBe(true);
+  expect(toggle("ali").disabled).toBe(false);
+  expect(postJson).toHaveBeenCalledExactlyOnceWith("/api/socks/access?device=home", {
+    username: "Ali",
+    enabled: false,
+  });
+  await act(async () => confirm());
+  expect(toggle("Ali").getAttribute("aria-checked")).toBe("false");
+  expect(host.textContent).toContain("Change confirmed.");
+  expect(postJson).toHaveBeenCalledTimes(1);
+});
+
+test("rejects an unconfirmed reply and surfaces the error beside only the affected user", async () => {
+  const inventory = {
+    configured: true,
+    canEdit: true,
+    users: [
+      { username: "alice", enabled: true, globalDisabled: false },
+      { username: "bob", enabled: true, globalDisabled: false },
+    ],
+  };
+  vi.mocked(api).mockImplementation(async (path) =>
+    path.startsWith("/api/socks/access?")
+      ? inventory
+      : path.startsWith("/api/socks/service?")
+        ? socks
+        : devices(),
+  );
+  vi.mocked(postJson).mockResolvedValue({ ok: true, username: "bob", enabled: false });
+  await act(async () => root.render(h(SocksProxyView, { devices: devices() })));
+  await click("User access");
+  const toggle = host.querySelector<HTMLButtonElement>(
+    '[role="switch"][aria-label="SOCKS5 access for alice"]',
+  )!;
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  expect(toggle.closest("li")?.querySelector('[role="alert"]')?.textContent).toContain(
+    "did not confirm",
+  );
+  expect(
+    host
+      .querySelector('[aria-label="SOCKS5 access for bob"]')
+      ?.closest("li")
+      ?.querySelector('[role="alert"]'),
+  ).toBeNull();
+  expect(postJson).toHaveBeenCalledTimes(1);
+});
+
+test("read-only policy disables writes and a router without a policy shows no permission switches", async () => {
+  const inventory = {
+    configured: true,
+    canEdit: false,
+    users: [{ username: "alice", enabled: true, globalDisabled: false }],
+  };
+  vi.mocked(api).mockImplementation(async (path) =>
+    path.startsWith("/api/socks/access?device=home")
+      ? inventory
+      : path.startsWith("/api/socks/access?")
+        ? { configured: false, canEdit: false, users: [] }
+        : path.startsWith("/api/socks/service?")
+          ? socks
+          : devices(),
+  );
+  await act(async () => root.render(h(SocksProxyView, { devices: devices() })));
+  await click("User access");
+  expect(host.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true);
+  expect(host.textContent).toContain("read-only access");
+  await act(async () => root.render(h(SocksProxyView, { devices: devices("branch") })));
+  await click("User access");
+  expect(host.textContent).toContain("not configured on this router");
+  expect(host.querySelector('[role="switch"]')).toBeNull();
+  expect(postJson).not.toHaveBeenCalled();
+});

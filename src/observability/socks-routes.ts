@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listSocksAccess, setSocksAccess, SocksAccessError, setInput } from "../socks5/access";
 import { createContext } from "../core/context";
 import { parseFlagLegend, parseKeyValues, parseRecords } from "../core/routeros-parse";
 import { getDevice, resolveDeviceName } from "../core/runtime";
@@ -105,7 +106,7 @@ async function routingFor(device: string, iface: string) {
 }
 
 export async function socksRoutes(req: Request, url: URL) {
-  if (url.pathname !== "/api/socks/service") return null;
+  if (url.pathname !== "/api/socks/service" && url.pathname !== "/api/socks/access") return null;
   try {
     const id = url.searchParams.get("device");
     if (!id) throw new DashboardInputError(400, "Select a router.");
@@ -114,6 +115,38 @@ export async function socksRoutes(req: Request, url: URL) {
       device = resolveDeviceName(id);
     } catch {
       return json({ error: "Unknown or disabled router." }, 404);
+    }
+    if (url.pathname === "/api/socks/access") {
+      const ctx = createContext(undefined, device);
+      if (req.method === "GET") return json(await listSocksAccess(ctx));
+      if (req.method !== "POST") return json({ error: "Use GET or POST." }, 405);
+      if (
+        req.headers.get("sec-fetch-site") === "cross-site" ||
+        req.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() !==
+          "application/json"
+      )
+        return json({ error: "A same-origin JSON request is required." }, 403);
+      const input = setInput.parse(JSON.parse(await readOperationBody(req)));
+      let ok = false;
+      const start = Date.now();
+      try {
+        const result = await setSocksAccess(ctx, input);
+        ok = true;
+        return json(result);
+      } finally {
+        recordToolCall({
+          device,
+          tool: "set_socks5_user_access",
+          title: "Set Per-User SOCKS5 Access",
+          risk: "WRITE_IDEMPOTENT",
+          ts: start,
+          durationMs: Date.now() - start,
+          isError: !ok,
+          args: { ...input, source: "dashboard" },
+          output: ok ? "SOCKS user access verified." : "SOCKS user access not confirmed.",
+          hasStructured: false,
+        });
+      }
     }
     if (!permitted(device, "get_container"))
       throw new DashboardInputError(403, "Outside the current device access scope.");
@@ -194,7 +227,8 @@ export async function socksRoutes(req: Request, url: URL) {
   } catch (e) {
     if (e instanceof z.ZodError || e instanceof SyntaxError)
       return json({ error: "Invalid SOCKS5 service settings." }, 400);
-    if (e instanceof DashboardInputError) return json({ error: e.message }, e.status);
+    if (e instanceof DashboardInputError || e instanceof SocksAccessError)
+      return json({ error: e.message }, e.status);
     return errorResponse(e);
   }
 }

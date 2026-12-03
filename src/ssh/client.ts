@@ -720,6 +720,23 @@ export class MikroTikSSHClient {
     });
   }
 
+  /** Execute related, bounded operations on one authenticated subsystem. */
+  async runSftp<T>(mode: "read" | "write", work: (sftp: SFTPWrapper) => Promise<T>): Promise<T> {
+    // Preserve application-level errors while transfer() separately bounds a dead channel.
+    const result = await this.transfer<{ value: T } | { error: unknown }>(
+      mode,
+      30_000,
+      (sftp, done) => {
+        void work(sftp).then(
+          (value) => done(null, { value }),
+          (error) => done(null, { error }),
+        );
+      },
+    );
+    if ("error" in result) throw result.error;
+    return result.value;
+  }
+
   /**
    * Open the SFTP subsystem and keep it open, for callers that list, stream or
    * rename files (the dashboard Files page). The caller ends it.

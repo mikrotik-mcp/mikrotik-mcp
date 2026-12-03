@@ -56,3 +56,15 @@ test("IPv4 raw inspection can be limited to a chain and NAT to a port expression
   expect(await run("list_nat_rules", { dst_port_filter: "1080" })).toContain("No NAT rules");
   expect(command.mock.calls[1][0]).toBe('/ip firewall nat print where dst-port~"1080"');
 });
+
+test("counts the translated TCP endpoint and preserves unknown connection state", async () => {
+  const tool = "count_established_tcp_connections";
+  const args = { address: "172.20.1.2", port: 1080 };
+  command.mockResolvedValueOnce("2\r\n").mockResolvedValueOnce("unknown").mockResolvedValueOnce("");
+  expect(await run(tool, args)).toMatchObject({ structuredContent: { count: 2 } });
+  expect(command.mock.calls[0][0]).toContain("reply-src-port=1080");
+  expect(command.mock.calls[0][0]).toContain("172.20.1.2:1080");
+  expect(await run(tool, args)).toMatchObject({ isError: true });
+  expect(await run(tool, args)).toMatchObject({ isError: true });
+  expect(() => run(tool, { ...args, port: 0 })).toThrow();
+});

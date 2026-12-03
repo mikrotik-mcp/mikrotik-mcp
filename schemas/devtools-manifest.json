@@ -988,7 +988,12 @@
       "group": "Security",
       "description": "Inspect the native RouterOS SOCKS proxy listener and authentication settings (`/ip socks`).",
       "alwaysOn": false,
-      "tools": ["get_socks5_radius_endpoint", "get_socks_settings"]
+      "tools": [
+        "list_socks5_user_access",
+        "set_socks5_user_access",
+        "get_socks5_radius_endpoint",
+        "get_socks_settings"
+      ]
     },
     {
       "slug": "mtproxy",
@@ -1027,6 +1032,7 @@
       "description": "NAT rules: src/dst-nat, masquerade, redirect (`/ip firewall nat`).",
       "alwaysOn": false,
       "tools": [
+        "count_established_tcp_connections",
         "create_nat_rule",
         "list_nat_rules",
         "get_nat_rule",
@@ -6414,6 +6420,26 @@
       }
     },
     {
+      "name": "list_socks5_user_access",
+      "module": "socks",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "set_socks5_user_access",
+      "module": "socks",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "get_socks5_radius_endpoint",
       "module": "socks",
       "group": "Security",
@@ -6540,6 +6566,14 @@
     {
       "name": "move_web_proxy_access_rule",
       "module": "web-proxy",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "count_established_tcp_connections",
+      "module": "firewall-nat",
       "group": "Security",
       "noDevice": false,
       "requires": null,

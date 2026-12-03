@@ -171,6 +171,44 @@ async function updateNatRule(
 
 export const firewallNatTools: ToolModule = [
   defineTool({
+    name: "count_established_tcp_connections",
+    title: "Count Established TCP Connections to an IPv4 Service",
+    annotations: READ,
+    description:
+      "Count established IPv4 TCP connections to a service by its actual backend address and port, including direct and destination-NAT clients. Reads RouterOS connection tracking without returning client addresses. This is a point-in-time count of tracked connections.",
+    inputSchema: { address: z.ipv4(), port: z.number().int().min(1).max(65535) },
+    async handler({ address, port }, ctx) {
+      const base =
+        "/ip firewall connection print count-only where protocol=tcp tcp-state=established";
+      const split = new Cmd(base)
+        .set("reply-src-address", address)
+        .set("reply-src-port", port)
+        .build();
+      const combined = new Cmd(base).set("reply-src-address", `${address}:${port}`).build();
+      // Older RouterOS tables report one address:port property. Inspect a tracked
+      // TCP row first so an unsupported filter cannot silently report zero clients.
+      const cmd = new Cmd(
+        ":local sample [:pick [/ip firewall connection find where protocol=tcp tcp-state=established] 0];",
+      )
+        .raw(
+          ":if ([:len $sample]=0) do={:put 0} else={:local row [/ip firewall connection get $sample];",
+        )
+        .raw(`:if ([:len [:tostr ($row->"reply-src-port")]]>0) do={${split}} else={`)
+        .raw(
+          `:if ([:typeof [:find [:tostr ($row->"reply-src-address")] ":"]]="num") do={${combined}} else={:put "unknown"}}}`,
+        )
+        .build();
+      const reply = (await executeMikrotikCommand(cmd, ctx)).trim();
+      if (!/^\d+$/.test(reply) || !Number.isSafeInteger(Number(reply))) {
+        return { isError: true, text: "Unable to verify the established TCP connection count." };
+      }
+      return {
+        text: `Established TCP connections: ${reply}`,
+        structuredContent: { count: Number(reply) },
+      };
+    },
+  }),
+  defineTool({
     name: "create_nat_rule",
     title: "Create IPv4 Firewall NAT Rule",
     annotations: WRITE,

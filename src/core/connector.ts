@@ -1,3 +1,4 @@
+import type { SFTPWrapper } from "ssh2";
 /**
  * The single choke point through which every tool talks to the device.
  *
@@ -296,6 +297,24 @@ export function toRecords(rows: unknown): ParsedRecords {
   for (const row of out)
     for (const k of Object.keys(row)) if (!columns.includes(k)) columns.push(k);
   return { format: out.length === 0 ? "empty" : "detail", columns, rows: out };
+}
+
+/** One fresh, timeout-bounded SFTP channel for related policy file operations. */
+export async function withDeviceSftp<T>(
+  name: string,
+  mode: "read" | "write",
+  work: (sftp: SFTPWrapper) => Promise<T>,
+) {
+  const dc = getDevice(name);
+  if (isMacTelnetDevice(dc)) throw new Error("SFTP requires an SSH-configured router.");
+  const ssh = new MikroTikSSHClient({ ...sshOptionsOf(dc), jump: resolveJump(dc) });
+  if (!(await ssh.connect()))
+    throw new DeviceConnectionError(name, connectErrorMessage(name, dc, ssh.lastError));
+  try {
+    return await ssh.runSftp(mode, work);
+  } finally {
+    ssh.disconnect();
+  }
 }
 
 /**

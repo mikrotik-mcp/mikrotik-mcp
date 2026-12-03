@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.31.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1038,
+  "toolCount": 1041,
   "tools": [
     {
       "name": "create_client_check",
@@ -16055,6 +16055,50 @@
       }
     },
     {
+      "name": "list_socks5_user_access",
+      "title": "List RADIUS Account SOCKS5 Access",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "List exact User Manager usernames with their global disabled flag and independent SOCKS5 policy. Verify the configured read-only container policy mount and sentinel via SFTP.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_socks5_user_access",
+      "title": "Set Per-User SOCKS5 Access",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Enable or disable the SOCKS5 login of one exact existing User Manager username. Update only its dedicated SFTP deny marker and verify the resulting state. Global RADIUS status, credentials and other services are preserved. Applies to subsequent login attempts.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["username", "enabled"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "get_socks5_radius_endpoint",
       "title": "Get Managed SOCKS5 RADIUS Endpoint",
       "risk": "read",
@@ -16383,6 +16427,35 @@
           }
         },
         "required": ["rule_id", "destination"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "count_established_tcp_connections",
+      "title": "Count Established TCP Connections to an IPv4 Service",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Count established IPv4 TCP connections to a service by its actual backend address and port, including direct and destination-NAT clients. Reads RouterOS connection tracking without returning client addresses. This is a point-in-time count of tracked connections.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        },
+        "required": ["address", "port"],
         "additionalProperties": false
       }
     },

@@ -1,11 +1,36 @@
+import { listSocksAccess, setSocksAccess, setInput } from "../socks5/access";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { defineTool, READ } from "../core/registry";
+import { defineTool, READ, WRITE_IDEMPOTENT } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, looksLikeError, commandUnsupported, isEmpty } from "../core/routeros";
 import { containerRead, resolveContainerItem } from "./_container-safety";
 
 export const socksTools: ToolModule = [
+  defineTool({
+    name: "list_socks5_user_access",
+    title: "List RADIUS Account SOCKS5 Access",
+    annotations: READ,
+    description:
+      "List exact User Manager usernames with their global disabled flag and independent SOCKS5 policy. Verify the configured read-only container policy mount and sentinel via SFTP.",
+    async handler(_args, ctx) {
+      const result = await listSocksAccess(ctx);
+      return { text: JSON.stringify(result), structuredContent: result };
+    },
+  }),
+  defineTool({
+    name: "set_socks5_user_access",
+    title: "Set Per-User SOCKS5 Access",
+    annotations: WRITE_IDEMPOTENT,
+    hostOnly: true,
+    description:
+      "Enable or disable the SOCKS5 login of one exact existing User Manager username. Update only its dedicated SFTP deny marker and verify the resulting state. Global RADIUS status, credentials and other services are preserved. Applies to subsequent login attempts.",
+    inputSchema: setInput.shape,
+    async handler(args, ctx) {
+      const result = await setSocksAccess(ctx, args);
+      return { text: JSON.stringify(result), structuredContent: result };
+    },
+  }),
   defineTool({
     name: "get_socks5_radius_endpoint",
     title: "Get Managed SOCKS5 RADIUS Endpoint",

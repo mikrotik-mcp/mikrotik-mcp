@@ -1757,6 +1757,12 @@ function SettingsTab({
   );
 }
 
+const SOCKS_GLOBAL_USERS_CONFIG = {
+  ...UM_USERS_CONFIG,
+  eyebrow: "Global RADIUS accounts",
+  lead: "These User Manager accounts are shared by all RADIUS services. To change only SOCKS5 access, use the User access tab.",
+};
+
 /** Reuse the same account actions, permissions and device scope from the SOCKS5 page. */
 export function SocksUserManager({
   device,
@@ -1769,7 +1775,12 @@ export function SocksUserManager({
 }) {
   return (
     <section className="aaa-page">
-      <EntityManager config={UM_USERS_CONFIG} device={device} tabs={tabs} router={router} />
+      <EntityManager
+        config={SOCKS_GLOBAL_USERS_CONFIG}
+        device={device}
+        tabs={tabs}
+        router={router}
+      />
     </section>
   );
 }

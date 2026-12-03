@@ -1,0 +1,67 @@
+#!/bin/bash
+set -euo pipefail
+if [[ ${1:-} != --run ]]; then
+    exec /usr/bin/tini -- /bin/bash /opt/socks5-access/start-socks --run
+fi
+umask 077
+chmod 0700 /run/socks-private
+: "${RADIUS_SERVER:?expected IPv4:port}"
+if [[ -f /run/socks-private/tls/radius.secret ]]; then
+    RADIUS_SECRET=$(< /run/socks-private/tls/radius.secret)
+fi
+: "${RADIUS_SECRET:?expected NAS secret in /run/socks-private/tls/radius.secret or RADIUS_SECRET}"
+if [[ -n ${SOCKS_EXTERNAL_IPV4:-} ]]; then
+    [[ "$SOCKS_EXTERNAL_IPV4" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]
+fi
+[[ "$RADIUS_SERVER" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}:[0-9]{1,5}$ ]]
+[[ "$RADIUS_SECRET" =~ ^[a-zA-Z0-9]{24,128}$ ]]
+test -s /run/socks-private/tls/server.crt && test -s /run/socks-private/tls/server.key
+printf '%s %s 3\n' "$RADIUS_SERVER" "$RADIUS_SECRET" > /run/socks-radius.conf
+unset RADIUS_SECRET
+cat > /run/sockd.conf <<DANTE
+logoutput: stderr
+external.protocol: ipv4
+internal.protocol: ipv4
+internal: 127.0.0.1 port = 1081
+external: ${SOCKS_EXTERNAL_IPV4:-eth0}
+user.privileged: root
+user.unprivileged: nobody
+clientmethod: none
+socksmethod: pam.username
+client pass {
+    from: 127.0.0.1/32 to: 127.0.0.1/32
+}
+DANTE
+for network in 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.88.99.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/4 240.0.0.0/4 ${SOCKS_DENY_CIDRS:-}; do
+    [[ "$network" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]]
+    printf 'socks block { from: 0.0.0.0/0 to: %s }\n' "$network" >> /run/sockd.conf
+done
+cat >> /run/sockd.conf <<'DANTE'
+socks pass {
+    from: 127.0.0.1/32 to: 0.0.0.0/0
+    command: connect
+    protocol: tcp
+    proxyprotocol: socks_v5
+    socksmethod: pam.username
+}
+DANTE
+/usr/sbin/danted -V -f /run/sockd.conf
+/usr/sbin/danted -f /run/sockd.conf &
+dante_pid=$!
+cat /opt/socks5-access/socks5-access > /run/socks5-access
+chmod 0755 /run/socks5-access
+/run/socks5-access &
+gate_pid=$!
+/usr/bin/stunnel4 /opt/socks5-access/stunnel.conf &
+tls_pid=$!
+# Files copied over SFTP may be mode 0644. The loader only needs execute
+# permission on its private runtime copy. HAProxy and libraries only need read.
+cat /opt/socks-direct/ld-musl-aarch64.so.1 > /run/socks-haproxy-loader
+chmod 0700 /run/socks-haproxy-loader
+/run/socks-haproxy-loader --library-path /opt/socks-direct/lib /opt/socks-direct/haproxy -db -f /opt/socks5-access/haproxy.cfg &
+proxy_pid=$!
+trap 'kill "$dante_pid" "$tls_pid" "$proxy_pid" "$gate_pid" 2>/dev/null || true' EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+wait -n "$tls_pid" "$dante_pid" "$proxy_pid" "$gate_pid"
+exit 1

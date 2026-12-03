@@ -185,6 +185,17 @@ export const DeviceConfigSchema = z
     socks5: z
       .object({
         containerName: z.string().min(1),
+        accessDirectory: z
+          .string()
+          .max(512)
+          .regex(
+            /^\/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)+[A-Za-z0-9_-][A-Za-z0-9_.-]*$/,
+            "Set a dedicated absolute router directory below a storage volume.",
+          )
+          .optional()
+          .describe(
+            "Policy directory mounted read-only at /run/socks-access by this SOCKS5 container.",
+          ),
         publicHost: z.union([z.hostname(), z.ipv4(), z.ipv6()]),
         publicPort: z.number().int().min(1).max(65535),
       })
