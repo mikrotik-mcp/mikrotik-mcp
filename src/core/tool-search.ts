@@ -170,9 +170,13 @@ const own = (table: Record<string, string[]>, key: string): string[] =>
 /** Expand query tokens with verb synonyms and with the catalog's word for a user's word. */
 function expandQuery(tokens: string[]): Set<string> {
   const out = new Set(tokens);
+  const firewall = tokens.some((t) => t === "firewall" || t === "mangle" || t === "nat");
   for (const t of tokens) {
     for (const s of own(SYNONYMS, t)) out.add(s);
-    for (const s of own(DOMAIN_WORDS, t)) out.add(s);
+    // Firewall statistics are per-rule packet/byte counters; VPN statistics are session usage.
+    const domainWords =
+      firewall && (t === "stats" || t === "statistics") ? ["counters"] : own(DOMAIN_WORDS, t);
+    for (const s of domainWords) out.add(s);
   }
   return out;
 }

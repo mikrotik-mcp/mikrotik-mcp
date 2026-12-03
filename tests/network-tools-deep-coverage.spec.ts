@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { z } from "zod";
 import { networkToolTools } from "../src/tools/network-tools";
 
 const execute = vi.hoisted(() => vi.fn());
@@ -14,6 +15,55 @@ async function call(name: string, args: Record<string, unknown>) {
 beforeEach(() => {
   vi.clearAllMocks();
   execute.mockResolvedValue("");
+});
+
+test("Torch accepts one numeric port, escapes the interface and bounds the sampling interval", async () => {
+  const tool = networkToolTools.find((t) => t.name === "torch_interface")!;
+  const schema = z.object(tool.inputSchema);
+  for (const filter of [
+    { port: "1080,1194" },
+    { port: 0 },
+    { port: 65536 },
+    { duration_seconds: 16 },
+    { duration_seconds: 0 },
+    { src_address: "not-a-subnet" },
+  ]) {
+    expect(schema.safeParse({ interface: "ether1", ...filter }).success).toBe(false);
+  }
+  const args = schema.parse({
+    interface: "fiber uplink",
+    ip_protocol: "tcp",
+    port: 1080,
+    src_address: "192.0.2.1",
+    dst_address: "203.0.113.0/24",
+  });
+  execute.mockResolvedValueOnce("old row\rnew row\r\n");
+  expect(await call("torch_interface", args)).toBe("new row");
+  expect(execute).toHaveBeenCalledWith(
+    '/tool torch interface="fiber uplink" duration=5s ip-protocol=tcp port=1080 src-address=192.0.2.1 dst-address=203.0.113.0/24',
+    ctx,
+    { maxMs: 10000 },
+  );
+});
+
+test("Torch reports device errors and empty samples distinctly", async () => {
+  await expect(
+    call("torch_interface", {
+      interface: "ether1",
+      ip_protocol: "icmp",
+      port: 53,
+      duration_seconds: 1,
+    }),
+  ).rejects.toThrow("ICMP");
+  expect(execute).not.toHaveBeenCalled();
+  execute.mockResolvedValueOnce("failure: no such interface");
+  expect(
+    await call("torch_interface", { interface: "missing", duration_seconds: 1 }),
+  ).toMatchObject({ isError: true });
+  execute.mockResolvedValueOnce("\r\n");
+  expect(await call("torch_interface", { interface: "ether1", duration_seconds: 1 })).toContain(
+    "no flow data",
+  );
 });
 
 test("ping bounds execution time and reports success, empty response, and router error", async () => {

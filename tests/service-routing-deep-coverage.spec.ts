@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { createRouting, probeRouting, routingPolicy } from "../src/service-routing/service";
+import { assertDeviceAccess } from "../src/core/scoped-access";
+import {
+  createRouting,
+  probeRouterHttps,
+  probeRouting,
+  routingPolicy,
+} from "../src/service-routing/service";
 
 const mock = vi.hoisted(() => ({
   records: new Map<string, any>(),
@@ -18,14 +24,16 @@ vi.mock("../src/core/runtime", () => ({
   getConfig: () => ({
     devices: { lab: {} },
     serviceProbes: {
+      timeoutMs: 2500,
       targets: {
         approved: {
           kind: "https",
           host: "example.com",
           path: "/health",
           port: 443,
-          addresses: ["203.0.113.5"],
+          addresses: ["203.0.113.5", "2001:db8::5"],
         },
+        tcpOnly: { kind: "tcp", host: "example.com", port: 443, addresses: ["203.0.113.5"] },
       },
     },
   }),
@@ -84,6 +92,87 @@ beforeEach(() => {
   mock.execute.mockImplementation(async (command: string) => {
     mock.commands.push(command);
     return mock.response;
+  });
+});
+
+describe("standalone router HTTPS probe", () => {
+  it("checks the selected router's read scope before DNS or device I/O", async () => {
+    vi.mocked(assertDeviceAccess).mockImplementationOnce(() => {
+      throw new Error("scope denied");
+    });
+    await expect(probeRouterHttps("approved", undefined, ctx)).rejects.toThrow("scope denied");
+    expect(assertDeviceAccess).toHaveBeenCalledWith(["lab"], "probe_router_https", "READ");
+    expect(mock.resolve).not.toHaveBeenCalled();
+    expect(mock.execute).not.toHaveBeenCalled();
+  });
+  it("uses a single bounded TLS-verified HEAD to the pinned address, without a saved policy", async () => {
+    const result = await probeRouterHttps("approved", undefined, ctx);
+    expect(result).toMatchObject({
+      target: "approved",
+      address: "203.0.113.5",
+      status: "finished",
+      code: 200,
+    });
+    expect(mock.resolve).toHaveBeenCalledWith("example.com", 2500);
+    expect(mock.execute).toHaveBeenCalledOnce();
+    expect(mock.execute).toHaveBeenCalledWith(
+      expect.stringContaining("address=203.0.113.5@main host=example.com"),
+      expect.objectContaining({ device: "lab" }),
+      { maxMs: 5500 },
+    );
+    const [command] = mock.commands;
+    for (const option of [
+      "mode=https",
+      "src-path=/health",
+      "port=443",
+      "http-method=head",
+      "check-certificate=yes",
+      "http-max-redirect-count=0",
+      "duration=2500ms",
+      "idle-timeout=2500ms",
+      "output=none",
+    ]) {
+      expect(command).toContain(option);
+    }
+    expect(command).not.toContain("src-address=");
+    expect(command).not.toContain("url=");
+  });
+
+  it.each(["unconfigured", "__proto__", "tcpOnly"])(
+    "rejects unapproved HTTPS alias %s before DNS or device I/O",
+    async (alias) => {
+      await expect(probeRouterHttps(alias, undefined, ctx)).rejects.toThrow("HTTPS alias");
+      expect(mock.resolve).not.toHaveBeenCalled();
+      expect(mock.execute).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses a mixed approved/unapproved DNS result even with an explicit source address", async () => {
+    mock.addresses = ["203.0.113.5", "127.0.0.1"];
+    await expect(probeRouterHttps("approved", "192.0.2.1", ctx)).rejects.toThrow("approved");
+    expect(mock.execute).not.toHaveBeenCalled();
+  });
+
+  it("binds the source address and chooses its family from the approved DNS answers", async () => {
+    mock.addresses = ["203.0.113.5", "2001:db8::5"];
+    const result = await probeRouterHttps("approved", "2001:db8::1", ctx);
+    expect(result.address).toBe("2001:db8::5");
+    expect(mock.commands[0]).toContain("address=2001:db8::5@main");
+    expect(mock.commands[0]).toContain("src-address=2001:db8::1");
+    mock.execute.mockClear();
+    mock.addresses = ["203.0.113.5"];
+    await expect(probeRouterHttps("approved", "2001:db8::1", ctx)).rejects.toThrow("family");
+    expect(mock.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "failure: SSL: certificate verification failed",
+    '{"status":"failed"}',
+    "invalid output",
+  ])("does not report a finished HTTPS probe after %s", async (response) => {
+    mock.response = response;
+    await expect(probeRouterHttps("approved", undefined, ctx)).rejects.toThrow();
+    expect(mock.execute).toHaveBeenCalledOnce();
   });
 });
 

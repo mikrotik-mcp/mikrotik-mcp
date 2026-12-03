@@ -5,6 +5,10 @@
   "properties": {
     "name": {
       "type": "string"
+    },
+    "exists_only": {
+      "description": "Return only whether this exact user exists",
+      "type": "boolean"
     }
   },
   "required": ["name"],

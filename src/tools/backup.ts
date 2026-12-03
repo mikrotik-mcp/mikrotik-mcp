@@ -22,6 +22,24 @@ import { isMacTelnetDevice } from "../core/transport";
 
 export const backupTools: ToolModule = [
   defineTool({
+    name: "list_files",
+    title: "List Router File Metadata",
+    annotations: READ,
+    description:
+      "List files and directories of any type on the router, including USB and container storage. " +
+      "Returns names, types and sizes without reading contents. Use backup_info for an exact filename and its timestamp.",
+    inputSchema: {
+      name_filter: z.string().min(1).optional().describe("RouterOS name regex, e.g. home-socks5"),
+    },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/file print").set("proplist", "name,type,size");
+      if (a.name_filter) cmd.raw(`where name~${quoted(a.name_filter)}`);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return { text: result, isError: true };
+      return isEmpty(result) ? "No files matched." : `FILES:\n\n${result}`;
+    },
+  }),
+  defineTool({
     name: "create_backup",
     title: "Create System Backup",
     annotations: WRITE,
@@ -498,8 +516,8 @@ export const backupTools: ToolModule = [
     annotations: READ,
     description:
       "Returns detailed metadata for a specific file on the device filesystem" +
-      " (`/file print detail where name=<filename>`). Shows size, creation time, type, and other" +
-      " file attributes. For scanning all backup files use `list_backups`; to retrieve the file" +
+      " including size, type and the timestamp supported by this RouterOS release. File contents" +
+      " are never requested. Use `list_files` to search arbitrary files or `list_backups` for backups; to retrieve the file" +
       " contents use `download_file`.",
     inputSchema: {
       filename: z.string(),
@@ -507,10 +525,22 @@ export const backupTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Getting backup info: filename=${a.filename}`);
 
-      const result = await executeMikrotikCommand(
-        `/file print detail where name=${quoteValue(a.filename)}`,
-        ctx,
-      );
+      const metadata = (timestamp: string) =>
+        new Cmd("/file print detail")
+          .set("proplist", `name,type,size,${timestamp}`)
+          .raw(`where name=${quoted(a.filename)}`)
+          .build();
+      // RouterOS 7.16 replaced creation-time with last-modified.
+      let result: string;
+      try {
+        result = await executeMikrotikCommand(metadata("last-modified"), ctx);
+      } catch (error) {
+        if (!/input does not match any value of value-name/i.test(String(error))) throw error;
+        result = "input does not match any value of value-name";
+      }
+      if (/input does not match any value of value-name/i.test(result))
+        result = await executeMikrotikCommand(metadata("creation-time"), ctx);
+      if (looksLikeError(result)) return { text: result, isError: true };
       if (isEmpty(result)) return `Backup file '${a.filename}' not found.`;
       return `BACKUP FILE DETAILS:\n\n${result}`;
     },

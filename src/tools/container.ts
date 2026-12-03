@@ -125,8 +125,66 @@ function settings(cmd: Cmd, a: Record<string, unknown>): string {
 }
 const detailCommand = (id: string): string =>
   new Cmd("/container print").raw("detail where").set(".id", id).build();
+const vethAddress = z.union([z.cidrv4(), z.cidrv6()]);
 
 const deviceTools: ToolModule = [
+  defineTool({
+    name: "list_veth_interfaces",
+    title: "List Container VETH Interfaces",
+    annotations: READ,
+    description:
+      "List virtual Ethernet interfaces for containers (/interface veth), including container-side IP addresses and the IPv4 gateway. Supply an exact name and detail=true for MACs, IPv6 gateway and running state.",
+    inputSchema: {
+      name: textValue.optional().describe("Exact VETH interface name"),
+      detail: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/interface veth print");
+      if (a.detail) cmd.raw("detail");
+      else cmd.set("proplist", "name,address,gateway");
+      if (a.name) cmd.raw("where").set("name", a.name);
+      const result = await containerRead(cmd.build(), ctx);
+      return result.trim() ? `VETH INTERFACES:\n\n${result}` : "No matching VETH interfaces.";
+    },
+  }),
+  defineTool({
+    name: "create_veth_interface",
+    title: "Create a Container VETH Interface",
+    annotations: WRITE,
+    description:
+      "Create a standalone virtual Ethernet interface (/interface veth add) with static container-side IP addresses and optional default gateways. Use add_bridge_port to attach it to an existing bridge.",
+    inputSchema: {
+      name: textValue,
+      address: z
+        .union([vethAddress, z.array(vethAddress).min(1)])
+        .describe("Container IP with prefix, or a list of IPv4/IPv6 addresses with prefixes"),
+      gateway: z.ipv4().optional().describe("IPv4 gateway inside the container"),
+      gateway6: z.ipv6().optional().describe("IPv6 gateway inside the container"),
+      comment: z.string().optional(),
+    },
+    async handler(a, ctx) {
+      const count = await containerRead(
+        new Cmd("/interface print count-only where").set("name", a.name).build(),
+        ctx,
+      );
+      if (count.trim() !== "0")
+        throw new Error("Interface name already exists or uniqueness could not be verified.");
+      const cmd = new Cmd("/interface veth add")
+        .set("name", a.name)
+        .set("address", Array.isArray(a.address) ? a.address.join(",") : a.address)
+        .opt("gateway", a.gateway)
+        .opt("gateway6", a.gateway6)
+        .opt("comment", a.comment);
+      await containerWrite(cmd.build(), ctx);
+      const details = await containerReadBack(
+        new Cmd("/interface veth print detail where").set("name", a.name).build(),
+        ctx,
+      );
+      return details.trim()
+        ? `VETH creation accepted.\n\n${details}`
+        : "VETH add accepted; read-back UNVERIFIED.";
+    },
+  }),
   defineTool({
     name: "list_containers",
     title: "List Containers",
@@ -222,7 +280,7 @@ const deviceTools: ToolModule = [
     title: "Update Container",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Update exactly one container. Runtime settings require positive fully-stopped evidence; logging, comment and start_on_boot can change without stopping. Named env/mount lists can affect other consumers. Inspect target syntax; no automatic compatibility retries.",
+      "Update exactly one container. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
     inputSchema: { ...IDENTITY, ...SETTINGS },
     async handler(a, ctx) {
       validateSettings(a);
@@ -242,12 +300,12 @@ const deviceTools: ToolModule = [
       annotations: operation === "remove" ? DESTRUCTIVE : WRITE,
       description:
         operation === "remove"
-          ? "Remove exactly one container after a positive stopped check. Back up application data first; do not assume root-dir survives removal. Does not separately delete volumes/layers. Verify absence; never blindly retry an ambiguous write."
+          ? "Remove exactly one container after confirming it is stopped or its image extraction has failed. Back up application data first; do not assume root-dir survives removal. Does not separately delete volumes/layers. Verify absence; never blindly retry an ambiguous write."
           : `${operation} exactly one container by stable id, exact unique name or tag. Start requires positive stopped evidence. Asynchronous: inspect state with bounded polling; accepted does not mean healthy/completed.`,
       inputSchema: IDENTITY,
       async handler(a, ctx) {
         const id = await target(a, ctx);
-        if (operation !== "stop") await requireStopped(id, ctx);
+        if (operation !== "stop") await requireStopped(id, ctx, operation === "remove");
         await containerWrite(new Cmd(`/container ${operation}`).set("numbers", id).build(), ctx);
         if (operation === "remove") {
           const count = await containerReadBack(
@@ -315,8 +373,8 @@ const deviceTools: ToolModule = [
     inputSchema: { list_filter: z.string().optional().describe("Exact list name") },
     async handler(a, ctx) {
       const cmd = new Cmd("/container envs print")
-        .raw("detail")
-        .set("proplist", ".id,list,key,disabled");
+        .raw("detail show-ids")
+        .set("proplist", "list,key,disabled");
       if (a.list_filter !== undefined) cmd.raw("where").set("list", a.list_filter);
       return `CONTAINER ENV METADATA (values omitted):\n\n${redactContainerText(await containerRead(cmd.build(), ctx))}`;
     },
@@ -415,6 +473,10 @@ const deviceTools: ToolModule = [
         .describe("Legacy CLI mount name; do not use for current list syntax"),
       src: textValue,
       dst: textValue,
+      mode: z
+        .enum(["ro", "rw", "ro,noexec", "rw,noexec"])
+        .optional()
+        .describe("Mount access mode on supported RouterOS versions. Use ro for read-only access."),
     },
     async handler(a, ctx) {
       if (Boolean(a.list) === Boolean(a.name)) throw new Error("Provide list OR legacy name.");
@@ -437,11 +499,12 @@ const deviceTools: ToolModule = [
           .opt("name", a.name)
           .set("src", a.src)
           .set("dst", a.dst)
+          .opt("mode", a.mode)
           .build(),
         ctx,
       );
       const countAfter = await containerReadBack(
-        `/container mounts print count-only where ${selector}`,
+        new Cmd(`/container mounts print count-only where ${selector}`).opt("mode", a.mode).build(),
         ctx,
       );
       return countAfter.trim() === "1"

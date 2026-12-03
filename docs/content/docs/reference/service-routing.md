@@ -5,6 +5,7 @@ description: "Scoped dual-stack domain policies, router VRF service probes and e
 
 ## Tools
 
+- [Check an HTTPS Endpoint from the Router](#probe_router_https)
 - [List Service Routing Policies](#list_service_routing)
 - [Inspect Router Routing Configuration](#service_routing_inventory)
 - [Read Routing Address List Page](#service_routing_address_page)
@@ -14,6 +15,17 @@ description: "Scoped dual-stack domain policies, router VRF service probes and e
 - [Preview Service Routing Change](#preview_service_routing)
 - [Apply Approved Service Routing Preview](#apply_service_routing)
 - [Authorize Time-Limited Service Failover](#arm_service_routing)
+
+## probe_router_https
+
+**Check an HTTPS Endpoint from the Router** · Risk: **read**
+
+Run one HTTPS HEAD fetch from the selected router's main routing context, optionally bound to a source IP. Select an HTTPS alias from serviceProbes.targets. The request uses an approved resolved IP, verifies TLS, disables redirects and stores no file or body. Requires no saved routing policy. For VRF comparisons use probe_service_routing. For TCP-only monitoring of a SOCKS or VPN listener use add_netwatch with type=tcp-conn.
+
+| Parameter     | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `target`      | Yes      | Administrator-configured HTTPS target alias `{"type":"string","minLength":1,"maxLength":64}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `src_address` | No       | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"}]}` |
 
 ## list_service_routing
 

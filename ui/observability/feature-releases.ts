@@ -14,6 +14,8 @@ export const FEATURE_RELEASES: Record<ViewId, string | null> = {
   "ip-intelligence": null,
   openvpn: null,
   "http-proxy": null,
+  socks5: null,
+  mtproxy: null,
   "wireguard-users": "6.16.0",
   "service-routing": null,
   "flight-recorder": null,

@@ -379,13 +379,18 @@ export const firewallNatTools: ToolModule = [
     annotations: READ,
     description:
       "Lists IPv4 NAT rules (`/ip firewall nat print`) — returns all srcnat and dstnat rules, optionally filtered by chain, action, address, protocol, or interface. " +
-      "Use the returned `.id` values with get_nat_rule, update_nat_rule, move_nat_rule, enable_nat_rule, disable_nat_rule, and remove_nat_rule. " +
+      "Use get_firewall_rule_counters for stable .ids, comment lookups and traffic counters. " +
       "For IPv6 NAT rules use list_ipv6_nat_rules; for IPv4 filter rules use list_filter_rules.",
     inputSchema: {
       chain_filter: z.string().optional(),
       action_filter: z.string().optional(),
       src_address_filter: z.string().optional(),
       dst_address_filter: z.string().optional(),
+      dst_port_filter: z
+        .string()
+        .regex(/^[0-9,-]+$/)
+        .optional()
+        .describe("Substring of the configured dst-port expression, e.g. 1080"),
       protocol_filter: z.string().optional(),
       interface_filter: z.string().optional(),
       disabled_only: z.boolean().default(false),
@@ -401,6 +406,7 @@ export const firewallNatTools: ToolModule = [
       if (a.action_filter) filters.push(`action=${quoteValue(a.action_filter)}`);
       if (a.src_address_filter) filters.push(`src-address~${quoted(a.src_address_filter)}`);
       if (a.dst_address_filter) filters.push(`dst-address~${quoted(a.dst_address_filter)}`);
+      if (a.dst_port_filter) filters.push(`dst-port~${quoted(a.dst_port_filter)}`);
       if (a.protocol_filter) filters.push(`protocol=${quoteValue(a.protocol_filter)}`);
       if (a.interface_filter) {
         filters.push(

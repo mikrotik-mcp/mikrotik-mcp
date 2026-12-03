@@ -28,12 +28,10 @@ just UDP). Two honest caveats up front, state them to the user:
    or many segments. If the user only wants two sites bridged, recommend
    `setup-eoip-tunnel-between-sites` unless they specifically want VXLAN.
 2. **RouterOS unicast VXLAN needs per-peer VTEP entries** (`/interface vxlan vteps`).
-   This MCP's `create_vxlan_tunnel` builds the VXLAN interface and its options but
-   does **not** expose a dedicated add-VTEP tool. So for static-unicast peering you
-   will add the remote VTEPs with the raw command tool (`run_routeros_command` /
-   the raw-command escape hatch) — call this out and get approval, or use a
-   **multicast** group for flood/learn if the WAN path carries multicast (rare across
-   the internet).
+   `create_vxlan_tunnel` builds the interface. For static-unicast peering, search
+   the active catalog for the separate operation to add a remote VTEP. A
+   **multicast** group can support flood/learn if the WAN path carries multicast
+   (rare across the internet).
 
 Drive each device via the `device` argument. Confirm the plan before any change.
 
@@ -78,10 +76,13 @@ interface), `mtu` per step 6. (`vteps_ip_version` if you're doing IPv6 VTEPs.)
 ## 4. Peer the VTEPs (the multipoint step)
 
 For **static unicast** (internet-friendly): on each device add every OTHER site's
-VTEP as a remote VTEP under this VXLAN interface. Since there's no dedicated tool,
-use the raw-command tool with the user's approval, e.g.
-`/interface vxlan vteps add interface=vxlan{{vni}} remote-ip=<peer VTEP IP>` — repeat
-for each peer, on each device (full mesh). For **multicast** flood/learn instead,
+VTEP as a remote VTEP under this VXLAN interface. Search `find_tools` for
+"add a remote VXLAN VTEP", inspect the matching schema and use the dedicated tool
+when it supports the operation. If the operation is missing or the tool has a
+confirmed bug, use the authorized raw command for that step
+(`/interface vxlan vteps add interface=vxlan{{vni}} remote-ip=<peer VTEP IP>`)
+and report the gap or defect with `submit_feedback`. Cover each peer on each
+device (full mesh). For **multicast** flood/learn instead,
 set the multicast group on the interface (only viable if the path carries multicast).
 
 ## 5. Bridge the overlay (L2 step)

@@ -414,10 +414,10 @@ export const firewallMangleTools: ToolModule = [
     title: "List IPv4 Firewall Mangle Rules",
     annotations: READ,
     description:
-      "Lists IPv4 mangle rules (`/ip firewall mangle print`) — returns all rules in the mangle table with their IDs, chains, actions, and match criteria. " +
+      "Lists IPv4 mangle rules (`/ip firewall mangle print`) with their chains, actions and match criteria. " +
       "For IPv4 filter use list_filter_rules; for IPv4 NAT use list_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules. " +
       "Optionally filter by chain, action, connection-mark, packet-mark, disabled, invalid, or dynamic status. " +
-      "Rule `.id` values from this output are required by get_mangle_rule, update_mangle_rule, remove_mangle_rule, move_mangle_rule, enable_mangle_rule, and disable_mangle_rule.",
+      "Use get_firewall_rule_counters for stable .ids, exact-comment lookups and traffic counters.",
     inputSchema: {
       chain_filter: z.string().optional(),
       action_filter: z.string().optional(),

@@ -1,6 +1,6 @@
 ---
 title: "RouterOS CLI"
-description: "Universal escape hatch — run any raw RouterOS CLI command (read or write) when a dedicated tool isn't found (`run_routeros_command`)."
+description: "Use run_routeros_command for an authorized operation only when dedicated tools lack the capability or have a confirmed defect. Report the fallback with submit_feedback."
 ---
 
 ## Tools
@@ -12,7 +12,7 @@ description: "Universal escape hatch — run any raw RouterOS CLI command (read 
 
 **Run a RouterOS Command (raw CLI)** · Risk: **write**
 
-⚠️ LAST RESORT — do NOT call this tool directly. ALWAYS call `find_tools` first to locate the dedicated tool for your task, then run it via `invoke_tool`. Dedicated tools provide schema validation, structured output, and accurate risk annotations that this raw command lacks. Only use this tool when `find_tools` returned zero results for your query AND you are certain no dedicated tool exists.
+⚠️ LAST RESORT — do NOT call this tool directly. ALWAYS call `find_tools` first to locate the dedicated tool for your task, then run it via `invoke_tool`. Dedicated tools provide schema validation, structured output, and accurate risk annotations that this raw command lacks. Use raw CLI only for an authorized operation after checking that no dedicated tool or combination covers it, or identifying a defect in the matching tool. An access denial also applies to raw CLI. After a fallback, call submit_feedback with the missing capability or defect and the call ID, omitting secrets.
 
 When you do use it: pass one RouterOS CLI command exactly as typed in the terminal. The command is executed as-is with NO validation — it can be destructive, so review carefully. By default the command is first parsed on the router WITHOUT running it; a command the router does not know (a wrong menu, a misspelled parameter, RouterOS v6 syntax) is refused with the place of the problem, and nothing runs. Runs one command per call; call again with `… print` to verify a change. For multi-command scripts use add_script + run_script instead.
 

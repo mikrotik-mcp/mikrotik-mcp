@@ -5,6 +5,7 @@ description: "Binary backups, text exports, file transfer and restore."
 
 ## Tools
 
+- [List Router File Metadata](#list_files)
 - [Create System Backup](#create_backup)
 - [List Backup Files](#list_backups)
 - [Create Full Configuration Export](#create_export)
@@ -15,6 +16,16 @@ description: "Binary backups, text exports, file transfer and restore."
 - [Import RouterOS Configuration Script](#import_configuration)
 - [Remove File from Device](#remove_file)
 - [Get Backup File Details](#backup_info)
+
+## list_files
+
+**List Router File Metadata** · Risk: **read**
+
+List files and directories of any type on the router, including USB and container storage. Returns names, types and sizes without reading contents. Use backup_info for an exact filename and its timestamp.
+
+| Parameter     | Required | Definition                                                              |
+| ------------- | -------- | ----------------------------------------------------------------------- |
+| `name_filter` | No       | RouterOS name regex, e.g. home-socks5 `{"type":"string","minLength":1}` |
 
 ## create_backup
 
@@ -127,7 +138,7 @@ Permanently deletes a named file from the device filesystem (`/file remove <file
 
 **Get Backup File Details** · Risk: **read**
 
-Returns detailed metadata for a specific file on the device filesystem (`/file print detail where name=<filename>`). Shows size, creation time, type, and other file attributes. For scanning all backup files use `list_backups`; to retrieve the file contents use `download_file`.
+Returns detailed metadata for a specific file on the device filesystem including size, type and the timestamp supported by this RouterOS release. File contents are never requested. Use `list_files` to search arbitrary files or `list_backups` for backups; to retrieve the file contents use `download_file`.
 
 | Parameter  | Required | Definition          |
 | ---------- | -------- | ------------------- |

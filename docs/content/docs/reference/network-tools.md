@@ -5,6 +5,7 @@ description: "ping, traceroute, bandwidth-test, DNS resolve, netwatch (`/tool`).
 
 ## Tools
 
+- [Sample Interface Traffic with Torch](#torch_interface)
 - [Ping Host via Router](#ping)
 - [Traceroute to Host](#traceroute)
 - [Run Bandwidth Test](#bandwidth_test)
@@ -13,6 +14,21 @@ description: "ping, traceroute, bandwidth-test, DNS resolve, netwatch (`/tool`).
 - [List Netwatch Host Monitor Entries](#list_netwatch)
 - [Get Netwatch Entry Detail](#get_netwatch)
 - [Remove Netwatch Host Monitor Entry](#remove_netwatch)
+
+## torch_interface
+
+**Sample Interface Traffic with Torch** · Risk: **read**
+
+Run a bounded RouterOS Torch sample on one interface. Shows live flow addresses, ports and rates. Torch temporarily suspends FastTrack and may increase CPU load. Its port filter accepts one TCP or UDP port per sample.
+
+| Parameter          | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `interface`        | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                                                                                                                             |
+| `ip_protocol`      | No       | `{"type":"string","enum":["tcp","udp","icmp"]}`                                                                                                                                                                                                                                                                                                                                               |
+| `port`             | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                                                                                                                                                              |
+| `src_address`      | No       | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}]}` |
+| `dst_address`      | No       | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}]}` |
+| `duration_seconds` | Yes      | `{"default":5,"type":"integer","minimum":1,"maximum":15}`                                                                                                                                                                                                                                                                                                                                     |
 
 ## ping
 

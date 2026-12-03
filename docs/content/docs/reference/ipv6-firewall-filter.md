@@ -79,7 +79,7 @@ Creates an IPv6 firewall FILTER rule (`/ipv6 firewall filter`) — the accept/dr
 
 **List IPv6 Firewall Filter Rules** · Risk: **read**
 
-Lists all IPv6 firewall FILTER rules (`/ipv6 firewall filter`) with optional filtering by chain, action, address, protocol, interface, or state flags. Returns the ordered rule list including `.id` values needed by get_ipv6_filter_rule, update_ipv6_filter_rule, move_ipv6_filter_rule, enable_ipv6_filter_rule, disable_ipv6_filter_rule, and remove_ipv6_filter_rule. For IPv4 filter rules use list_filter_rules; for IPv6 NAT use list_ipv6_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules; for IPv6 raw use list_ipv6_raw_rules.
+Lists all IPv6 firewall FILTER rules (`/ipv6 firewall filter`) with optional filtering by chain, action, address, protocol, interface, or state flags. Use get_firewall_rule_counters with family=ipv6 for stable .ids, comment lookups and traffic counters. For IPv4 filter rules use list_filter_rules; for IPv6 NAT use list_ipv6_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules; for IPv6 raw use list_ipv6_raw_rules.
 
 | Parameter            | Required | Definition                           |
 | -------------------- | -------- | ------------------------------------ |

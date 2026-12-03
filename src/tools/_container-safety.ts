@@ -58,11 +58,24 @@ export async function resolveContainerItem(
 }
 
 /** A missing running flag is NOT proof of stopped, especially during extraction. */
-export async function requireStopped(id: string, ctx: ToolContext): Promise<void> {
+export async function requireStopped(
+  id: string,
+  ctx: ToolContext,
+  allowFailedExtraction = false,
+): Promise<void> {
+  const otherwise = allowFailedExtraction
+    ? new Cmd("/container print detail where").set(".id", id).build()
+    : ':put "not-confirmed-stopped"';
   const reply = await containerRead(
-    `:local c [/container get ${id}]; :if ((($c->"status")="stopped") || (($c->"stopped")=true) || (($c->".stopped")=true)) do={:put "confirmed-stopped"} else={:put "not-confirmed-stopped"}`,
+    `:local c [/container get ${id}]; :if ((($c->"status")="stopped") || (($c->"stopped")=true) || (($c->".stopped")=true)) do={:put "confirmed-stopped"} else={${otherwise}}`,
     ctx,
   );
+  // Match only the leading CLI header and row flag, ahead of any user data.
+  if (
+    allowFailedExtraction &&
+    /^Flags: F - DOWNLOAD\/EXTRACT FAILED\s*\n\s*\d+\s+F(?:\s|$)/.test(reply.trim())
+  )
+    return;
   if (reply.trim() !== "confirmed-stopped")
     throw new Error(
       "Container is not confirmed fully stopped. Inspect status/flags and wait before this operation; no mutation performed.",

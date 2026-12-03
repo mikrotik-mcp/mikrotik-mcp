@@ -97,6 +97,8 @@ import type { MonitorPageInfo } from "./monitoring-ui";
 import { AaaView } from "./aaa";
 import { ClientsView } from "./clients";
 import { OpenVpnView } from "./openvpn";
+import { MtProxyView } from "./mtproxy";
+import { SocksProxyView } from "./socks-proxy";
 import { WebProxyView } from "./web-proxy";
 import { WireguardUsersView } from "./wireguard-users";
 import { InterfacesView } from "./interfaces";
@@ -387,6 +389,18 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
       "Reports are read-only. Management tabs support the relevant add, edit, enable/disable and remove actions; secrets are write-only and shown redacted.",
       "Reports & insights shows traffic totals, daily and cumulative charts, connection statistics and a calendar for all users or one user. Individual session lists are not displayed or exported.",
       "If a device lacks the user-manager package, the User Manager tabs explain how to install it; RADIUS-client tabs still work.",
+    ],
+  },
+  mtproxy: {
+    what: "Manage a personal Telegram proxy secret for each User Manager account on the selected router.",
+    tips: [
+      "Choose Issue link, enter the account name and expiry, then give that user the generated Telegram link. Rotation replaces the previous secret.",
+    ],
+  },
+  socks5: {
+    what: "Manage the SOCKS5 container, User Manager accounts and destination routing on the selected router.",
+    tips: [
+      "Choose SOCKS5 in Telegram and enter the listener address, port and User Manager credentials. Plain SOCKS5 sends those credentials in clear text.",
     ],
   },
   "http-proxy": {
@@ -895,6 +909,13 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
       <>
         <path d="M12 3 4 6v5c0 4.4 3.2 7.6 8 9 4.8-1.4 8-4.6 8-9V6l-8-3Z" />
         <path d="M9.5 11.5 11 13l3.5-3.5" />
+      </>
+    ),
+    mtproxy: <path d="m21 3-4 18-6-5-3 3v-6l9-7-12 6-4-2Z" />,
+    socks5: (
+      <>
+        <rect x="3" y="4" width="18" height="16" rx="3" />
+        <path d="m7 9 3 3-3 3m6 0h4" />
       </>
     ),
     "http-proxy": (
@@ -1878,6 +1899,8 @@ function App(): ReactNode {
                 {view === "clients" && <ClientsView />}
                 {view === "aaa" && <AaaView />}
                 {view === "openvpn" && <OpenVpnView />}
+                {view === "socks5" && <SocksProxyView devices={devices} />}
+                {view === "mtproxy" && <MtProxyView devices={devices} />}
                 {view === "http-proxy" && <WebProxyView devices={devices} />}
                 {view === "wireguard-users" && <WireguardUsersView />}
                 {view === "interfaces" && <InterfacesView />}

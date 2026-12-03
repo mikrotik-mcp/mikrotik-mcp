@@ -1,14 +1,22 @@
 /** RouterOS attribute text, including escaped quotes and unquoted values. */
 export function redactContainerText(text: string): string {
-  return text
-    .replace(
-      /^(\s*(?:env(?:-current)?|password|(?:default-)?(?:cmd|entrypoint|shell|healthcheck-cmd)|config-json):)[ \t]*[^\r\n]*/gm,
-      "$1 ***",
-    )
-    .replace(
-      /(^|\s)(env(?:-current)?|value|password|(?:default-)?(?:cmd|entrypoint|shell|healthcheck-cmd)|config-json)=("(?:\\.|[^"\\])*(?:"|$)|[^\s]*)/g,
-      '$1$2="***"',
-    );
+  return (
+    text
+      .replace(
+        /^(\s*(?:env(?:-current)?|password|(?:default-)?(?:cmd|entrypoint|shell|healthcheck-cmd)|config-json):)[ \t]*[^\r\n]*/gm,
+        "$1 ***",
+      )
+      .replace(
+        /(^|\s)(env(?:-current)?|value|password|(?:default-)?(?:cmd|entrypoint|shell|healthcheck-cmd)|config-json)=("(?:\\.|[^"\\])*(?:"|$)|[^\s]*)/g,
+        '$1$2="***"',
+      )
+      // RouterOS also prints environment arrays on more deeply indented lines.
+      // Their values may be unquoted, and even the key names are user-defined.
+      .replace(
+        /^([ \t]*)(?=\S)([^\r\n]*?\benv(?:-current)?(?:="\*\*\*"|: \*\*\*))[^\r\n]*(?:\r?\n\1[ \t]+[^\r\n]+)+/gm,
+        "$1$2",
+      )
+  );
 }
 
 /** Keep command bytes intact for transport; log only the container command path. */

@@ -52,6 +52,7 @@ import { simulateTools } from "./simulate";
 import { portScanDetectionTools } from "./port-scan-detection";
 import { portKnockTools } from "./port-knock";
 import { firewallFilterTools } from "./firewall-filter";
+import { firewallRawTools } from "./firewall-raw";
 import { firewallNatTools } from "./firewall-nat";
 import { firewallMangleTools } from "./firewall-mangle";
 import { firmwareLifecycleTools } from "./firmware-lifecycle";
@@ -64,6 +65,8 @@ import { ipAddressTools } from "./ip-address";
 import { ipPoolTools } from "./ip-pool";
 import { ipServiceTools } from "./ip-service";
 import { webProxyTools } from "./web-proxy";
+import { socksTools } from "./socks";
+import { mtproxyTools } from "./mtproxy";
 import { ipSshTools } from "./ip-ssh";
 import { ipCloudTools } from "./ip-cloud";
 import { ipDhcpClientTools } from "./ip-dhcp-client";
@@ -326,8 +329,8 @@ export const moduleCatalog: ModuleInfo[] = [
     slug: "raw-command",
     group: "System & Ops",
     description:
-      "Universal escape hatch — run any raw RouterOS CLI command (read or write) when a dedicated tool " +
-      "isn't found (`run_routeros_command`).",
+      "Use run_routeros_command for an authorized operation only when dedicated tools lack the capability " +
+      "or have a confirmed defect. Report the fallback with submit_feedback.",
     tools: rawCommandTools,
   },
   // ── Layer 2 / interfaces ─────────────────────────────────────────────────
@@ -730,6 +733,29 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Security",
     description: "Filter rules and a guided basic setup (`/ip firewall filter`).",
     tools: firewallFilterTools,
+  },
+  {
+    label: "Firewall — IPv4 Raw",
+    slug: "firewall-raw",
+    group: "Security",
+    description: "Inspect IPv4 raw firewall rules before connection tracking (`/ip firewall raw`).",
+    tools: firewallRawTools,
+  },
+  {
+    label: "SOCKS Proxy",
+    slug: "socks",
+    group: "Security",
+    description:
+      "Inspect the native RouterOS SOCKS proxy listener and authentication settings (`/ip socks`).",
+    tools: socksTools,
+  },
+  {
+    label: "Telegram MTProxy",
+    slug: "mtproxy",
+    group: "Security",
+    description:
+      "Manage expiring Telegram MTProxy credentials linked to a router's User Manager accounts.",
+    tools: mtproxyTools,
   },
   {
     label: "Web Proxy",

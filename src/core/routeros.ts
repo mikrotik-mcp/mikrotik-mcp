@@ -447,6 +447,17 @@ export function commandUnsupported(result: string): boolean {
 const PARSER_ERROR_HEAD =
   /^(?:bad command name|no such command|expected end of command|bad parameter|syntax error|ambiguous (?:command|value)|invalid value|input does not match)/i;
 
+/** Match console diagnostics, including a fetch failure after its progress lines.
+ * A timestamped log entry or a rule comment can quote the same error words. */
+export function hasConsoleError(output: string): boolean {
+  return output.split(/[\r\n]+/).some((line) => {
+    const text = line.trimStart();
+    return (
+      PARSER_ERROR_HEAD.test(text) || /^(?:failure:|error:|invalid command name\b)/i.test(text)
+    );
+  });
+}
+
 /**
  * Detects a RAW RouterOS console parser error left in a tool's output — e.g. a
  * read tool that printed "bad command name poe (line 1 column 21)" under a

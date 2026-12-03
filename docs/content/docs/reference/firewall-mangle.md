@@ -94,7 +94,7 @@ Creates an IPv4 mangle rule (`/ip firewall mangle add`) — the packet-marking a
 
 **List IPv4 Firewall Mangle Rules** · Risk: **read**
 
-Lists IPv4 mangle rules (`/ip firewall mangle print`) — returns all rules in the mangle table with their IDs, chains, actions, and match criteria. For IPv4 filter use list_filter_rules; for IPv4 NAT use list_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules. Optionally filter by chain, action, connection-mark, packet-mark, disabled, invalid, or dynamic status. Rule `.id` values from this output are required by get_mangle_rule, update_mangle_rule, remove_mangle_rule, move_mangle_rule, enable_mangle_rule, and disable_mangle_rule.
+Lists IPv4 mangle rules (`/ip firewall mangle print`) with their chains, actions and match criteria. For IPv4 filter use list_filter_rules; for IPv4 NAT use list_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules. Optionally filter by chain, action, connection-mark, packet-mark, disabled, invalid, or dynamic status. Use get_firewall_rule_counters for stable .ids, exact-comment lookups and traffic counters.
 
 | Parameter                | Required | Definition                           |
 | ------------------------ | -------- | ------------------------------------ |

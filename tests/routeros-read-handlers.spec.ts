@@ -158,6 +158,12 @@ function filteredArgs(shape: z.ZodRawShape): Record<string, unknown> | null {
   return null;
 }
 
+const menuOverrides: Record<string, string> = {
+  list_ports: "/port",
+  get_port: "/port",
+  get_regulatory: "/interface wifi",
+  list_veth_interfaces: "/interface veth",
+};
 const cases = moduleCatalog.flatMap((module) => {
   const menu = menus.get(module.slug);
   if (!menu) return [];
@@ -175,12 +181,7 @@ const cases = moduleCatalog.flatMap((module) => {
     if (!tool.inputSchema) return [];
     const args = fixtureArgs(tool.inputSchema);
     if (!args) return [];
-    const actualMenu =
-      tool.name === "list_ports" || tool.name === "get_port"
-        ? "/port"
-        : tool.name === "get_regulatory"
-          ? "/interface wifi"
-          : menu;
+    const actualMenu = menuOverrides[tool.name] ?? menu;
     return [{ name: tool.name, menu: actualMenu, tool, args }];
   });
 });

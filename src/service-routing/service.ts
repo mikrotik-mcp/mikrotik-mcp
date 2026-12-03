@@ -165,8 +165,62 @@ export function fetchCommand(
   host: string,
   path: string,
   port: number,
+  sourceAddress?: string,
+  timeout = "5s",
 ): string {
-  return `:put [:serialize to=json value=[${new Cmd("/tool fetch").set("address", `${address}@${table}`).set("host", host).set("mode", "https").set("src-path", path).set("port", port).set("http-method", "head").set("check-certificate", "yes").set("http-max-redirect-count", 0).set("idle-timeout", "5s").set("duration", "5s").set("output", "none").raw("as-value").build()}]]`;
+  const cmd = new Cmd("/tool fetch")
+    .set("address", `${address}@${table}`)
+    .set("host", host)
+    .set("mode", "https")
+    .set("src-path", path)
+    .set("port", port)
+    .opt("src-address", sourceAddress)
+    .set("http-method", "head")
+    .set("check-certificate", "yes")
+    .set("http-max-redirect-count", 0)
+    .set("idle-timeout", timeout)
+    .set("duration", timeout)
+    .set("output", "none")
+    .raw("as-value");
+  return `:put [:serialize to=json value=[${cmd.build()}]]`;
+}
+
+export async function probeRouterHttps(
+  targetName: string,
+  sourceAddress: string | undefined,
+  ctx: ToolContext,
+) {
+  access(ctx, "probe_router_https");
+  const { targets, timeoutMs } = getConfig().serviceProbes;
+  const target = Object.hasOwn(targets, targetName) ? targets[targetName] : undefined;
+  if (target?.kind !== "https")
+    throw new Error("Select an HTTPS alias configured in serviceProbes.targets.");
+  const answers = await nativeProbeIO.resolve(target.host, timeoutMs);
+  if (!answers.length || answers.some((ip) => !addressAllowed(ip, target.addresses)))
+    throw new Error("DNS did not return exclusively approved target addresses.");
+  const address = answers.find((ip) => !sourceAddress || isIP(ip) === isIP(sourceAddress));
+  if (!address) throw new Error("No approved target address matches the source address family.");
+  const cmd = fetchCommand(
+    address,
+    "main",
+    target.host,
+    target.path,
+    target.port,
+    sourceAddress,
+    `${timeoutMs}ms`,
+  );
+  const raw = await executeMikrotikCommand(cmd, ctx, { maxMs: timeoutMs + 3000 });
+  if (looksLikeError(raw)) throw new Error(`Router HTTPS probe failed: ${raw.trim()}`);
+  const result = JSON.parse(raw.trim()) as { status?: string; code?: number };
+  if (result?.status !== "finished")
+    throw new Error("RouterOS did not confirm a completed HTTPS request.");
+  return {
+    target: targetName,
+    address,
+    port: target.port,
+    status: result.status,
+    code: result.code,
+  };
 }
 async function probe(policy: RoutingPolicy, ctx: ToolContext): Promise<void> {
   if (!policy.target)

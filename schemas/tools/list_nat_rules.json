@@ -15,6 +15,11 @@
     "dst_address_filter": {
       "type": "string"
     },
+    "dst_port_filter": {
+      "description": "Substring of the configured dst-port expression, e.g. 1080",
+      "type": "string",
+      "pattern": "^[0-9,-]+$"
+    },
     "protocol_filter": {
       "type": "string"
     },

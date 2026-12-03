@@ -155,6 +155,69 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
         "required": ["username", "password"],
         "additionalProperties": false
       },
+      "socks5": {
+        "type": "object",
+        "properties": {
+          "containerName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "publicHost": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "hostname",
+                "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+              },
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ]
+          },
+          "publicPort": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        },
+        "required": ["containerName", "publicHost", "publicPort"],
+        "additionalProperties": false
+      },
+      "mtproxy": {
+        "type": "object",
+        "properties": {
+          "maxCredentialHours": {
+            "description": "Maximum hours until expiry when issuing or renewing a personal MTProxy credential (default 24).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8760
+          },
+          "apiUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "tokenFrom": {
+            "type": "string",
+            "pattern": "^(?:env:[A-Za-z_][A-Za-z0-9_]*|file:.+|keyring:[A-Za-z0-9][A-Za-z0-9._@-]{0,63}\\/[A-Za-z0-9][A-Za-z0-9._@-]{0,63})$",
+            "description": "Reference to a token matching the Telemt Authorization header after its Bearer prefix."
+          },
+          "caFile": {
+            "description": "Trusted PEM CA for the private HTTPS management endpoint.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["apiUrl", "tokenFrom"],
+        "additionalProperties": false,
+        "description": "Enable per-user MTProxy credentials and a dashboard check every 60 seconds that revokes credentials of disabled or deleted User Manager accounts. Issuance and renewal require an enabled account and a lifetime within the configured maximum."
+      },
       "port": {
         "default": 22,
         "type": "integer",

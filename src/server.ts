@@ -42,8 +42,7 @@ const INSTRUCTIONS = `MikroTik RouterOS management over SSH.
 
 RULE: a tool that is not in your tool list is NOT missing. Every tool of this
 server runs through \`invoke_tool\`. Call \`find_tools\` to get its name, then
-\`invoke_tool\`. Never tell the user that a tool is unavailable before
-\`find_tools\` returned nothing.
+\`invoke_tool\`. Check the closest matches and their parameters before concluding a capability is missing.
 
 This server exposes RouterOS configuration as MCP tools grouped by subsystem:
 interfaces, IP addressing, DHCP, DNS, firewall (filter + NAT), routing, VLANs,
@@ -62,7 +61,9 @@ Tool discovery — MANDATORY workflow:
        your tool list. \`invoke_tool\` applies the same validation, risk checks
        and audit record as a direct call, and an argument error returns the
        parameters so you can correct the call.
-    4. ONLY if \`find_tools\` returned ZERO results, run a raw command with
+    4. Use multiple dedicated tools for compound operations. Use raw CLI only when those tools
+       cannot perform the authorized operation or a confirmed defect prevents it. Access denials
+       still apply. Report the fallback and call ID through \`submit_feedback\`. To run raw CLI use
        \`invoke_tool {"name":"run_routeros_command","arguments":{"command":"…"}}\`.
   Dedicated tools have schema validation, structured output, and correct risk
   annotations — a raw command has none of these. Always prefer the dedicated

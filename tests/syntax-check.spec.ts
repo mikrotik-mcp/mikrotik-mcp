@@ -69,6 +69,20 @@ test("run_routeros_command refuses a command the router does not know, and runs 
   );
   expect(command.mock.calls[1]![0]).toBe("/ip address print");
 
+  command.mockResolvedValueOnce("input does not match any value of value-name");
+  expect(
+    await run({ command: "/file print proplist=mode", check_syntax: false }, ctx),
+  ).toMatchObject({ isError: true, text: expect.stringContaining("value-name") });
+  command.mockResolvedValueOnce(
+    "  status: connecting\r\n  status: failed\r\nfailure: SSL: record overflow",
+  );
+  expect(await run({ command: "/tool fetch", check_syntax: false }, ctx)).toMatchObject({
+    isError: true,
+  });
+  const log = "2026-12-03 system,warning previous failure: no route";
+  command.mockResolvedValueOnce(log);
+  expect(await run({ command: "/log print", check_syntax: false }, ctx)).toBe(log);
+
   // A check that could not run does not block; check_syntax=false skips it.
   command.mockReset();
   command

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_veth_interfaces",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "Exact VETH interface name",
+      "type": "string",
+      "minLength": 1
+    },
+    "detail": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["detail"],
+  "additionalProperties": false
+}

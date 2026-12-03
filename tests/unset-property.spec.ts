@@ -95,6 +95,7 @@ describe("update_* tools", () => {
       "update_sms_settings",
       "update_sniffer_settings",
       "update_web_proxy",
+      "update_mtproxy_user_expiry", // Updates a Telemt credential through its HTTP API.
     ]);
     const missing = tools
       .filter((tool) => tool.name.startsWith("update_") && !exempt.has(tool.name))

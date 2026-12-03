@@ -1,16 +1,16 @@
 /**
- * Raw RouterOS CLI — last-resort fallback when `find_tools` returns nothing.
+ * Raw RouterOS CLI — fallback for missing or defective dedicated tools.
  *
  * Models should ALWAYS try `find_tools` → `invoke_tool` first: dedicated tools
  * have schema validation, structured output, and correct risk annotations.
  * This raw escape hatch skips all of that and runs an unvalidated CLI string,
- * so it should only fire when the gateway search genuinely found no match.
+ * so a fallback needs a concrete capability gap or a confirmed tool defect.
  */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError } from "../core/routeros";
+import { hasConsoleError } from "../core/routeros";
 import { checkSyntax, describeProblem } from "../core/syntax-check";
 
 export const rawCommandTools: ToolModule = [
@@ -22,8 +22,10 @@ export const rawCommandTools: ToolModule = [
       "⚠️ LAST RESORT — do NOT call this tool directly. ALWAYS call `find_tools` first to locate the " +
       "dedicated tool for your task, then run it via `invoke_tool`. Dedicated tools provide schema " +
       "validation, structured output, and accurate risk annotations that this raw command lacks. " +
-      "Only use this tool when `find_tools` returned zero results for your query AND you are certain " +
-      "no dedicated tool exists.\n\n" +
+      "Use raw CLI only for an authorized operation after checking that no dedicated tool or " +
+      "combination covers it, or identifying a defect in the matching tool. An access denial " +
+      "also applies to raw CLI. After a fallback, call submit_feedback with the missing capability " +
+      "or defect and the call ID, omitting secrets.\n\n" +
       "When you do use it: pass one RouterOS CLI command exactly as typed in the terminal. " +
       "The command is executed as-is with NO validation — it can be destructive, so review carefully. " +
       "By default the command is first parsed on the router WITHOUT running it; a command the router " +
@@ -58,7 +60,8 @@ export const rawCommandTools: ToolModule = [
       // sub-expressions like `:put [find ...]`) and pin the connection, blocking
       // all subsequent tool calls until the server restarts.
       const result = await executeMikrotikCommand(cmd, ctx, { maxMs: 30_000 });
-      if (looksLikeError(result)) return `RouterOS command error: ${result}`;
+      if (hasConsoleError(result))
+        return { text: `RouterOS command error: ${result}`, isError: true };
       return result.trim() ? result : "(command completed with no output)";
     },
   }),

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_files",
+  "type": "object",
+  "properties": {
+    "name_filter": {
+      "description": "RouterOS name regex, e.g. home-socks5",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

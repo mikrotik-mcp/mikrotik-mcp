@@ -15,6 +15,7 @@
  */
 const SENSITIVE_KEYS = [
   "password",
+  "otp-secret",
   "shared-secret",
   "secret",
   "passphrase",

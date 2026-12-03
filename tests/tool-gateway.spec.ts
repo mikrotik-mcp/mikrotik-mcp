@@ -40,6 +40,12 @@ describe("find_tools", () => {
     ["British spelling", "ospf neighbours", "list_ospf_neighbors"],
     ["the word router is not the migration module", "restart the router", "reboot_system"],
     ["a short request with no verb asks to list", "wg peers", "list_wireguard_peers"],
+    [
+      "firewall stats are rule counters",
+      "get NAT rule traffic stats by comment",
+      "get_firewall_rule_counters",
+    ],
+    ["VPN stats are session usage", "OpenVPN daily stats", "analyze_ovpn_usage"],
   ])("%s: %s", async (_what, query, tool) => {
     const out = await run("find_tools", { query, limit: 3 });
     expect(out).toMatch(new RegExp(`^1\\. ${tool} `, "m"));

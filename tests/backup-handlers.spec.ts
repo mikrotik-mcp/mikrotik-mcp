@@ -184,4 +184,10 @@ test("backup info distinguishes missing metadata from a real file", async () => 
   expect(await tool("backup_info").handler({ filename: "fixture.backup" }, ctx)).toContain(
     "size=11",
   );
+  expect(command.mock.lastCall?.[0]).toContain("proplist=name,type,size,last-modified");
+  command.mockResolvedValueOnce("input does not match any value of value-name");
+  await tool("backup_info").handler({ filename: "legacy.txt" }, ctx);
+  expect(command.mock.lastCall?.[0]).toContain("proplist=name,type,size,creation-time");
+  await tool("list_files").handler({ name_filter: "usb1" }, ctx);
+  expect(command.mock.lastCall?.[0]).toBe('/file print proplist=name,type,size where name~"usb1"');
 });

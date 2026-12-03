@@ -9,12 +9,30 @@ import {
   routingAddressPage,
   routingTraffic,
   probeRouting,
+  probeRouterHttps,
   previewRouting,
   applyRouting,
   armRouting,
 } from "../service-routing/service";
 
 export const serviceRoutingTools: ToolModule = [
+  defineTool({
+    name: "probe_router_https",
+    title: "Check an HTTPS Endpoint from the Router",
+    annotations: READ,
+    description:
+      "Run one HTTPS HEAD fetch from the selected router's main routing context, optionally bound to a source IP. " +
+      "Select an HTTPS alias from serviceProbes.targets. The request uses an approved resolved IP, verifies TLS, " +
+      "disables redirects and stores no file or body. Requires no saved routing policy. For VRF comparisons use " +
+      "probe_service_routing. For TCP-only monitoring of a SOCKS or VPN listener use add_netwatch with type=tcp-conn.",
+    inputSchema: {
+      target: z.string().min(1).max(64).describe("Administrator-configured HTTPS target alias"),
+      src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
+    },
+    async handler(a, ctx) {
+      return JSON.stringify(await probeRouterHttps(a.target, a.src_address, ctx));
+    },
+  }),
   defineTool({
     name: "list_service_routing",
     title: "List Service Routing Policies",

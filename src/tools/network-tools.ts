@@ -28,6 +28,38 @@ const PING_BUDGET_MS = 40_000;
 
 export const networkToolTools: ToolModule = [
   defineTool({
+    name: "torch_interface",
+    title: "Sample Interface Traffic with Torch",
+    annotations: READ,
+    description:
+      "Run a bounded RouterOS Torch sample on one interface. Shows live flow addresses, ports and rates. " +
+      "Torch temporarily suspends FastTrack and may increase CPU load. Its port filter accepts one TCP or UDP port per sample.",
+    inputSchema: {
+      interface: z.string().min(1),
+      ip_protocol: z.enum(["tcp", "udp", "icmp"]).optional(),
+      port: z.number().int().min(1).max(65535).optional(),
+      src_address: z.union([z.ipv4(), z.cidrv4()]).optional(),
+      dst_address: z.union([z.ipv4(), z.cidrv4()]).optional(),
+      duration_seconds: z.number().int().min(1).max(15).default(5),
+    },
+    async handler(a, ctx) {
+      if (a.ip_protocol === "icmp" && a.port !== undefined)
+        throw new Error("ICMP does not use ports. Select TCP or UDP to filter by port.");
+      const cmd = new Cmd("/tool torch")
+        .set("interface", a.interface)
+        .set("duration", `${a.duration_seconds}s`)
+        .opt("ip-protocol", a.ip_protocol)
+        .opt("port", a.port)
+        .opt("src-address", a.src_address)
+        .opt("dst-address", a.dst_address);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, {
+        maxMs: (a.duration_seconds + 5) * 1000,
+      });
+      if (looksLikeError(raw)) return { text: raw, isError: true };
+      return flattenLiveOutput(raw) || "Torch returned no flow data during this sample.";
+    },
+  }),
+  defineTool({
     name: "ping",
     title: "Ping Host via Router",
     annotations: READ,

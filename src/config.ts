@@ -181,6 +181,58 @@ export const DeviceConfigSchema = z
     bandwidthAuth: z
       .object({ username: z.string().min(1), password: z.string().min(1).max(32) })
       .optional(),
+    /** Existing RADIUS-backed SOCKS5 container and its public client endpoint. */
+    socks5: z
+      .object({
+        containerName: z.string().min(1),
+        publicHost: z.union([z.hostname(), z.ipv4(), z.ipv6()]),
+        publicPort: z.number().int().min(1).max(65535),
+      })
+      .strict()
+      .optional(),
+    /** Private Telemt admin origin. tokenFrom holds the value following "Bearer ". */
+    mtproxy: z
+      .object({
+        maxCredentialHours: z
+          .number()
+          .int()
+          .min(1)
+          .max(8760)
+          .optional()
+          .describe(
+            "Maximum hours until expiry when issuing or renewing a personal MTProxy credential (default 24).",
+          ),
+        apiUrl: z.url().refine((value) => {
+          const url = URL.parse(value);
+          if (
+            !url ||
+            url.username ||
+            url.password ||
+            url.search ||
+            url.hash ||
+            url.pathname !== "/"
+          )
+            return false;
+          const loopback = ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname);
+          return url.protocol === "https:" || (url.protocol === "http:" && loopback);
+        }, "Use an HTTPS origin or an HTTP loopback origin for a local tunnel."),
+        tokenFrom: z
+          .string()
+          .regex(SECRET_REF)
+          .describe(
+            "Reference to a token matching the Telemt Authorization header after its Bearer prefix.",
+          ),
+        caFile: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("Trusted PEM CA for the private HTTPS management endpoint."),
+      })
+      .strict()
+      .describe(
+        "Enable per-user MTProxy credentials and a dashboard check every 60 seconds that revokes credentials of disabled or deleted User Manager accounts. Issuance and renewal require an enabled account and a lifetime within the configured maximum.",
+      )
+      .optional(),
     port: z.coerce.number().int().positive().default(22),
     keyFilename: z.string().optional(),
     /** Optional inline private key (PEM). Takes precedence over keyFilename. */

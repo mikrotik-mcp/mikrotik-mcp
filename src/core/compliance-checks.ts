@@ -1014,7 +1014,11 @@ export function renderComplianceReport(
     if (fixes.length > 0) {
       lines.push("═══ FIX SCRIPT ═════════════════════════════════════════════════");
       lines.push("# Auto-generated — review each command before applying.");
-      lines.push("# Run via run_routeros_command or paste into a RouterOS terminal.");
+      lines.push("# For manual use, paste the reviewed commands into a RouterOS terminal.");
+      lines.push("# For MCP, search find_tools for each fix and use its dedicated tool.");
+      lines.push(
+        "# Use run_routeros_command only for a missing capability or confirmed tool bug, then report it with submit_feedback.",
+      );
       for (const f of fixes) lines.push(f);
       lines.push("");
     }

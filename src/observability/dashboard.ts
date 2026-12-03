@@ -58,6 +58,8 @@ import {
   renameBackup,
   writeBackup,
 } from "../backups/vault";
+import { assertDeviceAccess } from "../core/scoped-access";
+import { DashboardInputError, readOperationBody } from "./bounded-request";
 import { createContext } from "../core/context";
 import { investigationRoutes } from "./investigation-routes";
 import { homeRoutes } from "./home-routes";
@@ -199,6 +201,9 @@ import { createAccessSettingsRoutes } from "./access-settings";
 import { approvalRoutes } from "./approval-routes";
 import { voucherIssueRoute } from "./voucher-issue";
 import { webProxyRoutes } from "./web-proxy-routes";
+import { socksRoutes } from "./socks-routes";
+import { mtproxyRoutes } from "./mtproxy-routes";
+import { MtproxyReconciler } from "../mtproxy/reconciliation";
 import type { ProxyHistory } from "./web-proxy-history";
 import { openProxyHistory, startProxySampler } from "./web-proxy-history";
 import { wireguardRoutes } from "./wireguard-routes";
@@ -1234,9 +1239,91 @@ async function clientsRoutes(req: Request, url: URL): Promise<Response | null> {
  * the AAA MCP App view run identical RouterOS commands. Reads return
  * `{ available, rows }`; mutations return `{ ok, message }`.
  */
-async function aaaRoutes(req: Request, url: URL): Promise<Response | null> {
+type AaaCapability = "list" | "add" | "update" | "remove" | "toggle";
+// RouterOS has no dedicated tool for every dashboard operation. Apply the existing
+// generic AAA mutation scope only for those operations, with destructive risk on removal.
+const aaaCapabilities: Record<string, Partial<Record<AaaCapability, string>>> = {
+  radius: {
+    list: "list_radius_servers",
+    add: "add_radius_server",
+    update: "update_radius_server",
+    remove: "remove_radius_server",
+  },
+  "um-users": {
+    list: "list_user_manager_users",
+    add: "add_user_manager_user",
+    update: "update_user_manager_user",
+    toggle: "update_user_manager_user",
+    remove: "remove_user_manager_user",
+  },
+  "um-user-profiles": {
+    list: "list_user_manager_user_profiles",
+    add: "assign_user_manager_profile",
+    update: "aaa_mutate",
+    remove: "aaa_mutate",
+  },
+  "um-profiles": {
+    list: "list_user_manager_profiles",
+    add: "add_user_manager_profile",
+    update: "aaa_mutate",
+    remove: "remove_user_manager_profile",
+  },
+  "um-routers": {
+    list: "list_user_manager_routers",
+    add: "add_user_manager_router",
+    update: "aaa_mutate",
+    toggle: "aaa_mutate",
+    remove: "remove_user_manager_router",
+  },
+  "um-limitations": {
+    list: "list_user_manager_limitations",
+    add: "add_user_manager_limitation",
+    update: "aaa_mutate",
+    remove: "remove_user_manager_limitation",
+  },
+  "um-sessions": { list: "list_user_manager_sessions" },
+};
+const aaaBody = z.object({
+  device: z.string().optional(),
+  slug: z.string().optional(),
+  id: z.string().optional(),
+  enable: z.boolean().optional(),
+  fields: z.record(z.string(), z.string()).optional(),
+});
+function authorizeAaa(device: string | undefined, name: string, remove = false) {
+  let target: string;
+  try {
+    target = resolveDeviceName(device);
+  } catch {
+    throw new DashboardInputError(404, "Unknown or disabled router.");
+  }
+  const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name);
+  if (!tool) throw new DashboardInputError(403, "AAA operation unavailable.");
+  try {
+    assertDeviceAccess([target], name, remove ? "DESTRUCTIVE" : riskOf(tool.annotations));
+  } catch {
+    throw new DashboardInputError(403, "This AAA operation is outside the current access scope.");
+  }
+}
+
+export async function aaaRoutes(req: Request, url: URL): Promise<Response | null> {
+  try {
+    return await dispatchAaaRoute(req, url);
+  } catch (e) {
+    if (e instanceof DashboardInputError || e instanceof z.ZodError || e instanceof SyntaxError) {
+      const message = e instanceof DashboardInputError ? e.message : "Invalid AAA request.";
+      return json(
+        { ok: false, error: message, message },
+        e instanceof DashboardInputError ? e.status : 400,
+      );
+    }
+    throw e;
+  }
+}
+
+async function dispatchAaaRoute(req: Request, url: URL): Promise<Response | null> {
   const p = url.pathname;
-  if (!p.startsWith("/api/aaa")) return null;
+  if (!p.startsWith("/api/aaa/")) return null;
 
   const deviceFromQuery = (): string | undefined => url.searchParams.get("device") ?? undefined;
 
@@ -1267,15 +1354,18 @@ async function aaaRoutes(req: Request, url: URL): Promise<Response | null> {
       return json(await getUmUserCounters(deviceFromQuery()));
     }
     if (p === "/api/aaa/radius-incoming") {
+      authorizeAaa(deviceFromQuery(), "get_radius_incoming");
       return json(await getRadiusIncoming(createContext(undefined, deviceFromQuery())));
     }
     if (p === "/api/aaa/um-settings") {
+      authorizeAaa(deviceFromQuery(), "get_user_manager_settings");
       return json(await getUmSettings(createContext(undefined, deviceFromQuery())));
     }
     const listMatch = p.match(/^\/api\/aaa\/list\/([\w-]+)$/);
     if (listMatch) {
       const slug = listMatch[1] as string;
-      if (!AAA_ENTITIES[slug]) return json({ error: "unknown entity" }, 404);
+      if (!Object.hasOwn(AAA_ENTITIES, slug)) return json({ error: "unknown entity" }, 404);
+      authorizeAaa(deviceFromQuery(), aaaCapabilities[slug]!.list!);
       return json(await listAaaEntity(createContext(undefined, deviceFromQuery()), slug));
     }
     return null;
@@ -1283,23 +1373,50 @@ async function aaaRoutes(req: Request, url: URL): Promise<Response | null> {
 
   // ── Writes (POST) ──────────────────────────────────────────────────────────
   if (req.method === "POST") {
-    const body = (await readJson(req)) as {
-      device?: string;
-      slug?: string;
-      id?: string;
-      enable?: boolean;
-      fields?: Record<string, string>;
-    };
-    const ctx = createContext(undefined, body?.device);
-
-    if (p === "/api/aaa/radius-incoming")
-      return json(await setRadiusIncoming(ctx, body?.fields ?? {}));
-    if (p === "/api/aaa/um-settings") return json(await setUmSettings(ctx, body?.fields ?? {}));
-    if (p === "/api/aaa/radius-reset-counters") return json(await resetRadiusCounters(ctx));
-
-    const slug = body?.slug ?? "";
-    if (!AAA_ENTITIES[slug]) return json({ error: "unknown entity" }, 404);
-
+    if (
+      req.headers.get("sec-fetch-site") === "cross-site" ||
+      req.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() !== "application/json"
+    )
+      throw new DashboardInputError(403, "A same-origin JSON request is required.");
+    const body = aaaBody.parse(JSON.parse(await readOperationBody(req)));
+    const ctx = createContext(undefined, body.device);
+    if (p === "/api/aaa/radius-incoming") {
+      authorizeAaa(body.device, "set_radius_incoming");
+      return json(await setRadiusIncoming(ctx, body.fields ?? {}));
+    }
+    if (p === "/api/aaa/um-settings") {
+      authorizeAaa(body.device, "set_user_manager_settings");
+      return json(await setUmSettings(ctx, body.fields ?? {}));
+    }
+    if (p === "/api/aaa/radius-reset-counters") {
+      authorizeAaa(body.device, "reset_radius_counters");
+      return json(await resetRadiusCounters(ctx));
+    }
+    const slug = body.slug ?? "";
+    if (!Object.hasOwn(AAA_ENTITIES, slug)) return json({ error: "unknown entity" }, 404);
+    const action = p.slice("/api/aaa/".length);
+    if (action !== "add" && action !== "update" && action !== "remove" && action !== "toggle")
+      return null;
+    const caps = aaaCapabilities[slug]!;
+    const tool =
+      action === "toggle" && slug === "radius"
+        ? body.enable
+          ? "enable_radius_server"
+          : "disable_radius_server"
+        : caps[action];
+    if (!tool)
+      return json({ ok: false, message: "This action is unavailable for this entity." }, 400);
+    authorizeAaa(body.device, tool, action === "remove");
+    if (slug === "um-users" && (action === "add" || action === "update") && body.fields?.profile) {
+      // Preflight every nested read/assignment before creating or modifying the user.
+      for (const op of [
+        "list_user_manager_profiles",
+        "list_user_manager_user_profiles",
+        "assign_user_manager_profile",
+      ])
+        authorizeAaa(body.device, op);
+      if (action === "update") authorizeAaa(body.device, "get_user_manager_user");
+    }
     if (p === "/api/aaa/add") return json(await addAaaEntity(ctx, slug, body?.fields ?? {}));
     if (p === "/api/aaa/update") {
       if (!body?.id) return json({ error: "id required" }, 400);
@@ -1631,6 +1748,7 @@ export async function runDashboard(
   cfg: DashboardConfig,
   transportLabel: string,
 ): Promise<DashboardHandle> {
+  const mtproxySync = new MtproxyReconciler();
   const store = await openSqliteStore(cfg.dbPath);
   configureRecorder({
     store,
@@ -1818,6 +1936,10 @@ export async function runDashboard(
     // them before the recorder guard below.
     const proxyResp = await webProxyRoutes(req, url, proxyHistory);
     if (proxyResp) return proxyResp;
+    const socksResp = await socksRoutes(req, url);
+    if (socksResp) return socksResp;
+    const mtproxyResp = await mtproxyRoutes(req, url, mtproxySync);
+    if (mtproxyResp) return mtproxyResp;
     const wireguardResp = await wireguardRoutes(req, url);
     if (wireguardResp) return wireguardResp;
     const approvalResp = await approvalRoutes(req, url);
@@ -2342,10 +2464,12 @@ export async function runDashboard(
     );
   }
 
+  mtproxySync.start();
   return {
     server,
     store,
     stop() {
+      mtproxySync.stop();
       stopProxySampler?.();
       proxyHistory?.close();
       stopOpenVpnHistory?.();

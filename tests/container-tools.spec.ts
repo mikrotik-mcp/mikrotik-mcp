@@ -78,6 +78,22 @@ describe("container target and lifecycle safety", () => {
     expect(calls()[3]).toBe("/container print count-only where .id=*AB");
     expect(calls().join("\n")).not.toContain("/file");
   });
+  test.each([
+    ["Flags: F - DOWNLOAD/EXTRACT FAILED\r\n1 F .id=*A", true],
+    ["Flags: R - RUNNING\r\n1 R .id=*A", false],
+    ["Flags: E - EXTRACTING, F - DOWNLOAD/EXTRACT FAILED\r\n1 EF .id=*A", false],
+    ["Flags: F - DOWNLOAD/EXTRACT FAILED\r\n1 FR .id=*A", false],
+  ])("removes a terminal failed extraction only when its flags agree: %s", async (row, allowed) => {
+    exec
+      .mockResolvedValueOnce("1\n*A")
+      .mockResolvedValueOnce(row)
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("0");
+    const result = run("remove_container", { id: "*A" });
+    if (allowed) await expect(result).resolves.toContain("removal verified");
+    else await expect(result).rejects.toThrow("fully stopped");
+    expect(calls()[1]).toContain("/container print detail where .id=*A");
+  });
   test("failed read-back does not report a confirmed removal", async () => {
     exec
       .mockResolvedValueOnce("1\n*A")
@@ -119,6 +135,39 @@ describe("container target and lifecycle safety", () => {
 });
 
 describe("container input validation and current/legacy command fields", () => {
+  test("VETH inventory and exact lookup use the container-side interface menu", async () => {
+    exec.mockResolvedValue("name=veth-app address=172.22.108.2/30 gateway=172.22.108.1");
+    expect(await run("list_veth_interfaces")).toContain("172.22.108.2/30");
+    const name = 'veth-"$value';
+    await run("list_veth_interfaces", { name, detail: true });
+    expect(calls()).toEqual([
+      "/interface veth print proplist=name,address,gateway",
+      `/interface veth print detail where name=${quoteValue(name)}`,
+    ]);
+  });
+  test("VETH creation checks global name uniqueness and verifies the exact target", async () => {
+    const args = {
+      name: "veth-app",
+      address: ["172.22.108.2/30", "fd00::2/64"],
+      gateway: "172.22.108.1",
+      gateway6: "fd00::1",
+      comment: "app network",
+    };
+    exec.mockResolvedValueOnce("1");
+    await expect(run("create_veth_interface", args)).rejects.toThrow("exists");
+    expect(exec).toHaveBeenCalledTimes(1);
+    exec.mockClear();
+    exec
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("name=veth-app");
+    expect(await run("create_veth_interface", args)).toContain("name=veth-app");
+    expect(calls()).toEqual([
+      "/interface print count-only where name=veth-app",
+      '/interface veth add name=veth-app address=172.22.108.2/30,fd00::2/64 gateway=172.22.108.1 gateway6=fd00::1 comment="app network"',
+      "/interface veth print detail where name=veth-app",
+    ]);
+  });
   const add = { name: "app", interface: "veth-app", root_dir: "disk1/app" };
   test.each([
     {},
@@ -168,6 +217,22 @@ describe("container input validation and current/legacy command fields", () => {
     ).toContain("verified");
     expect(calls()[1]).toBe(`/container mounts add ${field}=data src=disk1/data dst=/data`);
   });
+  test("a read-only mount's mode is verified after writing and excluded from the duplicate guard", async () => {
+    exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+    expect(
+      await run("add_container_mount", {
+        list: "certs",
+        src: "usb1/certs",
+        dst: "/run/certs",
+        mode: "ro",
+      }),
+    ).toContain("UNVERIFIED");
+    expect(calls()).toEqual([
+      "/container mounts print count-only where list=certs src=usb1/certs dst=/run/certs",
+      "/container mounts add list=certs src=usb1/certs dst=/run/certs mode=ro",
+      "/container mounts print count-only where list=certs src=usb1/certs dst=/run/certs mode=ro",
+    ]);
+  });
   test("multi-entry mount lists are not bulk-deleted", async () => {
     exec.mockResolvedValue("2");
     await expect(run("remove_container_mount", { list: "data" })).rejects.toThrow("Ambiguous");
@@ -189,7 +254,7 @@ describe("container secret boundaries", () => {
   test("env reads request metadata only and mask an unexpected echoed value", async () => {
     exec.mockResolvedValue('list=app key=TOKEN value="secret"');
     const result = await run("list_container_envs", { list_filter: "app" });
-    expect(calls()[0]).toContain(" proplist=.id,list,key,disabled");
+    expect(calls()[0]).toContain(" show-ids proplist=list,key,disabled");
     expect(calls()[0]).not.toContain(" .proplist=");
     expect(toRequest(calls()[0])?.query).toEqual({
       ".proplist": ".id,list,key,disabled",
@@ -197,6 +262,18 @@ describe("container secret boundaries", () => {
     });
     expect(result).not.toContain("secret");
     expect(result).toContain("TOKEN");
+  });
+  test("masks RouterOS environment continuation lines and keeps sibling properties", () => {
+    const reply = [
+      '     interface=veth-app env-current="HOSTNAME=app"',
+      "        PATH=/usr/bin",
+      "        SHIPPING=secret",
+      "        wrapped-secret-tail",
+      "     envlists=app",
+    ].join("\r\n");
+    expect(redactContainerText(reply)).toBe(
+      '     interface=veth-app env-current="***"\r\n     envlists=app',
+    );
   });
   test.each([
     'env="TOKEN=secret\\\"suffix"',

@@ -5,6 +5,7 @@ description: "Filter rules and a guided basic setup (`/ip firewall filter`)."
 
 ## Tools
 
+- [Get Firewall Rule IDs and Traffic Counters](#get_firewall_rule_counters)
 - [Create Firewall Filter Rule](#create_filter_rule)
 - [List Firewall Filter Rules](#list_filter_rules)
 - [Get Firewall Filter Rule](#get_filter_rule)
@@ -14,6 +15,20 @@ description: "Filter rules and a guided basic setup (`/ip firewall filter`)."
 - [Enable Firewall Filter Rule](#enable_filter_rule)
 - [Disable Firewall Filter Rule](#disable_filter_rule)
 - [Create Basic Firewall Setup](#create_basic_firewall_setup)
+
+## get_firewall_rule_counters
+
+**Get Firewall Rule IDs and Traffic Counters** · Risk: **read**
+
+Find stable RouterOS rule IDs (.id), packets, bytes, chain, action and comment in IPv4 or IPv6 filter, NAT, mangle or raw. Use comment for an exact match, comment_contains for a literal substring, or rule_id for one stable ID. Returns all matches in rule order, including duplicate comments. Use the IDs as place_before anchors or to compare counters without resetting them.
+
+| Parameter          | Required | Definition                                                                  |
+| ------------------ | -------- | --------------------------------------------------------------------------- |
+| `family`           | Yes      | `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                 |
+| `table`            | Yes      | `{"type":"string","enum":["filter","nat","mangle","raw"]}`                  |
+| `rule_id`          | No       | Stable internal ID, e.g. *1F `{"type":"string","pattern":"^\\*[0-9a-f]+$"}` |
+| `comment`          | No       | Exact rule comment `{"type":"string"}`                                      |
+| `comment_contains` | No       | Case-sensitive literal substring `{"type":"string","minLength":1}`          |
 
 ## create_filter_rule
 
@@ -79,7 +94,7 @@ Creates an IPv4 firewall FILTER rule (`/ip firewall filter`) — the accept/drop
 
 **List Firewall Filter Rules** · Risk: **read**
 
-Lists IPv4 firewall FILTER rules (`/ip firewall filter`) in chain/match order — each with its `.id`, chain, action, matchers, comment and packet/byte counters. This is the accept/drop decision table, NOT NAT (address translation), mangle (marking) or raw (pre-conntrack); for IPv6 use list_ipv6_filter_rules. Optional filters narrow by chain, action, src/dst address, protocol or interface, or to only disabled/invalid/dynamic rules.
+Lists IPv4 firewall FILTER rules (`/ip firewall filter`) in chain/match order — each with its chain, action, matchers and comment. Use get_firewall_rule_counters for stable .ids and packet/byte counters. This is the accept/drop decision table, NOT NAT (address translation), mangle (marking) or raw (pre-conntrack); for IPv6 use list_ipv6_filter_rules. Optional filters narrow by chain, action, src/dst address, protocol or interface, or to only disabled/invalid/dynamic rules.
 
 | Parameter            | Required | Definition                           |
 | -------------------- | -------- | ------------------------------------ |

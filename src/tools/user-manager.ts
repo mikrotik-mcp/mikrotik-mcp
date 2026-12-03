@@ -27,6 +27,7 @@ import {
   quoted,
 } from "../core/routeros";
 import { redactSecrets } from "../utils";
+import { provisionUserManagerRouter } from "./user-manager-nas";
 
 const NOT_AVAILABLE = "User Manager is not available on this device (package not installed).";
 
@@ -99,6 +100,24 @@ const userManagerToolsDefs: ToolModule = [
   }),
 
   // ── USERS `/user-manager user` ────────────────────────────────────────────
+  defineTool({
+    name: "list_user_manager_user_groups",
+    title: "List User Manager Authentication Groups",
+    annotations: READ,
+    description:
+      "Read User Manager group names and the permitted outer and inner RADIUS authentication methods (such as PAP, CHAP and EAP) from /user-manager user group. Optionally select one exact group name.",
+    inputSchema: { name: z.string().min(1).optional() },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/user-manager user group print proplist=name,outer-auths,inner-auths");
+      if (a.name) cmd.raw("where").set("name", a.name);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (commandUnsupported(result)) return { isError: true, text: NOT_AVAILABLE };
+      if (looksLikeError(result))
+        return { isError: true, text: "Could not read the User Manager authentication groups." };
+      return isEmpty(result) ? "No matching User Manager groups." : result;
+    },
+  }),
+
   defineTool({
     name: "add_user_manager_user",
     title: "Add User Manager RADIUS User",
@@ -186,10 +205,25 @@ const userManagerToolsDefs: ToolModule = [
       " (`/user-manager user print detail where name=`) — all fields including group," +
       " shared-users limit, RADIUS attributes, and status, with secrets redacted. Use when you" +
       " need the complete record for one user by exact name. To browse all users use" +
-      " list_user_manager_users; to modify the record use update_user_manager_user.",
-    inputSchema: { name: z.string() },
+      " list_user_manager_users; to modify the record use update_user_manager_user." +
+      " Set exists_only to verify presence or removal without fetching account data.",
+    inputSchema: {
+      name: z.string(),
+      exists_only: z.boolean().optional().describe("Return only whether this exact user exists"),
+    },
     async handler(a, ctx) {
       ctx.info(`Getting User Manager user details: name=${a.name}`);
+      if (a.exists_only) {
+        const cmd = new Cmd("/user-manager user print count-only where").set("name", a.name);
+        const count = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+        if (commandUnsupported(count)) return { isError: true, text: NOT_AVAILABLE };
+        if (count === "1") return "User exists.";
+        if (count === "0") return "User does not exist.";
+        return {
+          isError: true,
+          text: "Unable to verify a single User Manager account by that name.",
+        };
+      }
       const result = await executeMikrotikCommand(
         `/user-manager user print detail where name=${quoted(a.name)}`,
         ctx,
@@ -444,6 +478,7 @@ const userManagerToolsDefs: ToolModule = [
   }),
 
   // ── ROUTERS (RADIUS clients / NAS) `/user-manager router` ─────────────────
+  provisionUserManagerRouter,
   defineTool({
     name: "add_user_manager_router",
     title: "Add User Manager RADIUS Client (Router/NAS)",
@@ -499,24 +534,54 @@ const userManagerToolsDefs: ToolModule = [
     description:
       "Returns all RADIUS clients (routers/NAS devices) registered in User Manager" +
       " (`/user-manager router print`) — the devices authorized to forward authentication requests" +
-      " to this built-in RADIUS server. Optionally filter by partial `name_filter`. Not related to" +
+      " to this built-in RADIUS server. Filter by partial `name_filter`, exact name or exact source address. Not related to" +
       " IP routing; for routing table entries use list_routes. Returns entries with secrets redacted.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial name match"),
+      name: z.string().min(1).optional().describe("Exact NAS name"),
+      address: z.union([z.ipv4(), z.ipv6()]).optional().describe("Exact NAS source IP address"),
     },
     async handler(a, ctx) {
       ctx.info("Listing User Manager routers");
       const filters: string[] = [];
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
+      if (a.name) filters.push(`name=${quoted(a.name)}`);
+      if (a.address) filters.push(`address=${quoted(a.address)}`);
 
       const result = await executeMikrotikCommand(
-        `/user-manager router print${whereClause(filters)}`,
+        `/user-manager router print proplist=name,address,protocol,coa-port,disabled,comment${whereClause(filters)}`,
         ctx,
       );
-      if (commandUnsupported(result)) return NOT_AVAILABLE;
+      if (commandUnsupported(result)) return { isError: true, text: NOT_AVAILABLE };
+      if (looksLikeError(result))
+        return { isError: true, text: "Could not read the User Manager routers." };
       return isEmpty(result)
         ? "No User Manager routers found matching the criteria."
         : `USER MANAGER ROUTERS:\n\n${redactSecrets(result)}`;
+    },
+  }),
+
+  defineTool({
+    name: "monitor_user_manager_router",
+    title: "Monitor User Manager NAS Request Counters",
+    annotations: READ,
+    description:
+      "Read a single sample of Access-Request, authentication failure, accounting, CoA and disconnect counters for an exact User Manager NAS (router) name using /user-manager router monitor once.",
+    inputSchema: { name: z.string().min(1) },
+    async handler(a, ctx) {
+      const lookup = new Cmd("/user-manager router find where").set("name", a.name);
+      const id = (await executeMikrotikCommand(`:put [${lookup.build()}]`, ctx)).trim();
+      if (commandUnsupported(id)) return { isError: true, text: NOT_AVAILABLE };
+      if (!/^\*[\da-f]+$/i.test(id))
+        return { isError: true, text: "Could not resolve one User Manager router by that name." };
+      const sample = await executeMikrotikCommand(
+        new Cmd("/user-manager router monitor").raw(id).raw("once").build(),
+        ctx,
+      );
+      if (!/\baccess-requests\s*[:=]\s*\d+/i.test(sample) || looksLikeError(sample)) {
+        return { isError: true, text: "Could not read the NAS request counters." };
+      }
+      return sample;
     },
   }),
 

@@ -89,6 +89,7 @@
       "description": "Scoped dual-stack domain policies, router VRF service probes and explicitly authorized failover.",
       "alwaysOn": false,
       "tools": [
+        "probe_router_https",
         "list_service_routing",
         "service_routing_inventory",
         "service_routing_address_page",
@@ -212,7 +213,7 @@
       "slug": "raw-command",
       "label": "RouterOS CLI",
       "group": "System & Ops",
-      "description": "Universal escape hatch — run any raw RouterOS CLI command (read or write) when a dedicated tool isn't found (`run_routeros_command`).",
+      "description": "Use run_routeros_command for an authorized operation only when dedicated tools lack the capability or have a confirmed defect. Report the fallback with submit_feedback.",
       "alwaysOn": false,
       "tools": ["run_routeros_command", "validate_routeros_command"]
     },
@@ -961,6 +962,7 @@
       "description": "Filter rules and a guided basic setup (`/ip firewall filter`).",
       "alwaysOn": false,
       "tools": [
+        "get_firewall_rule_counters",
         "create_filter_rule",
         "list_filter_rules",
         "get_filter_rule",
@@ -970,6 +972,36 @@
         "enable_filter_rule",
         "disable_filter_rule",
         "create_basic_firewall_setup"
+      ]
+    },
+    {
+      "slug": "firewall-raw",
+      "label": "Firewall — IPv4 Raw",
+      "group": "Security",
+      "description": "Inspect IPv4 raw firewall rules before connection tracking (`/ip firewall raw`).",
+      "alwaysOn": false,
+      "tools": ["list_raw_rules"]
+    },
+    {
+      "slug": "socks",
+      "label": "SOCKS Proxy",
+      "group": "Security",
+      "description": "Inspect the native RouterOS SOCKS proxy listener and authentication settings (`/ip socks`).",
+      "alwaysOn": false,
+      "tools": ["get_socks5_radius_endpoint", "get_socks_settings"]
+    },
+    {
+      "slug": "mtproxy",
+      "label": "Telegram MTProxy",
+      "group": "Security",
+      "description": "Manage expiring Telegram MTProxy credentials linked to a router's User Manager accounts.",
+      "alwaysOn": false,
+      "tools": [
+        "list_mtproxy_users",
+        "issue_mtproxy_user",
+        "rotate_mtproxy_user_secret",
+        "update_mtproxy_user_expiry",
+        "revoke_mtproxy_user"
       ]
     },
     {
@@ -1521,6 +1553,7 @@
       "tools": [
         "get_user_manager_settings",
         "set_user_manager_settings",
+        "list_user_manager_user_groups",
         "add_user_manager_user",
         "list_user_manager_users",
         "get_user_manager_user",
@@ -1531,8 +1564,10 @@
         "remove_user_manager_profile",
         "assign_user_manager_profile",
         "list_user_manager_user_profiles",
+        "provision_user_manager_router_secret",
         "add_user_manager_router",
         "list_user_manager_routers",
+        "monitor_user_manager_router",
         "remove_user_manager_router",
         "add_user_manager_limitation",
         "list_user_manager_limitations",
@@ -1692,6 +1727,7 @@
       "description": "ping, traceroute, bandwidth-test, DNS resolve, netwatch (`/tool`).",
       "alwaysOn": false,
       "tools": [
+        "torch_interface",
         "ping",
         "traceroute",
         "bandwidth_test",
@@ -2053,6 +2089,7 @@
       "description": "Binary backups, text exports, file transfer and restore.",
       "alwaysOn": false,
       "tools": [
+        "list_files",
         "create_backup",
         "list_backups",
         "create_export",
@@ -2147,6 +2184,8 @@
       "alwaysOn": false,
       "tools": [
         "get_routeros_container_guide",
+        "list_veth_interfaces",
+        "create_veth_interface",
         "list_containers",
         "get_container",
         "add_container",
@@ -2591,6 +2630,14 @@
         "visibility": ["model"],
         "automatic": true
       }
+    },
+    {
+      "name": "probe_router_https",
+      "module": "service-routing",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "list_service_routing",
@@ -6263,6 +6310,18 @@
       "ui": null
     },
     {
+      "name": "get_firewall_rule_counters",
+      "module": "firewall-filter",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
       "name": "create_filter_rule",
       "module": "firewall-filter",
       "group": "Security",
@@ -6337,6 +6396,86 @@
     {
       "name": "create_basic_firewall_setup",
       "module": "firewall-filter",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_raw_rules",
+      "module": "firewall-raw",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "get_socks5_radius_endpoint",
+      "module": "socks",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "get_socks_settings",
+      "module": "socks",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_mtproxy_users",
+      "module": "mtproxy",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "issue_mtproxy_user",
+      "module": "mtproxy",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "rotate_mtproxy_user_secret",
+      "module": "mtproxy",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_mtproxy_user_expiry",
+      "module": "mtproxy",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "revoke_mtproxy_user",
+      "module": "mtproxy",
       "group": "Security",
       "noDevice": false,
       "requires": null,
@@ -8827,6 +8966,20 @@
       "ui": null
     },
     {
+      "name": "list_user_manager_user_groups",
+      "module": "user-manager",
+      "group": "AAA",
+      "noDevice": false,
+      "requires": {
+        "packages": ["user-manager"]
+      },
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
       "name": "add_user_manager_user",
       "module": "user-manager",
       "group": "AAA",
@@ -8943,6 +9096,16 @@
       }
     },
     {
+      "name": "provision_user_manager_router_secret",
+      "module": "user-manager",
+      "group": "AAA",
+      "noDevice": false,
+      "requires": {
+        "packages": ["user-manager"]
+      },
+      "ui": null
+    },
+    {
       "name": "add_user_manager_router",
       "module": "user-manager",
       "group": "AAA",
@@ -8965,6 +9128,16 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "monitor_user_manager_router",
+      "module": "user-manager",
+      "group": "AAA",
+      "noDevice": false,
+      "requires": {
+        "packages": ["user-manager"]
+      },
+      "ui": null
     },
     {
       "name": "remove_user_manager_router",
@@ -9723,6 +9896,14 @@
     {
       "name": "firmware_post_upgrade",
       "module": "firmware-repo",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "torch_interface",
+      "module": "network-tools",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,
@@ -11113,6 +11294,18 @@
       "ui": null
     },
     {
+      "name": "list_files",
+      "module": "backup",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
       "name": "create_backup",
       "module": "backup",
       "group": "System & Ops",
@@ -11475,6 +11668,34 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "list_veth_interfaces",
+      "module": "container",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": {
+        "packages": ["container"],
+        "deviceMode": "container",
+        "minVersion": "7.0"
+      },
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "create_veth_interface",
+      "module": "container",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": {
+        "packages": ["container"],
+        "deviceMode": "container",
+        "minVersion": "7.0"
+      },
+      "ui": null
     },
     {
       "name": "list_containers",
@@ -12986,7 +13207,7 @@
           "required": false
         }
       ],
-      "body": "## Choose the execution workflow first\n\nApply the transaction workflow below ONLY when the approved change spans two or more managed SSH routers and the transaction tools are available in a writable session. For that case, use the recipe that follows to plan the configuration, but replace its individual write calls and per-device Safe Mode commits with queued transaction steps. If the task is read-only, do not start or verify a transaction.\n\nCross-device changes — prefer Transactions:\nFor an authorized, coordinated configuration change on two or more managed SSH\nrouters, proactively recommend Transactions BEFORE separate device writes. Typical\ncases: both ends of a site-to-site VPN (WireGuard/GRE/IPsec), BGP/OSPF peering,\ndependent routes, or coordinated firewall/NAT/VLAN/ACL changes. Explain why the\ndevices need to change together. Do not create transactions just to populate the\ndashboard. Use ordinary read tools for diagnostics, a single-device change plan\nfor one router, and staged fleet rollout for independent canary/wave deployments.\n\n1. Resolve every participant with list_mikrotik_devices and check its identity.\n   Confirm SSH access and Safe Mode suitability; MAC-Telnet is not supported.\n   Never commit or roll back someone else's existing Safe Mode session to proceed.\n2. Present the exact per-device plan, meaningful assertions, restore points and\n   commit_order (jump_host LAST). Follow the backup/approval requirements before\n   any write. Resolve required keys/addresses first: steps cannot be added after\n   preparation. If the plan cannot fit this workflow, explain why and ask for an\n   alternative; do not silently fall back to independent writes.\n3. Use find_tools(query=\"begin_transaction\") and describe_tool for schemas.\n   begin_transaction returns txn_id; add_transaction_step queues one command per\n   target_device. These two calls do not touch routers. Use dedicated read tools\n   for discovery; queue approved writes instead of executing them outside the txn.\n4. verify_transaction is a REAL WRITE, not a read-only check or offline dry-run:\n   it snapshots, stages changes in Safe Mode, and checks the declared assertions.\n   Inspect every participant and assertion; an empty assertion set proves nothing.\n5. After a clean verify, call commit_transaction only if the user's approval covers\n   committing this exact plan; otherwise abort_transaction for your own txn. Never\n   skip verify or auto-commit merely because the tools are available. Report txn_id\n   and point to the dashboard's Transactions page for the per-device timeline.\n6. PARTIAL or uncertain rollback: STOP, report each device and snapshot id, and\n   request direction for manual recovery. Do not blindly retry or restore.\n\nNOT ACID: staged changes already affect live traffic; commits are sequential and\ncan end PARTIAL. Safe Mode is not a rollback guarantee for arbitrary commands or\nexternal effects. Do not use this workflow for reboots, upgrades or irreversible\noperations. Passing router assertions does not prove client application health.\n\n## Configuration recipe\n\nYou are building a **VXLAN Layer-2 overlay across MikroTik routers** this server can\nreach. VXLAN encapsulates Ethernet in **UDP** and identifies each virtual segment by\na 24-bit **VNI**, so it scales to millions of segments and — unlike EoIP — is\nnaturally **multipoint** (three+ sites on one overlay) and firewall-friendly (it's\njust UDP). Two honest caveats up front, state them to the user:\n\n1. **For a simple TWO-site L2 link, EoIP is usually the better fit** (fewer moving\n   parts, built-in keepalive + IPsec option). Use VXLAN when you need **multipoint**\n   or many segments. If the user only wants two sites bridged, recommend\n   `setup-eoip-tunnel-between-sites` unless they specifically want VXLAN.\n2. **RouterOS unicast VXLAN needs per-peer VTEP entries** (`/interface vxlan vteps`).\n   This MCP's `create_vxlan_tunnel` builds the VXLAN interface and its options but\n   does **not** expose a dedicated add-VTEP tool. So for static-unicast peering you\n   will add the remote VTEPs with the raw command tool (`run_routeros_command` /\n   the raw-command escape hatch) — call this out and get approval, or use a\n   **multicast** group for flood/learn if the WAN path carries multicast (rare across\n   the internet).\n\nDrive each device via the `device` argument. Confirm the plan before any change.\n\nDevice A: {{device_a}}\nDevice B: {{device_b}}\nVNI: {{vni}}\nUDP port: {{port}}\n\n## Back up before the first write\n\nBefore your FIRST configuration change in this workflow — the tunnel/interface, keys/peers, addresses, routes, NAT, or any mangle or firewall filter rule — ASK the user \"Create a local backup first?\" and, on yes, call `create_local_backup` for each device you are about to change. It saves a host-side `.rsc` restore point you can `restore_local_backup` if the change cuts the link. Discovery and the read-only fact-gathering steps below need no backup — do it once, right before you start writing. Tunnel creation always warrants a backup; you may skip it only for a minor, non-critical mangle/filter tweak the user explicitly waves off.\n\n## 0. Discover and confirm (FIRST)\n\n- `list_mikrotik_devices`; resolve the endpoints — never substitute a similar name;\n  ask which devices if omitted. VXLAN can span more than two, so ask for the full\n  VTEP list if it's a multipoint overlay.\n- Because VXLAN is UDP, each VTEP just needs to reach the others' public IP on the\n  chosen `port` — NAT-friendly (unlike GRE/EoIP protocol 47). Note each site's\n  reachable source IP (the local VTEP address).\n- **L2 safety:** as with EoIP, VXLAN stretches a broadcast domain — decide the single\n  DHCP authority, enable STP, and warn about loops before bridging.\n\n## 1. Facts (read-only, per device)\n\nPer side (`device=<name>`): `get_system_identity`, `list_interfaces`,\n`list_ip_addresses`, `get_routing_table`, `get_ip_cloud`. Record each VTEP's source\nIP/interface, WAN MTU, target bridge, and the segment to carry.\n\n## 2. Plan\n\nPick `vni`={{vni}} (identical on every VTEP), `port`={{port}} or 8472, and the local\nsource address/interface for each VTEP. Confirm interface names (`vxlan<vni>`) and\nthe peer VTEP IP list with the user.\n\n## 3. Create the VXLAN interface (each device)\n\nOn each device: `create_vxlan_tunnel` — `name`=`vxlan{{vni}}`, `vni`={{vni}},\n`port`={{port}}, `local_address`=this site's VTEP source IP (or `interface`=source\ninterface), `mtu` per step 6. (`vteps_ip_version` if you're doing IPv6 VTEPs.)\n\n## 4. Peer the VTEPs (the multipoint step)\n\nFor **static unicast** (internet-friendly): on each device add every OTHER site's\nVTEP as a remote VTEP under this VXLAN interface. Since there's no dedicated tool,\nuse the raw-command tool with the user's approval, e.g.\n`/interface vxlan vteps add interface=vxlan{{vni}} remote-ip=<peer VTEP IP>` — repeat\nfor each peer, on each device (full mesh). For **multicast** flood/learn instead,\nset the multicast group on the interface (only viable if the path carries multicast).\n\n## 5. Bridge the overlay (L2 step)\n\nAdd the VXLAN interface as a **bridge port** on the LAN bridge that owns the segment,\non every site. Enable **STP/RSTP**. Do not put an IP on the VXLAN interface (it's a\nbridge member). One DHCP authority for the stretched segment.\n\n## 6. MTU / MSS (VXLAN eats 50 bytes)\n\nVXLAN adds a **50-byte** header (UDP+VXLAN+inner-Ethernet). If the WAN MTU is 1500,\neither raise the underlay MTU/L2MTU to ~1550 (if the path supports jumbo) or lower\nthe guests' effective MTU / clamp MSS so encapsulated frames don't fragment. This is\nthe #1 VXLAN gotcha — verify with a large-frame test.\n\n## 7. Firewall — safely, per device\n\nPer side under Safe Mode: `input` accept `protocol=udp dst-port={{port}}` (or 8472)\nfrom each peer VTEP IP. Bridged traffic is `forward` (allow if `use-ip-firewall`).\nVXLAN has **no built-in encryption** — if the underlay is untrusted, run VXLAN over\nan IPsec transport policy (protect UDP/{{port}} between the VTEPs) or inside another\nencrypted tunnel; call this out.\n\n## 8. Verify\n\n- `get_vxlan_tunnel` each device: interface up, VNI/port correct, VTEP peers present.\n- L2 proof: a host at one site ARP-resolves and `ping`s a host at another **in the\n  same subnet**, no router hop; DHCP from the designated server reaches all sites.\n- Large-frame test to confirm MTU (step 6).\n\n## Bypassing country / DPI restrictions (legitimate circumvention)\n\nLawful privacy/accessibility only. VXLAN is plain UDP on a fixed port, so:\n\n1. **Move `port` to a common UDP port** (e.g. 443) so it blends with QUIC-like\n   traffic; update every VTEP to match.\n2. **Encrypt the underlay** (IPsec transport for UDP/{{port}}), both to protect and\n   to ride ESP/4500 where raw UDP is inspected.\n3. If VXLAN itself is blocked, **carry the bridge over OpenVPN-TAP/443** (L2, HTTPS-\n   like — see `setup-openvpn-tunnel-between-sites`).\n4. Advanced obfuscation (XRay/Reality, sing-box, obfs4) via `/container` — not native.\n   Never present obfuscation as a guarantee.\n\n---\n\nReport per device: VXLAN interface, VNI, port, local VTEP IP, peer VTEP list, bridge\njoined, STP status, MTU/MSS, and verification results — noting any raw-command steps\nused for VTEP peering. State which device each change ran on. Never apply changes the\nuser hasn't approved."
+      "body": "## Choose the execution workflow first\n\nApply the transaction workflow below ONLY when the approved change spans two or more managed SSH routers and the transaction tools are available in a writable session. For that case, use the recipe that follows to plan the configuration, but replace its individual write calls and per-device Safe Mode commits with queued transaction steps. If the task is read-only, do not start or verify a transaction.\n\nCross-device changes — prefer Transactions:\nFor an authorized, coordinated configuration change on two or more managed SSH\nrouters, proactively recommend Transactions BEFORE separate device writes. Typical\ncases: both ends of a site-to-site VPN (WireGuard/GRE/IPsec), BGP/OSPF peering,\ndependent routes, or coordinated firewall/NAT/VLAN/ACL changes. Explain why the\ndevices need to change together. Do not create transactions just to populate the\ndashboard. Use ordinary read tools for diagnostics, a single-device change plan\nfor one router, and staged fleet rollout for independent canary/wave deployments.\n\n1. Resolve every participant with list_mikrotik_devices and check its identity.\n   Confirm SSH access and Safe Mode suitability; MAC-Telnet is not supported.\n   Never commit or roll back someone else's existing Safe Mode session to proceed.\n2. Present the exact per-device plan, meaningful assertions, restore points and\n   commit_order (jump_host LAST). Follow the backup/approval requirements before\n   any write. Resolve required keys/addresses first: steps cannot be added after\n   preparation. If the plan cannot fit this workflow, explain why and ask for an\n   alternative; do not silently fall back to independent writes.\n3. Use find_tools(query=\"begin_transaction\") and describe_tool for schemas.\n   begin_transaction returns txn_id; add_transaction_step queues one command per\n   target_device. These two calls do not touch routers. Use dedicated read tools\n   for discovery; queue approved writes instead of executing them outside the txn.\n4. verify_transaction is a REAL WRITE, not a read-only check or offline dry-run:\n   it snapshots, stages changes in Safe Mode, and checks the declared assertions.\n   Inspect every participant and assertion; an empty assertion set proves nothing.\n5. After a clean verify, call commit_transaction only if the user's approval covers\n   committing this exact plan; otherwise abort_transaction for your own txn. Never\n   skip verify or auto-commit merely because the tools are available. Report txn_id\n   and point to the dashboard's Transactions page for the per-device timeline.\n6. PARTIAL or uncertain rollback: STOP, report each device and snapshot id, and\n   request direction for manual recovery. Do not blindly retry or restore.\n\nNOT ACID: staged changes already affect live traffic; commits are sequential and\ncan end PARTIAL. Safe Mode is not a rollback guarantee for arbitrary commands or\nexternal effects. Do not use this workflow for reboots, upgrades or irreversible\noperations. Passing router assertions does not prove client application health.\n\n## Configuration recipe\n\nYou are building a **VXLAN Layer-2 overlay across MikroTik routers** this server can\nreach. VXLAN encapsulates Ethernet in **UDP** and identifies each virtual segment by\na 24-bit **VNI**, so it scales to millions of segments and — unlike EoIP — is\nnaturally **multipoint** (three+ sites on one overlay) and firewall-friendly (it's\njust UDP). Two honest caveats up front, state them to the user:\n\n1. **For a simple TWO-site L2 link, EoIP is usually the better fit** (fewer moving\n   parts, built-in keepalive + IPsec option). Use VXLAN when you need **multipoint**\n   or many segments. If the user only wants two sites bridged, recommend\n   `setup-eoip-tunnel-between-sites` unless they specifically want VXLAN.\n2. **RouterOS unicast VXLAN needs per-peer VTEP entries** (`/interface vxlan vteps`).\n   `create_vxlan_tunnel` builds the interface. For static-unicast peering, search\n   the active catalog for the separate operation to add a remote VTEP. A\n   **multicast** group can support flood/learn if the WAN path carries multicast\n   (rare across the internet).\n\nDrive each device via the `device` argument. Confirm the plan before any change.\n\nDevice A: {{device_a}}\nDevice B: {{device_b}}\nVNI: {{vni}}\nUDP port: {{port}}\n\n## Back up before the first write\n\nBefore your FIRST configuration change in this workflow — the tunnel/interface, keys/peers, addresses, routes, NAT, or any mangle or firewall filter rule — ASK the user \"Create a local backup first?\" and, on yes, call `create_local_backup` for each device you are about to change. It saves a host-side `.rsc` restore point you can `restore_local_backup` if the change cuts the link. Discovery and the read-only fact-gathering steps below need no backup — do it once, right before you start writing. Tunnel creation always warrants a backup; you may skip it only for a minor, non-critical mangle/filter tweak the user explicitly waves off.\n\n## 0. Discover and confirm (FIRST)\n\n- `list_mikrotik_devices`; resolve the endpoints — never substitute a similar name;\n  ask which devices if omitted. VXLAN can span more than two, so ask for the full\n  VTEP list if it's a multipoint overlay.\n- Because VXLAN is UDP, each VTEP just needs to reach the others' public IP on the\n  chosen `port` — NAT-friendly (unlike GRE/EoIP protocol 47). Note each site's\n  reachable source IP (the local VTEP address).\n- **L2 safety:** as with EoIP, VXLAN stretches a broadcast domain — decide the single\n  DHCP authority, enable STP, and warn about loops before bridging.\n\n## 1. Facts (read-only, per device)\n\nPer side (`device=<name>`): `get_system_identity`, `list_interfaces`,\n`list_ip_addresses`, `get_routing_table`, `get_ip_cloud`. Record each VTEP's source\nIP/interface, WAN MTU, target bridge, and the segment to carry.\n\n## 2. Plan\n\nPick `vni`={{vni}} (identical on every VTEP), `port`={{port}} or 8472, and the local\nsource address/interface for each VTEP. Confirm interface names (`vxlan<vni>`) and\nthe peer VTEP IP list with the user.\n\n## 3. Create the VXLAN interface (each device)\n\nOn each device: `create_vxlan_tunnel` — `name`=`vxlan{{vni}}`, `vni`={{vni}},\n`port`={{port}}, `local_address`=this site's VTEP source IP (or `interface`=source\ninterface), `mtu` per step 6. (`vteps_ip_version` if you're doing IPv6 VTEPs.)\n\n## 4. Peer the VTEPs (the multipoint step)\n\nFor **static unicast** (internet-friendly): on each device add every OTHER site's\nVTEP as a remote VTEP under this VXLAN interface. Search `find_tools` for\n\"add a remote VXLAN VTEP\", inspect the matching schema and use the dedicated tool\nwhen it supports the operation. If the operation is missing or the tool has a\nconfirmed bug, use the authorized raw command for that step\n(`/interface vxlan vteps add interface=vxlan{{vni}} remote-ip=<peer VTEP IP>`)\nand report the gap or defect with `submit_feedback`. Cover each peer on each\ndevice (full mesh). For **multicast** flood/learn instead,\nset the multicast group on the interface (only viable if the path carries multicast).\n\n## 5. Bridge the overlay (L2 step)\n\nAdd the VXLAN interface as a **bridge port** on the LAN bridge that owns the segment,\non every site. Enable **STP/RSTP**. Do not put an IP on the VXLAN interface (it's a\nbridge member). One DHCP authority for the stretched segment.\n\n## 6. MTU / MSS (VXLAN eats 50 bytes)\n\nVXLAN adds a **50-byte** header (UDP+VXLAN+inner-Ethernet). If the WAN MTU is 1500,\neither raise the underlay MTU/L2MTU to ~1550 (if the path supports jumbo) or lower\nthe guests' effective MTU / clamp MSS so encapsulated frames don't fragment. This is\nthe #1 VXLAN gotcha — verify with a large-frame test.\n\n## 7. Firewall — safely, per device\n\nPer side under Safe Mode: `input` accept `protocol=udp dst-port={{port}}` (or 8472)\nfrom each peer VTEP IP. Bridged traffic is `forward` (allow if `use-ip-firewall`).\nVXLAN has **no built-in encryption** — if the underlay is untrusted, run VXLAN over\nan IPsec transport policy (protect UDP/{{port}} between the VTEPs) or inside another\nencrypted tunnel; call this out.\n\n## 8. Verify\n\n- `get_vxlan_tunnel` each device: interface up, VNI/port correct, VTEP peers present.\n- L2 proof: a host at one site ARP-resolves and `ping`s a host at another **in the\n  same subnet**, no router hop; DHCP from the designated server reaches all sites.\n- Large-frame test to confirm MTU (step 6).\n\n## Bypassing country / DPI restrictions (legitimate circumvention)\n\nLawful privacy/accessibility only. VXLAN is plain UDP on a fixed port, so:\n\n1. **Move `port` to a common UDP port** (e.g. 443) so it blends with QUIC-like\n   traffic; update every VTEP to match.\n2. **Encrypt the underlay** (IPsec transport for UDP/{{port}}), both to protect and\n   to ride ESP/4500 where raw UDP is inspected.\n3. If VXLAN itself is blocked, **carry the bridge over OpenVPN-TAP/443** (L2, HTTPS-\n   like — see `setup-openvpn-tunnel-between-sites`).\n4. Advanced obfuscation (XRay/Reality, sing-box, obfs4) via `/container` — not native.\n   Never present obfuscation as a guarantee.\n\n---\n\nReport per device: VXLAN interface, VNI, port, local VTEP IP, peer VTEP list, bridge\njoined, STP status, MTU/MSS, and verification results — noting any raw-command steps\nused for VTEP peering. State which device each change ran on. Never apply changes the\nuser hasn't approved."
     },
     {
       "name": "setup-wireguard-tunnel-between-sites",

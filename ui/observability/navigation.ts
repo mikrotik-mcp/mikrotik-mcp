@@ -8,6 +8,8 @@ export type ViewId =
   | "bandwidth"
   | "ip-intelligence"
   | "openvpn"
+  | "socks5"
+  | "mtproxy"
   | "http-proxy"
   | "wireguard-users"
   | "recovery-lab"
@@ -67,6 +69,16 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     id: "openvpn",
     label: "OpenVPN",
     sub: "Active VPN connections, connection time & session control",
+  },
+  {
+    id: "socks5",
+    label: "SOCKS5",
+    sub: "Manage the SOCKS5 listener, RADIUS accounts and traffic paths",
+  },
+  {
+    id: "mtproxy",
+    label: "Telegram MTProxy",
+    sub: "Issue personal Telegram proxy links, change expiry and revoke access",
   },
   {
     id: "http-proxy",

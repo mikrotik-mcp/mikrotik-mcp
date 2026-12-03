@@ -326,7 +326,7 @@ export const toolGatewayTools: ToolModule = [
       "🔍 START HERE — this is the PRIMARY entry point for ANY MikroTik / RouterOS task. " +
       "ALWAYS call this tool FIRST before attempting any other tool. A tool that is not in your tool " +
       "list is NOT missing: this server has about a thousand tools and every one of them runs through " +
-      "`invoke_tool`. Never say a tool is unavailable before this search returned nothing.\n\n" +
+      "`invoke_tool`. Check the closest matches and their parameters before concluding a capability is missing.\n\n" +
       "Describe what you want to do in your own words, IN ENGLISH: the search reads English only, so " +
       "translate a request the user wrote in another language. E.g. 'block a LAN client by MAC', " +
       "'change the nameservers the router uses', 'import a TLS certificate', 'list DHCP leases', " +
@@ -334,7 +334,8 @@ export const toolGatewayTools: ToolModule = [
       "own terms. Returns a short list: each tool's exact name and one line on what it is for (no " +
       "schemas). When it is sure of the best match it adds that tool's parameters and a ready call.\n\n" +
       "Workflow: find_tools → describe_tool (for the tool you picked) → invoke_tool. " +
-      "Only if this search returns zero results, run a raw command with " +
+      "Use dedicated tools together for compound operations. Only for a missing capability or confirmed " +
+      "dedicated-tool defect, run an authorized raw command and report it via submit_feedback. Use " +
       '`invoke_tool {"name":"run_routeros_command","arguments":{"command":"…"}}`. ' +
       "For IPv4 vs IPv6, include 'ipv4' or 'ipv6' to disambiguate. " +
       "For authorized changes that must be coordinated across multiple routers, search " +
@@ -376,8 +377,8 @@ export const toolGatewayTools: ToolModule = [
         if (english) return `No tools matched "${a.query}".${english}`;
         return (
           `No tools matched "${a.query}". Try different keywords (a RouterOS scope like ` +
-          "'firewall', 'dhcp', 'wireguard', 'certificate'). For a raw CLI command: " +
-          `${howToRun("run_routeros_command", ctx)}.`
+          "'firewall', 'dhcp', 'wireguard', 'certificate'). If no dedicated tool covers the authorized operation, use " +
+          `${howToRun("run_routeros_command", ctx)} and report the gap with submit_feedback.`
         );
       }
       // For each tool: the name, what it is for, and a ready call. No schema

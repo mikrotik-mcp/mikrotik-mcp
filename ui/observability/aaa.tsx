@@ -1757,6 +1757,23 @@ function SettingsTab({
   );
 }
 
+/** Reuse the same account actions, permissions and device scope from the SOCKS5 page. */
+export function SocksUserManager({
+  device,
+  tabs,
+  router,
+}: {
+  device: string;
+  tabs: ReactNode;
+  router: ReactNode;
+}) {
+  return (
+    <section className="aaa-page">
+      <EntityManager config={UM_USERS_CONFIG} device={device} tabs={tabs} router={router} />
+    </section>
+  );
+}
+
 /** RADIUS client + User Manager (built-in RADIUS server) management. */
 export function AaaView(): ReactNode {
   const [routers, setRouters] = useState<DevicesPayload | null>(null);

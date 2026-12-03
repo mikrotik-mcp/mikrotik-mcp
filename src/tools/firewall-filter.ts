@@ -26,6 +26,7 @@ import { filterDetailBlocks } from "../core/routeros-parse";
 import type { ToolContext } from "../core/context";
 import { listItemIds, ruleResolver } from "./_resolve-rule-id";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
+import { firewallRuleCounters } from "./firewall-rule-counters";
 
 /** Resolve a filter rule identifier (`*1F` or positional row index) to its `.id`. */
 const resolveFilterRuleId = ruleResolver("/ip firewall filter");
@@ -205,6 +206,7 @@ async function updateFilterRule(
 }
 
 export const firewallFilterTools: ToolModule = [
+  firewallRuleCounters,
   defineTool({
     name: "create_filter_rule",
     title: "Create Firewall Filter Rule",
@@ -432,7 +434,7 @@ export const firewallFilterTools: ToolModule = [
     annotations: READ,
     description:
       "Lists IPv4 firewall FILTER rules (`/ip firewall filter`) in chain/match order — each with " +
-      "its `.id`, chain, action, matchers, comment and packet/byte counters. This is the " +
+      "its chain, action, matchers and comment. Use get_firewall_rule_counters for stable .ids and packet/byte counters. This is the " +
       "accept/drop decision table, NOT NAT (address translation), mangle (marking) or raw " +
       "(pre-conntrack); for IPv6 use list_ipv6_filter_rules. Optional filters narrow by chain, " +
       "action, src/dst address, protocol or interface, or to only disabled/invalid/dynamic rules.",
@@ -467,9 +469,7 @@ export const firewallFilterTools: ToolModule = [
       if (a.invalid_only) filters.push("invalid=yes");
       if (a.dynamic_only) filters.push("dynamic=yes");
 
-      // Use `print detail` so the output includes `.id` values (e.g. *0, *1F).
-      // Plain `print` shows only positional row numbers in the `#` column, and
-      // users often mistake those for `.id` — leading to silent wrong-rule lookups.
+      // Detail output carries the matchers used by the local filters below.
       const raw = await executeMikrotikCommand(
         `/ip firewall filter print detail${whereClause(filters)}`,
         ctx,

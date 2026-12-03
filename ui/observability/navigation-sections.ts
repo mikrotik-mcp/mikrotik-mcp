@@ -37,7 +37,7 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
     id: "users-vpn",
     label: "Users & VPN",
     description: "LAN clients, VPN connections and user accounting",
-    views: ["clients", "openvpn", "wireguard-users", "http-proxy", "aaa"],
+    views: ["clients", "openvpn", "wireguard-users", "socks5", "mtproxy", "http-proxy", "aaa"],
   },
   {
     id: "diagnostics",
@@ -90,6 +90,8 @@ export const PAGE_SEARCH_TERMS: Partial<Record<ViewId, string>> = {
   "ip-intelligence":
     "ip lookup mmdb maxmind geo asn organization isp location vpn proxy tor reputation",
   capsman: "wifi wireless access points roaming",
+  socks5: "socks dante proxy radius telegram user manager split routing",
+  mtproxy: "telegram mtproto mtproxy secret personal link revoke expiry radius",
   aaa: "radius user manager authentication accounting profiles",
   fabric: "bridge switch ports layer2",
   access: "mcp permissions allow deny scope",

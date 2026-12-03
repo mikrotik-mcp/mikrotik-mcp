@@ -206,10 +206,15 @@ export function toRequest(command: string): RestRequest | null {
 function buildPrint(path: string, rest: string[]): RestRequest | null {
   const query: Record<string, string> = {};
   let countOnly = false;
+  let showIds = false;
 
   for (const token of rest) {
     const bare = token.replace(/^\//, "");
     if (bare === "detail" || bare === "without-paging" || bare === "terse") continue;
+    if (bare === "show-ids") {
+      showIds = true;
+      continue;
+    }
     if (bare === "count-only") {
       countOnly = true;
       continue;
@@ -229,6 +234,8 @@ function buildPrint(path: string, rest: string[]): RestRequest | null {
     query[k === "proplist" ? ".proplist" : k] = v;
   }
 
+  if (showIds && query[".proplist"] && !query[".proplist"].split(",").includes(".id"))
+    query[".proplist"] = `.id,${query[".proplist"]}`;
   return { method: "GET", path, query, countOnly };
 }
 

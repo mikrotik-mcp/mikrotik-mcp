@@ -7,6 +7,7 @@ description: "Built-in RADIUS server: users, profiles, routers (NAS), limitation
 
 - [Get User Manager Global Settings](#get_user_manager_settings)
 - [Set User Manager Global Settings](#set_user_manager_settings)
+- [List User Manager Authentication Groups](#list_user_manager_user_groups)
 - [Add User Manager RADIUS User](#add_user_manager_user)
 - [List User Manager RADIUS Users](#list_user_manager_users)
 - [Get User Manager RADIUS User Detail](#get_user_manager_user)
@@ -17,8 +18,10 @@ description: "Built-in RADIUS server: users, profiles, routers (NAS), limitation
 - [Remove User Manager Service Profile](#remove_user_manager_profile)
 - [Assign Service Profile to User Manager User](#assign_user_manager_profile)
 - [List User Manager User-Profile Assignments](#list_user_manager_user_profiles)
+- [Provision a User Manager NAS with a Private Secret File](#provision_user_manager_router_secret)
 - [Add User Manager RADIUS Client (Router/NAS)](#add_user_manager_router)
 - [List User Manager RADIUS Clients (Routers/NAS)](#list_user_manager_routers)
+- [Monitor User Manager NAS Request Counters](#monitor_user_manager_router)
 - [Remove User Manager RADIUS Client (Router/NAS)](#remove_user_manager_router)
 - [Add User Manager Limitation Template](#add_user_manager_limitation)
 - [List User Manager Limitation Templates](#list_user_manager_limitations)
@@ -47,6 +50,16 @@ Updates the global User Manager daemon configuration (`/user-manager set`) — t
 | `accounting_port`     | No       | UDP port for RADIUS accounting `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`     |
 | `authentication_port` | No       | UDP port for RADIUS authentication `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
 | `use_profiles`        | No       | Enable the profile/payment subsystem `{"type":"boolean"}`                                                      |
+
+## list_user_manager_user_groups
+
+**List User Manager Authentication Groups** · Risk: **read**
+
+Read User Manager group names and the permitted outer and inner RADIUS authentication methods (such as PAP, CHAP and EAP) from /user-manager user group. Optionally select one exact group name.
+
+| Parameter | Required | Definition                        |
+| --------- | -------- | --------------------------------- |
+| `name`    | No       | `{"type":"string","minLength":1}` |
 
 ## add_user_manager_user
 
@@ -80,11 +93,12 @@ Returns all users in the User Manager RADIUS database (`/user-manager user print
 
 **Get User Manager RADIUS User Detail** · Risk: **read**
 
-Returns full detail for a single User Manager RADIUS user (`/user-manager user print detail where name=`) — all fields including group, shared-users limit, RADIUS attributes, and status, with secrets redacted. Use when you need the complete record for one user by exact name. To browse all users use list_user_manager_users; to modify the record use update_user_manager_user.
+Returns full detail for a single User Manager RADIUS user (`/user-manager user print detail where name=`) — all fields including group, shared-users limit, RADIUS attributes, and status, with secrets redacted. Use when you need the complete record for one user by exact name. To browse all users use list_user_manager_users; to modify the record use update_user_manager_user. Set exists_only to verify presence or removal without fetching account data.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter     | Required | Definition                                                      |
+| ------------- | -------- | --------------------------------------------------------------- |
+| `name`        | Yes      | `{"type":"string"}`                                             |
+| `exists_only` | No       | Return only whether this exact user exists `{"type":"boolean"}` |
 
 ## update_user_manager_user
 
@@ -173,6 +187,19 @@ Returns all User Manager user-to-profile assignment records (`/user-manager user
 | ------------- | -------- | -------------------------------------- |
 | `user_filter` | No       | Partial user match `{"type":"string"}` |
 
+## provision_user_manager_router_secret
+
+**Provision a User Manager NAS with a Private Secret File** · Risk: **write**
+
+Register a UDP RADIUS client in User Manager and generate a 64-character shared secret on the router. A local container can read the key from radius.secret in its existing private storage directory. Keep this directory accessible only to the intended service. The secret never appears in tool input or output. A retry verifies an already matching NAS and file. Existing mismatches and partial configurations are preserved.
+
+| Parameter          | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`             | Yes      | Exact User Manager NAS name `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `address`          | Yes      | RADIUS client's source IP `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"}]}` |
+| `secret_directory` | Yes      | Existing private directory on the device, e.g. usb1/proxy-private `{"type":"string","maxLength":220,"pattern":"^(?:[\\w-][\\w.-]*\\/)+[\\w-][\\w.-]*$"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `comment`          | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+
 ## add_user_manager_router
 
 **Add User Manager RADIUS Client (Router/NAS)** · Risk: **write**
@@ -193,11 +220,23 @@ Registers a new RADIUS client (router or NAS device) in User Manager (`/user-man
 
 **List User Manager RADIUS Clients (Routers/NAS)** · Risk: **read**
 
-Returns all RADIUS clients (routers/NAS devices) registered in User Manager (`/user-manager router print`) — the devices authorized to forward authentication requests to this built-in RADIUS server. Optionally filter by partial `name_filter`. Not related to IP routing; for routing table entries use list_routes. Returns entries with secrets redacted.
+Returns all RADIUS clients (routers/NAS devices) registered in User Manager (`/user-manager router print`) — the devices authorized to forward authentication requests to this built-in RADIUS server. Filter by partial `name_filter`, exact name or exact source address. Not related to IP routing; for routing table entries use list_routes. Returns entries with secrets redacted.
 
-| Parameter     | Required | Definition                             |
-| ------------- | -------- | -------------------------------------- |
-| `name_filter` | No       | Partial name match `{"type":"string"}` |
+| Parameter     | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name_filter` | No       | Partial name match `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `name`        | No       | Exact NAS name `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `address`     | No       | Exact NAS source IP address `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"}]}` |
+
+## monitor_user_manager_router
+
+**Monitor User Manager NAS Request Counters** · Risk: **read**
+
+Read a single sample of Access-Request, authentication failure, accounting, CoA and disconnect counters for an exact User Manager NAS (router) name using /user-manager router monitor once.
+
+| Parameter | Required | Definition                        |
+| --------- | -------- | --------------------------------- |
+| `name`    | Yes      | `{"type":"string","minLength":1}` |
 
 ## remove_user_manager_router
 

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "get_firewall_rule_counters",
+  "type": "object",
+  "properties": {
+    "family": {
+      "default": "ipv4",
+      "type": "string",
+      "enum": ["ipv4", "ipv6"]
+    },
+    "table": {
+      "type": "string",
+      "enum": ["filter", "nat", "mangle", "raw"]
+    },
+    "rule_id": {
+      "description": "Stable internal ID, e.g. *1F",
+      "type": "string",
+      "pattern": "^\\*[0-9a-f]+$"
+    },
+    "comment": {
+      "description": "Exact rule comment",
+      "type": "string"
+    },
+    "comment_contains": {
+      "description": "Case-sensitive literal substring",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["family", "table"],
+  "additionalProperties": false
+}

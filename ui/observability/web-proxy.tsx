@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { ProxyDevice, useProxyRead } from "./proxy-board";
+import { useRef, useState } from "react";
 import { Plus, Router, Settings2, Trash2 } from "lucide-react";
-import { api, postJson } from "./api";
+import { postJson } from "./api";
 import { Checkbox, DetailList, Field, Segmented, Switch, TextInput } from "./kit";
 import { TrafficChart } from "./interfaces";
 import {
@@ -12,7 +13,6 @@ import {
   MonitorPanel,
   MonitorSelect,
   PageIntro,
-  RouterPicker,
   StatusBadge,
   formatBytes,
 } from "./monitoring-ui";
@@ -43,55 +43,11 @@ type Rule = {
 };
 type Rules = { rules: Rule[]; canAdd: boolean; canRemove: boolean };
 type History = ReturnType<ProxyHistory["report"]>;
-function useProxyRead<T>(url: string, revision: number, interval: number) {
-  const [result, setResult] = useState<{ url: string; data?: T; error?: string }>({ url });
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    async function read() {
-      try {
-        const data = await api<T>(url, controller.signal);
-        if (!controller.signal.aborted) setResult({ url, data });
-      } catch (e) {
-        if (!controller.signal.aborted)
-          setResult((previous) => ({
-            url,
-            data: previous.url === url ? previous.data : undefined,
-            error: e instanceof Error ? e.message : "Could not read router.",
-          }));
-      } finally {
-        if (!controller.signal.aborted) timer = setTimeout(read, interval);
-      }
-    }
-    void read();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [url, revision, interval]);
-  return result.url === url ? result : { url };
-}
 export function WebProxyView({ devices }: { devices: DevicesPayload | null }) {
-  const [choice, setChoice] = useState("");
-  const names = devices?.devices.filter((d) => !d.disabled).map((d) => d.name) ?? [];
-  const device = names.includes(choice)
-    ? choice
-    : (names.find((n) => n === devices?.defaultDevice) ?? names[0]);
-  if (!device) return <MonitorEmpty title={devices ? "No enabled routers" : "Loading routers"} />;
   return (
-    <ProxyWorkspace
-      key={device}
-      device={device}
-      picker={
-        <RouterPicker
-          routers={names}
-          defaultRouter={devices?.defaultDevice}
-          value={device}
-          onChange={setChoice}
-          label="Proxy router"
-        />
-      }
-    />
+    <ProxyDevice devices={devices}>
+      {(device, picker) => <ProxyWorkspace key={device} device={device} picker={picker} />}
+    </ProxyDevice>
   );
 }
 

@@ -20,6 +20,11 @@
     "dst": {
       "type": "string",
       "minLength": 1
+    },
+    "mode": {
+      "description": "Mount access mode on supported RouterOS versions. Use ro for read-only access.",
+      "type": "string",
+      "enum": ["ro", "rw", "ro,noexec", "rw,noexec"]
     }
   },
   "required": ["src", "dst"],
