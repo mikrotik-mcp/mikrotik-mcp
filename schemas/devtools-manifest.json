@@ -1010,6 +1010,19 @@
       ]
     },
     {
+      "slug": "whatsapp-proxy",
+      "label": "WhatsApp Proxy",
+      "group": "Security",
+      "description": "Inspect the configured WhatsApp relay, chat and media listeners, connections and traffic.",
+      "alwaysOn": false,
+      "tools": [
+        "list_whatsapp_user_access",
+        "set_whatsapp_user_access",
+        "get_whatsapp_proxy_service",
+        "get_whatsapp_proxy_usage"
+      ]
+    },
+    {
       "slug": "web-proxy",
       "label": "Web Proxy",
       "group": "Security",
@@ -6506,6 +6519,50 @@
       "noDevice": false,
       "requires": null,
       "ui": null
+    },
+    {
+      "name": "list_whatsapp_user_access",
+      "module": "whatsapp-proxy",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "set_whatsapp_user_access",
+      "module": "whatsapp-proxy",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_whatsapp_proxy_service",
+      "module": "whatsapp-proxy",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "get_whatsapp_proxy_usage",
+      "module": "whatsapp-proxy",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
     },
     {
       "name": "get_web_proxy",

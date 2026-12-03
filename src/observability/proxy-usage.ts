@@ -1,3 +1,4 @@
+import { assertWhatsAppUsageAccess, readWhatsAppUsage } from "../whatsapp/usage";
 import { getConfig, getDevice, resolveDeviceName } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
 import { readMtproxyUsage } from "../mtproxy/service";
@@ -7,11 +8,13 @@ import { proxyUsageInterval } from "./proxy-usage-history";
 import type { ProxyProtocol, ProxyUsageStore, UsageReading } from "./proxy-usage-history";
 
 function assertReadable(device: string, protocol: ProxyProtocol) {
+  if (protocol === "whatsapp") return assertWhatsAppUsageAccess(device);
   const permissions = protocol === "socks5" ? socks5UsageReadTools : ["list_mtproxy_users"];
   for (const permission of permissions) assertDeviceAccess([device], permission, "READ");
 }
 function configured(device: string, protocol: ProxyProtocol) {
   const target = getDevice(device);
+  if (protocol === "whatsapp") return !!target.whatsapp?.usageDirectory;
   return protocol === "mtproxy" ? !!target.mtproxy?.usageMetrics : !!target.socks5?.accessDirectory;
 }
 export async function proxyUsageRoutes(req: Request, url: URL, store?: ProxyUsageStore) {
@@ -67,6 +70,8 @@ export function startProxyUsageSampler(store: ProxyUsageStore) {
       if (protocol === "mtproxy") {
         const { users, uptimeMs } = await readMtproxyUsage(device);
         reading = { users, epoch: target.mtproxy!.apiUrl, startedAt: Date.now() - uptimeMs };
+      } else if (protocol === "whatsapp") {
+        reading = await readWhatsAppUsage(device);
       } else {
         reading = await getSocks5UsageSnapshot(device);
       }
@@ -96,7 +101,7 @@ export function startProxyUsageSampler(store: ProxyUsageStore) {
   function tick() {
     for (const [device, dc] of Object.entries(getConfig().devices)) {
       if (dc.disabled || dc.mac || getSafeModeManager(device).isActive) continue;
-      for (const protocol of ["mtproxy", "socks5"] as const) {
+      for (const protocol of ["mtproxy", "socks5", "whatsapp"] as const) {
         if (configured(device, protocol)) void sample(device, protocol);
       }
     }

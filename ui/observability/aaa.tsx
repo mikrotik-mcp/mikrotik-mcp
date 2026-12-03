@@ -29,7 +29,7 @@ import {
 import { api, postJson } from "./api";
 import { toast } from "./toast-action";
 import type { DevicesPayload } from "./types";
-import { SocksUserAccess } from "./socks-user-access";
+import { SocksUserAccess, WhatsAppUserAccess } from "./socks-user-access";
 import { RadiusMtproxyAccess } from "./radius-mtproxy-access";
 import { parseProtocolAccessHash, protocolAccessHash } from "./navigation";
 import type { AccessProtocol } from "./navigation";
@@ -1850,6 +1850,7 @@ export function AaaView(): ReactNode {
               options={[
                 { value: "socks5", label: "SOCKS5" },
                 { value: "mtproxy", label: "Telegram MTProxy" },
+                { value: "whatsapp", label: "WhatsApp Proxy" },
               ]}
             />
             {!device ? (
@@ -1859,6 +1860,8 @@ export function AaaView(): ReactNode {
               />
             ) : protocol === "socks5" ? (
               <SocksUserAccess key={device} device={device} />
+            ) : protocol === "whatsapp" ? (
+              <WhatsAppUserAccess key={device} device={device} />
             ) : (
               <RadiusMtproxyAccess key={device} device={device} />
             )}

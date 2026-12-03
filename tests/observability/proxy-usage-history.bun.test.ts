@@ -106,3 +106,52 @@ test("handles a Telemt restart even when the new counters exceed the old, accoun
     s.close();
   }
 });
+
+test("WhatsApp measures simultaneous channel peaks, rebases a replaced source and keeps data across process restarts", async () => {
+  const store = await openProxyUsageStore(":memory:");
+  function sample(
+    at: number,
+    generation: string,
+    chat: number,
+    media: number,
+    chatActive: number,
+    mediaActive: number,
+    epoch = "dedicated",
+  ) {
+    store.record("r", "whatsapp", at, {
+      epoch,
+      generation,
+      users: [row("chat", chat, chatActive), row("media", media, mediaActive)],
+      live: {
+        sampledAt: at,
+        chat: { activeConnections: chatActive, backendUp: true },
+        media: { activeConnections: mediaActive, backendUp: false },
+      },
+    });
+  }
+  try {
+    sample(t, "one", 40, 50, 5, 0);
+    sample(t + 1000, "one", 41, 55, 0, 6);
+    sample(t + 2000, "two", 1, 2, 1, 1);
+    sample(t + 3000, "different", 999, 1000, 0, 0, "new directory");
+    const report = store.whatsAppReport("r", 1, null, true, t + 3000);
+    expect(report.totals).toMatchObject({ connections: 9, peakActive: 6, bytes: 90 });
+    expect(report.channels).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ channel: "chat", connections: 2, peakActive: 5 }),
+        expect.objectContaining({ channel: "media", connections: 7, peakActive: 6 }),
+      ]),
+    );
+    expect(report.live?.media.backendUp).toBe(false);
+    expect(report).not.toHaveProperty("users");
+    expect(store.whatsAppReport("r", 1, "chat", true, t + 3000).totals.bytes).toBe(20);
+    expect(store.whatsAppReport("r", 1, null, true, t + 100000).live).toBeNull();
+    store.failure("r", "whatsapp", t + 4000);
+    expect(store.whatsAppReport("r", 1, null, true, t + 4100)).toMatchObject({
+      status: "unavailable",
+      live: null,
+    });
+  } finally {
+    store.close();
+  }
+});

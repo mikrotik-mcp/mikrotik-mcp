@@ -2,7 +2,7 @@
   "version": "6.10.0",
   "toolCount": 983,
   "moduleCount": 155,
-  "dashboardCount": 45,
+  "dashboardCount": 46,
   "modules": [
     {
       "slug": "client-check",
@@ -1589,6 +1589,20 @@
     }
   ],
   "dashboard": [
+    {
+      "id": "whatsapp-proxy",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Synthetic relay, public example hostname and counters. Applied the screenshot privacy mask and reviewed the full-page image.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/whatsapp-proxy.tsx",
+        "ui/observability/whatsapp-connection.tsx",
+        "ui/observability/socks-user-access.tsx",
+        "src/whatsapp/service.ts"
+      ],
+      "reviewScope": "Chat and media health, sampled traffic, access policy, two-step portal and WhatsApp setup, and lifecycle actions."
+    },
     {
       "id": "ip-intelligence",
       "screenshot": true,

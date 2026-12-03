@@ -120,6 +120,7 @@
     "firewall-raw",
     "socks",
     "mtproxy",
+    "whatsapp-proxy",
     "web-proxy",
     "firewall-nat",
     "firewall-mangle",

@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { PageIntro } from "./monitoring-ui";
 import { protocolAccessHash } from "./navigation";
 import type { Tone } from "./monitoring-ui";
-import type { ProxyProtocol } from "../../src/observability/proxy-usage-history";
+import type { AccessProtocol } from "./navigation";
 import "./proxy-overview.css";
 
 export function ProxyHeader({
@@ -23,7 +23,7 @@ export function ProxyHeader({
   tone,
   endpoint,
 }: {
-  protocol: ProxyProtocol;
+  protocol: Exclude<AccessProtocol, "whatsapp">;
   device: string;
   picker: ReactNode;
   state: string;

@@ -1,0 +1,65 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+lib=/usr/local/lib/whatsapp-proxy
+usage=/run/whatsapp-usage
+certdir=$(mktemp -d /run/whatsapp-cert.XXXXXX)
+trap 'rm -rf "$certdir"' EXIT
+
+# The upstream certificate generator accepts a DNS SAN. Limit it to one host
+# name before it is put into an OpenSSL configuration file.
+if [[ -n ${SSL_DNS:-} && ! $SSL_DNS =~ ^[a-zA-Z0-9.-]{1,253}$ ]]; then
+    echo "SSL_DNS must be a DNS hostname" >&2
+    exit 1
+fi
+unset SSL_IP
+(cd "$certdir" && "$lib/generate-certs.sh" >/dev/null 2>&1) || { echo "Chat certificate generation failed" >&2; exit 1; }
+mv "$certdir/proxy.whatsapp.net.pem" /run/whatsapp-chat.pem
+rm -rf "$certdir"
+trap - EXIT
+
+epoch=$(openssl rand -hex 16)
+rm -f /run/whatsapp-portal.ready
+unset WA_RADIUS_GATE
+managed=false
+lease=null
+portal=""
+case ${WA_ACCESS_MODE:-radius} in
+    radius)
+        export WA_RADIUS_GATE=1
+        managed=true
+        lease=${WA_LEASE_SECONDS:-3600}
+        [[ "$lease" =~ ^[1-9][0-9]{0,4}$ && "$lease" -le 86400 ]] || { echo "Invalid WA_LEASE_SECONDS" >&2; exit 1; }
+        /usr/local/bin/whatsapp-portal &
+        portal=$!
+        ;;
+    public) ;;
+    *) echo "Invalid WA_ACCESS_MODE" >&2; exit 1 ;;
+esac
+haproxy -db -f "$lib/haproxy.cfg" &
+proxy=$!
+
+collect() {
+    local snapshot
+    if [[ "$managed" = true && ! -f /run/whatsapp-portal.ready ]]; then return 1; fi
+    snapshot=$(mktemp "$usage/.usage-v1.XXXXXX") || return 1
+    if curl --noproxy '*' -fsS --max-time 3 'http://127.0.0.1:8199/;csv' 2>/dev/null |
+        awk -v epoch="$epoch" -v sampled="$(date +%s)" -v managed="$managed" -v lease="$lease" -f "$lib/counters.awk" >"$snapshot"; then
+        chmod 0644 "$snapshot" && mv -fT "$snapshot" "$usage/usage-v1.json" && return 0
+    fi
+    rm -f "$snapshot"
+    return 1
+}
+
+# Keep the data path available if the optional metrics mount becomes read-only.
+(
+    while true; do
+        if collect; then sleep 30; else sleep 5; fi
+    done
+) &
+collector=$!
+trap 'kill "$proxy" "$collector" ${portal:+"$portal"} 2>/dev/null || true' EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+wait -n "$proxy" "$collector" ${portal:+"$portal"} || exit $?
+exit 1

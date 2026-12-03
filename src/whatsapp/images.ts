@@ -1,0 +1,29 @@
+/** Verified OCI config digests for published relay images that implement the RADIUS gate.
+ * RouterOS file imports expose the architecture-specific image-id and only the version in tag.
+ * A misleading tag or setting on the earlier public-only relay must never authorize a managed start.
+ */
+export const whatsappManagedImages: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  [
+    "1.1.0",
+    new Set([
+      "784a447287a5e6c06d29254cac51b6c154071fbe5a1700a6b8611b8fe8b06bbc",
+      "1577c9b88b772a8cb07c64f83c88951d7497beb8c5db4575f7349551bc20798d",
+    ]),
+  ],
+  [
+    "1.1.1",
+    new Set([
+      "b05e3a9e780c3038145cb9180c9e89aa9c95477cf915131d116a232be894e3cc",
+      "8cec00f6ab048962400d68ed8946fe5f1d7988bd46b2c1ee2ad36cf8a8044996",
+    ]),
+  ],
+]);
+
+export function isManagedWhatsAppImage(tag: unknown, id: unknown) {
+  if (typeof tag !== "string" || typeof id !== "string") return false;
+  const version = /^(?:(?:docker\.io\/)?alimaster\/mikrotik-whatsapp-proxy:)?(\d+\.\d+\.\d+)$/.exec(
+    tag,
+  )?.[1];
+  const digest = /^(?:sha256:)?([a-f0-9]{64})$/.exec(id)?.[1];
+  return !!version && !!digest && whatsappManagedImages.get(version)?.has(digest) === true;
+}

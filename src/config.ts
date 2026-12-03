@@ -201,6 +201,57 @@ export const DeviceConfigSchema = z
       })
       .strict()
       .optional(),
+    /** WhatsApp proxies are shared relays. Counters are grouped by chat and media. */
+    whatsapp: z
+      .strictObject({
+        containerName: z.string().min(1),
+        publicHost: z.union([z.hostname(), z.ipv4(), z.ipv6()]),
+        chatPort: z.number().int().min(1).max(65535).default(443),
+        mediaPort: z.number().int().min(1).max(65535).default(587),
+        accessDirectory: z
+          .string()
+          .max(512)
+          .regex(/^\/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)+[A-Za-z0-9_-][A-Za-z0-9_.-]*$/)
+          .optional()
+          .describe(
+            "Dedicated router policy directory mounted read-only at /run/whatsapp-access. Only explicitly allowed User Manager accounts may log into the managed HTTPS portal.",
+          ),
+        portalPort: z
+          .number()
+          .int()
+          .min(1)
+          .max(65535)
+          .default(8443)
+          .describe(
+            "Public HTTPS access portal port when this device uses managed WhatsApp access.",
+          ),
+        usageDirectory: z
+          .string()
+          .max(512)
+          .regex(/^\/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)+[A-Za-z0-9_-][A-Za-z0-9_.-]*$/)
+          .optional()
+          .describe(
+            "Dedicated router directory mounted read-write at /run/whatsapp-usage for private HAProxy snapshots.",
+          ),
+      })
+      .refine(
+        (value) => value.chatPort !== value.mediaPort,
+        "Chat and media require different public ports.",
+      )
+      .refine(
+        (v) => !v.accessDirectory || (v.portalPort !== v.chatPort && v.portalPort !== v.mediaPort),
+        "The HTTPS portal needs a separate public port.",
+      )
+      .refine(
+        (v) =>
+          !v.accessDirectory ||
+          !v.usageDirectory ||
+          (v.accessDirectory !== v.usageDirectory &&
+            !v.accessDirectory.startsWith(`${v.usageDirectory}/`) &&
+            !v.usageDirectory.startsWith(`${v.accessDirectory}/`)),
+        "Use separate, non-overlapping access and usage directories.",
+      )
+      .optional(),
     /** Private Telemt admin origin. tokenFrom holds the value following "Bearer ". */
     mtproxy: z
       .object({

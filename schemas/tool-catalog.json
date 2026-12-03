@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.31.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1041,
+  "toolCount": 1045,
   "tools": [
     {
       "name": "create_client_check",
@@ -16255,6 +16255,84 @@
           }
         },
         "required": ["username"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_whatsapp_user_access",
+      "title": "List WhatsApp Portal Access",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "List exact User Manager usernames, global disabled state and eligibility to sign in to this device’s managed WhatsApp HTTPS portal. Checks the dedicated read-only policy mount and sentinel.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_whatsapp_user_access",
+      "title": "Set WhatsApp Portal Access",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Grant or revoke one User Manager account's eligibility for a temporary source-IP lease through the WhatsApp portal. Changes only its WhatsApp allow marker and verifies the resulting policy.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["username", "enabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_whatsapp_proxy_service",
+      "title": "Get WhatsApp Proxy Service",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspect the configured WhatsApp proxy container, advertised chat and media ports and available service controls. Returns only the client endpoint and selected RouterOS container fields.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_whatsapp_proxy_usage",
+      "title": "Get WhatsApp Proxy Usage",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read the current private WhatsApp accounting snapshot from the configured container. Return cumulative frontend bytes, TCP sessions, sampled concurrency and TCP backend health per chat or media channel.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     },

@@ -10,6 +10,7 @@ export type ViewId =
   | "openvpn"
   | "socks5"
   | "mtproxy"
+  | "whatsapp-proxy"
   | "http-proxy"
   | "wireguard-users"
   | "recovery-lab"
@@ -79,6 +80,11 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     id: "mtproxy",
     label: "Telegram MTProxy",
     sub: "Telegram proxy traffic history, connection counts and account activity",
+  },
+  {
+    id: "whatsapp-proxy",
+    label: "WhatsApp Proxy",
+    sub: "Chat and media relay health, connection settings and traffic history",
   },
   {
     id: "http-proxy",
@@ -247,13 +253,15 @@ export function parseViewHash(hash: string): ViewId | null {
   return VIEWS.find((view) => view.id === id)?.id ?? null;
 }
 
-export type AccessProtocol = "socks5" | "mtproxy";
+export type AccessProtocol = "socks5" | "mtproxy" | "whatsapp";
 
 export function parseProtocolAccessHash(hash: string) {
   const [path, query] = hash.replace(/^#\/?/, "").split("?", 2);
   if (path !== "aaa/protocol-access") return null;
   const params = new URLSearchParams(query);
-  const protocol: AccessProtocol = params.get("protocol") === "mtproxy" ? "mtproxy" : "socks5";
+  const selected = params.get("protocol");
+  const protocol: AccessProtocol =
+    selected === "whatsapp" || selected === "mtproxy" ? selected : "socks5";
   return { protocol, device: params.get("device") ?? "" };
 }
 

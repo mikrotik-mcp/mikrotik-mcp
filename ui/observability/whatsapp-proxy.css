@@ -1,0 +1,159 @@
+.proxy-workspace[data-protocol="whatsapp"] {
+  --proxy-accent: var(--sig);
+  --wa-media: var(--chart-4);
+}
+.wa-hero .monitor-head[data-layout="verdict"] {
+  padding: clamp(18px, 3cqw, 34px);
+  margin: 0;
+}
+.wa-hero .monitor-head[data-layout="verdict"][data-aside] {
+  grid-template-columns: minmax(0, 1fr) minmax(245px, 0.94fr);
+  column-gap: clamp(16px, 4cqw, 60px);
+}
+.wa-channels {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--foreground);
+}
+.wa-channels > div {
+  --lane-color: var(--proxy-accent);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 0;
+}
+.wa-channels > div + div {
+  border-top: 1px solid var(--line);
+  --lane-color: var(--wa-media);
+}
+.wa-channels dt,
+.wa-channels dd {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0;
+}
+.wa-channels dt {
+  min-width: 5.7rem;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.wa-channels dd {
+  flex: 1;
+  text-align: end;
+  justify-content: flex-end;
+}
+.wa-channels small {
+  display: block;
+  margin-top: 0.13rem;
+  color: var(--text-secondary);
+  font: 500 0.68rem/1.45 var(--font-mono);
+}
+.wa-channels b {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.wa-channel-symbol {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  color: var(--lane-color);
+  border: 1px solid color-mix(in srgb, var(--lane-color) 25%, var(--line));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--lane-color) 9%, var(--surface-2));
+}
+.wa-track {
+  position: relative;
+  flex: 1;
+  min-width: 1rem;
+  height: 2px;
+  background: var(--line-2);
+  overflow: hidden;
+}
+.wa-channels [data-health="up"] .wa-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--lane-color) 55%, transparent);
+  animation: wa-signal 4s ease-in-out infinite;
+}
+.wa-channels [data-channel="media"] .wa-track::after {
+  animation-delay: -1s;
+}
+.wa-channels [data-health="down"] dd b {
+  color: var(--danger);
+}
+.wa-history-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.wa-link,
+.wa-share a {
+  color: var(--sig);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.wa-share {
+  display: flex;
+  gap: 1.2rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.wa-share img {
+  height: auto;
+  max-width: 100%;
+  border-radius: 0.25rem;
+}
+.wa-share > div {
+  flex: 1 1 155px;
+}
+.wa-share p {
+  margin: 0.35rem 0 0.7rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+.wa-share a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+@keyframes wa-signal {
+  0%,
+  12% {
+    transform: translateX(-100%);
+  }
+  65%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+@container proxy-page (max-width: 730px) {
+  .wa-hero .monitor-head[data-layout="verdict"][data-aside] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.7rem;
+  }
+  .wa-hero .monitor-head-aside {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wa-channels [data-health="up"] .wa-track::after {
+    animation: none;
+    background: var(--lane-color);
+    opacity: 0.65;
+  }
+}

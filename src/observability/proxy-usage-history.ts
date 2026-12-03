@@ -1,7 +1,10 @@
 import { chmodSync } from "node:fs";
 import type { Database } from "bun:sqlite";
 
-export type ProxyProtocol = "socks5" | "mtproxy";
+export type ProxyProtocol = "socks5" | "mtproxy" | "whatsapp";
+export type WhatsAppChannel = "chat" | "media";
+type ChannelSignal = { activeConnections: number; backendUp: boolean | null };
+export type WhatsAppLive = { sampledAt: number } & Record<WhatsAppChannel, ChannelSignal>;
 export const proxyUsageInterval = 30_000;
 const hour = 3_600_000;
 export interface AccountCounters {
@@ -17,6 +20,10 @@ export interface UsageReading {
   /** Estimated Telemt process start. SOCKS counters persist across process restarts. */
   startedAt?: number;
   users: AccountCounters[];
+  /** HAProxy counters reset with each process generation. */
+  generation?: string;
+  portalLeaseSeconds?: number | null;
+  live?: WhatsAppLive;
 }
 export interface ProxyMetrics {
   bytes: number;
@@ -38,6 +45,18 @@ export interface ProxyUsageHistory {
   totals: ProxyMetrics;
   series: ({ ts: number } & ProxyMetrics)[];
   users: ({ username: string; lastActivityAt: number | null } & ProxyMetrics)[];
+}
+export interface WhatsAppUsageHistory extends Omit<ProxyUsageHistory, "users"> {
+  channels: ({ channel: WhatsAppChannel; lastActivityAt: number | null } & ProxyMetrics)[];
+  live: WhatsAppLive | null;
+}
+interface WhatsAppSignalRow {
+  generation: string;
+  sampledAt: number;
+  chatActive: number;
+  mediaActive: number;
+  chatUp: number | null;
+  mediaUp: number | null;
 }
 interface Source {
   firstSample: number | null;
@@ -62,6 +81,9 @@ export class ProxyUsageStore {
     db.run("PRAGMA busy_timeout=1000");
     db.run("PRAGMA journal_mode=WAL");
     db.exec(`
+      CREATE TABLE IF NOT EXISTS whatsapp_signal(
+        device TEXT PRIMARY KEY, generation TEXT NOT NULL, sampledAt INTEGER NOT NULL,
+        chatActive INTEGER NOT NULL, mediaActive INTEGER NOT NULL, chatUp INTEGER, mediaUp INTEGER);
       CREATE TABLE IF NOT EXISTS proxy_source(
         device TEXT, protocol TEXT, firstSample INTEGER, lastSample INTEGER, lastAttempt INTEGER NOT NULL,
         epoch TEXT, startedAt INTEGER, PRIMARY KEY(device,protocol));
@@ -118,10 +140,28 @@ export class ProxyUsageStore {
           .all(device, protocol);
         const previous = new Map(baseline.map((row) => [row.username, row]));
         const sameSource = source?.epoch === reading.epoch;
+        const signal = protocol === "whatsapp" ? this.whatsAppSignal(device) : null;
+        if (protocol === "whatsapp") {
+          if (!reading.live || !reading.generation)
+            throw new Error("Missing WhatsApp process signals.");
+          // A delayed or reread file must not turn a previous process into a new counter generation.
+          if (sameSource && signal && reading.live.sampledAt <= signal.sampledAt) return;
+          const { chat, media, sampledAt } = reading.live;
+          this.db.run("INSERT OR REPLACE INTO whatsapp_signal VALUES(?,?,?,?,?,?,?)", [
+            device,
+            reading.generation,
+            sampledAt,
+            chat.activeConnections,
+            media.activeConnections,
+            chat.backendUp === null ? null : Number(chat.backendUp),
+            media.backendUp === null ? null : Number(media.backendUp),
+          ]);
+        }
         const restarted =
-          source?.startedAt != null &&
-          reading.startedAt != null &&
-          Math.abs(source.startedAt - reading.startedAt) > 10_000;
+          (signal !== null && signal.generation !== reading.generation) ||
+          (source?.startedAt != null &&
+            reading.startedAt != null &&
+            Math.abs(source.startedAt - reading.startedAt) > 10_000);
         const isBaseline = source?.lastSample == null || !sameSource;
         const bucket = Math.floor(ts / hour) * hour;
         const accumulate = this.db
@@ -269,6 +309,42 @@ export class ProxyUsageStore {
       totals,
       series: observed.map(({ ts }) => points.get(ts) ?? { ts, ...empty() }),
       users,
+    };
+  }
+  private whatsAppSignal(device: string) {
+    return this.db
+      .query<WhatsAppSignalRow, [string]>("SELECT * FROM whatsapp_signal WHERE device=?")
+      .get(device);
+  }
+  whatsAppReport(
+    device: string,
+    days: number | "all",
+    channel: WhatsAppChannel | null,
+    configured: boolean,
+    to = Date.now(),
+  ): WhatsAppUsageHistory {
+    const { users, ...report } = this.report(device, "whatsapp", days, channel, configured, to);
+    const signal = this.whatsAppSignal(device);
+    const fresh = signal && report.status === "collecting" && to - signal.sampledAt <= 90_000;
+    return {
+      ...report,
+      status: report.status === "collecting" && !fresh ? "unavailable" : report.status,
+      channels: users.flatMap(({ username, ...metrics }) =>
+        username === "chat" || username === "media" ? [{ channel: username, ...metrics }] : [],
+      ),
+      live: fresh
+        ? {
+            sampledAt: signal.sampledAt,
+            chat: {
+              activeConnections: signal.chatActive,
+              backendUp: signal.chatUp === null ? null : !!signal.chatUp,
+            },
+            media: {
+              activeConnections: signal.mediaActive,
+              backendUp: signal.mediaUp === null ? null : !!signal.mediaUp,
+            },
+          }
+        : null,
     };
   }
   close() {

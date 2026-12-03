@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "set_whatsapp_user_access",
+  "type": "object",
+  "properties": {
+    "username": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "enabled": {
+      "type": "boolean"
+    }
+  },
+  "required": ["username", "enabled"],
+  "additionalProperties": false
+}

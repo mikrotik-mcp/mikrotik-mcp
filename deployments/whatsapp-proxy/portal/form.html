@@ -1,0 +1,117 @@
+<!doctype html>
+<html {{if .Persian}}lang="fa" dir="rtl" {{else}}lang="en" {{end}}>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{if .Persian}}ورود به پروکسی واتس‌اپ{{else}}WhatsApp proxy access{{end}}</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font:
+        1rem/1.6 system-ui,
+        sans-serif;
+    }
+    body {
+      max-width: 29rem;
+      margin: 10vh auto;
+      padding: 1rem;
+    }
+    main {
+      border: 1px solid #71807a;
+      border-radius: 1rem;
+      padding: 1.75rem;
+    }
+    h1 {
+      font-size: 1.6rem;
+      line-height: 1.3;
+      margin: 0;
+    }
+    label,
+    input,
+    button,
+    .action {
+      box-sizing: border-box;
+      display: block;
+      width: 100%;
+    }
+    input,
+    button,
+    .action {
+      font: inherit;
+      border: 1px solid #77847f;
+      border-radius: 0.5rem;
+      padding: 0.65rem;
+      margin: 0.25rem 0 0.85rem;
+    }
+    button,
+    .action {
+      background: #087550;
+      color: white;
+      border: 0;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+    }
+    code {
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    dt {
+      font-weight: 600;
+    }
+    dd {
+      margin: 0 0 0.35rem;
+    }
+  </style>
+  <main>
+    <h1>{{if .Persian}}ورود به پروکسی واتس‌اپ{{else}}WhatsApp proxy access{{end}}</h1>
+    {{if .Expiry}}
+    <p>
+      {{if .Persian}}دسترسی این شبکه تا{{else}}Access for this network address expires at{{end}}
+      <bdi>{{.Expiry}}</bdi>.
+    </p>
+    <a class="action" href="{{.Endpoint.Link}}" referrerpolicy="no-referrer"
+      >{{if .Persian}}باز کردن واتس‌اپ{{else}}Open WhatsApp{{end}}</a
+    >
+    <dl>
+      <dt>{{if .Persian}}آدرس پروکسی{{else}}Proxy address{{end}}</dt>
+      <dd><code>{{.Endpoint.Host}}</code></dd>
+      <dt>{{if .Persian}}پورت چت{{else}}Chat port{{end}}</dt>
+      <dd><code>{{.Endpoint.Chat}}</code></dd>
+      <dt>{{if .Persian}}پورت رسانه{{else}}Media port{{end}}</dt>
+      <dd><code>{{.Endpoint.Media}}</code></dd>
+    </dl>
+    <p>
+      {{if .Persian}}اگر شبکه یا IP گوشی عوض شد، دوباره وارد شوید.{{else}}Sign in again if your
+      phone's network address changes.{{end}}
+    </p>
+    {{else}}
+    <p>
+      {{if .Persian}}با حساب User Manager وارد شوید. در مدت مجوز، دستگاه‌هایی که با شما IP عمومی
+      مشترک دارند نیز می‌توانند از پروکسی استفاده کنند.{{else}}Sign in with your User Manager
+      account. Devices sharing your public IP address can also use the proxy for the duration of the
+      grant.{{end}}
+    </p>
+    <form method="post" action="/">
+      <input type="hidden" name="csrf" value="{{.Token}}" />
+      <label
+        >{{if .Persian}}نام کاربری{{else}}Username{{end}}<input
+          name="username"
+          autocomplete="username"
+          maxlength="253"
+          required
+      /></label>
+      <label
+        >{{if .Persian}}رمز عبور{{else}}Password{{end}}<input
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          maxlength="128"
+          required
+      /></label>
+      <button>
+        {{if .Persian}}فعال‌سازی دسترسی این شبکه{{else}}Allow this network address{{end}}
+      </button>
+    </form>
+    {{end}}
+  </main>
+</html>

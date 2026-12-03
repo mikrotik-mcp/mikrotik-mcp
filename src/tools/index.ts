@@ -66,6 +66,7 @@ import { ipPoolTools } from "./ip-pool";
 import { ipServiceTools } from "./ip-service";
 import { webProxyTools } from "./web-proxy";
 import { socksTools } from "./socks";
+import { whatsAppTools } from "./whatsapp";
 import { mtproxyTools } from "./mtproxy";
 import { ipSshTools } from "./ip-ssh";
 import { ipCloudTools } from "./ip-cloud";
@@ -756,6 +757,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Manage expiring Telegram MTProxy credentials linked to a router's User Manager accounts.",
     tools: mtproxyTools,
+  },
+  {
+    label: "WhatsApp Proxy",
+    slug: "whatsapp-proxy",
+    group: "Security",
+    description:
+      "Inspect the configured WhatsApp relay, chat and media listeners, connections and traffic.",
+    tools: whatsAppTools,
   },
   {
     label: "Web Proxy",

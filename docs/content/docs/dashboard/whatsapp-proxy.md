@@ -1,0 +1,54 @@
+---
+title: "WhatsApp Proxy"
+description: "Grant portal access in RADIUS, connect WhatsApp directly and compare chat and media activity."
+---
+
+Open **Users & VPN → WhatsApp Proxy** and choose the router hosting the relay. The phone connects directly after a one-time sign-in for its current public IP. The dashboard shows chat and media separately.
+
+![Dashboard example showing separate chat and media TCP health, mobile setup and seven days of sample traffic](/screenshots/whatsapp-proxy.jpg)
+
+## Allow an account
+
+1. Choose **RADIUS protocol access** on the proxy page. This selects the same router in **RADIUS & UM → Protocol access → WhatsApp Proxy**.
+2. Find an enabled User Manager account and switch its WhatsApp permission to **Allowed**. New users begin blocked. Other protocol permissions are independent.
+3. Give the user the sign-in page and connection details under **Connect a phone**. The account password belongs in the HTTPS portal.
+
+The portal validates the account with RADIUS and grants its source IP a temporary lease. People behind the same NAT or carrier gateway can share that lease. Revoking WhatsApp permission withdraws that account's grant. An IP with another valid grant remains eligible. Restarting the relay clears its leases.
+
+## Connect a phone
+
+1. In **Connect a phone → 1. Sign in**, scan the portal QR code with the phone camera or open its HTTPS link in the phone browser. Sign in using the network that WhatsApp will use. A switch between Wi-Fi and mobile data can change the public IP and require a new sign-in.
+2. Select **Open WhatsApp** on the portal's success page and confirm the proxy in the app. If you are sharing the settings from the dashboard, choose **Show WhatsApp settings** and scan the second QR code. The link carries the shared host and ports. Both dashboard QR codes are generated in the browser.
+3. To connect manually, open **Settings → Storage and data → Proxy → Set up proxy** in WhatsApp. Enter the displayed host, chat port, media port and chat TLS setting. Save and enable the proxy.
+4. Send a message, then download a photo to check both routes from the handset. The upstream implementation supports chat and media. Voice and video calls are outside its scope. [WhatsApp Help Center](https://faq.whatsapp.com/520504143274092) · [Upstream proxy](https://github.com/WhatsApp/proxy)
+
+If portal sign-in succeeds but WhatsApp still shows both connections offline, check whether a browser privacy relay or network switch gave the browser and the app different public IPs. The lease applies to the IP observed by the portal.
+
+## Make the endpoint reachable
+
+Point your public DNS record directly at the ingress address. The HTTPS portal needs a trusted certificate for that hostname. Use a DNS-only record when the DNS provider's HTTP proxy does not support raw TCP for the chat and media ports. Forward the configured portal, chat and media TCP ports through the router and any upstream modem. Retain the source IP through to the container so a sign-in authorizes the correct network.
+
+| Public port                                | Container port                       | Purpose                                             |
+| ------------------------------------------ | ------------------------------------ | --------------------------------------------------- |
+| 80 when automatic certificates are enabled | 80                                   | HTTP-01 challenges for initial issuance and renewal |
+| 8443 by default                            | 8443                                 | HTTPS portal for RADIUS sign-in                     |
+| 443, or a chosen custom port               | 443 for TLS, 5222 for custom raw TCP | WhatsApp chat                                       |
+| 587 by default                             | 587                                  | Media                                               |
+
+The native client associates chat TLS with port 443. Inspect the listener mappings when chat connects and media does not, or when the public chat port differs from 443. [Upstream port guidance](https://github.com/WhatsApp/proxy/blob/f48d4b1271e01f61674d5e20980dd06d2e002857/FAQ.md)
+
+## Read the history
+
+| Metric              | What it measures                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Upload and download | Bytes entering and leaving the selected proxy listener. Media includes its TLS transport.                                                   |
+| Connections         | Accepted TCP sessions. One phone can open several sessions.                                                                                 |
+| Active connections  | Sessions open when the most recent snapshot was taken.                                                                                      |
+| Peak concurrent     | Highest sampled concurrency in the selected window.                                                                                         |
+| Upstream health     | The relay's last TCP check to the corresponding WhatsApp backend. Phone connectivity also depends on DNS, the IP lease and port forwarding. |
+
+Select **Both channels**, **Chat** or **Media** and choose a reporting period. The first snapshot establishes a baseline. Later samples supply deltas for the dashboard's usage history. A restart begins a new counter epoch. If fresh snapshots stop, check the selected container and its writable usage mount. The WhatsApp connection carries no username. The portal identifies the person who requested the lease, while traffic totals are measured by channel.
+
+## Install the image
+
+Use the deployment README for the Docker image, RADIUS NAS configuration, policy sentinel and private secret and certificate mounts. The dashboard verifies the managed policy and runtime before offering a sign-in URL. In **Relay details**, authorized operators can start or stop the configured container. Stopping it disconnects both channels. [Deployment README](https://github.com/mikrotik-mcp/mikrotik-mcp/tree/master/deployments/whatsapp-proxy) · [RouterOS containers](/docs/guides/routeros-containers)

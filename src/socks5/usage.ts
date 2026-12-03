@@ -1,3 +1,4 @@
+import { readUsageFile } from "../core/proxy-files";
 import { z } from "zod";
 import { withDeviceSftp } from "../core/connector";
 import { createContext } from "../core/context";
@@ -32,7 +33,6 @@ const snapshot = z
 
 const containerDetails = containerTools.find((tool) => tool.name === "get_container")!;
 const maxBytes = 16 * 1024 * 1024;
-const filename = "usage-v1.json";
 const maxAgeMs = 20 * 60_000;
 const clockSkewMs = 5 * 60_000;
 
@@ -75,21 +75,7 @@ export async function getSocks5UsageSnapshot(device: string) {
   const result = await withDeviceSftp(device, "read", async (sftp) => {
     guard();
     const entries = await verifiedDirectoryEntries(sftp, source);
-    const matches = entries.filter((entry) => entry.filename === filename);
-    if (matches.length !== 1 || !matches[0].attrs.isFile() || matches[0].attrs.size > maxBytes)
-      throw new SocksAccessError(409, "A valid SOCKS accounting snapshot is not available.");
-    // The writer uses atomic rename. Limit the opened stream independently of
-    // the directory entry because a publication can race the listing.
-    const stream = sftp.createReadStream(`${source}/${filename}`, { end: maxBytes });
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of stream) {
-      size += chunk.length;
-      if (size > maxBytes)
-        throw new SocksAccessError(502, "SOCKS accounting snapshot is too large.");
-      chunks.push(Buffer.from(chunk));
-    }
-    const value = snapshot.safeParse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+    const value = snapshot.safeParse(await readUsageFile(sftp, source, entries, maxBytes));
     if (!value.success)
       throw new SocksAccessError(502, "The SOCKS accounting snapshot is malformed.");
     const ageMs = Date.now() - value.data.sampledAt;

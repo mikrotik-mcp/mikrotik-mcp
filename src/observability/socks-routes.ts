@@ -1,20 +1,13 @@
 import { z } from "zod";
 import { listSocksAccess, setSocksAccess, SocksAccessError, setInput } from "../socks5/access";
 import { createContext } from "../core/context";
-import { parseFlagLegend, parseKeyValues, parseRecords } from "../core/routeros-parse";
+import { parseKeyValues, parseRecords } from "../core/routeros-parse";
 import { getDevice, resolveDeviceName } from "../core/runtime";
-import { assertDeviceAccess } from "../core/scoped-access";
-import { containerTools } from "../tools/container";
-import { firewallMangleTools } from "../tools/firewall-mangle";
-import { socksTools } from "../tools/socks";
+import { invoke, permitted, readProxyContainer } from "./proxy-service";
 import { DashboardInputError, readOperationBody } from "./bounded-request";
-import { riskOf } from "./event";
 import { errorResponse } from "./http-error";
 import { recordToolCall } from "./recorder";
 
-const tools = new Map(
-  [...containerTools, ...firewallMangleTools, ...socksTools].map((t) => [t.name, t]),
-);
 const settings = z
   .object({
     action: z.literal("settings"),
@@ -30,47 +23,6 @@ const settings = z
 const mutation = z.union([z.object({ action: z.enum(["start", "stop"]) }).strict(), settings]);
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
-
-function permitted(device: string, name: string) {
-  try {
-    assertDeviceAccess([device], name, riskOf(tools.get(name)!.annotations));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function invoke(device: string, name: string, args: Record<string, unknown> = {}) {
-  const tool = tools.get(name)!;
-  const risk = riskOf(tool.annotations);
-  if (!permitted(device, name))
-    throw new DashboardInputError(403, "Outside the current device access scope.");
-  const ctx = createContext(undefined, device);
-  ctx.risk = risk;
-  const started = Date.now();
-  let ok = false;
-  try {
-    const result = await tool.handler(z.object(tool.inputSchema ?? {}).parse(args), ctx);
-    if (typeof result !== "string" && result.isError)
-      throw new Error("The router could not complete this operation.");
-    ok = true;
-    return typeof result === "string" ? result : result.text;
-  } finally {
-    if (risk !== "READ")
-      recordToolCall({
-        tool: name,
-        title: tool.title,
-        device,
-        risk,
-        ts: started,
-        durationMs: Date.now() - started,
-        isError: !ok,
-        args: { ...args, source: "dashboard" },
-        output: ok ? "SOCKS5 container operation accepted." : "SOCKS5 container operation failed.",
-        hasStructured: false,
-      });
-  }
-}
 
 async function routingFor(device: string, iface: string) {
   if (
@@ -163,28 +115,7 @@ export async function socksRoutes(req: Request, url: URL) {
             .catch(() => undefined)
         : undefined;
       if (!config) return json({ configured: false, capabilities, native });
-      const raw = await invoke(device, "get_container", { name: config.containerName });
-      const row = parseRecords(raw).rows.find((r) => r.name === config.containerName);
-      if (!row) throw new Error("The configured SOCKS5 container could not be identified.");
-      const legend = parseFlagLegend(raw);
-      const state =
-        row.status ||
-        (row.flags ?? "")
-          .split("")
-          .map((f) => legend[f]?.toLowerCase())
-          .filter(Boolean)
-          .join(", ") ||
-        "unknown";
-      const container = {
-        name: row.name,
-        state,
-        startOnBoot: row["start-on-boot"] === "yes",
-        logging: row.logging === "yes",
-        memoryMax: row["memory-max"] ?? "",
-        memoryCurrent: row["memory-current"] ?? "",
-        interface: row.interface ?? "",
-        comment: row.comment ?? "",
-      };
+      const container = await readProxyContainer(device, config.containerName);
       const [routing, radius] = await Promise.all([
         routingFor(device, container.interface).catch(() => undefined),
         permitted(device, "get_socks5_radius_endpoint")

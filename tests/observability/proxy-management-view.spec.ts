@@ -7,7 +7,7 @@ import { RadiusMtproxyAccess } from "../../ui/observability/radius-mtproxy-acces
 import { telegramConnection } from "../../ui/observability/telegram-connection";
 import { AaaView } from "../../ui/observability/aaa";
 import { parseViewHash, protocolAccessHash } from "../../ui/observability/navigation";
-import { SocksUserAccess } from "../../ui/observability/socks-user-access";
+import { SocksUserAccess, WhatsAppUserAccess } from "../../ui/observability/socks-user-access";
 import type { DevicesPayload } from "../../ui/observability/types";
 
 vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
@@ -171,47 +171,53 @@ test("shows the configured expiry limit and recent automatic revocations", async
   expect(document.querySelector("form")?.textContent).toContain("72 hours");
 });
 
-test("SOCKS5 controls change only a single exact account with per-user pending feedback", async () => {
-  const inventory = {
-    configured: true,
-    canEdit: true,
-    users: [
-      { username: "Ali", enabled: true, globalDisabled: false },
-      { username: "ali", enabled: false, globalDisabled: true },
-    ],
-  };
-  vi.mocked(api).mockImplementation(async (path) =>
-    path.startsWith("/api/socks/access?") ? structuredClone(inventory) : devices(),
-  );
-  let confirm: () => void = () => {};
-  vi.mocked(postJson).mockImplementation(async () => {
-    await new Promise<void>((done) => {
-      confirm = done;
+test.each([
+  ["SOCKS5", "socks", SocksUserAccess],
+  ["WhatsApp", "whatsapp", WhatsAppUserAccess],
+] as const)(
+  "%s controls change only a single exact account with per-user pending feedback",
+  async (label, route, Component) => {
+    const inventory = {
+      configured: true,
+      canEdit: true,
+      users: [
+        { username: "Ali", enabled: true, globalDisabled: false },
+        { username: "ali", enabled: false, globalDisabled: true },
+      ],
+    };
+    vi.mocked(api).mockImplementation(async (path) =>
+      path.startsWith(`/api/${route}/access?`) ? structuredClone(inventory) : devices(),
+    );
+    let confirm: () => void = () => {};
+    vi.mocked(postJson).mockImplementation(async () => {
+      await new Promise<void>((done) => {
+        confirm = done;
+      });
+      inventory.users[0]!.enabled = false;
+      return { ok: true, username: "Ali", enabled: false };
     });
-    inventory.users[0]!.enabled = false;
-    return { ok: true, username: "Ali", enabled: false };
-  });
-  await act(async () => root.render(h(SocksUserAccess, { key: "home", device: "home" })));
-  const toggle = (name: string) =>
-    host.querySelector<HTMLButtonElement>(
-      `[role="switch"][aria-label="SOCKS5 access for ${name}"]`,
-    )!;
-  expect(host.textContent).toContain("Global RADIUS account disabled");
-  expect(toggle("ali").disabled).toBe(false);
-  await act(async () => toggle("Ali").click());
-  expect(toggle("Ali").getAttribute("aria-busy")).toBe("true");
-  expect(toggle("Ali").getAttribute("aria-checked")).toBe("true");
-  expect(toggle("Ali").disabled).toBe(true);
-  expect(toggle("ali").disabled).toBe(false);
-  expect(postJson).toHaveBeenCalledExactlyOnceWith("/api/socks/access?device=home", {
-    username: "Ali",
-    enabled: false,
-  });
-  await act(async () => confirm());
-  expect(toggle("Ali").getAttribute("aria-checked")).toBe("false");
-  expect(host.textContent).toContain("Change confirmed.");
-  expect(postJson).toHaveBeenCalledTimes(1);
-});
+    await act(async () => root.render(h(Component, { key: "home", device: "home" })));
+    const toggle = (name: string) =>
+      host.querySelector<HTMLButtonElement>(
+        `[role="switch"][aria-label="${label} access for ${name}"]`,
+      )!;
+    expect(host.textContent).toContain("Global RADIUS account disabled");
+    expect(toggle("ali").disabled).toBe(false);
+    await act(async () => toggle("Ali").click());
+    expect(toggle("Ali").getAttribute("aria-busy")).toBe("true");
+    expect(toggle("Ali").getAttribute("aria-checked")).toBe("true");
+    expect(toggle("Ali").disabled).toBe(true);
+    expect(toggle("ali").disabled).toBe(false);
+    expect(postJson).toHaveBeenCalledExactlyOnceWith(`/api/${route}/access?device=home`, {
+      username: "Ali",
+      enabled: false,
+    });
+    await act(async () => confirm());
+    expect(toggle("Ali").getAttribute("aria-checked")).toBe("false");
+    expect(host.textContent).toContain("Change confirmed.");
+    expect(postJson).toHaveBeenCalledTimes(1);
+  },
+);
 
 test("rejects an unconfirmed reply and surfaces the error beside only the affected user", async () => {
   const inventory = {

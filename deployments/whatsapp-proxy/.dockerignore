@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!haproxy.cfg
+!counters.awk
+!start-proxy
+!portal/
+!portal/go.mod
+!portal/go.sum
+!portal/*.go
+!portal/form.html
+portal/*_test.go

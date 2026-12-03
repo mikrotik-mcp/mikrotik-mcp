@@ -5,6 +5,8 @@ description: "Practical setup, operations and limits for Publishing to Docker Hu
 
 The SOCKS5 and Telegram MTProxy services have their own image repositories and build contexts. [Publish the proxy images](/docs/guides/telegram-proxy-images#publish-a-release-to-docker-hub)
 
+The WhatsApp Proxy image packages the chat and media relay with private usage snapshots. Its deployment README includes Buildx publication and digest verification. [WhatsApp Proxy](/docs/dashboard/whatsapp-proxy#install-the-image)
+
 Repository: **`alimaster/mikrotik-mcp`**. Publish a versioned multi-platform image,
 verify what the registry serves, then move `latest` to that exact digest. A Git
 release, local build or successful login alone is not a Docker publication.

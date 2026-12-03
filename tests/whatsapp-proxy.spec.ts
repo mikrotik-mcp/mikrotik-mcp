@@ -1,0 +1,368 @@
+import { isManagedWhatsAppImage } from "../src/whatsapp/images";
+import { Readable } from "node:stream";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { DeviceConfigSchema, MikrotikConfigSchema } from "../src/config";
+import { setConfig } from "../src/core/runtime";
+import { readWhatsAppUsage } from "../src/whatsapp/usage";
+import { whatsAppRoutes } from "../src/observability/whatsapp-routes";
+import { whatsAppTools } from "../src/tools/whatsapp";
+
+const { run, sftp, access, audit } = vi.hoisted(() => ({
+  run: vi.fn(),
+  sftp: vi.fn(),
+  access: vi.fn(),
+  audit: vi.fn(),
+}));
+vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: run, withDeviceSftp: sftp }));
+vi.mock("../src/core/scoped-access", () => ({ assertDeviceAccess: access }));
+vi.mock("../src/observability/recorder", () => ({ recordToolCall: audit }));
+const config = {
+  containerName: "wa-relay",
+  publicHost: "relay.example",
+  usageDirectory: "/disk/wa-usage",
+};
+const channel = {
+  uploadBytes: 11,
+  downloadBytes: 101,
+  connections: 8,
+  activeConnections: 1,
+  backendUp: true,
+};
+const snapshot = () => ({
+  version: 1,
+  sampledAt: Date.now(),
+  epoch: "a".repeat(32),
+  chat: channel,
+  media: { ...channel, backendUp: null },
+});
+function configure(settings: typeof config | undefined = config) {
+  setConfig(
+    MikrotikConfigSchema.parse({ defaultDevice: "r", devices: { r: { whatsapp: settings } } }),
+  );
+}
+function router(command: string) {
+  if (command.startsWith(":local ids [/container find")) return "1\n*1";
+  if (command.includes("/container print detail"))
+    return "Flags: R - RUNNING\n0 R name=wa-relay interface=veth-wa comment=unrelated-information env-current=SECRET_TAG";
+  if (command.includes("proplist=name,mountlists"))
+    return JSON.stringify([{ name: config.containerName, mountlists: "wa" }]);
+  if (command.includes("proplist=list,src,dst,mode"))
+    return JSON.stringify([
+      { list: "wa", src: "disk/wa-usage", dst: "/run/whatsapp-usage", mode: "rw" },
+    ]);
+  throw new Error("Unexpected command");
+}
+function files(data: unknown) {
+  return {
+    readdir: (p: string, cb: Function) => {
+      const filename = (
+        { "/": "disk", "/disk": "wa-usage", "/disk/wa-usage": "usage-v1.json" } as Record<
+          string,
+          string
+        >
+      )[p];
+      cb(null, [
+        {
+          filename,
+          attrs: {
+            size: 640,
+            isDirectory: () => filename !== "usage-v1.json",
+            isFile: () => filename === "usage-v1.json",
+          },
+        },
+      ]);
+    },
+    createReadStream: () => Readable.from([Buffer.from(JSON.stringify(data))]),
+  };
+}
+async function request(
+  path = "service",
+  init?: RequestInit,
+  store?: Parameters<typeof whatsAppRoutes>[2],
+) {
+  const url = new URL(
+    `http://dashboard.local/api/whatsapp/${path}${path.includes("?") ? "&" : "?"}device=r`,
+  );
+  return (await whatsAppRoutes(new Request(url, init), url, store))!;
+}
+beforeEach(() => {
+  vi.resetAllMocks();
+  configure();
+  run.mockImplementation(router);
+  sftp.mockImplementation((_device, _mode, cb) => cb(files(snapshot())));
+});
+test("validates the private mount, advertised host and distinct ports", () => {
+  expect(DeviceConfigSchema.parse({ whatsapp: config }).whatsapp).toMatchObject({
+    chatPort: 443,
+    mediaPort: 587,
+  });
+  for (const extras of [
+    { usageDirectory: "/disk/../../escape" },
+    { chatPort: 587 },
+    { publicHost: "http://other" },
+  ])
+    expect(DeviceConfigSchema.safeParse({ whatsapp: { ...config, ...extras } }).success).toBe(
+      false,
+    );
+});
+test("projects configured client data and scopes the service before touching the router", async () => {
+  const body = await (await request()).json();
+  expect(body).toMatchObject({
+    configured: true,
+    endpoint: { host: "relay.example", chatPort: 443, mediaPort: 587 },
+    container: { state: "running" },
+  });
+  expect(JSON.stringify(body)).not.toMatch(/SECRET_TAG|unrelated-information|disk\/wa/);
+  run.mockClear();
+  access.mockImplementation((_d, n) => {
+    if (n === "get_whatsapp_proxy_service") throw new Error("denied");
+  });
+  expect((await request()).status).toBe(403);
+  expect(run).not.toHaveBeenCalled();
+});
+test("rejects foreign writes, alternate containers, and unauthorized control", async () => {
+  const post = (body: unknown, origin = "http://dashboard.local") => ({
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  expect((await request("service", post({ action: "stop" }, "https://other.example"))).status).toBe(
+    403,
+  );
+  expect((await request("service", post({ action: "start", name: "other" }))).status).toBe(400);
+  access.mockImplementation((_d, n) => {
+    if (n === "stop_container") throw new Error("denied");
+  });
+  expect((await request("service", post({ action: "stop" }))).status).toBe(403);
+  expect(run).not.toHaveBeenCalled();
+});
+test("reads only the configured accounting mount and exposes channel totals through the typed tool", async () => {
+  const data = await readWhatsAppUsage("r");
+  expect(data.live).toMatchObject({
+    chat: { activeConnections: 1, backendUp: true },
+    media: { backendUp: null },
+  });
+  const read = whatsAppTools.find((t) => t.name === "get_whatsapp_proxy_usage")!;
+  const result = await read.handler({}, { device: "r" } as never);
+  expect(result).toMatchObject({
+    structuredContent: {
+      channels: [
+        { channel: "chat", connections: 8 },
+        { channel: "media", connections: 8 },
+      ],
+    },
+  });
+  expect(JSON.stringify(result)).not.toMatch(/epoch|disk\/wa|SECRET_TAG/);
+  run.mockImplementation((c) => (c.includes("proplist=list,src,dst,mode") ? "[]" : router(c)));
+  sftp.mockClear();
+  await expect(readWhatsAppUsage("r")).rejects.toThrow("mount");
+  expect(sftp).not.toHaveBeenCalled();
+});
+test("rejects stale, invalid and oversized snapshots and forbids alternative paths", async () => {
+  for (const bad of [
+    { ...snapshot(), sampledAt: Date.now() - 96000 },
+    { ...snapshot(), media: { ...channel, activeConnections: 99 } },
+    { ...snapshot(), chat: { ...channel, uploadBytes: 2 ** 53 } },
+    { ...snapshot(), extra: "x".repeat(9000) },
+  ]) {
+    sftp.mockImplementationOnce((_d, _m, cb) => cb(files(bad)));
+    await expect(readWhatsAppUsage("r")).rejects.toThrow();
+  }
+  access.mockImplementation((_d, n) => {
+    if (n === "download_file") throw new Error("restricted");
+  });
+  expect((await request("usage")).status).toBe(403);
+});
+test("channel endpoint validates period/channel and enforces storage availability", async () => {
+  expect((await request("usage?channel=a")).status).toBe(400);
+  expect((await request("usage?days=3")).status).toBe(400);
+  expect((await request("usage")).status).toBe(503);
+  const whatsAppReport = vi.fn(() => ({ status: "waiting" }));
+  expect(
+    await (await request("usage?days=30&channel=media", {}, { whatsAppReport } as never)).json(),
+  ).toEqual({ status: "waiting" });
+  expect(whatsAppReport).toHaveBeenCalledWith("r", 30, "media", true);
+});
+
+test("grants and revokes just the exact RADIUS username, with the WhatsApp policy defaulting to deny", async () => {
+  const { createHash } = await import("node:crypto");
+  const user = "علی";
+  const policy = "/disk/wa-policy";
+  const marker = `allow-${createHash("sha256").update(user, "utf8").digest("hex")}`;
+  configure({ ...config, accessDirectory: policy } as typeof config);
+  let entries = ["policy-v1"];
+  let readyFiles = ["whatsapp-portal.ready", "whatsapp-chat.pem"];
+  const readyTime = Math.floor(Date.now() / 1000) - 1;
+  let missing = false;
+  let stopped = false;
+  let mode = "radius";
+  let tag = "1.1.0";
+  const trustedId = "sha256:784a447287a5e6c06d29254cac51b6c154071fbe5a1700a6b8611b8fe8b06bbc";
+  let imageId = trustedId;
+  let entrypoint = "";
+  let privateMode = true;
+  const path = (p: string) =>
+    ({
+      "/": ["disk"],
+      "/disk": ["wa-policy", "wa-usage", "wa-root"],
+      "/disk/wa-root": ["run"],
+      "/disk/wa-root/run": readyFiles,
+      [policy]: entries,
+      "/disk/wa-usage": ["usage-v1.json"],
+    })[p] ?? [];
+  const regular = (p: string, f: string) =>
+    p === policy || p === "/disk/wa-root/run" || f === "usage-v1.json";
+  const filesystem = {
+    readdir: (p: string, cb: Function) =>
+      cb(
+        null,
+        path(p).map((f) => ({
+          filename: f,
+          attrs: {
+            size: 640,
+            mtime: readyTime,
+            isDirectory: () => !regular(p, f),
+            isFile: () => regular(p, f),
+          },
+        })),
+      ),
+    createReadStream: (p: string) =>
+      p.endsWith("/whatsapp-portal.ready")
+        ? Readable.from([Buffer.from("ready\n")])
+        : Readable.from([
+            Buffer.from(
+              JSON.stringify({
+                ...snapshot(),
+                managedAccess: privateMode,
+                leaseSeconds: privateMode ? 300 : null,
+              }),
+            ),
+          ]),
+    open: (p: string, flags: string, _mode: number, cb: Function) => {
+      expect(p).toBe(`${policy}/${marker}`);
+      expect(flags).toBe("wx");
+      entries.push(marker);
+      cb(null, Buffer.from("01"));
+    },
+    close: (_h: Buffer, cb: Function) => cb(null),
+    unlink: (p: string, cb: Function) => {
+      expect(p).toBe(`${policy}/${marker}`);
+      entries = entries.filter((e) => e !== marker);
+      cb(null);
+    },
+  };
+  sftp.mockImplementation((_d, _mode, cb) => cb(filesystem));
+  run.mockImplementation((c: string) => {
+    if (stopped && c.includes("/container print detail"))
+      return "Flags: S - STOPPED\n0 S name=wa-relay interface=veth-wa";
+    if (c.includes("proplist=name,envlists"))
+      return JSON.stringify([
+        {
+          name: config.containerName,
+          envlists: "wa",
+          tag,
+          "image-id": imageId,
+          "root-dir": "disk/wa-root",
+          entrypoint,
+        },
+      ]);
+    if (c.includes("WA_ACCESS_MODE")) return JSON.stringify([{ list: "wa", value: mode }]);
+    if (c.includes("proplist=list,src,dst,mode"))
+      return JSON.stringify([
+        { list: "wa", src: "disk/wa-usage", dst: "/run/whatsapp-usage", mode: "rw" },
+        { list: "wa", src: "disk/wa-policy", dst: "/run/whatsapp-access", mode: "ro" },
+      ]);
+    if (c.includes("/user-manager user print"))
+      return JSON.stringify(missing ? [] : [{ name: user, disabled: false }]);
+    return router(c);
+  });
+  const post = (enabled: boolean) =>
+    request("access", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: user, enabled }),
+    });
+  expect(await (await request("access")).json()).toEqual({
+    configured: true,
+    canEdit: true,
+    users: [{ username: user, enabled: false, globalDisabled: false }],
+  });
+  expect(await (await post(true)).json()).toEqual({ ok: true, username: user, enabled: true });
+  expect((await post(true)).status).toBe(200);
+  expect(entries).toEqual(["policy-v1", marker]);
+  expect(await (await request()).json()).toMatchObject({
+    accessConfigured: true,
+    portalUrl: "https://relay.example:8443/",
+    leaseSeconds: 300,
+  });
+  readyFiles = ["whatsapp-chat.pem"];
+  expect((await (await request()).json()).accessConfigured).toBe(false);
+  readyFiles = ["whatsapp-portal.ready", "whatsapp-chat.pem"];
+  privateMode = false;
+  expect(await (await request()).json()).toMatchObject({ accessConfigured: false });
+  expect(await (await request()).json()).not.toHaveProperty("portalUrl");
+  // A recent file left on the volume cannot attest a downgraded container.
+  privateMode = true;
+  tag = "1.0.0";
+  expect((await (await request()).json()).accessConfigured).toBe(false);
+  stopped = true;
+  const startRequest = () =>
+    request("service", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "start" }),
+    });
+  // A 1.0.0 image ignores WA_ACCESS_MODE even when its policy mount is present.
+  expect((await (await request()).json()).capabilities.start).toBe(false);
+  expect((await startRequest()).status).toBe(409);
+  expect((await (await startRequest()).json()).error).toMatch(/verified WhatsApp image/);
+  tag = "1.1.0";
+  imageId = "f".repeat(64);
+  expect((await startRequest()).status).toBe(409);
+  imageId = trustedId;
+  mode = "public";
+  expect((await startRequest()).status).toBe(409);
+  mode = "radius";
+  entrypoint = "/usr/sbin/haproxy";
+  expect((await startRequest()).status).toBe(409);
+  entrypoint = "";
+  expect((await (await request()).json()).capabilities.start).toBe(true);
+  expect(run.mock.calls.some(([command]) => command.startsWith("/container start"))).toBe(false);
+  missing = true;
+  expect((await post(false)).status).toBe(200);
+  expect(entries).toEqual(["policy-v1"]);
+  expect((await post(true)).status).toBe(404);
+  entries = [];
+  expect((await request("access")).status).toBe(409);
+  expect(run.mock.calls.map(([c]) => c).join(" ")).not.toMatch(
+    /\/user-manager user (set|disable|enable|remove|add)/,
+  );
+  expect(audit).toHaveBeenCalledWith(
+    expect.objectContaining({ tool: "set_whatsapp_user_access", risk: "WRITE_IDEMPOTENT" }),
+  );
+});
+
+test("trusts each released WhatsApp config digest only under its own version", () => {
+  const sources = [
+    ["1.1.0", "784a447287a5e6c06d29254cac51b6c154071fbe5a1700a6b8611b8fe8b06bbc"],
+    ["1.1.0", "1577c9b88b772a8cb07c64f83c88951d7497beb8c5db4575f7349551bc20798d"],
+    ["1.1.1", "b05e3a9e780c3038145cb9180c9e89aa9c95477cf915131d116a232be894e3cc"],
+    ["1.1.1", "8cec00f6ab048962400d68ed8946fe5f1d7988bd46b2c1ee2ad36cf8a8044996"],
+  ];
+  for (const [version, digest] of sources) {
+    expect(isManagedWhatsAppImage(version, digest)).toBe(true);
+    expect(
+      isManagedWhatsAppImage(
+        `docker.io/alimaster/mikrotik-whatsapp-proxy:${version}`,
+        `sha256:${digest}`,
+      ),
+    ).toBe(true);
+    expect(isManagedWhatsAppImage(version === "1.1.1" ? "1.1.0" : "1.1.1", digest)).toBe(false);
+  }
+  expect(
+    isManagedWhatsAppImage(
+      "1.1.1",
+      "sha256:51ac0e3bd42c5a8cf3396a5fbff44e116d5aa241c0347af4d7cb46af6cb4a309",
+    ),
+  ).toBe(false);
+});

@@ -8,6 +8,14 @@
   ],
   "captures": [
     {
+      "id": "whatsapp-proxy",
+      "fullPage": true,
+      "height": 950,
+      "width": 1250,
+      "viewportHeight": 950,
+      "canvasCount": 0
+    },
+    {
       "id": "ip-intelligence",
       "fullPage": true,
       "canvasCount": 0,

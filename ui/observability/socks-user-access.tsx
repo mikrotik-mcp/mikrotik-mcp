@@ -15,7 +15,22 @@ type Inventory = { configured: boolean; canEdit: boolean; users: ProxyUser[] };
 type Change = { state: "pending" | "saved" | "error"; message: string };
 
 export function SocksUserAccess({ device }: { device: string }) {
-  const path = `/api/socks/access?device=${encodeURIComponent(device)}`;
+  return <ProtocolUserAccess device={device} protocol="socks" />;
+}
+
+export function WhatsAppUserAccess({ device }: { device: string }) {
+  return <ProtocolUserAccess device={device} protocol="whatsapp" />;
+}
+
+function ProtocolUserAccess({
+  device,
+  protocol,
+}: {
+  device: string;
+  protocol: "socks" | "whatsapp";
+}) {
+  const label = protocol === "socks" ? "SOCKS5" : "WhatsApp";
+  const path = `/api/${protocol}/access?device=${encodeURIComponent(device)}`;
   const [revision, setRevision] = useState(0);
   const { data, error, updateConfirmed } = useProxyRead<Inventory>(path, revision, 30_000);
   const [search, setSearch] = useState("");
@@ -59,8 +74,12 @@ export function SocksUserAccess({ device }: { device: string }) {
   }
   return (
     <MonitorPanel
-      title="SOCKS5 user access"
-      description="Switching off access blocks plain and TLS logins and closes this user’s open SOCKS5 connections. Other users and RADIUS services keep their access. Login also requires an enabled User Manager account."
+      title={`${label} user access`}
+      description={
+        protocol === "whatsapp"
+          ? "Allow each account to sign in to the WhatsApp portal. A successful RADIUS login temporarily admits the public IP of the phone. People sharing that IP share the relay access."
+          : "Switching off access blocks plain and TLS logins and closes this user’s open SOCKS5 connections. Other users and RADIUS services keep their access. Login also requires an enabled User Manager account."
+      }
       extra={
         <MonitorButton size="sm" onClick={() => setRevision((value) => value + 1)}>
           Refresh
@@ -72,9 +91,16 @@ export function SocksUserAccess({ device }: { device: string }) {
           {error}
         </MonitorNote>
       )}
-      {!data && !error && <MonitorEmpty compact title="Reading SOCKS5 access…" />}
+      {!data && !error && <MonitorEmpty compact title={`Reading ${label} access…`} />}
       {data && !data.configured && (
-        <MonitorEmpty compact title="Per-user SOCKS5 access is not configured on this router" />
+        <MonitorEmpty
+          compact
+          title={
+            protocol === "whatsapp"
+              ? "Configure the WhatsApp portal access directory on this router"
+              : "Per-user SOCKS5 access is not configured on this router"
+          }
+        />
       )}
       {data?.configured && (
         <>
@@ -86,7 +112,7 @@ export function SocksUserAccess({ device }: { device: string }) {
               <MonitorSearch
                 value={search}
                 onChange={setSearch}
-                label="Filter SOCKS5 users"
+                label={`Filter ${label} users`}
                 placeholder="Filter by username"
               />
             </div>
@@ -97,7 +123,7 @@ export function SocksUserAccess({ device }: { device: string }) {
               title={data.users.length ? "No matching usernames" : "No User Manager accounts"}
             />
           ) : (
-            <ul className="divide-y divide-border" aria-label="Individual SOCKS5 permissions">
+            <ul className="divide-y divide-border" aria-label={`Individual ${label} permissions`}>
               {visible.map((user) => {
                 const status = changes.get(user.username);
                 const waiting = status?.state === "pending";
@@ -115,7 +141,7 @@ export function SocksUserAccess({ device }: { device: string }) {
                       <div className="flex items-center gap-2">
                         <span className="text-sm">{user.enabled ? "Allowed" : "Blocked"}</span>
                         <Switch
-                          aria-label={`SOCKS5 access for ${user.username}`}
+                          aria-label={`${label} access for ${user.username}`}
                           checked={user.enabled}
                           busy={waiting}
                           disabled={!data.canEdit || !!error}

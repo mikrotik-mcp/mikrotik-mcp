@@ -7,6 +7,8 @@ description: "User accounting, session insights & RADIUS management"
 
 **RADIUS Servers** configures the selected router as a RADIUS client. The User Manager tabs manage its built-in RADIUS server and require the User Manager package. The two roles have different secrets and settings.
 
+Open **Protocol access** to manage SOCKS5 permissions, personal Telegram MTProxy credentials and WhatsApp portal eligibility for each account. [Telegram and SOCKS5](/docs/dashboard/telegram-proxies) · [WhatsApp Proxy](/docs/dashboard/whatsapp-proxy)
+
 | Tab                | What it provides                                                                                                                                                                                                     |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reports & insights | All-user or per-user accounting, period/date filters, daily/cumulative traffic, session-start charts, distributions and a calendar. Export a JSON statistical report; individual session records are excluded.       |

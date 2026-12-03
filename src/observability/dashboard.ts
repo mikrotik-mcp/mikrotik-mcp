@@ -201,6 +201,7 @@ import { createAccessSettingsRoutes } from "./access-settings";
 import { approvalRoutes } from "./approval-routes";
 import { voucherIssueRoute } from "./voucher-issue";
 import { webProxyRoutes } from "./web-proxy-routes";
+import { whatsAppRoutes } from "./whatsapp-routes";
 import { socksRoutes } from "./socks-routes";
 import { mtproxyRoutes } from "./mtproxy-routes";
 import { proxyUsageRoutes, startProxyUsageSampler } from "./proxy-usage";
@@ -1947,6 +1948,8 @@ export async function runDashboard(
     // them before the recorder guard below.
     const proxyResp = await webProxyRoutes(req, url, proxyHistory);
     if (proxyResp) return proxyResp;
+    const whatsAppResp = await whatsAppRoutes(req, url, proxyUsage);
+    if (whatsAppResp) return whatsAppResp;
     const socksResp = await socksRoutes(req, url);
     if (socksResp) return socksResp;
     const proxyUsageResp = await proxyUsageRoutes(req, url, proxyUsage);

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import qrcode from "qrcode-generator";
+import { connectionQr } from "./connection-qr";
 import { Field, Select, TextInput } from "./kit";
 import { MonitorButton, MonitorDialog } from "./monitoring-ui";
 
@@ -74,16 +74,7 @@ export function TelegramConnectionReceipt({
 }) {
   const [index, setIndex] = useState("0");
   const connection = connections[Number(index)]!;
-  const image = useMemo(() => {
-    try {
-      const qr = qrcode(0, "M");
-      qr.addData(connection.webLink);
-      qr.make();
-      return qr.createDataURL(5, 20);
-    } catch {
-      return null;
-    }
-  }, [connection.webLink]);
+  const image = useMemo(() => connectionQr(connection.webLink), [connection.webLink]);
   return (
     <MonitorDialog
       open

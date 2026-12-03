@@ -1,0 +1,117 @@
+# WhatsApp chat and media proxy
+
+This image forwards WhatsApp chat and media and publishes separate traffic counters for the MikroTik MCP dashboard. It packages the forwarding rules and certificate generator from Meta's WhatsApp proxy, pinned to commit `f48d4b1`. Its MIT license is included at `/usr/share/doc/whatsapp-proxy/LICENSE`. [Upstream source](https://github.com/WhatsApp/proxy/tree/f48d4b1271e01f61674d5e20980dd06d2e002857) · [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-whatsapp-proxy)
+
+| Service               | Public TCP port                  | Container TCP port | Upstream destination  |
+| --------------------- | -------------------------------- | ------------------ | --------------------- |
+| Chat with TLS         | 443                              | 443                | `g.whatsapp.net:5222` |
+| Chat on a custom port | An available port other than 443 | 5222               | `g.whatsapp.net:5222` |
+| Media                 | 587 by default                   | 587                | `whatsapp.net:443`    |
+
+Choose one chat mapping and one media mapping. The upstream client guidance associates chat TLS with public port 443. For a different public chat port, map it to the raw TCP listener on 5222. WhatsApp's message encryption operates end to end. Users share the proxy endpoint, and the proxy sees connection addresses. Voice and video calls are outside the scope of this relay. [Upstream FAQ](https://github.com/WhatsApp/proxy/blob/f48d4b1271e01f61674d5e20980dd06d2e002857/FAQ.md)
+
+## Run the RADIUS portal and proxy
+
+Version 1.1.1 starts in managed mode. Phones sign in on an HTTPS page using their User Manager credentials and then connect directly from the native WhatsApp app. A successful login authorizes the public source IP seen by the container for one hour by default, capped by the RADIUS `Session-Timeout` attribute. Every device behind that same public IP can use the relay during that time. A phone that switches networks must sign in again.
+
+Use a DNS-only record with your provider, pointing directly to the ingress IP. Substitute your own hostname for `wa.example.net`. Prepare two private directories outside the source checkout.
+
+| Directory      | Contents                                                                                                                                                                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./wa-private` | `radius.secret` with the NAS shared secret (16–253 bytes, optional trailing newline), plus the HTTPS certificate chain `server.crt` and matching PEM private key `server.key`. Use a certificate trusted by users' phones for the portal hostname. |
+| `./wa-access`  | The regular file `policy-v1` and one regular `allow-<hash>` file per eligible account. The hash is lowercase SHA-256 of the exact case-sensitive UTF-8 username. The RADIUS & UM dashboard manages eligibility on RouterOS.                        |
+
+Register the container's actual egress IP with your RADIUS server as a NAS. The portal uses PAP, signs requests with Message-Authenticator, and verifies both authenticators on Access-Accept. Supply the numeric IPv4 address and UDP authentication port. Place the private RADIUS exchange on a trusted network.
+
+```sh
+umask 077
+mkdir -p wa-access wa-private
+touch wa-access/policy-v1
+docker volume create whatsapp-usage
+
+# Run after supplying the secret and certificate files in wa-private.
+docker run -d --name whatsapp-proxy --restart unless-stopped \
+  -e WA_ACCESS_MODE=radius -e WA_PORTAL_HOST=wa.example.net \
+  -e SSL_DNS=wa.example.net -e RADIUS_SERVER=192.0.2.1:1812 \
+  -p 443:443/tcp -p 587:587/tcp -p 8443:8443/tcp \
+  --mount "type=bind,src=${PWD}/wa-access,dst=/run/whatsapp-access,readonly" \
+  --mount "type=bind,src=${PWD}/wa-private,dst=/run/whatsapp-private,readonly" \
+  --mount type=volume,source=whatsapp-usage,target=/run/whatsapp-usage \
+  docker.io/alimaster/mikrotik-whatsapp-proxy:1.1.1
+```
+
+For a standalone test, grant a test account by creating its marker. On RouterOS, manage this setting in the dashboard.
+
+```sh
+USER_NAME=alice
+USER_DIGEST=$(printf '%s' "${USER_NAME}" | openssl dgst -sha256 -r | cut -d' ' -f1)
+touch "wa-access/allow-${USER_DIGEST}"
+```
+
+Open `https://wa.example.net:8443/` on the same connection the phone will use for WhatsApp. After signing in, tap **Open WhatsApp** or enter the displayed address and ports under **Settings → Storage and data → Proxy → Set up proxy**. The success page includes the expiry in UTC. [WhatsApp Help Center](https://faq.whatsapp.com/520504143274092)
+
+### Ports, expiry and certificates
+
+- Set `WA_CHAT_PORT` and `WA_MEDIA_PORT` to the public port numbers presented to phones (defaults 443 and 587). For example, to publish a custom chat port of 55222, map `-p 55222:5222/tcp` and set `WA_CHAT_PORT=55222`. Set `WA_PROXY_HOST` if the relay hostname differs from `WA_PORTAL_HOST`.
+- Set `WA_LEASE_SECONDS` to 1–86400 seconds (default 3600). A restart clears all grants. The gate checks policy and expiry every second, including idle connections. Revoking a user removes only that person's grant. Active connections close when the last eligible grant for their IP ends. Disabling an account on the RADIUS server blocks subsequent logins. Revoke its WhatsApp marker to end an existing grant before expiry.
+- The portal trusts the peer IP on the TCP connection. Preserve client source addresses through destination NAT for **both** the portal and the proxy. Placing either behind a source-NAT or HTTP reverse proxy can grant its address to other clients or prevent a user's two addresses from matching.
+- For automatic public certificates, omit `server.crt` and `server.key`, set `WA_ACME=true`, and mount a **dedicated, private writable** directory at `/run/whatsapp-acme`. Forward external TCP 80 to the container's TCP 80 for Let's Encrypt HTTP-01 challenges throughout the installation's lifetime. Set `WA_ACME_EMAIL` for CA contact if desired. Opting in registers an ACME account for the configured hostname and accepts the CA's terms. Keep the cache (including account and certificate keys) across restarts. Login readiness requires a successful TLS handshake for the expected hostname. The public TCP 443 chat endpoint remains separate from HTTPS login on 8443.
+- For an intentionally unrestricted shared relay, set `WA_ACCESS_MODE=public`. This opens the WhatsApp forwarding ports to all permitted network callers and disables the login service. Version 1.0.0 only supports this standalone behavior.
+
+## Use on RouterOS
+
+1. Attach the container to a dedicated VETH and select a root directory on storage with adequate space. The image supports Linux ARM64 and AMD64.
+2. Create dedicated router directories for policy, NAS secret/portal TLS, and usage. Configure their container mounts exactly as in the table and Docker command above. Mount the ACME cache read-write if you enable automatic certificates. Use the same environment variables as for Docker.
+3. Forward the public portal, chat and media TCP ports to the VETH according to the chart above. For ACME include the HTTP-01 port. If a separate modem handles NAT, forward the same public ports there to the router's WAN address. Limit forwarding to the selected service ports and preserve the original source address. Permit the container to resolve DNS and reach RADIUS, the WhatsApp upstreams, and the CA when using ACME.
+4. Configure the device's WhatsApp service in the MCP server with the exact container name, public hostname, chat/media ports and router directories. In **RADIUS & UM → Protocol access**, grant the desired accounts eligibility to sign in. Disabling WhatsApp access affects that proxy grant independently of the rest of the account.
+5. On a phone using cellular data, visit the portal, sign in, enable the proxy, send a message and download a photo. Opening a chat or the portal alone exercises only one part of the service. [Dashboard guide](https://mikrotik-mcp.usestrict.dev/docs/dashboard/whatsapp-proxy)
+
+## Check traffic and upstream health
+
+```sh
+docker exec whatsapp-proxy cat /run/whatsapp-usage/usage-v1.json
+```
+
+Approximately every 30 seconds the container atomically replaces the snapshot with the last successful HAProxy reading. It contains byte counts, accepted TCP sessions and current connections, grouped by chat and media. One phone action may open several sessions. `backendUp` reports the latest upstream TCP health check and is `null` until a result is available. The file's timestamp stays at the last successful reading if collection fails.
+
+The proxy resolves both WhatsApp backends at runtime and prefers IPv4 when a hostname publishes both A and AAAA records. This supports IPv4-only RouterOS VETH deployments. At startup, allow DNS resolution and the first upstream check to complete before interpreting the status.
+
+Each proxy restart creates a new counter epoch. The dashboard stores the observed history in its database. RADIUS identifies the web login. WhatsApp TCP connections share the granted source IP, so byte and connection totals continue to describe the service as a whole. HAProxy serves its statistics interface on container loopback only.
+
+## Build and publish
+
+From the repository root, build a local image, then exercise chat, media and the usage snapshot on a test deployment.
+
+```sh
+IMAGE=docker.io/alimaster/mikrotik-whatsapp-proxy
+VERSION=1.1.1
+go -C deployments/whatsapp-proxy/portal test -race ./...
+docker buildx build --load --tag "${IMAGE}:test" deployments/whatsapp-proxy
+```
+
+The DNS regression test supplies A and AAAA records for both upstreams on an isolated IPv4-only Docker network, then verifies that chat and media reach their IPv4 origins. Run it against each platform of the release candidate with Python 3 and Docker.
+
+```sh
+python3 deployments/whatsapp-proxy/tests/dualstack.py "${IMAGE}:${VERSION}" linux/amd64
+python3 deployments/whatsapp-proxy/tests/dualstack.py "${IMAGE}:${VERSION}" linux/arm64
+```
+
+Sign in to the publishing account and select a new version for each release. The final image uses one filesystem layer per architecture, and the published index contains the two runnable Linux platforms.
+
+```sh
+docker login --username alimaster
+docker buildx build --platform linux/amd64,linux/arm64 \
+  --provenance=false --sbom=false --push \
+  --tag "${IMAGE}:${VERSION}" deployments/whatsapp-proxy
+docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+DIGEST=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${IMAGE}:${VERSION}")
+```
+
+Run the published `${IMAGE}@${DIGEST}` on both architectures and repeat the connection and snapshot checks. Promote the tested index by digest.
+
+```sh
+docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${DIGEST}"
+test "$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${IMAGE}:latest")" = "${DIGEST}"
+```
+
+For managed starts on RouterOS, inspect each platform manifest's `.config.digest` and register those config digests and the release version in `src/whatsapp/images.ts`. RouterOS can report only a bare version tag for local imports. Run `bunx vp test run tests/whatsapp-proxy.spec.ts` and ship the corresponding dashboard build before starting the new version from it.

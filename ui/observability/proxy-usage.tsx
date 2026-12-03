@@ -17,9 +17,9 @@ import {
 import { useProxyRead } from "./proxy-board";
 import { ProxyWaiting } from "./proxy-overview";
 
-type HistoryPeriod = 1 | 7 | 30 | 90 | "all";
+export type HistoryPeriod = 1 | 7 | 30 | 90 | "all";
 const dayMs = 86_400_000;
-const periods: { value: HistoryPeriod; label: string }[] = [
+export const historyPeriods: { value: HistoryPeriod; label: string }[] = [
   { value: 1, label: "24h" },
   { value: 7, label: "7d" },
   { value: 30, label: "30d" },
@@ -37,7 +37,7 @@ const metricViews = [
   { value: "traffic", label: "Traffic" },
   { value: "connections", label: "Connections" },
 ] as const;
-type MetricView = (typeof metricViews)[number]["value"];
+export type MetricView = (typeof metricViews)[number]["value"];
 const displayCount = (value: number | null) => (value === null ? "—" : num(value));
 const stamp = (ts: number) =>
   new Date(ts).toLocaleString(undefined, {
@@ -62,7 +62,13 @@ const quantity = (n: number) =>
     : String(n);
 
 /** A missing bucket stays null in the chart. Real samples can legitimately measure zero. */
-function HistoryBars({ data, view }: { data: ProxyUsageHistory; view: MetricView }) {
+export function ProxyHistoryBars({
+  data,
+  view,
+}: {
+  data: Pick<ProxyUsageHistory, "from" | "to" | "bucketMs" | "series" | "totals">;
+  view: MetricView;
+}) {
   const { series, from, to, bucketMs, totals } = data;
   const byTime = new Map(series.map((sample) => [sample.ts, sample]));
   const points: ({ ts: number } & Partial<ProxyUsageHistory["totals"]>)[] = [];
@@ -221,7 +227,12 @@ export function ProxyUsage({ protocol, device }: { protocol: ProxyProtocol; devi
             searchable
             size="sm"
           />
-          <Segmented value={days} options={periods} onChange={setDays} label="History period" />
+          <Segmented
+            value={days}
+            options={historyPeriods}
+            onChange={setDays}
+            label="History period"
+          />
         </div>
       </div>
       {error && (
@@ -284,7 +295,7 @@ export function ProxyUsage({ protocol, device }: { protocol: ProxyProtocol; devi
           }
         >
           {samples && data ? (
-            <HistoryBars view={view} data={data} />
+            <ProxyHistoryBars view={view} data={data} />
           ) : (
             <ProxyWaiting
               title={

@@ -98,6 +98,7 @@ import { AaaView } from "./aaa";
 import { ClientsView } from "./clients";
 import { OpenVpnView } from "./openvpn";
 import { MtProxyView } from "./mtproxy";
+import { WhatsAppProxyView } from "./whatsapp-proxy";
 import { SocksProxyView } from "./socks-proxy";
 import { WebProxyView } from "./web-proxy";
 import { WireguardUsersView } from "./wireguard-users";
@@ -389,6 +390,13 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
       "Reports are read-only. Management tabs support the relevant add, edit, enable/disable and remove actions; secrets are write-only and shown redacted.",
       "Reports & insights shows traffic totals, daily and cumulative charts, connection statistics and a calendar for all users or one user. Individual session lists are not displayed or exported.",
       "If a device lacks the user-manager package, the User Manager tabs explain how to install it; RADIUS-client tabs still work.",
+    ],
+  },
+  "whatsapp-proxy": {
+    what: "Check the WhatsApp chat and media relays and share mobile connection settings.",
+    tips: [
+      "Each channel has its own public TCP port and upstream health check. Test a chat and a media download in WhatsApp on a separate network.",
+      "Enable the account in RADIUS protocol access. Sign in on the phone to open a temporary lease for its public IP, then connect WhatsApp. Usage is measured by channel.",
     ],
   },
   mtproxy: {
@@ -911,6 +919,12 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
       <>
         <path d="M12 3 4 6v5c0 4.4 3.2 7.6 8 9 4.8-1.4 8-4.6 8-9V6l-8-3Z" />
         <path d="M9.5 11.5 11 13l3.5-3.5" />
+      </>
+    ),
+    "whatsapp-proxy": (
+      <>
+        <path d="M21 11.6a8.6 8.6 0 0 1-12.8 7.5L3 20.5l1.5-5A8.6 8.6 0 1 1 21 11.6Z" />
+        <path d="M8 9h8m-8 4h5" />
       </>
     ),
     mtproxy: <path d="m21 3-4 18-6-5-3 3v-6l9-7-12 6-4-2Z" />,
@@ -1903,6 +1917,7 @@ function App(): ReactNode {
                 {view === "openvpn" && <OpenVpnView />}
                 {view === "socks5" && <SocksProxyView devices={devices} />}
                 {view === "mtproxy" && <MtProxyView devices={devices} />}
+                {view === "whatsapp-proxy" && <WhatsAppProxyView devices={devices} />}
                 {view === "http-proxy" && <WebProxyView devices={devices} />}
                 {view === "wireguard-users" && <WireguardUsersView />}
                 {view === "interfaces" && <InterfacesView />}
