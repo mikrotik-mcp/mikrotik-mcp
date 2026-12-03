@@ -5,7 +5,7 @@ import type { DeviceConfig } from "../config";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { Cmd } from "../core/routeros";
-import { getDevice, resolveDeviceName } from "../core/runtime";
+import { getDevice, listDevices, resolveDeviceName } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
 import { resolveSecret } from "../core/secret-ref";
 
@@ -59,6 +59,15 @@ export function canManage(device: string, action: MtproxyAction) {
   } catch {
     return false;
   }
+}
+
+// Telemt namespaces are derived from public registry keys, including when a caller
+// selected a device through a display label or an implicit default.
+function mtproxyDeviceName(name?: string): string {
+  const selected = resolveDeviceName(name);
+  const key = listDevices().names.find((entry) => entry === selected);
+  if (!key) throw new MtproxyError(404, "The selected device is unavailable.");
+  return key;
 }
 
 // The device hash isolates routers sharing a control plane. Base64url reversibly maps
@@ -245,7 +254,8 @@ function accountName(device: string, id: string) {
     : null;
 }
 
-export async function readMtproxyUsage(device: string) {
+export async function readMtproxyUsage(name: string) {
+  const device = mtproxyDeviceName(name);
   const target = getDevice(device).mtproxy;
   if (!target?.usageMetrics)
     throw new MtproxyError(409, "Telemt usage metrics are not configured.");
@@ -364,7 +374,7 @@ export async function revokeInactiveCredential(
   name: string,
   isRunning: () => boolean,
 ) {
-  const device = resolveDeviceName(ctx.device);
+  const device = mtproxyDeviceName(ctx.device);
   const guard = () => {
     if (!isRunning()) throw new MtproxyError(409, "Reconciliation has stopped.");
     requireCurrentTarget(device, "users", target);
@@ -393,7 +403,7 @@ export async function revokeInactiveCredential(
 }
 
 export async function listMtproxy(ctx: ToolContext) {
-  const device = resolveDeviceName(ctx.device);
+  const device = mtproxyDeviceName(ctx.device);
   if (!canManage(device, "users"))
     throw new MtproxyError(403, "Credential management is outside the current access scope.");
   const target = getDevice(device).mtproxy;
@@ -452,7 +462,7 @@ export async function mutateMtproxy(
   action: Exclude<MtproxyAction, "users">,
   raw: unknown,
 ) {
-  const device = resolveDeviceName(ctx.device);
+  const device = mtproxyDeviceName(ctx.device);
   if (!canManage(device, action))
     throw new MtproxyError(403, "Credential management is outside the current access scope.");
   const target = getDevice(device).mtproxy;

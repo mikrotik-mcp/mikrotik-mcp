@@ -29,6 +29,9 @@ export interface VerificationReport {
   trace?: TraversalStep[];
 }
 
+// Only model limitations created by this verifier are suitable for its public report.
+class UnsupportedModel extends Error {}
+
 type Interval = [number, number];
 const SCOPE =
   "IPv4 filter-chain entry only; declared interfaces/state; static export. Not end-to-end reachability or NAT/routing verification.";
@@ -65,14 +68,14 @@ function addressRange(text: string): Interval {
     const cidr = parseCidr(text);
     if (cidr) return [cidr.network, cidr.network + 2 ** (32 - cidr.prefix) - 1];
   }
-  throw new Error(`Unsupported IPv4 address/range: ${text}`);
+  throw new UnsupportedModel(`Unsupported IPv4 address/range: ${text}`);
 }
 
 function portRange(text: string): Interval {
-  if (!/^\d+(?:-\d+)?$/.test(text)) throw new Error(`Invalid port range: ${text}`);
+  if (!/^\d+(?:-\d+)?$/.test(text)) throw new UnsupportedModel(`Invalid port range: ${text}`);
   const [lo, end] = text.split("-").map(Number);
   const hi = end ?? lo;
-  if (lo > hi || hi > 65535) throw new Error(`Invalid port range: ${text}`);
+  if (lo > hi || hi > 65535) throw new UnsupportedModel(`Invalid port range: ${text}`);
   return [lo, hi];
 }
 
@@ -101,12 +104,14 @@ export function verifyPolicy(input: z.input<typeof verificationSchema>): Verific
     const sourcePorts = portRange(a.source_ports);
     const destinationPorts = portRange(a.destination_ports);
     const parsed = parseExport(a.config_text);
-    if (parsed.unparsed.length) throw new Error("Export contains unparsed lines.");
+    if (parsed.unparsed.length) throw new UnsupportedModel("Export contains unparsed lines.");
     const filter = recordsOf(parsed, "/ip/firewall/filter");
     if (!filter.length)
-      throw new Error("No filter rules in supplied export; completeness cannot be established.");
+      throw new UnsupportedModel(
+        "No filter rules in supplied export; completeness cannot be established.",
+      );
     if (filter.length > 256)
-      throw new Error("More than 256 filter rules; narrow the supplied model.");
+      throw new UnsupportedModel("More than 256 filter rules; narrow the supplied model.");
     const model = buildModel(a.config_text);
     const lists = recordsOf(parsed, "/ip/firewall/address-list");
     const src: Interval[] = [],
@@ -115,25 +120,28 @@ export function verifyPolicy(input: z.input<typeof verificationSchema>): Verific
       dp: Interval[] = [];
     for (const rule of filter) {
       if (rule.op !== "add")
-        throw new Error(`Only exported add rules supported (line ${rule.line}).`);
+        throw new UnsupportedModel(`Only exported add rules supported (line ${rule.line}).`);
       if (["yes", "true"].includes(rule.fields.disabled)) continue;
       for (const [field, raw] of Object.entries(rule.fields)) {
-        if (!ALLOWED.has(field)) throw new Error(`Unsupported ${field} at line ${rule.line}.`);
+        if (!ALLOWED.has(field))
+          throw new UnsupportedModel(`Unsupported ${field} at line ${rule.line}.`);
         const value = raw.replace(/^!/, "");
         if (
           field === "action" &&
           !["accept", "drop", "reject", "jump", "return", "log", "passthrough"].includes(value)
         )
-          throw new Error(`Unsupported action ${value} at line ${rule.line}.`);
+          throw new UnsupportedModel(`Unsupported action ${value} at line ${rule.line}.`);
         if (field === "src-address" || field === "dst-address")
           (field === "src-address" ? src : dst).push(addressRange(value));
         if (field === "src-address-list" || field === "dst-address-list") {
           const members = lists.filter((r) => r.fields.list === value);
           if (!members.length)
-            throw new Error(`List ${value} is absent; dynamic membership cannot be proven.`);
+            throw new UnsupportedModel(
+              `List ${value} is absent; dynamic membership cannot be proven.`,
+            );
           for (const member of members) {
             if (member.op !== "add" || member.fields.timeout || member.fields.dynamic)
-              throw new Error(`List ${value} has non-static membership.`);
+              throw new UnsupportedModel(`List ${value} has non-static membership.`);
             (field === "src-address-list" ? src : dst).push(
               addressRange(member.fields.address ?? ""),
             );
@@ -154,7 +162,7 @@ export function verifyPolicy(input: z.input<typeof verificationSchema>): Verific
     ];
     result.cells = axes.reduce((n, axis) => n * axis.length, 1);
     if (result.cells > MAX_CELLS)
-      throw new Error(
+      throw new UnsupportedModel(
         `Analysis requires ${result.cells} cells; limit is ${MAX_CELLS}. Narrow the scope.`,
       );
     for (const s of axes[0])
@@ -189,6 +197,12 @@ export function verifyPolicy(input: z.input<typeof verificationSchema>): Verific
       reason: `All ${result.cells} equivalence cells satisfy ${a.expect} within the stated filter-only model.`,
     };
   } catch (error) {
-    return { ...result, reason: error instanceof Error ? error.message : String(error) };
+    return {
+      ...result,
+      reason:
+        error instanceof UnsupportedModel
+          ? error.message
+          : "Could not evaluate this firewall model.",
+    };
   }
 }

@@ -13,10 +13,10 @@
  *   providers do resend a notification.
  * - It is rate limited, and every issue reaches the audit feed.
  */
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
-import { Cmd, looksLikeError, quoted } from "../core/routeros";
+import { Cmd, looksLikeError } from "../core/routeros";
 import { parseRecords } from "../core/routeros-parse";
 import { getConfig, resolveDeviceName } from "../core/runtime";
 import { secretOf } from "../core/secret-ref";
@@ -36,10 +36,13 @@ export interface VoucherIssueConfig {
 const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status });
 
-/** Compare two secrets in constant time (hashes first, so lengths do not show). */
+/** Compare exactly the configured token's byte length on every request. */
 function sameSecret(given: string, expected: string): boolean {
-  const digest = (text: string): Buffer => createHash("sha256").update(text).digest();
-  return timingSafeEqual(digest(given), digest(expected));
+  const expectedBytes = Buffer.from(expected);
+  const givenBytes = Buffer.from(given);
+  const candidate = Buffer.alloc(expectedBytes.length);
+  givenBytes.copy(candidate);
+  return timingSafeEqual(candidate, expectedBytes) && givenBytes.length === expectedBytes.length;
 }
 
 const recent: number[] = [];
@@ -105,7 +108,9 @@ export async function voucherIssueRoute(req: Request, url: URL): Promise<Respons
       // The same payment asked again: return its voucher, create nothing.
       const before = parseRecords(
         await executeMikrotikCommand(
-          `/ip hotspot user print detail where comment=${quoted(`voucher-batch: ${batch} ref=${reference}`)}`,
+          new Cmd("/ip hotspot user print detail where")
+            .set("comment", `voucher-batch: ${batch} ref=${reference}`)
+            .build(),
           { ...ctx, risk: "READ" },
         ),
       ).rows[0];

@@ -5,6 +5,7 @@ import { Dialog } from "radix-ui";
 import type { ReleasePayload } from "../../src/core/update-check";
 import { api } from "./api";
 import { BrandMark } from "./dashboard-shell";
+import { sanitizeMarkdownHtml } from "./safe-markdown";
 import { parseRelease } from "./release-notes";
 import type { ReleaseSection } from "./release-notes";
 import "./whats-new.css";
@@ -111,8 +112,8 @@ export function useWhatsNew(installed: string | undefined) {
 }
 
 function Markdown({ html }: { html: string }) {
-  // eslint-disable-next-line react/no-danger -- rendered release Markdown
-  return <div className="rn-md" dangerouslySetInnerHTML={{ __html: html }} />;
+  // eslint-disable-next-line react/no-danger -- sanitized after release-note enhancements
+  return <div className="rn-md" dangerouslySetInnerHTML={{ __html: sanitizeMarkdownHtml(html) }} />;
 }
 
 function Section({ section, fold }: { section: ReleaseSection; fold: boolean }) {

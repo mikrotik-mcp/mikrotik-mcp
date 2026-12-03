@@ -1,4 +1,5 @@
 /** IPv6 routing table — `/ipv6 route`. */
+import { parseItemId } from "./_resolve-rule-id";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -58,8 +59,9 @@ async function addIpv6Route(a: AddIpv6RouteArgs, ctx: ToolContext): Promise<stri
   const result = await executeMikrotikCommand(cmd, ctx);
   const t = result.trim();
   if (t) {
-    if (t.includes("*") || /^\d+$/.test(t)) {
-      const details = await executeMikrotikCommand(`/ipv6 route print detail where .id=${t}`, ctx);
+    const id = parseItemId(t);
+    if (id) {
+      const details = await executeMikrotikCommand(`/ipv6 route print detail where .id=${id}`, ctx);
       return details.trim()
         ? `IPv6 route added successfully:\n\n${details}`
         : `IPv6 route added with ID: ${result}`;

@@ -14,6 +14,17 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("");
 });
 
+test("a device warning mentioning an ID is not a DNS read-back selector", async () => {
+  command.mockResolvedValueOnce("warning about *12 from the router");
+  const result = await run("add_dns_static", {
+    name: "host.test",
+    type: "A",
+    address: "192.0.2.1",
+  });
+  expect(result).toContain("Failed to add static DNS entry");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
 test("resolver updates include DoH options and report failures", async () => {
   const args = {
     servers: ["1.1.1.1"],

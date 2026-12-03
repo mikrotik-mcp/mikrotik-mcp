@@ -28,59 +28,43 @@ const BARE_SAFE = /^[\w.\-:/,*@!]+$/;
 export function quoteValue(value: string | number | boolean): string {
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (value !== "" && BARE_SAFE.test(value)) return value;
-  // Escape, in order: backslash, double-quote, dollar sign, then control chars
-  // into their RouterOS escape sequences. Literal newlines/tabs must become
-  // `\n`/`\r`/`\t` because the command is sent over the SSH `exec` channel as a
-  // single line — a raw newline would terminate the console command mid-string
-  // (e.g. a multi-line `/system script add source=...`) rather than stay inside
-  // the quotes.  `$` MUST be escaped as `\$` because RouterOS interprets a bare
-  // `$` inside double-quoted strings as variable substitution — an unescaped
-  // `$var` is silently replaced with the (usually empty) value of that variable,
-  // corrupting scripts and expressions.
-  const escaped = value
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/\$/g, "\\$")
-    .replace(/\r/g, "\\r")
-    .replace(/\n/g, "\\n")
-    .replace(/\t/g, "\\t");
-  // CodeQL reports this as "unsafe shell command constructed from library
-  // input" because the built command eventually reaches ssh2's `client.exec`
-  // channel, which its models treat as a system-command sink. That flow is the
-  // product: this server exists to run RouterOS console commands on a remote
-  // device, and the ssh2 channel sends the string to the ROUTER's console, not
-  // to any local OS shell. This function IS the sanitizer for that sink — every
-  // value goes through `Cmd`/`quoteValue`, never string concatenation (see the
-  // module header), and the escape order above (backslash first) leaves no way
-  // to break out of the quotes. Accepted and reviewed, not an open injection
-  // path.
-  // codeql[js/shell-command-constructed-from-input]
-  return `"${escaped}"`;
+  return quoted(value);
 }
 
-/**
- * A value as a RouterOS string literal, ALWAYS in double quotes: for the places
- * where the console grammar needs a string, such as a `where name="…"` filter,
- * a `[find comment~"…"]` match or a `key="…"` argument written by hand.
- *
- * Never write `name="${value}"` in a command. A `"` in the value would close
- * the string there, and the rest of the value would run as RouterOS commands.
- * Write `name=${quoted(value)}`.
- *
- * It escapes the same characters as {@link quoteValue}. A `$` becomes `\$`,
- * so `$[…]` and `$(…)` inside the value are text, not command substitution.
- */
+/** Encode one RouterOS string literal. Syntax characters and console control bytes
+ * are produced only as escape sequences; ordinary UTF-16 text remains readable. */
 export function quoted(value: string | number | boolean): string {
-  const escaped = String(value)
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/\$/g, "\\$")
-    .replace(/\r/g, "\\r")
-    .replace(/\n/g, "\\n")
-    .replace(/\t/g, "\\t");
-  // The sanitizer for the ssh2 exec channel: see the note in quoteValue.
-  // codeql[js/shell-command-constructed-from-input]
-  return `"${escaped}"`;
+  const text = String(value);
+  let result = '"';
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    switch (code) {
+      case 34:
+        result += '\\"';
+        break;
+      case 36:
+        result += "\\$";
+        break;
+      case 92:
+        result += "\\\\";
+        break;
+      case 9:
+        result += "\\t";
+        break;
+      case 10:
+        result += "\\n";
+        break;
+      case 13:
+        result += "\\r";
+        break;
+      default:
+        result +=
+          code < 32 || code === 127
+            ? `\\${code.toString(16).toUpperCase().padStart(2, "0")}`
+            : String.fromCharCode(code);
+    }
+  }
+  return `${result}"`;
 }
 
 /**
@@ -216,6 +200,7 @@ export class Cmd {
 
   /** Always append `key=value` (value is quoted/escaped as needed). */
   set(key: string, value: string | number | boolean): this {
+    if (!/^[\w.-]+$/.test(key)) throw new Error("Invalid RouterOS property name.");
     this.parts.push(`${key}=${quoteValue(value)}`);
     return this;
   }
@@ -223,21 +208,21 @@ export class Cmd {
   /** Append `key=value` only when `value` is neither undefined nor null. */
   opt(key: string, value: string | number | null | undefined): this {
     if (value !== undefined && value !== null && value !== "") {
-      this.parts.push(`${key}=${quoteValue(value)}`);
+      this.set(key, value);
     }
     return this;
   }
 
   /** Append `key=yes` only when `value` is true (the "if x: cmd += ' x=yes'" idiom). */
   flag(key: string, value: boolean | undefined | null): this {
-    if (value) this.parts.push(`${key}=yes`);
+    if (value) this.set(key, "yes");
     return this;
   }
 
   /** Append `key=yes|no` when `value` is defined (for explicit tri-state updates). */
   bool(key: string, value: boolean | undefined | null): this {
     if (value !== undefined && value !== null) {
-      this.parts.push(`${key}=${yesno(value)}`);
+      this.set(key, yesno(value));
     }
     return this;
   }
@@ -256,6 +241,14 @@ export class Cmd {
 
   build(): string {
     return this.parts.join(" ");
+  }
+
+  /** Ask RouterOS to serialize this command's result, preserving string-valued fields on request. */
+  jsonResult(preserveStrings = false): string {
+    const prefix = preserveStrings
+      ? ":put [:serialize to=json options=json.no-string-conversion value=["
+      : ":put [:serialize to=json value=[";
+    return `${prefix}${this.build()}]]`;
   }
 
   toString(): string {

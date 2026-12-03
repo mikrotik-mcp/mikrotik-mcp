@@ -1,4 +1,5 @@
 /** Users, user groups, active sessions, and SSH keys — `/user`. */
+import { parseItemId } from "./_resolve-rule-id";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -102,8 +103,8 @@ export const userTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
 
       if (result.trim()) {
-        if (result.includes("*") || /^\d+$/.test(result.trim())) {
-          const userId = result.trim();
+        const userId = parseItemId(result);
+        if (userId) {
           const details = await executeMikrotikCommand(
             `/user print detail where .id=${userId}`,
             ctx,
@@ -285,8 +286,8 @@ export const userTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
 
       if (result.trim()) {
-        if (result.includes("*") || /^\d+$/.test(result.trim())) {
-          const groupId = result.trim();
+        const groupId = parseItemId(result);
+        if (groupId) {
           const details = await executeMikrotikCommand(
             `/user group print detail where .id=${groupId}`,
             ctx,

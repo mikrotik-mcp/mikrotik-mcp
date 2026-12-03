@@ -5,6 +5,7 @@
  * rate-limit queues, each with the full create/list/get/update/remove lifecycle
  * (trees and simple queues additionally expose enable/disable).
  */
+import { parseItemId } from "./_resolve-rule-id";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
@@ -25,8 +26,8 @@ async function verifyCreate(
   ctx: ToolContext,
 ): Promise<string> {
   if (result.trim()) {
-    if (result.includes("*") || /^\d+$/.test(result.trim())) {
-      const id = result.trim();
+    const id = parseItemId(result);
+    if (id) {
       const details = await executeMikrotikCommand(`${path} print detail where .id=${id}`, ctx);
       if (details.trim()) return `${label} created successfully:\n\n${details}`;
       return `${label} created with ID: ${id}`;

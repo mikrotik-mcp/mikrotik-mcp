@@ -33,9 +33,14 @@ import type { ToolContext } from "../core/context";
  */
 const VALID_ID = /^(?:\*[0-9a-fA-F]+|\d+)$/;
 
+/** Return only an entire, verified RouterOS item reference from a response. */
+export function parseItemId(id: string): string | undefined {
+  return id.trim().match(VALID_ID)?.[0];
+}
+
 /** True when `id` is a well-formed RouterOS `.id` or row position. */
 export function isValidItemId(id: string): boolean {
-  return VALID_ID.test(id.trim());
+  return parseItemId(id) !== undefined;
 }
 
 /**

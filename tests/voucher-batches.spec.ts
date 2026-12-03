@@ -174,6 +174,8 @@ test("the issue route does not exist until it is configured, and needs its own t
     resetVoucherIssue();
     expect((await issue())!.status).toBe(401);
     expect((await issue({ token: "wrong-token-000000000" }))!.status).toBe(401);
+    expect((await issue({ token: `${TOKEN}extra` }))!.status).toBe(401);
+    expect((await issue({ token: TOKEN.slice(0, -1) }))!.status).toBe(401);
     expect((await issue({ token: TOKEN, method: "GET" }))!.status).toBe(405);
     expect((await issue({ token: TOKEN, body: { reference: "a b; /system reset" } }))!.status).toBe(
       400,

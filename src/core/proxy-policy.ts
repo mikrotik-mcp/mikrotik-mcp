@@ -5,7 +5,6 @@ import { z } from "zod";
 import { createContext } from "./context";
 import type { ToolContext } from "./context";
 import { withDeviceSftp } from "./connector";
-import { Cmd } from "./routeros";
 import { getDevice, resolveDeviceName } from "./runtime";
 import { assertDeviceAccess } from "./scoped-access";
 
@@ -27,9 +26,7 @@ export const setInput = z.strictObject({
   enabled: z.boolean(),
 });
 async function accounts(ctx: ToolContext, name?: string) {
-  const cmd = new Cmd("/user-manager user print as-value proplist=name,disabled");
-  if (name !== undefined) cmd.raw("where").set("name", name);
-  const found = await readProxyRows(cmd, ctx);
+  const found = await readProxyRows({ kind: "accounts", name }, ctx);
   const names = new Set<string>();
   const result = found.map((row) => {
     if (

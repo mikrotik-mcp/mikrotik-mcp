@@ -1,6 +1,8 @@
+// @vitest-environment jsdom
 /** The Explain document: its Mermaid diagram is parsed and laid out, its Markdown set as a page. */
 import { expect, test } from "vite-plus/test";
 import { readDoc } from "../../ui/observability/explain-doc";
+import { sanitizeMarkdownHtml } from "../../ui/observability/safe-markdown";
 import { layoutFlow, parseFlow, related } from "../../ui/observability/explain-flow-lib";
 import { renderMarkdown } from "../../ui/observability/markdown";
 
@@ -99,4 +101,21 @@ test("the document is split into sections, with the diagram and severity chips",
   expect(doc.sections[0]!.parts[0]).toContain("&lt;b&gt;x&lt;/b&gt;");
   expect(doc.sections[1]!.parts).toHaveLength(2);
   expect(doc.flow).toBe(SOURCE);
+});
+
+test("headings display formatted text and literal angle brackets exactly once", () => {
+  const doc = readDoc("## **Routes** & `<interface>`");
+  expect(doc.sections[0]?.title).toBe("Routes & <interface>");
+});
+
+test("sanitizes rendered Markdown attributes and retains table alignment and link text", () => {
+  const fragment = document.createElement("template");
+  fragment.innerHTML = sanitizeMarkdownHtml(
+    '<table><tr><td style="text-align:right">2</td></tr></table><a href="file:///notes" style="color:red">Notes</a>',
+  );
+  expect(fragment.content.querySelector("td")?.style.textAlign).toBe("right");
+  const link = fragment.content.querySelector("a");
+  expect(link?.textContent).toBe("Notes");
+  expect(link?.hasAttribute("href")).toBe(false);
+  expect(link?.hasAttribute("style")).toBe(false);
 });

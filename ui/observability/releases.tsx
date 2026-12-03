@@ -20,6 +20,7 @@ import { api, postJson } from "./api";
 import { LoadingState } from "./loading-state";
 import { MARKDOWN } from "./whats-new";
 import { renderMarkdown } from "./markdown";
+import { sanitizeMarkdownHtml } from "./safe-markdown";
 import { toast } from "./toast-action";
 import { cn } from "@/lib/utils";
 import {
@@ -118,8 +119,8 @@ function Notes({ body }: { body: string }): ReactNode {
   return (
     <div
       className={cn(MARKDOWN, "release-notes")}
-      // eslint-disable-next-line react/no-danger -- HTML is escaped in renderMarkdown
-      dangerouslySetInnerHTML={{ __html: renderMarkdown(body) }}
+      // eslint-disable-next-line react/no-danger -- sanitized after Markdown rendering
+      dangerouslySetInnerHTML={{ __html: sanitizeMarkdownHtml(renderMarkdown(body)) }}
     />
   );
 }

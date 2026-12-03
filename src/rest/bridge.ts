@@ -111,7 +111,13 @@ export function unquote(value: string): string {
   for (let i = 0; i < inner.length; i++) {
     if (inner[i] === "\\" && i + 1 < inner.length) {
       const next = inner[i + 1];
-      // Only these escapes are produced by quoteValue; anything else is literal.
+      const hex = inner.slice(i + 1, i + 3);
+      // quoted() writes hexadecimal escapes for the remaining ASCII control bytes.
+      if (/^(?:[01][0-9A-Fa-f]|7[Ff])$/.test(hex)) {
+        out += String.fromCharCode(Number.parseInt(hex, 16));
+        i += 2;
+        continue;
+      }
       out += next === "n" ? "\n" : next === "r" ? "\r" : next === "t" ? "\t" : next;
       i++;
       continue;

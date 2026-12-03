@@ -12,7 +12,7 @@
  * All I/O (filesystem, clock, timers, the runtime config) is injected, so the
  * machine is unit-tested with fakes — no real files, no real `setTimeout`.
  */
-import { createHash, randomUUID } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { getConfigSource, MikrotikConfigSchema } from "../config";
 import type { ConfigSource, MikrotikConfig } from "../config";
@@ -104,14 +104,14 @@ export function createConfigAdmin(deps: AdminDeps): ConfigAdmin {
   // ponytail: coordination is process-local; use a file lock if multiple MCP processes must write concurrently.
   let pending: Pending | null = null;
   let lastTimestamp = 0;
-  const salt = randomUUID();
+  const revisionKey = randomBytes(32);
   const fingerprint = (
     config: MikrotikConfig,
     source: ConfigSource,
     contents: string | null,
   ): string =>
-    createHash("sha256")
-      .update(salt)
+    createHmac("sha256", revisionKey)
+      .update("config-revision\0")
       .update(JSON.stringify([config, source, contents]))
       .digest("hex");
   const revision = (): string => {

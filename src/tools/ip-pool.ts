@@ -1,4 +1,5 @@
 /** IP address pools — `/ip pool`. */
+import { parseItemId } from "./_resolve-rule-id";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -78,7 +79,7 @@ export const ipPoolTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
       const t = result.trim();
       if (t) {
-        if (t.includes("*") || /^\d+$/.test(t)) {
+        if (parseItemId(t)) {
           const details = await executeMikrotikCommand(
             `/ip pool print detail where name=${quoted(a.name)}`,
             ctx,

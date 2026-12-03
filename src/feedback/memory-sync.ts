@@ -237,6 +237,11 @@ export function buildGithubIssuePayload(
   };
 }
 
+/** Keep user-supplied text in a single GitHub Markdown table cell. */
+function tableCell(value: string): string {
+  return value.replace(/[\\|]/g, "\\$&").replace(/[\r\n]+/g, " ");
+}
+
 /**
  * Build a combined GitHub Issue title and Markdown body for a batch of selected
  * feedback items, preserving per-item telemetry, device context, RouterOS
@@ -301,12 +306,12 @@ export function buildBatchGithubIssuePayload(
     `| :--- | :--- | :--- | :--- | :--- | :--- | :--- |`,
     ...issues.map(
       (i) =>
-        `| **\`#${i.id}\`** | **\`${i.kind}\`** | **\`${i.impact}\`** | **\`${i.operation ?? "(general)"}\`** | **\`×${i.occurrences}\`** | ${
+        `| **\`#${i.id}\`** | **\`${i.kind}\`** | **\`${i.impact}\`** | **\`${tableCell(i.operation ?? "(general)")}\`** | **\`×${i.occurrences}\`** | ${
           [i.lastDevice, i.lastRouterosVersion ? `v${i.lastRouterosVersion}` : null]
-            .filter(Boolean)
-            .map((v) => `**\`${v}\`**`)
+            .filter((v): v is string => Boolean(v))
+            .map((v) => `**\`${tableCell(v)}\`**`)
             .join(" / ") || "—"
-        } | **${i.title.replace(/\|/g, "\\|")}** |`,
+        } | **${tableCell(i.title)}** |`,
     ),
     "",
     `## **Aggregated Environment & Device Telemetry**`,

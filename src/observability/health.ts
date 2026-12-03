@@ -17,6 +17,7 @@ import type { RouterDisk } from "../core/routeros-parse";
 import { createDeviceClient } from "../core/transport";
 import { logger } from "../logger";
 import { emitAlertEvent } from "../alerts/engine";
+import { logError } from "./http-error";
 import { parseNeighbors } from "./topology";
 import type { Neighbor } from "./topology";
 
@@ -92,6 +93,17 @@ const PROBE_MIN_TIMEOUT_MS = 15_000;
 
 const UNKNOWN: DeviceStatus = { reachable: null, checkedAt: null, latencyMs: null };
 
+// Probe errors reach HTTP, WebSocket and alert subscribers. Only expose known categories.
+function publicProbeFailure(error: unknown): string {
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  if (/timed?\s*out|timeout|ETIMEDOUT/i.test(message)) return "connection timed out";
+  if (/authentication|permission denied|access denied/i.test(message))
+    return "authentication failed";
+  if (/ECONNREFUSED|connection refused/i.test(message)) return "connection refused";
+  if (/unreachable|ENETUNREACH|EHOSTUNREACH/i.test(message)) return "device unreachable";
+  return "device probe failed";
+}
+
 /**
  * A probe opens its own connection, so it can fail while tool calls still work.
  * A command that returned after the probe shows the router is reachable. An open
@@ -160,7 +172,7 @@ export async function probeDevice(
         reachable: false,
         checkedAt: Date.now(),
         latencyMs: null,
-        error: client.lastError ?? "connection failed",
+        error: publicProbeFailure(client.lastError),
       };
     } else {
       // Fetch the system resource dump FIRST — it carries the metrics this card
@@ -237,11 +249,12 @@ export async function probeDevice(
       }
     }
   } catch (e) {
+    logger.debug(`Device probe for ${name} failed: ${logError(e)}`);
     status = {
       reachable: false,
       checkedAt: Date.now(),
       latencyMs: null,
-      error: e instanceof Error ? e.message : String(e),
+      error: publicProbeFailure(e),
     };
   } finally {
     client.disconnect();

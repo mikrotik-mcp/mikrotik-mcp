@@ -48,7 +48,10 @@ const store = {
             impact: "degraded",
             status: "open",
             operation: "/ip/dns/cache",
-            title: `Missing dedicated tool to flush DNS cache #${id}`,
+            title:
+              id === 2
+                ? "DNS path \\ | cache\nnotes"
+                : "Missing dedicated tool to flush DNS cache #1",
             detail: "Had to use run_routeros_command.",
             expected: null,
             actualError: null,
@@ -200,6 +203,9 @@ test("feedback REST validates inputs, supports CRUD and merge, and rejects malfo
   expect(batchGhJson.count).toBe(2);
   expect(new URL(batchGhJson.url).searchParams.get("title")).toContain(
     "[Batch Feedback] 2 tool issues",
+  );
+  expect(new URL(batchGhJson.url).searchParams.get("body")).toContain(
+    "| **DNS path \\\\ \\| cache notes** |",
   );
 
   // POST batch merge

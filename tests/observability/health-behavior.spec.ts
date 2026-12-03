@@ -88,9 +88,15 @@ test("optional read failures preserve reachable state and cached topology", asyn
 });
 
 test("failed connection and thrown probe both record offline state, with transition-only alerts", async () => {
-  const unavailable = client({ connect: vi.fn(async () => false), lastError: "denied" });
+  const unavailable = client({
+    connect: vi.fn(async () => false),
+    lastError: "All configured authentication methods failed",
+  });
   mocks.create.mockReturnValue(unavailable);
-  expect(await probeDevice("fixture", config)).toMatchObject({ reachable: false, error: "denied" });
+  expect(await probeDevice("fixture", config)).toMatchObject({
+    reachable: false,
+    error: "authentication failed",
+  });
   expect(mocks.alert).toHaveBeenCalledWith(
     expect.objectContaining({ to: "offline", device: "fixture" }),
   );
@@ -109,7 +115,7 @@ test("failed connection and thrown probe both record offline state, with transit
   );
   expect(await probeDevice("fixture", config)).toMatchObject({
     reachable: false,
-    error: "timeout",
+    error: "connection timed out",
   });
 });
 
@@ -121,11 +127,16 @@ test("fleet probe reads configured devices without changing their configuration"
 
 test("a command that returns after a failed probe marks the router reachable at once", async () => {
   const dc = getConfig().devices.fixture;
-  mocks.create.mockReturnValue(client({ connect: vi.fn(async () => false), lastError: "slow" }));
+  mocks.create.mockReturnValue(
+    client({ connect: vi.fn(async () => false), lastError: "internal transport diagnostic" }),
+  );
 
   // An open session is not enough: it can open and never answer.
   const release = endpointOptions(dc, "ssh", 22).onConnected!("192.0.2.9");
-  expect(await probeDevice("fixture", dc)).toMatchObject({ reachable: false, error: "slow" });
+  expect(await probeDevice("fixture", dc)).toMatchObject({
+    reachable: false,
+    error: "device probe failed",
+  });
   expect(getDeviceStatus("fixture")).toMatchObject({ reachable: false });
   release();
 

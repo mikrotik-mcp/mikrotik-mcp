@@ -1,12 +1,100 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  linkSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { getConfig } from "../core/runtime";
+import { logger } from "../logger";
 import type { DeviceConfig } from "../config";
 import type { UmSnapshot } from "./um-reports";
 
 const MAX_BYTES = 32 * 1024 * 1024;
+let activeKey: { directory: string; key: Buffer } | undefined;
+
+// Older releases used an unkeyed digest of the target config as the filename.
+// Recognize only their private report files, and never follow a link or load a
+// whole historical report just to check the envelope.
+function removeLegacyReports(directory: string): void {
+  const prefix = Buffer.from('{"version":1,"snapshot":{');
+  const header = Buffer.alloc(prefix.length);
+  try {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (!entry.isFile() || !/^[0-9a-f]{64}\.json$/.test(entry.name)) continue;
+      const path = join(directory, entry.name);
+      let fd: number;
+      try {
+        fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+        throw error;
+      }
+      try {
+        if (
+          fstatSync(fd).isFile() &&
+          readSync(fd, header) === prefix.length &&
+          header.equals(prefix)
+        )
+          rmSync(path, { force: true });
+      } finally {
+        closeSync(fd);
+      }
+    }
+  } catch {
+    logger.warn(
+      "Could not remove a legacy User Manager report cache. Verify cache directory permissions.",
+    );
+  }
+}
+
+/** Publish a complete key atomically when dashboard processes share the report directory. */
+function cacheKey(directory: string): Buffer {
+  if (activeKey?.directory === directory) return activeKey.key;
+  const keyFile = join(directory, ".namespace-key");
+  const openKey = () =>
+    openSync(keyFile, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  let fd: number;
+  try {
+    fd = openKey();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const temporary = join(directory, `.namespace-${randomUUID()}.tmp`);
+    writeFileSync(temporary, randomBytes(32), { flag: "wx", mode: 0o600 });
+    try {
+      linkSync(temporary, keyFile);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    } finally {
+      unlinkSync(temporary);
+    }
+    fd = openKey();
+  }
+  try {
+    const file = fstatSync(fd);
+    if (!file.isFile() || file.size !== 32 || (process.platform !== "win32" && file.mode & 0o077))
+      throw new Error("Invalid or non-private report namespace key");
+    const key = readFileSync(fd);
+    if (key.length !== 32) throw new Error("Incomplete report namespace key");
+    removeLegacyReports(directory);
+    activeKey = { directory, key };
+    return key;
+  } finally {
+    closeSync(fd);
+  }
+}
 const MAX_AGE = 24 * 60 * 60_000;
 const sourceSchema = z.object({
   available: z.boolean(),
@@ -34,9 +122,18 @@ export function umReportCachePath(device: string): string | undefined {
     chain.push([name, target]);
     name = target?.jumpVia;
   }
-  // Credentials participate in invalidation but never appear in the filename/payload.
-  const key = createHash("sha256").update(JSON.stringify(chain)).digest("hex");
-  return join(`${config.dashboard.dbPath}.um-reports`, `${key}.json`);
+  // Keep credentials part of cache invalidation without making filenames reusable
+  // password verifiers. A legacy unkeyed cache cannot establish the new binding.
+  const directory = `${config.dashboard.dbPath}.um-reports`;
+  try {
+    const id = createHmac("sha256", cacheKey(directory))
+      .update("um-report-target\0")
+      .update(JSON.stringify(chain))
+      .digest("hex");
+    return join(directory, `v2-${id}.json`);
+  } catch {
+    // Missing, unreadable or damaged key: collect normally without a disk cache.
+  }
 }
 
 /** Corrupt, expired, mismatched or partial files are cache misses, never reports. */

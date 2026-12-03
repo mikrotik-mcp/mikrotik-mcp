@@ -16,10 +16,19 @@ type Kind = (typeof files)[number];
 const repo = "mikrotik-mcp/mikrotik-mcp";
 const folder = "assets/iplocation";
 const cacheDir = join(homedir(), ".mikrotik-mcp", "iplocation");
+class IpDatabaseUpdateError extends Error {}
+class PermanentHttpError extends IpDatabaseUpdateError {}
+
+function updateFailureMessage(error: unknown): string {
+  return error instanceof IpDatabaseUpdateError
+    ? error.message
+    : "Could not update the IP database.";
+}
+
 function database(kind: Kind, bytes: Buffer) {
   const reader = new Reader<CityResponse & AsnResponse>(bytes);
   if (!reader.metadata.databaseType.toLowerCase().includes(kind))
-    throw new Error(`Unexpected database type in ${kind}.mmdb`);
+    throw new IpDatabaseUpdateError(`Unexpected database type in ${kind}.mmdb`);
   const sha = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
   return { reader, sha };
 }
@@ -133,8 +142,6 @@ export function saveIpUpdateSettings(input: unknown) {
   schedule();
 }
 
-class PermanentHttpError extends Error {}
-
 async function withRetry<T>(
   label: string,
   operation: () => Promise<T>,
@@ -159,7 +166,7 @@ function checkResponse(response: Response, label: string) {
   const message = `${label}: HTTP ${response.status}`;
   if (response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status))
     throw new PermanentHttpError(message);
-  throw new Error(message);
+  throw new IpDatabaseUpdateError(message);
 }
 
 async function refresh(selected: readonly Kind[]) {
@@ -180,7 +187,7 @@ async function refresh(selected: readonly Kind[]) {
       try {
         await refreshFile(kind, entries);
       } catch (error) {
-        Object.assign(progress[kind], { phase: "Failed", detail: String(error) });
+        Object.assign(progress[kind], { phase: "Failed", detail: updateFailureMessage(error) });
         logger.warn(`Could not update ${kind}.mmdb: ${String(error)}`);
       }
     }),
@@ -197,7 +204,7 @@ async function refreshFile(kind: Kind, entries: GitFile[]) {
     entry.size <= 0 ||
     entry.size > 256 * 1024 * 1024
   )
-    throw new Error(`Invalid GitHub metadata for ${name}`);
+    throw new IpDatabaseUpdateError(`Invalid GitHub metadata for ${name}`);
   const state = progress[kind];
   state.total = entry.size;
   if (loaded.get(kind)?.sha === entry.sha) {
@@ -216,21 +223,22 @@ async function refreshFile(kind: Kind, entries: GitFile[]) {
         },
       );
       checkResponse(res, name);
-      if (!res.body) throw new Error(`Empty response for ${name}`);
+      if (!res.body) throw new IpDatabaseUpdateError(`Empty response for ${name}`);
       const data = Buffer.allocUnsafe(entry.size);
       for await (const chunk of res.body) {
-        if (state.received + chunk.length > data.length) throw new Error(`Oversized ${name}`);
+        if (state.received + chunk.length > data.length)
+          throw new IpDatabaseUpdateError(`Oversized ${name}`);
         data.set(chunk, state.received);
         state.received += chunk.length;
       }
-      if (state.received !== entry.size) throw new Error(`Incomplete ${name}`);
+      if (state.received !== entry.size) throw new IpDatabaseUpdateError(`Incomplete ${name}`);
       return data;
     },
     (detail) => Object.assign(state, { phase: "Retrying", detail }),
   );
   state.phase = "Verifying";
   const next = database(kind, bytes);
-  if (next.sha !== entry.sha) throw new Error(`Content hash mismatch for ${name}`);
+  if (next.sha !== entry.sha) throw new IpDatabaseUpdateError(`Content hash mismatch for ${name}`);
   const tmp = join(cacheDir, `${name}.${randomUUID()}.tmp`);
   try {
     await writeFile(tmp, bytes);
@@ -248,7 +256,7 @@ export function updateIpDatabases(target: Kind | "both" = "both") {
   updating = refresh(selected)
     .catch((error) => {
       for (const kind of selected)
-        Object.assign(progress[kind], { phase: "Failed", detail: String(error) });
+        Object.assign(progress[kind], { phase: "Failed", detail: updateFailureMessage(error) });
       logger.warn(`IP database update failed: ${String(error)}`);
     })
     .finally(() => {

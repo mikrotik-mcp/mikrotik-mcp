@@ -168,7 +168,11 @@ export function fetchCommand(
   sourceAddress?: string,
   timeout = "5s",
 ): string {
-  const cmd = new Cmd("/tool fetch")
+  if (!isIP(address) || (sourceAddress !== undefined && !isIP(sourceAddress)))
+    throw new Error("The HTTPS probe requires a numeric destination and source IP.");
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw new Error("The HTTPS probe requires a valid TCP port.");
+  return new Cmd("/tool fetch")
     .set("address", `${address}@${table}`)
     .set("host", host)
     .set("mode", "https")
@@ -181,8 +185,8 @@ export function fetchCommand(
     .set("idle-timeout", timeout)
     .set("duration", timeout)
     .set("output", "none")
-    .raw("as-value");
-  return `:put [:serialize to=json value=[${cmd.build()}]]`;
+    .raw("as-value")
+    .jsonResult();
 }
 
 export async function probeRouterHttps(

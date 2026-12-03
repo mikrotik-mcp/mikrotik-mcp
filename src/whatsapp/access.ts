@@ -1,7 +1,6 @@
 import { isManagedWhatsAppImage } from "./images";
 import { withDeviceSftp } from "../core/connector";
 import { createContext } from "../core/context";
-import { Cmd } from "../core/routeros";
 import { getDevice } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
 import { ProxyFileError, readProxyRows, verifiedDirectoryEntries } from "../core/proxy-files";
@@ -45,19 +44,8 @@ export async function verifyManagedWhatsAppImage(device: string) {
   const ctx = createContext(undefined, device);
   ctx.risk = "READ";
   const [containers, modes] = await Promise.all([
-    readProxyRows(
-      new Cmd(
-        "/container print as-value proplist=name,envlists,tag,image-id,entrypoint,cmd,root-dir where",
-      ).set("name", config.containerName),
-      ctx,
-    ),
-    readProxyRows(
-      new Cmd("/container envs print as-value proplist=list,value where").set(
-        "key",
-        "WA_ACCESS_MODE",
-      ),
-      ctx,
-    ),
+    readProxyRows({ kind: "managedContainer", name: config.containerName }, ctx),
+    readProxyRows({ kind: "accessMode" }, ctx),
     verifyWhatsAppAccess(device),
   ]);
   const row = containers[0];

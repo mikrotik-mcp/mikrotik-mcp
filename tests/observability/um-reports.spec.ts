@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MikrotikConfigSchema } from "../../src/config";
@@ -585,6 +585,43 @@ describe("User Manager accounting reports", () => {
       expect(await saveUmReportCache(undefined, first)).toBe(false);
     } finally {
       await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("binds report paths to private store keys and credentials, and removes only legacy reports", async () => {
+    const root = await mkdtemp(join(tmpdir(), "um-namespace-"));
+    try {
+      const dbPath = join(root, "first.db");
+      const config = MikrotikConfigSchema.parse({
+        ...getConfig(),
+        dashboard: { enabled: true, dbPath },
+      });
+      setConfig(config);
+      const directory = `${dbPath}.um-reports`;
+      await mkdir(directory, { mode: 0o700 });
+      const legacy = join(directory, `${"a".repeat(64)}.json`);
+      const unrelated = join(directory, `${"b".repeat(64)}.json`);
+      await writeFile(legacy, '{"version":1,"snapshot":{}}');
+      await writeFile(unrelated, '{"unrelated":true}');
+      const first = umReportCachePath("edge")!;
+      expect(first).toMatch(/v2-[a-f0-9]{64}\.json$/);
+      await expect(stat(legacy)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(await readFile(unrelated, "utf8")).toContain("unrelated");
+      const keyFile = join(directory, ".namespace-key");
+      expect((await stat(keyFile)).mode & 0o777).toBe(0o600);
+      expect((await readFile(keyFile)).length).toBe(32);
+
+      setConfig({ ...config, dashboard: { ...config.dashboard, dbPath: join(root, "second.db") } });
+      expect(umReportCachePath("edge")!.split("v2-").at(-1)).not.toBe(first.split("v2-").at(-1));
+      setConfig(config);
+      expect(umReportCachePath("edge")).toBe(first);
+      setConfig({
+        ...config,
+        devices: { ...config.devices, edge: { ...config.devices.edge!, password: "rotated" } },
+      });
+      expect(umReportCachePath("edge")).not.toBe(first);
+    } finally {
+      await rm(root, { recursive: true, force: true });
     }
   });
 });

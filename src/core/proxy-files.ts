@@ -13,12 +13,44 @@ export class ProxyFileError extends Error {
   }
 }
 const rows = z.array(z.record(z.string(), z.unknown()));
-export async function readProxyRows(cmd: Cmd, ctx: ToolContext) {
+type ProxyQuery =
+  | { kind: "accounts"; name?: string }
+  | { kind: "containerMounts"; name: string }
+  | { kind: "mounts" }
+  | { kind: "managedContainer"; name: string }
+  | { kind: "accessMode" };
+
+function metadataCommand(query: ProxyQuery): Cmd {
+  switch (query.kind) {
+    case "accounts": {
+      const cmd = new Cmd("/user-manager user print as-value proplist=name,disabled");
+      return query.name === undefined ? cmd : cmd.raw("where").set("name", query.name);
+    }
+    case "containerMounts":
+      return new Cmd("/container print as-value proplist=name,mountlists where").set(
+        "name",
+        query.name,
+      );
+    case "mounts":
+      return new Cmd("/container mounts print as-value proplist=list,src,dst,mode");
+    case "managedContainer":
+      return new Cmd(
+        "/container print as-value proplist=name,envlists,tag,image-id,entrypoint,cmd,root-dir where",
+      ).set("name", query.name);
+    case "accessMode":
+      return new Cmd("/container envs print as-value proplist=list,value where").set(
+        "key",
+        "WA_ACCESS_MODE",
+      );
+  }
+}
+
+export async function readProxyRows(query: ProxyQuery, ctx: ToolContext) {
   try {
-    const raw = await executeMikrotikCommand(
-      `:put [:serialize to=json options=json.no-string-conversion value=[${cmd.build()}]]`,
-      { ...ctx, risk: "READ" },
-    );
+    const raw = await executeMikrotikCommand(metadataCommand(query).jsonResult(true), {
+      ...ctx,
+      risk: "READ",
+    });
     return rows.parse(JSON.parse(raw.trim()));
   } catch {
     throw new ProxyFileError(502, "The router did not return verifiable proxy metadata.");
@@ -32,14 +64,8 @@ export async function verifyProxyMount(
   source: string,
 ) {
   const [containers, mounts] = await Promise.all([
-    readProxyRows(
-      new Cmd("/container print as-value proplist=name,mountlists where").set(
-        "name",
-        containerName,
-      ),
-      ctx,
-    ),
-    readProxyRows(new Cmd("/container mounts print as-value proplist=list,src,dst,mode"), ctx),
+    readProxyRows({ kind: "containerMounts", name: containerName }, ctx),
+    readProxyRows({ kind: "mounts" }, ctx),
   ]);
   if (containers.length !== 1 || containers[0].name !== containerName)
     throw new ProxyFileError(409, "The configured proxy container was not found uniquely.");

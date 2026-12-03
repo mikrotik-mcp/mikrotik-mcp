@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
+import { quoted } from "../../src/core/routeros";
 import { toConsoleText, toRequest, tokenize, unquote } from "../../src/rest/bridge";
 
 describe("tokenize / unquote", () => {
@@ -24,6 +25,10 @@ describe("tokenize / unquote", () => {
     expect(unquote('"C:\\\\path"')).toBe("C:\\path");
     expect(unquote('"line\\nbreak"')).toBe("line\nbreak");
     expect(unquote("bare")).toBe("bare");
+    const text = `دفتر 🖧 "${String.fromCharCode(0, 7, 9, 10, 13, 27, 31, 127)}\\$`;
+    const literal = quoted(text);
+    expect(literal).not.toMatch(/\p{Cc}/u);
+    expect(unquote(literal)).toBe(text);
   });
 });
 

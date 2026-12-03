@@ -125,6 +125,24 @@ afterEach(() => {
   setConfig(original);
 });
 
+test("IP database settings return public errors for invalid input and storage failures", async () => {
+  const invalid = await post("/api/ip-databases", { timeZone: 123 });
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toEqual({ error: "Invalid IP database update settings." });
+
+  const settings = await import("../../src/core/ip-location");
+  const save = vi.spyOn(settings, "saveIpUpdateSettings").mockImplementation(() => {
+    throw new Error("Cannot write to /private/settings.json");
+  });
+  try {
+    const response = await post("/api/ip-databases", {});
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "Could not save IP database update settings." });
+  } finally {
+    save.mockRestore();
+  }
+});
+
 test("release routes return their upstream data and sanitize failures", async () => {
   state.latest.mockResolvedValue({ version: "1.4.4" });
   state.releases.mockResolvedValue([{ version: "1.4.4" }, { version: "1.4.3" }]);

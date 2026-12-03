@@ -1916,7 +1916,11 @@ export async function runDashboard(
         saveIpUpdateSettings(await req.json());
         return json(ipUpdateStatus());
       } catch (error) {
-        return json({ error: String(error) }, 400);
+        if (error instanceof SyntaxError || error instanceof z.ZodError) {
+          return json({ error: "Invalid IP database update settings." }, 400);
+        }
+        logger.error(`Saving IP database update settings failed: ${logError(error)}`);
+        return json({ error: "Could not save IP database update settings." }, 500);
       }
     }
     if (url.pathname === "/api/interfaces/stream" && req.method === "GET") {

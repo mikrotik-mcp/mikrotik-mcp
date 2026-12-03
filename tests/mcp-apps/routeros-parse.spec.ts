@@ -148,6 +148,23 @@ describe("parseRecords — detail (key=value) format", () => {
     expect(rows[0]).toMatchObject({ name: "home", ttl: "1d", address: "1.2.3.4" });
   });
 
+  it("skips bare labels and preserves empty assignments, escaped quotes and continued comments", () => {
+    const text = [
+      '  7\t\tlabel name="router \\"east\\"" note= enabled=yes ;;; first',
+      "      comment-extra=test ;;;   second",
+    ].join("\r\n");
+    expect(parseRecords(text).rows).toEqual([
+      {
+        "#": "7",
+        name: 'router "east"',
+        note: "",
+        enabled: "yes",
+        "comment-extra": "test",
+        comment: "first second",
+      },
+    ]);
+  });
+
   it("re-expands RouterOS abbreviated dotted-prefix continuations (`.band` → `channel.band`)", () => {
     // Real `/interface wifi print detail` output (RouterOS 7.23, wifi-qcom).
     const text = [

@@ -1,7 +1,23 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
+import * as firewall from "../../src/sim/firewall";
 import { verifyPolicy } from "../../src/sim/verify";
 
 const base = { source: "10.0.0.0/24", destination: "192.168.1.0/24" };
+test("unexpected verifier errors stay out of public reports", () => {
+  const traverse = vi.spyOn(firewall, "traverseChain").mockImplementation(() => {
+    throw new Error("Internal model failure at /private/model.ts");
+  });
+  try {
+    expect(
+      verifyPolicy({ ...base, config_text: "/ip firewall filter\nadd chain=forward action=drop" }),
+    ).toMatchObject({
+      status: "unknown",
+      reason: "Could not evaluate this firewall model.",
+    });
+  } finally {
+    traverse.mockRestore();
+  }
+});
 test("proves the entire space, with port and CIDR boundaries", () => {
   const report = verifyPolicy({
     ...base,

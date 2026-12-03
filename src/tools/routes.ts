@@ -17,7 +17,7 @@ import {
   Cmd,
   quoted,
 } from "../core/routeros";
-import { notFoundMessage, ruleResolver } from "./_resolve-rule-id";
+import { parseItemId, notFoundMessage, ruleResolver } from "./_resolve-rule-id";
 
 /**
  * `/ip route` ids move. Every add/remove renumbers the row positions, and a
@@ -100,8 +100,9 @@ async function addRoute(
   const result = await executeMikrotikCommand(cmd, ctx);
   const t = result.trim();
   if (t) {
-    if (t.includes("*") || /^\d+$/.test(t)) {
-      const details = await executeMikrotikCommand(`/ip route print detail where .id=${t}`, ctx);
+    const id = parseItemId(t);
+    if (id) {
+      const details = await executeMikrotikCommand(`/ip route print detail where .id=${id}`, ctx);
       return details.trim()
         ? `Route added successfully:\n\n${details}`
         : `Route added with ID: ${result}`;
@@ -603,8 +604,7 @@ export const routeTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
       const t = result.trim();
       if (t) {
-        if (t.includes("*") || /^\d+$/.test(t))
-          return `Blackhole route added successfully. ID: ${result}`;
+        if (parseItemId(t)) return `Blackhole route added successfully. ID: ${result}`;
         return `Failed to add blackhole route: ${result}`;
       }
       return "Blackhole route added successfully.";

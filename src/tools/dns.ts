@@ -1,4 +1,5 @@
 /** DNS server, static records, cache, and regexp — `/ip dns`. */
+import { parseItemId } from "./_resolve-rule-id";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -98,8 +99,8 @@ async function addDnsStatic(a: AddDnsStaticArgs, ctx: ToolContext): Promise<stri
   const result = await executeMikrotikCommand(cmd.build(), ctx);
 
   if (result.trim()) {
-    if (result.includes("*") || /^\d+$/.test(result.trim())) {
-      const entryId = result.trim();
+    const entryId = parseItemId(result);
+    if (entryId) {
       const details = await executeMikrotikCommand(
         `/ip dns static print detail where .id=${entryId}`,
         ctx,

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { useMemo, useRef } from "react";
 import { ExplainFlow } from "./explain-flow";
 import { renderMarkdown } from "./markdown";
+import { sanitizeMarkdownHtml } from "./safe-markdown";
 
 const FLOW = "%%FLOW%%";
 
@@ -25,11 +26,8 @@ interface Doc {
 /**
  * Split the rendered document at its `##` headings (`<h3>` once rendered).
  *
- * The HTML is safe to inject: `renderMarkdown` escapes every `&`, `<` and `>`
- * of its input before any other step, so text that comes from the device
- * configuration cannot carry markup. The only tags are the ones the renderer
- * and the fixed severity chip below emit. The diagram source is not HTML at
- * all: `ExplainFlow` draws it as React text nodes.
+ * The heading is read as DOM text and the HTML pieces are sanitized at render
+ * time. Diagram source is drawn by `ExplainFlow` as React text nodes.
  */
 export function readDoc(markdown: string): Doc {
   let flow = "";
@@ -44,8 +42,10 @@ export function readDoc(markdown: string): Doc {
   const [head = "", ...rest] = html.split("<h3>");
   const sections = rest.map((chunk) => {
     const end = chunk.indexOf("</h3>");
+    const heading = document.createElement("template");
+    heading.innerHTML = sanitizeMarkdownHtml(chunk.slice(0, end));
     return {
-      title: chunk.slice(0, end).replace(/<[^>]+>/g, ""),
+      title: heading.content.textContent ?? "",
       parts: chunk.slice(end + 5).split(`<p>${FLOW}</p>`),
     };
   });
@@ -55,9 +55,11 @@ export function readDoc(markdown: string): Doc {
 export function ExplainDoc({ markdown }: { markdown: string }): ReactNode {
   const doc = useMemo(() => readDoc(markdown), [markdown]);
   const refs = useRef<(HTMLElement | null)[]>([]);
-  // See readDoc: the value is escaped renderer output, never raw device text.
   const html = (value: string): ReactNode => (
-    <div className="explain-doc-html" dangerouslySetInnerHTML={{ __html: value }} />
+    <div
+      className="explain-doc-html"
+      dangerouslySetInnerHTML={{ __html: sanitizeMarkdownHtml(value) }}
+    />
   );
 
   return (

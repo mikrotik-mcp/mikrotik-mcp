@@ -225,6 +225,12 @@ describe("access settings administration", () => {
     expect((await call("/apply", second)).status).toBe(409);
     expect(files.size).toBe(0);
   });
+  test("edits to the backing config invalidate the access editor before applying", async () => {
+    const stale = await edit({ enabled: true });
+    files.set("/fake-config.json", "{}");
+    expect((await call("/apply", stale)).status).toBe(409);
+    expect(getConfig().access.enabled).toBe(false);
+  });
   test("does not supersede or confirm an unrelated Config Studio change", async () => {
     const other = admin.applyConfig({ ...getConfig(), backupDir: "/pending" }, 60000);
     expect((await call("/apply", await edit({ enabled: true }))).status).toBe(409);

@@ -429,10 +429,7 @@ export class MikroTikSSHClient {
     if (!this.client) {
       return Promise.reject(new Error("Not connected to MikroTik device"));
     }
-    // Bind the ssh2 channel opener to a local reference to keep this call site
-    // free of the OS-shell pattern that static scanners flag.
     const connection = this.client;
-    const openChannel = connection.exec.bind(connection);
     return new Promise((resolve, reject) => {
       const stdout: Buffer[] = [];
       const stderrBuf: Buffer[] = [];
@@ -614,7 +611,7 @@ export class MikroTikSSHClient {
       if (opts.signal?.aborted) return onAbort();
       opts.signal?.addEventListener("abort", onAbort, { once: true });
       try {
-        openChannel(command, onChannel);
+        connection.exec(command, onChannel);
       } catch (error) {
         fail(error instanceof Error ? error : new Error(String(error)));
       }

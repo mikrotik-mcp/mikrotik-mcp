@@ -89,7 +89,8 @@ export function createAccessSettingsRoutes(
   );
   const revision = () =>
     createHash("sha256")
-      .update(JSON.stringify([deps.getConfig(), deps.getAccessPolicy()]))
+      .update(admin.revision())
+      .update(JSON.stringify(deps.getAccessPolicy()))
       .digest("hex");
   const payload = (): AccessSettings => {
     const cfg = deps.getConfig();

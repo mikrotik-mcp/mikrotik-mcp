@@ -233,6 +233,15 @@ export function parseFlagLegend(text: string): Record<string, string> {
   return out;
 }
 
+/** Skip whole candidate names, including bare words with no assignment. */
+function nextField(chunk: string, from: number): { key: string; valueAt: number } | undefined {
+  const words = /\.?[A-Za-z][\w.-]*=?/g;
+  words.lastIndex = from;
+  for (let word = words.exec(chunk); word; word = words.exec(chunk)) {
+    if (word[0].endsWith("=")) return { key: word[0].slice(0, -1), valueAt: words.lastIndex };
+  }
+}
+
 /** Tokenise `key=value` / `key="quoted value"` pairs from one chunk of text. */
 function parseKvTokens(chunk: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -241,17 +250,18 @@ function parseKvTokens(chunk: string): Record<string, string> {
   // then continuation keys as bare `.suffix=value` (`.band=5ghz-ax`,
   // `.width=20mhz`) that inherit the last head's prefix. Re-expand those to the
   // full `channel.band` / `channel.width` instead of dropping them.
-  const re = /(\.?[A-Za-z][\w.-]*)=("(?:[^"\\]|\\.)*"|[^\s]*)/g;
+  const valueToken = /"(?:[^"\\]|\\.)*"|\S*/y;
   let prefix = "";
-  for (const m of chunk.matchAll(re)) {
-    let key = m[1];
+  for (let field = nextField(chunk, 0); field; field = nextField(chunk, valueToken.lastIndex)) {
+    let key = field.key;
     if (key.startsWith(".")) {
       key = prefix + key; // `.band` under `channel.frequency` → `channel.band`
     } else {
       const dot = key.indexOf(".");
       prefix = dot > 0 ? key.slice(0, dot) : "";
     }
-    let value = m[2];
+    valueToken.lastIndex = field.valueAt;
+    let value = valueToken.exec(chunk)![0];
     if (value.startsWith('"') && value.endsWith('"')) {
       value = value.slice(1, -1).replace(/\\(.)/g, "$1");
     }
@@ -270,10 +280,10 @@ export interface ParsedRecords {
   rows: Record<string, string>[];
 }
 
-/** A record-starting line: leading index, then the rest (flags + key=value run). */
-const INDEX_LINE = /^\s*(\d+)\s+(.*)$/;
+/** A record starts with an index and whitespace before flags or fields. */
+const INDEX_LINE = /^\s*(\d+)\s+/;
 // Connected routes can omit the display index, including among numbered rows.
-const UNNUMBERED_FLAGS_LINE = /^\s*([A-Z][A-Za-z]*)\s+(?=[A-Za-z][\w.-]*=)(.*)$/;
+const UNNUMBERED_FLAGS_LINE = /^\s*[A-Z][A-Za-z]*\s+[A-Za-z][\w.-]*=/;
 /**
  * Leading flag letters on a record line. RouterOS v6 flags are uppercase only
  * (R, X, D); v7 mixes upper and lower case — routes use `As` (active+static),
@@ -315,33 +325,31 @@ function parseDetailRecords(lines: string[]): Record<string, string>[] {
     current = null;
   };
   for (const line of lines) {
-    const unnumbered = line.match(UNNUMBERED_FLAGS_LINE);
-    const m =
-      line.match(INDEX_LINE) ??
-      (unnumbered ? [line, "", `${unnumbered[1]} ${unnumbered[2]}`] : null);
-    if (m) {
+    const numbered = line.match(INDEX_LINE);
+    if (numbered || UNNUMBERED_FLAGS_LINE.test(line)) {
       flush();
-      let rest = m[2];
+      let rest = numbered ? line.slice(numbered[0].length) : line.trimStart();
       let flags = "";
       const fm = rest.match(LEADING_FLAGS);
       if (fm) {
         flags = fm[1];
-        rest = rest.slice(fm[0].length).replace(/^\s+/, "");
+        rest = rest.slice(fm[0].length).trimStart();
       }
       // Pull a RouterOS `;;; comment` (runs to end of this line) out of the
       // key=value stream so it doesn't corrupt tokenising.
       let comment = "";
-      const cm = rest.match(/;;;\s*(.*)$/);
-      if (cm) {
-        comment = cm[1];
-        rest = rest.slice(0, cm.index).replace(/\s+$/, "");
+      const marker = rest.indexOf(";;;");
+      if (marker !== -1) {
+        comment = rest.slice(marker + 3).trim();
+        rest = rest.slice(0, marker).trimEnd();
       }
-      current = { index: m[1], flags, comment, chunk: rest };
+      current = { index: numbered?.[1] ?? "", flags, comment, chunk: rest };
     } else if (current) {
-      const cm = line.match(/;;;\s*(.*)$/);
-      if (cm) {
-        current.comment = `${current.comment} ${cm[1]}`.trim();
-        current.chunk += ` ${line.slice(0, cm.index)}`;
+      const marker = line.indexOf(";;;");
+      if (marker !== -1) {
+        const comment = line.slice(marker + 3).trim();
+        if (comment) current.comment += ` ${comment}`;
+        current.chunk += ` ${line.slice(0, marker)}`;
       } else {
         current.chunk += ` ${line}`;
       }
@@ -444,11 +452,9 @@ export function parseRecords(text: string): ParsedRecords {
   // Drop the `Flags:` legend and the v7 `Columns:` hint line — the latter is
   // uppercase and `=`-free, so the columnar header finder would otherwise
   // mistake it for the real header and slice every row at the wrong offsets.
-  // Split on `\r?\n` so CRLF output (RouterOS over the SSH exec channel) leaves
-  // no trailing `\r` — a `\r` would defeat the `(.*)$` anchor in INDEX_LINE and
-  // hide every detail row.
+  // Split CRLF output from RouterOS SSH without retaining a trailing carriage return.
   const lines = text.split(/\r?\n/).filter((l) => !/^\s*(Flags|Columns):/.test(l));
-  const hasKv = /[A-Za-z][\w.-]*=/.test(text);
+  const hasKv = nextField(text, 0) !== undefined;
 
   if (hasKv && lines.some((l) => INDEX_LINE.test(l) || UNNUMBERED_FLAGS_LINE.test(l))) {
     const rows = parseDetailRecords(lines);

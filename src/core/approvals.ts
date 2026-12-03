@@ -16,7 +16,7 @@
  * Requests live in memory. A restart clears them; a change that was waiting is
  * simply requested again.
  */
-import { createHash, randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import type { RiskLevel } from "./access";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "used" | "expired";
@@ -60,6 +60,9 @@ interface Entry extends ApprovalRequest {
   fingerprint: string;
 }
 const requests = new Map<string, Entry>();
+// Approvals live only in this process. A disclosed fingerprint must not allow
+// guesses at passwords or other sensitive arguments in the approved call.
+const approvalKey = randomBytes(32);
 let onRequest: ((request: ApprovalRequest) => void) | undefined;
 
 /** Called for each new request (the server sends a notification). */
@@ -85,7 +88,8 @@ function canonical(value: unknown): string {
 }
 
 export function fingerprintOf(tool: string, device: string | undefined, args: unknown): string {
-  return createHash("sha256")
+  return createHmac("sha256", approvalKey)
+    .update("tool-approval\0")
     .update(canonical([tool, device ?? "", args]))
     .digest("hex");
 }

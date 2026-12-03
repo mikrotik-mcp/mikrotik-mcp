@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from "vite-plus/test";
 import {
+  Cmd,
   commandUnsupported,
   containsRawParserError,
   extractCreatedId,
@@ -14,6 +15,12 @@ import {
   routeTypeArg,
   splitHostPort,
 } from "../../src/core/routeros";
+
+test("command argument names must be single RouterOS property tokens", () => {
+  const cmd = new Cmd("/ip address print");
+  expect(() => cmd.set("multiple fields", "ether1")).toThrow("property name");
+  expect(cmd.set(".id", "*12").build()).toBe("/ip address print .id=*12");
+});
 
 describe("commandUnsupported", () => {
   test("matches a missing/unknown command path", () => {
