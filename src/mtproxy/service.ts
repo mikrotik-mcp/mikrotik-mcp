@@ -96,6 +96,8 @@ async function request(
       },
       redirect: "error",
       cache: "no-store",
+      // Telemt may reload the admin listener after a write. Each RPC uses a new connection.
+      keepalive: false,
       signal: AbortSignal.timeout(write ? 40_000 : 10_000),
       ...(ca ? { tls: { ca, rejectUnauthorized: true } } : {}),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -217,13 +219,48 @@ function requireRevision(revision: string | undefined) {
   return revision;
 }
 
-async function deleteCredential(target: Target, id: string, guard: () => void, revision?: string) {
-  const result = await request(target, `/v1/users/${id}`, "DELETE", undefined, revision, guard);
-  const deleted = validate(
-    z.object({ username: z.literal(id), in_runtime: z.boolean() }),
-    result.data,
-  );
-  return { ok: true, pending: result.pending || deleted.in_runtime };
+async function confirmAfterWrite<T>(error: unknown, confirm: () => Promise<T>): Promise<T> {
+  if (!(error instanceof UnconfirmedWrite)) throw error;
+  try {
+    return await confirm();
+  } catch {
+    throw error;
+  }
+}
+
+function evidenceGuard(device: string, target: Target, writeGuard: () => void) {
+  return () => {
+    writeGuard();
+    requireCurrentTarget(device, "users", target);
+  };
+}
+
+async function deleteCredential(
+  device: string,
+  target: Target,
+  id: string,
+  guard: () => void,
+  revision?: string,
+) {
+  try {
+    const result = await request(target, `/v1/users/${id}`, "DELETE", undefined, revision, guard);
+    const deleted = validate(
+      z.object({ username: z.literal(id), in_runtime: z.boolean() }),
+      result.data,
+    );
+    return { ok: true, pending: result.pending || deleted.in_runtime };
+  } catch (error) {
+    return confirmAfterWrite(error, async () => {
+      const readGuard = evidenceGuard(device, target, guard);
+      // A 404 can also mean the endpoint is unavailable. Only a complete, authenticated
+      // list at a real configuration revision can establish that this credential is absent.
+      const list = await request(target, "/v1/users", "GET", undefined, undefined, readGuard);
+      requireRevision(list.revision);
+      if (validate(z.array(userInfo), list.data).some((user) => user.username === id)) throw error;
+      readGuard();
+      return { ok: true, pending: true };
+    });
+  }
 }
 
 /** Confirm absence on the router again after reading this exact Telemt revision. */
@@ -257,7 +294,7 @@ export async function revokeInactiveCredential(
   const inactive = (await hasAccount(ctx, name, true)) ? "disabled" : "deleted";
   guard();
   if (await hasAccount(ctx, name, false)) return "enabled";
-  await deleteCredential(target, id, guard, revision);
+  await deleteCredential(device, target, id, guard, revision);
   return inactive;
 }
 
@@ -336,7 +373,7 @@ export async function mutateMtproxy(
   const id = credentialId(device, name);
   const guard = () => requireCurrentTarget(device, action, target);
   const path = `/v1/users/${id}`;
-  if (action === "revoke") return deleteCredential(target, id, guard);
+  if (action === "revoke") return deleteCredential(device, target, id, guard);
   const maxHours = target.maxCredentialHours ?? defaultCredentialHours;
   const maxLifetime = maxHours * hour;
   const until = "expiresAt" in input ? String(input.expiresAt) : undefined;
@@ -347,19 +384,33 @@ export async function mutateMtproxy(
   }
   if (!(await hasAccount({ ...ctx, device }, name, false)))
     throw new MtproxyError(409, "An existing, enabled User Manager account is required.");
+  const readGuard = evidenceGuard(device, target, guard);
   if (action === "expiry") {
-    const result = await request(
-      target,
-      path,
-      "PATCH",
-      { expiration_rfc3339: until },
-      undefined,
-      guard,
-    );
-    const user = validate(userInfo.extend({ username: z.literal(id) }), result.data);
-    if (!user.expiration_rfc3339 || Date.parse(user.expiration_rfc3339) !== Date.parse(until!))
-      throw new MtproxyError(502, "Telemt did not confirm the requested expiration.");
-    return { ok: true, pending: result.pending };
+    const confirmExpiry = (data: unknown) => {
+      const user = validate(userInfo.extend({ username: z.literal(id) }), data);
+      if (!user.expiration_rfc3339 || Date.parse(user.expiration_rfc3339) !== Date.parse(until!))
+        throw new MtproxyError(502, "Telemt did not confirm the requested expiration.");
+    };
+    try {
+      const result = await request(
+        target,
+        path,
+        "PATCH",
+        { expiration_rfc3339: until },
+        undefined,
+        guard,
+      );
+      confirmExpiry(result.data);
+      return { ok: true, pending: result.pending };
+    } catch (error) {
+      return confirmAfterWrite(error, async () => {
+        const observed = await request(target, path, "GET", undefined, undefined, readGuard);
+        requireRevision(observed.revision);
+        confirmExpiry(observed.data);
+        readGuard();
+        return { ok: true, pending: true };
+      });
+    }
   }
   let revision: string | undefined;
   let expectedExpiry = Date.parse(until ?? "");
@@ -399,17 +450,14 @@ export async function mutateMtproxy(
     const links = credentialLinks(data.user, id, key, expectedExpiry, maxLifetime);
     return { ok: true, pending: result.pending, links };
   } catch (error) {
-    if (!(error instanceof UnconfirmedWrite)) throw error;
-    try {
-      const confirmed = await request(target, path, "GET", undefined, undefined, guard);
+    return confirmAfterWrite(error, async () => {
+      const confirmed = await request(target, path, "GET", undefined, undefined, readGuard);
+      requireRevision(confirmed.revision);
       const links = credentialLinks(confirmed.data, id, key, expectedExpiry, maxLifetime);
       if (!(await hasAccount({ ...ctx, device }, name, false))) throw error;
-      guard();
+      readGuard();
       // GET confirms the persisted credential; the original hot-reload acknowledgement was lost.
       return { ok: true, pending: true, links };
-    } catch (readback) {
-      if (readback instanceof MtproxyError && readback.status === 403) throw readback;
-      throw error;
-    }
+    });
   }
 }

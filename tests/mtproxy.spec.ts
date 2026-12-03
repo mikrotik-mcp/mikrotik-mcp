@@ -154,6 +154,7 @@ test("only explicit enabled accounts receive a bounded credential for the chosen
   expect(opts).toMatchObject({
     redirect: "error",
     cache: "no-store",
+    keepalive: false,
     method: "POST",
     headers: { authorization: `Bearer ${token}` },
   });
@@ -416,16 +417,89 @@ test.each(["wrong-key", "wrong-user", "wrong-expiry", "disabled-account", "readb
 );
 
 test.each(["expiry", "revoke"] as const)(
-  "an interrupted %s write reports an unknown outcome and sends a single mutation",
+  "an interrupted %s write confirms only the requested postcondition via a fresh authenticated GET",
   async (action) => {
     command.mockResolvedValue("1");
-    request.mockRejectedValueOnce(new Error("timed out"));
+    request
+      .mockRejectedValueOnce(new Error("response lost"))
+      .mockResolvedValueOnce(
+        reply(action === "expiry" ? user : [{ ...user, username: "unrelated" }]),
+      );
+    const result = await route(
+      action,
+      action === "expiry" ? { username: name, expiresAt } : { username: name },
+    );
+    expect(result.status).toBe(202);
+    expect(await result.json()).toEqual({ ok: true, pending: true });
+    expect(request.mock.calls.map(([, opts]) => opts.method)).toEqual([
+      action === "expiry" ? "PATCH" : "DELETE",
+      "GET",
+    ]);
+    const [url, opts] = request.mock.calls[1];
+    expect(String(url)).toBe(`${target.apiUrl}/v1/users${action === "expiry" ? `/${id}` : ""}`);
+    expect(opts).toMatchObject({
+      method: "GET",
+      keepalive: false,
+      cache: "no-store",
+      headers: { authorization: `Bearer ${token}` },
+    });
+  },
+);
+test.each([
+  ["expiry", "wrong-user"],
+  ["expiry", "old-expiry"],
+  ["revoke", "still-present"],
+  ["revoke", "not-found"],
+  ["revoke", "bad-entry"],
+  ["revoke", "missing-revision"],
+  ["expiry", "read-failure"],
+  ["revoke", "read-failure"],
+] as const)(
+  "unconfirmed %s with %s preserves ambiguity and never replays the write",
+  async (action, cause) => {
+    command.mockResolvedValue("1");
+    request.mockRejectedValueOnce(new Error("response lost"));
+    const outcomes = {
+      "wrong-user": () => reply({ ...user, username: "other" }),
+      "old-expiry": () => reply({ ...user, expiration_rfc3339: "2026-12-05T00:00:00Z" }),
+      "still-present": () => reply([user]),
+      "not-found": () => new Response(null, { status: 404 }),
+      "bad-entry": () => reply([{}]),
+      "missing-revision": () => Response.json({ ok: true, data: [] }),
+      "read-failure": () => {
+        throw new Error("transport failure");
+      },
+    };
+    request.mockImplementationOnce(outcomes[cause]);
     const result = await route(
       action,
       action === "expiry" ? { username: name, expiresAt } : { username: name },
     );
     expect((await result.json()).error).toMatch(/may have applied.*Refresh/);
     expect(result.status).toBe(502);
+    expect(request.mock.calls.map(([, opts]) => opts.method)).toEqual([
+      action === "expiry" ? "PATCH" : "DELETE",
+      "GET",
+    ]);
+  },
+);
+test.each(["expiry", "revoke"] as const)(
+  "an ambiguous %s never issues an evidence read denied by policy",
+  async (action) => {
+    setConfig(
+      MikrotikConfigSchema.parse({
+        defaultDevice: "home",
+        access: { enabled: true, denyTools: ["list_mtproxy_users"] },
+        devices: { home: { mtproxy: target } },
+      }),
+    );
+    command.mockResolvedValue("1");
+    request.mockRejectedValueOnce(new Error("response lost"));
+    const result = await route(
+      action,
+      action === "expiry" ? { username: name, expiresAt } : { username: name },
+    );
+    expect((await result.json()).error).toMatch(/may have applied/);
     expect(request).toHaveBeenCalledTimes(1);
   },
 );
