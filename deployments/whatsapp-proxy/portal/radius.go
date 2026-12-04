@@ -81,7 +81,7 @@ func (n radiusNAS) login(ctx context.Context, user, password string) (time.Durat
 	}
 	ttl := n.ttl
 	if len(ttls) == 1 {
-		ttl = min(ttl, time.Duration(ttls[0])*time.Second)
+		ttl = min(maxBrowserLifetime, time.Duration(ttls[0])*time.Second)
 	}
 	if ttl <= 0 {
 		return 0, errors.New("RADIUS session expired")

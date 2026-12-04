@@ -19,7 +19,7 @@ func TestRadiusRequiresBothResponseAuthenticators(t *testing.T) {
 		name    string
 		granted bool
 	}{
-		{"valid", true}, {"missing", false}, {"duplicate", false}, {"short", false}, {"wrong-message", false},
+		{"valid", true}, {"no-timeout", true}, {"long-timeout", true}, {"missing", false}, {"duplicate", false}, {"short", false}, {"wrong-message", false},
 		{"wrong-response", false}, {"wrong-id", false}, {"rejected", false}, {"expired", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -67,9 +67,14 @@ func TestRadiusRequiresBothResponseAuthenticators(t *testing.T) {
 				if test.name == "expired" {
 					timeout = 0
 				}
-				if e := rfc2865.SessionTimeout_Set(reply, timeout); e != nil {
-					t.Error(e)
-					return
+				if test.name == "long-timeout" {
+					timeout = 8 * 24 * 60 * 60
+				}
+				if test.name != "no-timeout" {
+					if e := rfc2865.SessionTimeout_Set(reply, timeout); e != nil {
+						t.Error(e)
+						return
+					}
 				}
 				if test.name != "missing" {
 					want, e := messageMAC(reply, request.Authenticator)
@@ -109,7 +114,14 @@ func TestRadiusRequiresBothResponseAuthenticators(t *testing.T) {
 			if (err == nil) != test.granted {
 				t.Fatalf("expected granted=%v: %v", test.granted, err)
 			}
-			if test.granted && got != 8*time.Second {
+			want := 8 * time.Second
+			switch test.name {
+			case "no-timeout":
+				want = nas.ttl
+			case "long-timeout":
+				want = maxBrowserLifetime
+			}
+			if test.granted && got != want {
 				t.Fatalf("unexpected RADIUS lease %v", got)
 			}
 		})
