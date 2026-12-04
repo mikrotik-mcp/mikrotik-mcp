@@ -73,6 +73,12 @@ Open the HTTPS portal in your phone or desktop browser and choose **Install port
 
 The installed app opens the same portal hostname and port so you can renew access when your network changes. Signing in requires a network connection. If the portal is unreachable, the app offers a retry link. It keeps credentials, sign-in forms and access receipts out of offline storage. WhatsApp continues to handle chat and media in its own app.
 
+### Get an alert when your public IP changes
+
+Sign in with **Keep me signed in**, then select **Enable network alerts** and allow notifications. After a network change, tap the notification to move this browser's access to the IP the portal now sees. A background check alone leaves the current grant in place. If the IP changes again before you tap or the account loses access, the portal checks the session again. The original RADIUS expiry still applies. Select **Disable network alerts** to stop notifications on that browser.
+
+The portal checks when you return to it or reconnect. Browsers that support Background Sync can also check after connectivity returns. Some installed browsers offer Periodic Background Sync and decide when it runs. A phone with the app closed may therefore have to reopen the portal to detect the change. The portal also offers **Allow this network** when system notifications are unavailable. [Chrome's guide to periodic background sync](https://developer.chrome.com/docs/capabilities/periodic-background-sync)
+
 ### Ports, expiry and certificates
 
 - Publish TCP 80 for automatic browser redirects. Both `http://wa.example.net/` and `http://wa.example.net:8443/` open the HTTPS sign-in page. If external NAT publishes HTTPS on another port, set `WA_PORTAL_PORT` to that public port and use the same portal port in the dashboard configuration. The default is 8443. Requests containing credentials are accepted only over TLS.

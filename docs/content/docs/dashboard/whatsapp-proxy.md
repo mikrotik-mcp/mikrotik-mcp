@@ -50,6 +50,12 @@ Open the HTTPS sign-in page in your phone’s browser and tap **Install portal a
 
 Use the icon to renew access when your network changes. Renewal requires an internet connection. If you open the installed portal offline, it shows a reconnect guide. After renewal, tap **Open WhatsApp** to continue in WhatsApp.
 
+### Receive network-change alerts
+
+After signing in with **Keep me signed in**, select **Enable network alerts** and allow notifications. When the portal detects that your public IP changed, tap the notification to authorize the new network. The browser checks that the notification still matches your network and that your session is valid. You can also use **Allow this network** inside the portal. **Disable network alerts** turns off notifications for that browser.
+
+Background checks depend on the browser and operating system. If an alert hasn't arrived after switching networks, open the portal to check immediately. On iPhone or iPad, add the portal to the Home Screen and open it there to request notification permission. [WebKit's guide to notifications for Home Screen apps](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+
 ## Make the endpoint reachable
 
 Point your public DNS record directly at the ingress address. The HTTPS portal needs a trusted certificate for that hostname. Use a DNS-only record when the DNS provider's HTTP proxy does not support raw TCP for the chat and media ports. Forward the configured portal, chat and media TCP ports through the router and any upstream modem. Retain the source IP through to the container so a sign-in authorizes the correct network.
