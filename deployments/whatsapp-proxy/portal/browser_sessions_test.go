@@ -34,7 +34,7 @@ func TestBrowserAuthorizationMigrationAndRestart(t *testing.T) {
 	a, b := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")
 	issue := func() string {
 		t.Helper()
-		token, err := g.rememberLogin(a, "alice", policy, "", deadline, now.Add(time.Minute))
+		token, _, err := g.rememberLogin(a, "alice", policy, "", deadline, now.Add(time.Minute), signingBrowser{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -113,7 +113,7 @@ func TestRememberedPolicyRevokeAndRegrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := g.rememberLogin(ip, "alice", g.policyStamp(userKey), "", now.Add(time.Hour), now.Add(time.Hour))
+	token, _, err := g.rememberLogin(ip, "alice", g.policyStamp(userKey), "", now.Add(time.Hour), now.Add(time.Hour), signingBrowser{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestRememberedStorageFailureDoesNotGrantNetwork(t *testing.T) {
 	ip := netip.MustParseAddr("192.0.2.1")
 	g.sessions.directory = filepath.Join(g.sessions.directory, "missing")
 	now := time.Now()
-	if _, err := g.rememberLogin(ip, "alice", g.policyStamp(keyFor("alice")), "", now.Add(time.Hour), now.Add(time.Hour)); err == nil || g.activeLocked(ip, now) {
+	if _, _, err := g.rememberLogin(ip, "alice", g.policyStamp(keyFor("alice")), "", now.Add(time.Hour), now.Add(time.Hour), signingBrowser{}); err == nil || g.activeLocked(ip, now) {
 		t.Fatal("granted access using an unrecorded token")
 	}
 }
@@ -212,7 +212,7 @@ func TestBrowserSessionLimits(t *testing.T) {
 	a, b := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")
 	signin := func() string {
 		t.Helper()
-		token, err := g.rememberLogin(a, "alice", policy, "", now.Add(time.Hour), now.Add(time.Minute))
+		token, _, err := g.rememberLogin(a, "alice", policy, "", now.Add(time.Hour), now.Add(time.Minute), signingBrowser{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -222,7 +222,7 @@ func TestBrowserSessionLimits(t *testing.T) {
 	for i := 1; i < maxAccountBrowsers; i++ {
 		signin()
 	}
-	if _, err := g.rememberLogin(b, "alice", policy, "", now.Add(time.Hour), now.Add(time.Minute)); err != errRememberCapacity || g.activeLocked(b, now) {
+	if _, _, err := g.rememberLogin(b, "alice", policy, "", now.Add(time.Hour), now.Add(time.Minute), signingBrowser{}); err != errRememberCapacity || g.activeLocked(b, now) {
 		t.Fatal("account cap was not isolated from network grants")
 	}
 	s := g.sessions.records[first]
@@ -270,7 +270,7 @@ func TestRememberedDisconnectRetriesPersistence(t *testing.T) {
 	ip := netip.MustParseAddr("192.0.2.1")
 	now := time.Now()
 	user := keyFor("alice")
-	token, err := g.rememberLogin(ip, "alice", g.policyStamp(user), "", now.Add(time.Hour), now.Add(time.Minute))
+	token, _, err := g.rememberLogin(ip, "alice", g.policyStamp(user), "", now.Add(time.Hour), now.Add(time.Minute), signingBrowser{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,7 +314,7 @@ func TestRememberedBrowsersBehindOneNATKeepPasswordBudget(t *testing.T) {
 		return w.Code
 	}
 	for i := 0; i < 8; i++ {
-		token, err := g.rememberLogin(oldIP, "alice", g.policyStamp(keyFor("alice")), "", now.Add(time.Hour), now.Add(time.Minute))
+		token, _, err := g.rememberLogin(oldIP, "alice", g.policyStamp(keyFor("alice")), "", now.Add(time.Hour), now.Add(time.Minute), signingBrowser{})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -19,7 +19,7 @@ func TestNetworkStatusAndClickTransfer(t *testing.T) {
 	now := time.Now()
 	deadline := now.Add(5 * time.Minute)
 	username, key := "alice", keyFor("alice")
-	token, err := g.rememberLogin(a, username, g.policyStamp(key), "", deadline, now.Add(time.Minute))
+	token, _, err := g.rememberLogin(a, username, g.policyStamp(key), "", deadline, now.Add(time.Minute), signingBrowser{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestNetworkStatusAndClickTransfer(t *testing.T) {
 		t.Fatal("origin and CSRF cookie must both be verified")
 	}
 	allow(t, g.directory, "bob")
-	foreignToken, err := g.rememberLogin(a, "bob", g.policyStamp(keyFor("bob")), "", deadline, now.Add(time.Minute))
+	foreignToken, _, err := g.rememberLogin(a, "bob", g.policyStamp(keyFor("bob")), "", deadline, now.Add(time.Minute), signingBrowser{})
 	if err != nil {
 		t.Fatal(err)
 	}
