@@ -5,6 +5,8 @@ description: Connect your AI assistant to RouterOS. Inspect, plan, verify and op
 
 MikroTik MCP runs on Bun and connects to RouterOS through SSH, with optional REST acceleration and MAC-Telnet discovery paths. It provides a local dashboard and a searchable catalog of risk-annotated tools.
 
+Follow a tool call from the client to the router in the [system architecture diagram](/#architecture).
+
 ## Start here
 
 1. [Install and verify a connection](/docs/guides/getting-started).
