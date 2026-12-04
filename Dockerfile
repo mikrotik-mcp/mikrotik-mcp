@@ -33,6 +33,11 @@ RUN bun build src/cli.ts src/index.ts --target=bun --packages=bundle \
 # Intentionally NOT pinned to BUILDPLATFORM or ARM. BuildKit selects the requested
 # linux/amd64 or linux/arm64 base; Docker Desktop runs it on Windows/macOS as well.
 FROM oven/bun:${BUN_VERSION}-alpine AS runtime
+LABEL org.opencontainers.image.title="MikroTik MCP" \
+      org.opencontainers.image.description="Model Context Protocol (MCP) server for managing MikroTik RouterOS routers over SSH, with an optional web dashboard for monitoring and configuration." \
+      org.opencontainers.image.version="6.31.0" \
+      org.opencontainers.image.source="https://github.com/mikrotik-mcp/mikrotik-mcp" \
+      org.opencontainers.image.authors="Ali Torki"
 WORKDIR /app
 ENV NODE_ENV=production \
     MIKROTIK_CONFIG_FILE=/home/bun/.mikrotik-mcp/devices.json

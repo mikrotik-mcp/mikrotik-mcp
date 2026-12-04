@@ -11,12 +11,22 @@ if (!version || version !== packageVersion) {
 
 const path = join(root, "manifest.json");
 const source = readFileSync(path, "utf8");
-if (JSON.parse(source).version === version) process.exit(0);
+const dockerPath = join(root, "Dockerfile");
+const dockerfile = readFileSync(dockerPath, "utf8");
+const imageVersion = /^(\s*org\.opencontainers\.image\.version=")[^"]*(")/m;
+if (!imageVersion.test(dockerfile)) {
+  throw new Error("Missing OCI image version label in Dockerfile.");
+}
+const updatedDockerfile = dockerfile.replace(
+  imageVersion,
+  (_match, start: string, end: string) => `${start}${version}${end}`,
+);
 const updated = source.replace(
   /^(\s*"version"\s*:\s*")[^"]*(")/m,
   (_match, start: string, end: string) => `${start}${version}${end}`,
 );
-if (updated === source || JSON.parse(updated).version !== version) {
+if (JSON.parse(updated).version !== version) {
   throw new Error("Could not update the manifest version.");
 }
-writeFileSync(path, updated);
+if (updated !== source) writeFileSync(path, updated);
+if (updatedDockerfile !== dockerfile) writeFileSync(dockerPath, updatedDockerfile);
