@@ -3,10 +3,10 @@ import { spawnSync } from "bun";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { prepareSchemaBranch, schemaPath } from "./schemastore-branch";
 import { schemaStoreConfig, sameConfigSchema } from "./schemastore-schema";
 
 const upstream = "SchemaStore/schemastore";
-const schemaPath = "src/schemas/json/mikrotik-mcp.json";
 const prefix = "alimaster/update-mikrotik-mcp-";
 
 function run(cmd: string[], cwd?: string): string {
@@ -108,7 +108,8 @@ function sync() {
       "git",
       "clone",
       "--quiet",
-      "--depth=1",
+      "--single-branch",
+      "--no-tags",
       "--branch",
       "master",
       `https://github.com/${upstream}.git`,
@@ -121,7 +122,7 @@ function sync() {
     run(["node", "node_modules/prettier/bin/prettier.cjs", "--write", schemaPath], dir);
     run(["node", "cli.js", "check", "--schema-name=mikrotik-mcp.json"], dir);
     const blob = work("hash-object", "-w", "--", schemaPath);
-    run(["gh", "repo", "fork", upstream, "--clone=false", "--remote=false"], dir);
+    run(["gh", "repo", "fork", upstream, "--clone=false"], dir);
     if (
       run(["gh", "api", `repos/${fork}`, "--jq", ".parent.full_name"]).toLowerCase() !==
       upstream.toLowerCase()
@@ -132,14 +133,7 @@ function sync() {
     const forkGit = (...args: string[]) =>
       work("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", ...args);
     const ref = `refs/heads/${branch}`;
-    if (forkGit("ls-remote", "--heads", "fork", ref)) {
-      forkGit("fetch", "--depth=1", "fork", ref);
-      if (pending && work("rev-parse", "FETCH_HEAD") !== pending.headRefOid)
-        throw new Error("SchemaStore PR changed during sync. Rerun the sync to compare again.");
-      // Keep the validated upstream checkout. Use only the fork tree as the commit parent/index.
-      work("reset", "--soft", "FETCH_HEAD");
-      work("read-tree", "HEAD");
-    } else if (pending) throw new Error("The open SchemaStore PR lost its head branch.");
+    prepareSchemaBranch(work, forkGit, ref, pending?.headRefOid);
     work("update-index", "--add", "--cacheinfo", `100644,${blob},${schemaPath}`);
     if (work("diff", "--cached", "--name-only")) {
       work("diff", "--cached", "--check");
