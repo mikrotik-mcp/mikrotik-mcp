@@ -153,8 +153,12 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	if !strings.EqualFold(host, p.hostname) || r.URL.Path != "/" || r.URL.RawQuery != "" {
+	if !strings.EqualFold(host, p.hostname) || r.URL.RawQuery != "" || r.URL.ForceQuery {
 		http.NotFound(w, r)
+		return
+	}
+	if r.URL.Path != "/" {
+		servePortalAsset(w, r)
 		return
 	}
 	addr, err := netip.ParseAddrPort(r.RemoteAddr)
