@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Plus } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { api, postJson } from "./api";
 import { DateTimePicker, Field, Select, TextInput } from "./kit";
 import {
@@ -201,53 +202,59 @@ export function RadiusMtproxyAccess({ device }: { device: string }) {
         ) : data.users.length === 0 ? (
           <MonitorEmpty compact title="No personal links issued" />
         ) : (
-          <div className="divide-y divide-border">
-            {data.users.map((user) => {
-              const expired = user.expiresAt !== null && Date.parse(user.expiresAt) <= now;
-              return (
-                <div
-                  key={user.username}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                >
-                  <div className="min-w-0">
-                    <strong className="break-all">{user.username}</strong>
-                    <p className="text-sm text-muted-foreground">
-                      {user.expiresAt
-                        ? `Expires ${new Date(user.expiresAt).toLocaleString()}`
-                        : "No expiry recorded"}
-                    </p>
+          <ScrollArea
+            type="auto"
+            className="aaa-access-list"
+            viewportProps={{ tabIndex: 0, role: "region", "aria-label": "MTProxy personal links" }}
+          >
+            <div className="divide-y divide-border">
+              {data.users.map((user) => {
+                const expired = user.expiresAt !== null && Date.parse(user.expiresAt) <= now;
+                return (
+                  <div
+                    key={user.username}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0">
+                      <strong className="break-all">{user.username}</strong>
+                      <p className="text-sm text-muted-foreground">
+                        {user.expiresAt
+                          ? `Expires ${new Date(user.expiresAt).toLocaleString()}`
+                          : "No expiry recorded"}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge tone={user.enabled && !expired ? "good" : "default"}>
+                        {expired ? "Expired" : user.enabled ? "Enabled" : "Disabled"}
+                      </StatusBadge>
+                      <MonitorButton
+                        size="sm"
+                        disabled={!data.canUpdate || !!loadError}
+                        onClick={() => edit("expiry", user)}
+                      >
+                        Change expiry
+                      </MonitorButton>
+                      <MonitorButton
+                        size="sm"
+                        disabled={!data.canRotate || !!loadError}
+                        onClick={() => edit("rotate", user)}
+                      >
+                        Rotate secret
+                      </MonitorButton>
+                      <MonitorButton
+                        size="sm"
+                        variant="danger"
+                        disabled={!data.canRevoke || !!loadError}
+                        onClick={() => edit("revoke", user)}
+                      >
+                        Revoke
+                      </MonitorButton>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge tone={user.enabled && !expired ? "good" : "default"}>
-                      {expired ? "Expired" : user.enabled ? "Enabled" : "Disabled"}
-                    </StatusBadge>
-                    <MonitorButton
-                      size="sm"
-                      disabled={!data.canUpdate || !!loadError}
-                      onClick={() => edit("expiry", user)}
-                    >
-                      Change expiry
-                    </MonitorButton>
-                    <MonitorButton
-                      size="sm"
-                      disabled={!data.canRotate || !!loadError}
-                      onClick={() => edit("rotate", user)}
-                    >
-                      Rotate secret
-                    </MonitorButton>
-                    <MonitorButton
-                      size="sm"
-                      variant="danger"
-                      disabled={!data.canRevoke || !!loadError}
-                      onClick={() => edit("revoke", user)}
-                    >
-                      Revoke
-                    </MonitorButton>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          </ScrollArea>
         )}
       </MonitorPanel>
       {data?.configured && data.sync && (
@@ -283,18 +290,28 @@ export function RadiusMtproxyAccess({ device }: { device: string }) {
           {!!data.sync.recentRevocations?.length && (
             <details className="mt-3">
               <summary className="cursor-pointer text-sm">Recent automatic revocations</summary>
-              <ul className="mt-2 grid gap-2">
-                {data.sync.recentRevocations.map((item) => (
-                  <li
-                    key={`${item.username}-${item.at}`}
-                    className="flex flex-wrap justify-between gap-2 text-sm"
-                  >
-                    <strong>{item.username}</strong>
-                    <span>Account {item.accountStatus}</span>
-                    <time dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>
-                  </li>
-                ))}
-              </ul>
+              <ScrollArea
+                type="auto"
+                className="aaa-access-list"
+                viewportProps={{
+                  tabIndex: 0,
+                  role: "region",
+                  "aria-label": "Recent automatic revocations",
+                }}
+              >
+                <ul className="mt-2 grid gap-2">
+                  {data.sync.recentRevocations.map((item) => (
+                    <li
+                      key={`${item.username}-${item.at}`}
+                      className="flex flex-wrap justify-between gap-2 text-sm"
+                    >
+                      <strong>{item.username}</strong>
+                      <span>Account {item.accountStatus}</span>
+                      <time dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>
+                    </li>
+                  ))}
+                </ul>
+              </ScrollArea>
             </details>
           )}
         </MonitorPanel>

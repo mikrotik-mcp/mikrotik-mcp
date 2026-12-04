@@ -219,6 +219,133 @@ test.each([
   },
 );
 
+test.each([
+  ["socks", SocksUserAccess],
+  ["whatsapp", WhatsAppUserAccess],
+] as const)(
+  "%s applies bulk changes only to matching accounts needing the change",
+  async (route, Component) => {
+    const path = `/api/${route}/access?device=home`;
+    const users = [
+      { username: "Alice", enabled: false, globalDisabled: false },
+      { username: "alice", enabled: true, globalDisabled: false },
+      { username: "albert", enabled: false, globalDisabled: true },
+      { username: "alfred", enabled: true, globalDisabled: true },
+      { username: "bob", enabled: false, globalDisabled: false },
+    ];
+    vi.mocked(api).mockImplementation(async () => ({
+      configured: true,
+      canEdit: true,
+      users: structuredClone(users),
+    }));
+    vi.mocked(postJson).mockImplementation(async (_path, body) => {
+      const change = body as { username: string; enabled: boolean };
+      users.find((user) => user.username === change.username)!.enabled = change.enabled;
+      return { ok: true, ...change };
+    });
+    await act(async () => root.render(h(Component, { device: "home" })));
+    const input = host.querySelector<HTMLInputElement>("input")!;
+    async function filter(value: string) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          input,
+          value,
+        );
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+    await filter("AL");
+    await click("Select all");
+    const granted = route === "socks" ? ["Alice", "albert"] : ["Alice"];
+    expect(postJson).toHaveBeenCalledTimes(granted.length);
+    for (const username of granted)
+      expect(postJson).toHaveBeenCalledWith(path, { username, enabled: true });
+    expect(button("Select all").disabled).toBe(true);
+
+    vi.mocked(postJson).mockClear();
+    await click("Deselect all");
+    const revoked = [...granted, "alice", "alfred"];
+    expect(postJson).toHaveBeenCalledTimes(revoked.length);
+    for (const username of revoked)
+      expect(postJson).toHaveBeenCalledWith(path, { username, enabled: false });
+    expect(button("Deselect all").disabled).toBe(true);
+    await filter("no matching username");
+    expect(button("Select all").disabled).toBe(true);
+    expect(button("Deselect all").disabled).toBe(true);
+  },
+);
+
+test("bounds concurrent router writes and prevents duplicate bulk submissions", async () => {
+  const users = Array.from({ length: 8 }, (_, index) => ({
+    username: `test-${index}`,
+    enabled: false,
+    globalDisabled: false,
+  }));
+  vi.mocked(api).mockImplementation(async () => ({
+    configured: true,
+    canEdit: true,
+    users: structuredClone(users),
+  }));
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let active = 0;
+  let peak = 0;
+  vi.mocked(postJson).mockImplementation(async (_path, body) => {
+    const change = body as { username: string; enabled: boolean };
+    peak = Math.max(peak, ++active);
+    await gate;
+    active--;
+    users.find((user) => user.username === change.username)!.enabled = change.enabled;
+    return { ok: true, ...change };
+  });
+  await act(async () => root.render(h(SocksUserAccess, { device: "home" })));
+  await click("Select all");
+  expect(active).toBeGreaterThan(0);
+  expect(button("Select all").disabled).toBe(true);
+  await click("Select all");
+  await act(async () => release());
+  expect(peak).toBeLessThanOrEqual(3);
+  expect(postJson).toHaveBeenCalledTimes(users.length);
+  expect(users.every((user) => user.enabled)).toBe(true);
+});
+
+test("retries only unconfirmed bulk access changes", async () => {
+  const users = [
+    { username: "alice", enabled: false, globalDisabled: false },
+    { username: "bob", enabled: false, globalDisabled: false },
+  ];
+  vi.mocked(api).mockImplementation(async () => ({
+    configured: true,
+    canEdit: true,
+    users: structuredClone(users),
+  }));
+  let failBob = true;
+  vi.mocked(postJson).mockImplementation(async (_path, body) => {
+    const { username, enabled } = body as { username: string; enabled: boolean };
+    if (username === "bob" && failBob) throw new Error("Policy unavailable");
+    users.find((user) => user.username === username)!.enabled = enabled;
+    return { ok: true, username, enabled };
+  });
+  await act(async () => root.render(h(SocksUserAccess, { device: "home" })));
+  await click("Select all");
+  expect(postJson).toHaveBeenCalledTimes(2);
+  const bob = host.querySelector('[aria-label="SOCKS5 access for bob"]')!;
+  expect(bob.getAttribute("aria-checked")).toBe("false");
+  expect(bob.closest("li")?.querySelector('[role="alert"]')?.textContent).toContain(
+    "Policy unavailable",
+  );
+  failBob = false;
+  vi.mocked(postJson).mockClear();
+  await click("Select all");
+  expect(postJson).toHaveBeenCalledExactlyOnceWith("/api/socks/access?device=home", {
+    username: "bob",
+    enabled: true,
+  });
+  expect(button("Select all").disabled).toBe(true);
+});
+
 test("rejects an unconfirmed reply and surfaces the error beside only the affected user", async () => {
   const inventory = {
     configured: true,
@@ -265,6 +392,8 @@ test("read-only policy disables writes and a router without a policy shows no pe
   );
   await act(async () => root.render(h(SocksUserAccess, { key: "home", device: "home" })));
   expect(host.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true);
+  expect(button("Select all").disabled).toBe(true);
+  expect(button("Deselect all").disabled).toBe(true);
   expect(host.textContent).toContain("read-only access");
   await act(async () => root.render(h(SocksUserAccess, { key: "branch", device: "branch" })));
   expect(host.textContent).toContain("not configured on this router");

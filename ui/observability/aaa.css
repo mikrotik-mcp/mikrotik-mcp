@@ -21,6 +21,15 @@
 .aaa-head .monitor-tab {
   line-height: 21px;
 }
+.aaa-access-list [data-slot="scroll-area-viewport"] {
+  max-height: min(70svh, 42rem);
+}
+.aaa-access-list [data-slot="scroll-area-viewport"] > div {
+  display: block !important;
+}
+.aaa-access-list:has(> [data-orientation="vertical"]) [data-slot="scroll-area-viewport"] {
+  padding-inline-end: 10px;
+}
 :is(.aaa-page, .aaa-menu, .aaa-form) svg.lucide {
   stroke-width: 1.6;
 }
