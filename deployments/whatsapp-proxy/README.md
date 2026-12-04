@@ -12,7 +12,7 @@ Choose one chat mapping and one media mapping. The upstream client guidance asso
 
 ## Run the RADIUS portal and proxy
 
-Version 1.2.0 starts in managed mode. Phones sign in on an HTTPS page using their User Manager credentials and then connect directly from the native WhatsApp app. A successful login authorizes the public source IP seen by the container for one hour by default, capped by the RADIUS `Session-Timeout` attribute. Every device behind that same public IP can use the relay during that time. A phone that switches networks must sign in again.
+Version 1.2.0 starts in managed mode. Phones sign in on an HTTPS page using their User Manager credentials and then connect directly from the native WhatsApp app. A successful login authorizes the public source IP seen by the container for one hour by default, capped by the RADIUS `Session-Timeout` attribute. Every device behind that same public IP can use the relay during that time. After switching networks, reopen the portal on the new connection.
 
 Use a DNS-only record with your provider, pointing directly to the ingress IP. Substitute your own hostname for `wa.example.net`. Prepare two private directories outside the source checkout.
 
@@ -53,7 +53,19 @@ rm -f "wa-access/.grant-$generation"
 
 Open `http://wa.example.net/` or `https://wa.example.net:8443/` on the same connection the phone will use for WhatsApp. After signing in, tap **Open WhatsApp** or enter the displayed address and ports under **Settings → Storage and data → Proxy → Set up proxy**. The success page includes the expiry in UTC. [WhatsApp Help Center](https://faq.whatsapp.com/520504143274092)
 
-The password field supports password managers and has an eye button to show or hide what you entered. If the browser cookie expires, enter the password again in the refreshed form. If it keeps refreshing, open the portal in the phone’s browser and allow cookies for the site. The portal sends a `noindex` directive on its HTTP responses and sign-in page.
+The password field supports password managers and has an eye button to show or hide what you entered. The portal sends a `noindex` directive on its HTTP responses and sign-in page.
+
+The portal displays the client IP observed on the incoming socket. To display an approximate city and country, the relay queries IPU over HTTPS with the public IP alone. Private addresses stay local. If IPU has partial coverage or is unreachable, users can still see their IP, sign in and activate their network. [IPU API](https://ipu.revue.ir/docs)
+
+### Remember a browser across network changes
+
+The source build includes an English sign-in portal with remembered browsers and PWA installation. To run it locally, build with `docker build -t whatsapp-proxy:local deployments/whatsapp-proxy` from the repository root and use `whatsapp-proxy:local` as the image in the run command above.
+
+Leave **Keep me signed in** selected on a personal device. After moving from Wi-Fi to mobile data, open the portal again in the same browser and select **Allow this network**. This moves the browser’s grant to its current public IP. Other browsers with their own grants keep their access. **Sign out of this device** ends this browser’s remembered session. Clear the checkbox at login when using a shared device.
+
+The browser holds an opaque `Secure`, `HttpOnly` cookie. The portal persists token digests and their authorization metadata in the private usage volume so a remembered browser can resume after a relay restart. Passwords are used only for the RADIUS exchange. Keep that volume mounted across container replacements.
+
+A remembered session expires at the original RADIUS `Session-Timeout`, capped at seven days. If RADIUS omits the attribute, the portal uses `WA_LEASE_SECONDS` (one hour by default). Changing networks does not extend this deadline. Each IP grant is limited to the configured lease and the time remaining on the session. A change made only at the RADIUS server takes effect on the next password authentication. To end existing portal sessions immediately, disconnect the user or revoke WhatsApp access in the dashboard. Granting access again requires a fresh sign-in.
 
 ### Ports, expiry and certificates
 
