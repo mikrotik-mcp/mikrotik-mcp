@@ -205,7 +205,7 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		user, password := r.PostForm.Get("username"), r.PostForm.Get("password")
 		key := keyFor(user)
-		if !validCredential(user, 253) || !validCredential(password, 128) || !p.gate.eligible(key) {
+		if !validCredential(user, 253) || !validCredential(password, 128) || p.gate.policyStamp(key) == "" {
 			http.Error(w, "Access was not granted", 403)
 			return
 		}

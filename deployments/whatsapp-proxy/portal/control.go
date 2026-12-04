@@ -59,7 +59,7 @@ func hexToken(s string, size int) bool {
 
 // Only the current process may acknowledge a request. Unlink after closing so
 // the dashboard can distinguish confirmed completion from a stale runtime.
-func (c *sessionControl) poll(now time.Time, disconnect func(string)) error {
+func (c *sessionControl) poll(now time.Time, disconnect func(string) error) error {
 	if now.Sub(c.published) >= 20*time.Second {
 		if err := publishFile(c.directory, "disconnect-v1", []byte(c.boot)); err != nil {
 			return err
@@ -111,7 +111,9 @@ func (c *sessionControl) poll(now time.Time, disconnect func(string)) error {
 			if err != nil || string(data) != c.boot {
 				continue
 			}
-			disconnect(fields[3])
+			if err := disconnect(fields[3]); err != nil {
+				return err
+			}
 			c.completed[name] = now.Add(2 * time.Minute)
 		}
 		if err := os.Remove(path); err == nil || errors.Is(err, os.ErrNotExist) {

@@ -7,17 +7,18 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/netip"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 )
 
 type lease struct {
 	username string
-	expiry   time.Time
+	policy   string
+	owners   map[string]time.Time
 }
 type grantSet map[string]lease
 type stream struct {
@@ -32,6 +33,7 @@ type gate struct {
 	accounts  map[string]*trafficAccount
 	shared    trafficAccount
 	control   *sessionControl
+	sessions  *browserSessions
 	audit     *sessionAudit
 	leases    map[netip.Addr]grantSet
 	streams   map[*net.TCPConn]*stream
@@ -48,34 +50,57 @@ func regular(path string) bool {
 	fi, err := os.Lstat(path)
 	return err == nil && fi.Mode().IsRegular()
 }
-func (g *gate) eligible(key string) bool {
-	return regular(filepath.Join(g.directory, "policy-v1")) && regular(filepath.Join(g.directory, "allow-"+key))
-}
-func (g *gate) grant(ip netip.Addr, username string, expiry time.Time) bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	key := keyFor(username)
-	if !g.eligible(key) {
-		return false
-	}
+func (g *gate) canGrantLocked(ip netip.Addr, key string) bool {
 	users := g.leases[ip]
 	if users == nil {
-		if len(g.leases) >= 1024 {
-			return false
-		}
+		return len(g.leases) < 1024
+	}
+	_, already := users[key]
+	return already || len(users) < 64
+}
+
+func (g *gate) grantLocked(ip netip.Addr, username, owner, policy string, expiry time.Time) {
+	key := keyFor(username)
+	users := g.leases[ip]
+	if users == nil {
 		users = grantSet{}
 		g.leases[ip] = users
 	}
-	if _, ok := users[key]; !ok && len(users) >= 64 {
+	l := users[key]
+	if l.policy != policy {
+		if l.policy != "" {
+			delete(users, key)
+			g.closeExpiredLocked()
+		}
+		l = lease{username: username, policy: policy, owners: make(map[string]time.Time)}
+	}
+	l.owners[owner] = expiry
+	users[key] = l
+}
+
+func (g *gate) grant(ip netip.Addr, username string, expiry time.Time) bool {
+	return g.grantWithPolicy(ip, username, g.policyStamp(keyFor(username)), expiry)
+}
+
+func (g *gate) grantWithPolicy(ip netip.Addr, username, policy string, expiry time.Time) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	key := keyFor(username)
+	if policy == "" || policy != g.policyStamp(key) || !g.canGrantLocked(ip, key) {
 		return false
 	}
-	users[key] = lease{username, expiry}
+	g.grantLocked(ip, username, "", policy, expiry)
 	return true
 }
 func (g *gate) activeLocked(ip netip.Addr, now time.Time) bool {
 	users := g.leases[ip]
 	for key, grant := range users {
-		if !grant.expiry.After(now) || !g.eligible(key) {
+		for owner, end := range grant.owners {
+			if !end.After(now) {
+				delete(grant.owners, owner)
+			}
+		}
+		if len(grant.owners) == 0 || grant.policy != g.policyStamp(key) {
 			delete(users, key)
 		}
 	}
@@ -109,7 +134,7 @@ func (g *gate) finishLocked(client *net.TCPConn) {
 	}
 }
 
-func (g *gate) disconnect(key string) {
+func (g *gate) disconnect(key string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for ip, users := range g.leases {
@@ -119,6 +144,22 @@ func (g *gate) disconnect(key string) {
 		}
 	}
 	g.closeExpiredLocked()
+	if g.sessions != nil {
+		s := g.sessions
+		if err := s.load(); err != nil {
+			return err
+		}
+		records := maps.Clone(s.records)
+		for id, session := range records {
+			if keyFor(session.Username) == key {
+				delete(records, id)
+			}
+		}
+		if len(records) != len(s.records) {
+			return s.revoke(records)
+		}
+	}
+	return nil
 }
 func (g *gate) sweep(ctx context.Context) {
 	ticker := time.NewTicker(time.Second)

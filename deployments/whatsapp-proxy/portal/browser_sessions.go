@@ -1,10 +1,13 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/netip"
 	"os"
@@ -139,4 +142,155 @@ func setBrowserCookie(w http.ResponseWriter, token string, expires time.Time) {
 		cookie.MaxAge = max(1, int(time.Until(expires).Seconds()))
 	}
 	http.SetCookie(w, cookie)
+}
+
+// A browser owns one grant at a time. Two browsers behind the same NAT retain
+// independent grants even when both were signed in with the same username.
+func (g *gate) releaseBrowserLocked(id string, session browserSession) {
+	ip := session.ip
+	key := keyFor(session.Username)
+	users := g.leases[ip]
+	l := users[key]
+	delete(l.owners, id)
+	if len(l.owners) == 0 {
+		delete(users, key)
+	}
+	if len(users) == 0 {
+		delete(g.leases, ip)
+	}
+	g.closeExpiredLocked()
+}
+
+// At capacity, a move can reuse an IP or account slot only when the old
+// browser exclusively owns it. A rejected transfer leaves its old lease intact.
+func (g *gate) canTransferLocked(ip netip.Addr, key, id string, previous browserSession) bool {
+	if g.canGrantLocked(ip, key) {
+		return true
+	}
+	previousUsers := g.leases[previous.ip]
+	owners := previousUsers[keyFor(previous.Username)].owners
+	if _, ok := owners[id]; !ok || len(owners) != 1 {
+		return false
+	}
+	if previous.ip == ip {
+		return previous.Username != "" && keyFor(previous.Username) != key
+	}
+	return g.leases[ip] == nil && len(previousUsers) == 1
+}
+
+func (g *gate) rememberLogin(ip netip.Addr, user, policy, previousID string, expires, leaseEnd time.Time) (string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	s := g.sessions
+	if s == nil || g.policyStamp(keyFor(user)) != policy || policy == "" {
+		return "", errors.New("cannot remember account")
+	}
+	if err := s.load(); err != nil {
+		return "", err
+	}
+	records := maps.Clone(s.records)
+	now := time.Now()
+	accountBrowsers := 0
+	for id, session := range records {
+		if !session.Expires.After(now) || id == previousID || (session.Username == user && session.Policy != policy) {
+			delete(records, id)
+		} else if session.Username == user {
+			accountBrowsers++
+		}
+	}
+	if len(records) >= maxBrowserSessions || accountBrowsers >= maxAccountBrowsers {
+		return "", errRememberCapacity
+	}
+	var raw [32]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	token := hex.EncodeToString(raw[:])
+	digest := keyFor(token)
+	session := browserSession{Username: user, Policy: policy, Expires: expires, ip: ip}
+	records[digest] = session
+	old, replacing := s.records[previousID]
+	if !g.canTransferLocked(ip, keyFor(user), previousID, old) {
+		return "", errors.New("lease capacity reached")
+	}
+	if err := s.save(records); err != nil {
+		return "", err
+	}
+	if replacing {
+		g.releaseBrowserLocked(previousID, old)
+	}
+	g.grantLocked(ip, user, digest, policy, leaseEnd)
+	return token, nil
+}
+
+// GET only describes an existing grant. A CSRF-checked POST explicitly authorizes
+// the socket peer and transfers this browser's previous grant.
+func (g *gate) remembered(id string, ip netip.Addr, now time.Time, renew bool, leaseTTL time.Duration) (browserSession, time.Time, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	session, err := g.validBrowserLocked(id, now)
+	if err != nil || session.Username == "" {
+		return browserSession{}, time.Time{}, err
+	}
+	if renew {
+		return g.renewBrowserLocked(id, session, ip, now, leaseTTL)
+	}
+	end := g.leases[ip][keyFor(session.Username)].owners[id]
+	if !end.After(now) {
+		end = time.Time{}
+	}
+	return session, end, nil
+}
+
+func (g *gate) validBrowserLocked(id string, now time.Time) (browserSession, error) {
+	s := g.sessions
+	if id == "" || s == nil {
+		return browserSession{}, nil
+	}
+	if err := s.load(); err != nil {
+		return browserSession{}, err
+	}
+	session, ok := s.records[id]
+	if !ok || !session.Expires.After(now) || session.Policy != g.policyStamp(keyFor(session.Username)) {
+		return browserSession{}, nil
+	}
+	return session, nil
+}
+
+func (g *gate) renewBrowserLocked(id string, session browserSession, ip netip.Addr, now time.Time, leaseTTL time.Duration) (browserSession, time.Time, error) {
+	key := keyFor(session.Username)
+	if !g.canTransferLocked(ip, key, id, session) {
+		return browserSession{}, time.Time{}, errRememberCapacity
+	}
+	if session.ip != ip {
+		g.releaseBrowserLocked(id, session)
+	}
+	end := now.Add(leaseTTL)
+	if end.After(session.Expires) {
+		end = session.Expires
+	}
+	g.grantLocked(ip, session.Username, id, session.Policy, end)
+	session.ip = ip
+	g.sessions.records[id] = session
+	return session, end, nil
+}
+
+func (g *gate) forgetBrowser(id string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	s := g.sessions
+	if id == "" || s == nil {
+		return nil
+	}
+	if err := s.load(); err != nil {
+		return err
+	}
+	session, ok := s.records[id]
+	if !ok {
+		return nil
+	}
+	records := maps.Clone(s.records)
+	delete(records, id)
+	g.releaseBrowserLocked(id, session)
+	return s.revoke(records)
 }
