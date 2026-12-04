@@ -91,6 +91,112 @@ beforeEach(() => {
   run.mockImplementation(router);
   sftp.mockImplementation((_device, _mode, cb) => cb(files(snapshot())));
 });
+
+const probeLocation = () =>
+  whatsAppTools
+    .find((tool) => tool.name === "check_whatsapp_location_provider")!
+    .handler({}, { device: "r" } as never);
+
+function probeReply(reply: string) {
+  run.mockImplementation((command: string) =>
+    command.startsWith("/container/shell ") ? reply : router(command),
+  );
+}
+
+test("checks IPU from the exact configured container with one fixed, bounded no-shell GET", async () => {
+  probeReply(
+    '{"ip":"8.8.8.8","country":"United States","city":"Mountain View","network":"PRIVATE_DATA"}__WA_IPU__200,0,0,0.004075,0.016153,0.093923,0.110715',
+  );
+  const result = await probeLocation();
+  expect(result).toMatchObject({
+    structuredContent: {
+      status: "ok",
+      matchedIp: "8.8.8.8",
+      city: "Mountain View",
+      country: "United States",
+      httpStatus: 200,
+      curlExitCode: 0,
+      elapsedMs: { dnsLookup: 4.075, tcpConnect: 16.153, tlsHandshake: 93.923, total: 110.715 },
+    },
+  });
+  expect(JSON.stringify(result)).not.toContain("PRIVATE_DATA");
+  expect(run.mock.calls.map(([command]) => command)).toEqual([
+    ":local ids [/container find where name=wa-relay]; :put [:len $ids]; :if ([:len $ids]=1) do={:put [:pick $ids 0]}",
+    '/container/shell *1 no-sh cmd="/usr/bin/curl --disable -4 --silent --noproxy * --proto =https --max-time 8 --max-filesize 16384 --header Accept:application/json --header Accept-Language:en --write-out __WA_IPU__%{http_code},%{exitcode},%{ssl_verify_result},%{time_namelookup},%{time_connect},%{time_appconnect},%{time_total} https://ipu.revue.ir/8.8.8.8/json"',
+  ]);
+  expect(sftp).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["__WA_IPU__000,28,0", "transport-error"],
+  ["__WA_IPU__000,60,20", "transport-error"],
+  ["{PRIVATE_DATA}__WA_IPU__503,0,0", "http-error"],
+  ["{PRIVATE_DATA}__WA_IPU__200,0,0", "invalid-response"],
+  ['{"ip":"1.1.1.1","city":"PRIVATE_DATA"}__WA_IPU__200,0,0', "invalid-response"],
+  [
+    '{"ip":"8.8.8.8","city":"PRIVATE_DATA=token","country":"Unavailable"}__WA_IPU__200,0,0',
+    "no-location",
+  ],
+])("reports sanitized transport, HTTP and provider failures (%s)", async (reply, status) => {
+  probeReply(`${reply},0,0,0,0`);
+  const result = await probeLocation();
+  expect(result).toMatchObject({
+    structuredContent: {
+      status,
+      elapsedMs: { dnsLookup: null, tcpConnect: null, tlsHandshake: null, total: 0 },
+    },
+  });
+  expect(JSON.stringify(result)).not.toContain("PRIVATE_DATA");
+});
+
+test("keeps measured DNS and total time for a connection timeout before TCP and TLS", async () => {
+  probeReply("__WA_IPU__000,28,0,0.004075,0.000000,0.000000,8.001826");
+  expect(await probeLocation()).toMatchObject({
+    structuredContent: {
+      status: "transport-error",
+      httpStatus: null,
+      curlExitCode: 28,
+      elapsedMs: { dnsLookup: 4.075, tcpConnect: null, tlsHandshake: null, total: 8001.826 },
+    },
+  });
+});
+
+test.each([
+  "",
+  "0,0,0",
+  "0,0,0,0,0",
+  "NaN,0,0,0",
+  "0,-1,0,0",
+  "0,0,1e2,0",
+  "0,0,0,100",
+  "0,0,0,1.1234567",
+])("rejects malformed, unbounded and incomplete provider timing data (%s)", async (timing) => {
+  probeReply(`PRIVATE_DATA__WA_IPU__200,0,0,${timing}`);
+  await expect(probeLocation()).rejects.toThrow("no valid bounded curl result");
+});
+
+test("does not echo unsupported commands, oversized output or ambiguous container records", async () => {
+  probeReply("bad command name shell: PRIVATE_DATA");
+  await expect(probeLocation()).rejects.toThrow("Container command unavailable");
+  probeReply("unexpected PRIVATE_DATA");
+  await expect(probeLocation()).rejects.toThrow("no valid bounded curl result");
+  probeReply(`${"x".repeat(17_000)}__WA_IPU__200,0,0,0,0,0,0`);
+  await expect(probeLocation()).rejects.toThrow("no valid bounded curl result");
+  run.mockClear().mockResolvedValue("2\nPRIVATE_DATA");
+  await expect(probeLocation()).rejects.toThrow("Ambiguous or unreadable container selection");
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+test("requires configured WhatsApp and container read access before probing", async () => {
+  setConfig(MikrotikConfigSchema.parse({ defaultDevice: "r", devices: { r: {} } }));
+  await expect(probeLocation()).rejects.toThrow("Configure a WhatsApp proxy container");
+  configure();
+  access.mockImplementation(() => {
+    throw new Error("denied");
+  });
+  await expect(probeLocation()).rejects.toThrow("denied");
+  expect(run).not.toHaveBeenCalled();
+});
 test("validates the private mount, advertised host and distinct ports", () => {
   expect(DeviceConfigSchema.parse({ whatsapp: config }).whatsapp).toMatchObject({
     chatPort: 443,
