@@ -18,6 +18,7 @@ globalThis.addEventListener("fetch", (event) => {
 
 const checkTag = "wa-network-check";
 const notificationTag = "wa-network-change";
+const confirmationTag = "wa-network-enabled";
 const disabled = { enabled: false, lastChangeId: "" };
 
 // Keep the device preference across worker restarts. The only other value is an
@@ -59,8 +60,8 @@ function isPortalPage(url) {
   return page.origin === globalThis.location.origin && page.pathname === "/" && !page.search;
 }
 
-async function clearAlerts() {
-  const notifications = await globalThis.registration.getNotifications({ tag: notificationTag });
+async function clearAlerts(tag = notificationTag) {
+  const notifications = await globalThis.registration.getNotifications({ tag });
   for (const notification of notifications) notification.close();
 }
 
@@ -68,6 +69,7 @@ async function turnOff() {
   await preferenceStore(disabled);
   await Promise.allSettled([
     clearAlerts(),
+    clearAlerts(confirmationTag),
     globalThis.registration.periodicSync?.unregister(checkTag),
   ]);
 }
@@ -129,6 +131,7 @@ async function checkNetwork(stored) {
         await globalThis.registration.showNotification("Your network changed", {
           body: "Tap to activate WhatsApp proxy access on your new network.",
           icon: "/icon-192.png",
+          badge: "/badge-96.png",
           tag: notificationTag,
           data: { changeId: status.changeId },
           actions: [{ action: "renew", title: "Activate this network" }],
@@ -175,9 +178,35 @@ globalThis.addEventListener("message", (event) => {
           !stored.enabled &&
           globalThis.Notification?.permission === "granted"
         ) {
-          stored = await preferenceStore({ enabled: true, lastChangeId: "" });
+          try {
+            await globalThis.registration.showNotification("Network alerts are on", {
+              body: "When this portal detects a new network, you’ll get an alert here.",
+              icon: "/icon-192.png",
+              badge: "/badge-96.png",
+              tag: confirmationTag,
+            });
+          } catch {
+            recipient.postMessage({ ...reply, delivery: "failed" });
+            return;
+          }
+          try {
+            stored = await preferenceStore({ enabled: true, lastChangeId: "" });
+          } catch (error) {
+            await clearAlerts(confirmationTag);
+            throw error;
+          }
         }
         reply.enabled = stored.enabled;
+        if (
+          type === "wa-network-enable" &&
+          event.data.acknowledge === "delivery" &&
+          stored.enabled
+        ) {
+          // A slow status request must not delay the opt-in acknowledgement.
+          recipient.postMessage(reply);
+          await checkNetwork(stored);
+          return;
+        }
         if (type === "wa-network-enable" || type === "wa-network-check") {
           Object.assign(reply, await checkNetwork(stored));
         }
@@ -201,10 +230,11 @@ for (const name of ["sync", "periodicsync"]) {
   });
 }
 
-async function openPortal() {
+async function openPortal(refresh = true) {
   const windows = await globalThis.clients.matchAll({ type: "window", includeUncontrolled: true });
   const existing = windows.find((client) => isPortalPage(client.url));
   if (existing) {
+    if (!refresh) return existing.focus();
     // Reload the GET page to reflect the server's latest account and lease.
     const refreshed = await existing.navigate("/");
     if (refreshed) return refreshed.focus();
@@ -213,6 +243,11 @@ async function openPortal() {
 }
 
 globalThis.addEventListener("notificationclick", (event) => {
+  if (event.notification.tag === confirmationTag) {
+    event.notification.close();
+    event.waitUntil(openPortal(false).catch(() => {}));
+    return;
+  }
   if (event.notification.tag !== notificationTag) return;
   event.notification.close();
   event.waitUntil(
