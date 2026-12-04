@@ -5,11 +5,24 @@ description: "Management service ports — ssh/www/api/telnet (`/ip service`)."
 
 ## Tools
 
+- [List HTTPS Reverse Proxy SNI Records](#list_reverse_proxy_records)
 - [List IP Management Services](#list_ip_services)
 - [Get IP Management Service Details](#get_ip_service)
 - [Configure IP Management Service](#set_ip_service)
 - [Enable IP Management Service](#enable_ip_service)
 - [Disable IP Management Service](#disable_ip_service)
+
+## list_reverse_proxy_records
+
+**List HTTPS Reverse Proxy SNI Records** · Risk: **read**
+
+Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=false to select enabled records or true for disabled records. Use count_only=true to return just the filtered count. Otherwise return up to 50 records per page with stable ID, SNI and disabled state. Backend addresses, certificates and comments are omitted. Use list_ip_services separately for listener state.
+
+| Parameter    | Required | Definition                                                                                        |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------- |
+| `disabled`   | No       | Select only disabled or only enabled SNI records. Omit for all. `{"type":"boolean"}`              |
+| `count_only` | No       | Read only the number of matching records. `{"type":"boolean"}`                                    |
+| `offset`     | No       | Start of the 50-record page. Defaults to zero. `{"type":"integer","minimum":0,"maximum":1000000}` |
 
 ## list_ip_services
 

@@ -5,10 +5,19 @@ description: "Inspect the configured WhatsApp relay, chat and media listeners, c
 
 ## Tools
 
+- [Check WhatsApp Location Provider](#check_whatsapp_location_provider)
 - [List WhatsApp Portal Access](#list_whatsapp_user_access)
 - [Set WhatsApp Portal Access](#set_whatsapp_user_access)
 - [Get WhatsApp Proxy Service](#get_whatsapp_proxy_service)
 - [Get WhatsApp Proxy Usage](#get_whatsapp_proxy_usage)
+
+## check_whatsapp_location_provider
+
+**Check WhatsApp Location Provider** · Risk: **read**
+
+Test IPU from this device's configured WhatsApp relay container. Runs one certificate-verified IPv4 HTTPS request for the fixed public test IP 8.8.8.8 with an eight-second timeout. Reports HTTP and curl status, verified test address and available city/country. The elapsedMs field gives time since request start at DNS lookup, TCP connect, TLS handshake and completion. A null stage means curl recorded no elapsed time for it. The total preserves zero. Uses no client IPs or credentials.
+
+No tool-specific parameters.
 
 ## list_whatsapp_user_access
 
