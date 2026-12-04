@@ -1,5 +1,6 @@
 import { chmodSync } from "node:fs";
 import type { Database } from "bun:sqlite";
+import { ProxySessionStore } from "./proxy-session-store";
 
 export type ProxyProtocol = "socks5" | "mtproxy" | "whatsapp";
 // Channel counters and named accounts are independent sources. This preserves existing
@@ -86,9 +87,14 @@ const metricsSql = `SUM(up)+SUM(down) AS bytes, SUM(up) AS uploadBytes, SUM(down
                      SUM(connections) AS connections, MAX(peak) AS peakActive`;
 
 export class ProxyUsageStore {
-  constructor(private readonly db: Database) {
+  readonly sessions: ProxySessionStore;
+  constructor(
+    private readonly db: Database,
+    maxEvents = 100_000,
+  ) {
     db.run("PRAGMA busy_timeout=1000");
     db.run("PRAGMA journal_mode=WAL");
+    this.sessions = new ProxySessionStore(db, maxEvents);
     db.exec(`
       CREATE TABLE IF NOT EXISTS whatsapp_signal(
         device TEXT PRIMARY KEY, generation TEXT NOT NULL, sampledAt INTEGER NOT NULL,
@@ -142,7 +148,7 @@ export class ProxyUsageStore {
       .get(device, protocol);
   }
   /** Multiple dashboard processes can share this DB. Only one should open device connections per interval. */
-  claim(device: string, protocol: ProxyProtocol, ts: number) {
+  claim(device: string, protocol: ProxyProtocol | `audit-${ProxyProtocol}`, ts: number) {
     return (
       this.db
         .query(`INSERT INTO proxy_poll VALUES(?,?,?,?)
@@ -151,7 +157,7 @@ export class ProxyUsageStore {
         .run(device, protocol, ts, ts + 3 * proxyUsageInterval).changes === 1
     );
   }
-  release(device: string, protocol: ProxyProtocol, ts: number) {
+  release(device: string, protocol: ProxyProtocol | `audit-${ProxyProtocol}`, ts: number) {
     this.db.run("UPDATE proxy_poll SET next=? WHERE device=? AND protocol=? AND claim=?", [
       ts + proxyUsageInterval - 1000,
       device,
@@ -532,12 +538,12 @@ export class ProxyUsageStore {
     this.db.close();
   }
 }
-export async function openProxyUsageStore(path: string) {
+export async function openProxyUsageStore(path: string, maxEvents?: number) {
   const { Database } = await import("bun:sqlite");
   const db = new Database(path, { create: true });
   try {
     if (path !== ":memory:") chmodSync(path, 0o600);
-    return new ProxyUsageStore(db);
+    return new ProxyUsageStore(db, maxEvents);
   } catch (error) {
     db.close();
     throw error;

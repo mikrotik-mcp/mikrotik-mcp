@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { DeviceConfig } from "../config";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
+import { parseProxySessionSnapshot } from "../core/proxy-session-audit";
 import { Cmd } from "../core/routeros";
 import { getDevice, listDevices, resolveDeviceName } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
@@ -84,7 +85,7 @@ async function request(
   body?: unknown,
   revision?: string,
   beforeSend?: () => void,
-  metrics = false,
+  bounded?: "metrics" | "audit",
 ) {
   let res: Response;
   const write = method !== "GET";
@@ -129,11 +130,11 @@ async function request(
       throw new MtproxyError(409, "Telemt reported a conflict. Refresh the user list.");
     throw new MtproxyError(502, `Telemt rejected the operation (HTTP ${res.status}).`);
   }
-  if (metrics) {
-    // Prometheus responses contain other operational labels. Retain only the parsed
-    // per-account counters, and bound the read even with chunked transfer encoding.
+  let payload: unknown;
+  if (bounded) {
+    // Limit both endpoints while streaming; neither requires a Content-Length header.
     const reader = res.body?.getReader();
-    if (!reader) throw new MtproxyError(502, "Telemt metrics are unavailable.");
+    if (!reader) throw new MtproxyError(502, "Telemt returned an empty response.");
     const chunks: Uint8Array[] = [];
     let length = 0;
     try {
@@ -142,17 +143,25 @@ async function request(
         if (done) break;
         length += value.byteLength;
         if (length > 8 * 1024 * 1024)
-          throw new MtproxyError(502, "Telemt metrics exceed the read limit.");
+          throw new MtproxyError(502, "Telemt response exceeds the read limit.");
         chunks.push(value);
       }
     } finally {
       await reader.cancel().catch(() => undefined);
     }
-    return { data: Buffer.concat(chunks).toString("utf8"), revision: undefined, pending: false };
+    const text = Buffer.concat(chunks).toString("utf8");
+    if (bounded === "metrics") return { data: text, revision: undefined, pending: false };
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      throw new MtproxyError(502, "Telemt returned an invalid session audit.");
+    }
+  } else {
+    payload = await res.json().catch(() => null);
   }
   const envelope = z
     .object({ ok: z.literal(true), data: z.unknown(), revision: z.string().optional() })
-    .safeParse(await res.json().catch(() => null));
+    .safeParse(payload);
   if (!envelope.success) {
     if (write) throw new UnconfirmedWrite();
     throw new MtproxyError(502, "Telemt did not confirm the requested operation.");
@@ -319,13 +328,38 @@ export async function disconnectMtproxySessions(name: string, username: string):
   }
 }
 
+/** Return authenticated sessions owned by the selected router's User Manager namespace. */
+export async function readMtproxySessionAudit(name: string) {
+  const device = mtproxyDeviceName(name);
+  const target = getDevice(device).mtproxy;
+  if (!target) return null;
+  const guard = () => requireCurrentTarget(device, "users", target);
+  let raw: unknown;
+  try {
+    raw = (
+      await request(target, "/v1/mcp/session-audit", "GET", undefined, undefined, guard, "audit")
+    ).data;
+  } catch (error) {
+    guard();
+    if (error instanceof MtproxyError && error.status === 404) return null;
+    throw error;
+  }
+  guard();
+  const snapshot = parseProxySessionSnapshot(raw, "mtproxy");
+  const sessions = snapshot.sessions.flatMap((session) => {
+    const username = session.username && accountName(device, session.username);
+    return username ? [{ ...session, username }] : [];
+  });
+  return { ...snapshot, sessions };
+}
+
 export async function readMtproxyUsage(name: string) {
   const device = mtproxyDeviceName(name);
   const target = getDevice(device).mtproxy;
   if (!target?.usageMetrics)
     throw new MtproxyError(409, "Telemt usage metrics are not configured.");
   const guard = () => requireCurrentTarget(device, "users", target);
-  const result = await request(target, "/metrics", "GET", undefined, undefined, guard, true);
+  const result = await request(target, "/metrics", "GET", undefined, undefined, guard, "metrics");
   guard();
   return parseMtproxyUsage(device, String(result.data));
 }

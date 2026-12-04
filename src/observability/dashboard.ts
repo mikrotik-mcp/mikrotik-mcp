@@ -205,6 +205,7 @@ import { whatsAppRoutes } from "./whatsapp-routes";
 import { socksRoutes } from "./socks-routes";
 import { mtproxyRoutes } from "./mtproxy-routes";
 import { proxyClientRoutes } from "./proxy-clients";
+import { proxySessionRoutes, startProxySessionSampler } from "./proxy-sessions";
 import { proxyUsageRoutes, startProxyUsageSampler } from "./proxy-usage";
 import { openProxyUsageStore } from "./proxy-usage-history";
 import type { ProxyUsageStore } from "./proxy-usage-history";
@@ -1755,6 +1756,7 @@ export async function runDashboard(
 ): Promise<DashboardHandle> {
   const mtproxySync = new MtproxyReconciler();
   let proxyUsage: ProxyUsageStore | undefined;
+  let stopProxySessions: (() => void) | undefined;
   let stopProxyUsage: (() => void) | undefined;
   const store = await openSqliteStore(cfg.dbPath);
   configureRecorder({
@@ -1785,8 +1787,12 @@ export async function runDashboard(
   }
   let openVpnHistory: OpenVpnHistoryStore | undefined;
   try {
-    proxyUsage = await openProxyUsageStore(join(dirname(cfg.dbPath), "proxy-usage.db"));
+    proxyUsage = await openProxyUsageStore(
+      join(dirname(cfg.dbPath), "proxy-usage.db"),
+      cfg.maxEvents,
+    );
     stopProxyUsage = startProxyUsageSampler(proxyUsage);
+    stopProxySessions = startProxySessionSampler(proxyUsage);
   } catch (e) {
     logger.warn(`[${SERVER_TAG}] Proxy user history unavailable: ${String(e)}`);
   }
@@ -1957,6 +1963,8 @@ export async function runDashboard(
     if (whatsAppResp) return whatsAppResp;
     const socksResp = await socksRoutes(req, url);
     if (socksResp) return socksResp;
+    const proxySessions = proxySessionRoutes(req, url, proxyUsage);
+    if (proxySessions) return proxySessions;
     const proxyClients = await proxyClientRoutes(req, url, proxyUsage);
     if (proxyClients) return proxyClients;
     const proxyUsageResp = await proxyUsageRoutes(req, url, proxyUsage);
@@ -2493,6 +2501,7 @@ export async function runDashboard(
     store,
     stop() {
       mtproxySync.stop();
+      stopProxySessions?.();
       stopProxyUsage?.();
       proxyUsage?.close();
       stopProxySampler?.();

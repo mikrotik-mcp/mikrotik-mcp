@@ -3,7 +3,11 @@ import { z } from "zod";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { DeviceConfigSchema, MikrotikConfigSchema } from "../src/config";
 import { setConfig } from "../src/core/runtime";
-import { mtproxyDisconnectSupported, disconnectMtproxySessions } from "../src/mtproxy/service";
+import {
+  readMtproxySessionAudit,
+  mtproxyDisconnectSupported,
+  disconnectMtproxySessions,
+} from "../src/mtproxy/service";
 import { MtproxyReconciler } from "../src/mtproxy/reconciliation";
 import { mtproxyRoutes } from "../src/observability/mtproxy-routes";
 import { mtproxyTools } from "../src/tools/mtproxy";
@@ -92,6 +96,52 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   setConfig(MikrotikConfigSchema.parse({}));
+});
+
+test("session audit decodes only managed identities for this router and checks its private bearer", async () => {
+  setConfig(
+    MikrotikConfigSchema.parse({
+      devices: { home: { mtproxy: { ...target, usageMetrics: true } } },
+    }),
+  );
+  const instant = Date.now();
+  const actor = "علی";
+  const row = {
+    id: "1".repeat(32),
+    username: prefix + Buffer.from(actor).toString("base64url"),
+    sourceIp: "2001:db8::17",
+    startedAt: instant - 2000,
+    lastSeenAt: instant,
+    endedAt: instant,
+    state: "closed",
+    uploadBytes: 701,
+    downloadBytes: 1907,
+  };
+  const foreign = `um-${createHash("sha256").update("other").digest("hex").slice(0, 12)}-${Buffer.from(actor).toString("base64url")}`;
+  request.mockResolvedValueOnce(
+    reply({
+      version: 1,
+      generation: "7".repeat(32),
+      sampledAt: instant,
+      sessions: [
+        row,
+        { ...row, id: "2".repeat(32), username: foreign },
+        { ...row, id: "3".repeat(32), username: "manual" },
+      ],
+    }),
+  );
+  expect((await readMtproxySessionAudit("home"))?.sessions).toEqual([{ ...row, username: actor }]);
+  expect(String(request.mock.calls[0][0])).toBe(`${target.apiUrl}/v1/mcp/session-audit`);
+  expect(request.mock.calls[0][1]).toMatchObject({
+    method: "GET",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  request.mockResolvedValueOnce(new Response("", { status: 404 }));
+  expect(await readMtproxySessionAudit("home")).toBeNull();
+  request.mockResolvedValueOnce(new Response("", { status: 403 }));
+  await expect(readMtproxySessionAudit("home")).rejects.toThrow("HTTP 403");
+  request.mockResolvedValueOnce(new Response("x".repeat(8 * 1024 * 1024 + 1)));
+  await expect(readMtproxySessionAudit("home")).rejects.toThrow("read limit");
 });
 
 test("origin and token reference must be configured by the operator; only loopback allows cleartext", () => {
