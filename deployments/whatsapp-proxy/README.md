@@ -45,7 +45,10 @@ For a standalone test, grant a test account by creating its marker. On RouterOS,
 ```sh
 USER_NAME=alice
 USER_DIGEST=$(printf '%s' "${USER_NAME}" | openssl dgst -sha256 -r | cut -d' ' -f1)
-touch "wa-access/allow-${USER_DIGEST}"
+generation=$(openssl rand -hex 16) &&
+  printf '%s' "$generation" > "wa-access/.grant-$generation" &&
+  mv -n "wa-access/.grant-$generation" "wa-access/allow-${USER_DIGEST}"
+rm -f "wa-access/.grant-$generation"
 ```
 
 Open `http://wa.example.net/` or `https://wa.example.net:8443/` on the same connection the phone will use for WhatsApp. After signing in, tap **Open WhatsApp** or enter the displayed address and ports under **Settings → Storage and data → Proxy → Set up proxy**. The success page includes the expiry in UTC. [WhatsApp Help Center](https://faq.whatsapp.com/520504143274092)
