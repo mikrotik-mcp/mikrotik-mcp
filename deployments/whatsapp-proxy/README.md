@@ -40,6 +40,8 @@ docker run -d --name whatsapp-proxy --restart unless-stopped \
   docker.io/alimaster/mikrotik-whatsapp-proxy:1.2.0
 ```
 
+To serve the sign-in page at `https://wa.example.net/` when phones use chat port 5222, replace `-p 443:443/tcp` with `-p 443:8443/tcp -p 5222:5222/tcp` and add `-e WA_PORTAL_PORT=443 -e WA_CHAT_PORT=5222`. Keep the existing 8443 mapping for previously shared links and installed portal apps. In the MCP device configuration, set `whatsapp.portalPort` to `443` and `whatsapp.chatPort` to `5222` so the dashboard generates the matching QR codes.
+
 For a standalone test, grant a test account by creating its marker. On RouterOS, manage this setting in the dashboard.
 
 ```sh
@@ -55,7 +57,9 @@ Open `http://wa.example.net/` or `https://wa.example.net:8443/` on the same conn
 
 The password field supports password managers and has an eye button to show or hide what you entered. The portal sends a `noindex` directive on its HTTP responses and sign-in page.
 
-The portal displays the client IP observed on the incoming socket. To display an approximate city and country, the relay queries IPU over HTTPS with the public IP alone. Private addresses stay local. If IPU has partial coverage or is unreachable, users can still see their IP, sign in and activate their network. [IPU API](https://ipu.revue.ir/docs)
+The portal authorizes the socket IP it sees. For a public socket IP, the relay looks up its approximate city and country on IPU. For a private connection, such as a phone reaching the public hostname from home Wi-Fi, the browser reads its public IP on the route to IPU from `https://ipu.revue.ir/ip`. The browser sends that address to the portal and the **relay** looks up its location. The page labels the two addresses separately. A browser-reported address can only be used for display. Private addresses and credentials stay out of IPU requests. [IPU API](https://ipu.revue.ir/docs)
+
+Allow outbound TCP 443 from the relay to `ipu.revue.ir`. The private-network fallback also requires IPU to allow the exact portal origin to read `GET /ip` across origins. This includes the HTTPS port. If you host the portal on another origin, arrange that permission for your origin. Login and network access work independently of location lookup.
 
 ### Remember a browser across network changes
 
@@ -74,6 +78,8 @@ Open the HTTPS portal in your phone or desktop browser and choose **Install port
 The installed app opens the same portal hostname and port so you can renew access when your network changes. Signing in requires a network connection. If the portal is unreachable, the app offers a retry link. It keeps credentials, sign-in forms and access receipts out of offline storage. WhatsApp continues to handle chat and media in its own app.
 
 ### Get an alert when your public IP changes
+
+After sign-in, **Your devices** shows the account’s saved browsers and up to 16 recent temporary browser sessions with a valid network grant. **This device** identifies the browser displaying the page. A temporary sign-in displays the list on the sign-in receipt. Turning on network alerts sends a one-time **Network alerts are on** confirmation. Opening that confirmation brings you back to the portal.
 
 Sign in with **Keep me signed in**, then select **Enable network alerts** and allow notifications. After a network change, tap the notification to move this browser's access to the IP the portal now sees. A background check alone leaves the current grant in place. If the IP changes again before you tap or the account loses access, the portal checks the session again. The original RADIUS expiry still applies. Select **Disable network alerts** to stop notifications on that browser.
 
