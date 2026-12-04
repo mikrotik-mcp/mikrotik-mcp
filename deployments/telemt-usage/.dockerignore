@@ -4,3 +4,5 @@
 !start-mtproxy
 !stunnel.conf
 !session-control.patch
+!session-audit.patch
+!session_audit.rs

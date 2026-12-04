@@ -3,8 +3,10 @@ FROM rust:1.96-alpine3.23@sha256:14b9b5f47dcc6644d0f0c1b35a2c2c5d0124f67159aaee2
 RUN apk add --no-cache build-base cmake perl linux-headers
 WORKDIR /src
 ADD --checksum=sha256:45b8bab22b0c9b1de568d6c03d24812d3c43dd9a1628cbf105fd9b90800443f3 https://codeload.github.com/telemt/telemt/tar.gz/refs/tags/3.5.17 /tmp/telemt.tar.gz
-COPY session-control.patch /tmp/session-control.patch
-RUN tar xzf /tmp/telemt.tar.gz --strip-components=1 && patch -p1 < /tmp/session-control.patch
+COPY session-control.patch session-audit.patch /tmp/
+RUN tar xzf /tmp/telemt.tar.gz --strip-components=1 \
+    && patch -p1 < /tmp/session-control.patch && patch -p1 < /tmp/session-audit.patch
+COPY session_audit.rs src/proxy/session_audit.rs
 ARG TARGETARCH
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target,id=telemt-build-${TARGETARCH} \
@@ -24,7 +26,7 @@ COPY --chmod=0644 stunnel.conf /etc/mtproxy-admin.conf
 FROM scratch
 COPY --from=runtime / /
 LABEL org.opencontainers.image.title="MikroTik MCP Telemt usage gateway" \
-      org.opencontainers.image.description="Independent packaging of Telemt 3.5.17 with a private HTTPS API and authenticated usage counters" \
+      org.opencontainers.image.description="Telemt 3.5.17 with a private HTTPS API, per-user usage and an authenticated connection audit" \
       org.opencontainers.image.source="https://github.com/mikrotik-mcp/mikrotik-mcp"
 EXPOSE 2443/tcp 9444/tcp
 ENTRYPOINT ["/sbin/tini", "--", "/bin/bash", "/usr/local/bin/start-mtproxy", "--run"]

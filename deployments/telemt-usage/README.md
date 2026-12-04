@@ -1,6 +1,6 @@
 # Telegram MTProxy with private usage metrics
 
-`alimaster/mikrotik-telemt-usage` runs the Telegram proxy and its private management gateway in one container. It builds the pinned Telemt 3.5.17 source with a small session-control patch and bundles HAProxy, stunnel and tini for Linux AMD64 and ARM64. The MikroTik MCP project packages this image independently. The upstream copyright and license are included at `/usr/share/doc/telemt/LICENSE`. [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-telemt-usage) · [Upstream release](https://github.com/telemt/telemt/releases/tag/3.5.17)
+`alimaster/mikrotik-telemt-usage` runs the Telegram proxy and its private management gateway in one container. It builds the pinned Telemt 3.5.17 source with session control and connection auditing and bundles HAProxy, stunnel and tini for Linux AMD64 and ARM64. The MikroTik MCP project packages this image independently. The upstream copyright and license are included at `/usr/share/doc/telemt/LICENSE`. [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-telemt-usage) · [Upstream release](https://github.com/telemt/telemt/releases/tag/3.5.17)
 
 | Container port | Purpose                                                           | Where to expose it                       |
 | -------------- | ----------------------------------------------------------------- | ---------------------------------------- |
@@ -90,6 +90,14 @@ done
 
 Set the dashboard device's `mtproxy.apiUrl` to the private HTTPS origin, `mtproxy.tokenFrom` to `file:/absolute/path/to/telemt.token`, `mtproxy.caFile` to the trusted CA certificate (the public `admin.crt` for the local example), and `mtproxy.usageMetrics` to `true`. The dashboard stores sampled upload, download, connection counts and concurrency by managed username. [Dashboard setup for the proxy images](https://mikrotik-mcp.usestrict.dev/docs/guides/telegram-proxy-images)
 
+## Connection audit
+
+The build from this checkout adds `GET /v1/mcp/session-audit` to the private HTTPS API. The gateway requires the configured bearer and Telemt requires user telemetry to be enabled. The dashboard resolves the native credential to its User Manager name for the selected device. A published 1.1.0 container supports session control and aggregate metrics. Build this checkout to enable individual session records.
+
+Each successfully authenticated and admitted client socket gets a random persistent ID. A reconnect or a second socket using the same secret gets its own ID. The audit records the peer IP as seen by Telemt, UTC start time, last observation, disconnect time, and bytes read from and written to that client after authentication. Counts include MTProxy stream framing and exclude the initial handshake and outer TLS or TCP framing. A zero-byte record represents an admitted client that exchanged no subsequent data. Telemt cannot identify individual devices sharing a Telegram secret.
+
+The relay keeps up to 2,048 active and 2,048 recently completed records. The private snapshot reports a cumulative `evicted` count when those bounds discard history or prevent tracking an additional active connection. The dashboard can collect a completed connection even if both endpoints of its lifetime fell between polls. Every 30 seconds the relay checkpoints changes and current sessions by atomically replacing the mode-0600 file `/data/mcp-session-audit-v1.json`. Mount persistent storage at `/data` to retain these addresses and counters across upgrades. After a crash, an active checkpoint is reported as interrupted with its last observed duration. Activity since the most recent checkpoint may be absent from the relay after a restart.
+
 ## Session control
 
 The private authenticated endpoint `GET /v1/mcp/session-control` advertises session control and whether writes are enabled. The dashboard resolves the selected router and User Manager account into its existing private Telemt username. `POST /v1/users/{username}/disconnect` signals that user's current native session owners. It preserves the secret, expiry, usage counters and future admission. The response includes the username and number of owners signalled. Telegram may reconnect immediately. Both endpoints inherit Telemt's private listener and bearer authentication, and the mutation respects its read-only setting.
@@ -104,16 +112,16 @@ Existing **ARM64 overlay** installations can continue using their original image
 
 ## Build and publish
 
-Run these commands from the repository root with Docker Buildx. The deployment directory is the complete build context. Its allowlist admits only the wrapper and gateway configuration. The Dockerfile verifies the upstream source archive against its SHA-256, applies the checked-in patch, builds with the upstream Cargo lockfile, and copies the matching license.
+Run these commands from the repository root with Docker Buildx. The deployment directory is the complete build context. Its allowlist includes the gateway configuration, wrapper and native telemetry sources. The Dockerfile verifies the upstream source archive against its SHA-256, applies the checked-in patches, builds with the upstream Cargo lockfile, and copies the matching license.
 
 ```sh
 IMAGE=docker.io/alimaster/mikrotik-telemt-usage
-VERSION=1.1.0
+VERSION=1.2.0
 
 docker buildx build --load -t "${IMAGE}:test" deployments/telemt-usage
 ```
 
-Test the local image with the run command and the management checks above. Sign in to the publishing account and choose a new version for each release.
+Test the local image by substituting `${IMAGE}:test` in the run command. In the authenticated gateway check, include `/v1/mcp/session-audit`. A new volume starts with an empty session list. Sign in to the publishing account and choose a new version for each release.
 
 ```sh
 docker login --username alimaster

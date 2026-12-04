@@ -1,0 +1,90 @@
+diff --git a/src/api/handler/user_routes.rs b/src/api/handler/user_routes.rs
+index ba46696..416d144 100644
+--- a/src/api/handler/user_routes.rs
++++ b/src/api/handler/user_routes.rs
+@@ -12,6 +12,13 @@ pub(super) async fn handle(
+     body_limit: usize,
+ ) -> Result<Response<Full<Bytes>>, ApiFailure> {
+     let api_cfg = &cfg.server.api;
++    if method == Method::GET && normalized_path == "/v1/mcp/session-audit" {
++        if !cfg.general.telemetry.user_enabled {
++            return Err(ApiFailure::new(StatusCode::NOT_FOUND, "not_found", "User telemetry is disabled"));
++        }
++        let revision = current_revision(&shared.config_path).await?;
++        return Ok(success_response(StatusCode::OK, crate::proxy::session_audit::snapshot(), revision));
++    }
+     if method == Method::GET && normalized_path == "/v1/mcp/session-control" {
+         let revision = current_revision(&shared.config_path).await?;
+         return Ok(success_response(StatusCode::OK,
+diff --git a/src/api/mod.rs b/src/api/mod.rs
+index 23fdf6a..86f2d09 100644
+--- a/src/api/mod.rs
++++ b/src/api/mod.rs
+@@ -309,7 +309,7 @@ fn allowed_methods_for_path(path: &str) -> Option<&'static str> {
+         | "/v1/stats/users/quota"
+         | "/v1/stats/users"
+         | "/web-status" => Some(ALLOW_GET),
+-        "/v1/mcp/session-control" => Some(ALLOW_GET),
++        "/v1/mcp/session-control" | "/v1/mcp/session-audit" => Some(ALLOW_GET),
+         _ if user_action_route_matches(path, "/disconnect") => Some(ALLOW_POST),
+         "/v1/system/reload" => Some(ALLOW_POST),
+         "/v1/config/validate" => Some(ALLOW_POST),
+diff --git a/src/proxy/authenticated.rs b/src/proxy/authenticated.rs
+index 48e66f6..21fc86f 100644
+--- a/src/proxy/authenticated.rs
++++ b/src/proxy/authenticated.rs
+@@ -104,6 +104,13 @@ where
+         warn!(user = %user, "User incarnation changed during admission");
+         return Err(ProxyError::UserDisabled { user });
+     }
++    let audit = if deps.config.general.telemetry.user_enabled {
++        crate::proxy::session_audit::begin(&user, peer_addr.ip())
++    } else {
++        None
++    };
++    let client_reader = client_reader.map_inner(|inner| crate::proxy::session_audit::Metered::new(inner, audit.clone()));
++    let client_writer = client_writer.map_inner(|inner| crate::proxy::session_audit::Metered::new(inner, audit));
+     let session_cancel = user_session.token();
+     let selected_me_pool = if deps.config.general.use_middle_proxy
+         && matches!(route_snapshot.mode, RelayRouteMode::Middle)
+diff --git a/src/proxy/mod.rs b/src/proxy/mod.rs
+index 01b9f08..d7cb7f0 100644
+--- a/src/proxy/mod.rs
++++ b/src/proxy/mod.rs
+@@ -70,6 +70,7 @@ pub mod masking;
+ pub mod middle_relay;
+ pub mod relay;
+ pub mod route_mode;
++pub(crate) mod session_audit;
+ pub mod session_eviction;
+ pub mod shared_state;
+ pub mod traffic_limiter;
+diff --git a/src/stream/crypto_stream.rs b/src/stream/crypto_stream.rs
+index eafd3d9..7501b31 100644
+--- a/src/stream/crypto_stream.rs
++++ b/src/stream/crypto_stream.rs
+@@ -113,6 +113,10 @@ pub struct CryptoReader<R> {
+ }
+-
++
+ impl<R> CryptoReader<R> {
++    pub(crate) fn map_inner<T>(self, wrap: impl FnOnce(R) -> T) -> CryptoReader<T> {
++        CryptoReader { upstream: wrap(self.upstream), decryptor: self.decryptor, state: self.state }
++    }
++
+     pub fn new(upstream: R, decryptor: AesCtr) -> Self {
+         Self {
+             upstream,
+@@ -447,6 +451,11 @@ pub struct CryptoWriter<W> {
+ }
+-
++
+ impl<W> CryptoWriter<W> {
++    pub(crate) fn map_inner<T>(self, wrap: impl FnOnce(W) -> T) -> CryptoWriter<T> {
++        CryptoWriter { upstream: wrap(self.upstream), encryptor: self.encryptor,
++            state: self.state, scratch: self.scratch, max_pending_write: self.max_pending_write }
++    }
++
+     pub fn new(upstream: W, encryptor: AesCtr, max_pending_write: usize) -> Self {
+         let max_pending = if max_pending_write == 0 {
+             DEFAULT_MAX_PENDING_WRITE
