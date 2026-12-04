@@ -5,6 +5,11 @@ import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 
 const withMDX = createMDX();
+// The homepage preview and offline download share the standalone document.
+copyFileSync(
+  fileURLToPath(new URL("../architecture.html", import.meta.url)),
+  fileURLToPath(new URL("./public/architecture.html", import.meta.url)),
+);
 // Publish the canonical brand assets on both development and production builds.
 mkdirSync(fileURLToPath(new URL("./public/brand/", import.meta.url)), { recursive: true });
 for (const file of ["logo.svg", "logo-icon.svg", "social-preview.png"]) {

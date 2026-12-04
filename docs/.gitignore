@@ -17,6 +17,7 @@
 /.next/
 /.source/
 /out/
+/public/architecture.html
 
 # production
 /build
