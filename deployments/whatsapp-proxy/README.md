@@ -81,6 +81,12 @@ The proxy resolves both WhatsApp backends at runtime and prefers IPv4 when a hos
 
 Each proxy restart creates a new counter epoch. The dashboard stores the observed history in its database. RADIUS identifies the web login. WhatsApp TCP connections share the granted source IP, so byte and connection totals continue to describe the service as a whole. HAProxy serves its statistics interface on container loopback only.
 
+## Connection audit
+
+In RADIUS mode, the source build records admitted chat and media TCP streams in `/run/whatsapp-usage/sessions-v1.json`. Each stream gets a random session ID, the peer IP observed on its socket, opening and last-observed times, an end time when closed, and separate counts of successfully relayed upload and download bytes. The account is the sole active grant for that IP when the gate admits the connection. Multiple active grants produce a shared-IP row with an empty account field. The independent public mode has no RADIUS gate and offers aggregate channel counters.
+
+The relay journals starts and completions so the dashboard can pick up short-lived streams between polls. It publishes snapshots every five seconds during activity and retains live streams alongside the most recent 2,048 completed or interrupted streams. The eviction counter records how many older rows have left the relay. After an unexpected restart the last durable samples are marked interrupted, with their last observed times and byte counts. Back up the private usage volume while the relay is stopped to preserve both the snapshot and journal. Earlier images provide channel or account counters according to their version.
+
 ## Build and publish
 
 From the repository root, build a local image, then exercise chat, media and the usage snapshot on a test deployment.

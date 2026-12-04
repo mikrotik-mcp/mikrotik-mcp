@@ -164,6 +164,15 @@ func run() error {
 	if e != nil {
 		return e
 	}
+	g.audit, e = openSessionAudit("/run/whatsapp-usage", g.control.boot)
+	if e != nil {
+		log.Printf("session audit unavailable: %v", e)
+	}
+	defer func() {
+		if err := g.audit.flush(); err != nil {
+			log.Printf("persist session audit on shutdown: %v", err)
+		}
+	}()
 	phoneHost := os.Getenv("WA_PROXY_HOST")
 	if phoneHost == "" {
 		phoneHost = host

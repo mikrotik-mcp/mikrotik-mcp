@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/netip"
 	"os"
@@ -31,6 +32,7 @@ type gate struct {
 	accounts  map[string]*trafficAccount
 	shared    trafficAccount
 	control   *sessionControl
+	audit     *sessionAudit
 	leases    map[netip.Addr]grantSet
 	streams   map[*net.TCPConn]*stream
 }
@@ -136,6 +138,11 @@ func (g *gate) sweep(ctx context.Context) {
 			if g.control != nil {
 				_ = g.control.poll(now, g.disconnect)
 				if now.Sub(lastSample) >= 5*time.Second {
+					if g.audit != nil {
+						if err := g.audit.flush(); err != nil {
+							log.Printf("persist session audit: %v", err)
+						}
+					}
 					if g.publishAccounts(g.control, now) == nil {
 						lastSample = now
 					}
@@ -192,13 +199,20 @@ func (g *gate) serve(listener *net.TCPListener, backend string) error {
 			}
 			upstream.SetWriteDeadline(time.Time{})
 			// A client may finish sending before the backend finishes replying.
+			var upload, download io.Writer = trafficWriter{upstream, &stream.account.upload}, trafficWriter{client, &stream.account.download}
+			if g.audit != nil {
+				s := g.audit.start(stream.account.username, ip)
+				defer g.audit.finish(s)
+				upload = auditWriter{upload, &s.upload}
+				download = auditWriter{download, &s.download}
+			}
 			done := make(chan struct{})
 			go func() {
-				io.Copy(trafficWriter{upstream, &stream.account.upload}, client)
+				io.Copy(upload, client)
 				upstream.(*net.TCPConn).CloseWrite()
 				close(done)
 			}()
-			io.Copy(trafficWriter{client, &stream.account.download}, upstream)
+			io.Copy(download, upstream)
 			client.CloseWrite()
 			<-done
 		}()
