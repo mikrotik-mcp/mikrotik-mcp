@@ -33,14 +33,16 @@ Individual records begin when the relay supplies session snapshots. If the relay
 
 ## Connect a phone
 
-1. In **Connect a phone → 1. Sign in**, scan the portal QR code with the phone camera or open its HTTPS link in the phone browser. Sign in using the network that WhatsApp will use. A switch between Wi-Fi and mobile data can change the public IP and require a new sign-in.
+1. In **Connect a phone → 1. Sign in**, scan the portal QR code or open its HTTPS link in the phone browser. Sign in on the network WhatsApp will use. Leave **Keep me signed in** selected on your own device.
 2. Select **Open WhatsApp** on the portal's success page and confirm the proxy in the app. If you are sharing the settings from the dashboard, choose **Show WhatsApp settings** and scan the second QR code. The link carries the shared host and ports. Both dashboard QR codes are generated in the browser.
 3. To connect manually, open **Settings → Storage and data → Proxy → Set up proxy** in WhatsApp. Enter the displayed host, chat port, media port and chat TLS setting. Save and enable the proxy.
 4. Send a message, then download a photo to check both routes from the handset. The upstream implementation supports chat and media. Voice and video calls are outside its scope. [WhatsApp Help Center](https://faq.whatsapp.com/520504143274092) · [Upstream proxy](https://github.com/WhatsApp/proxy)
 
-You can select a saved username and password from your browser’s password manager. Tap the eye inside the password field to show or hide the password. If the portal refreshes an expired form, enter the password again. If it keeps refreshing, open the link in the phone’s browser and allow cookies for the portal hostname. The portal sends `noindex` on both the sign-in page and the confirmation page.
+After switching between Wi-Fi and mobile data, reopen the portal in the same browser or installed app. Select **Allow this network** for the remembered account to move this browser’s access to the new IP. When the session expires, the portal asks for the RADIUS username and password again. Use **Sign out of this device** to forget the account on this browser. On a shared device, clear **Keep me signed in** before the first sign-in.
 
-If portal sign-in succeeds but WhatsApp still shows both connections offline, check whether a browser privacy relay or network switch gave the browser and the app different public IPs. The lease applies to the IP observed by the portal.
+The browser’s password manager can fill both fields. The eye inside the password field shows or hides what you entered. If the form repeatedly refreshes, allow cookies for the portal hostname. Both the sign-in page and the confirmation page carry the `noindex` directive.
+
+The portal shows the IP address it sees for your connection, together with the approximate city and country when available. After a network change, check this IP when activating the new network. If sign-in succeeds but WhatsApp still shows both connections offline, a browser privacy relay may have given the browser and WhatsApp different public IPs. The lease applies to the IP observed by the portal.
 
 ## Make the endpoint reachable
 
