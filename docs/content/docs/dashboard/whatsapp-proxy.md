@@ -40,9 +40,11 @@ Individual records begin when the relay supplies session snapshots. If the relay
 
 After switching between Wi-Fi and mobile data, reopen the portal in the same browser or installed app. Select **Allow this network** for the remembered account to move this browser’s access to the new IP. When the session expires, the portal asks for the RADIUS username and password again. Use **Sign out of this device** to forget the account on this browser. On a shared device, clear **Keep me signed in** before the first sign-in.
 
+After signing in, find your portal sessions under **Your devices**. **This device** identifies the browser you are using. The list shows the browser and operating system when known, whether the sign-in was saved, and when it expires. **Network access active** means the session currently has a valid network grant. Older saved sessions may have no recorded browser name or sign-in time.
+
 The browser’s password manager can fill both fields. The eye inside the password field shows or hides what you entered. If the form repeatedly refreshes, allow cookies for the portal hostname. Both the sign-in page and the confirmation page carry the `noindex` directive.
 
-The portal shows the IP address it sees for your connection, together with the approximate city and country when available. After a network change, check this IP when activating the new network. If sign-in succeeds but WhatsApp still shows both connections offline, a browser privacy relay may have given the browser and WhatsApp different public IPs. The lease applies to the IP observed by the portal.
+The portal shows the IP used for access. On home Wi-Fi or another private connection, it can also show the public IP that IPU sees from your browser. The city and country describe that public IP. This distinction matters with split routing, where domestic sites and international sites can see different IPs. The relay retrieves location details from IPU. If a browser privacy relay gives WhatsApp a different address, the grant still applies to the connection IP seen by the portal.
 
 ### Install the sign-in portal on your phone
 
@@ -51,6 +53,8 @@ Open the HTTPS sign-in page in your phone’s browser and tap **Install portal a
 Use the icon to renew access when your network changes. Renewal requires an internet connection. If you open the installed portal offline, it shows a reconnect guide. After renewal, tap **Open WhatsApp** to continue in WhatsApp.
 
 ### Receive network-change alerts
+
+The first time you enable alerts on a browser, it sends a **Network alerts are on** notification. Tap it to open the portal. Refreshing the page keeps your preference. If the browser cannot show the confirmation, the portal offers a retry.
 
 After signing in with **Keep me signed in**, select **Enable network alerts** and allow notifications. When the portal detects that your public IP changed, tap the notification to authorize the new network. The browser checks that the notification still matches your network and that your session is valid. You can also use **Allow this network** inside the portal. **Disable network alerts** turns off notifications for that browser.
 
@@ -68,6 +72,8 @@ Point your public DNS record directly at the ingress address. The HTTPS portal n
 | 587 by default               | 587                                  | Media                                                |
 
 With image 1.2.0 or later, entering the portal hostname over HTTP opens the HTTPS sign-in page. Plain HTTP on the explicit portal port also redirects. Set `WA_PORTAL_PORT` on the container if the external HTTPS port differs from 8443.
+
+To share a sign-in URL without a port number when chat already uses TCP 5222, forward public TCP 443 to the portal’s TCP 8443 listener. Set `WA_PORTAL_PORT=443` for HTTP redirects and `whatsapp.portalPort` to `443` in the device configuration for the dashboard link and QR code. You can keep the public 8443 mapping for existing bookmarks and installed apps. Installing from the new URL and enabling notifications there registers the app on the new origin.
 
 The native client associates chat TLS with port 443. Inspect the listener mappings when chat connects and media does not, or when the public chat port differs from 443. [Upstream port guidance](https://github.com/WhatsApp/proxy/blob/f48d4b1271e01f61674d5e20980dd06d2e002857/FAQ.md)
 
