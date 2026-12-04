@@ -26,12 +26,14 @@ var errRememberCapacity = errors.New("saved browser limit reached")
 const maxBrowserLifetime = 7 * 24 * time.Hour
 
 type browserSession struct {
+	browserDetails
 	Username string    `json:"username"`
 	Expires  time.Time `json:"expires"`
 	Policy   string    `json:"policy"`
 	// Network leases are deliberately ephemeral, including across relay restarts.
-	ip     netip.Addr
-	change networkChange
+	ip      netip.Addr
+	devices []portalDevice // Rendered only for the authenticated request.
+	change  networkChange
 }
 
 // Access, including commits to disk, is serialized by the owning gate's mutex.
@@ -71,7 +73,7 @@ func (s *browserSessions) load() error {
 		return errors.New("invalid remembered sessions")
 	}
 	for id, session := range records {
-		if !hexToken(id, 64) || !validCredential(session.Username, 253) || session.Expires.IsZero() || len(session.Policy) == 0 || len(session.Policy) > 160 {
+		if !hexToken(id, 64) || !validCredential(session.Username, 253) || session.Expires.IsZero() || (session.Label != "" && !validCredential(session.Label, 64)) || len(session.Policy) == 0 || len(session.Policy) > 160 {
 			return errors.New("invalid remembered session")
 		}
 	}
@@ -179,15 +181,15 @@ func (g *gate) canTransferLocked(ip netip.Addr, key, id string, previous browser
 	return g.leases[ip] == nil && len(previousUsers) == 1
 }
 
-func (g *gate) rememberLogin(ip netip.Addr, user, policy, previousID string, expires, leaseEnd time.Time) (string, error) {
+func (g *gate) rememberLogin(ip netip.Addr, user, policy, previousID string, expires, leaseEnd time.Time, browser signingBrowser) (string, []portalDevice, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	s := g.sessions
 	if s == nil || g.policyStamp(keyFor(user)) != policy || policy == "" {
-		return "", errors.New("cannot remember account")
+		return "", nil, errors.New("cannot remember account")
 	}
 	if err := s.load(); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	records := maps.Clone(s.records)
 	now := time.Now()
@@ -200,28 +202,29 @@ func (g *gate) rememberLogin(ip netip.Addr, user, policy, previousID string, exp
 		}
 	}
 	if len(records) >= maxBrowserSessions || accountBrowsers >= maxAccountBrowsers {
-		return "", errRememberCapacity
+		return "", nil, errRememberCapacity
 	}
 	var raw [32]byte
 	if _, err := rand.Read(raw[:]); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	token := hex.EncodeToString(raw[:])
 	digest := keyFor(token)
-	session := browserSession{Username: user, Policy: policy, Expires: expires, ip: ip}
+	session := browserSession{Username: user, Policy: policy, Expires: expires, ip: ip, browserDetails: browserDetails{Label: browser.label, Since: now}}
 	records[digest] = session
 	old, replacing := s.records[previousID]
 	if !g.canTransferLocked(ip, keyFor(user), previousID, old) {
-		return "", errors.New("lease capacity reached")
+		return "", nil, errors.New("lease capacity reached")
 	}
 	if err := s.save(records); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if replacing {
 		g.releaseBrowserLocked(previousID, old)
 	}
 	g.grantLocked(ip, user, digest, policy, leaseEnd)
-	return token, nil
+	g.replaceTemporaryLocked(user, browser.formID)
+	return token, g.devicesLocked(user, policy, digest, "", now), nil
 }
 
 // GET only describes an existing grant. A CSRF-checked POST explicitly authorizes
@@ -233,13 +236,17 @@ func (g *gate) remembered(id string, ip netip.Addr, now time.Time, renew bool, l
 	if err != nil || session.Username == "" {
 		return browserSession{}, time.Time{}, err
 	}
-	if renew {
-		return g.renewBrowserLocked(id, session, ip, now, leaseTTL)
-	}
 	end := g.leases[ip][keyFor(session.Username)].owners[id]
+	if renew {
+		session, end, err = g.renewBrowserLocked(id, session, ip, now, leaseTTL)
+		if err != nil {
+			return browserSession{}, time.Time{}, err
+		}
+	}
 	if !end.After(now) {
 		end = time.Time{}
 	}
+	session.devices = g.devicesLocked(session.Username, session.Policy, id, "", now)
 	return session, end, nil
 }
 

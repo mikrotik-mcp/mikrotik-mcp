@@ -28,6 +28,7 @@ type stream struct {
 	ownerKey string
 }
 type gate struct {
+	temporary []temporaryBrowser
 	mu        sync.Mutex
 	directory string
 	accounts  map[string]*trafficAccount
@@ -79,12 +80,12 @@ func (g *gate) grantLocked(ip netip.Addr, username, owner, policy string, expiry
 }
 
 func (g *gate) grant(ip netip.Addr, username string, expiry time.Time) bool {
-	return g.grantWithPolicy(ip, username, g.policyStamp(keyFor(username)), expiry)
-}
-
-func (g *gate) grantWithPolicy(ip netip.Addr, username, policy string, expiry time.Time) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	return g.grantWithPolicyLocked(ip, username, g.policyStamp(keyFor(username)), expiry)
+}
+
+func (g *gate) grantWithPolicyLocked(ip netip.Addr, username, policy string, expiry time.Time) bool {
 	key := keyFor(username)
 	if policy == "" || policy != g.policyStamp(key) || !g.canGrantLocked(ip, key) {
 		return false
@@ -144,6 +145,7 @@ func (g *gate) disconnect(key string) error {
 		}
 	}
 	g.closeExpiredLocked()
+	g.pruneTemporaryLocked(time.Now())
 	if g.sessions != nil {
 		s := g.sessions
 		if err := s.load(); err != nil {
@@ -175,6 +177,7 @@ func (g *gate) sweep(ctx context.Context) {
 				g.activeLocked(ip, now)
 			}
 			g.closeExpiredLocked()
+			g.pruneTemporaryLocked(now)
 			g.mu.Unlock()
 			if g.control != nil {
 				_ = g.control.poll(now, g.disconnect)
