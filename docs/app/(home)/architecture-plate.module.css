@@ -1,0 +1,149 @@
+.plate {
+  --copper: #9c4628;
+  container-type: inline-size;
+  scroll-margin-top: 85px;
+  margin-bottom: clamp(48px, 6vw, 80px);
+  border-top: 2px solid var(--color-fd-foreground);
+}
+
+:global(.dark) .plate {
+  --copper: #f2ad8f;
+}
+
+.header,
+.caption,
+.links,
+.example,
+.legend,
+.legend span,
+.fit {
+  display: flex;
+  align-items: center;
+}
+
+.header {
+  justify-content: space-between;
+  gap: 20px 36px;
+  flex-wrap: wrap;
+  padding: clamp(20px, 3vw, 36px) 0 24px;
+}
+
+.header h2 {
+  margin: 8px 0;
+  font:
+    normal clamp(38px, 4.7vw, 64px)/1.04 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.055em;
+}
+
+.header em {
+  color: var(--copper);
+}
+
+.description {
+  max-width: 62ch;
+  color: var(--color-fd-muted-foreground);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.links {
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.links a {
+  padding-block: 8px;
+  text-underline-offset: 4px;
+}
+.links a:first-child {
+  border-bottom: 1px solid var(--copper);
+}
+.links a:hover {
+  color: var(--copper);
+  text-decoration: underline;
+}
+.links span {
+  margin-inline-start: 4px;
+  color: var(--copper);
+}
+
+.frame {
+  overflow: hidden;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 8px;
+  background: var(--site-surface);
+}
+
+.caption {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 14px clamp(14px, 2vw, 26px);
+  border-bottom: 1px solid var(--color-fd-border);
+  font-size: 12px;
+}
+
+.example {
+  gap: 10px;
+}
+.example code {
+  font-family: var(--font-mono), monospace;
+}
+.example > span {
+  color: var(--copper);
+}
+.legend {
+  gap: 16px;
+  color: var(--color-fd-muted-foreground);
+}
+.legend span {
+  gap: 6px;
+  white-space: nowrap;
+}
+.legend span::before {
+  content: "";
+  width: 23px;
+  border-top: 2px solid currentColor;
+}
+.legend span:last-child::before {
+  border-top-style: dashed;
+}
+
+.viewport {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background: #fcfcfb;
+}
+.viewport:focus-visible {
+  outline-offset: -3px;
+}
+.viewport iframe {
+  display: block;
+  width: 100%;
+  min-width: 1050px;
+  aspect-ratio: 3;
+  border: 0;
+}
+.fit {
+  display: none;
+  width: fit-content;
+  gap: 8px;
+  padding: 12px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fit input {
+  accent-color: var(--copper);
+}
+.frame:has(.fit input:checked) iframe {
+  min-width: 0;
+}
+
+@container (max-width: 1052px) {
+  .fit {
+    display: flex;
+  }
+}
