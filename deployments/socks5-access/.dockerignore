@@ -8,5 +8,6 @@
 !haproxy.cfg
 !pam-sockd
 !start-socks
-!stunnel.conf
 !control.go
+!audit.go
+!ingress.go

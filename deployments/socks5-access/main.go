@@ -36,6 +36,7 @@ type gate struct {
 	mu        sync.Mutex
 	active    map[*session]string
 	usage     *accounting
+	audit     *sessionAudit
 }
 
 func markerName(username []byte) string {
@@ -189,7 +190,8 @@ func (g *gate) handle(client net.Conn) {
 	defer client.Close()
 	deadline := time.Now().Add(15 * time.Second)
 	client.SetDeadline(deadline)
-	if !negotiate(client) {
+	sourceIP, err := forwardedPeer(client)
+	if err != nil || !negotiate(client) {
 		return
 	}
 	backend, err := net.DialTimeout("tcp4", g.backend, 3*time.Second)
@@ -245,6 +247,12 @@ func (g *gate) handle(client net.Conn) {
 		upstream = countedWriter{backend, g.usage, &u.UploadBytes}
 		downstream = countedWriter{client, g.usage, &u.DownloadBytes}
 	}
+	if g.audit != nil && req[1] == 1 {
+		a := g.audit.start(username, sourceIP)
+		defer g.audit.finish(a)
+		upstream = auditWriter{upstream, &a.upload}
+		downstream = auditWriter{downstream, &a.download}
+	}
 	done := make(chan struct{})
 	go func() {
 		io.Copy(upstream, client)
@@ -280,22 +288,24 @@ func main() {
 			}
 			// Restoring the snapshot through the RouterOS SFTP server can change its
 			// owner. Work on the opened regular file, never follow a link as root.
-			path := filepath.Join(usageDirectory, usageFile)
-			file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-			if err == nil {
-				info, err := file.Stat()
-				if err != nil || !info.Mode().IsRegular() || info.Sys().(*syscall.Stat_t).Nlink != 1 {
-					log.Fatal("unsafe accounting snapshot")
-				}
-				if err := file.Chown(65534, 65534); err != nil {
+			for _, name := range []string{usageFile, auditFile, auditJournal} {
+				path := filepath.Join(usageDirectory, name)
+				file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+				if err == nil {
+					info, err := file.Stat()
+					if err != nil || !info.Mode().IsRegular() || info.Sys().(*syscall.Stat_t).Nlink != 1 {
+						log.Fatal("unsafe accounting snapshot")
+					}
+					if err := file.Chown(65534, 65534); err != nil {
+						log.Fatal(err)
+					}
+					if err := file.Chmod(0600); err != nil {
+						log.Fatal(err)
+					}
+					file.Close()
+				} else if !errors.Is(err, os.ErrNotExist) {
 					log.Fatal(err)
 				}
-				if err := file.Chmod(0600); err != nil {
-					log.Fatal(err)
-				}
-				file.Close()
-			} else if !errors.Is(err, os.ErrNotExist) {
-				log.Fatal(err)
 			}
 		}
 		if err := syscall.Setgroups(nil); err != nil {
@@ -319,6 +329,10 @@ func main() {
 		if err != nil {
 			log.Fatalf("open accounting: %v", err)
 		}
+		g.audit, err = openSessionAudit(usageDirectory, control.boot)
+		if err != nil {
+			log.Printf("session audit unavailable: %v", err)
+		}
 		stop := make(chan os.Signal, 1)
 		signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 		go func() {
@@ -326,10 +340,16 @@ func main() {
 			for {
 				select {
 				case <-ticker.C:
+					if err := g.audit.flush(); err != nil {
+						log.Printf("persist session audit: %v", err)
+					}
 					if err := g.usage.flush(); err != nil {
 						log.Printf("persist accounting: %v", err)
 					}
 				case <-stop:
+					if err := g.audit.flush(); err != nil {
+						log.Printf("persist session audit on shutdown: %v", err)
+					}
 					if err := g.usage.flush(); err != nil {
 						log.Printf("persist accounting on shutdown: %v", err)
 					}

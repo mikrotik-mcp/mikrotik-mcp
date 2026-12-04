@@ -98,6 +98,11 @@ func TestMeterOnlySuccessfulConnectPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.usage = usage
+	g.audit, err = openSessionAudit(usage.directory, usage.epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.audit.journal.Close()
 	// Exercise all three legal address encodings, fragmented handshakes, and
 	// a payload sent immediately after CONNECT in the same TCP write.
 	for _, tc := range []struct {
@@ -162,7 +167,8 @@ func TestMeterOnlySuccessfulConnectPayload(t *testing.T) {
 			t.Fatal(err)
 		}
 		client.SetDeadline(time.Now().Add(3 * time.Second))
-		client.Write([]byte{5, 1, 2})
+		header := append([]byte("\r\n\r\n\x00\r\nQUIT\n"), 0x21, 0x11, 0, 12, 203, 0, 113, 8, 127, 0, 0, 1, 1, 2, 4, 56)
+		client.Write(append(header, 5, 1, 2))
 		io.ReadFull(client, make([]byte, 2))
 		client.Write([]byte{1, 3, 'o', 'n', 'e', 2, 'p', 'w'})
 		var auth [2]byte
@@ -188,6 +194,19 @@ func TestMeterOnlySuccessfulConnectPayload(t *testing.T) {
 	}
 	if err := usage.flush(); err != nil {
 		t.Fatal(err)
+	}
+	if err := g.audit.flush(); err != nil {
+		t.Fatal(err)
+	}
+	rows := auditContents(t, g.audit.dir).Sessions
+	if len(rows) != 2 || rows[0].ID == rows[1].ID {
+		t.Fatal(rows)
+	}
+	for _, row := range rows {
+		if row.State != "closed" || row.EndedAt == nil || row.UploadBytes != 6 || row.DownloadBytes != 8 ||
+			row.SourceIP != "203.0.113.8" || row.Username == nil || *row.Username != "one" {
+			t.Fatal(row)
+		}
 	}
 	users := readUsage(t, usage.directory).Users
 	if len(users) != 1 || users[0] != (userUsage{Username: "one", UploadBytes: 12, DownloadBytes: 16, Connections: 2}) {

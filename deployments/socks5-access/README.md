@@ -6,7 +6,7 @@ The application runs as UID/GID 65534. Its policy directory is mounted read-only
 
 ## Run the Docker image
 
-The [Docker Hub image](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) supports Linux AMD64 and ARM64. It contains the Go gate, Dante, the RADIUS PAM module, HAProxy, stunnel and tini. HAProxy shares TCP 1080 between native SOCKS5 and SOCKS5 over TLS. Telegram's built-in SOCKS5 client uses the native connection and sends its SOCKS5 credentials in cleartext.
+The [Docker Hub image](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) supports Linux AMD64 and ARM64. The source build packages the Go gate, Dante, the RADIUS PAM module, HAProxy and tini. HAProxy shares TCP 1080 between native SOCKS5 and SOCKS5 over TLS. Telegram's built-in SOCKS5 client uses the native connection and sends its SOCKS5 credentials in cleartext.
 
 Prepare the following inputs before starting the container.
 
@@ -35,7 +35,7 @@ docker run -d --name socks5-access --restart unless-stopped \
 docker logs socks5-access
 ```
 
-HAProxy, stunnel and the Go gate drop privileges during startup. The supervisor starts as root to initialize mounts and the private RADIUS configuration. Dante selects `eth0` for outbound IPv4 connections. Set `SOCKS_EXTERNAL_IPV4` to an address on the container interface to select it explicitly. To block more destinations, set `SOCKS_DENY_CIDRS` to a space-separated list of IPv4 CIDRs.
+HAProxy and the Go gate drop privileges during startup. The supervisor starts as root to initialize mounts and the private RADIUS configuration. Dante selects `eth0` for outbound IPv4 connections. Set `SOCKS_EXTERNAL_IPV4` to an address on the container interface to select it explicitly. To block more destinations, set `SOCKS_DENY_CIDRS` to a space-separated list of IPv4 CIDRs.
 
 ### RouterOS
 
@@ -80,14 +80,20 @@ Existing deployments can continue to supply the gate and its configuration as a 
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags '-s -w' -o /tmp/socks5-access .
 ```
 
-Mount the binary, `start-socks`, `haproxy.cfg`, and `stunnel.conf` read-only under `/opt/socks5-access`. Keep the existing TLS material at `/run/socks-private/tls`. Earlier ARM64 images also require their mounted HAProxy binary, loader and libraries at `/opt/socks-direct`. The startup command is `/bin/bash /opt/socks5-access/start-socks`. If an uploaded gate has mode 0644, the script copies it to a private executable file before launch.
+Mount the matching binary, `start-socks` and `haproxy.cfg` together read-only under `/opt/socks5-access`. The updated HAProxy configuration requires an OpenSSL-enabled build and accepts TLS 1.2 or newer. Keep the existing TLS material at `/run/socks-private/tls`. Earlier ARM64 images also require their mounted HAProxy binary, loader and libraries at `/opt/socks-direct`. The startup command is `/bin/bash /opt/socks5-access/start-socks`. If an uploaded gate has mode 0644, the script copies it to a private executable file before launch.
 
 ## Per-account traffic accounting
 
 For durable counters, add a separate read-write mount at `/run/socks-usage`. Its RouterOS source is the configured `socks5.accessDirectory` with `-usage` appended. Keep the existing policy mount read-only. The entrypoint gives the unprivileged gate ownership of the dedicated accounting directory and its regular `usage-v1.json` snapshot. The dashboard reads this file over scoped SFTP after verifying the named container and the exact mount. Without the usage mount, the gate continues serving SOCKS5 and the dashboard reports the source as unavailable.
 
-Each successful SOCKS5 TCP CONNECT increments the authenticated user's connection count. Upstream and downstream counters measure payload bytes forwarded after Dante accepts the destination. This counts concurrent Telegram transports separately. The snapshot also includes the number of open connections per user. It stores usernames and counters. Credentials, client IPs, destinations and payloads are excluded.
+Each successful SOCKS5 TCP CONNECT increments the authenticated user's connection count. Upstream and downstream counters measure payload bytes forwarded after Dante accepts the destination. This counts concurrent Telegram transports separately. The snapshot also includes the number of open connections per user. It stores usernames and counters. The cumulative usage file excludes credentials, client addresses, destinations and payloads.
 
 The gate writes a complete snapshot by atomic rename every five seconds while counters change, publishes an idle heartbeat every minute, and attempts a final flush on graceful shutdown. The dashboard marks collection unavailable if the last publication is more than twenty minutes old or over five minutes ahead of its clock. A forced termination can lose the last unflushed interval. A restart resets the open-connection gauge and retains cumulative totals and the source epoch. A new empty volume starts a new epoch. Back up the snapshot together with its epoch when moving the service. In the dashboard the history begins when usage collection starts.
 
 The same private usage directory carries a per-process `disconnect-v1` heartbeat. The dashboard writes a short-lived request to close one authenticated user's current sessions. The gate acknowledges after closing the sockets. The user's RADIUS account, SOCKS permission, other users and accumulated usage stay available. Reconnecting opens a new session.
+
+## Connection audit
+
+The source build writes `sessions-v1.json` in the same private usage mount. Each successful TCP CONNECT has an opaque session ID, the authenticated username, client IP, opening and last-observed times, end time on closure, and separate uploaded and downloaded payload bytes. Native SOCKS5 and TLS connections use the same TCP 1080 listener. HAProxy carries the original socket address through its private loopback listeners using PROXY v2. Preserve client source addresses at the router to distinguish callers behind different public IPs.
+
+The relay journals connection starts and completions, updates the dashboard snapshot every five seconds during activity, and retains the most recent 2,048 completed or interrupted connections alongside live sessions. The eviction counter increases as older rows leave the relay. The dashboard can collect a short session after it ends. An interrupted session shows its last observed time and byte counts. Back up the entire private usage directory while the relay is stopped to preserve the audit journal and snapshot together. Earlier relay images provide cumulative usage only.

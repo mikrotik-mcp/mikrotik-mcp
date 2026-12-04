@@ -57,8 +57,11 @@ if [[ ! -x "$gate" ]]; then
 fi
 "$gate" &
 gate_pid=$!
-/usr/bin/stunnel4 /opt/socks5-access/stunnel.conf &
-tls_pid=$!
+{
+    cat /run/socks-private/tls/server.crt
+    printf '\n'
+    cat /run/socks-private/tls/server.key
+} > /run/socks-private/frontend.pem
 if [[ -x /usr/local/sbin/haproxy ]]; then
     haproxy=(/usr/local/sbin/haproxy)
 else
@@ -70,11 +73,11 @@ fi
 "${haproxy[@]}" -db -f /opt/socks5-access/haproxy.cfg &
 proxy_pid=$!
 shutdown() {
-    kill "$dante_pid" "$tls_pid" "$proxy_pid" "$gate_pid" 2>/dev/null || true
+    kill "$dante_pid" "$proxy_pid" "$gate_pid" 2>/dev/null || true
     wait "$gate_pid" 2>/dev/null || true
 }
 trap shutdown EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
-wait -n "$tls_pid" "$dante_pid" "$proxy_pid" "$gate_pid"
+wait -n "$dante_pid" "$proxy_pid" "$gate_pid"
 exit 1
