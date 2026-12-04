@@ -11,6 +11,7 @@ const origin = "https://portal.example:8443";
 const page = { type: "window", url: `${origin}/` };
 const change = { state: "changed", reason: "network-changed", changeId: "opaque-a", csrf: "first" };
 const notificationTag = "wa-network-change";
+const confirmationTag = "wa-network-enabled";
 
 function device() {
   const rows = new Map<string, unknown>();
@@ -41,7 +42,7 @@ function device() {
 }
 
 function worker(db = device()) {
-  type NotificationData = { tag: string; data: { changeId: string } };
+  type NotificationData = { tag: string; data?: { changeId: string } };
   type Extendable = { waitUntil: (promise: Promise<unknown>) => void };
   const handlers = new Map<string, (event: Extendable & object) => void>();
   const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json(change));
@@ -56,7 +57,7 @@ function worker(db = device()) {
     periodicSync: { unregister: vi.fn(async () => {}) },
   };
   const clients = {
-    matchAll: vi.fn(async () => [{ ...page, navigate }]),
+    matchAll: vi.fn(async () => [{ ...page, navigate, focus }]),
     openWindow: vi.fn(),
     claim: vi.fn(),
   };
@@ -85,9 +86,9 @@ function worker(db = device()) {
     });
     await task;
   }
-  async function message(action: string, sourcePage = page) {
+  async function message(action: string, sourcePage = page, extra = {}) {
     const port = { postMessage: vi.fn() };
-    await send("message", { source: sourcePage, ports: [port], data: { type: action } });
+    await send("message", { source: sourcePage, ports: [port], data: { type: action, ...extra } });
     return port.postMessage.mock.calls[0]?.[0];
   }
   const sync = (type = "sync") => send(type, { tag: "wa-network-check" });
@@ -107,6 +108,7 @@ function worker(db = device()) {
     focus,
     registration,
     message,
+    send,
     sync,
     click,
   };
@@ -125,8 +127,11 @@ test("background checks only notify after opt-in and deduplicate concurrent chec
     changeId: change.changeId,
   });
   await Promise.all([w.sync(), w.sync("periodicsync"), w.message("wa-network-check")]);
-  expect(w.showNotification).toHaveBeenCalledTimes(1);
-  expect(w.showNotification.mock.calls[0][1].data).toEqual({ changeId: change.changeId });
+  expect(w.showNotification.mock.calls.map(([, options]) => options.tag)).toEqual([
+    confirmationTag,
+    notificationTag,
+  ]);
+  expect(w.showNotification.mock.calls[1][1].data).toEqual({ changeId: change.changeId });
   expect([...w.db.rows.values()]).toEqual([{ enabled: true, lastChangeId: change.changeId }]);
   const restarted = worker(w.db);
   await restarted.sync();
@@ -240,7 +245,9 @@ test("missing leases and expired leases do not trigger actionable notifications;
       reason,
     });
   }
-  expect(w.showNotification).not.toHaveBeenCalled();
+  expect(w.showNotification.mock.calls.map(([, options]) => options.tag)).toEqual([
+    confirmationTag,
+  ]);
   await w.sync();
   w.fetch.mockImplementationOnce(async () => Response.json({ state: "signed-out" }));
   await w.sync();
@@ -259,7 +266,11 @@ test("transient sync and renewal errors recover without automatic POST retries",
   await w.click();
   await w.sync();
   expect(w.focus).toHaveBeenCalledOnce();
-  expect(w.showNotification).toHaveBeenCalledTimes(2);
+  expect(w.showNotification.mock.calls.map(([, options]) => options.tag)).toEqual([
+    confirmationTag,
+    notificationTag,
+    notificationTag,
+  ]);
   expect(w.fetch.mock.calls.filter(([url]) => url === "/network-renew")).toHaveLength(1);
 });
 
@@ -272,4 +283,82 @@ test("only the portal and an explicit alert grant can enable checking", async ()
   expect(await w.message("wa-network-enable")).toMatchObject({ enabled: false, state: "disabled" });
   expect(w.fetch).not.toHaveBeenCalled();
   expect(w.db.rows.size).toBe(0);
+});
+
+test("confirms one explicit opt-in before the network lookup completes", async () => {
+  const w = worker();
+  let finish!: (response: Response) => void;
+  w.fetch.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  let postMessage!: (data: unknown) => void;
+  const acknowledged = new Promise<unknown>((resolve) => {
+    postMessage = resolve;
+  });
+  const task = w.send("message", {
+    source: page,
+    ports: [{ postMessage }],
+    data: { type: "wa-network-enable", acknowledge: "delivery" },
+  });
+  expect(await acknowledged).toEqual({ type: "wa-network-preference", enabled: true });
+  expect(w.showNotification).toHaveBeenCalledOnce();
+  const [title, options] = w.showNotification.mock.calls[0];
+  expect(title).toBe("Network alerts are on");
+  expect(options).toEqual({
+    tag: confirmationTag,
+    icon: "/icon-192.png",
+    badge: "/badge-96.png",
+    body: expect.any(String),
+  });
+  finish(Response.json({ state: "current" }));
+  await task;
+  await w.message("wa-network-preference");
+  await Promise.all([w.message("wa-network-enable"), w.message("wa-network-enable")]);
+  expect(w.showNotification.mock.calls.filter(([, n]) => n.tag === confirmationTag)).toHaveLength(
+    1,
+  );
+});
+
+test("a delivery error leaves the preference off and an explicit retry can succeed", async () => {
+  const w = worker();
+  w.showNotification.mockRejectedValueOnce(new Error("OS PRIVATE_DELIVERY_DETAIL"));
+  const reply = await w.message("wa-network-enable", page, { acknowledge: "delivery" });
+  expect(reply).toEqual({ type: "wa-network-preference", enabled: false, delivery: "failed" });
+  expect((await w.message("wa-network-preference")).enabled).toBe(false);
+  expect(w.fetch).not.toHaveBeenCalled();
+  expect((await w.message("wa-network-enable", page, { acknowledge: "delivery" })).enabled).toBe(
+    true,
+  );
+  expect(w.showNotification.mock.calls.filter(([, n]) => n.tag === confirmationTag)).toHaveLength(
+    2,
+  );
+});
+
+test("a confirmation click only focuses the portal, even if a stale change ID is attached", async () => {
+  const w = worker();
+  await w.message("wa-network-enable");
+  w.fetch.mockClear();
+  await w.send("notificationclick", {
+    notification: { tag: confirmationTag, data: { changeId: change.changeId }, close: w.close },
+    action: "renew",
+  });
+  expect(w.focus).toHaveBeenCalledOnce();
+  expect(w.navigate).not.toHaveBeenCalled();
+  expect(w.fetch).not.toHaveBeenCalled();
+  expect([...w.db.rows.values()]).toEqual([{ enabled: true, lastChangeId: change.changeId }]);
+});
+
+test("upgrading a worker keeps existing opt-in and its actionable notification", async () => {
+  const db = device();
+  db.rows.set("preference", { enabled: true, lastChangeId: change.changeId });
+  const w = worker(db);
+  await w.message("wa-network-preference");
+  await w.message("wa-network-enable", page, { acknowledge: "delivery" });
+  await w.sync();
+  expect(w.showNotification).not.toHaveBeenCalled();
+  await w.click();
+  expect(w.fetch.mock.calls.filter(([url]) => url === "/network-renew")).toHaveLength(1);
 });
