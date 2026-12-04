@@ -105,7 +105,8 @@ export function WhatsAppConnection({
               {leaseSeconds != null &&
                 `Lease duration: ${leaseSeconds % 60 === 0 ? `${leaseSeconds / 60} min` : `${leaseSeconds} s`}. `}
               People behind the same public IP can share its access while a lease is valid.
-              Switching between Wi-Fi and mobile data can require signing in again.
+              After switching networks, reopen the portal. If it remembers this browser, continue
+              with the displayed account to activate the new IP.
             </p>
             <div className="flex justify-end">
               <MonitorButton onClick={() => setStep("proxy")}>Show WhatsApp settings</MonitorButton>
