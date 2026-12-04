@@ -96,3 +96,31 @@ func TestPortalAppAssets(t *testing.T) {
 		t.Fatal("embedded directory must not be a public file server")
 	}
 }
+
+func TestPortalNetworkAlertsRequireRememberedSignIn(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		remembered bool
+		expiry     string
+	}{
+		{"signed out", false, ""}, {"IP grant only", false, "12:00 UTC"},
+		{"saved receipt", true, "12:00 UTC"}, {"saved changed network", true, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var page strings.Builder
+			if err := loginForm.Execute(&page, formData{Username: "test", Remembered: test.remembered, Expiry: test.expiry}); err != nil {
+				t.Fatal(err)
+			}
+			html, _, _ := strings.Cut(page.String(), "<script>")
+			for _, id := range []string{"network-alerts", "toggle-alerts", "renew-network"} {
+				if strings.Contains(html, `id="`+id+`"`) != test.remembered {
+					t.Fatalf("unexpected %s control for this sign-in state", id)
+				}
+			}
+			wantNative := test.remembered && test.expiry == ""
+			if strings.Contains(html, `id="network-resume" method="post" action="/"`) != wantNative {
+				t.Fatal("the saved-device form must support an explicit renewal without JavaScript")
+			}
+		})
+	}
+}
