@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ChartNoAxesCombined, Radio, Unplug, UserRound } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { ProxyClientDirectory } from "../../src/observability/proxy-clients";
 import type { ProxyProtocol, ProxyUsageHistory } from "../../src/observability/proxy-usage-history";
 import { postJson } from "./api";
@@ -16,7 +17,6 @@ import {
   useStaggerIn,
 } from "./monitoring-ui";
 import { OpenVpnRadar } from "./openvpn-graphics";
-import { useProxyRead } from "./proxy-board";
 import { ProxyWaiting } from "./proxy-overview";
 
 export const proxyNames = { socks5: "SOCKS5", mtproxy: "Telegram MTProxy", whatsapp: "WhatsApp" };
@@ -43,21 +43,26 @@ function emptyDirectory(
 
 export function ProxyPresence({
   protocol,
-  device,
+  path,
+  data,
+  error,
+  onRefresh,
   historyUsers,
   period,
   onTrend,
 }: {
   protocol: ProxyProtocol;
-  device: string;
+  path: string;
+  data?: ProxyClientDirectory;
+  error?: string;
+  onRefresh: () => void;
   historyUsers: ProxyUsageHistory["users"];
   period: string;
   onTrend: (username: string) => void;
 }) {
-  const [filter, setFilter] = useState<Filter>("online");
+  const [filter, setFilter] = useState<Filter>(protocol === "whatsapp" ? "all" : "online");
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(12);
-  const [revision, setRevision] = useState(0);
   const [target, setTarget] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState("");
@@ -66,15 +71,12 @@ export function ProxyPresence({
   );
   const lock = useRef(false);
   const list = useRef<HTMLUListElement>(null);
-  const path = `/api/proxy-clients?${new URLSearchParams({ device, protocol })}`;
-  const { data, error } = useProxyRead<ProxyClientDirectory>(path, revision, 30_000, {
-    retainOnError: false,
-    onFailure: () => {
-      setTarget(null);
-      setConfirmed(null);
-      setWriteError("");
-    },
-  });
+  const directoryFilters = useRef<HTMLDivElement>(null);
+  if (error && (target !== null || confirmed !== null || writeError)) {
+    setTarget(null);
+    setConfirmed(null);
+    setWriteError("");
+  }
   const accounts = data?.users ?? [];
   const online = accounts
     .filter((user) => (user.active ?? 0) > 0)
@@ -110,7 +112,7 @@ export function ProxyPresence({
         throw new Error(result.error || "The relay could not confirm the disconnect.");
       setConfirmed({ username: targetRow.username, sample: snapshot ?? null });
       setTarget(null);
-      setRevision((n) => n + 1);
+      onRefresh();
     } catch (reason) {
       setWriteError(
         reason instanceof Error ? reason.message : "The disconnect could not be confirmed.",
@@ -184,6 +186,19 @@ export function ProxyPresence({
             {num(sharedActive)} connections share an authorized IP across accounts.
           </p>
         )}
+        {sampled && online.length > 0 && (
+          <MonitorButton
+            size="sm"
+            onClick={() => {
+              setFilter("online");
+              setSearch("");
+              setLimit(12);
+              directoryFilters.current?.querySelector("button")?.focus();
+            }}
+          >
+            View connected users
+          </MonitorButton>
+        )}
       </MonitorPanel>
       <MonitorPanel
         className="proxy-directory"
@@ -201,19 +216,21 @@ export function ProxyPresence({
           />
         }
       >
-        <Segmented
-          label="Users to display"
-          value={filter}
-          options={[
-            { value: "online", label: "Connected" },
-            { value: "eligible", label: "With access" },
-            { value: "all", label: "All listed" },
-          ]}
-          onChange={(next) => {
-            setFilter(next);
-            setLimit(12);
-          }}
-        />
+        <div ref={directoryFilters}>
+          <Segmented
+            label="Users to display"
+            value={filter}
+            options={[
+              { value: "online", label: "Connected" },
+              { value: "eligible", label: "With access" },
+              { value: "all", label: "All listed" },
+            ]}
+            onChange={(next) => {
+              setFilter(next);
+              setLimit(12);
+            }}
+          />
+        </div>
         {error && (
           <MonitorNote tone="warn" role="alert">
             {error}
@@ -229,63 +246,78 @@ export function ProxyPresence({
           </MonitorNote>
         )}
         {rows.length ? (
-          <ul className="proxy-client-list" ref={list} aria-label="Proxy users">
-            {rows.slice(0, limit).map((user) => {
-              const amount = traffic.get(user.username);
-              const active = sampled ? user.active : null;
-              return (
-                <li key={user.username} data-online={active != null && active > 0}>
-                  <span className="proxy-user-symbol" aria-hidden="true">
-                    <UserRound />
-                  </span>
-                  <div className="proxy-user-info">
-                    <bdi>{user.username}</bdi>
-                    <span>
-                      {active == null
-                        ? "Activity unknown"
-                        : active > 0
-                          ? `${num(active)} active ${active === 1 ? "connection" : "connections"}`
-                          : "Offline"}
-                      {" · "}
-                      {user.eligible === true
-                        ? "Access granted"
-                        : user.eligible === false
-                          ? "Access disabled"
-                          : "Access unknown"}
+          <ScrollArea
+            type="auto"
+            className="proxy-directory-scroll"
+            viewportProps={{ tabIndex: 0, role: "region", "aria-label": "User directory list" }}
+          >
+            <ul className="proxy-client-list" ref={list} aria-label="Proxy users">
+              {rows.slice(0, limit).map((user) => {
+                const amount = traffic.get(user.username);
+                const active = sampled ? user.active : null;
+                return (
+                  <li key={user.username} data-online={active != null && active > 0}>
+                    <span className="proxy-user-symbol" aria-hidden="true">
+                      <UserRound />
                     </span>
-                  </div>
-                  <div className="proxy-user-traffic">
-                    <b>{amount == null ? "—" : bytes(amount)}</b>
-                    <small>{period}</small>
-                  </div>
-                  <MonitorButton
-                    size="sm"
-                    variant="ghost"
-                    className="proxy-row-icon"
-                    icon={<ChartNoAxesCombined />}
-                    aria-label={`View usage for ${user.username}`}
-                    title="View usage"
-                    onClick={() => onTrend(user.username)}
-                  />
-                  {user.canDisconnect && (
+                    <div className="proxy-user-info">
+                      <bdi>{user.username}</bdi>
+                      <span>
+                        {active == null
+                          ? "Activity unknown"
+                          : active > 0
+                            ? `${num(active)} active ${active === 1 ? "connection" : "connections"}`
+                            : "Offline"}
+                        {" · "}
+                        {user.inRadius === false
+                          ? "Historical account"
+                          : user.eligible === true
+                            ? "Access granted"
+                            : user.eligible === false
+                              ? "Access disabled"
+                              : "Access unknown"}
+                      </span>
+                      {protocol === "whatsapp" && active != null && active > 0 && (
+                        <span>
+                          {user.recentBytes == null
+                            ? "Awaiting a transfer sample"
+                            : `${bytes(user.recentBytes)} transferred since the previous sample`}
+                        </span>
+                      )}
+                    </div>
+                    <div className="proxy-user-traffic">
+                      <b>{amount == null ? "—" : bytes(amount)}</b>
+                      <small>{period}</small>
+                    </div>
                     <MonitorButton
                       size="sm"
                       variant="ghost"
-                      className="proxy-row-icon proxy-kick"
-                      icon={<Unplug />}
-                      disabled={!canKick(user) || busy}
-                      aria-label={`Disconnect ${user.username}`}
-                      title="Disconnect"
-                      onClick={() => {
-                        setWriteError("");
-                        setTarget(user.username);
-                      }}
+                      className="proxy-row-icon"
+                      icon={<ChartNoAxesCombined />}
+                      aria-label={`View usage for ${user.username}`}
+                      title="View usage"
+                      onClick={() => onTrend(user.username)}
                     />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                    {user.canDisconnect && (
+                      <MonitorButton
+                        size="sm"
+                        variant="ghost"
+                        className="proxy-row-icon proxy-kick"
+                        icon={<Unplug />}
+                        disabled={!canKick(user) || busy}
+                        aria-label={`Disconnect ${user.username}`}
+                        title="Disconnect"
+                        onClick={() => {
+                          setWriteError("");
+                          setTarget(user.username);
+                        }}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </ScrollArea>
         ) : (
           <ProxyWaiting title={emptyDirectory(data, error, filter, query)} />
         )}

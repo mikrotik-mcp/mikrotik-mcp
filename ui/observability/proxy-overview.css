@@ -271,6 +271,21 @@
 .proxy-ranking .clients-talker > :first-child {
   grid-area: user;
 }
+.proxy-ranking .clients-talker-identity {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  row-gap: 2px;
+}
+.proxy-ranking .clients-talker-identity bdi {
+  font-family: var(--font-mono);
+  color: var(--foreground);
+  white-space: normal;
+}
+.proxy-ranking .clients-talker-identity small {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
 .proxy-ranking .clients-talker > :last-child {
   grid-area: value;
 }
@@ -290,7 +305,6 @@
   height: 13px;
 }
 .proxy-table-wrap {
-  overflow: auto;
   max-height: 30rem;
   overscroll-behavior-x: contain;
 }
@@ -589,10 +603,16 @@
   list-style: none;
   padding: 0;
   margin: 0;
+}
+.proxy-directory-scroll [data-slot="scroll-area-viewport"] {
   max-height: 19rem;
-  overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+}
+.proxy-directory-scroll [data-slot="scroll-area-viewport"] > div {
+  display: block !important;
+}
+.proxy-directory-scroll:has(> [data-orientation="vertical"]) .proxy-client-list {
+  padding-inline-end: 10px;
 }
 .proxy-client-list li {
   display: grid;
@@ -625,9 +645,7 @@
   min-width: 0;
 }
 .proxy-user-info bdi {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-size: 13px;
   font-weight: 600;
   color: var(--foreground);

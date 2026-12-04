@@ -95,6 +95,7 @@ const fixture = (history: ProxyUsageHistory = usage) =>
   );
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(postJson).mockReset();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   document.body.append(host);
   root = createRoot(host);
@@ -311,6 +312,11 @@ test.each([
     await act(async () => root.render(h(View, { devices })));
     const list = () => host.querySelector('[aria-label="Proxy users"]');
     expect(list()?.textContent).toContain(online.username);
+    if (protocol === "whatsapp") {
+      expect(list()?.textContent).toContain("Mina");
+      expect(list()?.textContent).toContain("Revoked");
+      await click("Connected", host.querySelector('[aria-label="Users to display"]')!);
+    }
     expect(list()?.textContent).not.toContain("Mina");
     expect(host.querySelector(".proxy-live-counts")?.textContent).toContain(
       `${protocol === "whatsapp" ? 3 : 2}Connections`,
@@ -395,6 +401,164 @@ test("keeps a retained account selectable when it has no usage in the current wi
     "/api/proxy-usage?device=home&protocol=mtproxy&days=7&username=Former+user",
     expect.anything(),
   );
+});
+
+test("shows full usernames, historical membership and measured transfer for connected accounts", async () => {
+  const liveName = "account-with-a-long-authenticated-username";
+  const pastName = "long-retained-username-no-longer-in-radius";
+  const names = [liveName, "idle", "new-session"];
+  vi.mocked(api).mockImplementation(async (path) => {
+    if (path.startsWith("/api/proxy-clients?"))
+      return {
+        configured: true,
+        onlineAsOf: Date.now(),
+        eligibilityAvailable: true,
+        sharedActive: 1,
+        users: names.map((username, index) => ({
+          username,
+          eligible: true,
+          active: 1,
+          inRadius: true,
+          recentBytes: [2048, 0, null][index],
+          canDisconnect: false,
+        })),
+      };
+    if (path.startsWith("/api/proxy-usage?"))
+      return {
+        ...usage,
+        users: [liveName, pastName].map((username) => ({
+          username,
+          ...metrics,
+          lastActivityAt: bucketMs,
+        })),
+      };
+    if (path.startsWith("/api/whatsapp/usage?")) return { ...usage, channels: [], live: null };
+    return service;
+  });
+  await act(async () => root.render(h(WhatsAppProxyView, { devices })));
+  const ranks = [...host.querySelectorAll(".proxy-ranking .clients-talker-identity")];
+  const ranking = (name: string) =>
+    ranks.find((row) => row.querySelector("bdi")?.textContent === name);
+  expect(ranking(liveName)?.textContent).toContain("Connected");
+  expect(ranking(pastName)?.textContent).toContain("Historical account · Offline");
+  await click("View connected users");
+  const onlineRows = [...host.querySelectorAll(".proxy-client-list li")];
+  expect(onlineRows).toHaveLength(3);
+  for (const [name, value] of [
+    [liveName, "2.0 KiB transferred"],
+    ["idle", "0 B transferred"],
+    ["new-session", "Awaiting a transfer sample"],
+  ]) {
+    expect(
+      onlineRows.find((row) => row.querySelector("bdi")?.textContent === name)?.textContent,
+    ).toContain(value);
+  }
+  expect(host.querySelector(".proxy-client-list")?.textContent).not.toContain(pastName);
+});
+
+test("lists WhatsApp accounts with no named samples without assigning them aggregate traffic", async () => {
+  const directory = [
+    { username: "Idle", active: 0, eligible: true, canDisconnect: false },
+    { username: "Blocked", active: 0, eligible: false, canDisconnect: false },
+  ];
+  vi.mocked(api).mockImplementation(async (path) => {
+    if (path.startsWith("/api/proxy-clients?"))
+      return {
+        configured: true,
+        checkedAt: 1,
+        onlineAsOf: 1,
+        canDisconnect: false,
+        eligibilityAvailable: true,
+        users: directory,
+      };
+    if (path.startsWith("/api/proxy-usage?")) {
+      const selected = new URL(path, "http://localhost").searchParams.has("username");
+      return {
+        ...usage,
+        series: selected ? [] : usage.series,
+        users: [],
+        knownUsers: ["Idle", "Archived"],
+      };
+    }
+    if (path.startsWith("/api/whatsapp/usage?")) return { ...usage, channels: [], live: null };
+    return service;
+  });
+  await act(async () => root.render(h(WhatsAppProxyView, { devices })));
+  const rows = [...host.querySelectorAll<HTMLTableRowElement>(".proxy-table tbody tr")];
+  expect(
+    rows
+      .map((row) => row.querySelector("th")!.textContent!.trim())
+      .sort((a, b) => a.localeCompare(b)),
+  ).toEqual(["Archived", "Blocked", "Idle"]);
+  for (const row of rows) {
+    const cells = [...row.querySelectorAll("td")].map((cell) => cell.textContent);
+    expect(cells.join(" ")).not.toMatch(/\d/);
+  }
+  const ranking = host.querySelector(".proxy-ranking");
+  for (const name of ["Idle", "Blocked", "Archived"])
+    expect(ranking?.textContent).not.toContain(name);
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Usage by user"]')!.click(),
+  );
+  const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+  for (const name of ["Idle", "Blocked", "Archived"])
+    expect(options.filter((option) => option.textContent?.trim() === name)).toHaveLength(1);
+  await act(async () =>
+    options.find((option) => option.textContent?.trim() === "Blocked")!.click(),
+  );
+  expect(api).toHaveBeenCalledWith(
+    "/api/proxy-usage?device=home&protocol=whatsapp&days=7&username=Blocked",
+    expect.anything(),
+  );
+  expect(host.querySelectorAll(".proxy-table tbody tr")).toHaveLength(1);
+  expect(host.querySelector(".proxy-table tbody th")?.textContent?.trim()).toBe("Blocked");
+  expect(host.querySelector(".proxy-usage .proxy-timeline .proxy-history-plot")).toBeNull();
+});
+
+test("drops a selected directory-only WhatsApp identity when directory access expires", async () => {
+  let canReadDirectory = true;
+  const name = "Directory-only account";
+  vi.useFakeTimers();
+  try {
+    vi.mocked(api).mockImplementation(async (path) => {
+      if (path.startsWith("/api/proxy-clients?")) {
+        if (!canReadDirectory)
+          throw Object.assign(new Error("Directory read forbidden"), { status: 403 });
+        return {
+          configured: true,
+          checkedAt: 1,
+          onlineAsOf: 1,
+          canDisconnect: false,
+          eligibilityAvailable: true,
+          users: [{ username: name, active: 0, eligible: true, canDisconnect: false }],
+        };
+      }
+      if (path.startsWith("/api/proxy-usage?"))
+        return { ...usage, users: [], knownUsers: ["Retained"] };
+      if (path.startsWith("/api/whatsapp/usage?")) return { ...usage, channels: [], live: null };
+      return service;
+    });
+    await act(async () => root.render(h(WhatsAppProxyView, { devices })));
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>(`[aria-label="View usage for ${name}"]`)!.click(),
+    );
+    expect(host.querySelector(".proxy-timeline")?.textContent).toContain(name);
+    canReadDirectory = false;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_001);
+    });
+    expect(host.textContent).not.toContain(name);
+    await act(async () =>
+      host
+        .querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Usage by user"]')!
+        .click(),
+    );
+    const picker = document.querySelector('[role="listbox"]');
+    expect(picker?.textContent).not.toContain(name);
+    expect(picker?.textContent).toContain("Retained");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test.each(["Forbidden by access scope", "Directory temporarily unavailable"])(

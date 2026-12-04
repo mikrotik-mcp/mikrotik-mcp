@@ -182,6 +182,7 @@ export function RowSpark({
 export interface TalkerBar {
   key: string;
   label: string;
+  description?: string;
   pct: number;
   value: string;
   tone: "good" | "warn";
@@ -195,7 +196,14 @@ export function TalkerBars({ items }: { items: TalkerBar[] }): ReactNode {
     <div className="clients-talkers kit-tips">
       {items.map((it) => (
         <div key={it.key} className="clients-talker" {...(it.tip ? tipProps(it.tip) : {})}>
-          <span className="clients-mono clients-trunc text-fg-secondary">{it.label}</span>
+          {it.description ? (
+            <span className="clients-talker-identity">
+              <bdi>{it.label}</bdi>
+              <small>{it.description}</small>
+            </span>
+          ) : (
+            <span className="clients-mono clients-trunc text-fg-secondary">{it.label}</span>
+          )}
           <span className="monitor-bar">
             <span data-tone={it.tone} style={{ width: `${Math.max(0, Math.min(100, it.pct))}%` }} />
           </span>

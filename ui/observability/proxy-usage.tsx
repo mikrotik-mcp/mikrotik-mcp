@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, ChartNoAxesColumn, UsersRound } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import type { ProxyClientDirectory } from "../../src/observability/proxy-clients";
 import type { ProxyProtocol, ProxyUsageHistory } from "../../src/observability/proxy-usage-history";
 import { TalkerBars } from "./clients-charts";
 import { bytes, num } from "./format";
@@ -198,6 +200,14 @@ export function ProxyUsage({
   const [view, setView] = useState<MetricView>("traffic");
   const [ranking, setRanking] = useState<"rank" | "share">("rank");
   const timeline = useRef<HTMLHeadingElement>(null);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
+  const directoryPath = `/api/proxy-clients?${new URLSearchParams({ device, protocol })}`;
+  const { data: directory, error: directoryError } = useProxyRead<ProxyClientDirectory>(
+    directoryPath,
+    directoryRevision,
+    30_000,
+    { retainOnError: false },
+  );
   const params = new URLSearchParams({ device, protocol, days: String(days) });
   if (username) params.set("username", username);
   const { data, error } = useProxyRead<ProxyUsageHistory>(`/api/proxy-usage?${params}`, 0, 30_000, {
@@ -214,10 +224,27 @@ export function ProxyUsage({
   );
   const activeUsers = users.filter((u) => u.bytes || u.connections || u.peakActive);
   const measuredUsers = users.filter((user) => user.bytes > 0);
+  const directoryByName = new Map((directory?.users ?? []).map((user) => [user.username, user]));
+  function accountStatus(name: string) {
+    const user = directoryByName.get(name);
+    const historical =
+      protocol === "whatsapp" &&
+      directory?.eligibilityAvailable &&
+      (!user || user.inRadius === false);
+    const live =
+      directory?.onlineAsOf == null || user?.active === null
+        ? "Live status unknown"
+        : user?.active
+          ? "Connected"
+          : "Offline";
+    return historical ? `Historical account · ${live}` : live;
+  }
   const attributedTotal = measuredUsers.reduce((sum, user) => sum + user.bytes, 0);
-  const tiles = measuredUsers
-    .slice(0, 6)
-    .map((user) => ({ name: user.username, detail: user.username, value: user.bytes }));
+  const tiles = measuredUsers.slice(0, 6).map((user) => ({
+    name: user.username,
+    detail: accountStatus(user.username),
+    value: user.bytes,
+  }));
   const rest = measuredUsers.slice(6);
   if (rest.length)
     tiles.push({
@@ -227,15 +254,32 @@ export function ProxyUsage({
     });
   const selectedUsers = username ? users.filter((u) => u.username === username) : users;
   const detail = selectedUsers.find((user) => user.username === inspected);
-  const samples = Boolean(data?.series.length);
   const status = data?.status;
   const usernames = new Set([...(data?.knownUsers ?? []), ...users.map((user) => user.username)]);
-  if (username) usernames.add(username);
+  if (protocol === "whatsapp" && data) {
+    for (const user of directory?.users ?? []) usernames.add(user.username);
+  } else if (protocol !== "whatsapp" && username) {
+    usernames.add(username);
+  }
+  const names = [...usernames].sort((a, b) => a.localeCompare(b));
+  const measuredNames = new Set(users.map((user) => user.username));
+  const unmeasured =
+    protocol === "whatsapp"
+      ? names.filter((name) => (!username || name === username) && !measuredNames.has(name))
+      : [];
+  const tableCount = selectedUsers.length + unmeasured.length;
+  const missingMeasurement = protocol === "whatsapp" && !!username && !selectedUsers.length;
+  const samples = Boolean(data?.series.length) && !missingMeasurement;
+  const lostSelection =
+    protocol === "whatsapp" &&
+    !!data &&
+    !!(directory || directoryError) &&
+    !!username &&
+    !usernames.has(username);
+  if (lostSelection) setUsername("");
   const options = [
     { value: "", label: "All users" },
-    ...[...usernames]
-      .sort((a, b) => a.localeCompare(b))
-      .map((user) => ({ value: user, label: user })),
+    ...names.map((user) => ({ value: user, label: user })),
   ];
   const statusTone =
     status === "collecting" ? "good" : status === "unavailable" ? "warn" : "default";
@@ -244,11 +288,16 @@ export function ProxyUsage({
       ? "Usage collection is not configured"
       : status === "unavailable"
         ? "Usage counters are unavailable"
-        : "No measured intervals in this window";
+        : missingMeasurement
+          ? "No individual usage recorded in this period"
+          : "No measured intervals in this window";
   return (
     <div className="proxy-usage">
       <ProxyPresence
-        device={device}
+        path={directoryPath}
+        data={directory}
+        error={directoryError}
+        onRefresh={() => setDirectoryRevision((value) => value + 1)}
         protocol={protocol}
         historyUsers={users}
         period={days === "all" ? "All time" : days === 1 ? "Last 24h" : `Last ${days} days`}
@@ -327,7 +376,7 @@ export function ProxyUsage({
           hint="At a recorded sample"
         />
         <Metric
-          label={username ? "Last activity" : "Active users"}
+          label={username ? "Last activity" : "Users with activity"}
           value={
             username
               ? selectedUsers[0]?.lastActivityAt
@@ -383,10 +432,12 @@ export function ProxyUsage({
                   ? "Recording resumes when the counters are reachable."
                   : status === "unconfigured"
                     ? "This router needs a per-user counter source."
-                    : "The first counter reading sets a baseline for subsequent usage.")}
+                    : missingMeasurement
+                      ? null
+                      : "The first counter reading sets a baseline for subsequent usage.")}
             </ProxyWaiting>
           )}
-          {data?.lastSampleAt != null && (
+          {data?.lastSampleAt != null && !missingMeasurement && (
             <div className="proxy-sample-note" aria-label="Recording coverage">
               <span>
                 {data.series.length} {data.series.length === 1 ? "interval" : "intervals"} with
@@ -412,7 +463,7 @@ export function ProxyUsage({
         <MonitorPanel
           className="proxy-ranking"
           title="Highest transfer"
-          description="Across measured accounts in this window"
+          description="Traffic totals for the selected period"
           extra={
             <Segmented
               value={ranking}
@@ -438,20 +489,28 @@ export function ProxyUsage({
               items={measuredUsers.slice(0, 5).map((u) => ({
                 key: u.username,
                 label: u.username,
+                description: accountStatus(u.username),
                 value: bytes(u.bytes),
-                pct: (100 * u.bytes) / activeUsers[0].bytes,
+                pct: (100 * u.bytes) / measuredUsers[0].bytes,
                 tone: "good",
                 tip: {
                   title: u.username,
                   rows: [
                     { label: "Transfer", value: bytes(u.bytes) },
                     { label: "Connections", value: displayCount(u.connections) },
+                    { label: "Account status", value: accountStatus(u.username) },
                   ],
                 },
               }))}
             />
           ) : (
-            <ProxyWaiting title={data ? "No user traffic recorded" : "Waiting for usage"} />
+            <ProxyWaiting
+              title={
+                data
+                  ? "No traffic attributed to individual users in this period"
+                  : "Waiting for usage"
+              }
+            />
           )}
         </MonitorPanel>
       </div>
@@ -460,22 +519,27 @@ export function ProxyUsage({
         extra={
           <span className="proxy-unit">
             <ChartNoAxesColumn aria-hidden="true" />
-            {selectedUsers.length} {selectedUsers.length === 1 ? "user" : "users"}
+            {tableCount} {tableCount === 1 ? "user" : "users"}
           </span>
         }
         flush
       >
-        {selectedUsers.length ? (
-          <div
-            className="proxy-table-wrap"
-            tabIndex={0}
-            role="region"
-            aria-label="Per-user usage table"
+        {tableCount ? (
+          <ScrollArea
+            type="auto"
+            orientation="both"
+            viewportProps={{
+              className: "proxy-table-wrap",
+              tabIndex: 0,
+              role: "region",
+              "aria-label": "Per-user usage table",
+            }}
           >
             <table className="proxy-table">
               <thead>
                 <tr>
                   <th>User</th>
+                  <th>Account status</th>
                   <th>Total transfer</th>
                   <th>
                     <ArrowDownLeft />
@@ -533,6 +597,7 @@ export function ProxyUsage({
                           <bdi>{user.username}</bdi>
                         </button>
                       </th>
+                      <td>{accountStatus(user.username)}</td>
                       <td>{bytes(user.bytes)}</td>
                       <td>{user.downloadBytes == null ? "—" : bytes(user.downloadBytes)}</td>
                       <td>{user.uploadBytes == null ? "—" : bytes(user.uploadBytes)}</td>
@@ -545,9 +610,26 @@ export function ProxyUsage({
                     </tr>
                   </RowMenu>
                 ))}
+                {unmeasured.map((name) => (
+                  <tr key={name}>
+                    <th scope="row">
+                      <button
+                        type="button"
+                        title={`Filter history for ${name}`}
+                        onClick={() => setUsername(name)}
+                      >
+                        <bdi>{name}</bdi>
+                      </button>
+                    </th>
+                    <td>{accountStatus(name)}</td>
+                    <td colSpan={7} className="text-muted-foreground">
+                      No individual usage recorded in this period
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         ) : (
           <ProxyWaiting
             title={
@@ -568,6 +650,7 @@ export function ProxyUsage({
         >
           <DetailList
             items={[
+              { label: "Account status", value: accountStatus(detail.username) },
               { label: "Total transfer", value: bytes(detail.bytes) },
               {
                 label: "Download",
