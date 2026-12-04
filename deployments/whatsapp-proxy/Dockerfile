@@ -4,6 +4,7 @@ WORKDIR /src
 COPY portal/go.mod portal/go.sum ./
 RUN go mod download
 COPY portal/*.go portal/form.html ./
+COPY portal/pwa/ ./pwa/
 ARG TARGETOS
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/whatsapp-portal . \

@@ -8,4 +8,6 @@
 !portal/go.sum
 !portal/*.go
 !portal/form.html
+!portal/pwa/
+!portal/pwa/**
 portal/*_test.go
