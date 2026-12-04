@@ -41,6 +41,7 @@ func TestPortalAppAssets(t *testing.T) {
 		"/sw.js":                "text/javascript; charset=utf-8",
 		"/icon-180.png":         "image/png",
 		"/icon-192.png":         "image/png",
+		"/badge-96.png":         "image/png",
 		"/icon-512.png":         "image/png",
 	}
 	for path, mime := range files {
@@ -122,5 +123,39 @@ func TestPortalNetworkAlertsRequireRememberedSignIn(t *testing.T) {
 				t.Fatal("the saved-device form must support an explicit renewal without JavaScript")
 			}
 		})
+	}
+}
+
+func TestPortalPageAndWorkerLocationPolicy(t *testing.T) {
+	const origin = "https://portal.example.net"
+	p := loginPortal{hostname: "portal.example.net"}
+	for _, test := range []struct{ path, connections string }{
+		{"/", "connect-src 'self' https://ipu.revue.ir/ip"},
+		{"/sw.js", "connect-src 'self'"},
+	} {
+		out := httptest.NewRecorder()
+		p.ServeHTTP(out, httptest.NewRequest(http.MethodGet, origin+test.path, nil))
+		found := false
+		for _, directive := range strings.Split(out.Header().Get("Content-Security-Policy"), ";") {
+			directive = strings.TrimSpace(directive)
+			if strings.HasPrefix(directive, "connect-src ") {
+				if directive != test.connections {
+					t.Fatalf("%s: unexpected location provider policy %q", test.path, directive)
+				}
+				found = true
+			}
+		}
+		if !found || out.Code != http.StatusOK {
+			t.Fatalf("%s: missing portal connection policy", test.path)
+		}
+		if test.path == "/" {
+			// A browser may serialize the Origin as null on a no-referrer POST.
+			// Check this call's own options in the rendered (CSP-pinned) script.
+			_, call, present := strings.Cut(out.Body.String(), `read("/public-location", {`)
+			options, _, closed := strings.Cut(call, `})).json()`)
+			if !present || !closed || !strings.Contains(options, `referrerPolicy: "same-origin"`) {
+				t.Fatal("the credentialless public location POST needs its own same-origin referrer policy")
+			}
+		}
 	}
 }
