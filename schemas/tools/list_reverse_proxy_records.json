@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_reverse_proxy_records",
+  "type": "object",
+  "properties": {
+    "disabled": {
+      "description": "Select only disabled or only enabled SNI records. Omit for all.",
+      "type": "boolean"
+    },
+    "count_only": {
+      "description": "Read only the number of matching records.",
+      "type": "boolean"
+    },
+    "offset": {
+      "description": "Start of the 50-record page. Defaults to zero.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000
+    }
+  },
+  "additionalProperties": false
+}

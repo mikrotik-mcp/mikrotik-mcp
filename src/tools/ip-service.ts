@@ -9,7 +9,14 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError, isEmpty, portConflictError, Cmd, quoted } from "../core/routeros";
+import {
+  looksLikeError,
+  isEmpty,
+  portConflictError,
+  commandUnsupported,
+  Cmd,
+  quoted,
+} from "../core/routeros";
 
 /**
  * Select exactly the ONE configurable `/ip service` row for a name.
@@ -25,7 +32,86 @@ import { looksLikeError, isEmpty, portConflictError, Cmd, quoted } from "../core
  */
 const staticService = (name: string): string => `[find name=${quoted(name)} and !dynamic]`;
 
+const reverseProxyPage = z.object({
+  rows: z
+    .array(
+      z.object({
+        id: z.string().regex(/^\*[0-9a-f]{1,16}$/i),
+        sni: z
+          .string()
+          .max(253)
+          .regex(/^[^\p{C}\s]*$/u),
+        disabled: z.boolean(),
+      }),
+    )
+    .max(50),
+  total: z.number().int().nonnegative(),
+});
+
 export const ipServiceTools: ToolModule = [
+  defineTool({
+    name: "list_reverse_proxy_records",
+    title: "List HTTPS Reverse Proxy SNI Records",
+    annotations: READ,
+    description:
+      "Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=false to select enabled records or true for disabled records. Use count_only=true to return just the filtered count. Otherwise return up to 50 records per page with stable ID, SNI and disabled state. Backend addresses, certificates and comments are omitted. Use list_ip_services separately for listener state.",
+    inputSchema: {
+      disabled: z
+        .boolean()
+        .optional()
+        .describe("Select only disabled or only enabled SNI records. Omit for all."),
+      count_only: z.boolean().optional().describe("Read only the number of matching records."),
+      offset: z
+        .number()
+        .int()
+        .min(0)
+        .max(1_000_000)
+        .optional()
+        .describe("Start of the 50-record page. Defaults to zero."),
+    },
+    async handler({ disabled, count_only, offset = 0 }, ctx) {
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000)
+        throw new Error("Invalid reverse proxy offset.");
+      const filter = new Cmd("")
+        .raw(disabled === undefined ? undefined : "where")
+        .bool("disabled", disabled)
+        .build()
+        .trim();
+      const find = new Cmd("/ip/reverse-proxy/find").raw(filter).build();
+      const count = new Cmd("/ip/reverse-proxy/print count-only").raw(filter).build();
+      // Fetch only the requested fields for the selected IDs inside the router.
+      // In particular, the plain count command never even reads their SNI.
+      const page = `{ :local ids [${find}]; :local rows [:toarray ""]; :foreach id in=[:pick $ids ${offset} ${offset + 50}] do={ :local sni [/ip/reverse-proxy/get $id sni]; :local off [/ip/reverse-proxy/get $id disabled]; :set ($rows->[:len $rows]) {"id"=[:tostr $id];"sni"=[:tostr $sni];"disabled"=$off}; }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]}]; }`;
+      let raw: string;
+      try {
+        raw = (
+          await executeMikrotikCommand(count_only ? count : page, ctx, { maxMs: 6000 })
+        ).trim();
+      } catch {
+        throw new Error("Cannot read reverse proxy records on this router.");
+      }
+      if (commandUnsupported(raw))
+        throw new Error("The reverse proxy menu is unavailable on this router.");
+      if (count_only) {
+        const total = Number(raw);
+        if (!/^\d+$/.test(raw) || !Number.isSafeInteger(total))
+          throw new Error("Invalid reverse proxy count.");
+        return { text: JSON.stringify({ count: total }), structuredContent: { count: total } };
+      }
+      try {
+        const data = reverseProxyPage.parse(JSON.parse(raw));
+        if (data.rows.length !== Math.max(0, Math.min(50, data.total - offset)))
+          throw new Error("Incomplete page");
+        const end = offset + data.rows.length;
+        const result = { ...data, nextOffset: end < data.total ? end : null };
+        return { text: JSON.stringify(result), structuredContent: result };
+      } catch {
+        throw new Error(
+          "Could not read the reverse proxy page. Check RouterOS support and refresh the inventory.",
+        );
+      }
+    },
+  }),
   defineTool({
     name: "list_ip_services",
     title: "List IP Management Services",
