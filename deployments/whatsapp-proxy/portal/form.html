@@ -219,6 +219,8 @@ SOFTWARE.
       .meta .rule { color: var(--line); }
       .alert { padding: .5rem .75rem; border: 1px solid color-mix(in srgb, var(--error) 40%, transparent); border-radius: .25rem; background: var(--error-bg); color: var(--error); font-size: .8rem; }
       .hint { margin: 0; overflow-wrap: anywhere; }
+      .network-alerts { display: grid; gap: .6rem; }
+      .network-alerts .hint { font-size: .8125rem; }
       .network-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1rem; font-size: .8125rem; }
       dt { color: var(--subtle); }
       dd { text-align: end; overflow-wrap: anywhere; }
@@ -274,7 +276,7 @@ SOFTWARE.
               <div><dt>City (approx.)</dt><dd id="peer-city">Unavailable</dd></div>
               <div><dt>Country</dt><dd id="peer-country">Unavailable</dd></div>
             </dl>
-            {{if .Expiry}}
+            {{if and .Expiry (not .Remembered)}}
             <p class="peer-note" id="peer-changed" role="status" hidden>
               This receipt is for <bdi>{{.PeerIP}}</bdi>. <a href="/">Reopen portal</a> to activate your current network.
             </p>
@@ -287,13 +289,13 @@ SOFTWARE.
             <p class="alert" role="alert">The sign-in form has been refreshed. Try again. If this keeps happening, open the portal in your browser and allow cookies for this site.</p>
             {{end}}
             {{if .Expiry}}
-            <p class="hint">Access for this network expires at <bdi>{{.Expiry}}</bdi>.</p>
+            <p class="hint" id="network-expiry">Access for this network expires at <bdi>{{.Expiry}}</bdi>.</p>
             {{if .RememberUnavailable}}
             <p class="alert" role="status">The saved-device limit has been reached. This network has access. Sign in again when you switch networks.</p>
             {{end}}
-            <a class="action" href="{{.Endpoint.Link}}" referrerpolicy="no-referrer">Open WhatsApp {{template "arrow"}}</a>
+            <a class="action" id="open-whatsapp" href="{{.Endpoint.Link}}" referrerpolicy="no-referrer">Open WhatsApp {{template "arrow"}}</a>
             {{else if .Remembered}}
-            <form method="post" action="/">
+            <form id="network-resume" method="post" action="/">
               <input type="hidden" name="csrf" value="{{.Token}}" />
               <p class="hint">Continue to allow this network. Devices sharing your public IP can use the proxy for the duration of the grant.</p>
               <button class="action" type="submit" name="action" value="resume">Allow this network {{template "arrow"}}</button>
@@ -332,6 +334,16 @@ SOFTWARE.
                 {{template "arrow"}}
               </button>
             </form>
+            {{end}}
+            {{if .Remembered}}
+            <section id="network-alerts" class="network-alerts" aria-labelledby="alerts-heading" hidden>
+              <h2 class="separator" id="alerts-heading">Network alerts</h2>
+              <p class="hint" id="alert-preference" role="status"></p>
+              <button type="button" class="outline" id="toggle-alerts" hidden>Enable network alerts</button>
+              <p class="hint" id="network-state" role="status" hidden></p>
+              <button type="button" class="action" id="renew-network" hidden>Allow this network {{template "arrow"}}</button>
+              <a class="text-link" id="network-reopen" href="/" hidden>Reopen portal</a>
+            </section>
             {{end}}
             <div class="separator">Proxy options</div>
             <div class="choices">
@@ -556,9 +568,199 @@ SOFTWARE.
       if (standalone.addEventListener) standalone.addEventListener("change", updateInstallButton);
       else if (standalone.addListener) standalone.addListener(updateInstallButton);
       updateInstallButton();
-      if ("serviceWorker" in navigator && window.isSecureContext) {
-        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      function setUpNetworkAlerts(panel, workerReady) {
+        const toggle = document.getElementById("toggle-alerts");
+        const preference = document.getElementById("alert-preference");
+        const status = document.getElementById("network-state");
+        const renew = document.getElementById("renew-network");
+        const reopen = document.getElementById("network-reopen");
+        const resumeForm = document.getElementById("network-resume");
+        const openWhatsApp = document.getElementById("open-whatsapp");
+        const expiry = document.getElementById("network-expiry");
+        const heading = document.getElementById("heading");
+        const subtitle = document.querySelector(".card-head .subtitle");
+        const tag = "wa-network-check";
+        let registration, enabled = false, remembered = true, changeId = null, timer;
+        let checking = false, checkAgain = false, renewing = false;
+        panel.hidden = false;
+
+        function updatePreference() {
+          const supported = !!registration?.active && typeof Notification !== "undefined" && !!registration.showNotification;
+          const denied = supported && Notification.permission === "denied";
+          toggle.hidden = !remembered || (!enabled && (!supported || denied));
+          toggle.textContent = enabled ? "Disable network alerts" : "Enable network alerts";
+          preference.textContent = !remembered ? "" : denied
+            ? "Notifications are blocked. Allow them in your browser settings, or keep this portal open to see network changes."
+            : !supported ? "This browser cannot show device notifications. Network changes still appear here while the portal is open."
+            : enabled ? (registration.sync || registration.periodicSync
+                ? "Alerts are on. When your public IP changes, tap the notification to allow the new network. Your browser schedules background checks."
+                : "Alerts are on while this portal is open. This browser does not support background checks.")
+            : "Get a device notification when your public IP changes.";
+        }
+
+        function workerMessage(type) {
+          return new Promise((resolve, reject) => {
+            const worker = registration?.active;
+            if (!worker) return reject(new Error("Worker unavailable"));
+            const channel = new MessageChannel();
+            const timeout = setTimeout(() => { channel.port1.close(); reject(new Error("Worker unavailable")); }, 6000);
+            channel.port1.onmessage = ({ data }) => {
+              clearTimeout(timeout);
+              channel.port1.close();
+              if (data?.type === "wa-network-preference" && typeof data.enabled === "boolean") resolve(data);
+              else reject(new Error("Unexpected worker response"));
+            };
+            worker.postMessage({ type }, [channel.port2]);
+          });
+        }
+
+        async function scheduleBackground(includePeriodic = false) {
+          if (!enabled || !remembered || !registration) return;
+          try {
+            if (registration.sync && !(await registration.sync.getTags()).includes(tag)) await registration.sync.register(tag);
+          } catch { /* An active page still checks while background scheduling is restricted. */ }
+          if (!includePeriodic || !registration.periodicSync || !navigator.permissions) return;
+          try {
+            const permission = await navigator.permissions.query({ name: "periodic-background-sync" });
+            if (permission.state === "granted" && !(await registration.periodicSync.getTags()).includes(tag)) {
+              await registration.periodicSync.register(tag, { minInterval: 24 * 60 * 60 * 1000 });
+            }
+          } catch { /* Periodic checks are optional and browser-scheduled. */ }
+        }
+
+        const fetchOptions = { credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error" };
+        async function readNetwork() {
+          const response = await fetch("/network-status", { ...fetchOptions, signal: AbortSignal.timeout?.(8000) });
+          if (!response.ok) throw new Error("Status unavailable");
+          return response.json();
+        }
+        function showNetwork(data) {
+          const changed = data.state === "changed";
+          if (data.state === "signed-out") remembered = false;
+          else if (changed || data.state === "current") remembered = true;
+          if (openWhatsApp) {
+            openWhatsApp.hidden = expiry.hidden = data.state !== "current";
+            heading.textContent = !remembered ? "Sign in again" : changed ? "Network access needed"
+              : data.state === "current" ? "You’re connected" : "Check network access";
+            subtitle.textContent = !remembered ? "Open the portal to sign in again." : changed
+              ? "Confirm access for your current network." : data.state === "current"
+                ? "Open your proxy settings in WhatsApp." : "Reopen the portal to check your connection.";
+          }
+          changeId = changed && data.reason === "network-changed" && typeof data.changeId === "string" ? data.changeId : null;
+          if (resumeForm) resumeForm.hidden = !!changeId || !remembered || data.state === "current";
+          renew.hidden = !changeId;
+          reopen.hidden = remembered && ((data.state === "current" && !resumeForm) || !!changeId || (changed && !!resumeForm));
+          status.hidden = data.state === "current";
+          const message = !remembered ? "Your saved sign-in has ended. Reopen the portal to sign in again."
+            : data.state === "current" ? ""
+            : !changed ? "The portal could not check this network. Reopen it to try again."
+            : data.reason === "network-changed" ? "Your public IP has changed. Allow this network to continue using the proxy."
+            : data.reason === "lease-expired" ? "Access for this network has expired."
+            : "This network needs access.";
+          if (status.textContent !== message) status.textContent = message;
+          updatePreference();
+        }
+        async function check() {
+          if (document.hidden || !navigator.onLine || renewing) return;
+          if (checking) { checkAgain = true; return; }
+          checking = true;
+          try {
+            let result;
+            if (enabled && registration?.active) {
+              try {
+                const reply = await workerMessage("wa-network-check");
+                enabled = reply.enabled;
+                if (["changed", "current", "signed-out"].includes(reply.state)) result = reply;
+              } catch { /* A missing or updating worker can still use the foreground check. */ }
+            }
+            result ??= await readNetwork();
+            if (!renewing && navigator.onLine) showNetwork(result);
+          } catch { if (!renewing) showNetwork({ state: "unavailable" }); }
+          finally {
+            checking = false;
+            if (checkAgain) { checkAgain = false; scheduleCheck(); }
+          }
+        }
+        function scheduleCheck() {
+          clearTimeout(timer);
+          if (!document.hidden) timer = setTimeout(check, 150);
+        }
+
+        toggle.addEventListener("click", async () => {
+          toggle.disabled = true;
+          try {
+            if (!enabled && Notification.permission !== "granted") {
+              const permission = await Notification.requestPermission();
+              if (permission !== "granted") {
+                updatePreference();
+                if (permission === "default") preference.textContent = "Alerts are off. You can enable them here later.";
+                return;
+              }
+            }
+            const turningOn = !enabled;
+            const reply = await workerMessage(turningOn ? "wa-network-enable" : "wa-network-disable");
+            enabled = reply.enabled;
+            updatePreference();
+            if (turningOn && enabled) {
+              void scheduleBackground(true);
+              if (["current", "changed", "signed-out"].includes(reply.state)) showNetwork(reply);
+              else scheduleCheck();
+            }
+            if (enabled !== turningOn) preference.textContent = "The alert preference could not be saved. Try again.";
+          } catch { preference.textContent = "The alert preference could not be saved. Try again."; }
+          finally { toggle.disabled = false; }
+        });
+
+        renew.addEventListener("click", async () => {
+          const expected = changeId;
+          if (!expected || renewing) return;
+          renewing = true;
+          renew.disabled = true;
+          try {
+            const fresh = await readNetwork();
+            if (fresh.state !== "changed" || fresh.reason !== "network-changed" || fresh.changeId !== expected || !fresh.csrf) {
+              showNetwork(fresh);
+              return;
+            }
+            const response = await fetch("/network-renew", { ...fetchOptions,
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ changeId: expected, csrf: fresh.csrf }),
+            });
+            if (!response.ok) throw new Error("Renewal failed");
+            window.location.replace("/");
+          } catch { showNetwork({ state: "unavailable" }); }
+          finally { renewing = false; renew.disabled = false; }
+        });
+
+        window.addEventListener("online", () => { void scheduleBackground(); scheduleCheck(); });
+        window.addEventListener("offline", () => {
+          clearTimeout(timer);
+          showNetwork({ state: "unavailable" });
+          void scheduleBackground();
+        });
+        document.addEventListener("visibilitychange", scheduleCheck);
+        window.addEventListener("pageshow", scheduleCheck);
+        navigator.connection?.addEventListener("change", scheduleCheck);
+        // Some devices switch from Wi-Fi to cellular without an offline or connection event.
+        setInterval(scheduleCheck, 60000);
+        updatePreference();
+        if (workerReady) workerReady.then(async reg => {
+          registration = reg;
+          const reply = await workerMessage("wa-network-preference");
+          enabled = reply.enabled;
+          updatePreference();
+          if (enabled) void scheduleBackground(true);
+          scheduleCheck();
+        }).catch(() => { updatePreference(); scheduleCheck(); });
+        scheduleCheck();
       }
+
+      const alertsPanel = document.getElementById("network-alerts");
+      const workerReady = "serviceWorker" in navigator && window.isSecureContext
+        ? navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready)
+        : null;
+      if (alertsPanel) setUpNetworkAlerts(alertsPanel, workerReady);
+      else workerReady?.catch(() => {});
     </script>
   </body>
 </html>
