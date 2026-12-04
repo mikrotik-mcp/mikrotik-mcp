@@ -32,12 +32,16 @@ type proxyEndpoint struct {
 	Link  string
 }
 type formData struct {
-	Persian  bool
-	Token    string
-	Retry    bool
-	Username string
-	Expiry   string
-	Endpoint proxyEndpoint
+	PeerIP              string
+	Token               string
+	Retry               bool
+	Denied              bool
+	Forget              bool
+	Remembered          bool
+	RememberUnavailable bool
+	Username            string
+	Expiry              string
+	Endpoint            proxyEndpoint
 }
 
 func phoneEndpoint(host, chat, media string) (proxyEndpoint, error) {
@@ -74,13 +78,15 @@ type loginAttempt struct {
 	count int
 }
 type loginPortal struct {
-	endpoint proxyEndpoint
-	gate     *gate
-	hostname string
-	login    func(context.Context, string, string) (time.Duration, error)
-	slots    chan struct{}
-	mu       sync.Mutex
-	limits   map[netip.Addr]loginAttempt
+	locations *peerLocations
+	endpoint  proxyEndpoint
+	gate      *gate
+	hostname  string
+	login     func(context.Context, string, string) (time.Duration, error)
+	leaseTTL  time.Duration
+	slots     chan struct{}
+	mu        sync.Mutex
+	limits    map[netip.Addr]loginAttempt
 }
 
 func (p *loginPortal) admit(ip netip.Addr, now time.Time) bool {
@@ -137,18 +143,19 @@ func showSignIn(w http.ResponseWriter, r *http.Request, data formData, status in
 	}
 	http.SetCookie(w, &http.Cookie{Name: formCookie, Value: data.Token, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 600})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	data.Retry = status == http.StatusForbidden
+	data.Retry = status == http.StatusForbidden && !data.Denied
 	w.WriteHeader(status)
 	loginForm.Execute(w, data)
 }
 
 func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet")
+	w.Header().Set("Content-Language", "en")
 	w.Header().Set("Cache-Control", "no-store")
 	// A native form POST under no-referrer can send Origin: null, even to itself.
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'sha256-BOd93siz1yE89xWk8f3+StG6EC2B3GAApZTeKaaiywM='; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'sha256-MUcy5nbtOmRVgRysELAtOLbvxN7fmHqKX/zKtba/ONk='; style-src 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; img-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
@@ -157,7 +164,7 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.URL.Path != "/" {
+	if r.URL.Path != "/" && r.URL.Path != "/client-location" {
 		servePortalAsset(w, r)
 		return
 	}
@@ -167,9 +174,35 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := addr.Addr().Unmap()
-	data := formData{Persian: strings.HasPrefix(strings.ToLower(r.Header.Get("Accept-Language")), "fa"), Endpoint: p.endpoint}
+	if r.URL.Path == "/client-location" {
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			http.Error(w, "Method unavailable", http.StatusMethodNotAllowed)
+			return
+		}
+		writePeerLocation(w, p.locations.lookup(r.Context(), ip))
+		return
+	}
+	data := formData{Endpoint: p.endpoint, PeerIP: ip.String()}
 	switch r.Method {
 	case http.MethodGet:
+		id := browserID(r)
+		if id != "" {
+			session, end, err := p.gate.remembered(id, ip, time.Now(), false, p.leaseTTL)
+			if err != nil {
+				http.Error(w, "Session temporarily unavailable", 503)
+				return
+			}
+			if session.Username != "" {
+				data.Remembered = true
+				data.Username = session.Username
+				if !end.IsZero() {
+					data.Expiry = end.UTC().Format("15:04 UTC, 2 Jan 2006")
+				}
+			} else {
+				setBrowserCookie(w, "", time.Unix(1, 0))
+			}
+		}
 		showSignIn(w, r, data, http.StatusOK)
 	case http.MethodPost:
 		if origin := r.Header.Get("Origin"); origin != "" {
@@ -183,46 +216,139 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Invalid form", 400)
 			return
 		}
+		data.Forget = r.PostForm.Get("remember") != "1"
 		token := cookieToken(r)
 		if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(r.PostForm.Get("csrf"))) != 1 {
+			// Returning to an old tab must recover its CSRF form without losing
+			// the remembered account or applying that tab's stale action.
+			if action := r.PostForm.Get("action"); (action == "resume" || action == "logout") && browserID(r) != "" {
+				http.Redirect(w, r, "/", http.StatusSeeOther)
+				return
+			}
 			if username := r.PostForm.Get("username"); validCredential(username, 253) {
 				data.Username = username
 			}
 			showSignIn(w, r, data, http.StatusForbidden)
 			return
 		}
-		if !p.admit(ip, time.Now()) {
-			w.Header().Set("Retry-After", "60")
-			http.Error(w, "Please wait before signing in again", 429)
+		id := browserID(r)
+		if r.PostForm.Get("action") == "logout" {
+			if err := p.gate.forgetBrowser(id); err != nil {
+				http.Error(w, "Sign out temporarily unavailable", 503)
+				return
+			}
+			setBrowserCookie(w, "", time.Unix(1, 0))
+			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return
 		}
-		select {
-		case p.slots <- struct{}{}:
-			defer func() { <-p.slots }()
+
+		data.Token = token
+		switch r.PostForm.Get("action") {
+		case "resume":
+			session, end, err := p.gate.remembered(id, ip, time.Now(), true, p.leaseTTL)
+			if err != nil {
+				http.Error(w, "Session temporarily unavailable", 503)
+				return
+			}
+			if session.Username == "" {
+				setBrowserCookie(w, "", time.Unix(1, 0))
+				data.Denied = true
+				data.Forget = false
+				showSignIn(w, r, data, http.StatusForbidden)
+				return
+			}
+			data.Remembered = true
+			data.Username = session.Username
+			data.Expiry = end.UTC().Format("15:04 UTC, 2 Jan 2006")
+		case "":
+			p.passwordLogin(w, r, ip, id, data)
+			return
 		default:
-			http.Error(w, "Please try again shortly", 503)
-			return
-		}
-		user, password := r.PostForm.Get("username"), r.PostForm.Get("password")
-		key := keyFor(user)
-		if !validCredential(user, 253) || !validCredential(password, 128) || p.gate.policyStamp(key) == "" {
-			http.Error(w, "Access was not granted", 403)
-			return
-		}
-		ttl, err := p.login(r.Context(), user, password)
-		expires := time.Now().Add(ttl)
-		if err != nil || !p.gate.grant(ip, user, expires) {
-			http.Error(w, "Access was not granted", 403)
+			http.Error(w, "Invalid action", 400)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		data.Expiry = expires.UTC().Format("15:04 UTC, 2 Jan 2006")
 		loginForm.Execute(w, data)
 	default:
 		w.Header().Set("Allow", "GET, POST")
 		http.Error(w, "Method unavailable", 405)
 	}
 }
+func (p *loginPortal) passwordLogin(w http.ResponseWriter, r *http.Request, ip netip.Addr, id string, data formData) {
+	// RADIUS password attempts share a per-source budget. A valid remembered browser
+	// uses an unguessable token and must still work on busy carrier NAT addresses.
+	if !p.admit(ip, time.Now()) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "Please wait before signing in again", 429)
+		return
+	}
+	select {
+	case p.slots <- struct{}{}:
+		defer func() { <-p.slots }()
+	default:
+		http.Error(w, "Please try again shortly", 503)
+		return
+	}
+	user, password := r.PostForm.Get("username"), r.PostForm.Get("password")
+	deny := func() {
+		data.Denied = true
+		showSignIn(w, r, data, http.StatusForbidden)
+	}
+	if !validCredential(user, 253) || !validCredential(password, 128) {
+		deny()
+		return
+	}
+	data.Username = user
+	policy := p.gate.policyStamp(keyFor(user))
+	if policy == "" {
+		deny()
+		return
+	}
+	authorization, err := p.login(r.Context(), user, password)
+	if err != nil || authorization <= 0 {
+		deny()
+		return
+	}
+	now := time.Now()
+	ttl := authorization
+	if p.leaseTTL > 0 {
+		ttl = min(p.leaseTTL, ttl)
+	}
+	expires := now.Add(ttl)
+	if !data.Forget {
+		deadline := now.Add(min(authorization, maxBrowserLifetime))
+		token, err := p.gate.rememberLogin(ip, user, policy, id, deadline, expires)
+		switch {
+		case errors.Is(err, errRememberCapacity):
+			// RADIUS already authorized this request. A full store degrades to
+			// the ordinary, bounded IP lease without displacing other devices.
+			data.RememberUnavailable = true
+		case err != nil:
+			http.Error(w, "Remembered sign-in temporarily unavailable", 503)
+			return
+		default:
+			data.Remembered = true
+			setBrowserCookie(w, token, deadline)
+		}
+	}
+	if !data.Remembered {
+		if err := p.gate.forgetBrowser(id); err != nil {
+			http.Error(w, "Session temporarily unavailable", 503)
+			return
+		}
+		if id != "" {
+			setBrowserCookie(w, "", time.Unix(1, 0))
+		}
+		if !p.gate.grantWithPolicy(ip, user, policy, expires) {
+			deny()
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	data.Expiry = expires.UTC().Format("15:04 UTC, 2 Jan 2006")
+	loginForm.Execute(w, data)
+}
+
 func seconds(s string) (time.Duration, error) {
 	if s == "" {
 		return time.Hour, nil

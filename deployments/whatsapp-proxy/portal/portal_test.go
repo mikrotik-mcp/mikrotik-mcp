@@ -35,6 +35,9 @@ func assertRobots(t *testing.T, out *httptest.ResponseRecorder, htmlPage bool) {
 	if htmlPage && !strings.Contains(out.Body.String(), `<meta name="robots" content="`+directives+`"`) {
 		t.Fatal("HTML page missing robots metadata")
 	}
+	if htmlPage && out.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("sign-in, recovery and grant responses must not be cached")
+	}
 }
 
 func TestLeaseUnionAndPolicyLoss(t *testing.T) {
@@ -102,8 +105,11 @@ func TestLoginUsesSocketPeerAndSharesConfiguredEndpoint(t *testing.T) {
 	p.ServeHTTP(out, post)
 	assertRobots(t, out, true)
 	body, _ := io.ReadAll(out.Result().Body)
-	if out.Code != http.StatusOK || !strings.Contains(string(body), "chatTLS=false") || !strings.Contains(string(body), "Open WhatsApp") {
+	if out.Code != http.StatusOK || !strings.Contains(string(body), "chatTLS=false") || !strings.Contains(string(body), "Open WhatsApp") || !strings.Contains(string(body), `id="install-app"`) {
 		t.Fatalf("missing success link: %d", out.Code)
+	}
+	if !strings.Contains(string(body), ">192.0.2.1</code>") || strings.Contains(string(body), "192.0.2.2") {
+		t.Fatal("receipt did not show the actual source of its IP grant")
 	}
 	if !g.activeLocked(netip.MustParseAddr("192.0.2.1"), time.Now()) || g.activeLocked(netip.MustParseAddr("192.0.2.2"), time.Now()) {
 		t.Fatal("unexpected IP grant")
@@ -180,8 +186,8 @@ func TestBrowserFormAndCSRFRecovery(t *testing.T) {
 			out := request(http.MethodPost, tc.origin, tc.token, tc.cookie)
 			assertRobots(t, out, true)
 			body := out.Body.String()
-			if out.Code != http.StatusForbidden || calls != before || !strings.Contains(body, "فرم ورود تازه شد") || strings.Contains(body, "private-test-password") {
-				t.Fatal("expected a localized retry form before authentication")
+			if out.Code != http.StatusForbidden || calls != before || !strings.Contains(body, "The sign-in form has been refreshed") || strings.Contains(body, "private-test-password") {
+				t.Fatal("expected the English retry form before authentication")
 			}
 			retry := formCookieFrom(out)
 			if tc.origin == origin && !strings.Contains(body, `value="alice"`) {
@@ -189,7 +195,7 @@ func TestBrowserFormAndCSRFRecovery(t *testing.T) {
 			}
 			if tc.name == "missing cookie" {
 				out = request(http.MethodPost, origin, retry.Value, retry)
-				if out.Code != http.StatusOK || calls != before+1 || !strings.Contains(out.Body.String(), "باز کردن واتس‌اپ") {
+				if out.Code != http.StatusOK || calls != before+1 || !strings.Contains(out.Body.String(), "Open WhatsApp") {
 					t.Fatal("submission from the recovered form failed")
 				}
 			}
@@ -198,7 +204,7 @@ func TestBrowserFormAndCSRFRecovery(t *testing.T) {
 	for _, from := range []string{origin, ""} {
 		before := calls
 		out := request(http.MethodPost, from, cookie.Value, second)
-		if out.Code != http.StatusOK || calls != before+1 || !strings.Contains(out.Body.String(), "باز کردن واتس‌اپ") {
+		if out.Code != http.StatusOK || calls != before+1 || !strings.Contains(out.Body.String(), "Open WhatsApp") {
 			t.Fatal("valid form did not open the WhatsApp receipt")
 		}
 		if len(out.Result().Cookies()) != 0 {
@@ -239,11 +245,13 @@ func TestPasswordManagerFieldsAndRevealPolicy(t *testing.T) {
 		t.Fatalf("expected one reveal script, got %d", scripts)
 	}
 	for selector, want := range map[string]map[string]string{
-		"form#":                  {"autocomplete": "on", "action": "/", "method": "post"},
+		"form#":                  {"autocomplete": "on", "action": "/", "method": "post", "novalidate": ""},
 		"label#username":         {"for": "username"},
 		"label#password":         {"for": "password"},
 		"input#username":         {"name": "username", "autocomplete": "username"},
 		"input#password":         {"name": "password", "autocomplete": "current-password", "type": "password"},
+		"p#username-error":       {"hidden": ""},
+		"p#password-error":       {"hidden": ""},
 		"button#toggle-password": {"type": "button", "aria-controls": "password", "aria-label": "Show password", "data-hide": "Hide password", "hidden": ""},
 		"svg#":                   {"aria-hidden": "true", "focusable": "false"},
 	} {

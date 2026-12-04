@@ -160,6 +160,7 @@ func run() error {
 	}
 	defer cleanup()
 	g := newGate(policyDir)
+	g.sessions = &browserSessions{directory: "/run/whatsapp-usage"}
 	g.control, e = newControl("/run/whatsapp-usage")
 	if e != nil {
 		return e
@@ -181,7 +182,7 @@ func run() error {
 	if e != nil {
 		return e
 	}
-	portal := loginPortal{endpoint: public, gate: g, hostname: host, login: nas.login, limits: make(map[netip.Addr]loginAttempt), slots: make(chan struct{}, 8)}
+	portal := loginPortal{endpoint: public, gate: g, hostname: host, login: nas.login, leaseTTL: ttl, limits: make(map[netip.Addr]loginAttempt), slots: make(chan struct{}, 8), locations: newPeerLocations()}
 	listener, e := net.Listen("tcp4", ":8443")
 	if e != nil {
 		return e
