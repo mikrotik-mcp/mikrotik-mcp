@@ -30,7 +30,8 @@ type browserSession struct {
 	Expires  time.Time `json:"expires"`
 	Policy   string    `json:"policy"`
 	// Network leases are deliberately ephemeral, including across relay restarts.
-	ip netip.Addr
+	ip     netip.Addr
+	change networkChange
 }
 
 // Access, including commits to disk, is serialized by the owning gate's mutex.
@@ -260,7 +261,7 @@ func (g *gate) validBrowserLocked(id string, now time.Time) (browserSession, err
 func (g *gate) renewBrowserLocked(id string, session browserSession, ip netip.Addr, now time.Time, leaseTTL time.Duration) (browserSession, time.Time, error) {
 	key := keyFor(session.Username)
 	if !g.canTransferLocked(ip, key, id, session) {
-		return browserSession{}, time.Time{}, errRememberCapacity
+		return browserSession{}, time.Time{}, errNetworkCapacity
 	}
 	if session.ip != ip {
 		g.releaseBrowserLocked(id, session)
@@ -270,7 +271,7 @@ func (g *gate) renewBrowserLocked(id string, session browserSession, ip netip.Ad
 		end = session.Expires
 	}
 	g.grantLocked(ip, session.Username, id, session.Policy, end)
-	session.ip = ip
+	session.ip, session.change = ip, networkChange{}
 	g.sessions.records[id] = session
 	return session, end, nil
 }

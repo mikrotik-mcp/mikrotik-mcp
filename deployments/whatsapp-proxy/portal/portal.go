@@ -164,7 +164,7 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.URL.Path != "/" && r.URL.Path != "/client-location" {
+	if r.URL.Path != "/" && r.URL.Path != "/client-location" && r.URL.Path != "/network-status" && r.URL.Path != "/network-renew" {
 		servePortalAsset(w, r)
 		return
 	}
@@ -174,6 +174,10 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := addr.Addr().Unmap()
+	if r.URL.Path == "/network-status" || r.URL.Path == "/network-renew" {
+		p.serveNetwork(w, r, ip)
+		return
+	}
 	if r.URL.Path == "/client-location" {
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", "GET")
