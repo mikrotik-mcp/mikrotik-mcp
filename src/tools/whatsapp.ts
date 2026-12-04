@@ -4,8 +4,20 @@ import type { ToolModule } from "../core/registry";
 import { resolveDeviceName } from "../core/runtime";
 import { readWhatsAppService } from "../whatsapp/service";
 import { readWhatsAppUsage } from "../whatsapp/usage";
+import { checkWhatsAppLocationProvider } from "../whatsapp/location";
 
 export const whatsAppTools: ToolModule = [
+  defineTool({
+    name: "check_whatsapp_location_provider",
+    title: "Check WhatsApp Location Provider",
+    annotations: { ...READ, openWorldHint: true },
+    description:
+      "Test IPU from this device's configured WhatsApp relay container. Runs one certificate-verified IPv4 HTTPS request for the fixed public test IP 8.8.8.8 with an eight-second timeout. Reports HTTP and curl status, verified test address and available city/country. The elapsedMs field gives time since request start at DNS lookup, TCP connect, TLS handshake and completion. A null stage means curl recorded no elapsed time for it. The total preserves zero. Uses no client IPs or credentials.",
+    async handler(_args, ctx) {
+      const result = await checkWhatsAppLocationProvider(ctx);
+      return { text: JSON.stringify(result), structuredContent: result };
+    },
+  }),
   defineTool({
     name: "list_whatsapp_user_access",
     title: "List WhatsApp Portal Access",
