@@ -8,6 +8,7 @@
  * to close, left or right for the next row.
  */
 import { isLetterKey } from "./keys";
+import { PageScrollArea } from "../dashboard-scroll";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -292,29 +293,33 @@ export function RowDrawer({
         {chips != null && <div className="kit-drawer-chips">{chips}</div>}
       </header>
       {tabs && tabs.length > 1 && (
-        <div className="kit-drawer-tabs" role="tablist" aria-label="Details">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={t.id === current?.id}
-              data-on={t.id === current?.id}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-              {t.count != null && <span className="c">{t.count}</span>}
-            </button>
-          ))}
-        </div>
+        <PageScrollArea orientation="horizontal" className="page-tabs-scroll">
+          <div className="kit-drawer-tabs" role="tablist" aria-label="Details">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={t.id === current?.id}
+                data-on={t.id === current?.id}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+                {t.count != null && <span className="c">{t.count}</span>}
+              </button>
+            ))}
+          </div>
+        </PageScrollArea>
       )}
-      <div
-        ref={body}
-        className="kit-drawer-body"
-        role={tabs && tabs.length > 1 ? "tabpanel" : undefined}
-      >
-        {current ? current.content : children}
-      </div>
+      <PageScrollArea orientation="both" className="page-overlay-scroll">
+        <div
+          ref={body}
+          className="kit-drawer-body"
+          role={tabs && tabs.length > 1 ? "tabpanel" : undefined}
+        >
+          {current ? current.content : children}
+        </div>
+      </PageScrollArea>
       {(actions != null || primary != null) && (
         <footer className="kit-drawer-ft">
           {actions}

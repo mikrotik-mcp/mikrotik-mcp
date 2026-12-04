@@ -7,6 +7,7 @@ import { navigationGroups, viewGroup, VIEWS } from "./navigation";
 import type { ViewId } from "./navigation";
 import { readRecentPages } from "./recent-pages";
 import { motionAllowed, REDUCE_MOTION, shortcutLabel } from "./dashboard-shell";
+import { PageScrollArea } from "./dashboard-scroll";
 
 export interface PaletteAction {
   id: string;
@@ -84,6 +85,7 @@ function PaletteDialog({
   const [recent] = useState(() => readRecentPages());
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const highlightRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const terms = words(query);
@@ -146,9 +148,10 @@ function PaletteDialog({
     }
     marker.style.opacity = "1";
     marker.style.height = `${row.offsetHeight}px`;
-    if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop - 8;
-    else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
-      list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight + 8;
+    const viewport = viewportRef.current ?? list;
+    if (row.offsetTop < viewport.scrollTop) viewport.scrollTop = row.offsetTop - 8;
+    else if (row.offsetTop + row.offsetHeight > viewport.scrollTop + viewport.clientHeight)
+      viewport.scrollTop = row.offsetTop + row.offsetHeight - viewport.clientHeight + 8;
     if (!placed.current || !motionAllowed()) {
       placed.current = true;
       marker.style.transform = `translateY(${row.offsetTop}px)`;
@@ -226,66 +229,69 @@ function PaletteDialog({
           />
           <kbd className="kbd2">Esc</kbd>
         </div>
-        <div ref={listRef} id="shell-palette-list" className="pal-g" role="listbox">
-          <span ref={highlightRef} className="pal-hl" aria-hidden="true" />
-          {pages.length === 0 && (
-            <div className="shell-nav-empty" role="status">
-              <strong>No matching pages</strong>
-              <span>Try “flows”, “backup” or “router”.</span>
-            </div>
-          )}
-          {rows.map((row, index) => {
-            const heading = row.section !== previousSection;
-            previousSection = row.section;
-            const selected = index === current;
-            const page = row.kind === "action" ? null : VIEWS.find((item) => item.id === row.view)!;
-            return (
-              <Fragment key={row.key}>
-                {heading && (
-                  <span className="label" role="presentation" data-first={index === 0}>
-                    {row.section}
-                  </span>
-                )}
-                <div
-                  id={`shell-palette-${row.key}`}
-                  className={selected ? "pal-r on" : "pal-r"}
-                  role="option"
-                  aria-selected={selected}
-                  data-index={index}
-                  onMouseMove={() => {
-                    if (!selected) setActive(index);
-                  }}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={(event) => run(row, event.ctrlKey || event.metaKey)}
-                >
-                  {row.kind === "action" ? row.action.icon : renderIcon(row.view)}
-                  <span className="pal-t">
-                    {row.kind === "action"
-                      ? row.action.label
-                      : highlight(page!.label, row.kind === "page" ? terms : [])}
-                  </span>
-                  {page && (
-                    <span className="sub">
-                      {row.kind === "page"
-                        ? highlight(`${viewGroup(page.id).label} · ${sentence(page.sub)}`, terms)
-                        : viewGroup(page.id).label}
+        <PageScrollArea className="shell-palette-scroll" viewportProps={{ ref: viewportRef }}>
+          <div ref={listRef} id="shell-palette-list" className="pal-g" role="listbox">
+            <span ref={highlightRef} className="pal-hl" aria-hidden="true" />
+            {pages.length === 0 && (
+              <div className="shell-nav-empty" role="status">
+                <strong>No matching pages</strong>
+                <span>Try “flows”, “backup” or “router”.</span>
+              </div>
+            )}
+            {rows.map((row, index) => {
+              const heading = row.section !== previousSection;
+              previousSection = row.section;
+              const selected = index === current;
+              const page =
+                row.kind === "action" ? null : VIEWS.find((item) => item.id === row.view)!;
+              return (
+                <Fragment key={row.key}>
+                  {heading && (
+                    <span className="label" role="presentation" data-first={index === 0}>
+                      {row.section}
                     </span>
                   )}
-                  <span className="r">
-                    {row.kind === "action"
-                      ? row.action.shortcut && <kbd className="kbd2">{row.action.shortcut}</kbd>
-                      : selected && (
-                          <>
-                            <CornerDownLeft aria-hidden="true" />
-                            Open
-                          </>
-                        )}
-                  </span>
-                </div>
-              </Fragment>
-            );
-          })}
-        </div>
+                  <div
+                    id={`shell-palette-${row.key}`}
+                    className={selected ? "pal-r on" : "pal-r"}
+                    role="option"
+                    aria-selected={selected}
+                    data-index={index}
+                    onMouseMove={() => {
+                      if (!selected) setActive(index);
+                    }}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={(event) => run(row, event.ctrlKey || event.metaKey)}
+                  >
+                    {row.kind === "action" ? row.action.icon : renderIcon(row.view)}
+                    <span className="pal-t">
+                      {row.kind === "action"
+                        ? row.action.label
+                        : highlight(page!.label, row.kind === "page" ? terms : [])}
+                    </span>
+                    {page && (
+                      <span className="sub">
+                        {row.kind === "page"
+                          ? highlight(`${viewGroup(page.id).label} · ${sentence(page.sub)}`, terms)
+                          : viewGroup(page.id).label}
+                      </span>
+                    )}
+                    <span className="r">
+                      {row.kind === "action"
+                        ? row.action.shortcut && <kbd className="kbd2">{row.action.shortcut}</kbd>
+                        : selected && (
+                            <>
+                              <CornerDownLeft aria-hidden="true" />
+                              Open
+                            </>
+                          )}
+                    </span>
+                  </div>
+                </Fragment>
+              );
+            })}
+          </div>
+        </PageScrollArea>
         <div className="pal-f" aria-hidden="true">
           <span>
             <kbd className="kbd2">↑</kbd>

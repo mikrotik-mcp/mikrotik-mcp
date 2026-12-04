@@ -9,6 +9,7 @@
  * can already do.
  */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { PageScrollArea } from "../dashboard-scroll";
 import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import {
   CheckSquare,
@@ -242,7 +243,9 @@ function Items({ P, nodes }: { P: Prims; nodes: Node[] }): ReactNode {
           </P.SubTrigger>
           <P.Portal>
             <P.SubContent className="kit-menu kit-ctx" sideOffset={6} collisionPadding={12}>
-              <Items P={P} nodes={n.items} />
+              <PageScrollArea className="page-overlay-scroll">
+                <Items P={P} nodes={n.items} />
+              </PageScrollArea>
             </P.SubContent>
           </P.Portal>
         </P.Sub>
@@ -297,37 +300,39 @@ function PhoneSheet({ nodes, onClose }: { nodes: Node[]; onClose: () => void }):
             <DialogPrimitive.Title>{head?.t === "head" ? head.title : "Row"}</DialogPrimitive.Title>
             {head?.t === "head" && head.sub != null && <small>{head.sub}</small>}
           </div>
-          <div className="kit-list" role="menu">
-            {flat.map((n, i) =>
-              n.t === "item" ? (
-                <button
-                  key={i}
-                  type="button"
-                  role="menuitem"
-                  className="kit-opt"
-                  data-danger={n.a.danger || undefined}
-                  disabled={n.a.disabled}
-                  onClick={() => {
-                    n.a.onSelect();
-                    onClose();
-                  }}
-                >
-                  {n.a.icon != null && (
-                    <span className="ico" aria-hidden="true">
-                      {n.a.icon}
-                    </span>
-                  )}
-                  <span className="t">{n.a.label}</span>
-                </button>
-              ) : n.t === "group" ? (
-                <div key={i} className="kit-group">
-                  {n.label}
-                </div>
-              ) : n.t === "sep" ? (
-                <div key={i} className="kit-sep" />
-              ) : null,
-            )}
-          </div>
+          <PageScrollArea className="page-overlay-scroll">
+            <div className="kit-list" role="menu">
+              {flat.map((n, i) =>
+                n.t === "item" ? (
+                  <button
+                    key={i}
+                    type="button"
+                    role="menuitem"
+                    className="kit-opt"
+                    data-danger={n.a.danger || undefined}
+                    disabled={n.a.disabled}
+                    onClick={() => {
+                      n.a.onSelect();
+                      onClose();
+                    }}
+                  >
+                    {n.a.icon != null && (
+                      <span className="ico" aria-hidden="true">
+                        {n.a.icon}
+                      </span>
+                    )}
+                    <span className="t">{n.a.label}</span>
+                  </button>
+                ) : n.t === "group" ? (
+                  <div key={i} className="kit-group">
+                    {n.label}
+                  </div>
+                ) : n.t === "sep" ? (
+                  <div key={i} className="kit-sep" />
+                ) : null,
+              )}
+            </div>
+          </PageScrollArea>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -385,7 +390,9 @@ export function RowMenu(props: RowMenuProps): ReactNode {
             aria-label={label}
             collisionPadding={12}
           >
-            <Items P={CtxPrimitive} nodes={build(props, col)} />
+            <PageScrollArea className="page-overlay-scroll">
+              <Items P={CtxPrimitive} nodes={build(props, col)} />
+            </PageScrollArea>
           </CtxPrimitive.Content>
         </CtxPrimitive.Portal>
       </CtxPrimitive.Root>
@@ -421,7 +428,9 @@ export function RowMore({ className }: { className?: string }): ReactNode {
           sideOffset={6}
           collisionPadding={12}
         >
-          <Items P={DropPrimitive} nodes={ctx.nodes()} />
+          <PageScrollArea className="page-overlay-scroll">
+            <Items P={DropPrimitive} nodes={ctx.nodes()} />
+          </PageScrollArea>
         </DropPrimitive.Content>
       </DropPrimitive.Portal>
     </DropPrimitive.Root>

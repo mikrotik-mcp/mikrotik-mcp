@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { Check } from "lucide-react";
 import { popIn } from "./motion";
+import { PageScrollArea } from "../dashboard-scroll";
 
 export type Tone = "ok" | "bad" | "warn" | "acc" | "off";
 
@@ -134,76 +135,78 @@ export function OptionList({
 
   let lastGroup: string | undefined;
   return (
-    <div
-      ref={listRef}
-      id={id}
-      role="listbox"
-      aria-label={label}
-      aria-multiselectable={multi || undefined}
-      aria-activedescendant={focusRef && active >= 0 ? optionId(id, active) : undefined}
-      tabIndex={focusRef ? -1 : undefined}
-      onKeyDown={onKeyDown}
-      className="kit-list"
-    >
-      {options.map((o, i) => {
-        const head =
-          o.group && o.group !== lastGroup ? (
-            <div className="kit-group" role="presentation">
-              {o.group}
-            </div>
-          ) : null;
-        lastGroup = o.group;
-        const isSel = selected.has(o.value);
-        return (
-          <div key={o.value} className="contents">
-            {head}
-            <div
-              id={optionId(id, i)}
-              role="option"
-              aria-selected={isSel}
-              aria-disabled={o.disabled || undefined}
-              data-active={i === active}
-              data-danger={o.danger || undefined}
-              className="kit-opt"
-              onPointerMove={() => {
-                if (!o.disabled && i !== active) onHover(i);
-              }}
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => {
-                if (!o.disabled) onPick(o);
-              }}
-            >
-              {o.led && <Led tone={o.led} />}
-              {o.icon && (
-                <span className="ico" aria-hidden="true">
-                  {o.icon}
-                </span>
-              )}
-              {o.description ? (
-                <span className="two">
+    <PageScrollArea className="page-overlay-scroll">
+      <div
+        ref={listRef}
+        id={id}
+        role="listbox"
+        aria-label={label}
+        aria-multiselectable={multi || undefined}
+        aria-activedescendant={focusRef && active >= 0 ? optionId(id, active) : undefined}
+        tabIndex={focusRef ? -1 : undefined}
+        onKeyDown={onKeyDown}
+        className="kit-list"
+      >
+        {options.map((o, i) => {
+          const head =
+            o.group && o.group !== lastGroup ? (
+              <div className="kit-group" role="presentation">
+                {o.group}
+              </div>
+            ) : null;
+          lastGroup = o.group;
+          const isSel = selected.has(o.value);
+          return (
+            <div key={o.value} className="contents">
+              {head}
+              <div
+                id={optionId(id, i)}
+                role="option"
+                aria-selected={isSel}
+                aria-disabled={o.disabled || undefined}
+                data-active={i === active}
+                data-danger={o.danger || undefined}
+                className="kit-opt"
+                onPointerMove={() => {
+                  if (!o.disabled && i !== active) onHover(i);
+                }}
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (!o.disabled) onPick(o);
+                }}
+              >
+                {o.led && <Led tone={o.led} />}
+                {o.icon && (
+                  <span className="ico" aria-hidden="true">
+                    {o.icon}
+                  </span>
+                )}
+                {o.description ? (
+                  <span className="two">
+                    <span className="t">
+                      <Highlight text={o.label} query={query} />
+                    </span>
+                    <small>{o.description}</small>
+                  </span>
+                ) : (
                   <span className="t">
                     <Highlight text={o.label} query={query} />
                   </span>
-                  <small>{o.description}</small>
-                </span>
-              ) : (
-                <span className="t">
-                  <Highlight text={o.label} query={query} />
-                </span>
-              )}
-              {o.meta != null && <span className="meta">{o.meta}</span>}
-              {isSel && (
-                <span className="ck" aria-hidden="true">
-                  <Check />
-                </span>
-              )}
+                )}
+                {o.meta != null && <span className="meta">{o.meta}</span>}
+                {isSel && (
+                  <span className="ck" aria-hidden="true">
+                    <Check />
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-        );
-      })}
-      {footer}
-      {children}
-    </div>
+          );
+        })}
+        {footer}
+        {children}
+      </div>
+    </PageScrollArea>
   );
 }
 

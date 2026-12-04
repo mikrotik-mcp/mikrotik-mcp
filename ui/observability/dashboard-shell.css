@@ -12,6 +12,61 @@
   display: flex;
   flex-direction: column;
 }
+
+/* Proxy pages scroll below the persistent header. In the other RADIUS tabs the
+   same workspace stays mounted and returns to the ordinary document flow. */
+.dashboard-shell:has(.shell-page-frame[data-page-scroll="true"]) {
+  height: 100dvh;
+}
+.shell-page-frame[data-page-scroll="true"] {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.shell-page-frame[data-page-scroll="false"],
+.shell-page-frame[data-page-scroll="false"] > .shell-page-viewport,
+.shell-page-frame[data-page-scroll="false"] > .shell-page-viewport > div {
+  display: contents !important;
+}
+.shell-page-frame[data-page-scroll="false"] > [data-slot="scroll-area-scrollbar"] {
+  display: none;
+}
+.shell-page-viewport > div,
+.page-overlay-scroll > [data-slot="scroll-area-viewport"] > div,
+.page-tabs-scroll > [data-slot="scroll-area-viewport"] > div {
+  /* Radix's table-sized measuring wrapper would widen responsive grids to their content. */
+  display: block !important;
+}
+.page-overlay-scroll {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+.page-overlay-scroll > [data-slot="scroll-area-viewport"] {
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  overscroll-behavior: contain;
+}
+.page-overlay-scroll :is(.kit-list, .kit-drawer-body, .monitor-dialog-scroll-body),
+.page-tabs-scroll :is(.monitor-tabs, .kit-drawer-tabs) {
+  overflow: visible;
+}
+.kit-ctx:has(> .page-overlay-scroll) {
+  overflow: hidden;
+}
+.page-tabs-scroll {
+  min-width: 0;
+}
+.shell-palette-scroll > [data-slot="scroll-area-viewport"] {
+  max-height: min(480px, calc(100dvh - 240px));
+}
+.shell-palette-scroll .pal-g {
+  max-height: none;
+  overflow: visible;
+}
 :is(.sb, .hd, .pal, .pop, .fly) svg {
   width: 16px;
   height: 16px;

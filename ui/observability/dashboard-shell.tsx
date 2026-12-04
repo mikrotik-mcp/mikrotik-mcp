@@ -959,11 +959,18 @@ export function ShellHeader({
   const shadowRef = useRef<HTMLSpanElement>(null);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const update = (): void => setScrolled(window.scrollY > 0);
+    const update = (event?: Event): void => {
+      const target = event?.target;
+      if (target instanceof Element && !target.matches(".shell-page-viewport")) return;
+      const page = document.querySelector<HTMLElement>(
+        '.shell-page-frame[data-page-scroll="true"] > .shell-page-viewport',
+      );
+      setScrolled((page?.scrollTop ?? window.scrollY) > 0);
+    };
     update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, []);
+    window.addEventListener("scroll", update, { passive: true, capture: true });
+    return () => window.removeEventListener("scroll", update, true);
+  }, [view]);
   // A hairline shadow fades in once the page scrolls under the header.
   useEffect(() => {
     const shadow = shadowRef.current;

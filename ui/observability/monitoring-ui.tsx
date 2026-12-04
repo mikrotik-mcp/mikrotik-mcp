@@ -16,6 +16,7 @@
  * - Charts: `Sparkline`, `Ring`, `Donut` in signal-charts.tsx.
  */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { PageScrollArea } from "./dashboard-scroll";
 import type {
   ButtonHTMLAttributes,
   CSSProperties,
@@ -726,22 +727,24 @@ export function MonitorTabs<T extends string>({
     onChange(next.value);
   };
   return (
-    <div className="monitor-tabs" role="tablist" aria-label={label} onKeyDown={move}>
-      {tabs.map((t) => (
-        <button
-          key={t.value}
-          type="button"
-          role="tab"
-          className="monitor-tab"
-          aria-selected={t.value === value}
-          tabIndex={t.value === value ? 0 : -1}
-          onClick={() => onChange(t.value)}
-        >
-          {t.label}
-          {t.count != null && <span className="monitor-tab-n">{t.count}</span>}
-        </button>
-      ))}
-    </div>
+    <PageScrollArea orientation="horizontal" className="page-tabs-scroll">
+      <div className="monitor-tabs" role="tablist" aria-label={label} onKeyDown={move}>
+        {tabs.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            role="tab"
+            className="monitor-tab"
+            aria-selected={t.value === value}
+            tabIndex={t.value === value ? 0 : -1}
+            onClick={() => onChange(t.value)}
+          >
+            {t.label}
+            {t.count != null && <span className="monitor-tab-n">{t.count}</span>}
+          </button>
+        ))}
+      </div>
+    </PageScrollArea>
   );
 }
 
@@ -877,7 +880,11 @@ export function MonitorDialog({
               </DialogPrimitive.Close>
             )}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+          <PageScrollArea orientation="both" className="page-overlay-scroll">
+            <div className="monitor-dialog-scroll-body min-h-0 flex-1 overflow-y-auto">
+              {children}
+            </div>
+          </PageScrollArea>
           {footer != null && <div className="monitor-dialog-foot">{footer}</div>}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

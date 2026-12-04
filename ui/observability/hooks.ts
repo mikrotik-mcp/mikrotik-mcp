@@ -164,6 +164,10 @@ export function useReveals(rootRef: RefObject<HTMLElement | null>): void {
       gsap.set(el, { opacity: 0, y: 26 });
       ScrollTrigger.create({
         trigger: el,
+        scroller:
+          el.closest<HTMLElement>(
+            '.shell-page-frame[data-page-scroll="true"] > .shell-page-viewport',
+          ) ?? undefined,
         start: "top 90%",
         once: true,
         onEnter: () => gsap.to(el, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }),

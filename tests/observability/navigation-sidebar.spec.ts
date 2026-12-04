@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
+import { createPortal } from "react-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import {
   DashboardSidebar,
@@ -8,6 +9,11 @@ import {
   useSidebarCollapsed,
 } from "../../ui/observability/dashboard-shell";
 import { CommandPalette } from "../../ui/observability/command-palette";
+import {
+  DashboardFrame,
+  DashboardMain,
+  PageScrollArea,
+} from "../../ui/observability/dashboard-scroll";
 import { NAVIGATION_PINS_KEY } from "../../ui/observability/navigation-pins";
 import {
   readRecentPages,
@@ -48,6 +54,43 @@ afterEach(async () => {
   window.localStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+test("protocol access enables page and portal scrollbars without remounting the RADIUS workspace", async () => {
+  const original = location.hash;
+  const portal = document.createElement("div");
+  document.body.append(portal);
+  const setHash = (hash: string) => {
+    history.replaceState(null, "", hash);
+    window.dispatchEvent(new Event("hashchange"));
+  };
+  try {
+    setHash("#aaa");
+    await act(async () =>
+      root.render(
+        h(
+          DashboardFrame,
+          { view: "aaa" },
+          h(DashboardMain, { view: "aaa" }, h("input", { "aria-label": "Workspace state" })),
+          createPortal(h(PageScrollArea, { orientation: "both" }, "Menu"), portal),
+        ),
+      ),
+    );
+    const input = host.querySelector("input")!;
+    expect(portal.querySelector('[data-slot="scroll-area"]')).toBeNull();
+    await act(async () => setHash("#aaa/protocol-access?device=home&protocol=whatsapp"));
+    expect(host.querySelector(".shell-page-frame")?.getAttribute("data-page-scroll")).toBe("true");
+    const viewport = portal.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+    expect(viewport.style.overflowX).toBe("scroll");
+    expect(viewport.style.overflowY).toBe("scroll");
+    expect(host.querySelector("input")).toBe(input);
+    await act(async () => setHash("#aaa"));
+    expect(portal.querySelector('[data-slot="scroll-area"]')).toBeNull();
+    expect(host.querySelector("input")).toBe(input);
+  } finally {
+    history.replaceState(null, "", original || location.pathname);
+    portal.remove();
+  }
 });
 async function mount(view: ViewId = "openvpn") {
   await act(async () =>
