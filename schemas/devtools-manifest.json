@@ -1024,6 +1024,7 @@
       "description": "Inspect the configured WhatsApp relay, chat and media listeners, connections and traffic.",
       "alwaysOn": false,
       "tools": [
+        "check_whatsapp_location_provider",
         "list_whatsapp_user_access",
         "set_whatsapp_user_access",
         "get_whatsapp_proxy_service",
@@ -1294,6 +1295,7 @@
       "description": "Management service ports — ssh/www/api/telnet (`/ip service`).",
       "alwaysOn": false,
       "tools": [
+        "list_reverse_proxy_records",
         "list_ip_services",
         "get_ip_service",
         "set_ip_service",
@@ -6537,6 +6539,14 @@
       "ui": null
     },
     {
+      "name": "check_whatsapp_location_provider",
+      "module": "whatsapp-proxy",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "list_whatsapp_user_access",
       "module": "whatsapp-proxy",
       "group": "Security",
@@ -7643,6 +7653,18 @@
     {
       "name": "list_compliance_checks",
       "module": "compliance-audit",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_reverse_proxy_records",
+      "module": "ip-service",
       "group": "Security",
       "noDevice": false,
       "requires": null,

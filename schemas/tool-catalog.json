@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.32.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1046,
+  "toolCount": 1048,
   "tools": [
     {
       "name": "create_client_check",
@@ -16286,6 +16286,23 @@
       }
     },
     {
+      "name": "check_whatsapp_location_provider",
+      "title": "Check WhatsApp Location Provider",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Test IPU from this device's configured WhatsApp relay container. Runs one certificate-verified IPv4 HTTPS request for the fixed public test IP 8.8.8.8 with an eight-second timeout. Reports HTTP and curl status, verified test address and available city/country. The elapsedMs field gives time since request start at DNS lookup, TCP connect, TLS handshake and completion. A null stage means curl recorded no elapsed time for it. The total preserves zero. Uses no client IPs or credentials.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "list_whatsapp_user_access",
       "title": "List WhatsApp Portal Access",
       "risk": "read",
@@ -20727,6 +20744,38 @@
               "system_hardening",
               "vpn_security"
             ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_reverse_proxy_records",
+      "title": "List HTTPS Reverse Proxy SNI Records",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=false to select enabled records or true for disabled records. Use count_only=true to return just the filtered count. Otherwise return up to 50 records per page with stable ID, SNI and disabled state. Backend addresses, certificates and comments are omitted. Use list_ip_services separately for listener state.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "description": "Select only disabled or only enabled SNI records. Omit for all.",
+            "type": "boolean"
+          },
+          "count_only": {
+            "description": "Read only the number of matching records.",
+            "type": "boolean"
+          },
+          "offset": {
+            "description": "Start of the 50-record page. Defaults to zero.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
           }
         },
         "additionalProperties": false
