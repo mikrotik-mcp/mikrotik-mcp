@@ -15,6 +15,10 @@ vi.mock("../../src/socks5/access", async (original) => ({
   ...(await original<typeof import("../../src/socks5/access")>()),
   listSocksAccess: policy,
 }));
+vi.mock("../../src/whatsapp/access", async (original) => ({
+  ...(await original<typeof import("../../src/whatsapp/access")>()),
+  listWhatsAppAccess: policy,
+}));
 vi.mock("../../src/core/proxy-disconnect-file", async (original) => ({
   ...(await original<typeof import("../../src/core/proxy-disconnect-file")>()),
   disconnectFileSessions: kick,
@@ -33,6 +37,11 @@ beforeEach(() => {
       defaultDevice: "r",
       devices: {
         r: {
+          whatsapp: {
+            containerName: "wa",
+            publicHost: "relay.example",
+            accessDirectory: "/disk/wa-policy",
+          },
           socks5: {
             containerName: "gate",
             publicHost: "relay.example",
@@ -60,6 +69,65 @@ beforeEach(() => {
       { username: "retired", enabled: true, globalDisabled: true },
       { username: "denied", enabled: false },
     ],
+  });
+});
+test("lists the WhatsApp RADIUS roster with effective access when no one is connected", async () => {
+  const query = "device=r&protocol=whatsapp";
+  online.mockReturnValue(null);
+  const full = await (await request(undefined, query)).json();
+  expect(full.users).toEqual([
+    {
+      username: "denied",
+      eligible: false,
+      inRadius: true,
+      recentBytes: null,
+      active: null,
+      canDisconnect: false,
+    },
+    {
+      username: "idle",
+      eligible: true,
+      inRadius: true,
+      recentBytes: null,
+      active: null,
+      canDisconnect: false,
+    },
+    {
+      username: "retired",
+      eligible: false,
+      inRadius: true,
+      recentBytes: null,
+      active: null,
+      canDisconnect: false,
+    },
+    {
+      username: "used",
+      eligible: true,
+      inRadius: true,
+      recentBytes: null,
+      active: null,
+      canDisconnect: false,
+    },
+  ]);
+  online.mockReturnValue({
+    sampledAt: 42,
+    users: [{ username: "former", active: 1, recentBytes: 64 }],
+  });
+  let live = await (await request(undefined, query)).json();
+  expect(live.users.find((u: { username: string }) => u.username === "former")).toMatchObject({
+    eligible: false,
+    inRadius: false,
+    recentBytes: 64,
+    active: 1,
+  });
+  access.mockImplementation((_devices, tool) => {
+    if (tool === "list_user_manager_users") throw new Error("Directory outside scope");
+  });
+  live = await (await request(undefined, query)).json();
+  expect(policy).toHaveBeenCalledTimes(2);
+  expect(live).toMatchObject({
+    eligibilityAvailable: false,
+    users: [{ username: "former", eligible: null, inRadius: null, recentBytes: 64, active: 1 }],
   });
 });
 test("distinguishes fresh connections, inactive eligible users and in-flight sessions of disabled accounts", async () => {

@@ -28,12 +28,18 @@ export interface ProxyClientDirectory {
   users: {
     username: string;
     eligible: boolean | null;
+    /** WhatsApp directory membership and transferred bytes in the last observed interval. */
+    inRadius?: boolean | null;
+    recentBytes?: number | null;
     active: number | null;
     canDisconnect: boolean;
   }[];
 }
 
-async function eligibleAccounts(device: string, protocol: ProxyProtocol): Promise<string[]> {
+async function accountEligibility(
+  device: string,
+  protocol: ProxyProtocol,
+): Promise<Map<string, boolean>> {
   const ctx = createContext(undefined, device);
   if (protocol === "mtproxy") {
     assertDeviceAccess([device], "list_user_manager_users", "READ");
@@ -44,21 +50,26 @@ async function eligibleAccounts(device: string, protocol: ProxyProtocol): Promis
     const allowed = new Set(
       radius.filter((user) => !user.globalDisabled).map((user) => user.username),
     );
-    return credentials.users
-      .filter(
-        (user) =>
-          user.enabled &&
-          allowed.has(user.username) &&
-          (user.expiresAt === null || Date.parse(user.expiresAt) > Date.now()),
-      )
-      .map((user) => user.username);
+    return new Map(
+      credentials.users
+        .filter(
+          (user) =>
+            user.enabled &&
+            allowed.has(user.username) &&
+            (user.expiresAt === null || Date.parse(user.expiresAt) > Date.now()),
+        )
+        .map((user) => [user.username, true]),
+    );
   }
   const access = protocol === "socks5" ? await listSocksAccess(ctx) : await listWhatsAppAccess(ctx);
   if (!access.configured)
     throw new ProxyFileError(409, "The proxy has no managed per-account policy.");
-  return access.users
-    .filter((user) => user.enabled && !user.globalDisabled)
-    .map((user) => user.username);
+  const accounts = new Map<string, boolean>();
+  for (const user of access.users) {
+    const eligible = user.enabled && !user.globalDisabled;
+    if (protocol === "whatsapp" || eligible) accounts.set(user.username, eligible);
+  }
+  return accounts;
 }
 
 const json = (value: unknown, status = 200) =>
@@ -108,35 +119,41 @@ export async function proxyClientRoutes(req: Request, url: URL, store?: ProxyUsa
         return json({ error: "Outside the current device access scope." }, 403);
       const checkedAt = Date.now();
       const online = target && allowRead() ? store?.online(device, protocol, checkedAt) : null;
-      const [eligible, support] = await Promise.all([
-        target && allowEligibility() ? eligibleAccounts(device, protocol).catch(() => null) : null,
+      const [eligibility, support] = await Promise.all([
+        target && allowEligibility()
+          ? accountEligibility(device, protocol).catch(() => null)
+          : null,
         protocol === "mtproxy" && online && canDisconnect(device)
           ? mtproxyDisconnectSupported(device).catch(() => false)
           : (online?.disconnectSupported ?? false),
       ]);
       if (
         target !== getDevice(device)[protocol] ||
-        (eligible && !allowEligibility()) ||
+        (eligibility && !allowEligibility()) ||
         (online && !allowRead())
       )
         return json({ error: "The device or access scope changed. Refresh the clients." }, 403);
-      const allowed = eligible ? new Set<string>(eligible) : null;
-      const active = new Map(online?.users.map((row) => [row.username, row.active]));
-      const names = new Set([...(allowed ?? []), ...active.keys()]);
+      const active = new Map(online?.users.map((row) => [row.username, row]));
+      const names = new Set([...(eligibility?.keys() ?? []), ...active.keys()]);
       const kick = !!target && !!support && canDisconnect(device);
       const result: ProxyClientDirectory = {
         configured: !!target,
         checkedAt,
         onlineAsOf: online?.sampledAt ?? null,
-        eligibilityAvailable: allowed !== null,
+        eligibilityAvailable: eligibility !== null,
         sharedActive: online?.sharedActive ?? null,
         canDisconnect: kick,
         users: [...names]
           .map((username) => {
-            const count = online ? (active.get(username) ?? 0) : null;
+            const live = active.get(username);
+            const count = online ? (live?.active ?? 0) : null;
             return {
               username,
-              eligible: allowed?.has(username) ?? null,
+              ...(protocol === "whatsapp" && {
+                inRadius: eligibility?.has(username) ?? null,
+                recentBytes: live?.recentBytes ?? null,
+              }),
+              eligible: eligibility ? (eligibility.get(username) ?? false) : null,
               active: count,
               canDisconnect: kick && (count ?? 0) > 0,
             };

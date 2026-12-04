@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -191,7 +192,7 @@ test("uses a separate source for named WhatsApp leases, shared IPs and the origi
       sampledAt: t + 30_000,
       disconnectSupported: true,
       sharedActive: 2,
-      users: [{ username: "chat", active: 1 }],
+      users: [{ username: "chat", active: 1, recentBytes: 10 }],
     });
     expect(s.online("home", "whatsapp", t + 121_000)).toBeNull();
     expect(s.online("other", "whatsapp", t + 30_000)).toBeNull();
@@ -208,6 +209,101 @@ test("uses a separate source for named WhatsApp leases, shared IPs and the origi
     ).toEqual(["chat", "media"]);
   } finally {
     s.close();
+  }
+});
+
+test("recent WhatsApp transfer measures only consecutive comparable samples of the exact open account", async () => {
+  const s = await openProxyUsageStore(":memory:");
+  try {
+    function sample(seconds: number, n: number, generation = "a", active = 1) {
+      const ts = t + seconds * 1000;
+      s.record("home", "whatsapp-accounts", ts, {
+        epoch: "source",
+        sampledAt: ts,
+        generation,
+        users: [row("account", n, active), row("Account", 0, 1)],
+      });
+      return s.online("home", "whatsapp", ts)?.users.find((u) => u.username === "account");
+    }
+    expect(sample(0, 5)?.recentBytes).toBeNull();
+    expect(sample(30, 8)?.recentBytes).toBe(30);
+    expect(sample(60, 8)?.recentBytes).toBe(0);
+    expect(sample(90, 2)?.recentBytes).toBeNull();
+    expect(sample(120, 10, "b")?.recentBytes).toBeNull();
+    expect(sample(180, 11, "b")?.recentBytes).toBeNull();
+    s.failure("home", "whatsapp-accounts", t + 185_000);
+    expect(sample(210, 12, "b")?.recentBytes).toBeNull();
+    expect(sample(240, 13, "b")?.recentBytes).toBe(10);
+    expect(sample(270, 14, "b", 0)).toBeUndefined();
+    expect(s.online("home", "whatsapp", t + 270_000)?.users).toEqual([
+      { username: "Account", active: 1, recentBytes: 0 },
+    ]);
+    expect(sample(300, 15, "b")?.recentBytes).toBeNull();
+  } finally {
+    s.close();
+  }
+});
+
+test("keeps live byte deltas when a previously running collector wins the next sample", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "whatsapp-collectors-"));
+  const path = join(dir, "usage.db");
+  const legacy = new Database(path);
+  const s = await openProxyUsageStore(path);
+  try {
+    const protocol = "whatsapp-accounts";
+    const reading = {
+      epoch: "source",
+      generation: "boot",
+      sampledAt: t,
+      users: [row("account", 2, 1)],
+    };
+    s.record("home", protocol, t, reading);
+    const ts = t + 30_000;
+    // The existing collector writes only the original table shapes in its sample transaction.
+    legacy
+      .transaction(() => {
+        legacy.run("INSERT OR REPLACE INTO proxy_presence_source VALUES(?,?,?,?)", [
+          "home",
+          protocol,
+          ts,
+          1,
+        ]);
+        legacy.run("DELETE FROM proxy_presence WHERE device=? AND protocol=?", ["home", protocol]);
+        legacy.run("INSERT INTO proxy_presence VALUES(?,?,?,?)", ["home", protocol, "account", 1]);
+        legacy.run("INSERT OR REPLACE INTO whatsapp_account_generation VALUES(?,?)", [
+          "home",
+          "boot",
+        ]);
+        legacy.run(
+          "UPDATE proxy_baseline SET up=17,down=19,connections=3 WHERE device=? AND protocol=? AND username=?",
+          ["home", protocol, "account"],
+        );
+        legacy.run(
+          "UPDATE proxy_source SET lastAttempt=?,lastSample=? WHERE device=? AND protocol=?",
+          [ts, ts, "home", protocol],
+        );
+      })
+      .immediate();
+    expect(s.online("home", "whatsapp", ts)?.users).toEqual([
+      { username: "account", active: 1, recentBytes: 16 },
+    ]);
+    s.record("home", protocol, ts + 30_000, {
+      ...reading,
+      sampledAt: ts + 30_000,
+      users: [row("account", 7, 1)],
+    });
+    expect(s.online("home", "whatsapp", ts + 30_000)?.users[0]?.recentBytes).toBe(34);
+    s.record("home", protocol, ts + 60_000, {
+      ...reading,
+      epoch: "replaced-source",
+      sampledAt: ts + 60_000,
+      users: [row("account", 8, 1)],
+    });
+    expect(s.online("home", "whatsapp", ts + 60_000)?.users[0]?.recentBytes).toBeNull();
+  } finally {
+    s.close();
+    legacy.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

@@ -114,6 +114,26 @@ export class ProxyUsageStore {
         device TEXT, protocol TEXT, bucket INTEGER, username TEXT, up INTEGER, down INTEGER,
         connections INTEGER, peak INTEGER, activity INTEGER, PRIMARY KEY(device,protocol,bucket,username));
       CREATE INDEX IF NOT EXISTS proxy_hour_account ON proxy_hour(device,protocol,username,bucket);
+      CREATE TABLE IF NOT EXISTS whatsapp_live_baseline(
+        device TEXT, username TEXT, sampledAt INTEGER NOT NULL, epoch TEXT NOT NULL, generation TEXT NOT NULL,
+        up INTEGER NOT NULL, down INTEGER NOT NULL, connections INTEGER NOT NULL, PRIMARY KEY(device,username));
+      -- Every collector replaces the presence timestamp before writing this sample's counters.
+      -- Save one prior reading per open named account, including samples written by older versions.
+      CREATE TRIGGER IF NOT EXISTS whatsapp_capture_live_baseline BEFORE INSERT ON proxy_presence_source
+      WHEN NEW.protocol='whatsapp-accounts' BEGIN
+        DELETE FROM whatsapp_live_baseline WHERE device=NEW.device;
+        INSERT INTO whatsapp_live_baseline(device,username,sampledAt,epoch,generation,up,down,connections)
+          SELECT p.device,p.username,NEW.sampledAt,s.epoch,g.generation,b.up,b.down,b.connections
+          FROM proxy_presence_source previous
+          JOIN proxy_source s USING(device,protocol)
+          JOIN whatsapp_account_generation g USING(device)
+          JOIN proxy_presence p USING(device,protocol)
+          JOIN proxy_baseline b USING(device,protocol,username)
+          WHERE previous.device=NEW.device AND previous.protocol=NEW.protocol
+            AND NEW.sampledAt-previous.sampledAt BETWEEN 1 AND ${1.5 * proxyUsageInterval}
+            AND s.lastAttempt=s.lastSample AND s.epoch IS NOT NULL
+            AND p.active>0 AND p.username<>char(1);
+      END;
     `);
   }
   private source(device: string, protocol: StoredProtocol) {
@@ -321,11 +341,30 @@ export class ProxyUsageStore {
         current.sampledAt - now > 30_000
       )
         return null;
-      const users = this.db
-        .query<{ username: string; active: number }, [string, string]>(
-          "SELECT username,active FROM proxy_presence WHERE device=? AND protocol=?",
-        )
-        .all(device, source);
+      const users =
+        protocol === "whatsapp"
+          ? this.db
+              .query<
+                { username: string; active: number; recentBytes: number | null },
+                [number, string | null, string, string]
+              >(
+                `SELECT p.username,p.active,CASE
+               WHEN b.up>=t.up AND b.down>=t.down AND b.connections>=t.connections
+               THEN (b.up-t.up)+(b.down-t.down) END AS recentBytes
+             FROM proxy_presence p
+             LEFT JOIN proxy_baseline b USING(device,protocol,username)
+             LEFT JOIN whatsapp_account_generation g USING(device)
+             LEFT JOIN whatsapp_live_baseline t ON t.device=p.device AND t.username=p.username
+               AND t.generation=g.generation AND t.sampledAt=? AND t.epoch=?
+             WHERE p.device=? AND p.protocol=?`,
+              )
+              .all(current.sampledAt, history?.epoch ?? null, device, source)
+          : this.db
+              .query<
+                { username: string; active: number; recentBytes?: number | null },
+                [string, string]
+              >("SELECT username,active FROM proxy_presence WHERE device=? AND protocol=?")
+              .all(device, source);
       return {
         sampledAt: current.sampledAt,
         disconnectSupported: !!current.disconnectSupported,
