@@ -20,7 +20,7 @@ func servePortalAsset(w http.ResponseWriter, r *http.Request) {
 		contentType = "text/javascript; charset=utf-8"
 		// Workers apply their own response's CSP to fetch(), including navigations.
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'")
-	case "/icon-180.png", "/icon-192.png", "/icon-512.png":
+	case "/icon-180.png", "/icon-192.png", "/icon-512.png", "/badge-96.png":
 		contentType = "image/png"
 	default:
 		http.NotFound(w, r)
