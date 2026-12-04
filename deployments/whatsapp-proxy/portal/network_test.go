@@ -149,3 +149,37 @@ func TestNetworkStatusAndClickTransfer(t *testing.T) {
 		t.Fatal("revoked account remained remembered")
 	}
 }
+
+func TestNetworkRequestBoundaries(t *testing.T) {
+	const origin = "https://portal.example.net"
+	g, _ := sessionGate(t)
+	p := loginPortal{gate: g, hostname: "portal.example.net", leaseTTL: time.Hour}
+	for _, tc := range []struct {
+		path, method, site, content, body string
+		status                            int
+	}{
+		{"/network-status", "POST", "same-origin", "", "", 405},
+		{"/network-renew", "GET", "same-origin", "", "", 405},
+		{"/network-status", "GET", "cross-site", "", "", 403},
+		{"/network-renew", "POST", "same-site", "application/json", "{}", 403},
+		{"/network-renew?ip=192.0.2.2", "POST", "same-origin", "application/json", "{}", 404},
+		{"/network-renew", "POST", "same-origin", "text/plain", "{}", 415},
+		{"/network-renew", "POST", "same-origin", "application/json", `{"ip":"192.0.2.2"}`, 400},
+		{"/network-renew", "POST", "same-origin", "application/json", `{"changeId":"` + strings.Repeat("a", 32) + `"} {}`, 400},
+		{"/network-renew", "POST", "same-origin", "application/json", strings.Repeat(" ", 1024) + "{}", 400},
+	} {
+		r := httptest.NewRequest(tc.method, origin+tc.path, strings.NewReader(tc.body))
+		r.Header.Set("Origin", origin)
+		r.Header.Set("Sec-Fetch-Site", tc.site)
+		r.Header.Set("Content-Type", tc.content)
+		r.AddCookie(&http.Cookie{Name: browserCookie, Value: strings.Repeat("a", 64)})
+		w := httptest.NewRecorder()
+		p.ServeHTTP(w, r)
+		if w.Code != tc.status {
+			t.Errorf("%s %s expected %d, got %d", tc.method, tc.path, tc.status, w.Code)
+		}
+		if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Access-Control-Allow-Origin") != "" {
+			t.Fatal("exposed network response")
+		}
+	}
+}
