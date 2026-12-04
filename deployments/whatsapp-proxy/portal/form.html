@@ -1,17 +1,28 @@
 <!doctype html>
 {{/* Login01 adapted from the component supplied by the user.
-https://hirael.com/blocks/auth/login-01 · https://github.com/MohammadShehadeh/hirael MIT License
-Copyright (c) 2026 Mohammad Shehadeh Permission is hereby granted, free of charge, to any person
-obtaining a copy of this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to use, copy, modify,
-merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to
-whom the Software is furnished to do so, subject to the following conditions: The above copyright
-notice and this permission notice shall be included in all copies or substantial portions of the
-Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
-INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
-OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
+https://hirael.com/blocks/auth/login-01 · https://github.com/MohammadShehadeh/hirael
+MIT License
+
+Copyright (c) 2026 Mohammad Shehadeh
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/}}
 <html lang="en" dir="ltr">
   <head>
     <meta charset="utf-8" />
@@ -35,9 +46,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
         --hover: #f5f5f5;
         --error: #ae221e;
         --error-bg: #fff4f3;
-        font:
-          1rem/1.5 system-ui,
-          sans-serif;
+        font: 1rem/1.5 system-ui, sans-serif;
         color: var(--ink);
         background: var(--background);
       }
@@ -54,30 +63,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
           --error-bg: #291918;
         }
       }
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-      }
-      body,
-      h1,
-      h2,
-      p,
-      dl,
-      dd {
-        margin: 0;
-      }
-      body {
-        -webkit-font-smoothing: antialiased;
-      }
-      [hidden],
-      .eye-off,
-      [data-visible] .eye-open {
-        display: none !important;
-      }
-      [data-visible] .eye-off {
-        display: inline !important;
-      }
+      *, *::before, *::after { box-sizing: border-box; }
+      body, h1, h2, p, dl, dd { margin: 0; }
+      body { -webkit-font-smoothing: antialiased; }
+      [hidden], .eye-off, [data-visible] .eye-open { display: none !important; }
+      [data-visible] .eye-off { display: inline !important; }
       main {
         position: relative;
         isolation: isolate;
@@ -93,20 +83,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
         z-index: -1;
         pointer-events: none;
         content: "";
-        opacity: 0.35;
-        background-image:
-          linear-gradient(to right, var(--line) 1px, transparent 1px),
+        opacity: .35;
+        background-image: linear-gradient(to right, var(--line) 1px, transparent 1px),
           linear-gradient(to bottom, var(--line) 1px, transparent 1px);
         background-size: 32px 32px;
         mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
       }
-      .wrap {
-        width: min(100%, 25rem);
-      }
+      .wrap { width: min(100%, 25rem); }
       .card {
         background: var(--card);
         border: 1px solid var(--line);
-        border-radius: 0.25rem;
+        border-radius: .25rem;
         box-shadow: 8px 8px 0 var(--line);
       }
       .card-head {
@@ -117,109 +104,40 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
         border-bottom: 1px solid var(--line);
         text-align: center;
       }
-      .brand {
-        display: block;
-        width: 4.25rem;
-        height: 4.25rem;
-      }
-      h1,
-      h2 {
+      .brand { display: block; width: 4.25rem; height: 4.25rem; }
+      h1, h2 {
         font-family: ui-serif, Georgia, Cambria, "Times New Roman", serif;
         font-weight: 500;
-        letter-spacing: -0.025em;
+        letter-spacing: -.025em;
         text-wrap: balance;
       }
-      h1 {
-        font-size: 1.875rem;
-        line-height: 1.2;
-      }
-      h2 {
-        font-size: 1.5rem;
-        line-height: 1.25;
-      }
-      .subtitle,
-      .card-foot,
-      .meta,
-      .hint,
-      .text-link,
-      .check,
-      .field-title,
-      .separator {
+      h1 { font-size: 1.875rem; line-height: 1.2; }
+      h2 { font-size: 1.5rem; line-height: 1.25; }
+      .subtitle, .card-foot, .meta, .hint, .text-link, .check, .field-title, .separator {
         color: var(--subtle);
-        font-size: 0.75rem;
+        font-size: .75rem;
         line-height: 1.4;
       }
-      .subtitle {
-        margin-top: 0.25rem;
-      }
-      .peer {
-        padding: 0.875rem 2rem;
-        border-bottom: 1px solid var(--line);
-      }
+      .subtitle { margin-top: .25rem; }
+      .peer { padding: .875rem 2rem; border-bottom: 1px solid var(--line); }
       .peer dl {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.5rem 1rem;
-        font-size: 0.8125rem;
+        gap: .5rem 1rem;
+        font-size: .8125rem;
       }
-      .peer dt {
-        color: var(--subtle);
-        font-size: 0.75rem;
-      }
-      .peer dd {
-        text-align: start;
-        overflow-wrap: anywhere;
-      }
-      .peer-address {
-        grid-column: 1 / -1;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 0.125rem 0.625rem;
-      }
-      .peer-address code {
-        font:
-          0.8125rem/1.5 ui-monospace,
-          monospace;
-      }
-      .peer-note {
-        margin-top: 0.5rem;
-        font-size: 0.75rem;
-        overflow-wrap: anywhere;
-      }
-      .peer-note a {
-        color: inherit;
-        text-underline-offset: 0.15em;
-      }
-      .content {
-        display: grid;
-        gap: 1.25rem;
-        padding: 2rem;
-      }
-      form,
-      .field {
-        display: grid;
-        gap: 1.25rem;
-        min-width: 0;
-      }
-      .field {
-        gap: 0.375rem;
-      }
-      .field-title {
-        font-weight: 500;
-        text-transform: uppercase;
-      }
-      .label-row,
-      .meta {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-      }
-      button,
-      input {
-        font: inherit;
-      }
+      .peer dt { color: var(--subtle); font-size: .75rem; }
+      .peer dd { text-align: start; overflow-wrap: anywhere; }
+      .peer-address { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .625rem; }
+      .peer-address code { font: .8125rem/1.5 ui-monospace, monospace; }
+      .peer-note { margin-top: .5rem; font-size: .75rem; overflow-wrap: anywhere; }
+      .peer-note a { color: inherit; text-underline-offset: .15em; }
+      .content { display: grid; gap: 1.25rem; padding: 2rem; }
+      form, .field { display: grid; gap: 1.25rem; min-width: 0; }
+      .field { gap: .375rem; }
+      .field-title { font-weight: 500; text-transform: uppercase; }
+      .label-row, .meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+      button, input { font: inherit; }
       :where(a, button, input, summary):focus-visible {
         outline: 2px solid currentColor;
         outline-offset: 3px;
@@ -229,449 +147,131 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
         min-width: 0;
         height: 2.5rem;
         border: 1px solid var(--input);
-        border-radius: 0.375rem;
-        padding: 0.5rem 0.75rem;
+        border-radius: .375rem;
+        padding: .5rem .75rem;
         background: var(--card);
         color: var(--ink);
-        font-size: 0.875rem;
+        font-size: .875rem;
       }
-      .text-input::placeholder {
-        color: var(--subtle);
-      }
-      .text-input[aria-invalid="true"] {
-        border-color: var(--error);
-      }
-      .field-error {
-        color: var(--error);
-        font-size: 0.75rem;
-      }
-      .password-field {
-        position: relative;
-      }
-      .password-field input {
-        padding-inline-end: 2.75rem;
-      }
+      .text-input::placeholder { color: var(--subtle); }
+      .text-input[aria-invalid="true"] { border-color: var(--error); }
+      .field-error { color: var(--error); font-size: .75rem; }
+      .password-field { position: relative; }
+      .password-field input { padding-inline-end: 2.75rem; }
       .reveal {
         position: absolute;
-        inset-block: 0.2rem;
-        inset-inline-end: 0.2rem;
+        inset-block: .2rem;
+        inset-inline-end: .2rem;
         width: 2.25rem;
         display: grid;
         place-items: center;
         border: 0;
-        border-radius: 0.25rem;
+        border-radius: .25rem;
         background: transparent;
         color: var(--subtle);
         cursor: pointer;
       }
-      .reveal:hover {
-        background: var(--hover);
-      }
-      .check {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        cursor: pointer;
-      }
-      .check input {
-        width: 1rem;
-        height: 1rem;
-        margin: 0;
-        accent-color: var(--ink);
-      }
-      .action,
-      .outline {
+      .reveal:hover { background: var(--hover); }
+      .check { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
+      .check input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--ink); }
+      .action, .outline {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.5rem;
+        gap: .5rem;
         min-width: 0;
-        padding: 0.5rem 0.75rem;
-        border-radius: 0.375rem;
-        font-size: 0.875rem;
+        padding: .5rem .75rem;
+        border-radius: .375rem;
+        font-size: .875rem;
         font-weight: 500;
         line-height: 1.3;
         text-align: center;
         text-decoration: none;
         cursor: pointer;
       }
-      .action {
-        width: 100%;
-        min-height: 2.75rem;
-        border: 0;
-        background: var(--ink);
-        color: var(--card);
-      }
-      .action:hover {
-        opacity: 0.9;
-      }
-      .action:disabled {
-        opacity: 0.65;
-        cursor: wait;
-      }
-      .pending-label {
-        display: none;
-      }
-      .action:disabled .pending-label {
-        display: inline;
-      }
-      .action:disabled :is(.idle-label, .arrow) {
-        display: none;
-      }
-      .action:disabled::before {
-        content: "";
-        width: 1rem;
-        height: 1rem;
-        border: 2px solid currentColor;
-        border-inline-end-color: transparent;
-        border-radius: 50%;
-      }
-      .action .arrow {
-        transition: transform 150ms ease-out;
-      }
-      .action:hover .arrow {
-        transform: translateX(2px);
-      }
-      .icon {
-        width: 1rem;
-        height: 1rem;
-        flex-shrink: 0;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 1.8;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-      .separator {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-      .separator::before,
-      .separator::after {
-        content: "";
-        height: 1px;
-        flex: 1;
-        background: var(--line);
-      }
-      .choices {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.75rem;
-        align-items: start;
-      }
-      .choices:has(#portal-install[hidden]),
-      .choices:has([data-dialog="settings"][hidden]) {
-        grid-template-columns: 1fr;
-      }
-      .choices .outline {
-        height: 100%;
-        padding-inline: 0.5rem;
-      }
-      #install-app {
-        list-style: none;
-      }
-      #install-app::-webkit-details-marker {
-        display: none;
-      }
-      #install-help {
-        margin-top: 0.75rem;
-      }
-      .choices:has([data-dialog="settings"]:not([hidden])) #install-help {
-        width: calc(200% + 0.75rem);
-      }
-      .outline {
-        width: 100%;
-        min-height: 2.5rem;
-        border: 1px solid var(--input);
-        background: var(--card);
-        color: var(--ink);
-      }
-      .outline:hover {
-        background: var(--hover);
-      }
-      .text-link {
-        padding: 0;
-        border: 0;
-        background: none;
-        font-weight: 500;
-        cursor: pointer;
-      }
-      .text-link:hover {
-        color: var(--ink);
-        text-decoration: underline;
-        text-underline-offset: 0.2em;
-      }
-      .label-row .text-link,
-      .meta {
-        text-transform: uppercase;
-      }
-      .card-foot {
-        padding: 1rem 2rem;
-        border-top: 1px solid var(--line);
-        text-align: center;
-      }
-      .card-foot .text-link {
-        color: var(--ink);
-      }
-      .meta {
-        margin-top: 1rem;
-        flex-wrap: wrap;
-        justify-content: center;
-        row-gap: 0.25rem;
-        text-align: center;
-      }
-      .meta .rule {
-        color: var(--line);
-      }
-      .alert {
-        padding: 0.5rem 0.75rem;
-        border: 1px solid color-mix(in srgb, var(--error) 40%, transparent);
-        border-radius: 0.25rem;
-        background: var(--error-bg);
-        color: var(--error);
-        font-size: 0.8rem;
-      }
-      .hint {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      .network-alerts {
-        display: grid;
-        gap: 0.6rem;
-      }
-      .devices {
-        min-width: 0;
-        border-top: 1px solid var(--line);
-        padding-top: 1.15rem;
-      }
-      .devices-head,
-      .device-name {
-        display: flex;
-        align-items: baseline;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-      }
-      .devices-head {
-        justify-content: space-between;
-      }
-      .devices-head h2 {
-        font-size: 1.35rem;
-      }
-      .devices-head > span {
-        font-size: 0.75rem;
-        color: var(--subtle);
-      }
-      .devices ul {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-      .device-row {
-        display: grid;
-        grid-template-columns: 1.65rem minmax(0, 1fr);
-        align-items: start;
-        gap: 0.6rem;
-        padding: 0.8rem 0;
-      }
-      .device-row + .device-row {
-        border-top: 1px solid var(--line);
-      }
-      .device-glyph {
-        display: grid;
-        place-items: center;
-        height: 1.65rem;
-        border-radius: 0.45rem;
-        color: var(--subtle);
-        background: var(--hover);
-      }
-      .device-glyph svg {
-        width: 0.95rem;
-        height: 0.95rem;
-      }
-      .device-name strong {
-        font-size: 0.85rem;
-        overflow-wrap: anywhere;
-      }
-      .this-device {
-        color: #155343;
-        background: #e2f5eb;
-        border-radius: 1rem;
-        padding: 0.1rem 0.42rem;
-        font-size: 0.65rem;
-        font-weight: 650;
-      }
-      @media (prefers-color-scheme: dark) {
-        .this-device {
-          color: #adedd0;
-          background: #19382e;
-        }
-      }
-      .device-info {
-        margin-top: 0.13rem;
-        color: var(--subtle);
-        font-size: 0.75rem;
-        overflow-wrap: anywhere;
-      }
-      .devices summary {
-        width: fit-content;
-        color: var(--ink);
-        cursor: pointer;
-        font-size: 0.8rem;
-        text-decoration: underline;
-        text-underline-offset: 0.2em;
-      }
-      .network-alerts .hint {
-        font-size: 0.8125rem;
-      }
-      .network-details {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: 0.5rem 1rem;
-        font-size: 0.8125rem;
-      }
-      dt {
-        color: var(--subtle);
-      }
-      dd {
-        text-align: end;
-        overflow-wrap: anywhere;
-      }
-      code {
-        direction: ltr;
-        unicode-bidi: isolate;
-        font-family: ui-monospace, monospace;
-      }
-      dialog {
-        max-width: min(24rem, calc(100% - 3rem));
-        border: 1px solid var(--line);
-        border-radius: 0.25rem;
-        padding: 1.5rem;
-        color: var(--ink);
-        background: var(--card);
-        box-shadow: 6px 6px 0 var(--line);
-      }
-      dialog::backdrop {
-        background: rgb(0 0 0 / 0.45);
-      }
-      dialog > * + * {
-        margin-top: 1rem;
-      }
-      dialog > p {
-        font-size: 0.875rem;
-      }
-      dialog .outline {
-        width: auto;
-      }
-      @keyframes enter {
-        from {
-          opacity: 0;
-          transform: translateY(1rem);
-        }
-        to {
-          opacity: 1;
-          transform: none;
-        }
-      }
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-      @keyframes settle-back {
-        from {
-          opacity: 0;
-          transform: translate(4px, 5px);
-        }
-        to {
-          opacity: 1;
-          transform: none;
-        }
-      }
-      @keyframes settle-front {
-        from {
-          opacity: 0;
-          transform: translate(-4px, -3px);
-        }
-        to {
-          opacity: 1;
-          transform: none;
-        }
-      }
-      @keyframes draw-check {
-        from {
-          stroke-dashoffset: 1;
-        }
-        to {
-          stroke-dashoffset: 0;
-        }
-      }
+      .action { width: 100%; min-height: 2.75rem; border: 0; background: var(--ink); color: var(--card); }
+      .action:hover { opacity: .9; }
+      .action:disabled { opacity: .65; cursor: wait; }
+      .pending-label { display: none; }
+      .action:disabled .pending-label { display: inline; }
+      .action:disabled :is(.idle-label, .arrow) { display: none; }
+      .action:disabled::before { content: ""; width: 1rem; height: 1rem; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; }
+      .action .arrow { transition: transform 150ms ease-out; }
+      .action:hover .arrow { transform: translateX(2px); }
+      .icon { width: 1rem; height: 1rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .separator { display: flex; align-items: center; gap: .75rem; }
+      .separator::before, .separator::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+      .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: start; }
+      .choices:has(#portal-install[hidden]), .choices:has([data-dialog="settings"][hidden]) { grid-template-columns: 1fr; }
+      .choices .outline { height: 100%; padding-inline: .5rem; }
+      #install-app { list-style: none; }
+      #install-app::-webkit-details-marker { display: none; }
+      #install-help { margin-top: .75rem; }
+      .choices:has([data-dialog="settings"]:not([hidden])) #install-help { width: calc(200% + .75rem); }
+      .outline { width: 100%; min-height: 2.5rem; border: 1px solid var(--input); background: var(--card); color: var(--ink); }
+      .outline:hover { background: var(--hover); }
+      .text-link { padding: 0; border: 0; background: none; font-weight: 500; cursor: pointer; }
+      .text-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .2em; }
+      .label-row .text-link, .meta { text-transform: uppercase; }
+      .card-foot { padding: 1rem 2rem; border-top: 1px solid var(--line); text-align: center; }
+      .card-foot .text-link { color: var(--ink); }
+      .meta { margin-top: 1rem; flex-wrap: wrap; justify-content: center; row-gap: .25rem; text-align: center; }
+      .meta .rule { color: var(--line); }
+      .alert { padding: .5rem .75rem; border: 1px solid color-mix(in srgb, var(--error) 40%, transparent); border-radius: .25rem; background: var(--error-bg); color: var(--error); font-size: .8rem; }
+      .hint { margin: 0; overflow-wrap: anywhere; }
+      .network-alerts { display: grid; gap: .6rem; }
+      .devices { min-width: 0; border-top: 1px solid var(--line); padding-top: 1.15rem; }
+      .devices-head, .device-name { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+      .devices-head { justify-content: space-between; }
+      .devices-head h2 { font-size: 1.35rem; }
+      .devices-head > span { font-size: .75rem; color: var(--subtle); }
+      .devices ul { list-style: none; margin: 0; padding: 0; }
+      .device-row { display: grid; grid-template-columns: 1.65rem minmax(0, 1fr); align-items: start; gap: .6rem; padding: .8rem 0; }
+      .device-row + .device-row { border-top: 1px solid var(--line); }
+      .device-glyph { display: grid; place-items: center; height: 1.65rem; border-radius: .45rem; color: var(--subtle); background: var(--hover); }
+      .device-glyph svg { width: .95rem; height: .95rem; }
+      .device-name strong { font-size: .85rem; overflow-wrap: anywhere; }
+      .this-device { color: #155343; background: #e2f5eb; border-radius: 1rem; padding: .1rem .42rem; font-size: .65rem; font-weight: 650; }
+      @media (prefers-color-scheme: dark) { .this-device { color: #adedd0; background: #19382e; } }
+      .device-info { margin-top: .13rem; color: var(--subtle); font-size: .75rem; overflow-wrap: anywhere; }
+      .devices summary { width: fit-content; color: var(--ink); cursor: pointer; font-size: .8rem; text-decoration: underline; text-underline-offset: .2em; }
+      .network-alerts .hint { font-size: .8125rem; }
+      .network-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1rem; font-size: .8125rem; }
+      dt { color: var(--subtle); }
+      dd { text-align: end; overflow-wrap: anywhere; }
+      code { direction: ltr; unicode-bidi: isolate; font-family: ui-monospace, monospace; }
+      dialog { max-width: min(24rem, calc(100% - 3rem)); border: 1px solid var(--line); border-radius: .25rem; padding: 1.5rem; color: var(--ink); background: var(--card); box-shadow: 6px 6px 0 var(--line); }
+      dialog::backdrop { background: rgb(0 0 0 / .45); }
+      dialog > * + * { margin-top: 1rem; }
+      dialog > p { font-size: .875rem; }
+      dialog .outline { width: auto; }
+      @keyframes enter { from { opacity: 0; transform: translateY(1rem); } to { opacity: 1; transform: none; } }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @keyframes settle-back { from { opacity: 0; transform: translate(4px, 5px); } to { opacity: 1; transform: none; } }
+      @keyframes settle-front { from { opacity: 0; transform: translate(-4px, -3px); } to { opacity: 1; transform: none; } }
+      @keyframes draw-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
       @media (prefers-reduced-motion: no-preference) {
-        .brand-back {
-          animation: settle-back 0.62s cubic-bezier(0.2, 0.8, 0.25, 1) 0.12s both;
+        .brand-back { animation: settle-back .62s cubic-bezier(.2,.8,.25,1) .12s both; }
+        .brand-front { animation: settle-front .64s cubic-bezier(.2,.8,.25,1) .22s both; }
+        .brand-check { stroke-dasharray: 1; animation: draw-check .38s ease-out .68s both; }
+        .action:disabled::before { animation: spin .75s linear infinite; }
+        .card, .brand, h1, .subtitle, .content, .meta {
+          animation: enter .5s cubic-bezier(.22, 1, .36, 1) both;
         }
-        .brand-front {
-          animation: settle-front 0.64s cubic-bezier(0.2, 0.8, 0.25, 1) 0.22s both;
-        }
-        .brand-check {
-          stroke-dasharray: 1;
-          animation: draw-check 0.38s ease-out 0.68s both;
-        }
-        .action:disabled::before {
-          animation: spin 0.75s linear infinite;
-        }
-        .card,
-        .brand,
-        h1,
-        .subtitle,
-        .content,
-        .meta {
-          animation: enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-        h1 {
-          animation-delay: 60ms;
-        }
-        .subtitle {
-          animation-delay: 120ms;
-        }
-        .content {
-          animation-delay: 180ms;
-        }
-        .meta {
-          animation-delay: 300ms;
-        }
+        h1 { animation-delay: 60ms; }
+        .subtitle { animation-delay: 120ms; }
+        .content { animation-delay: 180ms; }
+        .meta { animation-delay: 300ms; }
       }
-      @media (prefers-reduced-motion: reduce) {
-        *,
-        *::before {
-          transition: none !important;
-        }
-      }
-      @media (min-width: 48rem) {
-        main {
-          padding-block: 6rem;
-        }
-      }
+      @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
+      @media (min-width: 48rem) { main { padding-block: 6rem; } }
       @media (max-width: 24rem) {
-        .content,
-        .card-head,
-        .card-foot,
-        .peer {
-          padding-inline: 1.25rem;
-        }
+        .content, .card-head, .card-foot, .peer { padding-inline: 1.25rem; }
       }
-      @media (max-width: 40rem) {
-        .text-input {
-          font-size: 1rem;
-        }
-      }
+      @media (max-width: 40rem) { .text-input { font-size: 1rem; } }
       @media (display-mode: standalone) {
-        #portal-install {
-          display: none;
-        }
-        .choices {
-          grid-template-columns: 1fr;
-        }
+        #portal-install { display: none; }
+        .choices { grid-template-columns: 1fr; }
       }
     </style>
   </head>
@@ -680,63 +280,20 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
       <div class="wrap">
         <article class="card" data-slot="login-card" aria-labelledby="heading">
           <header class="card-head" data-slot="login-header">
-            <svg
-              class="brand"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 80 80"
-              aria-hidden="true"
-              focusable="false"
-            >
+            <svg class="brand" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" aria-hidden="true" focusable="false">
               <defs>
-                <linearGradient id="enamel" x2=".85" y2="1" gradientUnits="objectBoundingBox">
-                  <stop stop-color="#28574b" />
-                  <stop offset="1" stop-color="#082e2a" />
-                </linearGradient>
+                <linearGradient id="enamel" x2=".85" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#28574b"/><stop offset="1" stop-color="#082e2a"/></linearGradient>
               </defs>
-              <rect
-                x="2"
-                y="2"
-                width="76"
-                height="76"
-                rx="22"
-                fill="url(#enamel)"
-                stroke="#668e7c"
-              />
-              <path
-                class="brand-back"
-                d="M20 53v-7a8 8 0 0 1-4-7V28a9 9 0 0 1 9-9h19a9 9 0 0 1 9 9v8a9 9 0 0 1-9 9H30Z"
-                fill="none"
-                stroke="#9ce6c5"
-                stroke-width="3.2"
-                stroke-linejoin="round"
-              />
+              <rect x="2" y="2" width="76" height="76" rx="22" fill="url(#enamel)" stroke="#668e7c"/>
+              <path class="brand-back" d="M20 53v-7a8 8 0 0 1-4-7V28a9 9 0 0 1 9-9h19a9 9 0 0 1 9 9v8a9 9 0 0 1-9 9H30Z" fill="none" stroke="#9ce6c5" stroke-width="3.2" stroke-linejoin="round"/>
               <g class="brand-front">
-                <path
-                  d="M35 30h19a9 9 0 0 1 9 9v8a9 9 0 0 1-5 8v8l-11-8H35a9 9 0 0 1-9-9v-7a9 9 0 0 1 9-9Z"
-                  fill="#eff9ef"
-                  stroke="#103b31"
-                  stroke-width="2.5"
-                  stroke-linejoin="round"
-                />
-                <path
-                  class="brand-check"
-                  d="m36.5 42.8 5.2 5.1L52.8 37"
-                  pathLength="1"
-                  fill="none"
-                  stroke="#174c3e"
-                  stroke-width="3.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
+                <path d="M35 30h19a9 9 0 0 1 9 9v8a9 9 0 0 1-5 8v8l-11-8H35a9 9 0 0 1-9-9v-7a9 9 0 0 1 9-9Z" fill="#eff9ef" stroke="#103b31" stroke-width="2.5" stroke-linejoin="round"/>
+                <path class="brand-check" d="m36.5 42.8 5.2 5.1L52.8 37" pathLength="1" fill="none" stroke="#174c3e" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
               </g>
             </svg>
             <div>
               <h1 id="heading">{{if .Expiry}}You’re connected{{else}}Welcome back{{end}}</h1>
-              <p class="subtitle">
-                {{if .Expiry}}Open your proxy settings in WhatsApp.{{else if .Remembered}}Continue
-                as <bdi>{{.Username}}</bdi>{{else}}Sign in to your WhatsApp proxy to
-                continue.{{end}}
-              </p>
+              <p class="subtitle">{{if .Expiry}}Open your proxy settings in WhatsApp.{{else if .Remembered}}Continue as <bdi>{{.Username}}</bdi>{{else}}Sign in to your WhatsApp proxy to continue.{{end}}</p>
             </div>
           </header>
           <section class="peer" aria-label="Your current network">
@@ -749,134 +306,60 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
                 <dt>Browser public IP</dt>
                 <dd><code id="browser-ip" dir="ltr"></code></dd>
               </div>
-              <div>
-                <dt id="peer-city-label">City (approx.)</dt>
-                <dd id="peer-city">—</dd>
-              </div>
-              <div>
-                <dt id="peer-country-label">Country</dt>
-                <dd id="peer-country">—</dd>
-              </div>
+              <div><dt id="peer-city-label">City (approx.)</dt><dd id="peer-city">—</dd></div>
+              <div><dt id="peer-country-label">Country</dt><dd id="peer-country">—</dd></div>
             </dl>
             <p class="peer-note" id="location-status" role="status" hidden></p>
             {{if and .Expiry (not .Remembered)}}
             <p class="peer-note" id="peer-changed" role="status" hidden>
-              This receipt is for <bdi>{{.PeerIP}}</bdi>. <a href="/">Reopen portal</a> to activate
-              your current network.
+              This receipt is for <bdi>{{.PeerIP}}</bdi>. <a href="/">Reopen portal</a> to activate your current network.
             </p>
             {{end}}
           </section>
           <div class="content">
             {{if .Denied}}
-            <p class="alert" role="alert">
-              Access was not granted. Check your username, password and proxy access.
-            </p>
+            <p class="alert" role="alert">Access was not granted. Check your username, password and proxy access.</p>
             {{else if .Retry}}
-            <p class="alert" role="alert">
-              The sign-in form has been refreshed. Try again. If this keeps happening, open the
-              portal in your browser and allow cookies for this site.
-            </p>
-            {{end}} {{if .Expiry}}
-            <p class="hint" id="network-expiry">
-              Access for this network expires at <bdi>{{.Expiry}}</bdi>.
-            </p>
-            {{if .RememberUnavailable}}
-            <p class="alert" role="status">
-              The saved-device limit has been reached. This network has access. Sign in again when
-              you switch networks.
-            </p>
+            <p class="alert" role="alert">The sign-in form has been refreshed. Try again. If this keeps happening, open the portal in your browser and allow cookies for this site.</p>
             {{end}}
-            <a
-              class="action"
-              id="open-whatsapp"
-              href="{{.Endpoint.Link}}"
-              referrerpolicy="no-referrer"
-              >Open WhatsApp {{template "arrow"}}</a
-            >
+            {{if .Expiry}}
+            <p class="hint" id="network-expiry">Access for this network expires at <bdi>{{.Expiry}}</bdi>.</p>
+            {{if .RememberUnavailable}}
+            <p class="alert" role="status">The saved-device limit has been reached. This network has access. Sign in again when you switch networks.</p>
+            {{end}}
+            <a class="action" id="open-whatsapp" href="{{.Endpoint.Link}}" referrerpolicy="no-referrer">Open WhatsApp {{template "arrow"}}</a>
             {{else if .Remembered}}
             <form id="network-resume" method="post" action="/">
               <input type="hidden" name="csrf" value="{{.Token}}" />
-              <p class="hint">
-                Continue to allow this network. Devices sharing your public IP can use the proxy for
-                the duration of the grant.
-              </p>
-              <button class="action" type="submit" name="action" value="resume">
-                Allow this network {{template "arrow"}}
-              </button>
+              <p class="hint">Continue to allow this network. Devices sharing your public IP can use the proxy for the duration of the grant.</p>
+              <button class="action" type="submit" name="action" value="resume">Allow this network {{template "arrow"}}</button>
             </form>
             {{else}}
             <form method="post" action="/" autocomplete="on" data-slot="login-form" novalidate>
               <input type="hidden" name="csrf" value="{{.Token}}" />
               <div class="field">
                 <label class="field-title" for="username">Username</label>
-                <input
-                  class="text-input"
-                  id="username"
-                  name="username"
-                  value="{{.Username}}"
-                  dir="auto"
-                  autocomplete="username"
-                  autocapitalize="none"
-                  spellcheck="false"
-                  maxlength="253"
-                  placeholder="Your username"
-                  required
-                />
+                <input class="text-input" id="username" name="username" value="{{.Username}}" dir="auto" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="253" placeholder="Your username" required />
                 <p class="field-error" id="username-error" hidden>Enter your username.</p>
               </div>
               <div class="field">
                 <div class="label-row">
                   <label class="field-title" for="password">Password</label>
-                  <button type="button" class="text-link" data-dialog="recovery" hidden>
-                    Forgot?
-                  </button>
+                  <button type="button" class="text-link" data-dialog="recovery" hidden>Forgot?</button>
                 </div>
                 <div class="password-field">
-                  <input
-                    class="text-input"
-                    id="password"
-                    type="password"
-                    name="password"
-                    autocomplete="current-password"
-                    maxlength="128"
-                    placeholder="••••••••"
-                    required
-                  />
-                  <button
-                    type="button"
-                    class="reveal"
-                    id="toggle-password"
-                    aria-controls="password"
-                    hidden
-                    aria-pressed="false"
-                    aria-label="Show password"
-                    data-hide="Hide password"
-                  >
+                  <input class="text-input" id="password" type="password" name="password" autocomplete="current-password" maxlength="128" placeholder="••••••••" required />
+                  <button type="button" class="reveal" id="toggle-password" aria-controls="password" hidden aria-pressed="false" aria-label="Show password" data-hide="Hide password">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                      <g class="eye-open">
-                        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
-                        <circle cx="12" cy="12" r="2.5" />
-                      </g>
-                      <g class="eye-off">
-                        <path
-                          d="m3 3 18 18M10.5 6.1 12 6c6.5 0 10 6 10 6a20 20 0 0 1-3 3.5M6.5 7.5A19 19 0 0 0 2 12s3.5 6 10 6c1.6 0 3-.4 4.3-.9M9.6 10.8a2.7 2.7 0 0 0 3.6 3.6"
-                        />
-                      </g>
+                      <g class="eye-open"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></g>
+                      <g class="eye-off"><path d="m3 3 18 18M10.5 6.1 12 6c6.5 0 10 6 10 6a20 20 0 0 1-3 3.5M6.5 7.5A19 19 0 0 0 2 12s3.5 6 10 6c1.6 0 3-.4 4.3-.9M9.6 10.8a2.7 2.7 0 0 0 3.6 3.6"/></g>
                     </svg>
                   </button>
                 </div>
                 <p class="field-error" id="password-error" hidden>Enter your password.</p>
               </div>
               <label class="check" for="remember">
-                <input
-                  id="remember"
-                  type="checkbox"
-                  name="remember"
-                  value="1"
-                  {{if
-                  not
-                  .Forget}}checked{{end}}
-                />
+                <input id="remember" type="checkbox" name="remember" value="1" {{if not .Forget}}checked{{end}} />
                 Keep me signed in
               </label>
               <button class="action" type="submit" id="sign-in">
@@ -885,48 +368,28 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
                 {{template "arrow"}}
               </button>
             </form>
-            {{end}} {{with .Devices}}
-            <section
-              class="devices"
-              aria-labelledby="devices-heading"
-              data-account="{{$.Username}}"
-            >
+            {{end}}
+            {{with .Devices}}
+            <section class="devices" aria-labelledby="devices-heading" data-account="{{$.Username}}">
               <div class="devices-head">
                 <h2 id="devices-heading">Your devices</h2>
                 <span>{{len .}} {{if eq (len .) 1}}session{{else}}sessions{{end}}</span>
               </div>
               {{if gt (len .) 3}}
-              <ul>
-                {{range slice . 0 3}}{{template "device" .}}{{end}}
-              </ul>
-              <details>
-                <summary>More devices ({{len (slice . 3)}})</summary>
-                <ul>
-                  {{range slice . 3}}{{template "device" .}}{{end}}
-                </ul>
-              </details>
+              <ul>{{range slice . 0 3}}{{template "device" .}}{{end}}</ul>
+              <details><summary>More devices ({{len (slice . 3)}})</summary><ul>{{range slice . 3}}{{template "device" .}}{{end}}</ul></details>
               {{else}}
-              <ul>
-                {{range .}}{{template "device" .}}{{end}}
-              </ul>
+              <ul>{{range .}}{{template "device" .}}{{end}}</ul>
               {{end}}
             </section>
-            {{end}} {{if .Remembered}}
-            <section
-              id="network-alerts"
-              class="network-alerts"
-              aria-labelledby="alerts-heading"
-              hidden
-            >
+            {{end}}
+            {{if .Remembered}}
+            <section id="network-alerts" class="network-alerts" aria-labelledby="alerts-heading" hidden>
               <h2 class="separator" id="alerts-heading">Network alerts</h2>
               <p class="hint" id="alert-preference" role="status"></p>
-              <button type="button" class="outline" id="toggle-alerts" hidden>
-                Enable network alerts
-              </button>
+              <button type="button" class="outline" id="toggle-alerts" hidden>Enable network alerts</button>
               <p class="hint" id="network-state" role="status" hidden></p>
-              <button type="button" class="action" id="renew-network" hidden>
-                Allow this network {{template "arrow"}}
-              </button>
+              <button type="button" class="action" id="renew-network" hidden>Allow this network {{template "arrow"}}</button>
               <a class="text-link" id="network-reopen" href="/" hidden>Reopen portal</a>
             </section>
             {{end}}
@@ -934,23 +397,13 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
             <div class="choices">
               <details id="portal-install">
                 <summary class="outline" id="install-app" aria-controls="install-help">
-                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
-                  </svg>
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>
                   Install portal app
                 </summary>
-                <p class="hint" id="install-help">
-                  On iPhone or iPad, open this page in Safari, tap Share and choose Add to Home
-                  Screen. In Chrome or Edge, open the browser menu and choose Install app or Add to
-                  Home screen. In Safari on Mac, choose File → Add to Dock.
-                </p>
+                <p class="hint" id="install-help">On iPhone or iPad, open this page in Safari, tap Share and choose Add to Home Screen. In Chrome or Edge, open the browser menu and choose Install app or Add to Home screen. In Safari on Mac, choose File → Add to Dock.</p>
               </details>
               <button class="outline" type="button" data-dialog="settings" hidden>
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M4 7h8m4 0h4M4 17h3m4 0h9" />
-                  <circle cx="14" cy="7" r="2" />
-                  <circle cx="9" cy="17" r="2" />
-                </svg>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h8m4 0h4M4 17h3m4 0h9"/><circle cx="14" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
                 Proxy settings
               </button>
             </div>
@@ -960,22 +413,18 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
             {{if .Remembered}}
             <form method="post" action="/">
               <input type="hidden" name="csrf" value="{{.Token}}" />
-              <button type="submit" name="action" value="logout" class="text-link">
-                Sign out of this device
-              </button>
+              <button type="submit" name="action" value="logout" class="text-link">Sign out of this device</button>
             </form>
-            {{else if .Expiry}} Return here if your network changes. {{else}} Need an account?
-            <button type="button" class="text-link" data-dialog="access" hidden>
-              How to get access
-            </button>
+            {{else if .Expiry}}
+            Return here if your network changes.
+            {{else}}
+            Need an account?
+            <button type="button" class="text-link" data-dialog="access" hidden>How to get access</button>
             <noscript>Contact your network administrator.</noscript>
             {{end}}
           </footer>
         </article>
-        <p class="meta">
-          <span>RADIUS sign-in</span><span class="rule" aria-hidden="true">|</span
-          ><span>Access is shared by public IP</span>
-        </p>
+        <p class="meta"><span>RADIUS sign-in</span><span class="rule" aria-hidden="true">|</span><span>Access is shared by public IP</span></p>
       </div>
     </main>
     <dialog id="settings" aria-labelledby="settings-heading">
@@ -986,19 +435,13 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
     </dialog>
     <dialog id="recovery" aria-labelledby="recovery-heading">
       <h2 id="recovery-heading">Recover your password</h2>
-      <p>
-        Ask your network administrator to reset your User Manager password, then sign in here with
-        the new password.
-      </p>
+      <p>Ask your network administrator to reset your User Manager password, then sign in here with the new password.</p>
       {{template "close" .}}
     </dialog>
     <dialog id="access" aria-labelledby="access-heading">
       <h2 id="access-heading">Get proxy access</h2>
       <p>Ask your network administrator for a User Manager account with WhatsApp proxy access.</p>
-      <p>
-        Signing in grants this public IP temporary access. Other devices sharing the same public IP
-        can also use the proxy during that time.
-      </p>
+      <p>Signing in grants this public IP temporary access. Other devices sharing the same public IP can also use the proxy during that time.</p>
       {{template "close" .}}
     </dialog>
     <script>
@@ -1014,12 +457,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
       const locationStatus = document.getElementById("location-status");
       const changedReceipt = document.getElementById("peer-changed");
       let locationRequest, refreshTimer;
-      const geoOptions = {
-        credentials: "omit",
-        cache: "no-store",
-        redirect: "error",
-        referrerPolicy: "no-referrer",
-      };
+      const geoOptions = { credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" };
 
       function noteLocation(message) {
         if (locationStatus.textContent !== message) locationStatus.textContent = message;
@@ -1044,21 +482,15 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
         if (typeof raw !== "string" || raw.length > 45 || !/^[0-9a-f:.]+$/i.test(raw)) return "";
         if (!raw.includes(":")) {
           const octets = raw.split(".");
-          return octets.length === 4 &&
-            octets.every((n) => /^(0|[1-9]\d{0,2})$/.test(n) && Number(n) <= 255)
-            ? raw
-            : "";
+          return octets.length === 4 && octets.every(n => /^(0|[1-9]\d{0,2})$/.test(n) && Number(n) <= 255) ? raw : "";
         }
         try {
           const ip = new URL("http://[" + raw + "]").hostname.slice(1, -1);
           const mapped = /^::ffff:([a-f0-9]+):([a-f0-9]+)$/.exec(ip);
           if (!mapped) return ip;
-          const hi = parseInt(mapped[1], 16),
-            lo = parseInt(mapped[2], 16);
+          const hi = parseInt(mapped[1], 16), lo = parseInt(mapped[2], 16);
           return [hi >> 8, hi & 255, lo >> 8, lo & 255].join(".");
-        } catch {
-          return "";
-        }
+        } catch { return ""; }
       }
 
       async function refreshPeer(attempt = 0, cached = null, retriedConflict = false) {
@@ -1069,10 +501,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
         peerDetails.setAttribute("aria-busy", "true");
         const timeout = setTimeout(() => current.abort(), 15000);
         const options = { ...geoOptions, mode: "same-origin", signal: current.signal };
-        let peer,
-          publicIP = "",
-          place,
-          statusCode = 0;
+        let peer, publicIP = "", place, statusCode = 0;
         function retry(delay, next = attempt + 1, conflict = retriedConflict) {
           const saved = publicIP ? { peer: peer.ip, ip: publicIP } : null;
           refreshTimer = setTimeout(() => refreshPeer(next, saved, conflict), delay);
@@ -1086,11 +515,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
           return response;
         }
         async function discoverIP() {
-          const response = await read("https://ipu.revue.ir/ip", {
-            ...options,
-            mode: "cors",
-            headers: { Accept: "text/plain" },
-          });
+          const response = await read("https://ipu.revue.ir/ip", { ...options, mode: "cors", headers: { Accept: "text/plain" } });
           const reader = response.body?.getReader();
           if (!reader) throw new Error("Browser IP unavailable");
           let raw = "";
@@ -1104,16 +529,13 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
               }
               raw += String.fromCharCode(...value);
             }
-          } finally {
-            reader.releaseLock();
-          }
+          } finally { reader.releaseLock(); }
           return normalizedIP(raw.trim());
         }
         try {
           const data = await (await read("/client-location", options)).json();
           if (locationRequest !== current) return;
-          if (!normalizedIP(data?.ip) || typeof data.publicPeer !== "boolean")
-            throw new Error("Missing portal peer");
+          if (!normalizedIP(data?.ip) || typeof data.publicPeer !== "boolean") throw new Error("Missing portal peer");
           peer = data;
           if (changedReceipt) changedReceipt.hidden = peer.ip === addressAtRender;
           if (peer.publicPeer) {
@@ -1124,15 +546,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
             if (locationRequest !== current) return;
             if (!publicIP) throw new Error("Browser IP unavailable");
             if (browserIP.textContent !== publicIP) paintLocation(peer.ip, { ip: publicIP }, true);
-            const reported = await (
-              await read("/public-location", {
-                ...options,
-                method: "POST",
-                referrerPolicy: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ ip: publicIP }),
-              })
-            ).json();
+            const reported = await (await read("/public-location", {
+              ...options, method: "POST", referrerPolicy: "same-origin",
+              headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ip: publicIP }),
+            })).json();
             if (normalizedIP(reported.ip) !== publicIP) throw new Error("Address changed");
             place = { ip: publicIP, city: reported.city, country: reported.country };
           }
@@ -1146,23 +563,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
           if (statusCode === 409) {
             publicIP = "";
             resetLocation(navigator.onLine);
-            if (!retriedConflict) {
-              retry(100, attempt, true);
-              return;
-            }
+            if (!retriedConflict) { retry(100, attempt, true); return; }
           }
           const retryable = !statusCode || statusCode >= 500 || statusCode === 408;
           const retrySoon = attempt < 2 && retryable && navigator.onLine;
           if (statusCode === 400) publicIP = "";
-          if (peer && statusCode !== 409)
-            paintLocation(peer.ip, publicIP ? { ip: publicIP } : null, retrySoon);
+          if (peer && statusCode !== 409) paintLocation(peer.ip, publicIP ? { ip: publicIP } : null, retrySoon);
           else {
             paintLocation(retrySoon ? "Checking…" : "Not reported", null, retrySoon);
             if (changedReceipt) changedReceipt.hidden = true;
           }
-          noteLocation(
-            retrySoon ? "Location check interrupted. Retrying…" : "Location could not be verified.",
-          );
+          noteLocation(retrySoon ? "Location check interrupted. Retrying…" : "Location could not be verified.");
           if (retrySoon) retry(2500 * (attempt + 1));
         } finally {
           clearTimeout(timeout);
@@ -1179,14 +590,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
         locationRequest = null;
         peerDetails.removeAttribute("aria-busy");
         const online = navigator.onLine;
-        if (
-          !online ||
-          event.type === "change" ||
-          event.type === "online" ||
-          event.persisted ||
-          (event.type === "visibilitychange" && !document.hidden)
-        )
-          resetLocation(online);
+        if (!online || event.type === "change" || event.type === "online" || event.persisted ||
+            (event.type === "visibilitychange" && !document.hidden)) resetLocation(online);
         if (!document.hidden && online) refreshTimer = setTimeout(refreshPeer, 80);
       }
       paintLocation(addressAtRender, null, true);
@@ -1236,9 +641,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
           }
           signIn.disabled = true;
         });
-        window.addEventListener("pageshow", () => {
-          signIn.disabled = false;
-        });
+        window.addEventListener("pageshow", () => { signIn.disabled = false; });
         toggle.hidden = false;
       }
 
@@ -1330,37 +733,19 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
           list.remove();
         }
         async function restore() {
-          if (!list.isConnected || !list.hidden || pending || document.hidden || !navigator.onLine)
-            return;
-          if (!remembered) {
-            forget();
-            return;
-          }
+          if (!list.isConnected || !list.hidden || pending || document.hidden || !navigator.onLine) return;
+          if (!remembered) { forget(); return; }
           const request = new AbortController();
           pending = request;
           const timeout = setTimeout(() => request.abort(), 8000);
           try {
-            const response = await fetch("/", {
-              credentials: "same-origin",
-              mode: "same-origin",
-              cache: "no-store",
-              redirect: "error",
-              signal: request.signal,
-            });
+            const response = await fetch("/", { credentials: "same-origin", mode: "same-origin",
+              cache: "no-store", redirect: "error", signal: request.signal });
             if (!response.ok) return;
             const page = new DOMParser().parseFromString(await response.text(), "text/html");
-            if (
-              request.signal.aborted ||
-              pending !== request ||
-              document.hidden ||
-              !list.isConnected
-            )
-              return;
+            if (request.signal.aborted || pending !== request || document.hidden || !list.isConnected) return;
             const fresh = page.querySelector("section.devices");
-            if (!fresh) {
-              forget();
-              return;
-            }
+            if (!fresh) { forget(); return; }
             if (fresh.dataset.account !== list.dataset.account) {
               forget();
               window.location.replace("/");
@@ -1368,34 +753,21 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
             }
             list.replaceChildren(...fresh.children);
             list.hidden = false;
-          } catch {
-            /* Leave private rows cleared until the portal can revalidate them. */
-          } finally {
-            clearTimeout(timeout);
-            if (pending === request) pending = null;
-          }
+          } catch { /* Leave private rows cleared until the portal can revalidate them. */ }
+          finally { clearTimeout(timeout); if (pending === request) pending = null; }
         }
         window.addEventListener("pagehide", conceal);
         window.addEventListener("pageshow", (event) => {
-          if (event.persisted) {
-            conceal();
-            void restore();
-          }
+          if (event.persisted) { conceal(); void restore(); }
         });
-        document.addEventListener("visibilitychange", () => {
-          if (document.hidden) conceal();
-          else void restore();
-        });
+        document.addEventListener("visibilitychange", () => { if (document.hidden) conceal(); else void restore(); });
         window.addEventListener("blur", conceal);
         window.addEventListener("focus", restore);
         window.addEventListener("online", restore);
         return forget;
       }
 
-      const forgetDeviceList = protectDeviceList(
-        document.querySelector("section.devices"),
-        !!document.getElementById("network-alerts"),
-      );
+      const forgetDeviceList = protectDeviceList(document.querySelector("section.devices"), !!document.getElementById("network-alerts"));
 
       function setUpNetworkAlerts(panel, workerReady) {
         const toggle = document.getElementById("toggle-alerts");
@@ -1409,41 +781,23 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
         const heading = document.getElementById("heading");
         const subtitle = document.querySelector(".card-head .subtitle");
         const tag = "wa-network-check";
-        let registration,
-          enabled = false,
-          remembered = true,
-          changeId = null,
-          timer;
-        let checking = false,
-          checkAgain = false,
-          renewing = false;
+        let registration, enabled = false, remembered = true, changeId = null, timer;
+        let checking = false, checkAgain = false, renewing = false;
         let preferenceError = "";
         panel.hidden = false;
 
         function updatePreference() {
-          const supported =
-            !!registration?.active &&
-            typeof Notification !== "undefined" &&
-            !!registration.showNotification;
+          const supported = !!registration?.active && typeof Notification !== "undefined" && !!registration.showNotification;
           const denied = supported && Notification.permission === "denied";
           toggle.hidden = !remembered || (!enabled && (!supported || denied));
-          toggle.textContent = enabled
-            ? "Disable network alerts"
-            : preferenceError
-              ? "Try again"
-              : "Enable network alerts";
-          preference.textContent = !remembered
-            ? ""
-            : denied
-              ? "Notifications are blocked. Allow them in your browser settings, or keep this portal open to see network changes."
-              : !supported
-                ? "This browser cannot show device notifications. Network changes still appear here while the portal is open."
-                : preferenceError ||
-                  (enabled
-                    ? registration.sync || registration.periodicSync
-                      ? "Alerts are on. When your public IP changes, tap the notification to allow the new network. Your browser schedules background checks."
-                      : "Alerts are on while this portal is open. This browser does not support background checks."
-                    : "Get a device notification when your public IP changes.");
+          toggle.textContent = enabled ? "Disable network alerts" : preferenceError ? "Try again" : "Enable network alerts";
+          preference.textContent = !remembered ? "" : denied
+            ? "Notifications are blocked. Allow them in your browser settings, or keep this portal open to see network changes."
+            : !supported ? "This browser cannot show device notifications. Network changes still appear here while the portal is open."
+            : preferenceError || (enabled ? (registration.sync || registration.periodicSync
+                ? "Alerts are on. When your public IP changes, tap the notification to allow the new network. Your browser schedules background checks."
+                : "Alerts are on while this portal is open. This browser does not support background checks.")
+            : "Get a device notification when your public IP changes.");
         }
 
         function workerMessage(type) {
@@ -1451,115 +805,66 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
             const worker = registration?.active;
             if (!worker) return reject(new Error("Worker unavailable"));
             const channel = new MessageChannel();
-            const timeout = setTimeout(() => {
-              channel.port1.close();
-              reject(new Error("Worker unavailable"));
-            }, 20000);
+            const timeout = setTimeout(() => { channel.port1.close(); reject(new Error("Worker unavailable")); }, 20000);
             channel.port1.onmessage = ({ data }) => {
               clearTimeout(timeout);
               channel.port1.close();
-              if (data?.type === "wa-network-preference" && typeof data.enabled === "boolean")
-                resolve(data);
+              if (data?.type === "wa-network-preference" && typeof data.enabled === "boolean") resolve(data);
               else reject(new Error("Unexpected worker response"));
             };
-            worker.postMessage(
-              type === "wa-network-enable" ? { type, acknowledge: "delivery" } : { type },
-              [channel.port2],
-            );
+            worker.postMessage(type === "wa-network-enable" ? { type, acknowledge: "delivery" } : { type }, [channel.port2]);
           });
         }
 
         async function scheduleBackground(includePeriodic = false) {
           if (!enabled || !remembered || !registration) return;
           try {
-            if (registration.sync && !(await registration.sync.getTags()).includes(tag))
-              await registration.sync.register(tag);
-          } catch {
-            /* An active page still checks while background scheduling is restricted. */
-          }
+            if (registration.sync && !(await registration.sync.getTags()).includes(tag)) await registration.sync.register(tag);
+          } catch { /* An active page still checks while background scheduling is restricted. */ }
           if (!includePeriodic || !registration.periodicSync || !navigator.permissions) return;
           try {
-            const permission = await navigator.permissions.query({
-              name: "periodic-background-sync",
-            });
-            if (
-              permission.state === "granted" &&
-              !(await registration.periodicSync.getTags()).includes(tag)
-            ) {
+            const permission = await navigator.permissions.query({ name: "periodic-background-sync" });
+            if (permission.state === "granted" && !(await registration.periodicSync.getTags()).includes(tag)) {
               await registration.periodicSync.register(tag, { minInterval: 24 * 60 * 60 * 1000 });
             }
-          } catch {
-            /* Periodic checks are optional and browser-scheduled. */
-          }
+          } catch { /* Periodic checks are optional and browser-scheduled. */ }
         }
 
-        const fetchOptions = {
-          credentials: "same-origin",
-          mode: "same-origin",
-          cache: "no-store",
-          redirect: "error",
-        };
+        const fetchOptions = { credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error" };
         async function readNetwork() {
-          const response = await fetch("/network-status", {
-            ...fetchOptions,
-            signal: AbortSignal.timeout?.(8000),
-          });
+          const response = await fetch("/network-status", { ...fetchOptions, signal: AbortSignal.timeout?.(8000) });
           if (!response.ok) throw new Error("Status unavailable");
           return response.json();
         }
         function showNetwork(data) {
           const changed = data.state === "changed";
-          if (data.state === "signed-out") {
-            remembered = false;
-            forgetDeviceList();
-          } else if (changed || data.state === "current") remembered = true;
+          if (data.state === "signed-out") { remembered = false; forgetDeviceList(); }
+          else if (changed || data.state === "current") remembered = true;
           if (openWhatsApp) {
             openWhatsApp.hidden = expiry.hidden = data.state !== "current";
-            heading.textContent = !remembered
-              ? "Sign in again"
-              : changed
-                ? "Network access needed"
-                : data.state === "current"
-                  ? "You’re connected"
-                  : "Check network access";
-            subtitle.textContent = !remembered
-              ? "Open the portal to sign in again."
-              : changed
-                ? "Confirm access for your current network."
-                : data.state === "current"
-                  ? "Open your proxy settings in WhatsApp."
-                  : "Reopen the portal to check your connection.";
+            heading.textContent = !remembered ? "Sign in again" : changed ? "Network access needed"
+              : data.state === "current" ? "You’re connected" : "Check network access";
+            subtitle.textContent = !remembered ? "Open the portal to sign in again." : changed
+              ? "Confirm access for your current network." : data.state === "current"
+                ? "Open your proxy settings in WhatsApp." : "Reopen the portal to check your connection.";
           }
-          changeId =
-            changed && data.reason === "network-changed" && typeof data.changeId === "string"
-              ? data.changeId
-              : null;
+          changeId = changed && data.reason === "network-changed" && typeof data.changeId === "string" ? data.changeId : null;
           if (resumeForm) resumeForm.hidden = !!changeId || !remembered || data.state === "current";
           renew.hidden = !changeId;
-          reopen.hidden =
-            remembered &&
-            ((data.state === "current" && !resumeForm) || !!changeId || (changed && !!resumeForm));
+          reopen.hidden = remembered && ((data.state === "current" && !resumeForm) || !!changeId || (changed && !!resumeForm));
           status.hidden = data.state === "current";
-          const message = !remembered
-            ? "Your saved sign-in has ended. Reopen the portal to sign in again."
-            : data.state === "current"
-              ? ""
-              : !changed
-                ? "The portal could not check this network. Reopen it to try again."
-                : data.reason === "network-changed"
-                  ? "Your public IP has changed. Allow this network to continue using the proxy."
-                  : data.reason === "lease-expired"
-                    ? "Access for this network has expired."
-                    : "This network needs access.";
+          const message = !remembered ? "Your saved sign-in has ended. Reopen the portal to sign in again."
+            : data.state === "current" ? ""
+            : !changed ? "The portal could not check this network. Reopen it to try again."
+            : data.reason === "network-changed" ? "Your public IP has changed. Allow this network to continue using the proxy."
+            : data.reason === "lease-expired" ? "Access for this network has expired."
+            : "This network needs access.";
           if (status.textContent !== message) status.textContent = message;
           updatePreference();
         }
         async function check() {
           if (document.hidden || !navigator.onLine || renewing) return;
-          if (checking) {
-            checkAgain = true;
-            return;
-          }
+          if (checking) { checkAgain = true; return; }
           checking = true;
           try {
             let result;
@@ -1568,20 +873,14 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
                 const reply = await workerMessage("wa-network-check");
                 enabled = reply.enabled;
                 if (["changed", "current", "signed-out"].includes(reply.state)) result = reply;
-              } catch {
-                /* A missing or updating worker can still use the foreground check. */
-              }
+              } catch { /* A missing or updating worker can still use the foreground check. */ }
             }
             result ??= await readNetwork();
             if (!renewing && navigator.onLine) showNetwork(result);
-          } catch {
-            if (!renewing) showNetwork({ state: "unavailable" });
-          } finally {
+          } catch { if (!renewing) showNetwork({ state: "unavailable" }); }
+          finally {
             checking = false;
-            if (checkAgain) {
-              checkAgain = false;
-              scheduleCheck();
-            }
+            if (checkAgain) { checkAgain = false; scheduleCheck(); }
           }
         }
         function scheduleCheck() {
@@ -1597,19 +896,15 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
               const permission = await Notification.requestPermission();
               if (permission !== "granted") {
                 updatePreference();
-                if (permission === "default")
-                  preference.textContent = "Alerts are off. You can enable them here later.";
+                if (permission === "default") preference.textContent = "Alerts are off. You can enable them here later.";
                 return;
               }
             }
             const turningOn = !enabled;
-            const reply = await workerMessage(
-              turningOn ? "wa-network-enable" : "wa-network-disable",
-            );
+            const reply = await workerMessage(turningOn ? "wa-network-enable" : "wa-network-disable");
             enabled = reply.enabled;
             if (reply.delivery === "failed") {
-              preferenceError =
-                "Your browser couldn’t show the confirmation. Try again or check your device’s notification settings.";
+              preferenceError = "Your browser couldn’t show the confirmation. Try again or check your device’s notification settings.";
             } else if (enabled !== turningOn) {
               preferenceError = "Your alert preference couldn’t be saved. Try again.";
             }
@@ -1622,9 +917,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
           } catch {
             preferenceError = "Your alert preference couldn’t be saved. Try again.";
             updatePreference();
-          } finally {
-            toggle.disabled = false;
           }
+          finally { toggle.disabled = false; }
         });
 
         renew.addEventListener("click", async () => {
@@ -1634,35 +928,21 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
           renew.disabled = true;
           try {
             const fresh = await readNetwork();
-            if (
-              fresh.state !== "changed" ||
-              fresh.reason !== "network-changed" ||
-              fresh.changeId !== expected ||
-              !fresh.csrf
-            ) {
+            if (fresh.state !== "changed" || fresh.reason !== "network-changed" || fresh.changeId !== expected || !fresh.csrf) {
               showNetwork(fresh);
               return;
             }
-            const response = await fetch("/network-renew", {
-              ...fetchOptions,
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
+            const response = await fetch("/network-renew", { ...fetchOptions,
+              method: "POST", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ changeId: expected, csrf: fresh.csrf }),
             });
             if (!response.ok) throw new Error("Renewal failed");
             window.location.replace("/");
-          } catch {
-            showNetwork({ state: "unavailable" });
-          } finally {
-            renewing = false;
-            renew.disabled = false;
-          }
+          } catch { showNetwork({ state: "unavailable" }); }
+          finally { renewing = false; renew.disabled = false; }
         });
 
-        window.addEventListener("online", () => {
-          void scheduleBackground();
-          scheduleCheck();
-        });
+        window.addEventListener("online", () => { void scheduleBackground(); scheduleCheck(); });
         window.addEventListener("offline", () => {
           clearTimeout(timer);
           showNetwork({ state: "unavailable" });
@@ -1674,74 +954,45 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */}}
         // Some devices switch from Wi-Fi to cellular without an offline or connection event.
         setInterval(scheduleCheck, 60000);
         updatePreference();
-        if (workerReady)
-          workerReady
-            .then(async (reg) => {
-              registration = reg;
-              const reply = await workerMessage("wa-network-preference");
-              enabled = reply.enabled;
-              updatePreference();
-              if (enabled) void scheduleBackground(true);
-              scheduleCheck();
-            })
-            .catch(() => {
-              updatePreference();
-              scheduleCheck();
-            });
+        if (workerReady) workerReady.then(async reg => {
+          registration = reg;
+          const reply = await workerMessage("wa-network-preference");
+          enabled = reply.enabled;
+          updatePreference();
+          if (enabled) void scheduleBackground(true);
+          scheduleCheck();
+        }).catch(() => { updatePreference(); scheduleCheck(); });
         scheduleCheck();
       }
 
       const alertsPanel = document.getElementById("network-alerts");
-      const workerReady =
-        "serviceWorker" in navigator && window.isSecureContext
-          ? navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready)
-          : null;
+      const workerReady = "serviceWorker" in navigator && window.isSecureContext
+        ? navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready)
+        : null;
       if (alertsPanel) setUpNetworkAlerts(alertsPanel, workerReady);
       else workerReady?.catch(() => {});
     </script>
   </body>
 </html>
-{{define "arrow"}}<svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-  <path d="M5 12h14m-6-6 6 6-6 6" /></svg
->{{end}} {{define "device"}}
+{{define "arrow"}}<svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>{{end}}
+{{define "device"}}
 <li class="device-row">
   <span class="device-glyph" aria-hidden="true">
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.5"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      focusable="false"
-    >
-      <rect x="2.25" y="3" width="15.5" height="13" rx="2.5" />
-      <path d="M2.5 7h15m-12-2h1" />
-    </svg>
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="2.25" y="3" width="15.5" height="13" rx="2.5"/><path d="M2.5 7h15m-12-2h1"/></svg>
   </span>
   <div>
-    <div class="device-name">
-      <strong>{{.Label}}</strong>{{if .Current}}<span class="this-device">This device</span>{{end}}
-    </div>
-    <p class="device-info">
-      {{if .Remembered}}Saved sign-in{{else}}Temporary sign-in{{end}}{{if .Active}} · Network access
-      active{{end}}
-    </p>
-    {{if .SignedInAt}}
-    <p class="device-info">Signed in {{.SignedInAt}}</p>
-    {{end}} {{if .ExpiresAt}}
-    <p class="device-info">Expires {{.ExpiresAt}}</p>
-    {{end}}
+    <div class="device-name"><strong>{{.Label}}</strong>{{if .Current}}<span class="this-device">This device</span>{{end}}</div>
+    <p class="device-info">{{if .Remembered}}Saved sign-in{{else}}Temporary sign-in{{end}}{{if .Active}} · Network access active{{end}}</p>
+    {{if .SignedInAt}}<p class="device-info">Signed in {{.SignedInAt}}</p>{{end}}
+    {{if .ExpiresAt}}<p class="device-info">Expires {{.ExpiresAt}}</p>{{end}}
   </div>
 </li>
-{{end}} {{define "close"}}<button class="outline" type="button" data-close>Close</button>{{end}}
+{{end}}
+{{define "close"}}<button class="outline" type="button" data-close>Close</button>{{end}}
 {{define "endpoint"}}
 <dl class="network-details">
-  <dt>Proxy address</dt>
-  <dd><code>{{.Endpoint.Host}}</code></dd>
-  <dt>Chat port</dt>
-  <dd><code>{{.Endpoint.Chat}}</code></dd>
-  <dt>Media port</dt>
-  <dd><code>{{.Endpoint.Media}}</code></dd>
+  <dt>Proxy address</dt><dd><code>{{.Endpoint.Host}}</code></dd>
+  <dt>Chat port</dt><dd><code>{{.Endpoint.Chat}}</code></dd>
+  <dt>Media port</dt><dd><code>{{.Endpoint.Media}}</code></dd>
 </dl>
 {{end}}
