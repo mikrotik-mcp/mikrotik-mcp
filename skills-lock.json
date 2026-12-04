@@ -1,262 +1,269 @@
 {
-  "version": 2,
   "skills": {
     "add-app-to-server": {
+      "computedHash": "3da45f65d7b979edaf3d9ec755856c92522e7d7d57d60a9fb4782ac8d2570ca6",
       "source": "modelcontextprotocol/ext-apps",
-      "sourceType": "github",
-      "computedHash": "3da45f65d7b979edaf3d9ec755856c92522e7d7d57d60a9fb4782ac8d2570ca6"
+      "sourceType": "github"
     },
     "asciicn": {
-      "source": "asciicn.dev",
-      "sourceUrl": "https://asciicn.dev",
-      "sourceType": "well-known",
       "computedHash": "0eeaaaec93e3336ca2b0bf164c5940bb1c5d17c8daf2516d6617bb84cdd2a2b4",
+      "source": "asciicn.dev",
+      "sourceType": "well-known",
+      "sourceUrl": "https://asciicn.dev",
       "wellKnownDigest": "sha256:9561ed7395fae894506d1340e31813150a31cbbe74e76a46d849f627724ac08c"
     },
     "asd-ste100": {
-      "source": "danyuchn/asd-ste100-skill",
-      "sourceType": "github",
-      "skillPath": "SKILL.md",
+      "commit": "9c351694439ea1171f36c65b91ba661e7a0499c8",
       "computedHash": "8249c452dfc3c991870a7e9dd9ff948f42ede848e9fd92048f0c1ffc7e8db4ec",
-      "commit": "9c351694439ea1171f36c65b91ba661e7a0499c8"
+      "skillPath": "SKILL.md",
+      "source": "danyuchn/asd-ste100-skill",
+      "sourceType": "github"
     },
     "banner-design": {
-      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "sourceType": "github",
+      "computedHash": "4b22f6f48afc6fcd72e6f3ae106a4dca11b33b88221efded1f5c62d8f9afb50d",
       "skillPath": ".claude/skills/banner-design/SKILL.md",
-      "computedHash": "4b22f6f48afc6fcd72e6f3ae106a4dca11b33b88221efded1f5c62d8f9afb50d"
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
     },
     "brand": {
-      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "sourceType": "github",
+      "computedHash": "d5619310b76bd204efd2f8b3832f72b5a2899712be0ab94d1b4b671271419c54",
       "skillPath": ".claude/skills/brand/SKILL.md",
-      "computedHash": "d5619310b76bd204efd2f8b3832f72b5a2899712be0ab94d1b4b671271419c54"
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
     },
     "cavecrew": {
+      "computedHash": "6d02108eb779216b8456903d4187e91a17ff740dfcc9876cf1f4435d77b27503",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "6d02108eb779216b8456903d4187e91a17ff740dfcc9876cf1f4435d77b27503"
+      "sourceType": "github"
     },
     "caveman": {
+      "computedHash": "e74efa19b96130c4972274cfecf277f041a66ec4d87851059f0a3d1737c216b8",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "e74efa19b96130c4972274cfecf277f041a66ec4d87851059f0a3d1737c216b8"
+      "sourceType": "github"
     },
     "caveman-commit": {
+      "computedHash": "248b3a443a6f80ccaa99741c60078379c7d316077e3bb52cc6ccb0f29037a9cf",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "248b3a443a6f80ccaa99741c60078379c7d316077e3bb52cc6ccb0f29037a9cf"
+      "sourceType": "github"
     },
     "caveman-compress": {
+      "computedHash": "",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": ""
+      "sourceType": "github"
     },
     "caveman-help": {
+      "computedHash": "339d1420e9cf715d7e56623459ff6f06a1c576734e2e91f0aa5fe98cfebadcfc",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "339d1420e9cf715d7e56623459ff6f06a1c576734e2e91f0aa5fe98cfebadcfc"
+      "sourceType": "github"
     },
     "caveman-review": {
+      "computedHash": "12fb28584817d4073e99fb0cb003562e363348460d85d25c1b08068ec80cad37",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "12fb28584817d4073e99fb0cb003562e363348460d85d25c1b08068ec80cad37"
+      "sourceType": "github"
     },
     "caveman-stats": {
+      "computedHash": "c10c9cd5e084c70bbf6e81e15c73bab94138f6f6b245fd1354574ded8452e357",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "c10c9cd5e084c70bbf6e81e15c73bab94138f6f6b245fd1354574ded8452e357"
+      "sourceType": "github"
     },
     "convert-web-app": {
+      "computedHash": "27c73dee20f90981d74cb3014a3b47ce1d49155455a151025213bc5b555e804f",
       "source": "modelcontextprotocol/ext-apps",
-      "sourceType": "github",
-      "computedHash": "27c73dee20f90981d74cb3014a3b47ce1d49155455a151025213bc5b555e804f"
+      "sourceType": "github"
     },
     "create-mcp-app": {
+      "computedHash": "f837229568da815af1058d174560cbc38a5ffa9b24c40a96eeb39e12108c857c",
       "source": "modelcontextprotocol/ext-apps",
-      "sourceType": "github",
-      "computedHash": "f837229568da815af1058d174560cbc38a5ffa9b24c40a96eeb39e12108c857c"
+      "sourceType": "github"
     },
     "design": {
-      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "sourceType": "github",
+      "computedHash": "52615ebb7dc66ad7cb627ca8c91da4067b966c2f640a4beaa6856234372e21d0",
       "skillPath": ".claude/skills/design/SKILL.md",
-      "computedHash": "52615ebb7dc66ad7cb627ca8c91da4067b966c2f640a4beaa6856234372e21d0"
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
     },
     "design-system": {
-      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "sourceType": "github",
+      "computedHash": "9efdc106c73d8d298b5a90d55c56995840a37f754fb9d498d14e6562bdaadc23",
       "skillPath": ".claude/skills/design-system/SKILL.md",
-      "computedHash": "9efdc106c73d8d298b5a90d55c56995840a37f754fb9d498d14e6562bdaadc23"
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "diagram-design": {
+      "commit": "8a6398c954b61fd98e0a7cfbd4f384ec10e1b7d6",
+      "computedHash": "45fd5074301f4caaf500049f00da7e6e5fa7cdacda106e823ada264b7c44f3a5",
+      "skillPath": "skills/diagram-design/SKILL.md",
+      "source": "cathrynlavery/diagram-design",
+      "sourceType": "github"
     },
     "find-skills": {
+      "computedHash": "193031153017118858c7b4640dc04051cf53402e2f3674a66b9a8bdd2657d5f7",
       "source": "vercel-labs/skills",
-      "sourceType": "github",
-      "computedHash": "193031153017118858c7b4640dc04051cf53402e2f3674a66b9a8bdd2657d5f7"
+      "sourceType": "github"
     },
     "frontend-design": {
+      "computedHash": "e1481fcd7484d1bc55f2ca7170b788d7357821f5595d27e7132ec7df6841b0cf",
       "source": "anthropics/skills",
-      "sourceType": "github",
-      "computedHash": "e1481fcd7484d1bc55f2ca7170b788d7357821f5595d27e7132ec7df6841b0cf"
+      "sourceType": "github"
     },
     "git-flow-branch-creator": {
+      "computedHash": "dea69823bedd7be090328a01c60ecebf58d925e54ef43faf365e5c82246dfebd",
       "source": "github/awesome-copilot",
-      "sourceType": "github",
-      "computedHash": "dea69823bedd7be090328a01c60ecebf58d925e54ef43faf365e5c82246dfebd"
+      "sourceType": "github"
     },
     "homelab-vlan-segmentation": {
-      "source": "affaan-m/ECC",
-      "sourceType": "github",
-      "skillPath": "skills/homelab-vlan-segmentation/SKILL.md",
+      "commit": "3f14a103a8694e51c1df9a806217a6d0b5f7a6f7",
       "computedHash": "caf04b83d858e783cd4bade79e566ac9a5ea9f91eededb2593d8a2429a00f2e7",
-      "commit": "3f14a103a8694e51c1df9a806217a6d0b5f7a6f7"
+      "skillPath": "skills/homelab-vlan-segmentation/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
     },
     "improve": {
-      "source": "shadcn/improve",
       "commit": "cac56e1ebd3c279aa9153616cfeac7b174ab90f9",
-      "sourceType": "github",
+      "computedHash": "9e8fe9ea4f9a0e4155801d1624e38ca23798467bb88b447efaa5120f7b1fe802",
       "skillPath": "skills/improve/SKILL.md",
-      "computedHash": "9e8fe9ea4f9a0e4155801d1624e38ca23798467bb88b447efaa5120f7b1fe802"
+      "source": "shadcn/improve",
+      "sourceType": "github"
     },
     "migrate-oai-app": {
+      "computedHash": "5d6377fea32d7cb9e7185ee6f653f977f0fba5924b2ddc45ff2903a2d01d9e6e",
       "source": "modelcontextprotocol/ext-apps",
-      "sourceType": "github",
-      "computedHash": "5d6377fea32d7cb9e7185ee6f653f977f0fba5924b2ddc45ff2903a2d01d9e6e"
+      "sourceType": "github"
     },
     "migrate-radix-to-base": {
-      "source": "shadcn-ui/ui",
       "commit": "968d8cb9dc42ae5d52e8fd356cf84596ec832a26",
-      "sourceType": "github",
+      "computedHash": "7644de21e9aa533904def58c30f809ae6574c3cabc6396ab8b03dee751e8ffbe",
       "skillPath": "skills/migrate-radix-to-base/SKILL.md",
-      "computedHash": "7644de21e9aa533904def58c30f809ae6574c3cabc6396ab8b03dee751e8ffbe"
+      "source": "shadcn-ui/ui",
+      "sourceType": "github"
     },
     "no-ai-slop": {
-      "source": "petergyang/no-ai-slop",
       "commit": "000650b156983f5159695b441477f4e63b25dc85",
-      "sourceType": "github",
+      "computedHash": "325408c3843e4a9d148a439fa665a0722d1248e23da8ef84646c9647ff4b3f88",
       "skillPath": "skills/no-ai-slop/SKILL.md",
-      "computedHash": "325408c3843e4a9d148a439fa665a0722d1248e23da8ef84646c9647ff4b3f88"
+      "source": "petergyang/no-ai-slop",
+      "sourceType": "github"
     },
     "promptfoo-evals": {
+      "computedHash": "212ba95ff52f951e21ef3f6e613ff378ca769b059b4161315814298336e926af",
       "source": "promptfoo/promptfoo",
-      "sourceType": "github",
-      "computedHash": "212ba95ff52f951e21ef3f6e613ff378ca769b059b4161315814298336e926af"
+      "sourceType": "github"
     },
     "redteam-plugin-development": {
+      "computedHash": "fe94bbc69fa63f4538e29453fe5a88907c01494bcd5e93d446178b59479dde1b",
       "source": "promptfoo/promptfoo",
-      "sourceType": "github",
-      "computedHash": "fe94bbc69fa63f4538e29453fe5a88907c01494bcd5e93d446178b59479dde1b"
+      "sourceType": "github"
     },
     "routeros-app-yaml": {
+      "computedHash": "20edc0658cf62e323116b254cda553ae7aa8826d97af2ac3927dc87e9aea93dd",
       "source": "tikoci/routeros-skills",
-      "sourceType": "github",
-      "computedHash": "20edc0658cf62e323116b254cda553ae7aa8826d97af2ac3927dc87e9aea93dd"
+      "sourceType": "github"
     },
     "routeros-command-tree": {
+      "computedHash": "ddef14d59cef5cca59f5c9384a7e75a22b101dc218edc58db456879f736ed342",
       "source": "tikoci/routeros-skills",
-      "sourceType": "github",
-      "computedHash": "ddef14d59cef5cca59f5c9384a7e75a22b101dc218edc58db456879f736ed342"
+      "sourceType": "github"
     },
     "routeros-container": {
-      "source": "aiskillstore/marketplace",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/tikoci/routeros-container/SKILL.md",
-      "computedHash": ""
+      "source": "aiskillstore/marketplace",
+      "sourceType": "github"
     },
     "routeros-firewall": {
+      "computedHash": "a2ab065fcda328ba65960f0ea811e55f2c81d813925dd3fe38e9ab28cea001de",
       "source": "tikoci/routeros-skills",
-      "sourceType": "github",
-      "computedHash": "a2ab065fcda328ba65960f0ea811e55f2c81d813925dd3fe38e9ab28cea001de"
+      "sourceType": "github"
     },
     "routeros-fundamentals": {
+      "computedHash": "02e44a5e00066a2dfa4b1c03241c723dd8e444bcfe6ad8c1d9193884ccf3075d",
       "source": "tikoci/routeros-skills",
-      "sourceType": "github",
-      "computedHash": "02e44a5e00066a2dfa4b1c03241c723dd8e444bcfe6ad8c1d9193884ccf3075d"
+      "sourceType": "github"
     },
     "routeros-hotspot": {
+      "computedHash": "edc5179406b68782901dfefbc94e3c9cca6d942c338f70046fb213f3d1908c5f",
       "source": "tikoci/routeros-skills",
-      "sourceType": "github",
-      "computedHash": "edc5179406b68782901dfefbc94e3c9cca6d942c338f70046fb213f3d1908c5f"
+      "sourceType": "github"
     },
     "routeros-mac-telnet": {
+      "computedHash": "7853de7003ba1350e5f4b6f199f411c75f75e42a85de946062beaaa7327ae694",
       "source": "tikoci/routeros-skills",
-      "sourceType": "github",
-      "computedHash": "7853de7003ba1350e5f4b6f199f411c75f75e42a85de946062beaaa7327ae694"
+      "sourceType": "github"
     },
     "routeros-mndp": {
-      "source": "aiskillstore/marketplace",
-      "sourceType": "github",
+      "computedHash": "da10ed761119d18291f6c70edf0afd34bea7387b024b3c3f4a81f3edb031fd2c",
       "skillPath": "skills/tikoci/routeros-mndp/SKILL.md",
-      "computedHash": "da10ed761119d18291f6c70edf0afd34bea7387b024b3c3f4a81f3edb031fd2c"
+      "source": "aiskillstore/marketplace",
+      "sourceType": "github"
     },
     "routeros-netinstall": {
+      "computedHash": "c77e194638e40abc494a9e70cb0ee0d85822ab269fe91363370c21905220fae7",
       "source": "tikoci/routeros-skills",
-      "sourceType": "github",
-      "computedHash": "c77e194638e40abc494a9e70cb0ee0d85822ab269fe91363370c21905220fae7"
+      "sourceType": "github"
     },
     "routeros-qemu-chr": {
+      "computedHash": "e6f3d75d0b4b61e303fcde87db38bf20c37b422c20e1a63b1c6fb13346fe1a5f",
       "source": "tikoci/routeros-skills",
-      "sourceType": "github",
-      "computedHash": "e6f3d75d0b4b61e303fcde87db38bf20c37b422c20e1a63b1c6fb13346fe1a5f"
+      "sourceType": "github"
     },
     "routeros-scripting": {
+      "computedHash": "4309a3507cac12c6b2f1eb03872eb73cd6a14de2f24271038aab62bad333e188",
       "source": "tikoci/routeros-skills",
-      "sourceType": "github",
-      "computedHash": "4309a3507cac12c6b2f1eb03872eb73cd6a14de2f24271038aab62bad333e188"
+      "sourceType": "github"
     },
     "routeros-sniffer": {
+      "computedHash": "adc14aa4f9ac5d96284530ffaee56dfd0612ed8187bc0824c7ee73e2ead5f723",
       "source": "tikoci/routeros-skills",
-      "sourceType": "github",
-      "computedHash": "adc14aa4f9ac5d96284530ffaee56dfd0612ed8187bc0824c7ee73e2ead5f723"
+      "sourceType": "github"
     },
     "shadcn": {
-      "source": "shadcn-ui/ui",
       "commit": "968d8cb9dc42ae5d52e8fd356cf84596ec832a26",
-      "sourceType": "github",
+      "computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8",
       "skillPath": "skills/shadcn/SKILL.md",
-      "computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8"
+      "source": "shadcn-ui/ui",
+      "sourceType": "github"
     },
     "slides": {
-      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "sourceType": "github",
+      "computedHash": "059825b15a508a5f1533ab646f968ffcbcdbb8eadd76c2d122151bfbcf19d287",
       "skillPath": ".claude/skills/slides/SKILL.md",
-      "computedHash": "059825b15a508a5f1533ab646f968ffcbcdbb8eadd76c2d122151bfbcf19d287"
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
     },
     "ui-styling": {
-      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "sourceType": "github",
+      "computedHash": "a598d8ad69832a394d4040e4c94e4b9c7b8daf2b1fdca050929058f7b70bc816",
       "skillPath": ".claude/skills/ui-styling/SKILL.md",
-      "computedHash": "a598d8ad69832a394d4040e4c94e4b9c7b8daf2b1fdca050929058f7b70bc816"
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
     },
     "ui-ux-pro-max": {
-      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "sourceType": "github",
+      "computedHash": "9700c4f6c9460810a4158f3a6d3238d8ee58bc682e0aa7190c2c333cf6c666b1",
       "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
-      "computedHash": "9700c4f6c9460810a4158f3a6d3238d8ee58bc682e0aa7190c2c333cf6c666b1"
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
     },
     "unslop": {
-      "source": "heydamir/unslop",
       "commit": "620163eedb3529d9cd23a3994ed8d287d06f760d",
-      "sourceType": "github",
+      "computedHash": "34b16270083f9892424a0b41dec4d5f25a73709c9cffa7702e57c723000e6df5",
       "skillPath": "skills/unslop/SKILL.md",
-      "computedHash": "34b16270083f9892424a0b41dec4d5f25a73709c9cffa7702e57c723000e6df5"
+      "source": "heydamir/unslop",
+      "sourceType": "github"
     },
     "web-design-guidelines": {
+      "computedHash": "4f68ae07187fb0d1fb78c88b503d089da4cf5a9d9625d1f2e425b1590bf96d92",
       "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
-      "computedHash": "4f68ae07187fb0d1fb78c88b503d089da4cf5a9d9625d1f2e425b1590bf96d92"
+      "sourceType": "github"
     },
     "writing-great-skills": {
+      "computedHash": "55435d141ca202e1570cdd4e9d18b291ae5ec1da216e34ff2ef2161d2ab03a89",
       "source": "mattpocock/skills",
-      "sourceType": "github",
-      "computedHash": "55435d141ca202e1570cdd4e9d18b291ae5ec1da216e34ff2ef2161d2ab03a89"
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
