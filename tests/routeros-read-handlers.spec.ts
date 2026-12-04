@@ -172,6 +172,8 @@ const cases = moduleCatalog.flatMap((module) => {
     if (
       [
         "list_ovpn_sessions",
+        // Structured, paged SNI projection verified in reverse-proxy-records.spec.ts.
+        "list_reverse_proxy_records",
         "get_container",
         "get_routeros_container_guide",
         "get_flow_collector_health",
