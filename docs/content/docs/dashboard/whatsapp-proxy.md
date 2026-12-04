@@ -44,6 +44,12 @@ The browser’s password manager can fill both fields. The eye inside the passwo
 
 The portal shows the IP address it sees for your connection, together with the approximate city and country when available. After a network change, check this IP when activating the new network. If sign-in succeeds but WhatsApp still shows both connections offline, a browser privacy relay may have given the browser and WhatsApp different public IPs. The lease applies to the IP observed by the portal.
 
+### Install the sign-in portal on your phone
+
+Open the HTTPS sign-in page in your phone’s browser and tap **Install portal app**. When the browser offers installation, confirm it. On iPhone, open the page in Safari, tap **Share**, then **Add to Home Screen**. The new icon opens this proxy’s sign-in portal.
+
+Use the icon to renew access when your network changes. Renewal requires an internet connection. If you open the installed portal offline, it shows a reconnect guide. After renewal, tap **Open WhatsApp** to continue in WhatsApp.
+
 ## Make the endpoint reachable
 
 Point your public DNS record directly at the ingress address. The HTTPS portal needs a trusted certificate for that hostname. Use a DNS-only record when the DNS provider's HTTP proxy does not support raw TCP for the chat and media ports. Forward the configured portal, chat and media TCP ports through the router and any upstream modem. Retain the source IP through to the container so a sign-in authorizes the correct network.

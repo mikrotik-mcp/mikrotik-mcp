@@ -67,6 +67,12 @@ The browser holds an opaque `Secure`, `HttpOnly` cookie. The portal persists tok
 
 A remembered session expires at the original RADIUS `Session-Timeout`, capped at seven days. If RADIUS omits the attribute, the portal uses `WA_LEASE_SECONDS` (one hour by default). Changing networks does not extend this deadline. Each IP grant is limited to the configured lease and the time remaining on the session. A change made only at the RADIUS server takes effect on the next password authentication. To end existing portal sessions immediately, disconnect the user or revoke WhatsApp access in the dashboard. Granting access again requires a fresh sign-in.
 
+### Install the sign-in portal
+
+Open the HTTPS portal in your phone or desktop browser and choose **Install portal app**. You can install it before signing in or from the page with **Open WhatsApp**. The button opens the browser’s installation prompt when available. It shows instructions for your browser otherwise. On iPhone or iPad, use **Safari → Share → Add to Home Screen**. On a Mac with Safari 17 or later, use **File → Add to Dock**.
+
+The installed app opens the same portal hostname and port so you can renew access when your network changes. Signing in requires a network connection. If the portal is unreachable, the app offers a retry link. It keeps credentials, sign-in forms and access receipts out of offline storage. WhatsApp continues to handle chat and media in its own app.
+
 ### Ports, expiry and certificates
 
 - Publish TCP 80 for automatic browser redirects. Both `http://wa.example.net/` and `http://wa.example.net:8443/` open the HTTPS sign-in page. If external NAT publishes HTTPS on another port, set `WA_PORTAL_PORT` to that public port and use the same portal port in the dashboard configuration. The default is 8443. Requests containing credentials are accepted only over TLS.
