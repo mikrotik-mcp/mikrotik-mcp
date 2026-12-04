@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { promisify } from "node:util";
 import type { SFTPWrapper } from "ssh2";
 import { z } from "zod";
 
@@ -116,14 +117,29 @@ export function accountPolicy(protocol: Protocol) {
     return marked;
   }
 
-  async function changeMarker(sftp: SFTPWrapper, path: string, remove: boolean) {
+  async function changeMarker(sftp: SFTPWrapper, path: string, remove: boolean, guard: () => void) {
+    const unlink = promisify(sftp.unlink.bind(sftp));
     if (remove) {
-      await new Promise<void>((resolve, reject) =>
-        sftp.unlink(path, (e) => (e ? reject(e) : resolve())),
-      );
+      await unlink(path);
+    } else if (protocol === "whatsapp") {
+      // Re-granting access creates a new generation so an old browser session cannot resume.
+      // Publish only the finished marker. Standard SFTP rename fails if the destination exists.
+      const generation = randomBytes(16).toString("hex");
+      const staging = `${path}.pending-${generation}`;
+      try {
+        await new Promise<void>((resolve, reject) =>
+          sftp.writeFile(staging, generation, { flag: "wx", mode: 0o600 }, (err) =>
+            err ? reject(err) : resolve(),
+          ),
+        );
+        guard();
+        await promisify(sftp.rename.bind(sftp))(staging, path);
+      } catch (error) {
+        await unlink(staging).catch(() => {});
+        throw error;
+      }
     } else {
-      // Creating the empty file is the entire policy write. O_EXCL never
-      // truncates an existing file, including one created by another service.
+      // SOCKS denies access by the presence of an empty file.
       const handle = await new Promise<Buffer>((resolve, reject) =>
         sftp.open(path, "wx", 0o600, (e, h) => (e ? reject(e) : resolve(h))),
       );
@@ -200,7 +216,9 @@ export function accountPolicy(protocol: Protocol) {
         if (before.has(file) === wantPresent) return;
         guard(device, true, target);
         dispatched = true;
-        await changeMarker(sftp, `${target.accessDirectory}/${file}`, !wantPresent);
+        await changeMarker(sftp, `${target.accessDirectory}/${file}`, !wantPresent, () =>
+          guard(device, true, target),
+        );
       });
     } catch (error) {
       if (!dispatched && error instanceof ProxyFileError) throw error;

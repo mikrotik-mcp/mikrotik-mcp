@@ -191,6 +191,8 @@ test("grants and revokes just the exact RADIUS username, with the WhatsApp polic
   const marker = `allow-${createHash("sha256").update(user, "utf8").digest("hex")}`;
   configure({ ...config, accessDirectory: policy } as typeof config);
   let entries = ["policy-v1"];
+  const generations: string[] = [];
+  let pending = "";
   let readyFiles = ["whatsapp-portal.ready", "whatsapp-chat.pem"];
   const readyTime = Math.floor(Date.now() / 1000) - 1;
   let missing = false;
@@ -238,13 +240,22 @@ test("grants and revokes just the exact RADIUS username, with the WhatsApp polic
               }),
             ),
           ]),
-    open: (p: string, flags: string, _mode: number, cb: Function) => {
-      expect(p).toBe(`${policy}/${marker}`);
-      expect(flags).toBe("wx");
-      entries.push(marker);
-      cb(null, Buffer.from("01"));
+    writeFile: (p: string, generation: string, opts: unknown, cb: Function) => {
+      expect(generation).toMatch(/^[a-f0-9]{32}$/);
+      expect(p).toBe(`${policy}/${marker}.pending-${generation}`);
+      expect(opts).toEqual({ flag: "wx", mode: 0o600 });
+      pending = p;
+      generations.push(generation);
+      cb(null);
     },
-    close: (_h: Buffer, cb: Function) => cb(null),
+    rename: (from: string, to: string, cb: Function) => {
+      expect(from).toBe(pending);
+      expect(to).toBe(`${policy}/${marker}`);
+      expect(entries).not.toContain(marker);
+      pending = "";
+      entries.push(marker);
+      cb(null);
+    },
     unlink: (p: string, cb: Function) => {
       expect(p).toBe(`${policy}/${marker}`);
       entries = entries.filter((e) => e !== marker);
@@ -289,6 +300,10 @@ test("grants and revokes just the exact RADIUS username, with the WhatsApp polic
   });
   expect(await (await post(true)).json()).toEqual({ ok: true, username: user, enabled: true });
   expect((await post(true)).status).toBe(200);
+  expect(generations).toHaveLength(1);
+  expect((await post(false)).status).toBe(200);
+  expect((await post(true)).status).toBe(200);
+  expect(new Set(generations).size).toBe(2);
   expect(entries).toEqual(["policy-v1", marker]);
   expect(await (await request()).json()).toMatchObject({
     accessConfigured: true,
