@@ -32,6 +32,7 @@ type proxyEndpoint struct {
 	Link  string
 }
 type formData struct {
+	Devices             []portalDevice
 	PeerIP              string
 	Token               string
 	Retry               bool
@@ -155,7 +156,7 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// A native form POST under no-referrer can send Origin: null, even to itself.
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'sha256-pFNNA3t7O+kjNo3/9U/CJrXEoOQKke9VvNCklKPLZdU='; style-src 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; img-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'sha256-55f3pewaQTWMcD5h+UPmMioY3i/nnrt+Q7cSWrSmuBQ='; style-src 'unsafe-inline'; connect-src 'self' https://ipu.revue.ir/ip; manifest-src 'self'; img-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
@@ -164,7 +165,7 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.URL.Path != "/" && r.URL.Path != "/client-location" && r.URL.Path != "/network-status" && r.URL.Path != "/network-renew" {
+	if r.URL.Path != "/" && r.URL.Path != "/client-location" && r.URL.Path != "/public-location" && r.URL.Path != "/network-status" && r.URL.Path != "/network-renew" {
 		servePortalAsset(w, r)
 		return
 	}
@@ -174,6 +175,10 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := addr.Addr().Unmap()
+	if r.URL.Path == "/public-location" {
+		p.locations.publicLocation(w, r, ip)
+		return
+	}
 	if r.URL.Path == "/network-status" || r.URL.Path == "/network-renew" {
 		p.serveNetwork(w, r, ip)
 		return
@@ -184,7 +189,7 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Method unavailable", http.StatusMethodNotAllowed)
 			return
 		}
-		writePeerLocation(w, p.locations.lookup(r.Context(), ip))
+		writePeerLocation(w, ip, p.locations.lookup(r.Context(), ip))
 		return
 	}
 	data := formData{Endpoint: p.endpoint, PeerIP: ip.String()}
@@ -198,11 +203,7 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if session.Username != "" {
-				data.Remembered = true
-				data.Username = session.Username
-				if !end.IsZero() {
-					data.Expiry = end.UTC().Format("15:04 UTC, 2 Jan 2006")
-				}
+				data.describeRemembered(session, end, r.UserAgent())
 			} else {
 				setBrowserCookie(w, "", time.Unix(1, 0))
 			}
@@ -261,9 +262,7 @@ func (p *loginPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				showSignIn(w, r, data, http.StatusForbidden)
 				return
 			}
-			data.Remembered = true
-			data.Username = session.Username
-			data.Expiry = end.UTC().Format("15:04 UTC, 2 Jan 2006")
+			data.describeRemembered(session, end, r.UserAgent())
 		case "":
 			p.passwordLogin(w, r, ip, id, data)
 			return
@@ -319,9 +318,10 @@ func (p *loginPortal) passwordLogin(w http.ResponseWriter, r *http.Request, ip n
 		ttl = min(p.leaseTTL, ttl)
 	}
 	expires := now.Add(ttl)
+	browser := browserForLogin(r)
 	if !data.Forget {
 		deadline := now.Add(min(authorization, maxBrowserLifetime))
-		token, err := p.gate.rememberLogin(ip, user, policy, id, deadline, expires)
+		token, devices, err := p.gate.rememberLogin(ip, user, policy, id, deadline, expires, browser)
 		switch {
 		case errors.Is(err, errRememberCapacity):
 			// RADIUS already authorized this request. A full store degrades to
@@ -332,6 +332,7 @@ func (p *loginPortal) passwordLogin(w http.ResponseWriter, r *http.Request, ip n
 			return
 		default:
 			data.Remembered = true
+			data.Devices = devices
 			setBrowserCookie(w, token, deadline)
 		}
 	}
@@ -343,7 +344,9 @@ func (p *loginPortal) passwordLogin(w http.ResponseWriter, r *http.Request, ip n
 		if id != "" {
 			setBrowserCookie(w, "", time.Unix(1, 0))
 		}
-		if !p.gate.grantWithPolicy(ip, user, policy, expires) {
+		var granted bool
+		data.Devices, granted = p.gate.temporaryLogin(ip, user, policy, browser, now, expires)
+		if !granted {
 			deny()
 			return
 		}
