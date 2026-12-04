@@ -1,5 +1,9 @@
 // Only the sign-in entry point has an offline view. Always request a fresh form
 // from the portal, and let the browser handle credential submissions directly.
+globalThis.addEventListener("install", (event) => {
+  event.waitUntil(globalThis.skipWaiting());
+});
+
 globalThis.addEventListener("activate", (event) => {
   event.waitUntil(globalThis.clients.claim());
 });
@@ -10,6 +14,248 @@ globalThis.addEventListener("fetch", (event) => {
   if (request.url !== new URL("/", globalThis.location.origin).href) return;
 
   event.respondWith(fetch(request, { cache: "no-store" }).catch(offlinePage));
+});
+
+const checkTag = "wa-network-check";
+const notificationTag = "wa-network-change";
+const disabled = { enabled: false, lastChangeId: "" };
+
+// Keep the device preference across worker restarts. The only other value is an
+// opaque, non-authorizing change identifier used to suppress repeat notices.
+function preferenceStore(next) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("wa-network-alerts", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("settings");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("settings", next ? "readwrite" : "readonly");
+      const store = tx.objectStore("settings");
+      const operation = next ? store.put(next, "preference") : store.get("preference");
+      tx.oncomplete = () => {
+        db.close();
+        resolve(next || operation.result || disabled);
+      };
+      tx.onabort = () => {
+        db.close();
+        reject(tx.error);
+      };
+    };
+  });
+}
+
+// Events from several tabs, background checks and taps can arrive together.
+// Serialize their read/modify/write cycles so a stale check cannot undo opt-out.
+let pending = Promise.resolve();
+function inOrder(task) {
+  const result = pending.then(task);
+  pending = result.catch(() => {});
+  return result;
+}
+
+function isPortalPage(url) {
+  if (!url) return false;
+  const page = new URL(url);
+  return page.origin === globalThis.location.origin && page.pathname === "/" && !page.search;
+}
+
+async function clearAlerts() {
+  const notifications = await globalThis.registration.getNotifications({ tag: notificationTag });
+  for (const notification of notifications) notification.close();
+}
+
+async function turnOff() {
+  await preferenceStore(disabled);
+  await Promise.allSettled([
+    clearAlerts(),
+    globalThis.registration.periodicSync?.unregister(checkTag),
+  ]);
+}
+
+async function preference() {
+  const stored = await preferenceStore();
+  if (stored.enabled && globalThis.Notification?.permission !== "granted") {
+    await turnOff();
+    return disabled;
+  }
+  return stored;
+}
+
+async function portalRequest(path, init) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(path, {
+      ...init,
+      credentials: "same-origin",
+      mode: "same-origin",
+      redirect: "error",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error("Portal unavailable");
+    if (path === "/network-status") return await response.json();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function actionable(status) {
+  return (
+    status.state === "changed" &&
+    status.reason === "network-changed" &&
+    typeof status.changeId === "string" &&
+    status.changeId.length > 0 &&
+    status.changeId.length <= 256
+  );
+}
+
+async function checkNetwork(stored) {
+  if (!stored.enabled) return { state: "disabled" };
+  try {
+    const status = await portalRequest("/network-status");
+    if (
+      status.state !== "current" &&
+      status.state !== "signed-out" &&
+      !(
+        status.state === "changed" &&
+        ["network-changed", "lease-missing", "lease-expired"].includes(status.reason)
+      )
+    ) {
+      return { state: "unavailable" };
+    }
+    if (actionable(status)) {
+      if (stored.lastChangeId !== status.changeId) {
+        await globalThis.registration.showNotification("Your network changed", {
+          body: "Tap to activate WhatsApp proxy access on your new network.",
+          icon: "/icon-192.png",
+          tag: notificationTag,
+          data: { changeId: status.changeId },
+          actions: [{ action: "renew", title: "Activate this network" }],
+        });
+        await preferenceStore({ enabled: true, lastChangeId: status.changeId });
+      }
+    } else if (stored.lastChangeId) {
+      await preferenceStore({ enabled: true, lastChangeId: "" });
+      await clearAlerts();
+    }
+    if (actionable(status))
+      return { state: "changed", reason: status.reason, changeId: status.changeId };
+    return status.state === "changed"
+      ? { state: status.state, reason: status.reason }
+      : { state: status.state };
+  } catch {
+    return { state: "unavailable" };
+  }
+}
+
+globalThis.addEventListener("message", (event) => {
+  if (event.source?.type !== "window" || !isPortalPage(event.source.url)) return;
+  const type = event.data?.type;
+  if (
+    ![
+      "wa-network-check",
+      "wa-network-preference",
+      "wa-network-enable",
+      "wa-network-disable",
+    ].includes(type)
+  )
+    return;
+  const recipient = event.ports[0] || event.source;
+  event.waitUntil(
+    inOrder(async () => {
+      const reply = { type: "wa-network-preference", enabled: false };
+      try {
+        let stored = await preference();
+        if (type === "wa-network-disable") {
+          await turnOff();
+          stored = disabled;
+        } else if (
+          type === "wa-network-enable" &&
+          !stored.enabled &&
+          globalThis.Notification?.permission === "granted"
+        ) {
+          stored = await preferenceStore({ enabled: true, lastChangeId: "" });
+        }
+        reply.enabled = stored.enabled;
+        if (type === "wa-network-enable" || type === "wa-network-check") {
+          Object.assign(reply, await checkNetwork(stored));
+        }
+      } catch {
+        reply.state = "unavailable";
+      }
+      recipient.postMessage(reply);
+    }),
+  );
+});
+
+for (const name of ["sync", "periodicsync"]) {
+  globalThis.addEventListener(name, (event) => {
+    if (event.tag !== checkTag) return;
+    event.waitUntil(
+      inOrder(async () => {
+        const result = await checkNetwork(await preference());
+        if (result.state === "unavailable") throw new Error("Network check unavailable");
+      }),
+    );
+  });
+}
+
+async function openPortal() {
+  const windows = await globalThis.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const existing = windows.find((client) => isPortalPage(client.url));
+  if (existing) {
+    // Reload the GET page to reflect the server's latest account and lease.
+    const refreshed = await existing.navigate("/");
+    if (refreshed) return refreshed.focus();
+  }
+  return globalThis.clients.openWindow("/");
+}
+
+globalThis.addEventListener("notificationclick", (event) => {
+  if (event.notification.tag !== notificationTag) return;
+  event.notification.close();
+  event.waitUntil(
+    inOrder(async () => {
+      try {
+        const stored = await preference();
+        const changeId = event.notification.data?.changeId;
+        if (
+          (event.action && event.action !== "renew") ||
+          !stored.enabled ||
+          !changeId ||
+          changeId !== stored.lastChangeId
+        )
+          return;
+        // Re-read the current session, IP and anti-CSRF proof at the moment of
+        // consent. A stale notice must never activate a different network.
+        await preferenceStore({ enabled: true, lastChangeId: "" });
+        const status = await portalRequest("/network-status");
+        if (
+          actionable(status) &&
+          status.changeId === changeId &&
+          typeof status.csrf === "string" &&
+          status.csrf
+        ) {
+          await portalRequest("/network-renew", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ changeId, csrf: status.csrf }),
+          });
+        }
+      } catch {
+        // The portal displays the current lease and offers manual activation if
+        // the request failed. A future check can issue a fresh notification.
+      } finally {
+        try {
+          await openPortal();
+        } catch {
+          // Browsers can deny focus or a new window once the tap's activation
+          // expires. That does not change the result of the lease request.
+        }
+      }
+    }),
+  );
 });
 
 function offlinePage() {
