@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"mime"
 	"net/http"
 	"net/netip"
 	"strings"
@@ -18,9 +19,12 @@ type peerLocation struct {
 	Country string `json:"country"`
 }
 
-func writePeerLocation(w http.ResponseWriter, location peerLocation) {
+func writePeerLocation(w http.ResponseWriter, peer netip.Addr, location peerLocation) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_ = json.NewEncoder(w).Encode(location)
+	_ = json.NewEncoder(w).Encode(struct {
+		peerLocation
+		PublicPeer bool `json:"publicPeer"`
+	}{location, geographicPeer(peer.Unmap())})
 }
 
 // IsGlobalUnicast also accepts private, documentation and some special-use ranges.
@@ -48,8 +52,10 @@ func geographicPeer(ip netip.Addr) bool {
 }
 
 const (
-	maxLocationRequests = 4
-	maxCachedLocations  = 256
+	maxLocationRequests      = 4
+	maxCachedLocations       = 256
+	maxLocationReporters     = 256
+	maxPublicLocationReports = 6 // Per socket peer per minute.
 )
 
 type locationEntry struct {
@@ -59,16 +65,18 @@ type locationEntry struct {
 }
 
 type peerLocations struct {
-	client  *http.Client
-	mu      sync.Mutex
-	entries map[netip.Addr]*locationEntry
-	pending int
+	client       *http.Client
+	mu           sync.Mutex
+	entries      map[netip.Addr]*locationEntry
+	pending      int
+	reportWindow time.Time
+	reports      map[netip.Addr]int
 }
 
 func newPeerLocations() *peerLocations {
 	return &peerLocations{
 		client: &http.Client{
-			Timeout:       2 * time.Second,
+			Timeout:       6 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 			Transport: &http.Transport{
 				MaxConnsPerHost: maxLocationRequests, MaxIdleConnsPerHost: maxLocationRequests,
@@ -76,7 +84,75 @@ func newPeerLocations() *peerLocations {
 			},
 		},
 		entries: make(map[netip.Addr]*locationEntry),
+		reports: make(map[netip.Addr]int),
 	}
+}
+
+func (s *peerLocations) admitReport(peer, reported netip.Addr, now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// Browsers behind one NAT often report the same address. Serving its
+	// cached or in-flight lookup does not consume another upstream request.
+	if entry := s.entries[reported]; entry != nil && (entry.ready != nil || now.Before(entry.expires)) {
+		return true
+	}
+	if now.Sub(s.reportWindow) >= time.Minute {
+		clear(s.reports)
+		s.reportWindow = now
+	}
+	count := s.reports[peer]
+	if count >= maxPublicLocationReports || (count == 0 && len(s.reports) >= maxLocationReporters) {
+		return false
+	}
+	s.reports[peer] = count + 1
+	return true
+}
+
+// Only the portal display uses this browser-reported address. Access grants
+// and remembered sessions continue to use the incoming connection's peer.
+func (s *peerLocations) publicLocation(w http.ResponseWriter, r *http.Request, peer netip.Addr) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+	site := r.Header.Get("Sec-Fetch-Site")
+	if !strings.EqualFold(r.Header.Get("Origin"), "https://"+r.Host) || (site != "" && site != "same-origin") {
+		http.Error(w, "Same-origin request required", http.StatusForbidden)
+		return
+	}
+	if geographicPeer(peer) {
+		http.Error(w, "Refresh the client location", http.StatusConflict)
+		return
+	}
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		http.Error(w, "JSON request required", http.StatusUnsupportedMediaType)
+		return
+	}
+	var report map[string]string
+	r.Body = http.MaxBytesReader(w, r.Body, 256)
+	dec := json.NewDecoder(r.Body)
+	if dec.Decode(&report) != nil || dec.Decode(new(any)) != io.EOF || len(report) != 1 {
+		http.Error(w, "Invalid location request", http.StatusBadRequest)
+		return
+	}
+	ip, err := netip.ParseAddr(report["ip"])
+	if err != nil || ip.Zone() != "" || !geographicPeer(ip.Unmap()) {
+		http.Error(w, "A public IP address is required", http.StatusBadRequest)
+		return
+	}
+	if s == nil {
+		http.Error(w, "Location unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	if !s.admitReport(peer, ip.Unmap(), time.Now()) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "Too many location requests", http.StatusTooManyRequests)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(s.lookup(r.Context(), ip.Unmap()))
 }
 
 // Browsers behind the same NAT share one lookup. A surge of new addresses
@@ -123,9 +199,12 @@ func (s *peerLocations) lookup(ctx context.Context, ip netip.Addr) peerLocation 
 	s.pending++
 	s.mu.Unlock()
 
-	result := s.fetch(ctx, ip)
+	result, completed := s.fetch(ctx, ip)
 	ttl := 30 * time.Minute
-	if result.City == "" && result.Country == "" {
+	if !completed {
+		// Let the page's bounded retry recover a failed upstream connection.
+		ttl = 2 * time.Second
+	} else if result.City == "" && result.Country == "" {
 		ttl = time.Minute
 	}
 	s.mu.Lock()
@@ -148,31 +227,31 @@ func placeName(value string) string {
 	return value
 }
 
-func (s *peerLocations) fetch(ctx context.Context, ip netip.Addr) peerLocation {
+func (s *peerLocations) fetch(ctx context.Context, ip netip.Addr) (peerLocation, bool) {
 	fallback := peerLocation{IP: ip.String()}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://ipu.revue.ir/"+ip.String()+"/json", nil)
 	if err != nil {
-		return fallback
+		return fallback, false
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Accept-Language", "en")
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return fallback
+		return fallback, false
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fallback
+		return fallback, false
 	}
 	const maxBody = 16 << 10
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	var result peerLocation
 	if err != nil || len(raw) > maxBody || json.Unmarshal(raw, &result) != nil {
-		return fallback
+		return fallback, false
 	}
 	returned, err := netip.ParseAddr(result.IP)
 	if err != nil || returned.Unmap() != ip {
-		return fallback
+		return fallback, false
 	}
-	return peerLocation{IP: fallback.IP, City: placeName(result.City), Country: placeName(result.Country)}
+	return peerLocation{IP: fallback.IP, City: placeName(result.City), Country: placeName(result.Country)}, true
 }
