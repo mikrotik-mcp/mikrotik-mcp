@@ -10,7 +10,8 @@ import {
   Search,
   TriangleAlert,
 } from "lucide-react";
-import { api, withToken } from "./api";
+import { api } from "./api";
+import { CountryFlag } from "./country-flag";
 import {
   formatBytes,
   Metric,
@@ -116,25 +117,6 @@ export function historyTreemapRows(rows: HistoryGroup[], total: number, useOrgan
 
 export const historyTreemapPercent = (value: number, total: number) =>
   total ? Math.round((value / total) * 100) : 0;
-
-function CountryFlag({ code }: { code: string }) {
-  const [failed, setFailed] = useState(false);
-  const known = /^[a-z]{2}$/i.test(code);
-  return (
-    <span className="monitor-chip ovpn-country" data-known={known || undefined}>
-      {known && !failed ? (
-        <img
-          width={16}
-          height={16}
-          alt=""
-          src={withToken(`/api/flag/${code.toLowerCase()}`)}
-          onError={() => setFailed(true)}
-        />
-      ) : null}
-      {known ? code.toUpperCase() : "—"}
-    </span>
-  );
-}
 
 /** One breakdown panel: label, count, share, a bar against the top row, a detail line. */
 function Breakdown({

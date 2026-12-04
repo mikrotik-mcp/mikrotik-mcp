@@ -21,6 +21,7 @@ import {
 import { ProxyDevice, useProxyRead } from "./proxy-board";
 import { ProxyWaiting } from "./proxy-overview";
 import { ProxyHistoryBars, ProxyUsage } from "./proxy-usage";
+import { ProxySessionAudit } from "./proxy-session-audit";
 import type { HistoryPeriod, MetricView } from "./proxy-usage";
 import type { DevicesPayload } from "./types";
 import { verifiedPortal, WhatsAppConnection } from "./whatsapp-connection";
@@ -220,7 +221,7 @@ function RelayService({
 }
 
 function WhatsAppWorkspace({ device, picker }: { device: string; picker: ReactNode }) {
-  const [tab, setTab] = useState<"usage" | "service">("usage");
+  const [tab, setTab] = useState<"usage" | "service" | "audit">("usage");
   const [revision, setRevision] = useState(0);
   const [days, setDays] = useState<HistoryPeriod>(7);
   const [channel, setChannel] = useState<"all" | Channel>("all");
@@ -325,8 +326,10 @@ function WhatsAppWorkspace({ device, picker }: { device: string; picker: ReactNo
           tabs={[
             { value: "usage", label: "Overview" },
             { value: "service", label: "Relay details" },
+            { value: "audit", label: "Audit" },
           ]}
         />
+        {tab === "audit" && <ProxySessionAudit device={device} protocol="whatsapp" />}
         {tab === "service" && service?.configured && (
           <RelayService
             data={service}

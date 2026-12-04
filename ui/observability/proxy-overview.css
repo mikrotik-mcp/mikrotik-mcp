@@ -351,6 +351,35 @@
 .proxy-table button:hover {
   text-decoration: underline;
 }
+.proxy-session-table :is(th, td):nth-child(-n + 4) {
+  text-align: start;
+}
+.proxy-session-table tbody tr {
+  cursor: pointer;
+}
+.proxy-session-table tbody tr:focus-visible {
+  outline: 2px solid var(--proxy-accent);
+  outline-offset: -2px;
+}
+.proxy-session-table tbody tr[data-selected] {
+  background: var(--glass);
+}
+.proxy-session-location,
+.proxy-audit-footer,
+.proxy-audit-footer nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.proxy-audit-footer {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.proxy-audit-footer:not(:empty) {
+  margin-block-start: 12px;
+}
 .proxy-waiting {
   display: flex;
   align-items: center;

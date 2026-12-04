@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Settings2 } from "lucide-react";
 import { ProxyHeader } from "./proxy-overview";
+import { ProxySessionAudit } from "./proxy-session-audit";
 import { ProxyUsage } from "./proxy-usage";
 import { postJson } from "./api";
 import { DetailList, Field, Switch, TextInput } from "./kit";
@@ -43,6 +44,7 @@ const tabs = [
   { value: "service", label: "Service" },
   { value: "paths", label: "Traffic paths" },
   { value: "native", label: "Native RouterOS" },
+  { value: "audit", label: "Audit" },
 ] as const;
 type Tab = (typeof tabs)[number]["value"];
 
@@ -148,7 +150,8 @@ function SocksWorkspace({ device, picker }: { device: string; picker: ReactNode 
       )}
       {notice && <MonitorNote role="status">{notice}</MonitorNote>}
       {tab === "usage" && <ProxyUsage device={device} protocol="socks5" />}
-      {tab !== "usage" && !data && !loadError && (
+      {tab === "audit" && <ProxySessionAudit device={device} protocol="socks5" />}
+      {tab !== "usage" && tab !== "audit" && !data && !loadError && (
         <MonitorEmpty compact title="Reading SOCKS5 configuration…" />
       )}
       {data && tab === "service" && (

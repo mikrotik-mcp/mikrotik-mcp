@@ -21,6 +21,16 @@ The first tab shows users with measured open sockets and the RADIUS accounts all
 
 Use **All users** for combined traffic, or choose a username to see its upload, download, connections and peak activity for the selected period. A connection admitted while the public IP has exactly one valid lease is attributed to that lease holder. If several accounts have grants on the IP when the connection opens, the relay counts the socket and its bytes as shared. The dashboard identifies this traffic separately. Connections that predate the account-aware runtime contribute to channel history only. An account with permission and no recent session appears in the eligible list.
 
+## Inspect an individual connection
+
+Open **Audit** to see a row for each admitted chat or media connection on the selected router. **User** shows the account with the sole valid lease when the connection opened. **Shared IP** means several accounts held leases for the same source address at that point. A phone can open several connections, each with its own start time and byte counters.
+
+The table shows the source IPv4 or IPv6 address, approximate city and country from the local GeoIP database, and a country flag when available. Start times are local to your browser. **Download** counts bytes delivered to the client and **Upload** counts bytes received from it. **Connected** rows show the last sampled totals. **Closed** rows show the final duration and counters. For **Interrupted** or **Unknown** rows, the duration is a lower bound through the last observation.
+
+Select a row to inspect exact byte counts, the last observation time and, for a closed connection, its end time.
+
+Individual records begin when the relay supplies session snapshots. If the relay’s recent-connection buffer fills during a collection gap, the audit can miss connections from that period. The dashboard stores the records in `proxy-usage.db` and keeps up to `dashboard.maxEvents` historical rows per router and protocol, alongside active connections. Older channel measurements remain on **Overview**.
+
 ## Connect a phone
 
 1. In **Connect a phone → 1. Sign in**, scan the portal QR code with the phone camera or open its HTTPS link in the phone browser. Sign in using the network that WhatsApp will use. A switch between Wi-Fi and mobile data can change the public IP and require a new sign-in.

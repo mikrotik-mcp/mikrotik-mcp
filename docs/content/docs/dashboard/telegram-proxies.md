@@ -36,6 +36,18 @@ The **Overview** on SOCKS5 and Telegram MTProxy shows the accounts observed with
 
 Select a connected account and choose **Disconnect** to close its current sockets on that protocol. The account can reconnect using its existing credentials. Use the RADIUS management link to withdraw future access. Disconnect is available when the dashboard has write permission and the deployed runtime supports targeted closure. Older managed images continue to provide their existing controls and usage data.
 
+## Inspect an individual connection
+
+Open **Audit** on the SOCKS5 or Telegram MTProxy page and choose the router. Each row represents one successful SOCKS5 TCP connection or one authenticated Telegram transport connection. The **User** column identifies the SOCKS5 login or the account that owns the Telegram credential. A shared Telegram link therefore identifies its owner even when someone else uses it.
+
+The table shows the source IPv4 or IPv6 address observed by the relay. The dashboard looks up its approximate city and country in the local GeoIP database and displays the country flag when available. Start times use your browser’s local time. **Upload** counts bytes from the client and **Download** counts bytes returned to it during that connection.
+
+Select a row to inspect exact byte counts, the last observation time and, for a closed connection, its end time.
+
+For **Connected** rows, the duration and byte counts run through the last observation. **Closed** rows have a confirmed end time and final counters. **Interrupted** means the relay recovered a previously open connection after a restart. **Unknown** means the dashboard lost sight of the connection or its sample is stale. In these last two states, **At least** gives the duration observed so far.
+
+Session history starts when an audit-capable relay and the dashboard collect individual connections. Older images can continue supplying aggregate usage. If collection stops long enough for the relay’s recent-connection buffer to fill, some connections during that gap may be missing. The dashboard stores the session history in `proxy-usage.db` beside its events database and retains up to `dashboard.maxEvents` historical rows per router and protocol, in addition to active rows.
+
 ## Read usage history
 
 Both protocol dashboards open on **Overview**. Select a period of 24 hours, 7 days, 30 days, 90 days or **All time** and choose an account to see its upload, download, successful connections and observed peak simultaneous connections. The account table includes the most recent observed activity. The account filter retains users with historical observations after they lose permission or their credentials expire. Select **All users** to return to the combined timeline. Short windows use hourly buckets and longer windows use UTC days. All-time charts group long histories into multi-day intervals while keeping lifetime totals.

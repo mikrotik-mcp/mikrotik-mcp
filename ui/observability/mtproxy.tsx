@@ -4,6 +4,7 @@ import { Activity, CalendarClock, RefreshCw, ShieldCheck } from "lucide-react";
 import { MonitorNote, MonitorPanel, MonitorTabs } from "./monitoring-ui";
 import { ProxyDevice, useProxyRead } from "./proxy-board";
 import { ProxyHeader, ProxyWaiting } from "./proxy-overview";
+import { ProxySessionAudit } from "./proxy-session-audit";
 import { ProxyUsage } from "./proxy-usage";
 import type { DevicesPayload } from "./types";
 
@@ -35,7 +36,7 @@ export function MtProxyView({ devices }: { devices: DevicesPayload | null }) {
 }
 
 function MtProxyWorkspace({ device, picker }: { device: string; picker: ReactNode }) {
-  const [tab, setTab] = useState<"usage" | "service">("usage");
+  const [tab, setTab] = useState<"usage" | "service" | "audit">("usage");
   const { data, error } = useProxyRead<MtService>(
     `/api/mtproxy/users?device=${encodeURIComponent(device)}`,
     0,
@@ -67,6 +68,7 @@ function MtProxyWorkspace({ device, picker }: { device: string; picker: ReactNod
         tabs={[
           { value: "usage", label: "Overview" },
           { value: "service", label: "Relay status" },
+          { value: "audit", label: "Audit" },
         ]}
       />
       {error && (
@@ -74,9 +76,9 @@ function MtProxyWorkspace({ device, picker }: { device: string; picker: ReactNod
           {error}
         </MonitorNote>
       )}
-      {tab === "usage" ? (
-        <ProxyUsage device={device} protocol="mtproxy" />
-      ) : (
+      {tab === "usage" && <ProxyUsage device={device} protocol="mtproxy" />}
+      {tab === "audit" && <ProxySessionAudit device={device} protocol="mtproxy" />}
+      {tab === "service" && (
         <MonitorPanel
           title="User Manager synchronization"
           description="The relay checks User Manager for disabled and deleted accounts."

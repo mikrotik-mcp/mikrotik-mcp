@@ -7,10 +7,15 @@ import { WhatsAppProxyView } from "../../ui/observability/whatsapp-proxy";
 import { whatsappShareLink } from "../../ui/observability/whatsapp-connection";
 import { MtProxyView } from "../../ui/observability/mtproxy";
 import { SocksProxyView } from "../../ui/observability/socks-proxy";
+import { ProxySessionAudit } from "../../ui/observability/proxy-session-audit";
 import type { DevicesPayload } from "../../ui/observability/types";
 import type { ProxyUsageHistory } from "../../src/observability/proxy-usage-history";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/api", () => ({
+  api: vi.fn(),
+  postJson: vi.fn(),
+  withToken: (path: string) => path,
+}));
 vi.mock("../../ui/observability/components/ui/chart", () => ({
   ChartContainer: ({ children }: { children: unknown }) => children,
   ChartTooltip: () => null,
@@ -134,6 +139,168 @@ test.each([
     expect(postJson).not.toHaveBeenCalled();
   },
 );
+test.each([
+  ["socks5", SocksProxyView],
+  ["mtproxy", MtProxyView],
+  ["whatsapp", WhatsAppProxyView],
+] as const)(
+  "%s Audit lists distinct sessions, local geo, directional counters, and clears on denial",
+  async (protocol, View) => {
+    const start = Date.UTC(2026, 11, 4, 8, 24);
+    const session = {
+      id: "s1",
+      username: "test-user",
+      sourceIp: "2001:db8::1",
+      state: "closed",
+      location: { city: "Berlin", country: "Germany", countryCode: "DE" },
+      startedAt: start,
+      lastSeenAt: start + 22_000,
+      endedAt: start + 22_000,
+      uploadBytes: 123,
+      downloadBytes: 456,
+    };
+    const audit = {
+      status: "collecting",
+      sampledAt: start + 60_000,
+      total: 52,
+      rows: [
+        session,
+        {
+          ...session,
+          id: "s2",
+          sourceIp: "192.168.10.1",
+          state: "active",
+          endedAt: null,
+          lastSeenAt: start + 15_000,
+          location: null,
+        },
+        {
+          ...session,
+          id: "s3",
+          username: null,
+          sourceIp: "192.168.10.2",
+          state: "interrupted",
+          endedAt: null,
+          lastSeenAt: start + 5_000,
+          location: null,
+        },
+      ],
+    };
+    let deny = false;
+    vi.mocked(api).mockImplementation(async (path) => {
+      if (path.startsWith("/api/proxy-sessions?")) {
+        if (deny) throw Object.assign(new Error("Audit access denied"), { status: 403 });
+        return path.endsWith("offset=50") ? { ...audit, rows: [session] } : audit;
+      }
+      if (path.startsWith("/api/proxy-usage?")) return usage;
+      if (path.startsWith("/api/whatsapp/usage?")) return { ...usage, channels: [], live: null };
+      return service;
+    });
+    await act(async () => root.render(h(View, { devices })));
+    expect(
+      vi.mocked(api).mock.calls.some(([path]) => path.startsWith("/api/proxy-sessions?")),
+    ).toBe(false);
+    await click("Audit");
+    expect(api).toHaveBeenCalledWith(
+      `/api/proxy-sessions?device=home&protocol=${protocol}&limit=50&offset=0`,
+      expect.anything(),
+    );
+    const table = host.querySelector<HTMLElement>('[aria-label="Session audit table"]')!;
+    const rows = [...table.querySelectorAll("tbody tr")];
+    expect(rows).toHaveLength(3);
+    expect(rows[0].querySelector("img")?.getAttribute("src")).toBe("/api/flag/de");
+    expect(rows[0].textContent).toContain("2001:db8::1");
+    expect(rows[0].textContent).toContain("Berlin, Germany");
+    expect(rows[0].querySelector("time")?.dateTime).toBe(new Date(start).toISOString());
+    expect(rows[0].textContent).toContain("00:00:22");
+    expect(rows[0].querySelector('[data-col="download"]')?.textContent).toBe("456 B");
+    expect(rows[0].querySelector('[data-col="upload"]')?.textContent).toBe("123 B");
+    expect(rows[1].textContent).toContain("Location unavailable");
+    expect(rows[1].textContent).toContain("00:00:15");
+    expect(rows[2].textContent).toContain(protocol === "whatsapp" ? "Shared IP" : "Unknown user");
+    expect(rows[2].textContent).toContain("At least 00:00:05");
+    await click("Next");
+    expect(api).toHaveBeenCalledWith(
+      `/api/proxy-sessions?device=home&protocol=${protocol}&limit=50&offset=50`,
+      expect.anything(),
+    );
+    await act(async () =>
+      host.querySelector<HTMLTableRowElement>(".proxy-session-table tbody tr")!.click(),
+    );
+    const drawer = document.querySelector('[aria-label="Connection details"]');
+    expect(drawer?.textContent).toContain("2001:db8::1");
+    expect(drawer?.textContent).toContain("Ended at");
+    expect(drawer?.textContent).toContain("123 B");
+    deny = true;
+    await click("Refresh");
+    expect(host.textContent).toContain("Audit access denied");
+    expect(host.textContent).not.toContain("2001:db8::1");
+    expect(host.querySelector(".proxy-session-table")).toBeNull();
+    expect(document.querySelector('[aria-label="Connection details"]')).toBeNull();
+  },
+);
+
+test.each(["resolved", "pending"])(
+  "refreshes a cold location once and keeps the session visible when the lookup is %s",
+  async (result) => {
+    vi.useFakeTimers();
+    try {
+      let reads = 0;
+      vi.mocked(api).mockImplementation(async () => {
+        reads++;
+        const location =
+          reads > 1 && result === "resolved"
+            ? { city: "Berlin", country: "Germany", countryCode: "de" }
+            : null;
+        const row = {
+          id: "one",
+          username: "account",
+          sourceIp: "8.8.8.8",
+          startedAt: 1,
+          lastSeenAt: 2,
+          endedAt: null,
+          state: "active",
+          uploadBytes: 10,
+          downloadBytes: 20,
+          location,
+          locationPending: !location && reads < 3,
+        };
+        return { status: "collecting", rows: [row], sampledAt: 2, total: 1 };
+      });
+      await act(async () =>
+        root.render(h(ProxySessionAudit, { device: "home", protocol: "socks5" })),
+      );
+      expect(host.textContent).toContain("8.8.8.8");
+      expect(host.textContent).toContain("Looking up location…");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(999);
+      });
+      expect(reads).toBe(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(reads).toBe(2);
+      expect(host.textContent).toContain(
+        result === "resolved" ? "Berlin, Germany" : "Looking up location…",
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(14_999);
+      });
+      expect(reads).toBe(2);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(reads).toBe(3);
+      expect(host.textContent).toContain("8.8.8.8");
+      expect(host.textContent).toContain(
+        result === "resolved" ? "Berlin, Germany" : "Location unavailable",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
 test("requests the full retained history, labels multi-day buckets, and opens an account usage drawer", async () => {
   const dayMs = 86_400_000;
   fixture({
