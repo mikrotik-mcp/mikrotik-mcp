@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Architecture of the MikroTik MCP server, its router transports and its optional observability dashboard.">
+  <title>MikroTik MCP — System architecture</title>
+  <style>
+    :root {
+      --paper: #f5f5f5; --card: #fff; --ink: #2d3142; --muted: #4f5d75;
+      --soft: #5a6580; --line: #c9cdd2; --faint: #e5e6e8;
+      --accent: #aa401f; --warm: #f9ece6;
+      --display: "Instrument Serif", Georgia, "Times New Roman", serif;
+      --sans: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      --mono: "Geist Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    * { box-sizing: border-box }
+    html { color: var(--ink); background: var(--paper); font-family: var(--sans); }
+    body { margin: 0; }
+    a { color: inherit; }
+    a:focus-visible, .diagram-container:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 4px;
+    }
+    .sheet { max-width: 1376px; padding: 0 clamp(16px,4.7vw,72px); margin: 0 auto; }
+    .mast { min-height: 67px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--ink); gap: 20px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 700; letter-spacing: -.025em; }
+    .brand-mark { width: 23px; height: 22px; display: grid; align-content: space-evenly; }
+    .brand-mark i { display: block; height: 3px; background: var(--accent); transform: skewX(-26deg); }
+    .brand-mark i:nth-child(2) { width: 76%; }.brand-mark i:last-child { width: 48%; }
+    nav { display: flex; gap: 24px; font-size: 13px; font-weight: 550; }
+    nav a { text-underline-offset: 5px; text-decoration-color: var(--line); }
+    nav a:hover, nav a:focus-visible { color: var(--accent); text-decoration-color: currentColor; }
+    .hero { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 32px;
+      padding: clamp(32px,4.5vw,67px) 0 clamp(26px,3vw,44px); align-items: end; }
+    h1,h2,h3,p,dl,dd,figure { margin: 0; }
+    h1,h2,h3 { font-family: var(--display); font-weight: 400; }
+    h1 { font-size: clamp(46px,6.1vw,90px); letter-spacing: -.06em; line-height: .99; }
+    h1 em { font-weight: 400; }
+    .intro { max-width: 625px; margin-top: 16px; color: var(--muted);
+      font-size: clamp(15px,1.25vw,18px); line-height: 1.55; }
+    .stats { display: flex; gap: 26px; border-left: 1px solid var(--line); padding: 0 0 0 22px; }
+    .stats div { display: flex; flex-direction: column-reverse; gap: 5px; }
+    .stats dd { font: 400 clamp(25px,2.4vw,36px)/1 var(--display); }
+    .stats dt { color: var(--muted); font-size: 12px; }
+    figure { background: var(--card); border: 1px solid var(--line); border-top: 2px solid var(--ink); }
+    .fig-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px 24px; border-bottom: 1px solid var(--faint); padding: 14px 22px; }
+    .fig-head h2 { font-size: 25px; letter-spacing: -.035em; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12px; color: var(--muted); }
+    .legend span { display: inline-flex; gap: 7px; align-items: center; }
+    .swatch { display: inline-block; width: 24px; border-top: 2px solid var(--ink); }
+    .swatch.async { border-color: var(--soft); border-top-style: dashed; }
+    .diagram-container { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-color: #9da5ae #f1f2f3; }
+    .diagram-container svg { display: block; width: 100%; min-width: 1200px; height: auto; }
+    svg { font-family: var(--sans); }
+    .zone { font: 650 11px var(--mono); letter-spacing: 1.45px; fill: var(--muted); }
+    .node-title { font: 650 17px var(--sans); letter-spacing: -.4px; fill: var(--ink); }
+    .node-sub { font: 13px var(--sans); fill: var(--muted); }
+    .small { font: 12px var(--sans); fill: var(--muted); }
+    .tech { font: 12px var(--mono); fill: var(--ink); }
+    .icon { fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+    .wire { fill: none; stroke: var(--ink); stroke-width: 1.8; marker-end: url(#arrow); }
+    .wire.optional { stroke: var(--soft); stroke-dasharray: 4 5; marker-end: url(#arrow-optional); }
+    .node { fill: var(--card); stroke: #9ca3af; }
+    /* The documentation homepage frames the same map at #embed-map. */
+    #embed-map:target { padding: 0; max-width: none; }
+    #embed-map:target :is(.mast, .hero, .fig-head, .figure-note, .notes, footer) { display: none; }
+    #embed-map:target figure { border: 0; }
+    #embed-map:target .diagram-container { overflow: visible; }
+    #embed-map:target .diagram-container svg { min-width: 0; }
+    .figure-note { border-top: 1px solid var(--faint); padding: 12px 22px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .pan { display: none; font-size: 12px; color: var(--soft); font-style: italic; }
+    .notes { margin: 32px 0 40px; }
+    .notes h2 { font-size: 30px; letter-spacing: -.04em; margin-bottom: 12px; }
+    .notes-grid { display: grid; grid-template-columns: 1fr 1.15fr 1.1fr; gap: clamp(20px,3.8vw,52px); }
+    .notes article { border-top: 1px solid var(--ink); padding-top: 14px; min-width: 0; }
+    .notes h3 { font-size: 22px; letter-spacing: -.035em; margin-bottom: 8px; }
+    .notes p { color: var(--muted); font-size: 14px; line-height: 1.6; }
+    code { font: .9em var(--mono); overflow-wrap: anywhere; }
+    details { margin-top: 11px; font-size: 12px; color: var(--soft); }
+    summary { width: fit-content; cursor: pointer; color: var(--accent); font-weight: 600; }
+    details ul { list-style: none; padding: 0; margin: 8px 0 0; line-height: 1.7; }
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+      border-top: 1px solid var(--line); color: var(--muted); padding: 15px 0 24px; font-size: 12px; }
+    @media (max-width: 1320px) { .pan { display: inline; } }
+    @media screen and (min-width: 1180px) { .diagram-container svg { min-width: 0; } .pan { display: none; } }
+    @media (max-width: 760px) {
+      .hero { grid-template-columns: 1fr; gap: 20px; }
+      .stats { border-left: 0; padding: 0; gap: 23px; } .stats div { flex-direction: row-reverse; align-items: baseline; gap: 6px; }
+      .stats dd { font-size: 23px; } .notes-grid { grid-template-columns: 1fr; gap: 20px; }
+      .fig-head, .figure-note { padding-left: 14px; padding-right: 14px; } nav { gap: 14px; }
+    }
+    @media print {
+      @page { size: landscape; margin: 8mm; }
+      :root { --paper: #fff; } .sheet { max-width: none; padding: 0; }
+      .mast { min-height: 26px; } .hero { padding: 14px 0; } h1 { font-size: 42px; }
+      .intro { font-size: 12px; margin-top: 6px; } .stats dd { font-size: 22px; }
+      nav, .pan, details { display: none; } .diagram-container { overflow: visible; }
+      .diagram-container svg { width: 100%; min-width: 0; } figure { break-inside: avoid; }
+      .fig-head { padding: 5px 12px; } .figure-note { padding: 5px 12px; font-size: 10px; }
+      .notes { margin: 12px 0; } .notes h2 { font-size: 20px; margin-bottom: 6px; }
+      .notes-grid { display: grid; grid-template-columns: 1fr 1.15fr 1.1fr; gap: 20px; }
+      .notes article { padding-top: 6px; } .notes h3 { font-size: 16px; } .notes p { font-size: 10px; }
+      footer { padding: 5px 0; font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+<div class="sheet" id="embed-map">
+  <header class="mast">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>MikroTik MCP</div>
+    <nav aria-label="On this page"><a href="#map">System map</a><a href="#implementation">Implementation</a></nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="heading">
+      <div>
+        <h1 id="heading">System <em>architecture</em></h1>
+        <p class="intro">Follow a tool call from an MCP client to a MikroTik router, then trace how the optional dashboard receives the result.</p>
+      </div>
+      <dl class="stats" aria-label="Unfiltered tool catalog at the documented revision">
+        <div><dt>tool definitions</dt><dd>1,046</dd></div>
+        <div><dt>modules</dt><dd>167</dd></div>
+      </dl>
+    </section>
+    <figure id="map" aria-labelledby="map-heading">
+      <figcaption class="fig-head">
+        <h2 id="map-heading">System map</h2>
+        <div class="legend"><span><i class="swatch" aria-hidden="true"></i>Command path</span><span><i class="swatch async" aria-hidden="true"></i>Optional event delivery</span></div>
+      </figcaption>
+      <div class="diagram-container" tabindex="0" role="region" aria-label="System map. Scroll horizontally on small screens.">
+        <svg viewBox="0 0 1200 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-title architecture-desc">
+          <title id="architecture-title">MikroTik MCP system architecture</title>
+          <desc id="architecture-desc">An MCP client calls the Bun server, whose registry dispatches a tool handler through a device connector to RouterOS, while an optional recorder delivers redacted tool events to the browser dashboard.</desc>
+          <defs>
+            <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#2d3142"/></marker>
+            <marker id="arrow-optional" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#5a6580"/></marker>
+            <pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#d2d4d7"/></pattern>
+          </defs>
+          <rect width="1200" height="400" fill="#fcfcfb"/>
+          <path d="M208 52H944V376H208Z" fill="#f3f3f1" stroke="#a9adb2" stroke-dasharray="4 4"/>
+          <path d="M209 53H943V375H209Z" fill="url(#grid)" opacity=".6"/>
+          <text x="24" y="33" class="zone">CLIENTS</text>
+          <text x="228" y="33" class="zone">SERVER HOST  /  BUN RUNTIME</text>
+          <text x="980" y="33" class="zone">DEVICE</text>
+
+          <!-- Commands flow to the right. The dashboard event path flows to the left. -->
+          <path class="wire" d="M176 140H230"/>
+          <path class="wire" d="M412 140H454"/>
+          <path class="wire" d="M680 140H722"/>
+          <path class="wire" d="M920 140H978"/>
+          <path class="wire optional" d="M568 204V262"/>
+          <path class="wire optional" d="M456 308H414"/>
+          <path class="wire optional" d="M232 308H178"/>
+
+          <g>
+            <rect class="node" x="24" y="88" width="152" height="104" rx="6"/>
+            <g class="icon" transform="translate(40 101)"><rect x="0" y="0" width="24" height="17" rx="2"/><path d="m5 5 4 4-4 3m7 0h6"/></g>
+            <text x="40" y="148" class="node-title">MCP client</text>
+            <text x="40" y="172" class="node-sub">IDE or agent app</text>
+          </g>
+          <g>
+            <rect class="node" x="232" y="76" width="180" height="128" rx="6"/>
+            <g class="icon" transform="translate(248 94)"><path d="M1 4h19m-4-4 4 4-4 4M21 15H2m4-4-4 4 4 4"/></g>
+            <text x="248" y="143" class="node-title">MCP server</text>
+            <text x="248" y="167" class="node-sub">stdio or</text>
+            <text x="248" y="186" class="node-sub">Streamable HTTP</text>
+          </g>
+          <g>
+            <rect x="456" y="76" width="224" height="128" rx="6" fill="#f9ece6" stroke="#aa401f" stroke-width="1.5"/>
+            <g transform="translate(472 95)" fill="none" stroke="#aa401f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h7v7H1zm13 0h7v7h-7zM1 15h7v7H1zm13 0h7v7h-7z"/></g>
+            <text x="472" y="143" class="node-title" fill="#8b3319">Tool registry</text>
+            <text x="472" y="167" class="node-sub">Check access to the device.</text>
+            <text x="472" y="186" class="node-sub">Dispatch the tool handler.</text>
+          </g>
+          <g>
+            <rect class="node" x="724" y="76" width="196" height="276" rx="6"/>
+            <g class="icon" transform="translate(740 93)"><path d="M1 10h8m0 0 6-7h6M9 10l6 8h6"/><circle cx="2" cy="10" r="2" fill="#fff"/></g>
+            <text x="740" y="143" class="node-title">Device connector</text>
+            <text x="740" y="167" class="node-sub">Route the command to</text>
+            <text x="740" y="186" class="node-sub">the selected device.</text>
+            <path d="M740 207h164" stroke="#d7d9de"/>
+            <text x="740" y="233" class="tech">SSH</text><text x="740" y="251" class="small">Pooled by default</text>
+            <text x="740" y="276" class="tech">RouterOS REST</text><text x="740" y="294" class="small">When configured</text>
+            <text x="740" y="319" class="tech">MAC-Telnet</text><text x="740" y="337" class="small">Local Layer 2</text>
+          </g>
+          <g>
+            <rect x="980" y="76" width="196" height="128" rx="6" fill="#2d3142"/>
+            <g transform="translate(996 96)" fill="none" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"><path d="M1 9h52v10H1zM1 9l8-5h36l8 5m-8 5h4m-12 0h4"/><circle cx="7" cy="14" r="1.25" fill="#fff"/><circle cx="13" cy="14" r="1.25" fill="#fff"/></g>
+            <text x="996" y="143" style="fill:white" class="node-title">MikroTik router</text>
+            <text x="996" y="169" style="fill:#e2e4ea" class="node-sub">RouterOS executes</text>
+            <text x="996" y="188" style="fill:#e2e4ea" class="node-sub">the operation.</text>
+          </g>
+          <g>
+            <rect class="node" x="456" y="264" width="224" height="88" rx="6"/>
+            <text x="472" y="292" class="node-title">Event recorder</text>
+            <text x="472" y="316" class="node-sub">Redact and persist tool calls</text>
+            <text x="472" y="336" class="tech">events.db · SQLite</text>
+          </g>
+          <g>
+            <rect class="node" x="232" y="264" width="180" height="88" rx="6"/>
+            <text x="248" y="292" class="node-title">Dashboard server</text>
+            <text x="248" y="316" class="node-sub">HTTP API</text>
+            <text x="248" y="336" class="node-sub">WebSocket or SSE</text>
+          </g>
+          <g>
+            <rect class="node" x="24" y="264" width="152" height="88" rx="6"/>
+            <g class="icon" transform="translate(40 277)"><rect width="22" height="15" rx="2"/><path d="M0 5h22"/></g>
+            <text x="40" y="317" class="node-title">Browser</text>
+            <text x="40" y="337" class="node-sub">React dashboard</text>
+          </g>
+        </svg>
+      </div>
+      <p class="figure-note">For example, <code>list_interfaces</code> runs <code>/interface print</code> and returns the result to the MCP client. Catalog discovery can finish inside Bun. <span class="pan">Scroll the map horizontally to follow the arrows.</span></p>
+    </figure>
+
+    <section class="notes" id="implementation" aria-labelledby="notes-heading">
+      <h2 id="notes-heading">Implementation notes</h2>
+      <div class="notes-grid">
+        <article>
+          <h3>Dispatch and policy</h3>
+          <p>At startup, the CLI loads device configuration and builds the tool catalog. Direct calls and gateway invocation share access checks, including configured approvals. Handlers build RouterOS commands with shared argument-quoting helpers.</p>
+          <details><summary>Source files</summary><ul><li><code>src/cli.ts</code></li><li><code>src/config.ts</code></li><li><code>src/server.ts</code></li><li><code>src/core/registry.ts</code></li><li><code>src/tools/index.ts</code></li><li><code>src/tools/interfaces.ts</code></li><li><code>src/core/routeros.ts</code></li></ul></details>
+        </article>
+        <article>
+          <h3>Device access</h3>
+          <p>Each call carries its target device. SSH can use a jump host. Safe Mode routes eligible commands through a persistent SSH shell. SFTP handles file transfers. A device configured by MAC address uses MAC-Telnet on its local network.</p>
+          <details><summary>Source files</summary><ul><li><code>src/core/connector.ts</code></li><li><code>src/core/transport.ts</code></li><li><code>src/ssh/client.ts</code></li><li><code>src/ssh/safe-mode.ts</code></li><li><code>src/mac-telnet/client.ts</code></li></ul></details>
+        </article>
+        <article>
+          <h3>Telemetry and history</h3>
+          <p>The dashboard has its own HTTP listener. A separate collector polls SOCKS5, WhatsApp and Telegram relays for per-connection counters and stores them in <code>proxy-usage.db</code>. A configured syslog sink can receive tool events independently.</p>
+          <details><summary>Source files</summary><ul><li><code>src/observability/recorder.ts</code></li><li><code>src/observability/dashboard.ts</code></li><li><code>src/observability/proxy-sessions.ts</code></li><li><code>src/observability/proxy-session-store.ts</code></li><li><code>ui/observability/main.tsx</code></li></ul></details>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer><span>MikroTik MCP · Architecture reference</span><span>Source revision <code>2516c2a2</code></span></footer>
+</div>
+</body>
+</html>
