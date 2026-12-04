@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "../logo";
+import { ArchitecturePlate } from "./architecture-plate";
 import { version } from "../../../package.json";
 import catalog from "../../dashboard-pages.json";
 
@@ -116,6 +117,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      <ArchitecturePlate />
       <section className="handbook-paths" aria-label="Documentation paths">
         {paths.map((path) => (
           <article className="handbook-path" key={path.href}>
