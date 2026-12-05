@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { DeviceConfig } from "../config";
+import { createContext } from "../core/context";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { parseProxySessionSnapshot } from "../core/proxy-session-audit";
@@ -523,6 +524,55 @@ export async function listMtproxy(ctx: ToolContext) {
     return [{ username: name, enabled: row.enabled, expiresAt: row.expiration_rfc3339 ?? null }];
   });
   return { configured: true, users, ...access };
+}
+
+/** Reads the current links for a single verified RADIUS identity without rotating its secret. */
+export async function accountMtproxyLinks(device: string, name: string) {
+  accountInput.parse({ username: name });
+  const ctx = createContext(undefined, device);
+  const target = getDevice(device).mtproxy;
+  if (!target) throw new MtproxyError(404, "MTProxy is not configured.");
+  const guard = () => requireCurrentTarget(device, "users", target);
+  guard();
+  if (!(await hasAccount(ctx, name, false))) throw new MtproxyError(403, "Account unavailable.");
+  const id = credentialId(device, name);
+  const read = () => request(target, `/v1/users/${id}`, "GET", undefined, undefined, guard);
+  let result;
+  try {
+    result = await read();
+  } catch (error) {
+    if (!(error instanceof MtproxyError) || error.status !== 404) throw error;
+    const expiresAt = new Date(
+      Date.now() + (target.maxCredentialHours ?? defaultCredentialHours) * hour,
+    ).toISOString();
+    try {
+      const issued = await mutateMtproxy(ctx, "issue", { username: name, expiresAt });
+      if ("links" in issued && issued.links?.length) return issued.links;
+    } catch (conflict) {
+      // Parallel first downloads may both see a missing key. Only read the winner's credential.
+      if (!(conflict instanceof MtproxyError) || conflict.status !== 409) throw conflict;
+    }
+    result = await read();
+  }
+  const user = validate(
+    userInfo.extend({ username: z.literal(id), links: encodedLinks }),
+    result.data,
+  );
+  guard();
+  if (
+    !user.enabled ||
+    (user.expiration_rfc3339 != null && !(Date.parse(user.expiration_rfc3339) > Date.now()))
+  )
+    throw new MtproxyError(403, "This Telegram credential has expired or was disabled.");
+  const links = [
+    ...new Set([...user.links.secure, ...user.links.classic, ...user.links.tls]),
+  ].filter((link) => {
+    const value = URL.parse(link)?.searchParams.get("secret") ?? "";
+    const key = value.length === 32 ? value : value.slice(2, 34);
+    return /^[a-f0-9]{32}$/i.test(key) && verifyLink(link, key);
+  });
+  if (!links.length) throw new MtproxyError(409, "There are no client links for this credential.");
+  return links;
 }
 
 function credentialLinks(
