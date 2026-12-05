@@ -52,11 +52,6 @@
 .plan-script::placeholder {
   color: var(--text-faint);
 }
-.plan-script:focus-visible {
-  box-shadow:
-    inset 0 0 0 1px var(--sig),
-    0 0 0 3px var(--sig-soft);
-}
 
 /* A small glass card: the add / modify / remove counts, the wave cards. */
 .plan-card {

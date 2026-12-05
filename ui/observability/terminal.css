@@ -1137,18 +1137,14 @@
   white-space: nowrap;
 }
 .term-table tr[data-selected="true"] td,
-.term-table tbody tr:hover td {
+.term-table tbody tr:hover td,
+.term-table tbody tr:focus-visible td {
   background: var(--glass-2);
   color: var(--text-emphasis);
 }
 .term-table tbody tr {
   cursor: pointer;
   outline: none;
-}
-.term-table tbody tr:focus-visible td {
-  box-shadow:
-    inset 0 1px 0 var(--sig),
-    inset 0 -1px 0 var(--sig);
 }
 .term-table .term-more {
   width: 32px;
@@ -1302,11 +1298,6 @@
   color: var(--text-emphasis);
   font: 400 13px var(--font-mt);
   transition: box-shadow 140ms;
-}
-.term-inp:focus-within .term-inp-line {
-  box-shadow:
-    inset 0 0 0 1px var(--sig),
-    0 0 0 3px var(--sig-soft);
 }
 .term-inp-line .pr {
   flex: none;

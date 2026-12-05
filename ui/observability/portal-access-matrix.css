@@ -431,7 +431,6 @@
 }
 .pam-cell[aria-pressed="true"] {
   background: var(--sig-soft);
-  border-color: color-mix(in srgb, var(--pam-accent) 63%, transparent);
 }
 .pam-grid tbody tr:hover .pam-cell:not([aria-pressed="true"]) {
   background: var(--overlay-02);

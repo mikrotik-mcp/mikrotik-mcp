@@ -976,11 +976,26 @@ span.ri:hover {
 .shell-skip-link:focus {
   transform: translateY(0);
 }
-/* Composite fields own their focus treatment. Do not draw a second outline
-   around the inner input on top of BeUI's ring or a search group's outline. */
-:is(.dashboard-shell, .shell-drawer, .pal) :focus-visible:not(input[data-slot="input"], input) {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/* Underline the focused label, or mark the bottom of an icon-only control. */
+:is(a[href], button, summary, [role="tab"], [role="option"], [role="menuitem"]):focus-visible {
+  text-decoration-line: underline;
+  text-underline-offset: 0.2em;
+}
+:is(
+  button[aria-label],
+  a[aria-label],
+  [role="checkbox"],
+  [role="switch"],
+  [role="slider"]
+):focus-visible {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: min(1.25rem, 50%) 2px;
+}
+:is(input, textarea, select):focus-visible {
+  border-block-end-color: var(--ring);
+  caret-color: var(--ring);
 }
 
 /* Keep text entry compact across both shared BeUI fields and older forms. */

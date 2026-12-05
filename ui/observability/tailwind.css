@@ -284,7 +284,21 @@
   }
 
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+
+  /* This entry also styles dialogs and menus portalled directly into body.
+     Important base rules take precedence over per-view and utility outlines. */
+  *,
+  ::before,
+  ::after {
+    outline: none !important;
+  }
+
+  :focus-within {
+    --tw-ring-shadow: 0 0 transparent !important;
+    --tw-ring-offset-shadow: 0 0 transparent !important;
+    --tw-inset-ring-shadow: 0 0 transparent !important;
   }
 
   body {

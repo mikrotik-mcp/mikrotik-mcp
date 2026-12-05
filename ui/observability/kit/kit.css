@@ -91,12 +91,6 @@
     background: var(--glass-3);
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sig) 30%, var(--line-2));
   }
-  .kit-trigger:focus-visible,
-  .kit-trigger[data-open="true"] {
-    box-shadow:
-      inset 0 0 0 1px var(--sig),
-      0 0 0 3px var(--sig-soft);
-  }
   .kit-trigger[data-open="true"] {
     background: var(--glass-3);
   }
@@ -461,11 +455,8 @@
     cursor: text;
     transition: box-shadow 140ms;
   }
-  .kit-tags:focus-within,
   .kit-tags[data-open="true"] {
-    box-shadow:
-      inset 0 0 0 1px var(--sig),
-      0 0 0 3px var(--sig-soft);
+    background: var(--glass-3);
   }
   .kit-tags input {
     flex: 1 1 24px;
@@ -560,11 +551,6 @@
   .kit-input input::-webkit-search-cancel-button {
     display: none;
   }
-  .kit-input:focus-within {
-    box-shadow:
-      inset 0 0 0 1px var(--sig),
-      0 0 0 3px var(--sig-soft);
-  }
   .kit-input[data-invalid="true"] {
     box-shadow:
       inset 0 0 0 1px var(--destructive),
@@ -651,11 +637,6 @@
     overflow: hidden;
     transition: box-shadow 140ms;
   }
-  .kit-step:focus-within {
-    box-shadow:
-      inset 0 0 0 1px var(--sig),
-      0 0 0 3px var(--sig-soft);
-  }
   .kit-step[data-invalid="true"] {
     box-shadow:
       inset 0 0 0 1px var(--destructive),
@@ -737,11 +718,6 @@
     box-shadow: inset 0 0 0 1px var(--line-2);
     overflow: hidden;
     transition: box-shadow 140ms;
-  }
-  .kit-ta:focus-within {
-    box-shadow:
-      inset 0 0 0 1px var(--sig),
-      0 0 0 3px var(--sig-soft);
   }
   .kit-ta[data-invalid="true"] {
     box-shadow:
@@ -1112,9 +1088,6 @@
   .kit-seg button:hover {
     color: var(--foreground);
   }
-  .kit-seg button:focus-visible {
-    box-shadow: inset 0 0 0 1px var(--sig);
-  }
   .kit-seg button[data-state="on"] {
     color: var(--text-emphasis);
   }
@@ -1187,11 +1160,6 @@
     outline: none;
     cursor: grab;
     transition: box-shadow 140ms;
-  }
-  .kit-slider-thumb:focus-visible {
-    box-shadow:
-      0 0 0 4px var(--sig-soft),
-      0 0 0 6px var(--sig);
   }
   .kit-bubble {
     position: absolute;
@@ -1311,9 +1279,6 @@
   .kit-cal button:hover:not(:disabled) {
     background: var(--glass-2);
   }
-  .kit-cal button:focus-visible {
-    box-shadow: inset 0 0 0 1px var(--sig);
-  }
   .kit-cal button[data-out="true"] {
     color: var(--text-faint);
   }
@@ -1361,11 +1326,6 @@
     font: 500 13px var(--font-mt);
     color: var(--text-emphasis);
     text-align: center;
-  }
-  .kit-time input:focus {
-    box-shadow:
-      inset 0 0 0 1px var(--sig),
-      0 0 0 3px var(--sig-soft);
   }
   .kit-time .sp {
     flex: 1;
