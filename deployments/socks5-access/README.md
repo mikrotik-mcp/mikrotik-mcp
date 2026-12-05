@@ -6,7 +6,7 @@ The application runs as UID/GID 65534. Its policy directory is mounted read-only
 
 ## Run the Docker image
 
-The [Docker Hub image](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) supports Linux AMD64 and ARM64. The source build packages the Go gate, Dante, the RADIUS PAM module, HAProxy and tini. HAProxy shares TCP 1080 between native SOCKS5 and SOCKS5 over TLS. Telegram's built-in SOCKS5 client uses the native connection and sends its SOCKS5 credentials in cleartext.
+The [Docker Hub image](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) supports Linux AMD64 and ARM64. The source build packages the Rust gate, Dante, the RADIUS PAM module, HAProxy and tini. HAProxy shares TCP 1080 between native SOCKS5 and SOCKS5 over TLS. Telegram's built-in SOCKS5 client uses the native connection and sends its SOCKS5 credentials in cleartext.
 
 Prepare the following inputs before starting the container.
 
@@ -35,7 +35,7 @@ docker run -d --name socks5-access --restart unless-stopped \
 docker logs socks5-access
 ```
 
-HAProxy and the Go gate drop privileges during startup. The supervisor starts as root to initialize mounts and the private RADIUS configuration. Dante selects `eth0` for outbound IPv4 connections. Set `SOCKS_EXTERNAL_IPV4` to an address on the container interface to select it explicitly. To block more destinations, set `SOCKS_DENY_CIDRS` to a space-separated list of IPv4 CIDRs.
+HAProxy and the Rust gate drop privileges during startup. The supervisor starts as root to initialize mounts and the private RADIUS configuration. Dante selects `eth0` for outbound IPv4 connections. Set `SOCKS_EXTERNAL_IPV4` to an address on the container interface to select it explicitly. To block more destinations, set `SOCKS_DENY_CIDRS` to a space-separated list of IPv4 CIDRs.
 
 ### RouterOS
 
@@ -45,10 +45,10 @@ For dashboard integration, set `socks5.containerName` to the RouterOS container 
 
 ## Build and publish
 
-Run these commands from `deployments/socks5-access`. The Dockerfile builds the Go gate from source and assembles the runtime in a single filesystem layer. The build context includes only the source and packaging files.
+Run these commands from `deployments/socks5-access`. The Dockerfile builds the Rust gate from source and assembles the runtime in a single filesystem layer.
 
 ```sh
-go test -race ./...
+cargo test --locked --manifest-path rust/Cargo.toml
 docker buildx build --load -t socks5-access:local .
 ```
 
@@ -77,7 +77,7 @@ docker buildx imagetools inspect "${IMAGE}:latest"
 Existing deployments can continue to supply the gate and its configuration as a read-only mount. Run the following command in this directory to cross-compile the gate.
 
 ```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags '-s -w' -o /tmp/socks5-access .
+docker buildx build --platform linux/arm64 --target gate-binary --output type=local,dest=./out .
 ```
 
 Mount the matching binary, `start-socks` and `haproxy.cfg` together read-only under `/opt/socks5-access`. The updated HAProxy configuration requires an OpenSSL-enabled build and accepts TLS 1.2 or newer. Keep the existing TLS material at `/run/socks-private/tls`. Earlier ARM64 images also require their mounted HAProxy binary, loader and libraries at `/opt/socks-direct`. The startup command is `/bin/bash /opt/socks5-access/start-socks`. If an uploaded gate has mode 0644, the script copies it to a private executable file before launch.
