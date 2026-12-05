@@ -504,27 +504,38 @@ test("trusts each released WhatsApp config digest only under its own version", (
 
 test("managed Portal Atlas starts require an official platform config digest", () => {
   const repository = "alimaster/mikrotik-portal-atlas";
-  const configDigests = [
-    "257fa56bc9f0a8cf37c42ae5df4373d93e0a1214287d0457508442ff84b30302",
-    "32be431be115e835a660726778e826b52f8728f6115dee50d8597f752fc0aa6c",
-  ];
-  for (const digest of configDigests) {
-    for (const tag of ["1.4.1", "latest"]) {
-      expect(isManagedWhatsAppImage(tag, digest)).toBe(true);
-      expect(isManagedWhatsAppImage(`${repository}:${tag}`, digest)).toBe(true);
-      expect(isManagedWhatsAppImage(`docker.io/${repository}:${tag}`, `sha256:${digest}`)).toBe(
-        true,
-      );
-    }
-    for (const tag of [
-      `${repository}:1.4.0`,
-      "alimaster/mikrotik-whatsapp-proxy:1.4.1",
-      "someone/mikrotik-portal-atlas:1.4.1",
-    ]) {
-      expect(isManagedWhatsAppImage(tag, digest)).toBe(false);
+  const configDigests = {
+    "1.4.1": [
+      "257fa56bc9f0a8cf37c42ae5df4373d93e0a1214287d0457508442ff84b30302",
+      "32be431be115e835a660726778e826b52f8728f6115dee50d8597f752fc0aa6c",
+    ],
+    "1.5.0": [
+      "bfbec254ebf906dd3a27c56a373e3add56282fd77b2c6cc796c089f2db1ea2e1",
+      "55595f88b052f9a05f3250423c03f1b7377c4919f4eee3b34bfdc00d32b6730d",
+    ],
+  };
+  for (const [version, digests] of Object.entries(configDigests)) {
+    for (const digest of digests) {
+      for (const tag of [version, "latest"]) {
+        expect(isManagedWhatsAppImage(tag, digest)).toBe(true);
+        expect(isManagedWhatsAppImage(`${repository}:${tag}`, digest)).toBe(true);
+        expect(isManagedWhatsAppImage(`docker.io/${repository}:${tag}`, `sha256:${digest}`)).toBe(
+          true,
+        );
+      }
+      for (const tag of [
+        `${repository}:1.4.0`,
+        `${repository}:${version === "1.5.0" ? "1.4.1" : "1.5.0"}`,
+        `alimaster/mikrotik-whatsapp-proxy:${version}`,
+        `someone/mikrotik-portal-atlas:${version}`,
+      ]) {
+        expect(isManagedWhatsAppImage(tag, digest)).toBe(false);
+      }
     }
   }
-  const indexDigest = "6d5cca80fc8bbaf679198c5f76b48c4b8914f05fb5b1df51867be1c8bc36a5cd";
+  const indexDigest = "0d0b0b2f417cd5f52715c39670f3b4d7ca293cf8342091a8706fbd29cd3b5788";
+  const platformManifest = "e026e925c0ca01e61cbceea58436ffe41b7e4dcc3bdf0e50f902431395b25733";
+  expect(isManagedWhatsAppImage(`${repository}:1.5.0`, platformManifest)).toBe(false);
   const legacyDigest = "b2adf5cab7a9266b1c5c129069919204b6e67c99d1be3cc0645c6b8d145356f2";
   expect(isManagedWhatsAppImage(`${repository}:latest`, indexDigest)).toBe(false);
   expect(isManagedWhatsAppImage(`${repository}:1.2.0`, legacyDigest)).toBe(false);
