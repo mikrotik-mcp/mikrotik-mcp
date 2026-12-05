@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.32.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1048,
+  "toolCount": 1049,
   "tools": [
     {
       "name": "create_client_check",
@@ -35212,6 +35212,30 @@
           }
         },
         "required": ["name", "address"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_veth_interface",
+      "title": "Remove Container VETH Interface",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Remove one VETH interface by exact name after its container has been removed. Verifies that no container uses the interface and checks its absence after removal.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact VETH interface name"
+          }
+        },
+        "required": ["name"],
         "additionalProperties": false
       }
     },

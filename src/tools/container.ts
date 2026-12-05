@@ -186,6 +186,28 @@ const deviceTools: ToolModule = [
     },
   }),
   defineTool({
+    name: "remove_veth_interface",
+    title: "Remove Container VETH Interface",
+    annotations: DESTRUCTIVE,
+    description:
+      "Remove one VETH interface by exact name after its container has been removed. Verifies that no container uses the interface and checks its absence after removal.",
+    inputSchema: { name: textValue.describe("Exact VETH interface name") },
+    async handler(a, ctx) {
+      const id = await resolveContainerItem("/interface veth", { name: a.name }, ctx);
+      const consumers = await containerRead(
+        new Cmd("/container print count-only where").set("interface", a.name).build(),
+        ctx,
+      );
+      if (consumers.trim() !== "0") throw new Error("Cannot verify that the VETH is unused.");
+      await containerWrite(new Cmd("/interface veth remove").set("numbers", id).build(), ctx);
+      const count = await containerReadBack(
+        new Cmd("/interface veth print count-only where").set("name", a.name).build(),
+        ctx,
+      );
+      return count.trim() === "0" ? "VETH removal verified." : "VETH removal unverified.";
+    },
+  }),
+  defineTool({
     name: "list_containers",
     title: "List Containers",
     annotations: READ,
