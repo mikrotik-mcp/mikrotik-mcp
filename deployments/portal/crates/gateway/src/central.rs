@@ -1,5 +1,6 @@
 //! Public, account-scoped portal. Only this process holds the bridge credential.
 mod activity;
+mod passkeys;
 use crate::network::{BrowserNetworks, Proof, RenewalError, Status};
 use crate::{
     devices::browser_label,
@@ -54,6 +55,18 @@ fn error(status: u16) -> Reply {
     }
     res
 }
+/// A RADIUS Session-Timeout can shorten either window. Remembered identities use
+/// an absolute deadline, independent of the shorter per-network proxy leases.
+fn session_lifetimes(remember: bool) -> (Duration, Duration) {
+    const DAY: u64 = 86_400;
+    if remember {
+        let lifetime = Duration::from_secs(30 * DAY);
+        (lifetime, lifetime)
+    } else {
+        (Duration::from_secs(DAY), Duration::from_secs(7 * DAY))
+    }
+}
+
 fn set_cookie(r: &mut Reply, value: &str, max_age: Option<u64>) {
     let lifetime = max_age
         .map(|seconds| format!("; Max-Age={seconds}"))
@@ -153,8 +166,16 @@ struct State {
 pub struct Central {
     pub(crate) portal: Arc<Portal>,
     bridge: Bridge,
+    passkeys: passkeys::Passkeys,
     activity: ActivityOutbox,
     state: Mutex<State>,
+}
+struct SessionGrant<'a> {
+    username: &'a str,
+    issued_at: SystemTime,
+    expires: SystemTime,
+    remember: bool,
+    subject: Option<&'a str>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -271,7 +292,13 @@ impl Central {
             &serde_json::to_value(status).map_err(|_| 503u16)?,
         ))
     }
-    pub fn open(portal: Arc<Portal>, url: &str, dir: &Path, private: &Path) -> Result<Self> {
+    pub fn open(
+        portal: Arc<Portal>,
+        url: &str,
+        dir: &Path,
+        private: &Path,
+        public_origin: &str,
+    ) -> Result<Self> {
         let dir = dir.join("central");
         use std::os::unix::fs::DirBuilderExt;
         fs::DirBuilder::new()
@@ -292,6 +319,7 @@ impl Central {
         Ok(Self {
             portal,
             bridge,
+            passkeys: passkeys::Passkeys::open(&dir, public_origin),
             activity,
             state: Mutex::new(State {
                 last_seen: Default::default(),
@@ -318,43 +346,69 @@ impl Central {
             return Err(429);
         }
         let _slot = self.portal.slots.try_acquire().map_err(|_| 503u16)?;
+        let (default_ttl, maximum) = session_lifetimes(form.remember.unwrap_or(true));
         let ttl = radius::login(
             self.portal.server,
             &self.portal.secret,
             &form.username,
             password.as_bytes(),
-            Duration::from_secs(86400),
-            Duration::from_secs(7 * 86400),
+            default_ttl,
+            maximum,
         )
         .map_err(|_| 401u16)?;
         drop(password);
+        let issued_at = SystemTime::now();
+        let authorized_until = issued_at + ttl;
         self.portal.authenticated(&form.username);
         self.bridge.call("access", &form.username, json!({}))?;
+        self.refresh_passkeys_after_password(&form.username, authorized_until);
+        self.issue_session(
+            r,
+            previous,
+            SessionGrant {
+                username: &form.username,
+                issued_at,
+                expires: authorized_until,
+                remember: form.remember.unwrap_or(true),
+                subject: None,
+            },
+        )
+    }
+    fn issue_session(
+        &self,
+        r: &Req,
+        previous: &str,
+        grant: SessionGrant<'_>,
+    ) -> Result<Reply, u16> {
+        let SessionGrant {
+            username,
+            issued_at,
+            expires,
+            remember,
+            subject,
+        } = grant;
         let token = random_token::<32>().map_err(|_| 503u16)?;
         let id = digest(&token);
         let now = SystemTime::now();
+        let ttl = expires.duration_since(now).map_err(|_| 401u16)?;
         let mut state = self.state.lock().unwrap();
         let mut rows = state.browsers.records().map_err(|_| 503u16)?.clone();
         let previous_browser = rows.remove(previous);
         rows.retain(|_, row| SystemTime::from(row.expires) > now);
-        if rows.len() >= 1024
-            || rows
-                .values()
-                .filter(|row| row.username == form.username)
-                .count()
-                >= 64
+        if rows.len() >= 1024 || rows.values().filter(|row| row.username == username).count() >= 64
         {
             return Err(429);
         }
         rows.insert(
             id,
             Browser {
+                portal_subject: subject.map(str::to_owned),
                 resource_id: None,
-                username: form.username.clone(),
-                expires: (now + ttl).into(),
+                username: username.to_owned(),
+                expires: expires.into(),
                 policy: "central-v1".into(),
                 device: browser_label(header(r, "user-agent")),
-                signed_in_at: Some(now.into()),
+                signed_in_at: Some(issued_at.into()),
             },
         );
         state.browsers.save(rows).map_err(|_| 503u16)?;
@@ -380,8 +434,8 @@ impl Central {
         } = &mut *state;
         networks.prune(browsers, now).map_err(|_| 503u16)?;
 
-        if self.activity.record(&form.username, "login").is_err() {
-            self.remove(&mut state, &digest(&token), &form.username)
+        if self.activity.record(username, "login").is_err() {
+            self.remove(&mut state, &digest(&token), username)
                 .map_err(|_| 503u16)?;
             return Err(503);
         }
@@ -389,7 +443,7 @@ impl Central {
         set_cookie(
             &mut res,
             &token,
-            form.remember.unwrap_or(true).then_some(ttl.as_secs()),
+            remember.then_some(ttl.as_secs() + u64::from(ttl.subsec_nanos() != 0)),
         );
         Ok(res)
     }
@@ -409,7 +463,15 @@ impl Central {
         if get && !path.starts_with("/api/") && path != "/network-status" {
             return asset(path);
         }
-        if !post && !(get && matches!(path, "/api/me" | "/api/resources" | "/network-status")) {
+        let readable = matches!(
+            path,
+            "/api/me"
+                | "/api/resources"
+                | "/network-status"
+                | "/api/passkeys"
+                | "/api/passkeys/status"
+        );
+        if !(post || get && readable) {
             return Err(405);
         }
         if post
@@ -425,6 +487,9 @@ impl Central {
             return Err(403);
         }
         let id = cookie_id(cookie(r, COOKIE)).unwrap_or_default();
+        if path == "/api/passkeys" || path.starts_with("/api/passkeys/") {
+            return self.passkey_route(r, ip, &id);
+        }
         if post && path == "/api/login" {
             return self.login(r, ip, &id);
         }
@@ -444,7 +509,9 @@ impl Central {
         if get && path == "/network-status" && browser.is_none() {
             return Ok(reply(200, &json!({"state":"signed-out"})));
         }
-        let user = browser.ok_or(401u16)?.username;
+        let browser = browser.ok_or(401u16)?;
+        self.verify_bound_account(&browser)?;
+        let user = browser.username;
         if get && path == "/network-status" || post && path == "/network-renew" {
             return self.network(r, ip, &id, &user, post);
         }
@@ -605,6 +672,10 @@ fn asset(path: &str) -> Result<Reply, u16> {
         "/portal.js" => (
             "text/javascript; charset=utf-8",
             include_bytes!("../central/portal.js"),
+        ),
+        "/passkeys.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../central/passkeys.js"),
         ),
         "/locale.js" => (
             "text/javascript; charset=utf-8",

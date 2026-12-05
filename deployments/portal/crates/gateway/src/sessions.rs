@@ -16,6 +16,8 @@ pub type Records = BTreeMap<String, Browser>;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Browser {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub portal_subject: Option<String>,
     pub username: String,
     pub expires: DateTime<Utc>,
     pub policy: String,
@@ -87,6 +89,9 @@ fn validate(records: &Records) -> io::Result<()> {
     if records.len() > 1024
         || records.iter().any(|(id, b)| {
             !hex(id, 64)
+                || b.portal_subject
+                    .as_ref()
+                    .is_some_and(|subject| !hex(subject, 64))
                 || !valid_credential(&b.username, 253)
                 || b.resource_id.as_ref().is_some_and(|id| !resource_id(id))
                 || b.policy.is_empty()

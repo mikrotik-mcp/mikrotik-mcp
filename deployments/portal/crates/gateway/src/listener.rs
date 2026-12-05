@@ -64,7 +64,15 @@ impl Web {
             error(404)
         } else {
             let (parts, body) = req.into_parts();
-            match timeout(Duration::from_secs(12), Limited::new(body, 4096).collect()).await {
+            let limit = if matches!(
+                parts.uri.path(),
+                "/api/passkeys/register/finish" | "/api/passkeys/login/finish"
+            ) {
+                32 * 1024
+            } else {
+                4096
+            };
+            match timeout(Duration::from_secs(12), Limited::new(body, limit).collect()).await {
                 Ok(Ok(data)) => {
                     let handler = self.portal.clone();
                     tokio::task::spawn_blocking(move || {

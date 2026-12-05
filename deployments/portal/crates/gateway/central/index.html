@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="/portal.css" />
     <script src="/locale.js"></script>
     <script defer src="/portal-app.js"></script>
+    <script defer src="/passkeys.js"></script>
     <script defer src="/portal.js"></script>
   </head>
   <body>
@@ -153,12 +154,21 @@
                   stroke-linejoin="round"
                 />
               </svg>
-              <span data-fa="مرا واردشده نگه دار">Keep me signed in</span>
+              <span data-fa="مرا بخاطر بسپر">Keep me signed in</span>
             </label>
             <p id="login-message" class="error" role="alert" hidden></p>
-            <button type="submit" class="button primary">
-              <span data-fa="ورود">Sign in</span>
-              <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
+            <button type="submit" id="login-submit" class="button primary" data-signin-action>
+              <span class="signin-idle" data-fa="ورود">Sign in</span>
+              <svg class="signin-idle icon" aria-hidden="true"><use href="#arrow" /></svg>
+              <span class="signin-pending signin-spinner" aria-hidden="true"></span>
+              <span class="signin-pending" data-fa="در حال ورود…">Signing in…</span>
+            </button>
+            <button type="button" class="button" id="passkey-signin" data-signin-action hidden>
+              <span class="signin-idle" data-fa="ورود با کلید عبور">Sign in with a passkey</span>
+              <span class="signin-pending">
+                <span class="signin-spinner" aria-hidden="true"></span>
+                <span data-fa="در حال تأیید کلید عبور…">Verifying passkey…</span>
+              </span>
             </button>
           </form>
           <footer class="login-footer">
@@ -441,6 +451,34 @@
               <ul id="network-list" class="device-list"></ul>
             </section>
           </div>
+          <details id="passkey-panel" class="panel passkey-panel" hidden>
+            <summary data-fa="کلیدهای عبور">Passkeys</summary>
+            <div class="passkey-controls">
+              <p data-fa="کلید عبور به شما اجازه می‌دهد با قفل دستگاه یا کلید امنیتی وارد شوید.">
+                Use your device lock or security key to sign in.
+              </p>
+              <button
+                type="button"
+                class="button compact"
+                id="passkey-add"
+                data-fa="افزودن کلید عبور"
+                hidden
+              >
+                Add a passkey
+              </button>
+            </div>
+            <p id="passkey-list-status" class="passkey-status" role="status" hidden></p>
+            <button
+              id="passkey-retry"
+              type="button"
+              class="button compact"
+              data-fa="تلاش دوباره"
+              hidden
+            >
+              Try again
+            </button>
+            <ul id="passkey-list" class="device-list"></ul>
+          </details>
         </section>
         <footer class="account-footer">
           <div class="portal-release">
@@ -554,6 +592,64 @@
           <summary data-fa="مشاهدهٔ پیکربندی">View configuration</summary>
           <pre id="profile-text" dir="ltr" tabindex="0"></pre>
         </details>
+      </div>
+    </dialog>
+    <dialog id="passkey-enroll" aria-labelledby="passkey-enroll-title">
+      <header class="panel-head">
+        <h2 id="passkey-enroll-title" data-fa="افزودن کلید عبور">Add a passkey</h2>
+      </header>
+      <form class="dialog-body passkey-form" id="passkey-enroll-form" method="dialog">
+        <p data-fa="ابتدا رمز حساب خود را تأیید کنید، سپس مراحل روی دستگاه را دنبال کنید.">
+          Confirm your account password, then follow the prompts on your device.
+        </p>
+        <input type="hidden" name="username" id="passkey-account" autocomplete="username" />
+        <label for="passkey-password" data-fa="رمز حساب">Account password</label>
+        <input
+          id="passkey-password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          dir="auto"
+          required
+        />
+        <label for="passkey-name" data-fa="نام کلید (اختیاری)">Passkey name (optional)</label>
+        <input
+          id="passkey-name"
+          maxlength="64"
+          dir="auto"
+          placeholder="e.g. Personal phone"
+          data-fa-placeholder="مثلاً گوشی شخصی"
+        />
+        <p id="passkey-enroll-status" class="passkey-status" role="status" hidden></p>
+        <div class="actions">
+          <button type="button" class="button" data-close data-fa="انصراف">Cancel</button>
+          <button type="submit" class="button primary" id="passkey-create" data-fa="ادامه">
+            Continue
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="passkey-remove" aria-labelledby="passkey-remove-title">
+      <header class="panel-head">
+        <h2 id="passkey-remove-title" data-fa="این کلید عبور حذف شود؟">Remove this passkey?</h2>
+      </header>
+      <div class="dialog-body">
+        <p id="passkey-remove-label" dir="auto"></p>
+        <p data-fa="با این کلید دیگر نمی‌توانید وارد حساب شوید.">
+          This passkey will no longer sign you in.
+        </p>
+        <p id="passkey-remove-status" class="passkey-status" role="status" hidden></p>
+        <div class="actions">
+          <button type="button" class="button" data-close autofocus data-fa="انصراف">Cancel</button>
+          <button
+            type="button"
+            class="button danger"
+            id="passkey-confirm-remove"
+            data-fa="حذف کلید"
+          >
+            Remove passkey
+          </button>
+        </div>
       </div>
     </dialog>
     <dialog id="revoke-dialog" aria-labelledby="revoke-title">

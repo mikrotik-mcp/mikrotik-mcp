@@ -380,8 +380,17 @@ function clearProfile() {
   $("profile-details").open = false;
 }
 
+const passkeys = globalThis.createPortalPasskeys?.({
+  request,
+  runSignIn,
+  message,
+  localeText,
+  date,
+});
+
 function forgetAccount() {
   account = null;
+  passkeys?.setUser(null);
   visibleNotices.delete("startup-message");
   $("startup-message").textContent = localeText(
     "Checking your sign-in…",
@@ -1368,6 +1377,7 @@ function renderAccount(data) {
     clearProfile();
   }
   account = data;
+  passkeys?.setUser(data.username);
   visibleNotices.delete("startup-message");
   $("account-name").dir = "auto";
   $("account-name").textContent = data.username;
@@ -1391,6 +1401,10 @@ function renderAccount(data) {
 
 async function refresh(force = false) {
   if (authBusy || (!force && (!account || Date.now() - lastRead < 10000))) return;
+  await loadAccount();
+}
+
+async function loadAccount() {
   const id = ++readId;
   lastRead = Date.now();
   $("startup-retry").hidden = true;
@@ -1514,36 +1528,46 @@ async function loadProfile(protocol, card, resourceId) {
   }
 }
 
-$("login-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (authBusy) return;
+async function runSignIn(button, authenticate) {
+  if (authBusy || button.disabled) return;
   authBusy = true;
-  const submit = event.target.querySelector("button[type=submit]");
-  submit.disabled = true;
+  readId++;
+  const actions = document.querySelectorAll("[data-signin-action]:not([disabled])");
+  for (const action of actions) action.disabled = true;
+  button.setAttribute("aria-busy", "true");
   message("login-message");
   try {
-    await request("/api/login", {
-      username: $("username").value,
-      password: $("password").value,
-      remember: $("remember").checked,
-    });
+    await authenticate();
     $("password").value = "";
     resetPassword();
-    authBusy = false;
     channel?.postMessage("updated");
-    await refresh(true);
+    await loadAccount();
     if (account) $("account-title").focus();
   } catch (error) {
     message(
       "login-message",
-      error.status === 401 || error.status === 403
-        ? "Sign-in failed. Check your credentials and portal access."
-        : error.message,
+      typeof error.portalMessage === "function"
+        ? error.portalMessage
+        : error.status === 401 || error.status === 403
+          ? "Sign-in failed. Check your credentials and portal access."
+          : error.message,
     );
   } finally {
+    button.removeAttribute("aria-busy");
+    for (const action of actions) action.disabled = false;
     authBusy = false;
-    submit.disabled = false;
   }
+}
+
+$("login-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  void runSignIn($("login-submit"), () =>
+    request("/api/login", {
+      username: $("username").value,
+      password: $("password").value,
+      remember: $("remember").checked,
+    }),
+  );
 });
 
 $("logout").addEventListener("click", async () => {

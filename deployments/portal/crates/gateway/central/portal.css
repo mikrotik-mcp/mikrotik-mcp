@@ -305,6 +305,31 @@ input {
 .login-form .button {
   margin-top: 0.9rem;
 }
+[data-signin-action]:not([aria-busy="true"]) .signin-pending,
+[data-signin-action][aria-busy="true"] .signin-idle {
+  display: none;
+}
+[data-signin-action][aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
+}
+.signin-spinner {
+  width: 1em;
+  height: 1em;
+  border: 0.13em solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .signin-spinner {
+    animation: signin-spin 800ms linear infinite;
+  }
+  @keyframes signin-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+}
 .login-footer {
   text-align: center;
   border-top: 1px solid var(--line);
@@ -1529,6 +1554,10 @@ pre {
   letter-spacing: normal;
   line-height: 1.5;
 }
+:root:lang(fa) :is(input, textarea):placeholder-shown {
+  direction: rtl;
+  text-align: right;
+}
 :root:lang(fa) .password-input input {
   padding-left: 3rem;
   padding-right: 0.8rem;
@@ -1606,4 +1635,42 @@ samp {
   .masthead > button {
     margin-inline-start: 0;
   }
+}
+
+.passkey-panel {
+  margin-block-start: 1rem;
+}
+.passkey-panel summary {
+  cursor: pointer;
+  padding: 1rem;
+  font-weight: 650;
+}
+.passkey-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0 1rem 1rem;
+}
+.passkey-controls p,
+.passkey-status {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.passkey-panel .passkey-status {
+  margin: 0 1rem 1rem;
+}
+.passkey-panel #passkey-retry {
+  margin: 0 1rem 1rem;
+}
+.passkey-form {
+  display: grid;
+  gap: 0.65rem;
+}
+.passkey-form label {
+  font-weight: 600;
+}
+.passkey-form :is(label, p) {
+  font-size: 0.85rem;
 }

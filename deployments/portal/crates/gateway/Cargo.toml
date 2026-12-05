@@ -1,10 +1,11 @@
 [package]
 name = "whatsapp-portal"
-version = "1.4.1"
+version = "1.5.0"
 edition = "2021"
 publish = false
 
 [dependencies]
+webauthn-rs = { version = "0.6.2", default-features = false, features = ["conditional-ui"] }
 getrandom = "0.2"
 md-5 = "0.10"
 hmac = "0.12"

@@ -42,6 +42,10 @@ test("the first supported browser language localizes the login and PWA controls 
   expect(doc.documentElement.dir).toBe("rtl");
   expect(doc.querySelector("#signin h1")?.textContent?.trim()).toBe("خوش آمدید");
   expect(doc.querySelector("#username")?.getAttribute("placeholder")).toBe("نام کاربری شما");
+  expect(doc.querySelector(".remember-choice span")?.textContent).toBe("مرا بخاطر بسپر");
+  expect(doc.querySelector("#login-submit .signin-pending[data-fa]")?.textContent).toBe(
+    "در حال ورود…",
+  );
   expect(doc.querySelector("#install-steps")?.textContent).toMatch(/[آ-ی]/);
   expect(doc.querySelector('link[rel="manifest"]')?.getAttribute("href")).toBe(
     "/manifest.webmanifest",

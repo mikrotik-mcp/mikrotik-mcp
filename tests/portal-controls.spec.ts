@@ -114,3 +114,60 @@ test.each([true, false])("login submits the native remember choice as %s", async
     win.close();
   }
 });
+
+test("sign-in remains locked through authentication and account loading, and allows a retry after failure", async () => {
+  let respond!: (response: Response) => void;
+  let logins = 0;
+  let reads = 0;
+  const win = openPortal(async (path) => {
+    if (path === "/api/login") logins++;
+    else if (++reads === 1) return new Response(null, { status: 401 });
+    return new Promise<Response>((resolve) => {
+      respond = resolve;
+    });
+  });
+  try {
+    const doc = win.document;
+    const form = doc.getElementById("login-form")!;
+    const submit = doc.querySelector<HTMLButtonElement>("#login-submit")!;
+    const signIn = () =>
+      form.dispatchEvent(new win.Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(doc.getElementById("signin")!.hasAttribute("hidden")).toBe(false),
+    );
+    signIn();
+    signIn();
+    expect(logins).toBe(1);
+    expect(submit.disabled).toBe(true);
+    expect(submit.getAttribute("aria-busy")).toBe("true");
+    respond(new Response(null, { status: 401 }));
+    await vi.waitFor(() => expect(submit.disabled).toBe(false));
+    expect(submit.hasAttribute("aria-busy")).toBe(false);
+    expect(doc.getElementById("login-message")!.textContent).toContain("Sign-in failed");
+
+    signIn();
+    respond(Response.json({ ok: true }));
+    await vi.waitFor(() => expect(reads).toBe(2));
+    signIn();
+    expect(logins).toBe(2);
+    expect(submit.disabled).toBe(true);
+    expect(submit.getAttribute("aria-busy")).toBe("true");
+    respond(
+      Response.json({
+        username: "ria",
+        services: [],
+        sessions: [],
+        devices: [],
+        usage: { days: 30, downloadBytes: 0, uploadBytes: 0, series: [], byProtocol: [] },
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(doc.getElementById("account")!.hasAttribute("hidden")).toBe(false),
+    );
+    expect(submit.disabled).toBe(false);
+    expect(submit.hasAttribute("aria-busy")).toBe(false);
+  } finally {
+    await win.happyDOM.abort();
+    win.close();
+  }
+});

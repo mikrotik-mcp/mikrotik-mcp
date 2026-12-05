@@ -43,6 +43,10 @@ impl PortalRedirect {
         })
     }
 
+    pub fn target(&self) -> &str {
+        &self.target
+    }
+
     pub fn serve(&self, authority: &str, path: &str, method: &Method) -> Response<()> {
         let response = Response::builder()
             .header("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet")

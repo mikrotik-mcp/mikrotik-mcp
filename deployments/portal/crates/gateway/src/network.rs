@@ -190,6 +190,7 @@ mod tests {
         records.insert(
             id.clone(),
             Browser {
+                portal_subject: None,
                 resource_id: None,
                 username: user.into(),
                 expires: (now + ttl).into(),

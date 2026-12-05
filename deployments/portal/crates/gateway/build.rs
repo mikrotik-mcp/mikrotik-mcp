@@ -8,6 +8,7 @@ const CENTRAL_ASSETS: &[&str] = &[
     "central/locale.js",
     "central/fonts/estedad-9fe77153.woff2",
     "central/portal.js",
+    "central/passkeys.js",
     "central/portal-app.js",
     "central/manifest.webmanifest",
     "../../assets/pwa/sw.js",

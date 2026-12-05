@@ -143,6 +143,7 @@ async fn main() -> Result<()> {
             &url,
             dir,
             private,
+            redirect.target(),
         )?);
         if let Ok(bind) = env::var("PROXY_PORTAL_OVPN_RADIUS_BIND") {
             let nas = env::var("PROXY_PORTAL_OVPN_NAS_IP")?.parse()?;

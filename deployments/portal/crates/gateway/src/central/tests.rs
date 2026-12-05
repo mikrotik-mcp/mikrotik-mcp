@@ -124,7 +124,7 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
         unreachable!()
     };
     let auth = thread::spawn(move || {
-        for _ in 0..4 {
+        for _ in 0..5 {
             let mut raw = [0; 4096];
             let (count, peer) = radius.recv_from(&mut raw).unwrap();
             let req = &raw[..count];
@@ -138,13 +138,18 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
                 decrypted[i] = req[pass_offset + i] ^ pad[i];
             }
             let allowed = &decrypted[..8] == b"password";
-            let mut ans = vec![if allowed { 2 } else { 3 }, req[1], 0, 44];
+            let mut ans = vec![if allowed { 2 } else { 3 }, req[1], 0, 0];
             ans.extend(&req[4..20]);
-            ans.extend([27, 6, 0, 0, 0, 90, 80, 18]);
-            ans.resize(44, 0);
+            if &req[22..20 + usize::from(req[21])] == b"alice" {
+                ans.extend([27, 6, 0, 0, 0, 90]);
+            }
+            ans.extend([80, 18]);
+            let mac_at = ans.len();
+            ans.resize(mac_at + 16, 0);
+            ans[3] = ans.len() as u8;
             let mut mac = Hmac::<Md5>::new_from_slice(secret).unwrap();
             mac.update(&ans);
-            ans[28..].copy_from_slice(&mac.finalize().into_bytes());
+            ans[mac_at..].copy_from_slice(&mac.finalize().into_bytes());
             let response = Md5::new()
                 .chain_update(&ans)
                 .chain_update(secret)
@@ -198,6 +203,7 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
                 "activity" => json!({"ok":true}),
                 "connectionAccess" => json!({"allowed":false}),
                 "access" => json!({"allowed":["whatsapp","openvpn"]}),
+                "passkeyAccount" => json!({"allowed":["openvpn"],"subject":"a".repeat(64)}),
                 _ => unreachable!(),
             }
             .to_string();
@@ -226,6 +232,7 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
         &format!("http://{addr}/internal/portal"),
         &dir,
         &dir,
+        "https://portal.example",
     )
     .unwrap();
     let ip = "127.0.0.10".parse().unwrap();
@@ -270,6 +277,49 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
         v.split(';').next().unwrap().to_string()
     };
     let alice = cookie(logged, true);
+    let remembered = login("carol", "password");
+    assert_eq!(remembered.status(), 200);
+    assert!(remembered.headers()["set-cookie"]
+        .to_str()
+        .unwrap()
+        .split("; ")
+        .any(|part| part == "Max-Age=2592000"));
+    let carol_cookie = remembered.headers()["set-cookie"]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap();
+    // A passkey-created session must not follow a recycled RADIUS username.
+    {
+        let mut state = central.state.lock().unwrap();
+        let mut records = state.browsers.records().unwrap().clone();
+        records
+            .values_mut()
+            .find(|r| r.username == "carol")
+            .unwrap()
+            .portal_subject = Some("b".repeat(64));
+        state.browsers.save(records).unwrap();
+    }
+    assert_eq!(
+        central
+            .handle(request("/api/me", carol_cookie, None), ip)
+            .status(),
+        403
+    );
+    assert_eq!(
+        central
+            .handle(request("/api/passkeys", carol_cookie, None), ip)
+            .status(),
+        403
+    );
+    let status = central.handle(request("/api/passkeys/status", "", None), ip);
+    assert_eq!(value(&status)["enabled"], true);
+    let mut alias = request("/api/passkeys/status", "", None);
+    alias
+        .headers_mut()
+        .insert("host", "portal.example:8443".parse().unwrap());
+    assert_eq!(value(&central.handle(alias, ip))["enabled"], false);
     let bob = cookie(
         central.handle(
             request(
@@ -284,6 +334,14 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
     {
         let mut state = central.state.lock().unwrap();
         let mut records = state.browsers.records().unwrap().clone();
+        for (username, expected_seconds) in [("alice", 90), ("bob", 86_400), ("carol", 2_592_000)] {
+            let session = records
+                .values()
+                .find(|row| row.username == username)
+                .unwrap();
+            let lifetime = (session.expires - session.signed_in_at.unwrap()).num_seconds();
+            assert!((expected_seconds - 1..=expected_seconds).contains(&lifetime));
+        }
         let sample = records
             .values()
             .find(|b| b.username == "bob")
