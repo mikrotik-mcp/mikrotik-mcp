@@ -11,6 +11,7 @@ export type ViewId =
   | "socks5"
   | "mtproxy"
   | "whatsapp-proxy"
+  | "portal-atlas"
   | "http-proxy"
   | "wireguard-users"
   | "recovery-lab"
@@ -80,6 +81,11 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     id: "mtproxy",
     label: "Telegram MTProxy",
     sub: "Telegram proxy traffic history, connection counts and account activity",
+  },
+  {
+    id: "portal-atlas",
+    label: "Portal Atlas",
+    sub: "Portal gateway, protocol access, traffic analytics and deployment guide",
   },
   {
     id: "whatsapp-proxy",

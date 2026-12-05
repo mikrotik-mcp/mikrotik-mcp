@@ -27,7 +27,8 @@ export function PageScrollArea({ children, ...props }: ComponentProps<typeof Scr
 
 export function DashboardFrame({ view, ...props }: ComponentProps<"div"> & { view: ViewId }) {
   const protocolAccess = useSyncExternalStore(subscribeHash, isProtocolAccess, () => false);
-  const proxy = view === "whatsapp-proxy" || view === "socks5" || view === "mtproxy";
+  const proxy =
+    view === "whatsapp-proxy" || view === "socks5" || view === "mtproxy" || view === "portal-atlas";
   return (
     <PageScrollContext.Provider value={proxy || (view === "aaa" && protocolAccess)}>
       <div {...props} />

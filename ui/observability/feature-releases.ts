@@ -17,6 +17,7 @@ export const FEATURE_RELEASES: Record<ViewId, string | null> = {
   socks5: null,
   mtproxy: null,
   "whatsapp-proxy": null,
+  "portal-atlas": null,
   "wireguard-users": "6.16.0",
   "service-routing": null,
   "flight-recorder": null,

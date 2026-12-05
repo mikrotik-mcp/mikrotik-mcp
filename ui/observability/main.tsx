@@ -96,6 +96,7 @@ import {
 } from "./monitoring-ui";
 import type { MonitorPageInfo } from "./monitoring-ui";
 import { AaaView } from "./aaa";
+import { PortalAtlasView } from "./portal-atlas";
 import { ClientsView } from "./clients";
 import { OpenVpnView } from "./openvpn";
 import { MtProxyView } from "./mtproxy";
@@ -398,6 +399,14 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
     tips: [
       "Each channel has its own public TCP port and upstream health check. Test a chat and a media download in WhatsApp on a separate network.",
       "Enable the account in RADIUS protocol access. Sign in on the phone to open a temporary lease for its public IP, then connect WhatsApp. Usage is measured by channel.",
+    ],
+  },
+  "portal-atlas": {
+    what: "Manage the selected router's account portal and compare traffic across its five protocols.",
+    tips: [
+      "Choose a reporting window to compare recorded upload and download.",
+      "Open a protocol to manage its account policies, connection limits and issued resources.",
+      "Copy the setup prompt when provisioning another installation.",
     ],
   },
   mtproxy: {
@@ -927,6 +936,14 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
         <path d="M21 11.6a8.6 8.6 0 0 1-12.8 7.5L3 20.5l1.5-5A8.6 8.6 0 1 1 21 11.6Z" />
         <path d="M8 9h8m-8 4h5" />
       </>
+    ),
+    "portal-atlas": (
+      <path
+        fill="currentColor"
+        stroke="none"
+        transform="scale(.5)"
+        d="M6 4H42V33H36V10H12V33H6Z M21 16H27V44H21Z M4 44L18 30V36L10 44Z M30 30L44 44H38L30 36Z"
+      />
     ),
     mtproxy: <path d="m21 3-4 18-6-5-3 3v-6l9-7-12 6-4-2Z" />,
     socks5: (
@@ -1917,6 +1934,7 @@ function App(): ReactNode {
                 {/* ── Clients ── */}
                 {view === "clients" && <ClientsView />}
                 {view === "aaa" && <AaaView />}
+                {view === "portal-atlas" && <PortalAtlasView devices={devices} />}
                 {view === "openvpn" && <OpenVpnView />}
                 {view === "socks5" && <SocksProxyView devices={devices} />}
                 {view === "mtproxy" && <MtProxyView devices={devices} />}

@@ -5,7 +5,13 @@ description: Publish a RADIUS-backed account portal with personal connections, u
 
 # Central Proxy Portal
 
-The public entry point is `https://portal.alitorki.ir/`. A user signs in with their existing RADIUS credentials, sees the services granted to that account, and downloads or opens a personal configuration. The public Rust gateway is built from the shared `deployments/portal` workspace. The MCP dashboard owns the account policies, VPN files and usage history.
+Users sign in at their deployment’s HTTPS portal address with their existing RADIUS credentials. They see the services granted to their account and can download or open a personal configuration. The public Rust gateway is built from the shared `deployments/portal` workspace. The MCP dashboard owns the account policies, VPN files and usage history.
+
+## Open Portal Atlas
+
+In the dashboard, open **Users & VPN → Portal Atlas** and select a router. Compare recorded transfer across protocols for the same reporting window. Choose a protocol to inspect its policies, limits, issued connections and activity. The bridge status describes the private listener on the MCP process serving this dashboard.
+
+Save the HTTPS origin of your public portal to use its dashboard shortcut. DNS, certificate and ingress settings are configured on the gateway. **Copy setup prompt** gives another operator a reusable deployment and verification guide. Expand **Read setup prompt** to review or copy the instructions manually.
 
 ## Give an account access
 
@@ -13,6 +19,8 @@ Open **Users & VPN → RADIUS & UM → Protocol access** and select the router. 
 
 - Use the switch in an editable cell to allow or block that account immediately. The switch saves an account override. To follow future changes to the protocol default, use the cell’s reset control to remove the override.
 - Select the status text in a cell to inspect the account and its report. Select a protocol heading to edit the router-wide policy.
+- **Grant all** and **Revoke all** in a column apply to the eligible accounts on the selected router, including accounts hidden by a search. The confirmation shows who is affected. These actions set account overrides for the current directory. Granting access while the protocol is off requires confirming activation. Use the router policy to choose the default for future accounts.
+- An explicit **Allowed** or **Blocked** accompanied by **Portal off** is the saved account rule. It takes effect when the portal policy for the protocol is active.
 - Inline switches appear for centrally managed, enabled protocols and eligible RADIUS accounts when the operator has write access. Check the cell status for native policies, disabled accounts or a gateway update awaiting confirmation.
 
 | Service          | User receives                                              | Gateway setup                                                                                                                                                  |

@@ -124,7 +124,8 @@ async function browse(label: string) {
 test("opens the current section and keeps firing alerts reachable from another section", async () => {
   await mount();
   expect(sectionPicker().textContent).toContain("Users & VPN");
-  expect(pages().querySelectorAll("a")).toHaveLength(8);
+  expect(pages().querySelectorAll("a")).toHaveLength(9);
+  expect(pages().querySelector('a[href="#portal-atlas"]')).toBeTruthy();
   expect(pages().querySelector('a[href="#socks5"]')).toBeTruthy();
   expect(pages().querySelector('a[href="#mtproxy"]')).toBeTruthy();
   expect(pages().querySelector('a[href="#whatsapp-proxy"]')).toBeTruthy();

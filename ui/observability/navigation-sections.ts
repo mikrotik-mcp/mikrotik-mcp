@@ -39,6 +39,7 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
     description: "LAN clients, VPN connections and user accounting",
     views: [
       "clients",
+      "portal-atlas",
       "openvpn",
       "wireguard-users",
       "socks5",
@@ -101,6 +102,8 @@ export const PAGE_SEARCH_TERMS: Partial<Record<ViewId, string>> = {
   capsman: "wifi wireless access points roaming",
   socks5: "socks dante proxy telegram throughput usage traffic history users split routing",
   "whatsapp-proxy": "whatsapp chat media proxy qr connection ports messaging relay traffic history",
+  "portal-atlas":
+    "central gateway bridge radius vpn proxy setup install prompt aggregate analytics traffic policy quota access",
   mtproxy: "telegram mtproto mtproxy usage history traffic accounting connections",
   aaa: "radius user manager authentication accounting profiles protocol access socks5 whatsapp telegram mtproxy personal link secret issue rotate revoke expiry QR",
   fabric: "bridge switch ports layer2",
