@@ -40,7 +40,8 @@ describe("the account by protocol matrix", () => {
     });
     expect(active?.cells.wireguard).toMatchObject({
       state: "off",
-      source: "Allow override",
+      label: "Allowed",
+      source: "Override · Portal off",
       explicit: true,
     });
     expect(active?.cells.socks5).toMatchObject({
@@ -53,6 +54,33 @@ describe("the account by protocol matrix", () => {
     expect(active?.cells.whatsapp).toMatchObject({ state: "blocked", source: "Default" });
     expect(disabled?.cells.openvpn.state).toBe("disabled");
     expect(replaced?.cells.openvpn.state).toBe("replaced");
+  });
+  it("shows a saved WireGuard decision while the protocol is off in native or managed mode", () => {
+    for (const adopted of [false, true]) {
+      for (const [rule, label] of [
+        ["allow", "Allowed"],
+        ["block", "Blocked"],
+      ] as const) {
+        const [row] = matrixRows(
+          readMatrixColumns({
+            accounts: [account],
+            protocols: {
+              wireguard: {
+                ...base,
+                enabled: false,
+                adopted,
+                overrides: [{ username: "current", rule }],
+              },
+            },
+          }),
+        );
+        expect(row?.cells.wireguard).toMatchObject({
+          label,
+          source: "Override · Portal off",
+          editable: false,
+        });
+      }
+    }
   });
   it("preserves readable policies when a specific permission is missing or malformed", () => {
     const columns = readMatrixColumns({

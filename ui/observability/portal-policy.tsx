@@ -24,6 +24,7 @@ import {
   usePortalMatrixPolicies,
 } from "./portal-access-matrix";
 import type { MatrixEditState, MatrixPolicyView as View } from "./portal-access-matrix";
+import type { ColumnChange } from "./portal-column-action";
 
 type Save = (
   action: "policy" | "retry" | "profile",
@@ -33,7 +34,14 @@ type PolicyWrite = (
   protocol: PortalProtocol,
   action: Parameters<Save>[0],
   body: Record<string, unknown>,
-) => Promise<void>;
+) => Promise<PolicyReceipt>;
+type PolicyReceipt = {
+  ok?: boolean;
+  error?: string;
+  affected?: number;
+  pending?: number;
+  syncIssue?: string;
+};
 
 type InlineChange = {
   protocol: PortalProtocol;
@@ -420,6 +428,10 @@ export function PortalPolicyPanel({
   const writing = useRef(false);
   const [sending, setSending] = useState(false);
   const [change, setChange] = useState<InlineChange | null>(null);
+  const [bulkResult, setBulkResult] = useState<{
+    message: string;
+    tone: "good" | "warn" | "bad";
+  } | null>(null);
   const editState = inlineFeedback(change, columns, readRevision);
   const writesBusy = sending || readRevision !== revision;
   const saved = editState?.phase === "saved";
@@ -451,16 +463,64 @@ export function PortalPolicyPanel({
     writing.current = true;
     setSending(true);
     try {
-      const result = await postJson<{ ok?: boolean; error?: string }>(
+      const result = await postJson<PolicyReceipt>(
         `/api/portal-admin/${action}?device=${encodeURIComponent(device)}`,
         { ...body, protocol: target },
       );
       if (!result.ok) throw new Error(result.error || "Update could not be verified.");
+      return result;
     } finally {
       // A failed gateway write can still have committed the policy. Re-read before the next edit.
       refresh();
       writing.current = false;
       setSending(false);
+    }
+  }
+  async function changeColumn(change: ColumnChange) {
+    const { protocol: target, rule, revision, inventoryRevision, enableIfOff } = change;
+    const column = columns[target];
+    if (
+      !column.view?.canEdit ||
+      column.error ||
+      revision !== column.view.revision ||
+      inventoryRevision !== column.inventoryRevision
+    ) {
+      setBulkResult({
+        tone: "warn",
+        message: "The column changed. Review the current account list before applying.",
+      });
+      return;
+    }
+    setBulkResult(null);
+    try {
+      const receipt = await write(target, "policy", {
+        scope: "bulk",
+        rule,
+        revision,
+        inventoryRevision,
+        ...(enableIfOff && { enableIfOff }),
+      });
+      const count = receipt.affected;
+      const pending = receipt.pending ?? 0;
+      const summary =
+        typeof count === "number"
+          ? `${labels[target]} ${rule === "allow" ? "allow" : "block"} rule saved for ${count} ${count === 1 ? "account" : "accounts"}.`
+          : `${labels[target]} policy saved.`;
+      setBulkResult({
+        tone: pending || receipt.syncIssue ? "warn" : "good",
+        message: [
+          summary,
+          pending ? `${pending} gateway ${pending === 1 ? "update" : "updates"} pending.` : "",
+          receipt.syncIssue,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      });
+    } catch (e) {
+      setBulkResult({
+        tone: "bad",
+        message: e instanceof Error ? e.message : "Could not apply the column change.",
+      });
     }
   }
   async function changeRule(target: PortalProtocol, username: string, rule: PortalUserRule) {
@@ -500,6 +560,17 @@ export function PortalPolicyPanel({
         editState={editState}
         writesBusy={writesBusy}
         onRuleChange={changeRule}
+        onColumnChange={changeColumn}
+        bulkFeedback={
+          bulkResult && (
+            <MonitorNote
+              tone={bulkResult.tone}
+              role={bulkResult.tone === "bad" ? "alert" : "status"}
+            >
+              {bulkResult.message}
+            </MonitorNote>
+          )
+        }
         onSelect={(next, name) => select(next, name, true)}
         onRefresh={refresh}
       />

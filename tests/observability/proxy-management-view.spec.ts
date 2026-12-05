@@ -527,6 +527,7 @@ const baseColumn = () => ({
 });
 function editableMatrix() {
   const snapshot = {
+    inventoryRevision: "a".repeat(64),
     accounts: [
       { username: "Ali", globalDisabled: false },
       { username: "ali", globalDisabled: false },
@@ -643,6 +644,71 @@ test("ineligible matrix cells retain inspection but cannot write an override", a
   );
   expect(inlineSwitch("SOCKS5", "Ali")?.disabled ?? true).toBe(true);
   expect(postJson).not.toHaveBeenCalled();
+});
+
+test("bulk actions review the full roster and submit only the confirmed protocol", async () => {
+  const { protocols, inventoryRevision } = editableMatrix();
+  protocols.wireguard.adopted = false;
+  protocols.wireguard.enabled = false;
+  protocols.mtproxy.canEdit = false;
+  await drawEditableMatrix();
+  const grant = host.querySelector<HTMLButtonElement>(
+    '[aria-label="Grant WireGuard access to all accounts"]',
+  )!;
+  const revoke = host.querySelector<HTMLButtonElement>(
+    '[aria-label="Revoke WireGuard access from all accounts"]',
+  )!;
+  expect(host.querySelectorAll(".pam-bulk-button")).toHaveLength(10);
+  expect(
+    host.querySelector<HTMLButtonElement>(
+      '[aria-label="Grant Telegram MTProxy access to all accounts"]',
+    )?.disabled,
+  ).toBe(true);
+  const input = host.querySelector<HTMLInputElement>('[aria-label="Find a matrix account"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      input,
+      "replaced",
+    );
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(host.querySelectorAll("tbody tr[data-matrix-row]")).toHaveLength(1);
+  await act(async () => grant.click());
+  const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]')!;
+  expect(dialog().textContent).toContain("2 current RADIUS accounts");
+  expect(dialog().textContent).toContain("turns on WireGuard in the portal");
+  expect(dialog().textContent).toContain("native gateway");
+  await click("Cancel", dialog());
+  expect(postJson).not.toHaveBeenCalled();
+  await act(async () => revoke.click());
+  expect(dialog().textContent).toContain("3 current RADIUS accounts");
+  vi.mocked(postJson).mockResolvedValueOnce({ ok: true, affected: 3, pending: 1 });
+  await click("Revoke access", dialog());
+  expect(postJson).toHaveBeenLastCalledWith(
+    "/api/portal-admin/policy?device=branch%20%26%20north",
+    {
+      scope: "bulk",
+      protocol: "wireguard",
+      rule: "block",
+      revision: 4,
+      inventoryRevision,
+    },
+  );
+  expect(host.textContent).toContain("1 gateway update pending");
+  await act(async () => grant.click());
+  vi.mocked(postJson).mockResolvedValueOnce({ ok: true, affected: 2, pending: 0 });
+  await click("Grant access", dialog());
+  expect(postJson).toHaveBeenLastCalledWith(
+    "/api/portal-admin/policy?device=branch%20%26%20north",
+    {
+      scope: "bulk",
+      protocol: "wireguard",
+      rule: "allow",
+      revision: 4,
+      inventoryRevision,
+      enableIfOff: true,
+    },
+  );
 });
 
 test("a conflicting inline change is reported and the next click uses the reloaded revision", async () => {

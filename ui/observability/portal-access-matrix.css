@@ -218,7 +218,7 @@
 .pam-grid .pam-col-head {
   border-left: 1px solid var(--pam-line);
 }
-.pam-col-head button {
+.pam-protocol-select {
   display: grid;
   grid-template-columns: 23px 1fr;
   grid-template-rows: auto auto;
@@ -228,14 +228,45 @@
   row-gap: 2px;
   position: relative;
   width: 100%;
-  min-height: 65px;
-  padding: 10px 6px 10px 10px;
+  min-height: 48px;
+  padding: 8px 6px 5px 10px;
   color: var(--foreground);
   font: inherit;
   text-align: left;
   background: transparent;
   border: 0;
   cursor: pointer;
+}
+.pam-column-actions {
+  display: flex;
+  gap: 3px;
+  padding: 0 5px 6px;
+}
+.pam-bulk-button {
+  flex: 1;
+  min-height: 25px;
+  border: 1px solid var(--pam-line);
+  border-radius: 5px;
+  padding: 2px 3px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 550;
+  color: var(--text-secondary);
+  background: var(--pam-paper);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pam-bulk-button[data-rule="allow"]:is(:hover, :focus-visible):enabled {
+  color: var(--pam-accent);
+  background: var(--sig-soft);
+}
+.pam-bulk-button[data-rule="block"]:is(:hover, :focus-visible):enabled {
+  color: var(--destructive);
+  background: var(--overlay-03);
+}
+.pam-bulk-button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .pam-col-head[data-protocol="openvpn"] {
   --pam-protocol-ink: var(--warning);

@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -36,6 +36,8 @@ import {
 } from "./portal-matrix-model";
 import type { MatrixColumns } from "./portal-matrix-model";
 import { useProxyRead } from "./proxy-board";
+import { PortalColumnAction } from "./portal-column-action";
+import type { ColumnChange } from "./portal-column-action";
 import "./portal-access-matrix.css";
 
 export { canEditMatrixCell, matrixPolicySchema, matrixProtocolLabels } from "./portal-matrix-model";
@@ -85,6 +87,8 @@ export type MatrixEditState = {
   message?: string;
 };
 type Props = {
+  bulkFeedback?: ReactNode;
+  onColumnChange: (change: ColumnChange) => void;
   onRuleChange: (protocol: PortalProtocol, username: string, rule: PortalUserRule) => void;
   editState: MatrixEditState | null;
   writesBusy: boolean;
@@ -158,6 +162,8 @@ export function PortalAccessMatrix({
   onSelect,
   onRefresh,
   onRuleChange,
+  onColumnChange,
+  bulkFeedback,
   editState,
   writesBusy,
 }: Props) {
@@ -302,6 +308,7 @@ export function PortalAccessMatrix({
           Policy unavailable for {unread.map((p) => matrixProtocolLabels[p]).join(", ")}.
         </MonitorNote>
       )}
+      {bulkFeedback}
       <ScrollArea
         className="pam-scroll"
         orientation="both"
@@ -346,6 +353,7 @@ export function PortalAccessMatrix({
                   >
                     <button
                       type="button"
+                      className="pam-protocol-select"
                       aria-label={`${matrixProtocolLabels[p]} router policy, ${sub}`}
                       aria-pressed={protocol === p && account === null}
                       onClick={() => onSelect(p, null)}
@@ -357,6 +365,22 @@ export function PortalAccessMatrix({
                       <small>{sub}</small>
                       <ArrowDownRight className="pam-header-arrow" size={12} />
                     </button>
+                    <div
+                      className="pam-column-actions"
+                      role="group"
+                      aria-label={`${matrixProtocolLabels[p]} bulk access`}
+                    >
+                      {(["allow", "block"] as const).map((rule) => (
+                        <PortalColumnAction
+                          key={rule}
+                          protocol={p}
+                          column={columns[p]}
+                          rule={rule}
+                          busy={writesBusy}
+                          onApply={onColumnChange}
+                        />
+                      ))}
+                    </div>
                   </th>
                 );
               })}

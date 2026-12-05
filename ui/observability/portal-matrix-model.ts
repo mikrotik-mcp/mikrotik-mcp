@@ -42,10 +42,16 @@ type MatrixAccount = z.infer<typeof accountSchema>;
 
 const responseSchema = z.object({
   accounts: accountsSchema,
+  inventoryRevision: z.string().optional(),
   protocols: z.record(z.string(), z.unknown()),
 });
 const failedColumn = z.object({ error: z.string() });
-export type MatrixColumn = { view?: MatrixPolicyView; error?: string; accounts: MatrixAccount[] };
+export type MatrixColumn = {
+  view?: MatrixPolicyView;
+  error?: string;
+  accounts: MatrixAccount[];
+  inventoryRevision?: string;
+};
 export type MatrixColumns = Record<PortalProtocol, MatrixColumn>;
 
 /** Each protocol has an independent read permission. Keep the readable columns usable if a sibling fails. */
@@ -74,6 +80,7 @@ export function readMatrixColumns(data: unknown, readError?: string): MatrixColu
       {
         accounts,
         error: readError,
+        inventoryRevision: payload.inventoryRevision,
         view: { ...parsed.data, accounts, canEdit: parsed.data.canEdit && !readError },
       },
     ];
@@ -148,11 +155,9 @@ export function matrixRows(columns: MatrixColumns) {
       else if (account.globalDisabled) value = cell("disabled", "Disabled", "RADIUS account");
       else if (!view.adopted && !explicit) value = cell("native", "Native", "Gateway policy");
       else if (!view.enabled)
-        value = cell(
-          "off",
-          "Off",
-          explicit ? `${rule === "allow" ? "Allow" : "Block"} override` : "Router policy",
-        );
+        value = explicit
+          ? cell("off", rule === "allow" ? "Allowed" : "Blocked", "Override · Portal off")
+          : cell("off", "Off", "Router policy");
       else {
         const granted = explicit ? rule === "allow" : view.defaultAllow;
         value = cell(
