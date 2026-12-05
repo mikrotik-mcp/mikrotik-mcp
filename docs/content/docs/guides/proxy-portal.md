@@ -110,6 +110,12 @@ For the dedicated forwarder mode, set `PROXY_PORTAL_OVPN_RADIUS_TARGET` on the M
 
 The listener authenticates requests and replies, forwards PAP or MS-CHAP packets, and checks current dashboard policy before returning Access-Accept. An unavailable policy service denies access. Use a separate test account to check an allowed login, revoke the grant, then attempt a fresh login with the same file. The native check requires this gateway configuration. Tunnelling EAP methods with a separate inner identity requires policy enforcement at their RADIUS terminator.
 
+## Update the installed portal
+
+The footer on the sign-in and account pages shows the running portal version. When the browser finds a new release, the portal shows an update notice with the available version. Choose **Install update** to activate it and reload the current page. Choose **Later** to keep working and use **Review update** in the footer when ready. Updating uses the existing portal session and works without notification permission.
+
+The portal version comes from the gateway Cargo package. The build also fingerprints the public shell, styles, scripts, manifest, icons and worker. A change to any of these files makes the worker discoverable as an update, even if the package version stays the same. A tab opened before update notices existed needs one normal reload to receive this interface.
+
 ## Personal usage and devices
 
 The signed-in overview offers 1, 7, 30 and 90 UTC calendar days. In **Transfer history**, point to a day or focus the chart and use the arrow keys to inspect its download and upload totals. Expand **Daily measurements** for transfer totals and connection counts. In **Service breakdown**, choose **Download** or **Upload** to see how much each service contributed to the selected direction in the same period. Services without measurements are marked unavailable and excluded from the percentages. Collection begins when the corresponding sampler is active. WireGuard has byte counters and a recent-handshake indicator. A WireGuard handshake does not identify a separate device or count a new session. Shared-IP WhatsApp traffic without a unique account assignment is excluded from personal reports.

@@ -7,6 +7,8 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
+    <meta name="portal-version" content="__PORTAL_VERSION__" />
+    <meta name="portal-build" content="__PORTAL_BUILD__" />
     <title>Proxy Portal</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
@@ -136,6 +138,12 @@
             <button type="button" class="button compact install-button" data-install hidden>
               <svg class="icon" aria-hidden="true"><use href="#download" /></svg>Install portal app
             </button>
+            <div class="portal-release">
+              <span>Portal version <samp data-portal-version>__PORTAL_VERSION__</samp></span>
+              <button type="button" class="install-link" data-show-portal-update hidden>
+                Review update
+              </button>
+            </div>
           </footer>
         </article>
       </div>
@@ -354,12 +362,48 @@
           </div>
         </section>
         <footer class="account-footer">
-          <span>Proxy Portal</span
-          ><button type="button" class="install-link" data-install hidden>Install portal app</button
-          ><time id="updated-at"></time>
+          <div class="portal-release">
+            <span>Portal version <samp data-portal-version>__PORTAL_VERSION__</samp></span>
+            <button type="button" class="install-link" data-show-portal-update hidden>
+              Review update
+            </button>
+          </div>
+          <button type="button" class="install-link" data-install hidden>Install portal app</button>
+          <time id="updated-at"></time>
         </footer>
       </div>
     </main>
+    <p id="portal-update-status" class="sr-only" role="status" aria-atomic="true"></p>
+    <aside
+      id="portal-update"
+      class="update-toast"
+      data-state="ready"
+      aria-labelledby="portal-update-title"
+      aria-describedby="portal-update-description"
+      tabindex="-1"
+      hidden
+    >
+      <div class="update-toast-head">
+        <div class="update-seal" aria-hidden="true">
+          <svg class="brand-mark small"><use href="#mark" /></svg>
+        </div>
+        <div>
+          <h2 id="portal-update-title">Portal update available</h2>
+          <p id="portal-update-description">Install when you’re ready to reload this page.</p>
+        </div>
+      </div>
+      <div class="update-versions">
+        <span>Current <samp>__PORTAL_VERSION__</samp></span>
+        <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
+        <span>Available <samp id="portal-update-version"></samp></span>
+      </div>
+      <div class="update-actions">
+        <button id="portal-update-install" type="button" class="button primary">
+          Install update
+        </button>
+        <button id="portal-update-later" type="button" class="button">Later</button>
+      </div>
+    </aside>
     <dialog id="install-dialog" aria-labelledby="install-title">
       <header class="panel-head">
         <h2 id="install-title">Install Proxy Portal</h2>

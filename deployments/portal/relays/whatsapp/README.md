@@ -132,9 +132,9 @@ From the repository root, build a local image, then exercise chat, media and the
 
 ```sh
 IMAGE=docker.io/alimaster/mikrotik-whatsapp-proxy
-VERSION=1.2.0
+VERSION=1.3.0
 cargo test --locked --manifest-path deployments/portal/Cargo.toml -p whatsapp-portal
-docker buildx build --target portal --load --tag "${IMAGE}:test" deployments/portal
+docker buildx build --target portal --load --tag "${IMAGE}:${VERSION}" deployments/portal
 ```
 
 The DNS regression test supplies A and AAAA records for both upstreams on an isolated IPv4-only Docker network, then verifies both transports and a SHA-256 receipt for a 2 MiB media upload. The fixture replies two seconds after the sender finishes writing. The media proxy allows up to 60 seconds of inactivity while one direction is closed. Run it against each platform of the release candidate with Python 3 and Docker.

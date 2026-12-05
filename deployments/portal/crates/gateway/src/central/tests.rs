@@ -29,6 +29,35 @@ fn value(r: &Reply) -> Value {
 }
 
 #[test]
+fn central_page_and_worker_advertise_the_same_release() {
+    let page = String::from_utf8(asset("/").unwrap().into_body()).unwrap();
+    let worker = String::from_utf8(asset("/sw.js").unwrap().into_body()).unwrap();
+    let metadata = worker
+        .lines()
+        .next()
+        .unwrap()
+        .strip_prefix("globalThis.PORTAL_RELEASE = ")
+        .unwrap()
+        .strip_suffix(';')
+        .unwrap();
+    let release: Value = serde_json::from_str(metadata).unwrap();
+    let version = env!("CARGO_PKG_VERSION");
+    let build = release["build"].as_str().unwrap();
+    assert_eq!(release["version"], version);
+    assert_eq!(build.len(), 16);
+    assert!(build.bytes().all(|c| c.is_ascii_hexdigit()));
+    assert!(page.contains(&format!(r#"name="portal-version" content="{version}""#)));
+    assert!(page.contains(&format!(r#"name="portal-build" content="{build}""#)));
+    assert!(!page.contains("__PORTAL_"));
+    assert!(page.contains(&format!("data-portal-version>{version}<")));
+    // The standalone WhatsApp portal keeps its own update lifecycle.
+    let standalone = crate::pwa::serve("/sw.js", &http::Method::GET);
+    assert!(!standalone
+        .body()
+        .starts_with(b"globalThis.PORTAL_RELEASE ="));
+}
+
+#[test]
 fn radius_logins_isolate_profiles_devices_and_network_renewals() {
     let dir = std::env::temp_dir().join(random_token::<16>().unwrap());
     fs::create_dir(&dir).unwrap();

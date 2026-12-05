@@ -1,7 +1,8 @@
 // Only the sign-in entry point has an offline view. Always request a fresh form
 // from the portal, and let the browser handle credential submissions directly.
 globalThis.addEventListener("install", (event) => {
-  event.waitUntil(globalThis.skipWaiting());
+  // The standalone WhatsApp portal has no in-page release prompt.
+  if (!globalThis.PORTAL_RELEASE) event.waitUntil(globalThis.skipWaiting());
 });
 
 globalThis.addEventListener("activate", (event) => {
@@ -153,8 +154,20 @@ async function checkNetwork(stored) {
 }
 
 globalThis.addEventListener("message", (event) => {
-  if (event.source?.type !== "window" || !isPortalPage(event.source.url)) return;
+  if (event.source?.type !== "window") return;
   const type = event.data?.type;
+  const release = globalThis.PORTAL_RELEASE;
+  if (release && (type === "portal-release" || type === "portal-activate")) {
+    const source = new URL(event.source.url);
+    if (source.origin !== globalThis.location.origin || source.pathname !== "/") return;
+    if (type === "portal-release") {
+      event.ports[0]?.postMessage({ type, version: release.version, build: release.build });
+    } else if (event.data.build === release.build) {
+      event.waitUntil(globalThis.skipWaiting());
+    }
+    return;
+  }
+  if (!isPortalPage(event.source.url)) return;
   if (
     ![
       "wa-network-check",
@@ -294,6 +307,8 @@ globalThis.addEventListener("notificationclick", (event) => {
 });
 
 function offlinePage() {
+  const version = globalThis.PORTAL_RELEASE?.version;
+  const footer = version ? `<footer>Portal version <samp>${version}</samp></footer>` : "";
   return new Response(
     `<!doctype html>
 <html lang="en" dir="ltr">
@@ -301,11 +316,13 @@ function offlinePage() {
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <title>Can’t reach the sign-in portal</title>
 <style>
-  :root{color-scheme:light dark;font:1rem/1.6 system-ui,sans-serif}
-  main{max-width:29rem;margin:10vh auto;padding:1.75rem;border:1px solid #71807a;border-radius:1rem}
-  h1{font-size:1.6rem;line-height:1.3}a{display:inline-block;background:#087550;color:white;border-radius:.5rem;padding:.5rem 1rem}
+  :root{color-scheme:light dark;font:1rem/1.6 system-ui,sans-serif;--bg:#fff;--card:#fff;--ink:#171717;--line:#e5e5e5;--muted:#666;background:var(--bg);color:var(--ink)}
+  @media(prefers-color-scheme:dark){:root{--bg:#0a0a0a;--card:#101010;--ink:#fafafa;--line:#2c2c2c;--muted:#acacac}}
+  main{max-width:29rem;margin:10vh auto;padding:1.75rem;border:1px solid var(--line);border-radius:.5rem;background:var(--card)}
+  h1{font-size:1.6rem;line-height:1.3}a{display:inline-block;background:var(--ink);color:var(--card);border-radius:.5rem;padding:.5rem 1rem}
+  footer{margin-top:1.75rem;color:var(--muted);font-size:.8rem}
 </style>
-<main><h1>Can’t reach the sign-in portal</h1><p>Check your internet connection, then try again to sign in and manage your network access.</p><a href="/">Try again</a></main>
+<main><h1>Can’t reach the sign-in portal</h1><p>Check your internet connection, then try again to sign in and manage your network access.</p><a href="/">Try again</a>${footer}</main>
 </html>`,
     {
       status: 503,

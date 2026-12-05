@@ -41,7 +41,7 @@ function device() {
   return { rows, indexedDB };
 }
 
-function worker(db = device()) {
+function worker(db = device(), release?: { version: string; build: string }) {
   type NotificationData = { tag: string; data?: { changeId: string } };
   type Extendable = { waitUntil: (promise: Promise<unknown>) => void };
   const handlers = new Map<string, (event: Extendable & object) => void>();
@@ -61,7 +61,10 @@ function worker(db = device()) {
     openWindow: vi.fn(),
     claim: vi.fn(),
   };
+  const skipWaiting = vi.fn(async () => {});
   runInNewContext(source, {
+    PORTAL_RELEASE: release,
+    skipWaiting,
     clients,
     registration,
     fetch,
@@ -100,6 +103,7 @@ function worker(db = device()) {
   return {
     db,
     permission,
+    skipWaiting,
     fetch,
     showNotification,
     close,
@@ -361,4 +365,34 @@ test("upgrading a worker keeps existing opt-in and its actionable notification",
   expect(w.showNotification).not.toHaveBeenCalled();
   await w.click();
   expect(w.fetch.mock.calls.filter(([url]) => url === "/network-renew")).toHaveLength(1);
+});
+
+test("central releases wait for approval from the portal for this exact build", async () => {
+  const release = { version: "1.3.0", build: "7bff9977" };
+  const central = worker(device(), release);
+  await central.send("install", {});
+  expect(central.skipWaiting).not.toHaveBeenCalled();
+  expect(await central.message("portal-release")).toEqual({ type: "portal-release", ...release });
+  for (const source of [
+    { type: "window", url: "https://another.example/" },
+    { type: "window", url: `${origin}/other` },
+    { type: "worker", url: `${origin}/` },
+  ]) {
+    expect(await central.message("portal-release", source)).toBeUndefined();
+    await central.message("portal-activate", source, release);
+  }
+  await central.message("portal-activate", page, { build: "previous" });
+  expect(central.skipWaiting).not.toHaveBeenCalled();
+  await central.message(
+    "portal-activate",
+    { ...page, url: `${origin}/?source=test#usage` },
+    release,
+  );
+  expect(central.skipWaiting).toHaveBeenCalledTimes(1);
+  expect(central.fetch).not.toHaveBeenCalled();
+
+  const standalone = worker();
+  await standalone.send("install", {});
+  expect(standalone.skipWaiting).toHaveBeenCalledTimes(1);
+  expect(await standalone.message("portal-release")).toBeUndefined();
 });

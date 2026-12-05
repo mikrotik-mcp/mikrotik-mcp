@@ -256,17 +256,235 @@
   document.addEventListener("visibilitychange", queueCheck);
   window.addEventListener("pageshow", queueCheck);
   setInterval(queueCheck, 60000);
+  function watchPortalUpdates(reg, initialController) {
+    const toast = get("portal-update");
+    const pageBuild = document.querySelector('meta[name="portal-build"]')?.content;
+    if (!toast || !pageBuild) return;
+    const pageVersion = document.querySelector('meta[name="portal-version"]')?.content;
+    const workers = navigator.serviceWorker;
+    const review = [...document.querySelectorAll("[data-show-portal-update]")];
+    const install = get("portal-update-install");
+    const later = get("portal-update-later");
+    const status = get("portal-update-status");
+    let firstController = initialController;
+    let candidate;
+    let deferred;
+    let approved;
+    let timer;
+    let read = 0;
+    let reloading = false;
+
+    function display(state = "ready") {
+      const shown = !!candidate && deferred !== candidate.build;
+      toast.hidden = !shown;
+      for (const button of review) button.hidden = !candidate || shown;
+      if (!shown) {
+        status.textContent = "";
+        return;
+      }
+      const { version, build, active } = candidate;
+      const label = version === pageVersion ? `${version} · ${build.slice(0, 8)}` : version;
+      const installing = state === "installing";
+      const error = state === "error";
+      toast.dataset.state = state;
+      get("portal-update-version").textContent = label;
+      const title = error
+        ? "Update paused"
+        : installing
+          ? "Installing update"
+          : build === pageBuild
+            ? "Finish portal update"
+            : "Portal update available";
+      get("portal-update-title").textContent = title;
+      get("portal-update-description").textContent = error
+        ? navigator.onLine
+          ? "The update hasn’t finished. Try again when you’re ready."
+          : "Reconnect before updating. This tab will stay open."
+        : installing
+          ? "This page will reload when the update is ready."
+          : active
+            ? "The new release is installed. Reload this tab when you’re ready."
+            : build === pageBuild
+              ? "This page has the new release. Finish installing it when you’re ready to reload."
+              : "Install when you’re ready to reload this page.";
+      install.textContent = installing
+        ? "Installing…"
+        : active
+          ? "Reload portal"
+          : error
+            ? "Try again"
+            : "Install update";
+      install.disabled = later.disabled = installing;
+      status.textContent = `${title}. Version ${label}.`;
+    }
+
+    function queryRelease(worker) {
+      return new Promise((resolve) => {
+        const channel = new MessageChannel();
+        let timeout;
+        const finish = (value) => {
+          clearTimeout(timeout);
+          channel.port1.close();
+          resolve(value);
+        };
+        timeout = setTimeout(() => finish(null), 3000);
+        channel.port1.onmessage = ({ data }) => {
+          finish(
+            data?.type === "portal-release" &&
+              typeof data.build === "string" &&
+              data.build &&
+              typeof data.version === "string" &&
+              data.version
+              ? data
+              : null,
+          );
+        };
+        try {
+          worker.postMessage({ type: "portal-release" }, [channel.port2]);
+        } catch {
+          finish(null);
+        }
+      });
+    }
+
+    function reload() {
+      if (reloading) return;
+      if (!navigator.onLine) {
+        clearTimeout(timer);
+        approved = null;
+        display("error");
+        return;
+      }
+      reloading = true;
+      clearTimeout(timer);
+      window.location.reload();
+    }
+
+    async function inspect() {
+      const attempt = ++read;
+      const controller = workers.controller;
+      firstController ??= controller;
+      if (approved && controller === approved) return reload();
+      // A fresh document can already be newer than its controlling worker.
+      // Offer a reload only if the controller changed during this document's life.
+      const worker =
+        reg.waiting || (firstController && firstController !== controller ? controller : null);
+      const active = !!worker && worker === controller;
+      if (candidate && candidate.worker === worker && candidate.active === active) return;
+      const release = worker && (await queryRelease(worker));
+      if (read !== attempt) return;
+      if (!release || (active && release.build === pageBuild)) {
+        if (!approved) {
+          candidate = null;
+          display();
+        }
+        return;
+      }
+      if (approved && approved !== worker) {
+        approved = null;
+        clearTimeout(timer);
+      }
+      candidate = { worker, active, build: release.build, version: release.version };
+      display(approved ? "installing" : "ready");
+    }
+
+    function retry() {
+      approved = null;
+      display("error");
+      void inspect();
+    }
+    install.addEventListener("click", () => {
+      if (!candidate || approved) return;
+      if (!navigator.onLine) {
+        display("error");
+        return;
+      }
+      if (candidate.active && candidate.worker === workers.controller) return reload();
+      if (candidate.worker !== reg.waiting) {
+        void inspect();
+        return;
+      }
+      approved = candidate.worker;
+      display("installing");
+      timer = setTimeout(retry, 12000);
+      try {
+        approved.postMessage({ type: "portal-activate", build: candidate.build });
+      } catch {
+        retry();
+      }
+    });
+    later.addEventListener("click", () => {
+      if (!candidate) return;
+      deferred = candidate.build;
+      display();
+      review.find((button) => button.getClientRects().length)?.focus();
+    });
+    for (const button of review) {
+      button.addEventListener("click", () => {
+        deferred = null;
+        display();
+        toast.focus();
+      });
+    }
+
+    function watchInstall() {
+      const worker = reg.installing;
+      worker?.addEventListener("statechange", inspect);
+      void inspect();
+    }
+    workers.addEventListener("controllerchange", inspect);
+    reg.addEventListener("updatefound", watchInstall);
+    watchInstall();
+
+    // register() already checks on navigation. Check long-lived installed apps
+    // on foreground/reconnect and while visible, coalescing focus event bursts.
+    let lastCheck = Date.now();
+    let checking = false;
+    async function checkRelease() {
+      if (document.hidden || !navigator.onLine || checking) return;
+      void inspect();
+      if (Date.now() - lastCheck < 60000) return;
+      lastCheck = Date.now();
+      checking = true;
+      try {
+        await reg.update();
+      } catch {
+        // A temporary network error is retried on the next visible check.
+      } finally {
+        checking = false;
+      }
+    }
+    window.addEventListener("online", checkRelease);
+    window.addEventListener("pageshow", checkRelease);
+    document.addEventListener("visibilitychange", checkRelease);
+    setInterval(checkRelease, 60000);
+  }
+
   if ("serviceWorker" in navigator && window.isSecureContext) {
-    navigator.serviceWorker
-      .register("/sw.js", { scope: "/", updateViaCache: "none" })
-      .then(() => navigator.serviceWorker.ready)
-      .then((reg) => {
-        registration = reg;
+    const initialController = navigator.serviceWorker.controller;
+    let connecting = false;
+    async function connect() {
+      if (registration || connecting) return;
+      connecting = true;
+      try {
+        const reg = await navigator.serviceWorker.register("/sw.js", {
+          scope: "/",
+          updateViaCache: "none",
+        });
+        watchPortalUpdates(reg, initialController);
+        registration = await navigator.serviceWorker.ready;
         renderPreference();
         void loadPreference();
-      })
-      .catch(() => {
+      } catch {
         renderPreference();
-      });
+      } finally {
+        connecting = false;
+      }
+    }
+    void connect();
+    window.addEventListener("online", connect);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && navigator.onLine) void connect();
+    });
   }
 })();

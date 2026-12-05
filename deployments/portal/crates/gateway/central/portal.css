@@ -1337,3 +1337,119 @@ pre {
     }
   }
 }
+
+.portal-release {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.85rem;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.portal-release samp,
+.update-versions samp {
+  color: var(--ink);
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.login-footer .portal-release {
+  justify-content: center;
+  margin-top: 0.8rem;
+}
+.update-toast {
+  position: fixed;
+  z-index: 20;
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
+  width: min(23rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.75rem;
+  box-shadow:
+    3px 4px 0 var(--line),
+    0 0.8rem 2.5rem rgb(0 0 0 / 0.16);
+  color: var(--ink);
+  background: var(--surface);
+}
+.update-toast-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.update-seal {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.8rem;
+  height: 2.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--inset);
+}
+.update-toast-head h2 {
+  font-size: 1.35rem;
+  line-height: 1.16;
+}
+.update-toast-head p {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.update-versions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.65rem;
+  margin-block: 0.9rem;
+  border-block: 1px dashed var(--edge);
+  padding-block: 0.55rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.update-versions samp {
+  margin-inline-start: 0.2rem;
+  font-weight: 600;
+}
+.update-versions .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.update-actions button {
+  min-height: 2.75rem;
+}
+.update-toast[data-state="error"] .update-seal {
+  border-color: var(--danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .update-toast:not([hidden]) {
+    animation: update-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .update-toast[data-state="installing"] .brand-mark {
+    animation: update-lift 900ms ease-in-out infinite alternate;
+  }
+  @keyframes update-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes update-lift {
+    from {
+      transform: translateY(0.08rem);
+    }
+    to {
+      transform: translateY(-0.2rem);
+    }
+  }
+}

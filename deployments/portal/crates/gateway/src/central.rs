@@ -586,7 +586,7 @@ fn asset(path: &str) -> Result<Reply, u16> {
     let (kind, data): (&str, &[u8]) = match path {
         "/" => (
             "text/html; charset=utf-8",
-            include_bytes!("../central/index.html"),
+            include_bytes!(concat!(env!("OUT_DIR"), "/central-index.html")),
         ),
         "/portal.js" => (
             "text/javascript; charset=utf-8",
@@ -604,7 +604,11 @@ fn asset(path: &str) -> Result<Reply, u16> {
             "text/javascript; charset=utf-8",
             include_bytes!("../central/portal-app.js"),
         ),
-        "/sw.js" | "/icon-180.png" | "/icon-192.png" | "/icon-512.png" | "/badge-96.png" => {
+        "/sw.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!(concat!(env!("OUT_DIR"), "/central-worker.js")),
+        ),
+        "/icon-180.png" | "/icon-192.png" | "/icon-512.png" | "/badge-96.png" => {
             return Ok(crate::pwa::serve(path, &http::Method::GET).map(|data| data.to_vec()))
         }
         "/robots.txt" => ("text/plain", b"User-agent: *\nDisallow: /\n"),
