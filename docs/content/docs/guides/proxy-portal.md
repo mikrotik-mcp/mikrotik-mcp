@@ -52,7 +52,7 @@ Select the status text in a matrix cell and choose **View report** to see that a
 
 ## Publish the portal
 
-1. Point a DNS-only A record for `portal.alitorki.ir` at the ingress IPv4 address. Add an AAAA record only when the IPv6 route reaches the same service.
+1. Choose the public hostname for your installation (for example, `portal.example.net`). Point its DNS-only A record at the ingress IPv4 address. Add an AAAA record only when the IPv6 route reaches the same service.
 2. Run the MCP dashboard on a persistent host with access to the configured router and User Manager. Enable its private bridge using the environment below. Use an internal address reachable from the Rust container. Give the bridge a TLS certificate whose SAN matches the name or IP in `PROXY_PORTAL_BRIDGE_URL`.
 3. Give both processes the same random 32-byte token, encoded as 64 lowercase hex characters. Keep the token file readable only by the two services. These commands create a fresh token in a new private directory on the dashboard host.
 
@@ -62,30 +62,44 @@ Select the status text in a matrix cell and choose **View report** to see that a
    openssl rand -hex 32 > portal-secrets/portal.token
    ```
 
-4. Supply the following environment to the existing MCP process and restart it so the private listener starts. These example addresses belong to the private deployment network.
+4. Set the following environment on the MCP process and restart it to start the private listener. Replace `my-router` with its configured MCP device ID and use the private address reachable from the gateway.
 
    ```sh
    PROXY_PORTAL_BRIDGE_HOST=192.168.10.20
    PROXY_PORTAL_BRIDGE_PORT=9444
-   PROXY_PORTAL_DEVICE=home-ax3
+   PROXY_PORTAL_DEVICE=my-router
    PROXY_PORTAL_TOKEN_FILE=/etc/mikrotik-mcp/portal.token
    PROXY_PORTAL_BRIDGE_CERT=/etc/mikrotik-mcp/bridge-chain.pem
    PROXY_PORTAL_BRIDGE_KEY=/etc/mikrotik-mcp/bridge-key.pem
    ```
 
-5. Build the image from the repository. Use a distinct local tag when staging. Copy the token to the relay's private directory as `portal.token`. For a privately issued bridge certificate, put its trusted CA certificate in `portal-ca.crt` in the same directory. The private directory also holds `radius.secret`. Register the relay's egress IP with User Manager as a NAS. Supply its existing read-only WhatsApp policy directory, writable usage directory and writable ACME directory.
+5. Obtain a central portal gateway image for the router architecture. You can import a trusted image archive supplied by your operator, or pull a compatible versioned image from your registry. Confirm the image supports the central MCP bridge and verify its version, architecture and digest before importing it.
+
+   If a build host can reach the public project, Docker Buildx can fetch a pinned build context directly. This example builds gateway 1.4.0 for ARM64 and saves a Docker archive for import. Use `linux/amd64` for an x86-64 router.
 
    ```sh
-   docker build --target portal -t local/proxy-portal:rust deployments/portal
+   docker buildx build --platform linux/arm64 --target portal --load \
+     --tag portal-atlas:1.4.0 \
+     'https://github.com/mikrotik-mcp/mikrotik-mcp.git#f3ed6c71af2a249c26fc8c4164132cf64ada8925:deployments/portal'
+   docker image save --output portal-atlas-1.4.0.tar portal-atlas:1.4.0
    ```
 
-   Use these container settings with the volume mounts from the [relay deployment](https://github.com/mikrotik-mcp/mikrotik-mcp/tree/master/deployments/portal/relays/whatsapp). Set `RADIUS_SERVER` to the User Manager authentication endpoint. Configure the dashboard's WhatsApp `publicHost`, `chatPort`, `mediaPort`, and portal URL settings to agree with the published mappings.
+6. Register the gateway’s RADIUS source IP as a NAS in User Manager. Use separate persistent mounts for its configuration and private state.
+
+   | Gateway mount           | Mode       | Contents                                                                                                                                                                                                     |
+   | ----------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | `/run/whatsapp-private` | Read-only  | Shared bridge token in `portal.token`, NAS shared secret in `radius.secret`, and `portal-ca.crt` for a privately issued bridge certificate. For fixed portal TLS, also supply `server.crt` and `server.key`. |
+   | `/run/whatsapp-access`  | Read-only  | Dashboard-managed WhatsApp access policy, including the `policy-v1` file.                                                                                                                                    |
+   | `/run/whatsapp-usage`   | Read-write | Usage, audit and browser session state.                                                                                                                                                                      |
+   | `/run/whatsapp-acme`    | Read-write | ACME account, certificates and renewal state when ACME is enabled.                                                                                                                                           |
+
+   Set the public hostname and the private RADIUS and bridge endpoints for your network. Match the WhatsApp dashboard’s public host, chat port, media port and portal URL to the published mappings.
 
    ```sh
    WA_ACCESS_MODE=radius
-   PROXY_PORTAL_HOST=portal.alitorki.ir
+   PROXY_PORTAL_HOST=portal.example.net
    PROXY_PORTAL_BRIDGE_URL=https://bridge.internal.example:9444/internal/portal
-   WA_PROXY_HOST=portal.alitorki.ir
+   WA_PROXY_HOST=portal.example.net
    WA_PORTAL_PORT=443
    WA_CHAT_PORT=5222
    WA_MEDIA_PORT=587
