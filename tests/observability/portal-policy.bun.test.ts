@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -10,9 +10,12 @@ import {
   detectGatewayDrift,
   discoverPortalAccounts,
   portalPolicySnapshot,
+  portalRadiusAccounts,
   nativePortalDecision,
   readPortalAccess,
 } from "../../src/observability/portal-access";
+
+import * as connector from "../../src/core/connector";
 
 const original = getConfig();
 const accounts = [
@@ -122,4 +125,21 @@ describe("central protocol access", () => {
       { username: "ali", enabled: 0, issue: null },
     ]);
   });
+});
+
+test("the same username on a replacement RADIUS row cannot reclaim the earlier account", async () => {
+  const selected = spyOn(connector, "executeMikrotikCommand");
+  try {
+    selected.mockResolvedValue(JSON.stringify([{ name: "alice", disabled: "false", ".id": "*8" }]));
+    expect((await portalRadiusAccounts("home", "alice"))[0]?.globalDisabled).toBe(false);
+    selected.mockResolvedValue(JSON.stringify([{ name: "alice", disabled: "false", ".id": "*9" }]));
+    expect(await portalRadiusAccounts("home", "alice")).toEqual([
+      { username: "alice", globalDisabled: true, identityChanged: true },
+    ]);
+    expect((await portalRadiusAccounts("other", "alice"))[0]?.globalDisabled).toBe(false);
+    selected.mockResolvedValue(JSON.stringify([{ name: "alice", disabled: "false" }]));
+    await expect(portalRadiusAccounts("home", "alice")).rejects.toMatchObject({ status: 502 });
+  } finally {
+    selected.mockRestore();
+  }
 });

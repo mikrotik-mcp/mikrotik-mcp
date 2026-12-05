@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createContext } from "../core/context";
 import { disconnectProxyUser } from "../core/proxy-client-control";
 import { ProxyFileError } from "../core/proxy-files";
-import { listProxyRadiusAccounts, setInput } from "../core/proxy-policy";
+import { setInput } from "../core/proxy-policy";
 import { getDevice, listDevices, resolveDeviceName } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
 import {
@@ -32,6 +32,7 @@ import {
   managedPortalRules,
   portalPolicyEdit,
   portalPolicySnapshot,
+  portalRadiusAccounts,
   portalProtocols,
   readPortalAccess,
 } from "./portal-access";
@@ -88,7 +89,7 @@ function guardProtocolWrite(device: string, protocol: PortalProtocol) {
 
 async function accountsFor(device: string) {
   guard(device);
-  return listProxyRadiusAccounts(createContext(undefined, device));
+  return portalRadiusAccounts(device);
 }
 
 async function exclusive<T>(device: string, work: () => Promise<T>): Promise<T> {
@@ -285,6 +286,11 @@ export async function portalAdminRoutes(req: Request, url: URL): Promise<Respons
           };
           const accounts = await accountsFor(device);
           const account = accounts.find((a) => a.username === input.username);
+          if (account?.identityChanged && input.content !== null)
+            throw new DashboardInputError(
+              409,
+              "This username belongs to a different RADIUS account. Assign a unique username before publishing a profile.",
+            );
           if (!account && input.content !== null)
             throw new DashboardInputError(404, "User Manager account does not exist.");
           const access = await readPortalAccess(device, input.username);

@@ -35,7 +35,7 @@ export function portalAllows(rule: PortalRule, override: PortalUserRule): boolea
 
 export async function hasEnabledPortalAccount(device: string, username: string): Promise<boolean> {
   assertDeviceAccess([device], "get_user_manager_user", "READ");
-  const [account] = await listProxyRadiusAccounts(createContext(undefined, device), username);
+  const [account] = await portalRadiusAccounts(device, username);
   return account?.username === username && !account.globalDisabled;
 }
 
@@ -67,6 +67,10 @@ async function open(path: string) {
   db.exec(`
     PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS portal_principals (
+      device TEXT NOT NULL, username TEXT NOT NULL, account_id TEXT NOT NULL,
+      PRIMARY KEY (device, username)
+    );
     CREATE TABLE IF NOT EXISTS portal_rules (
       device TEXT NOT NULL, protocol TEXT NOT NULL, enabled INTEGER NOT NULL,
       default_allow INTEGER NOT NULL, revision INTEGER NOT NULL, adopted INTEGER NOT NULL,
@@ -103,6 +107,30 @@ async function database() {
     stores.set(path, store);
   }
   return store;
+}
+
+/** A recycled username must not inherit another principal's VPN key, session or reports. */
+export async function portalRadiusAccounts(device: string, username?: string) {
+  const rows = await listProxyRadiusAccounts(createContext(undefined, device), username, true);
+  const db = await database();
+  return db
+    .transaction(() => {
+      const remember = db.query("INSERT OR IGNORE INTO portal_principals VALUES(?,?,?)");
+      const find = db.query<{ account_id: string }, [string, string]>(
+        "SELECT account_id FROM portal_principals WHERE device=? AND username=?",
+      );
+      return rows.map(({ username: name, globalDisabled, id }) => {
+        if (!id) throw new DashboardInputError(502, "User Manager did not identify this account.");
+        remember.run(device, name, id);
+        const identityChanged = find.get(device, name)?.account_id !== id;
+        return {
+          username: name,
+          globalDisabled: globalDisabled || identityChanged,
+          ...(identityChanged ? { identityChanged: true } : {}),
+        };
+      });
+    })
+    .immediate();
 }
 
 function readRule(db: Database, { device, protocol }: Key) {
@@ -159,7 +187,7 @@ export async function portalPolicySnapshot(key: Key) {
   }))();
 }
 
-type Account = { username: string; globalDisabled: boolean };
+type Account = { username: string; globalDisabled: boolean; identityChanged?: boolean };
 function enqueue(db: Database, key: Key, accounts: Account[], only?: string) {
   const { device, protocol } = key;
   const rule = readRule(db, key);
@@ -221,6 +249,15 @@ export async function commitPortalPolicy(
     if (current.revision !== input.revision)
       throw new DashboardInputError(409, "The access policy changed. Refresh and retry.");
     const rules = input.scope === "global" ? input : current;
+    if (
+      input.scope === "user" &&
+      input.rule === "allow" &&
+      accounts.some((account) => account.username === input.username && account.identityChanged)
+    )
+      throw new DashboardInputError(
+        409,
+        "The original RADIUS account was replaced. Use a unique username for the new account.",
+      );
     if (input.scope === "user" && !accounts.some((account) => account.username === input.username))
       throw new DashboardInputError(404, "User Manager account no longer exists.");
     db.query("INSERT OR REPLACE INTO portal_rules VALUES(?,?,?,?,?,?)").run(

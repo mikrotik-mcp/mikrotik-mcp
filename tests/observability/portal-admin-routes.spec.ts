@@ -1,7 +1,11 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { executeMikrotikCommand } from "../../src/core/connector";
 import { assertDeviceAccess } from "../../src/core/scoped-access";
-import { readPortalAccess, portalPolicySnapshot } from "../../src/observability/portal-access";
+import {
+  readPortalAccess,
+  portalPolicySnapshot,
+  portalRadiusAccounts,
+} from "../../src/observability/portal-access";
 import { portalAdminRoutes } from "../../src/observability/portal-admin-routes";
 import { recordToolCall } from "../../src/observability/recorder";
 import { listAccountVpnProfiles, setAccountVpnProfile } from "../../src/proxy-portal/account";
@@ -16,6 +20,7 @@ vi.mock("../../src/observability/portal-access", async (orig) => ({
   ...(await orig<typeof import("../../src/observability/portal-access")>()),
   readPortalAccess: vi.fn(),
   portalPolicySnapshot: vi.fn(),
+  portalRadiusAccounts: vi.fn(),
 }));
 vi.mock("../../src/proxy-portal/account", () => ({
   listAccountVpnProfiles: vi.fn(),
@@ -43,6 +48,10 @@ beforeEach(() => {
       { name: "bob", disabled: "yes" },
     ]),
   );
+  vi.mocked(portalRadiusAccounts).mockResolvedValue([
+    { username: "alice", globalDisabled: false },
+    { username: "bob", globalDisabled: true },
+  ]);
   vi.mocked(readPortalAccess).mockResolvedValue({
     openvpn: true,
     wireguard: true,
@@ -96,5 +105,7 @@ test("binds uploads to the chosen account and keeps private configuration out of
       args: { action: "profile", operation: "assign", username: "bob", protocol: "openvpn" },
     }),
   );
-  expect(JSON.stringify(vi.mocked(recordToolCall).mock.calls)).not.toContain("private.example.test");
+  expect(JSON.stringify(vi.mocked(recordToolCall).mock.calls)).not.toContain(
+    "private.example.test",
+  );
 });

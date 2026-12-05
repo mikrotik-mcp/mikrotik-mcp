@@ -38,7 +38,13 @@ const viewSchema = z.object({
   revision: z.number().int().nonnegative(),
   adopted: z.boolean(),
   canEdit: z.boolean(),
-  accounts: z.array(z.object({ username: z.string(), globalDisabled: z.boolean() })),
+  accounts: z.array(
+    z.object({
+      username: z.string(),
+      globalDisabled: z.boolean(),
+      identityChanged: z.boolean().optional(),
+    }),
+  ),
   overrides: z.array(
     z.object({ username: z.string(), rule: z.enum(["inherit", "allow", "block"]) }),
   ),
@@ -357,11 +363,13 @@ export function PortalPolicyPanel({
                           >
                             <span>{a.username}</span>
                             <small>
-                              {a.globalDisabled
-                                ? "RADIUS disabled"
-                                : allowed
-                                  ? "Allowed"
-                                  : "Blocked"}
+                              {a.identityChanged
+                                ? "Account replaced · choose a unique username"
+                                : a.globalDisabled
+                                  ? "RADIUS disabled"
+                                  : allowed
+                                    ? "Allowed"
+                                    : "Blocked"}
                             </small>
                           </button>
                         </li>
