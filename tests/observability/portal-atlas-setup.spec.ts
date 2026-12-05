@@ -43,7 +43,9 @@ test("the copied setup prompt and installation guide select the official gateway
       guide.matchAll(/^[ \t]*```(?:bash|sh)\n([\s\S]*?)^[ \t]*```/gm),
       ([, body]) => body,
     );
-    expect(commands.length).toBeGreaterThan(0);
+    const shellLines = commands.flatMap((command) => command.trim().split("\n"));
+    expect(shellLines).toContain(`docker pull ${image}`);
+    expect(shellLines).toContain("docker pull alimaster/mikrotik-portal-atlas:latest");
     for (const command of commands)
       expect(command).not.toMatch(/\b(?:git clone|docker (?:buildx )?build|cargo build)\b/);
   } finally {

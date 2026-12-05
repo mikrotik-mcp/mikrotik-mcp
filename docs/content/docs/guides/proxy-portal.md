@@ -52,9 +52,27 @@ Select the status text in a matrix cell and choose **View report** to see that a
 - **Issued connections & limits** lists connection states and quota controls. **All accounts combined** sets a router-wide pool for that protocol. **Default per account** and personal overrides apply within that pool. Blank pool limits mean unlimited and blank personal overrides inherit the default. Lowering a limit preserves existing credentials. A pending gateway operation occupies its slot until confirmed.
 - Select an account to disconnect current proxy or OpenVPN sessions. A disconnect allows a later reconnect while access is granted. Use **Revoke** on an issued connection to withdraw the credential. For WireGuard, revoke the profile or block the account’s WireGuard access.
 
-## Install the official Portal Atlas image [#publish-the-portal]
+## Pull the official Portal Atlas image [#publish-the-portal]
 
-Use `alimaster/mikrotik-portal-atlas:1.4.1` for this installation. The same repository publishes `latest` for the current release. Pin the version when deploying so you can select the same release during recovery. The registry supplies the Linux ARM64 or AMD64 variant for the gateway. [Portal Atlas on Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-portal-atlas/tags)
+MikroTik MCP publishes Portal Atlas as `alimaster/mikrotik-portal-atlas` on Docker Hub for Linux ARM64 and AMD64. [Available tags](https://hub.docker.com/r/alimaster/mikrotik-portal-atlas/tags)
+
+**Docker.** To deploy a specific release and use the same version during recovery, pull the versioned tag:
+
+```sh
+docker pull alimaster/mikrotik-portal-atlas:1.4.1
+```
+
+To follow the current release, pull the `latest` tag instead:
+
+```sh
+docker pull alimaster/mikrotik-portal-atlas:latest
+```
+
+Docker selects the matching architecture automatically. A pull downloads the image. An existing container continues to use its previous image until you recreate it with the new image and its existing mounts.
+
+**RouterOS.** In **Containers**, use `https://registry-1.docker.io` as the registry and enter `alimaster/mikrotik-portal-atlas:1.4.1` in **Remote Image**. RouterOS pulls the image directly from Docker Hub.
+
+## Configure the gateway
 
 1. Choose the public hostname for your installation (for example, `portal.example.net`). Point its DNS-only A record at the ingress IPv4 address. Add an AAAA record only when the IPv6 route reaches the same service.
 2. Use your installed MCP dashboard on a persistent host with access to the configured router and User Manager. Enable its private bridge using the environment below. Use an internal address reachable from the portal gateway. Give the bridge a TLS certificate whose SAN matches the name or IP in `PROXY_PORTAL_BRIDGE_URL`.
@@ -79,7 +97,7 @@ Use `alimaster/mikrotik-portal-atlas:1.4.1` for this installation. The same repo
    PROXY_PORTAL_BRIDGE_KEY=/etc/mikrotik-mcp/bridge-key.pem
    ```
 
-5. On a container-enabled RouterOS device, check the router architecture and available persistent storage. Select Docker Hub (`https://registry-1.docker.io`) as the container registry and set **Remote Image** to `alimaster/mikrotik-portal-atlas:1.4.1`. Assign the gateway a dedicated VETH and a new root directory on persistent storage. The router needs DNS and HTTPS access to Docker Hub for the image pull. The gateway needs DNS and private routes to RADIUS and the dashboard bridge. Attach the mounts and environment in the next step before starting the container. [RouterOS container setup](/docs/guides/routeros-containers)
+5. On a container-enabled RouterOS device, check the router architecture and available persistent storage. Assign the gateway a dedicated VETH and a new root directory on persistent storage. The router needs DNS and HTTPS access to Docker Hub for the image pull. The gateway needs DNS and private routes to RADIUS and the dashboard bridge. Attach the mounts and environment in the next step before starting the container. [RouterOS container setup](/docs/guides/routeros-containers)
 
 6. Register the gateway’s RADIUS source IP as a NAS in User Manager. Use separate persistent mounts for its configuration and private state.
 
@@ -167,4 +185,4 @@ The December 5, 2026 review covered the public HTTPS listener, sign-in and sessi
 | Audit logs           | Debug capture could retain a password submitted through the administrator's User Manager tool. New captures mask credential fields and embedded credentials. History, export and search apply masking to older entries before showing them. The live audit database and its SQLite sidecars have owner-only permissions. Review older copies and rotate credentials if they were exposed. | Check storage with a disposable credential and compare inside the process without printing the value.      |
 | Runtime dependencies | The production JavaScript dependency graph contained packages with published advisories. Pin the patched transitive packages and verify the resulting lockfile.                                                                                                                                                                                                                           | Review release security notes and scan the deployed image digest against current advisories.               |
 
-Keep both the dashboard and its authenticated private bridge off the public WAN. The public TLS certificate, the bridge CA, the bridge token and the RADIUS secret serve separate purposes. Review them independently during key rotation. Release verification covers the tested build and deployment configuration. New advisories and changes in router or client configuration require subsequent checks.
+Keep both the dashboard and its authenticated private bridge off the public WAN. The public TLS certificate, the bridge CA, the bridge token and the RADIUS secret serve separate purposes. Review them independently during key rotation. Release verification covers the published image and its deployment configuration. New advisories and changes in router or client configuration require subsequent checks.
