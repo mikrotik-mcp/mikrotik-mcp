@@ -5,7 +5,7 @@ description: "Pull, configure and publish the two proxy images used by the RADIU
 
 | Image on Docker Hub                                                                           | Client traffic                                         | Access and accounting                                                                                                                          |
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| [alimaster/mikrotik-socks5-access](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) | SOCKS5 on TCP 1080, with optional TLS on the same port | Dante authenticates against RADIUS. The Rust gate applies per-account restrictions and persists traffic counters.                                |
+| [alimaster/mikrotik-socks5-access](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) | SOCKS5 on TCP 1080, with optional TLS on the same port | Dante authenticates against RADIUS. The Rust gate applies per-account restrictions and persists traffic counters.                              |
 | [alimaster/mikrotik-telemt-usage](https://hub.docker.com/r/alimaster/mikrotik-telemt-usage)   | Telegram MTProxy on the port in `config.toml`          | Telemt authenticates personal secrets. The dashboard associates them with User Manager accounts and reads per-user metrics over private HTTPS. |
 
 Both images support `linux/amd64` and `linux/arm64`. To pull release 1.0.0 on a Docker host, run the command for the service you use.
@@ -22,7 +22,7 @@ docker pull docker.io/alimaster/mikrotik-telemt-usage:1.1.0
 3. Mount the router's policy directory read-only at `/run/socks-access`. Create a regular `policy-v1` file there and grant UID 65534 permission to traverse the directory and read the policy. Mount a separate writable directory at `/run/socks-usage` for the `usage-v1.json` counter snapshot.
 4. On RouterOS, assign the container a VETH and apply the desired forwarding, NAT and routing rules for that address. In the dashboard device configuration, set `socks5.containerName` to the container's name and `socks5.accessDirectory` to the router-side policy path. Use that path plus `-usage` as the router-side usage directory.
 
-To exercise the setup, authenticate with a test account, make a SOCKS5 TCP connection and check its counters in **Users & VPN → SOCKS5**. The first collection establishes a baseline. To deny the account's SOCKS5 access, select it in **RADIUS & UM → Protocol access → SOCKS5**. [SOCKS5 configuration and Docker run example](https://github.com/mikrotik-mcp/mikrotik-mcp/tree/master/deployments/socks5-access)
+To exercise the setup, authenticate with a test account, make a SOCKS5 TCP connection and check its counters in **Users & VPN → SOCKS5**. The first collection establishes a baseline. To deny the account's SOCKS5 access, select it in **RADIUS & UM → Protocol access → SOCKS5**. [SOCKS5 configuration and Docker run example](https://github.com/mikrotik-mcp/mikrotik-mcp/tree/master/deployments/portal/relays/socks5)
 
 ## Configure Telegram MTProxy
 
@@ -31,7 +31,7 @@ To exercise the setup, authenticate with a test account, make a SOCKS5 TCP conne
 3. Forward the configured Telegram listener (for example TCP 2443) to clients. Restrict the HTTPS management port, TCP 9444, to the dashboard host. The private HTTPS origin serves both Telemt's administration API and authenticated `GET /metrics`.
 4. Set `mtproxy.apiUrl` to that HTTPS origin, `mtproxy.tokenFrom` to the token file on the dashboard host, and `mtproxy.usageMetrics` to `true`. For a privately issued certificate, set `mtproxy.caFile` to its issuing CA. In **RADIUS & UM → Protocol access → Telegram MTProxy**, issue a personal link, connect with Telegram and check subsequent usage in **Users & VPN → Telegram MTProxy**.
 
-The deployment README includes the Telemt settings and startup command. The dashboard guide covers QR codes, expiry, revocation and the meaning of the usage counters. [Telemt configuration and Docker run example](https://github.com/mikrotik-mcp/mikrotik-mcp/tree/master/deployments/telemt-usage) · [Telegram proxy dashboard](/docs/dashboard/telegram-proxies)
+The deployment README includes the Telemt settings and startup command. The dashboard guide covers QR codes, expiry, revocation and the meaning of the usage counters. [Telemt configuration and Docker run example](https://github.com/mikrotik-mcp/mikrotik-mcp/tree/master/deployments/portal/relays/telegram) · [Telegram proxy dashboard](/docs/dashboard/telegram-proxies)
 
 ## Publish a release to Docker Hub
 
@@ -45,9 +45,9 @@ SOCKS_IMAGE=docker.io/alimaster/mikrotik-socks5-access
 TELEMT_IMAGE=docker.io/alimaster/mikrotik-telemt-usage
 
 docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --sbom=false \
-  --tag "${SOCKS_IMAGE}:${VERSION}" --push deployments/socks5-access
+  --tag "${SOCKS_IMAGE}:${VERSION}" --push --target socks5 deployments/portal
 docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --sbom=false \
-  --tag "${TELEMT_IMAGE}:${VERSION}" --push deployments/telemt-usage
+  --tag "${TELEMT_IMAGE}:${VERSION}" --push --target telegram deployments/portal
 
 docker buildx imagetools inspect "${SOCKS_IMAGE}:${VERSION}"
 docker buildx imagetools inspect "${TELEMT_IMAGE}:${VERSION}"

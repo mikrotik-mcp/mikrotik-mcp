@@ -91,4 +91,4 @@ Select **Both channels**, **Chat** or **Media** and choose a reporting period. T
 
 ## Install the image
 
-Use the deployment README for the Docker image, RADIUS NAS configuration, policy sentinel and private secret and certificate mounts. The dashboard verifies the managed policy and runtime before offering a sign-in URL. In **Relay details**, authorized operators can start or stop the configured container. Stopping it disconnects both channels. [Deployment README](https://github.com/mikrotik-mcp/mikrotik-mcp/tree/master/deployments/whatsapp-proxy) · [RouterOS containers](/docs/guides/routeros-containers)
+Use the deployment README for the Docker image, RADIUS NAS configuration, policy sentinel and private secret and certificate mounts. The dashboard verifies the managed policy and runtime before offering a sign-in URL. In **Relay details**, authorized operators can start or stop the configured container. Stopping it disconnects both channels. [Deployment README](https://github.com/mikrotik-mcp/mikrotik-mcp/tree/master/deployments/portal/relays/whatsapp) · [RouterOS containers](/docs/guides/routeros-containers)
