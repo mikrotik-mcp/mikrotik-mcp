@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { api, postJson } from "../../ui/observability/api";
 import { RadiusMtproxyAccess } from "../../ui/observability/radius-mtproxy-access";
 import { telegramConnection } from "../../ui/observability/telegram-connection";
+import { matrixProtocolLabels } from "../../ui/observability/portal-matrix-model";
 import { PortalPolicyPanel } from "../../ui/observability/portal-policy";
 import type { PortalUserRule } from "../../src/observability/portal-access";
 import { AaaView } from "../../ui/observability/aaa";
@@ -544,12 +545,12 @@ function editableMatrix() {
   );
   return snapshot;
 }
-const drawEditableMatrix = () =>
+const drawEditableMatrix = (protocol: (typeof testProtocols)[number] = "socks5") =>
   act(async () =>
     root.render(
       h(PortalPolicyPanel, {
         device: "branch & north",
-        protocol: "socks5",
+        protocol,
         selectProtocol: vi.fn(),
       }),
     ),
@@ -709,6 +710,111 @@ test("bulk actions review the full roster and submit only the confirmed protocol
       enableIfOff: true,
     },
   );
+});
+
+const inspector = () => host.querySelector<HTMLElement>('[aria-label="Selected access policy"]')!;
+
+async function inspectAccount(protocol: (typeof testProtocols)[number], username: string) {
+  const name = `${username}, ${matrixProtocolLabels[protocol]}:`;
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>(`table button[aria-label^="${name}"]`)!.click(),
+  );
+}
+
+function decision(value: PortalUserRule) {
+  return inspector().querySelector<HTMLButtonElement>(`[role="radio"][value="${value}"]`)!;
+}
+
+test("the router preview accounts for individual grants and disabled accounts before applying the draft", async () => {
+  const snapshot = editableMatrix();
+  const policy = snapshot.protocols.socks5;
+  policy.overrides.push({ username: "Ali", rule: "allow" });
+  await drawEditableMatrix();
+  await act(async () =>
+    inspector().querySelector<HTMLButtonElement>("button[aria-expanded]")!.click(),
+  );
+  const total = (tone: string) =>
+    inspector().querySelector(
+      `[aria-label="Projected access after saving"] [data-tone="${tone}"] b`,
+    )?.textContent;
+  expect([total("allow"), total("block")]).toEqual(["1", "3"]);
+  expect(inspector().querySelector(".policy-impact-change")).toBeNull();
+  expect(button("Apply to this router", inspector()).disabled).toBe(true);
+  await act(async () => decision("allow").click());
+  expect([total("allow"), total("block")]).toEqual(["2", "2"]);
+  expect(inspector().textContent).toContain("1 account gains access");
+  const offer = inspector().querySelector<HTMLButtonElement>('[role="switch"]')!;
+  await act(async () => offer.click());
+  expect([total("allow"), total("block")]).toEqual(["0", "4"]);
+  expect(inspector().textContent).toContain("1 account loses access");
+  expect(postJson).not.toHaveBeenCalled();
+  vi.mocked(postJson).mockResolvedValueOnce({ ok: true });
+  await click("Apply and block all", inspector());
+  expect(postJson).toHaveBeenCalledExactlyOnceWith(
+    "/api/portal-admin/policy?device=branch%20%26%20north",
+    { scope: "global", protocol: "socks5", enabled: false, defaultAllow: true, revision: 4 },
+  );
+});
+
+test.each(testProtocols)(
+  "the %s inspector previews an account draft and saves only the chosen principal",
+  async (protocol) => {
+    editableMatrix();
+    await drawEditableMatrix(protocol);
+    await inspectAccount(protocol, "Ali");
+    const result = () =>
+      inspector().querySelector('[aria-label="Account access preview"] .policy-decision strong')
+        ?.textContent;
+    expect(decision("inherit").getAttribute("aria-checked")).toBe("true");
+    expect(result()).toBe("Blocked");
+    expect(Boolean(inspector().querySelector('input[type="file"]'))).toBe(
+      protocol === "wireguard" || protocol === "openvpn",
+    );
+    expect(button("Save account access", inspector()).disabled).toBe(true);
+    await act(async () => decision("allow").click());
+    expect(result()).toBe("Allowed");
+    expect(postJson).not.toHaveBeenCalled();
+    vi.mocked(postJson).mockResolvedValueOnce({ ok: true });
+    await click("Save account access", inspector());
+    expect(postJson).toHaveBeenCalledExactlyOnceWith(
+      "/api/portal-admin/policy?device=branch%20%26%20north",
+      { scope: "user", protocol, username: "Ali", rule: "allow", revision: 4 },
+    );
+  },
+);
+
+test("read-only account inspection exposes pending sync and the inactive router without enabling writes", async () => {
+  const policy = editableMatrix().protocols.wireguard;
+  policy.enabled = false;
+  policy.canEdit = false;
+  policy.overrides.push({ username: "Ali", rule: "allow" });
+  policy.pending.push({ username: "Ali", enabled: 1, issue: "Relay unavailable" });
+  await drawEditableMatrix("wireguard");
+  await inspectAccount("wireguard", "Ali");
+  expect(decision("allow").getAttribute("aria-checked")).toBe("true");
+  expect(decision("allow").disabled).toBe(true);
+  expect(inspector().querySelector('[aria-label="Account access preview"]')?.textContent).toContain(
+    "Portal off",
+  );
+  expect(inspector().textContent).toContain("Relay unavailable");
+  expect(button("Retry updates", inspector()).disabled).toBe(true);
+  expect(button("Save account access", inspector()).disabled).toBe(true);
+  expect(postJson).not.toHaveBeenCalled();
+});
+
+test("native gateway control and a disabled RADIUS account keep their own decision states", async () => {
+  const policy = editableMatrix().protocols.openvpn;
+  policy.adopted = false;
+  policy.enabled = false;
+  await drawEditableMatrix("openvpn");
+  await inspectAccount("openvpn", "Ali");
+  const result = () =>
+    inspector().querySelector('[aria-label="Account access preview"] .policy-decision strong')
+      ?.textContent;
+  expect(result()).toBe("Gateway managed");
+  await inspectAccount("openvpn", "disabled");
+  expect(result()).toBe("RADIUS disabled");
+  expect(postJson).not.toHaveBeenCalled();
 });
 
 test("a conflicting inline change is reported and the next click uses the reloaded revision", async () => {

@@ -2,34 +2,28 @@ import { PortalOperationsPanel } from "./portal-operations";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  ArrowDownToLine,
-  FileKey2,
-  Globe2,
-  KeyRound,
-  RefreshCw,
-  ShieldCheck,
-  SlidersHorizontal,
   ChartNoAxesCombined,
   ChevronDown,
+  RefreshCw,
+  ShieldCheck,
+  UserRound,
+  UsersRound,
 } from "lucide-react";
 import type { PortalProtocol, PortalUserRule } from "../../src/observability/portal-access";
-import { AaaSelect } from "./aaa-ui";
+import { GlobalRule, UserRule } from "./portal-policy-editors";
+import type { Save } from "./portal-policy-editors";
 import { postJson } from "./api";
-import { Switch } from "./kit";
 import { MonitorButton, MonitorNote } from "./monitoring-ui";
 import {
   canEditMatrixCell,
   PortalAccessMatrix,
+  matrixProtocolIcons,
   matrixProtocolLabels as labels,
   usePortalMatrixPolicies,
 } from "./portal-access-matrix";
 import type { MatrixEditState, MatrixPolicyView as View } from "./portal-access-matrix";
 import type { ColumnChange } from "./portal-column-action";
 
-type Save = (
-  action: "policy" | "retry" | "profile",
-  body: Record<string, unknown>,
-) => Promise<boolean>;
 type PolicyWrite = (
   protocol: PortalProtocol,
   action: Parameters<Save>[0],
@@ -88,207 +82,18 @@ function inlineFeedback(
   };
 }
 
-const overrideOptions = [
-  { value: "inherit", label: "Inherit protocol default" },
-  { value: "allow", label: "Allow" },
-  { value: "block", label: "Block" },
-];
-
-function GlobalRule({
-  view,
-  protocol,
-  save,
-  busy,
-}: {
-  view: View;
-  protocol: PortalProtocol;
-  save: Save;
-  busy: boolean;
-}) {
-  const [enabled, setEnabled] = useState(view.enabled);
-  const [defaultAllow, setDefault] = useState(view.defaultAllow);
-  const overrides = new Map(view.overrides.map((row) => [row.username, row.rule]));
-  const allowed = view.accounts.filter((account) => {
-    const override = overrides.get(account.username);
-    return (
-      enabled &&
-      !account.globalDisabled &&
-      (override === "allow" || (override !== "block" && defaultAllow))
-    );
-  }).length;
-  const dirty = !view.adopted || enabled !== view.enabled || defaultAllow !== view.defaultAllow;
-  return (
-    <section className="portal-rule">
-      <h3>
-        <Globe2 size={17} /> Router-wide policy
-      </h3>
-      <div className="portal-rule-line">
-        <label>Offer {labels[protocol]} in the portal</label>
-        <Switch
-          checked={enabled}
-          onCheckedChange={setEnabled}
-          aria-label="Offer protocol in portal"
-          disabled={!view.canEdit || busy}
-        />
-      </div>
-      <div className="portal-rule-line">
-        <label>Default for RADIUS accounts</label>
-        <AaaSelect
-          value={defaultAllow ? "allow" : "block"}
-          onChange={(v) => setDefault(v === "allow")}
-          options={[
-            { value: "block", label: "Blocked" },
-            { value: "allow", label: "Allowed" },
-          ]}
-          label="Default account access"
-          disabled={!view.canEdit || busy}
-        />
-      </div>
-      <p>
-        Saving applies this policy to all {view.accounts.length} current accounts and future RADIUS
-        accounts. Turning the protocol off blocks every account, including individual grants.
-      </p>
-      <div className="portal-preview" role="status" aria-label="Projected access after saving">
-        <span>
-          <b>{allowed}</b> allowed
-        </span>
-        <span>
-          <b>{view.accounts.length - allowed}</b> blocked
-        </span>
-      </div>
-      <MonitorButton
-        variant={enabled ? "primary" : "danger"}
-        size="sm"
-        disabled={!dirty || !view.canEdit || busy}
-        onClick={() =>
-          void save("policy", { scope: "global", enabled, defaultAllow, revision: view.revision })
-        }
-      >
-        {enabled ? "Apply to this router" : "Apply and block all"}
-      </MonitorButton>
-    </section>
-  );
-}
-
-function UserRule({
-  view,
-  protocol,
-  username,
-  save,
-  busy,
-}: {
-  view: View;
-  protocol: PortalProtocol;
-  username: string;
-  save: Save;
-  busy: boolean;
-}) {
-  const initial = view.overrides.find((r) => r.username === username)?.rule ?? "inherit";
-  const [rule, setRule] = useState<PortalUserRule>(initial);
-  const [file, setFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState("");
-  const accountDisabled = view.accounts.find((row) => row.username === username)?.globalDisabled;
-  const profile = view.profiles.includes(username);
-  const vpn = protocol === "openvpn" || protocol === "wireguard";
-  const disabled = !view.canEdit || busy;
-  async function upload() {
-    if (!file || file.size > 262144 || !file.size) {
-      setFileError("Choose a non-empty profile smaller than 256 KiB.");
-      return;
-    }
-    try {
-      const content = await file.text();
-      await save("profile", { username, content });
-    } catch {
-      setFileError("Could not read the selected file.");
-    }
-  }
-  return (
-    <section className="portal-rule">
-      <h3>
-        <KeyRound size={17} /> {username}
-      </h3>
-      <div className="portal-rule-line">
-        <label>Account override</label>
-        <AaaSelect
-          label={`Access override for ${username}`}
-          value={rule}
-          onChange={(v) => setRule(v as PortalUserRule)}
-          options={overrideOptions}
-          disabled={disabled}
-        />
-      </div>
-      {accountDisabled ? (
-        <p>
-          This RADIUS account is disabled. Its saved override takes effect only while the account is
-          enabled.
-        </p>
-      ) : !view.enabled ? (
-        <p>
-          The portal is off for {labels[protocol]}. Enabling the router policy is required for an
-          account grant to take effect.
-        </p>
-      ) : null}
-      <MonitorButton
-        size="sm"
-        disabled={disabled || rule === initial}
-        onClick={() =>
-          void save("policy", { scope: "user", username, rule, revision: view.revision })
-        }
-      >
-        Save account access
-      </MonitorButton>
-      {vpn && (
-        <div className="portal-file">
-          <strong>
-            <FileKey2 size={16} /> Personal connection profile
-          </strong>
-          <p>
-            {profile
-              ? "A profile is assigned to this account."
-              : "Assign this user’s client configuration to enable a personal download."}
-          </p>
-          <label className="sr-only" htmlFor="portal-vpn-profile">
-            Personal {labels[protocol]} configuration for {username}
-          </label>
-          <input
-            id="portal-vpn-profile"
-            type="file"
-            accept={protocol === "openvpn" ? ".ovpn" : ".conf"}
-            disabled={disabled}
-            onChange={(e) => {
-              setFileError("");
-              setFile(e.currentTarget.files?.[0] ?? null);
-            }}
-          />
-          <div className="flex flex-wrap gap-2">
-            <MonitorButton
-              size="sm"
-              icon={<ArrowDownToLine size={14} />}
-              disabled={!file || disabled}
-              onClick={() => void upload()}
-            >
-              {profile ? "Replace profile" : "Assign profile"}
-            </MonitorButton>
-            {profile && (
-              <MonitorButton
-                size="sm"
-                variant="danger"
-                disabled={disabled}
-                onClick={() => void save("profile", { username, content: null })}
-              >
-                Remove profile
-              </MonitorButton>
-            )}
-          </div>
-          {fileError && <p role="alert">{fileError}</p>}
-        </div>
-      )}
-    </section>
-  );
-}
+const policyEffects: Record<PortalProtocol, string> = {
+  openvpn:
+    "Blocking access removes the profile download and disconnects active RADIUS OpenVPN sessions.",
+  wireguard: "Changes apply to the WireGuard peer linked to the account’s assigned profile.",
+  mtproxy: "Blocking an account revokes its managed Telegram credentials.",
+  socks5: "Blocking an account closes its active SOCKS5 connections and prevents new sign-ins.",
+  whatsapp:
+    "WhatsApp authorizes a network by its public IP. Accounts sharing an IP can share access.",
+};
 
 function PolicyInspector({
+  device,
   protocol,
   account,
   view,
@@ -298,6 +103,7 @@ function PolicyInspector({
   write,
   onReport,
 }: {
+  device: string;
   protocol: PortalProtocol;
   account: string | null;
   view: View;
@@ -308,6 +114,8 @@ function PolicyInspector({
   onReport: () => void;
 }) {
   const panelId = useId();
+  const ProtocolIcon = matrixProtocolIcons[protocol];
+  const ScopeIcon = account === null ? UsersRound : UserRound;
   const [feedback, setFeedback] = useState<{ error: boolean; text: string }>();
   async function save(action: "policy" | "retry" | "profile", body: Record<string, unknown>) {
     if (busy || !view.canEdit) return false;
@@ -326,7 +134,11 @@ function PolicyInspector({
   }
 
   return (
-    <section className="portal-selection" aria-label="Selected access policy">
+    <section
+      className="portal-selection"
+      data-protocol={protocol}
+      aria-label="Selected access policy"
+    >
       <div className="portal-selection-head">
         <button
           type="button"
@@ -335,14 +147,18 @@ function PolicyInspector({
           aria-controls={panelId}
           onClick={onToggle}
         >
-          <span className="portal-selection-glyph">
-            <SlidersHorizontal size={18} />
+          <span className="portal-selection-glyph" aria-hidden="true">
+            <ProtocolIcon size={22} />
           </span>
           <span className="portal-selection-caption">
-            <small>{account === null ? "Router policy" : "Account policy"}</small>
-            <strong>
-              {labels[protocol]} <span aria-hidden="true">/</span> {account ?? "All accounts"}
-            </strong>
+            <small className="portal-selection-scope">
+              {account === null ? "Router policy" : "Account policy"} · <bdi>{device}</bdi>
+            </small>
+            <strong className="portal-selection-title">{labels[protocol]}</strong>
+          </span>
+          <span className="portal-selection-subject">
+            <ScopeIcon size={14} aria-hidden="true" />
+            <bdi>{account ?? "All RADIUS accounts"}</bdi>
           </span>
           <ChevronDown size={16} className="portal-selection-chevron" aria-hidden="true" />
         </button>
@@ -364,14 +180,8 @@ function PolicyInspector({
           />
         )}
         <p className="portal-rule-foot">
-          <ShieldCheck size={15} />
-          {protocol === "openvpn"
-            ? "Blocking access removes the download and disconnects active RADIUS OpenVPN sessions."
-            : protocol === "wireguard"
-              ? "Changes apply to the peer linked to the assigned WireGuard profile."
-              : protocol === "mtproxy"
-                ? "Blocking an account revokes its managed Telegram credentials."
-                : "Gateway changes are synchronized with the relay."}
+          <ShieldCheck size={15} aria-hidden="true" />
+          <span>{policyEffects[protocol]}</span>
         </p>
       </div>
       {view.pending.length > 0 && (
@@ -583,7 +393,8 @@ export function PortalPolicyPanel({
       {view && !error && canInspect && (
         <>
           <PolicyInspector
-            key={JSON.stringify([protocol, account])}
+            key={JSON.stringify([device, protocol, account])}
+            device={device}
             protocol={protocol}
             account={account}
             view={view}

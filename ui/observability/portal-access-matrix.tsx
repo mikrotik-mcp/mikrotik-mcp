@@ -53,7 +53,7 @@ export function usePortalMatrixPolicies(device: string, revision: number) {
   return { columns, readRevision };
 }
 
-const protocolIcons = {
+export const matrixProtocolIcons = {
   openvpn: KeyRound,
   wireguard: Cable,
   socks5: Network,
@@ -330,7 +330,7 @@ export function PortalAccessMatrix({
                 </div>
               </th>
               {matrixProtocols.map((p) => {
-                const Icon = protocolIcons[p];
+                const Icon = matrixProtocolIcons[p];
                 const { view, error } = columns[p];
                 const sub = error
                   ? "Unavailable"
