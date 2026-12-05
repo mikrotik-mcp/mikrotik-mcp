@@ -91,6 +91,42 @@ test("exposes profile assignment metadata to the scoped admin without returning 
     canEdit: true,
   });
 });
+test("the matrix reads one account directory and profile index, with write scopes per column", async () => {
+  vi.mocked(assertDeviceAccess).mockImplementation((_devices, name) => {
+    if (name === "enable_wireguard_peer") throw new Error("read only");
+  });
+  const result = await request("matrix");
+  expect(result?.status).toBe(200);
+  const matrix = await result?.json();
+  expect(matrix.accounts).toHaveLength(2);
+  expect(Object.keys(matrix.protocols).sort()).toEqual([
+    "mtproxy",
+    "openvpn",
+    "socks5",
+    "whatsapp",
+    "wireguard",
+  ]);
+  expect(matrix.protocols.openvpn).toMatchObject({ canEdit: true, profiles: ["alice"] });
+  expect(matrix.protocols.wireguard).toMatchObject({ canEdit: false, profiles: ["bob"] });
+  expect(matrix.protocols.socks5).toMatchObject({ profiles: [] });
+  expect(portalRadiusAccounts).toHaveBeenCalledTimes(1);
+  expect(listAccountVpnProfiles).toHaveBeenCalledTimes(1);
+});
+
+test("matrix keeps healthy columns independent and checks access before listing accounts", async () => {
+  vi.mocked(listAccountVpnProfiles).mockRejectedValue(new Error("private diagnostic"));
+  const body = await (await request("matrix"))?.json();
+  expect(body.protocols.openvpn).toEqual({ error: "Policy unavailable for this protocol." });
+  expect(body.protocols.whatsapp).toMatchObject({ enabled: true });
+  expect(JSON.stringify(body)).not.toContain("private diagnostic");
+  expect((await request("matrix", {}))?.status).toBe(405);
+  vi.mocked(portalRadiusAccounts).mockClear();
+  vi.mocked(assertDeviceAccess).mockImplementation(() => {
+    throw new Error("denied");
+  });
+  expect((await request("matrix"))?.status).toBe(403);
+  expect(portalRadiusAccounts).not.toHaveBeenCalled();
+});
 test("rejects cross-origin assignments, unknown accounts and a narrowed admin before storing any profile", async () => {
   const profile = { protocol: "openvpn", username: "alice", content: "PRIVATE TEST MATERIAL" };
   expect((await request("profile", profile, "https://other.example.test"))?.status).toBe(403);

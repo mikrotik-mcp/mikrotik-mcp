@@ -147,6 +147,27 @@ async function accountsFor(device: string) {
   return portalRadiusAccounts(device);
 }
 
+type ProfileIndex = ReturnType<typeof listAccountVpnProfiles>;
+
+async function protocolColumn(device: string, selected: PortalProtocol, index?: ProfileIndex) {
+  const vpn = selected === "openvpn" || selected === "wireguard";
+  const [settings, files] = await Promise.all([
+    portalPolicySnapshot({ device, protocol: selected }),
+    vpn ? (index ?? listAccountVpnProfiles(device)) : [],
+  ]);
+  let canEdit = true;
+  try {
+    guardProtocolWrite(device, selected);
+  } catch {
+    canEdit = false;
+  }
+  return {
+    ...settings,
+    canEdit,
+    profiles: files.filter((file) => file.protocol === selected).map((file) => file.username),
+  };
+}
+
 async function exclusive<T>(device: string, work: () => Promise<T>): Promise<T> {
   if (active.has(device))
     throw new DashboardInputError(409, "The router is applying a portal change. Retry shortly.");
@@ -318,6 +339,7 @@ export async function portalAdminRoutes(
   if (
     ![
       "policy",
+      "matrix",
       "retry",
       "profile",
       "operations",
@@ -386,21 +408,28 @@ export async function portalAdminRoutes(
         canDisconnect,
       });
     }
+    if (action === "matrix") {
+      if (req.method !== "GET") return reply({ error: "Use GET." }, 405);
+      const accounts = await accountsFor(device);
+      const index = listAccountVpnProfiles(device);
+      const columns = await Promise.all(
+        portalProtocols.map(async (selected) => {
+          try {
+            return [selected, await protocolColumn(device, selected, index)] as const;
+          } catch {
+            return [selected, { error: "Policy unavailable for this protocol." }] as const;
+          }
+        }),
+      );
+      return reply({ accounts, protocols: Object.fromEntries(columns) });
+    }
     if (req.method === "GET" && action === "policy") {
       const selected = protocol.parse(url.searchParams.get("protocol"));
-      const [settings, accounts, files] = await Promise.all([
-        portalPolicySnapshot({ device, protocol: selected }),
+      const [accounts, column] = await Promise.all([
         accountsFor(device),
-        selected === "openvpn" || selected === "wireguard" ? listAccountVpnProfiles(device) : [],
+        protocolColumn(device, selected),
       ]);
-      let canEdit = true;
-      try {
-        guardProtocolWrite(device, selected);
-      } catch {
-        canEdit = false;
-      }
-      const profiles = files.filter((f) => f.protocol === selected).map((f) => f.username);
-      return reply({ ...settings, accounts, profiles, canEdit });
+      return reply({ ...column, accounts });
     }
     if (req.method !== "POST") return reply({ error: "Use POST." }, 405);
     guard(device, true);
