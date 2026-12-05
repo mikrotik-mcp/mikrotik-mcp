@@ -202,8 +202,14 @@
 .portal-report-feed-scroll {
   min-width: 0;
 }
-.portal-report-feed-scroll [data-slot="scroll-area-viewport"] {
-  max-height: 350px;
+@container portal-report (width > 660px) {
+  .portal-report-feed-scroll {
+    /* The chart sets the row height. Long event lists scroll within the space
+       between the activity heading and its optional pagination. */
+    contain: size;
+    flex: 1;
+    min-height: 6rem;
+  }
 }
 .portal-report-feed {
   display: grid;
