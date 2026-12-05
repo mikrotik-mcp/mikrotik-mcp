@@ -14,7 +14,7 @@ export class ProxyFileError extends Error {
 }
 const rows = z.array(z.record(z.string(), z.unknown()));
 type ProxyQuery =
-  | { kind: "accounts"; name?: string; includeId?: boolean }
+  | { kind: "accounts"; name?: string }
   | { kind: "containerMounts"; name: string }
   | { kind: "mounts" }
   | { kind: "managedContainer"; name: string }
@@ -23,11 +23,8 @@ type ProxyQuery =
 function metadataCommand(query: ProxyQuery): Cmd {
   switch (query.kind) {
     case "accounts": {
-      const cmd = new Cmd(
-        query.includeId
-          ? "/user-manager user print as-value proplist=name,disabled,.id"
-          : "/user-manager user print as-value proplist=name,disabled",
-      );
+      // as-value includes .id implicitly; requesting it in proplist is rejected by User Manager.
+      const cmd = new Cmd("/user-manager user print as-value proplist=name,disabled");
       return query.name === undefined ? cmd : cmd.raw("where").set("name", query.name);
     }
     case "containerMounts":

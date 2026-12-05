@@ -23,7 +23,7 @@ const peerRow = z.object({
 const queryPeers = async (device: string, peer?: string) => {
   assertDeviceAccess([device], "list_wireguard_users", "READ");
   const ctx = createContext(undefined, device);
-  const fields = ".id,public-key,comment,disabled,rx,tx,last-handshake,current-endpoint-address";
+  const fields = "public-key,comment,disabled,rx,tx,last-handshake,current-endpoint-address";
   const list = new Cmd("/interface wireguard peers print as-value").raw(`proplist=${fields}`);
   if (peer) list.raw("where").set("public-key", peer);
   const data = await executeMikrotikCommand(

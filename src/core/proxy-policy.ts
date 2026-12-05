@@ -27,7 +27,7 @@ export const setInput = z.strictObject({
   enabled: z.boolean(),
 });
 export async function listProxyRadiusAccounts(ctx: ToolContext, name?: string, includeId = false) {
-  const found = await readProxyRows({ kind: "accounts", name, includeId }, ctx);
+  const found = await readProxyRows({ kind: "accounts", name }, ctx);
   const names = new Set<string>();
   const result = found.map((row) => {
     if (
