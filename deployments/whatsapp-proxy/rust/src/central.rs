@@ -262,7 +262,7 @@ impl Central {
         if !valid_credential(&form.username, 253) || !valid_credential(&password, 128) {
             return Err(400);
         }
-        if !self.portal.admit_login(ip) {
+        if !self.portal.admit_login(ip, &form.username) {
             return Err(429);
         }
         let _slot = self.portal.slots.try_acquire().map_err(|_| 503u16)?;
@@ -276,6 +276,7 @@ impl Central {
         )
         .map_err(|_| 401u16)?;
         drop(password);
+        self.portal.authenticated(&form.username);
         self.bridge.call("access", &form.username, json!({}))?;
         let token = random_token::<32>().map_err(|_| 503u16)?;
         let id = digest(&token);

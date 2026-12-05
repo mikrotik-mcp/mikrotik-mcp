@@ -7,7 +7,11 @@ use http_body_util::{BodyExt, Full, Limited};
 use hyper::{body::Incoming, server::conn::http1, service::service_fn};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use std::{convert::Infallible, net::IpAddr, sync::Arc, time::Duration};
-use tokio::{net::TcpListener, sync::Semaphore, time::timeout};
+use tokio::{
+    net::TcpListener,
+    sync::{OwnedSemaphorePermit, Semaphore},
+    time::timeout,
+};
 use tokio_rustls::TlsAcceptor;
 
 pub type Handler = Arc<dyn Fn(Request<Vec<u8>>, IpAddr) -> Response<Vec<u8>> + Send + Sync>;
@@ -26,6 +30,7 @@ impl Web {
         req: Request<Incoming>,
         ip: IpAddr,
         secure: bool,
+        permit: Arc<OwnedSemaphorePermit>,
     ) -> Result<Response<Full<Bytes>>, Infallible> {
         let authority = req
             .headers()
@@ -63,6 +68,9 @@ impl Web {
                 Ok(Ok(data)) => {
                     let handler = self.portal.clone();
                     tokio::task::spawn_blocking(move || {
+                        // A socket timeout or disconnect cannot cancel a blocking RADIUS/bridge call.
+                        // Charge the worker against this listener's capacity until it really exits.
+                        let _permit = permit;
                         handler(Request::from_parts(parts, data.to_bytes().to_vec()), ip)
                     })
                     .await
@@ -79,6 +87,10 @@ impl Web {
             "noindex, nofollow, noarchive, nosnippet".parse().unwrap(),
         );
         if secure {
+            headers.insert(
+                "strict-transport-security",
+                "max-age=31536000".parse().unwrap(),
+            );
             headers.insert("x-content-type-options", "nosniff".parse().unwrap());
             headers.insert("content-language", "en".parse().unwrap());
             headers.insert("referrer-policy", "same-origin".parse().unwrap());
@@ -95,7 +107,7 @@ impl Web {
             let this = self.clone();
             let tls = tls.clone();
             tokio::spawn(async move {
-                let _permit = permit;
+                let permit = Arc::new(permit);
                 let mut first = [0u8];
                 let secure = if allow_tls {
                     match timeout(Duration::from_secs(5), socket.peek(&mut first)).await {
@@ -105,8 +117,10 @@ impl Web {
                 } else {
                     false
                 };
-                let handler =
-                    service_fn(move |r| this.clone().dispatch(r, addr.ip().to_canonical(), secure));
+                let handler = service_fn(move |r| {
+                    this.clone()
+                        .dispatch(r, addr.ip().to_canonical(), secure, permit.clone())
+                });
                 let mut http = http1::Builder::new();
                 http.keep_alive(false)
                     .max_buf_size(8192)
@@ -165,6 +179,9 @@ mod tests {
         let mut response = String::new();
         plain.read_to_string(&mut response).await.unwrap();
         assert!(response.starts_with("HTTP/1.1 308"));
+        assert!(!response
+            .to_ascii_lowercase()
+            .contains("strict-transport-security"));
         assert!(!response.contains("login-ok"));
         let mut roots = RootCertStore::empty();
         roots.add(cert.der().clone()).unwrap();
@@ -182,6 +199,9 @@ mod tests {
         tls.write_all(req).await.unwrap();
         response.clear();
         tls.read_to_string(&mut response).await.unwrap();
+        assert!(response
+            .to_ascii_lowercase()
+            .contains("strict-transport-security: max-age=31536000"));
         assert!(response.ends_with("login-ok"));
         task.abort();
         fs::remove_dir_all(dir).unwrap();

@@ -12,6 +12,7 @@ use http::{Request, Response};
 use serde::Serialize;
 use std::{
     collections::HashMap,
+    hash::Hash,
     io,
     net::{IpAddr, SocketAddrV4},
     path::PathBuf,
@@ -68,6 +69,62 @@ fn redirect() -> Reply {
         .body(vec![])
         .unwrap()
 }
+#[derive(Default)]
+pub struct LoginAttempts {
+    networks: HashMap<IpAddr, (Instant, u8)>,
+    accounts: HashMap<String, (Instant, u8)>,
+}
+
+#[test]
+fn password_limits_cover_accounts_and_network_prefixes_and_expire() {
+    let mut attempts = LoginAttempts::default();
+    let now = Instant::now();
+    for suffix in 1..=12 {
+        assert!(attempts.admit(format!("192.0.2.{suffix}").parse().unwrap(), "alice", now));
+    }
+    let new_ip = "198.51.100.1".parse().unwrap();
+    assert!(!attempts.admit(new_ip, "alice", now));
+    assert!(attempts.admit(new_ip, "bob", now));
+    assert!(attempts.admit(new_ip, "alice", now + Duration::from_secs(60)));
+    let later = now + Duration::from_secs(61);
+    for suffix in 1..=6 {
+        assert!(attempts.admit(
+            format!("2001:db8:1::{suffix}").parse().unwrap(),
+            "bob",
+            later
+        ));
+    }
+    assert!(!attempts.admit("2001:db8:1::7".parse().unwrap(), "bob", later));
+}
+
+impl LoginAttempts {
+    fn admit(&mut self, ip: IpAddr, username: &str, now: Instant) -> bool {
+        fn charge<K: Eq + Hash>(
+            buckets: &mut HashMap<K, (Instant, u8)>,
+            key: K,
+            ceiling: u8,
+            now: Instant,
+        ) -> bool {
+            buckets.retain(|_, (start, _)| now.duration_since(*start) < Duration::from_secs(60));
+            if buckets.len() >= 2048 && !buckets.contains_key(&key) {
+                return false;
+            }
+            let (_, count) = buckets.entry(key).or_insert((now, 0));
+            if *count >= ceiling {
+                return false;
+            }
+            *count += 1;
+            true
+        }
+        let network = match ip.to_canonical() {
+            IpAddr::V6(v6) => IpAddr::V6((u128::from(v6) & (u128::MAX << 64)).into()),
+            v4 => v4,
+        };
+        charge(&mut self.networks, network, 6, now)
+            && charge(&mut self.accounts, digest(username), 12, now)
+    }
+}
+
 pub struct Portal {
     pub identity: Mutex<Identity>,
     pub leases: Arc<Mutex<Leases>>,
@@ -77,22 +134,22 @@ pub struct Portal {
     pub secret: Zeroizing<Vec<u8>>,
     pub ttl: Duration,
     pub locations: Locations,
-    pub attempts: Mutex<HashMap<IpAddr, (Instant, u8)>>,
+    pub attempts: Mutex<LoginAttempts>,
     pub slots: Semaphore,
 }
 impl Portal {
-    pub(crate) fn admit_login(&self, ip: IpAddr) -> bool {
-        let mut attempts = self.attempts.lock().unwrap();
-        attempts.retain(|_, (t, _)| t.elapsed() < Duration::from_secs(60));
-        if attempts.len() >= 2048 && !attempts.contains_key(&ip) {
-            return false;
-        }
-        let count = &mut attempts.entry(ip).or_insert((Instant::now(), 0)).1;
-        if *count >= 6 {
-            return false;
-        }
-        *count += 1;
-        true
+    pub(crate) fn admit_login(&self, ip: IpAddr, username: &str) -> bool {
+        self.attempts
+            .lock()
+            .unwrap()
+            .admit(ip, username, Instant::now())
+    }
+    pub(crate) fn authenticated(&self, username: &str) {
+        self.attempts
+            .lock()
+            .unwrap()
+            .accounts
+            .remove(&digest(username));
     }
     pub fn handle(&self, r: Req, ip: IpAddr) -> Reply {
         let mut response = self
@@ -304,7 +361,7 @@ impl Portal {
                             }
                         }
                         "" => {
-                            if !self.admit_login(ip) {
+                            if !self.admit_login(ip, user) {
                                 return Ok(msg(429, "Please wait before signing in again"));
                             }
                             let Ok(_slot) = self.slots.try_acquire() else {
@@ -323,6 +380,7 @@ impl Portal {
                                     self.ttl,
                                     Duration::from_secs(7 * 86400),
                                 ) {
+                                    self.authenticated(user);
                                     view = Some(self.identity.lock().unwrap().login(
                                         &mut self.leases.lock().unwrap(),
                                         Login {

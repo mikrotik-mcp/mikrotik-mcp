@@ -56,6 +56,7 @@ fn verify(
     secret: &[u8],
     request: &[u8],
     reply: &[u8],
+    username: &str,
     default_ttl: Duration,
     maximum: Duration,
 ) -> io::Result<Duration> {
@@ -78,6 +79,7 @@ fn verify(
     let mut i = 20;
     let mut pos = None;
     let mut timeout = None;
+    let mut has_user = false;
     while i < len {
         if len - i < 2 {
             return Err(invalid());
@@ -87,13 +89,14 @@ fn verify(
             return Err(invalid());
         }
         match bytes[i] {
+            1 if !has_user && &bytes[i + 2..i + n] == username.as_bytes() => has_user = true,
             80 if n == 18 && pos.is_none() => pos = Some(i + 2),
             27 if n == 6 && timeout.is_none() => {
                 timeout = Some(Duration::from_secs(
                     u32::from_be_bytes(bytes[i + 2..i + 6].try_into().unwrap()).into(),
                 ))
             }
-            80 | 27 => return Err(invalid()),
+            1 | 80 | 27 => return Err(invalid()),
             _ => (),
         }
         i += n;
@@ -129,7 +132,7 @@ pub fn login(
     sock.send(&p)?;
     let mut reply = [0; 4097];
     let n = sock.recv(&mut reply)?;
-    verify(secret, &p, &reply[..n], default_ttl, maximum)
+    verify(secret, &p, &reply[..n], username, default_ttl, maximum)
 }
 
 #[test]
@@ -154,11 +157,36 @@ fn signed_pap_wire_vectors() {
             secret,
             &req,
             r,
+            "alice",
             Duration::from_secs(5),
             Duration::from_secs(120),
         )
     };
     assert_eq!(validate(&REPLY).unwrap(), Duration::from_secs(90));
+    // The portal indexes local policy and personal profiles by exact username.
+    // Signed Access-Accepts may omit User-Name or affirm the submitted identity.
+    for (names, accepted) in [
+        (vec!["alice"], true),
+        (vec!["another-account"], false),
+        (vec!["alice", "alice"], false),
+    ] {
+        let mut reply = REPLY.to_vec();
+        for name in names {
+            attribute(&mut reply, 1, name.as_bytes()).unwrap();
+        }
+        let len = (reply.len() as u16).to_be_bytes();
+        reply[2..4].copy_from_slice(&len);
+        reply[4..20].copy_from_slice(&req[4..20]);
+        reply[28..44].fill(0);
+        let tag = mac(secret, &reply);
+        reply[28..44].copy_from_slice(&tag);
+        let signature = Md5::new()
+            .chain_update(&reply)
+            .chain_update(secret)
+            .finalize();
+        reply[4..20].copy_from_slice(&signature);
+        assert_eq!(validate(&reply).is_ok(), accepted);
+    }
     for pos in [0, 1, 2, 4, 19, 24, 30] {
         let mut r = REPLY;
         r[pos] ^= 1;
