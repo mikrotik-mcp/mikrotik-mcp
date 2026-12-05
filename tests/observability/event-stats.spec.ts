@@ -77,15 +77,31 @@ describe("buildEvent", () => {
     expect(e.outputBytes).toBe("USER created".length);
   });
 
-  it("stores inputs verbatim when redactInput is off", () => {
+  it("keeps credential fields, embedded assignments and container values private in debug capture", () => {
     const e = buildEvent(raw, "id1b", {
       captureBody: true,
       maxBodyBytes: 1000,
       redactInput: false,
     });
     expect(e.input).toContain('"name":"bob"');
-    expect(e.input).toContain('"password":"secret"');
-    expect(e.input).not.toContain("«redacted»");
+    expect(JSON.parse(e.input).password).toBe("«redacted»");
+    const credentials = buildEvent(
+      {
+        ...raw,
+        tool: "set_container_env",
+        args: {
+          value: "private-env",
+          bypass: "readable",
+          nested: [{ apiKey: "private-api", private_key: "private-vpn" }],
+          command: "secret=private-assignment",
+        },
+        output: "PrivateKey = private-output",
+      },
+      "debug",
+      { captureBody: true, redactInput: false, maxBodyBytes: 1000 },
+    );
+    expect(JSON.stringify(credentials)).not.toMatch(/private-(env|api|vpn|assignment|output)/);
+    expect(JSON.parse(credentials.input).bypass).toBe("readable");
   });
 
   it("drops bodies when captureBody is off but keeps metadata", () => {

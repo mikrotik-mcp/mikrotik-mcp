@@ -12,7 +12,7 @@
  * test runner and is trivially unit-testable.
  */
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
-import { redactContainerInput } from "../utils/container-redaction";
+import { redactContainerInput, redactContainerText } from "../utils/container-redaction";
 import { redactSecrets } from "../utils/redact-secrets";
 
 /** A bounded diagnostic message, not a complete device-command transcript. */
@@ -56,7 +56,7 @@ export interface ToolEvent {
   isError: boolean;
   /** Error message when `isError`, else undefined. */
   error?: string;
-  /** JSON of the input arguments — redacted unless `redactInput` is off — possibly truncated. */
+  /** JSON of the input arguments after credential masking, possibly truncated. */
   input: string;
   /** Possibly-truncated text output returned to the model. */
   output: string;
@@ -84,8 +84,8 @@ export function riskOf(a: ToolAnnotations | undefined): Risk {
 }
 
 /** Keys whose values are secrets and must never be stored verbatim. */
-const SENSITIVE_KEY =
-  /pass|secret|private[-_]?key|passphrase|psk|preshared|token|credential|authorization|cookie/i;
+const CREDENTIAL_KEY =
+  /password|passwd|passphrase|secret|private[-_]?key|pre[-_]?shared|psk|token|credential|authorization|cookie|api[-_]?key|(?:^|[-_])(?:pass|pwd)$/i;
 /** The marker {@link redact} substitutes for any secret value. */
 export const REDACTED = "«redacted»";
 
@@ -94,11 +94,16 @@ export const REDACTED = "«redacted»";
  * Arrays and nested objects are walked; non-objects pass through unchanged.
  */
 export function redact(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redact);
+  return redactValue(value, true);
+}
+
+function redactValue(value: unknown, broad: boolean): unknown {
+  if (Array.isArray(value)) return value.map((item) => redactValue(item, broad));
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = SENSITIVE_KEY.test(k) && v != null && v !== "" ? REDACTED : redact(v);
+      const sensitive = CREDENTIAL_KEY.test(k) || (broad && /pass/i.test(k));
+      out[k] = sensitive && v != null && v !== "" ? REDACTED : redactValue(v, broad);
     }
     return out;
   }
@@ -119,10 +124,51 @@ export function redactAuditText(text: string): string {
       REDACTED,
     )
     .replace(
-      /((?:[\w-]*(?:password|secret|private[-_]?key|preshared[-_]?key|psk|token|credential)[\w-]*)["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s,;}]+)/gi,
+      /((?:[\w-]*(?:password|passwd|passphrase|secret|private[-_]?key|pre[-_]?shared[-_]?key|psk|token|credential|api[-_]?key)[\w-]*)["']?\s*[:=]\s*)("(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s,;}]+)/gi,
       `$1${REDACTED}`,
     )
     .replace(/(authorization["']?\s*[:=]\s*["']?(?:bearer|basic)\s+)\S+/gi, `$1${REDACTED}`);
+}
+
+function nestedTool(tool: string, args: unknown) {
+  if (
+    tool === "invoke_tool" &&
+    args &&
+    typeof args === "object" &&
+    "name" in args &&
+    typeof args.name === "string"
+  )
+    return args.name.trim();
+  return tool;
+}
+
+/** Apply the underlying tool's field rules even to a recorded discovery wrapper. */
+export function auditArguments(tool: string, args: unknown, broad: boolean): unknown {
+  const name = nestedTool(tool, args);
+  if (name !== tool && args && typeof args === "object" && "arguments" in args) {
+    args = { ...args, arguments: redactContainerInput(name, args.arguments) };
+  }
+  return redactValue(redactContainerInput(tool, args), broad);
+}
+
+export function auditOutput(tool: string, args: unknown, output: string, isError: boolean) {
+  if (!output) return output;
+  const name = nestedTool(tool, args);
+  if (name === "get_tool_call" && !isError)
+    return "History retrieved. Evidence is not duplicated in lookup history; inspect the requested call_id with get_tool_call to apply current access checks.";
+  if (name === "create_client_check")
+    return "Client check created. Private invitation omitted from activity history.";
+  if (/(?:^|_)container(?:_|$)/.test(name)) {
+    if (/^\s*[[{]/.test(output)) {
+      try {
+        return JSON.stringify(auditArguments(name, JSON.parse(output), false));
+      } catch {
+        return "[Incomplete container output omitted]";
+      }
+    }
+    output = redactContainerText(output);
+  }
+  return redactAuditText(output);
 }
 
 /** Truncate `text` to `maxBytes` (UTF-16 length proxy), flagging if it was cut. */
@@ -137,12 +183,7 @@ export interface CaptureOptions {
   captureBody: boolean;
   /** Per-body truncation budget. */
   maxBodyBytes: number;
-  /**
-   * Mask secret-looking input fields (password / key / psk / token / …) before
-   * storing. Omitted or `true` → redact (the safe default). Set `false` to store
-   * inputs verbatim — convenient for debugging, but secrets then hit disk and the
-   * dashboard.
-   */
+  /** Apply broad field-name masking in addition to the mandatory credential and container filters. */
   redactInput?: boolean;
 }
 
@@ -187,29 +228,10 @@ export function buildEvent(raw: RawCall, id: string, opts: CaptureOptions): Tool
       logs.push({ ...entry, message });
       remaining -= size;
     }
-    const args =
-      opts.redactInput === false ? raw.args : redact(redactContainerInput(raw.tool, raw.args));
-    const inputText = JSON.stringify(args ?? {});
-    const rin = truncate(
-      opts.redactInput === false ? inputText : redactAuditText(inputText),
-      opts.maxBodyBytes,
-    );
-    const historyLookup =
-      raw.tool === "get_tool_call" ||
-      (raw.tool === "invoke_tool" &&
-        raw.args !== null &&
-        typeof raw.args === "object" &&
-        "name" in raw.args &&
-        typeof raw.args.name === "string" &&
-        raw.args.name.trim() === "get_tool_call");
-    // Do not duplicate another device's evidence into a lookup record with a different access scope.
-    // Invitation URLs are bearer capabilities even though their field is named clientPath.
+    const args = auditArguments(raw.tool, raw.args, opts.redactInput !== false);
+    const rin = truncate(JSON.stringify(args ?? {}), opts.maxBodyBytes);
     const rout = truncate(
-      historyLookup && !raw.isError
-        ? "History retrieved. Evidence is not duplicated in lookup history; inspect the requested call_id with get_tool_call to apply current access checks."
-        : raw.tool === "create_client_check"
-          ? "Client check created. Private invitation omitted from activity history."
-          : redactAuditText(raw.output),
+      auditOutput(raw.tool, raw.args, raw.output, raw.isError),
       opts.maxBodyBytes,
     );
     input = rin.text;

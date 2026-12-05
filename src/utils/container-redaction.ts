@@ -29,21 +29,16 @@ export function containerCommandForLog(command: string): string {
 
 /** Tool-specific fields whose generic names would bypass normal key redaction. */
 export function redactContainerInput(tool: string, args: unknown): unknown {
-  if (
-    !/(?:^|_)container(?:_|$)/.test(tool) ||
-    !args ||
-    typeof args !== "object" ||
-    Array.isArray(args)
-  )
-    return args;
+  if (!/(?:^|_)container(?:_|$)/.test(tool) || !args || typeof args !== "object") return args;
+  if (Array.isArray(args)) return args.map((item) => redactContainerInput(tool, item));
   return Object.fromEntries(
     Object.entries(args).map(([key, value]) => [
       key,
-      ["env", "value", "cmd", "entrypoint", "password"].includes(key) &&
+      ["env", "env-current", "value", "cmd", "entrypoint", "password"].includes(key) &&
       value != null &&
       value !== ""
         ? "«redacted»"
-        : value,
+        : redactContainerInput(tool, value),
     ]),
   );
 }
