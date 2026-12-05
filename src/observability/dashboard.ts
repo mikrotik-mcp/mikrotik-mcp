@@ -76,6 +76,7 @@ import { clientCheckNetwork } from "../client-check/network";
 import { serviceContractRoutes } from "./service-contract-routes";
 import { operationsRoutes } from "./operations-routes";
 import { openVpnRoutes } from "./openvpn-routes";
+import { startPortalBridge } from "../proxy-portal/bridge";
 import { openOpenVpnHistory } from "./openvpn-history";
 import type { OpenVpnHistoryStore } from "./openvpn-history";
 import { startOpenVpnHistorySampler } from "./openvpn-history-sampler";
@@ -197,6 +198,7 @@ import { isMacTelnetDevice } from "../core/transport";
 import { VERSION } from "../version";
 import { driftRoutes } from "./drift-routes";
 import { postureRoutes } from "./posture-routes";
+import { portalAdminRoutes, startPortalPolicyReconciliation } from "./portal-admin-routes";
 import { createAccessSettingsRoutes } from "./access-settings";
 import { approvalRoutes } from "./approval-routes";
 import { voucherIssueRoute } from "./voucher-issue";
@@ -1975,6 +1977,8 @@ export async function runDashboard(
     if (wireguardResp) return wireguardResp;
     const approvalResp = await approvalRoutes(req, url);
     if (approvalResp) return approvalResp;
+    const portalResp = await portalAdminRoutes(req, url);
+    if (portalResp) return portalResp;
     const accessResp = await accessSettingsRoutes(req, url);
     if (accessResp) return accessResp;
     const configResp = await configRoutes(req, url, ca);
@@ -2495,12 +2499,21 @@ export async function runDashboard(
     );
   }
 
+  let stopPortalBridge: (() => void) | undefined;
+  try {
+    stopPortalBridge = startPortalBridge({ usage: proxyUsage, openvpn: openVpnHistory });
+  } catch (error) {
+    logger.warn(`Proxy portal bridge unavailable: ${String(error)}`);
+  }
+  const stopPortalPolicySync = startPortalPolicyReconciliation();
   mtproxySync.start();
   return {
     server,
     store,
     stop() {
+      stopPortalBridge?.();
       mtproxySync.stop();
+      stopPortalPolicySync();
       stopProxySessions?.();
       stopProxyUsage?.();
       proxyUsage?.close();
