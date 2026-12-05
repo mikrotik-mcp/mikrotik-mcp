@@ -1,3 +1,4 @@
+import { PortalOperationsPanel } from "./portal-operations";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { z } from "zod";
@@ -256,6 +257,7 @@ export function PortalPolicyPanel({
   const [feedback, setFeedback] = useState<{ error: boolean; text: string }>();
   const [search, setSearch] = useState("");
   const [selected, select] = useState("");
+  const [operationsUser, setOperationsUser] = useState<string | null>(null);
   const query = `?device=${encodeURIComponent(device)}`;
   const { data, error: readError } = useProxyRead<unknown>(
     `/api/portal-admin/policy${query}&protocol=${protocol}`,
@@ -359,7 +361,10 @@ export function PortalPolicyPanel({
                           <button
                             type="button"
                             aria-pressed={account?.username === a.username}
-                            onClick={() => select(a.username)}
+                            onClick={() => {
+                              select(a.username);
+                              setOperationsUser(a.identityChanged ? null : a.username);
+                            }}
                           >
                             <span>{a.username}</span>
                             <small>
@@ -427,6 +432,21 @@ export function PortalPolicyPanel({
           !error && <MonitorEmpty compact title="Reading portal policy…" />
         )}
       </MonitorPanel>
+      {view && !error && (
+        <PortalOperationsPanel
+          key={`${device}:${protocol}`}
+          device={device}
+          protocol={protocol}
+          account={operationsUser}
+          selectAccount={(name) => {
+            setOperationsUser(name);
+            if (name !== null) select(name);
+          }}
+          title={labels[protocol]}
+          accounts={view.accounts.filter((a) => !a.identityChanged).map((a) => a.username)}
+          canEdit={view.canEdit}
+        />
+      )}
       {view && !error && !view.adopted && unmanagedControls}
     </>
   );
