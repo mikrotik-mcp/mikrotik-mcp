@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive,nosnippet" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f3" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c100f" />
+    <title>Proxy Portal</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
+    <link rel="icon" sizes="192x192" href="/icon-192.png" />
+    <link rel="stylesheet" href="/portal.css" />
+    <script defer src="/portal-app.js"></script>
+    <script defer src="/portal.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="mark" viewBox="0 0 48 48">
+          <path d="m5 33 19-9 19 9-19 9z" class="mark-back" />
+          <path d="m5 24 19-9 19 9-19 9z" class="mark-middle" />
+          <path d="m5 15 19-9 19 9-19 9z" class="mark-front" />
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" /></symbol>
+        <symbol id="eye" viewBox="0 0 24 24">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+        </symbol>
+        <symbol id="hide-eye" viewBox="0 0 24 24">
+          <path
+            d="m3 3 18 18M9.8 5.2 12 5c6.5 0 10 7 10 7a21 21 0 0 1-3.1 3.9M5.2 7.3A20 20 0 0 0 2 12s3.5 7 10 7a9 9 0 0 0 4.1-1"
+          />
+        </symbol>
+        <symbol id="vpn" viewBox="0 0 24 24">
+          <path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5z" />
+          <path d="m8.5 11 2.4 2.4 4.6-5" />
+        </symbol>
+        <symbol id="wg" viewBox="0 0 24 24">
+          <path d="m9 15 6-6m-5-3 2-2a5 5 0 0 1 7 7l-2 2m-3 5-2 2a5 5 0 0 1-7-7l2-2" />
+        </symbol>
+        <symbol id="tg" viewBox="0 0 24 24">
+          <path d="m2 10 20-7-5 18-6-6-4 3v-6zm5 2L22 3" />
+        </symbol>
+        <symbol id="wa" viewBox="0 0 24 24">
+          <path d="M21 11.6a9 9 0 0 1-13.2 8L3 21l1.5-4.7A9 9 0 1 1 21 11.6Z" />
+          <path
+            d="M8.2 8.3c.4 3.6 3.5 6.7 7.3 7l1.2-1.6-2.6-1.4-1 .9c-1.1-.4-2.1-1.4-2.7-2.6l.8-1-1.3-2.4z"
+          />
+        </symbol>
+        <symbol id="socks" viewBox="0 0 24 24">
+          <path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4" />
+        </symbol>
+        <symbol id="browser" viewBox="0 0 24 24">
+          <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
+          <path d="M3 9h18m-14-2.5h.2" />
+        </symbol>
+        <symbol id="download" viewBox="0 0 24 24">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+        </symbol>
+        <symbol id="exit" viewBox="0 0 24 24">
+          <path d="M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4" />
+        </symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19" /></symbol>
+      </defs>
+    </svg>
+    <div id="startup" class="center">
+      <div class="startup-card">
+        <svg class="brand-mark" aria-hidden="true"><use href="#mark" /></svg>
+        <p id="startup-message" role="status">Checking your sign-in…</p>
+        <button id="startup-retry" type="button" class="button" hidden>Try again</button>
+        <noscript>Enable JavaScript to use Proxy Portal.</noscript>
+      </div>
+    </div>
+
+    <main id="signin" class="center" hidden>
+      <div class="login-wrap">
+        <article class="login-card">
+          <header class="login-head">
+            <svg class="brand-mark large" aria-hidden="true"><use href="#mark" /></svg>
+            <div class="caption">Proxy Portal</div>
+            <h1>Welcome back</h1>
+            <p>Sign in to your network account.</p>
+          </header>
+          <form id="login-form" method="post" action="/api/login" class="login-form">
+            <label for="username">Username</label>
+            <input
+              id="username"
+              name="username"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="Your username"
+              required
+            />
+            <label for="password">Password</label>
+            <div class="password-input">
+              <input
+                id="password"
+                type="password"
+                name="password"
+                autocomplete="current-password"
+                placeholder="Your password"
+                required
+              />
+              <button
+                type="button"
+                id="reveal-password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <svg class="icon" aria-hidden="true"><use id="eye-icon" href="#eye" /></svg>
+              </button>
+            </div>
+            <p id="login-message" class="error" role="alert" hidden></p>
+            <button type="submit" class="button primary">
+              Sign in <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
+            </button>
+          </form>
+          <footer class="login-footer">
+            <p>Use the RADIUS account supplied by your administrator.</p>
+            <button type="button" class="button compact install-button" data-install hidden>
+              <svg class="icon" aria-hidden="true"><use href="#download" /></svg>Install portal app
+            </button>
+          </footer>
+        </article>
+      </div>
+    </main>
+
+    <main id="account" class="workspace" hidden>
+      <header class="masthead">
+        <a class="wordmark" href="#overview"
+          ><svg class="brand-mark small" aria-hidden="true"><use href="#mark" /></svg>Proxy
+          Portal</a
+        >
+        <nav aria-label="Account sections">
+          <a href="#services">Services</a><a href="#usage">Usage</a><a href="#devices">Devices</a>
+        </nav>
+        <button id="logout" type="button" class="button compact">
+          <svg class="icon" aria-hidden="true"><use href="#exit" /></svg>Sign out
+        </button>
+      </header>
+      <div id="overview" class="workspace-body">
+        <div class="headline">
+          <div>
+            <p class="caption">My account</p>
+            <h1 tabindex="-1" id="account-title">Network overview</h1>
+          </div>
+          <span class="identity"><span class="dot"></span><strong id="account-name"></strong></span>
+        </div>
+        <div id="account-message" role="status" hidden></div>
+
+        <section id="services" aria-labelledby="services-title" class="section">
+          <div class="section-head">
+            <div>
+              <h2 id="services-title">Your services</h2>
+              <p>Choose a service to create and manage your connections.</p>
+            </div>
+            <span class="count" id="service-count"></span>
+          </div>
+          <div id="service-list" class="services" aria-label="Available services"></div>
+          <section
+            class="connection-desk"
+            id="connection-desk"
+            hidden
+            aria-labelledby="connection-title"
+          >
+            <div class="desk-heading">
+              <div>
+                <h3 id="connection-title"></h3>
+                <p id="connection-hint"></p>
+              </div>
+              <div class="desk-capacity">
+                <span id="connection-limit"></span
+                ><meter
+                  id="capacity-meter"
+                  min="0"
+                  max="1"
+                  value="0"
+                  aria-label="Issued connections"
+                ></meter>
+              </div>
+            </div>
+            <ul id="connection-list" class="connection-list"></ul>
+            <form id="issue-form" class="issue-form">
+              <label for="issue-label">Connection name</label>
+              <div>
+                <input
+                  id="issue-label"
+                  placeholder="e.g. Work phone"
+                  required
+                  maxlength="64"
+                  autocomplete="off"
+                />
+                <button type="submit" id="issue-submit" class="button primary">
+                  Create connection
+                </button>
+              </div>
+            </form>
+            <p id="connection-message" role="status" hidden></p>
+          </section>
+          <aside id="network-alerts" class="alert-prefs" aria-labelledby="alerts-title" hidden>
+            <div>
+              <h3 id="alerts-title">WhatsApp network alerts</h3>
+              <p id="network-state" role="status"></p>
+              <p id="alert-info"></p>
+            </div>
+            <button type="button" class="button compact" id="toggle-alerts" hidden>
+              Enable alerts
+            </button>
+          </aside>
+        </section>
+
+        <section id="usage" aria-labelledby="usage-title" class="section">
+          <div class="section-head">
+            <div>
+              <h2 id="usage-title">Usage report</h2>
+              <p id="usage-period"></p>
+            </div>
+            <label class="period"
+              >Period
+              <select id="days">
+                <option value="1">Today (UTC)</option>
+                <option value="7">7 days</option>
+                <option value="30" selected>30 days</option>
+                <option value="90">90 days</option>
+              </select></label
+            >
+          </div>
+          <div class="metrics" id="metrics"></div>
+          <div class="reports">
+            <section class="panel chart-panel">
+              <div class="panel-head">
+                <h3>Transfer history</h3>
+                <div class="legend"><span>Download</span><span>Upload</span></div>
+              </div>
+              <div id="chart"></div>
+              <details id="daily-details">
+                <summary>Daily measurements</summary>
+                <div class="scroll">
+                  <table>
+                    <caption class="sr-only">
+                      Daily usage in UTC
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th>Day (UTC)</th>
+                        <th>Download</th>
+                        <th>Upload</th>
+                        <th>Starts</th>
+                      </tr>
+                    </thead>
+                    <tbody id="daily-rows"></tbody>
+                  </table>
+                </div>
+              </details>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h3>Service breakdown</h3></div>
+              <div id="breakdown"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="devices" aria-labelledby="devices-title" class="section">
+          <div class="section-head">
+            <div>
+              <h2 id="devices-title">Devices &amp; sessions</h2>
+              <p id="device-activity-window">
+                A device counts as active when it contacts the portal within the last five minutes.
+              </p>
+            </div>
+          </div>
+          <div class="device-panels">
+            <section class="panel">
+              <div class="panel-head">
+                <h3>Signed-in devices</h3>
+                <span
+                  class="count"
+                  id="browser-count"
+                  aria-describedby="device-activity-window"
+                ></span>
+              </div>
+              <ul id="browser-list" class="device-list"></ul>
+            </section>
+            <section class="panel">
+              <div class="panel-head">
+                <h3>Network sessions</h3>
+                <span class="count" id="network-count"></span>
+              </div>
+              <ul id="network-list" class="device-list"></ul>
+            </section>
+          </div>
+        </section>
+        <footer class="account-footer">
+          <span>Proxy Portal</span
+          ><button type="button" class="install-link" data-install hidden>Install portal app</button
+          ><time id="updated-at"></time>
+        </footer>
+      </div>
+    </main>
+    <dialog id="install-dialog" aria-labelledby="install-title">
+      <header class="panel-head">
+        <h2 id="install-title">Install Proxy Portal</h2>
+        <button class="icon-button" data-close type="button" aria-label="Close">
+          <svg class="icon" aria-hidden="true"><use href="#close" /></svg>
+        </button>
+      </header>
+      <div class="dialog-body"><p id="install-steps"></p></div>
+    </dialog>
+    <dialog id="profile-dialog" aria-labelledby="profile-title">
+      <header class="panel-head">
+        <h2 id="profile-title">Connection settings</h2>
+        <button class="icon-button" data-close type="button" aria-label="Close">
+          <svg class="icon" aria-hidden="true"><use href="#close" /></svg>
+        </button>
+      </header>
+      <div class="dialog-body">
+        <p id="profile-help"></p>
+        <div id="profile-actions" class="actions"></div>
+        <details id="profile-details">
+          <summary>View configuration</summary>
+          <pre id="profile-text" tabindex="0"></pre>
+        </details>
+      </div>
+    </dialog>
+    <dialog id="revoke-dialog" aria-labelledby="revoke-title">
+      <header class="panel-head"><h2 id="revoke-title">Revoke access?</h2></header>
+      <div class="dialog-body">
+        <p id="revoke-message"></p>
+        <p id="revoke-error" class="error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" class="button" data-close autofocus>Cancel</button
+          ><button type="button" id="confirm-revoke" class="button danger">Revoke</button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

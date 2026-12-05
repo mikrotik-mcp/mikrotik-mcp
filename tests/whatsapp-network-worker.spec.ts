@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import { expect, test, vi } from "vite-plus/test";
 
 const source = readFileSync(
-  new URL("../deployments/whatsapp-proxy/portal/pwa/sw.js", import.meta.url),
+  new URL("../deployments/portal/assets/pwa/sw.js", import.meta.url),
   "utf8",
 );
 const origin = "https://portal.example:8443";

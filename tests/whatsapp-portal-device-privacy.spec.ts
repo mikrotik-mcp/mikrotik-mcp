@@ -4,7 +4,7 @@ import { Window } from "happy-dom";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 const form = readFileSync(
-  new URL("../deployments/whatsapp-proxy/rust/templates/login.html", import.meta.url),
+  new URL("../deployments/portal/crates/gateway/templates/login.html", import.meta.url),
   "utf8",
 );
 const script = form.slice(

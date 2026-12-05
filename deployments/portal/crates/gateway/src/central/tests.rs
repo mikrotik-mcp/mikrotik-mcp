@@ -1,0 +1,350 @@
+use super::*;
+use crate::{form::Endpoint, identity::Identity, leases::Leases};
+use hmac::{Hmac, Mac};
+use md5::{Digest, Md5};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{SocketAddr, TcpListener, UdpSocket};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use tokio::sync::Semaphore;
+
+fn request(path: &str, cookie: &str, body: Option<Value>) -> Req {
+    let builder = Request::builder()
+        .uri(path)
+        .header("host", "portal.example")
+        .header("origin", "https://portal.example")
+        .header("cookie", cookie)
+        .header("x-portal-request", "1")
+        .header("content-type", "application/json");
+    match body {
+        Some(data) => builder
+            .method("POST")
+            .body(data.to_string().into_bytes())
+            .unwrap(),
+        None => builder.method("GET").body(vec![]).unwrap(),
+    }
+}
+fn value(r: &Reply) -> Value {
+    serde_json::from_slice(r.body()).unwrap()
+}
+
+#[test]
+fn radius_logins_isolate_profiles_devices_and_network_renewals() {
+    let dir = std::env::temp_dir().join(random_token::<16>().unwrap());
+    fs::create_dir(&dir).unwrap();
+    let secret = b"local-test-radius-secret";
+    let token = "ab".repeat(32);
+    fs::write(dir.join("policy-v1"), "").unwrap();
+    fs::write(dir.join(format!("allow-{}", digest("alice"))), "").unwrap();
+    fs::write(dir.join("portal.token"), &token).unwrap();
+    const WA: &str = "a5053e66-0123-4567-89ab-111111111111";
+    fs::write(dir.join(format!("resource-{WA}")), digest("alice")).unwrap();
+    let radius = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let SocketAddr::V4(radius_addr) = radius.local_addr().unwrap() else {
+        unreachable!()
+    };
+    let auth = thread::spawn(move || {
+        for _ in 0..4 {
+            let mut raw = [0; 4096];
+            let (count, peer) = radius.recv_from(&mut raw).unwrap();
+            let req = &raw[..count];
+            let pass_offset = 20 + usize::from(req[21]) + 2;
+            let pad = Md5::new()
+                .chain_update(secret)
+                .chain_update(&req[4..20])
+                .finalize();
+            let mut decrypted = [0; 16];
+            for i in 0..16 {
+                decrypted[i] = req[pass_offset + i] ^ pad[i];
+            }
+            let allowed = &decrypted[..8] == b"password";
+            let mut ans = vec![if allowed { 2 } else { 3 }, req[1], 0, 44];
+            ans.extend(&req[4..20]);
+            ans.extend([27, 6, 0, 0, 0, 90, 80, 18]);
+            ans.resize(44, 0);
+            let mut mac = Hmac::<Md5>::new_from_slice(secret).unwrap();
+            mac.update(&ans);
+            ans[28..].copy_from_slice(&mac.finalize().into_bytes());
+            let response = Md5::new()
+                .chain_update(&ans)
+                .chain_update(secret)
+                .finalize();
+            ans[4..20].copy_from_slice(&response);
+            radius.send_to(&ans, peer).unwrap();
+        }
+    });
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = server.local_addr().unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let disabled = Arc::new(AtomicBool::new(false));
+    let stop_flag = stop.clone();
+    let blocked = disabled.clone();
+    let backend = thread::spawn(move || {
+        for socket in server.incoming() {
+            if stop_flag.load(Ordering::Acquire) {
+                break;
+            }
+            let mut reader = BufReader::new(socket.unwrap());
+            let mut n = 0;
+            let mut authorized = false;
+            loop {
+                let mut line = String::new();
+                assert!(reader.read_line(&mut line).unwrap() > 0);
+                if line == "\r\n" {
+                    break;
+                }
+                if let Some((name, v)) = line.split_once(':') {
+                    if name.eq_ignore_ascii_case("content-length") {
+                        n = v.trim().parse().unwrap();
+                    }
+                    if name.eq_ignore_ascii_case("authorization") {
+                        authorized = v.trim() == format!("Bearer {token}");
+                    }
+                }
+            }
+            assert!(authorized);
+            let mut payload = vec![0; n];
+            reader.read_exact(&mut payload).unwrap();
+            let fields: Value = serde_json::from_slice(&payload).unwrap();
+            assert!(fields.get("password").is_none());
+            let user = &fields["username"];
+            let body = match fields["action"].as_str().unwrap() {
+                "overview" => json!({"username":user}),
+                "profile" => json!({"protocol":fields["protocol"],"content":user,"resourceId":WA}),
+                "resources" => json!({"items":[],"limits":{}}),
+                "issueResource" => json!({"item":{"label":fields["label"],"protocol":fields["protocol"],"username":user}}),
+                "openResource" => json!({"protocol":"whatsapp","content":user,"resourceId":fields["id"]}),
+                "revokeResource" => json!({"item":{"id":fields["id"],"state":"revoked"}}),
+                "activity" => json!({"ok":true}),
+                "connectionAccess" => json!({"allowed":false}),
+                "access" => json!({"allowed":["whatsapp","openvpn"]}),
+                _ => unreachable!(),
+            }
+            .to_string();
+            let status = if blocked.load(Ordering::Acquire) {
+                "403 Forbidden"
+            } else {
+                "200 OK"
+            };
+            write!(reader.get_mut(),"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
+        }
+    });
+    let legacy = Arc::new(Portal {
+        identity: Mutex::new(Identity::open(&dir, &dir).unwrap()),
+        leases: Arc::new(Mutex::new(Leases::new(&dir))),
+        policy: dir.clone(),
+        endpoint: Endpoint::new("portal.example", 5222, 587).unwrap(),
+        server: radius_addr,
+        secret: Zeroizing::new(secret.to_vec()),
+        ttl: Duration::from_secs(60),
+        locations: Default::default(),
+        attempts: Default::default(),
+        slots: Semaphore::new(8),
+    });
+    let central = Central::open(
+        legacy.clone(),
+        &format!("http://{addr}/internal/portal"),
+        &dir,
+        &dir,
+    )
+    .unwrap();
+    let ip = "127.0.0.10".parse().unwrap();
+    let other = "127.0.0.11".parse().unwrap();
+    let login = |user: &str, password: &str| {
+        central.handle(
+            request(
+                "/api/login",
+                "",
+                Some(json!({"username":user,"password":password})),
+            ),
+            ip,
+        )
+    };
+    assert_eq!(login("alice", "wrong").status(), 401);
+    let logged = login("alice", "password");
+    let cookie = |r: Reply| {
+        assert_eq!(r.status(), 200);
+        let v = r.headers()["set-cookie"].to_str().unwrap();
+        assert!(v.contains("HttpOnly") && v.contains("Secure") && v.contains("Max-Age=90"));
+        v.split(';').next().unwrap().to_string()
+    };
+    let alice = cookie(logged);
+    let bob = cookie(login("bob", "password"));
+    {
+        let mut state = central.state.lock().unwrap();
+        let mut records = state.browsers.records().unwrap().clone();
+        let sample = records
+            .values()
+            .find(|b| b.username == "bob")
+            .unwrap()
+            .clone();
+        for n in 1..64 {
+            records.insert(digest(&format!("fixture-{n}")), sample.clone());
+        }
+        state.browsers.save(records).unwrap();
+    }
+    let full = central.handle(
+        request(
+            "/api/login",
+            &alice,
+            Some(json!({"username":"bob","password":"password"})),
+        ),
+        ip,
+    );
+    assert_eq!(full.status(), 429);
+    assert_eq!(full.headers()["retry-after"], "60");
+    auth.join().unwrap();
+    let account =
+        |cookie: &str| value(&central.handle(request("/api/me?days=7", cookie, None), ip));
+    let a = account(&alice);
+    let b = account(&bob);
+    assert_eq!(a["username"], "alice");
+    assert_eq!(a["sessions"][0]["active"], true);
+    assert!(a["sessions"][0]["lastSeenAt"].is_string());
+    assert_eq!(a["sessions"].as_array().unwrap().len(), 1);
+    let bob_device = &b["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["current"] == true)
+        .unwrap()["id"];
+    let revoke = |cookie: &str| {
+        central.handle(
+            request(
+                "/api/devices/revoke",
+                cookie,
+                Some(json!({"id":bob_device})),
+            ),
+            ip,
+        )
+    };
+    assert_eq!(revoke(&alice).status(), 404);
+    assert_eq!(revoke(&bob).status(), 200);
+    assert_eq!(
+        central.handle(request("/api/me", &bob, None), ip).status(),
+        401
+    );
+    let mut cross = request("/api/profiles/openvpn", &alice, Some(json!({})));
+    cross
+        .headers_mut()
+        .insert("origin", "https://unrelated.example".parse().unwrap());
+    assert_eq!(central.handle(cross, ip).status(), 403);
+    let profile = central.handle(
+        request(
+            "/api/profiles/whatsapp",
+            &alice,
+            Some(json!({"username":"bob"})),
+        ),
+        ip,
+    );
+    assert_eq!(value(&profile)["content"], "alice");
+    assert!(legacy
+        .leases
+        .lock()
+        .unwrap()
+        .attribution(ip, SystemTime::now())
+        .is_some());
+    let issued = json!({"protocol":"whatsapp","label":"Tablet","requestId":WA});
+    let result = central.handle(
+        request("/api/resources/issue", &alice, Some(issued.clone())),
+        ip,
+    );
+    assert_eq!(result.status(), 200);
+    assert_eq!(value(&result)["item"]["username"], "alice");
+    assert_eq!(
+        central
+            .handle(
+                request("/api/resources/issue", "", Some(issued.clone())),
+                ip
+            )
+            .status(),
+        401
+    );
+    let mut invalid = issued;
+    invalid["username"] = "bob".into();
+    assert_eq!(
+        central
+            .handle(request("/api/resources/issue", &alice, Some(invalid)), ip)
+            .status(),
+        400
+    );
+    assert_eq!(
+        central
+            .handle(
+                request("/api/resources/open", &alice, Some(json!({"id":WA}))),
+                ip
+            )
+            .status(),
+        200
+    );
+    assert_eq!(
+        central
+            .handle(
+                request(
+                    "/api/resources/revoke",
+                    &alice,
+                    Some(json!({"id":"bad-id"}))
+                ),
+                ip
+            )
+            .status(),
+        400
+    );
+    assert_eq!(
+        central
+            .handle(request("/api/resources", &alice, None), ip)
+            .status(),
+        200
+    );
+    assert!(!central.permits_openvpn("alice"));
+    let proof = value(&central.handle(request("/network-status", &alice, None), other));
+    assert_eq!(proof["reason"], "network-changed");
+    let renew = || {
+        request(
+            "/network-renew",
+            &alice,
+            Some(json!({"changeId":proof["changeId"],"csrf":proof["csrf"]})),
+        )
+    };
+    assert_eq!(central.handle(renew(), other).status(), 200);
+    assert_eq!(central.handle(renew(), other).status(), 409);
+    assert!(legacy
+        .leases
+        .lock()
+        .unwrap()
+        .attribution(ip, SystemTime::now())
+        .is_none());
+    disabled.store(true, Ordering::Release);
+    assert_eq!(
+        central
+            .handle(
+                request("/api/profiles/openvpn", &alice, Some(json!({}))),
+                ip
+            )
+            .status(),
+        403
+    );
+    assert_eq!(
+        central
+            .handle(request("/api/logout", &alice, Some(json!({}))), other)
+            .status(),
+        200
+    );
+    assert!(legacy
+        .leases
+        .lock()
+        .unwrap()
+        .attribution(other, SystemTime::now())
+        .is_none());
+    assert_eq!(
+        central
+            .handle(request("/api/me", &alice, None), ip)
+            .status(),
+        401
+    );
+    drop(central);
+    stop.store(true, Ordering::Release);
+    drop(std::net::TcpStream::connect(addr).unwrap());
+    backend.join().unwrap();
+    fs::remove_dir_all(dir).unwrap();
+}
