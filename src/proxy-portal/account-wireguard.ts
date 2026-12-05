@@ -40,6 +40,31 @@ function ownsPeer(row: z.infer<typeof peerRow>, name: string) {
   return readUserComment(row.comment)?.user === name;
 }
 
+function checkedPeer(
+  rows: z.infer<typeof peerRow>[],
+  key: string,
+  name: string,
+  checkExpiry: boolean,
+) {
+  const row = rows[0];
+  if (rows.length !== 1 || !row || row["public-key"] !== key || !ownsPeer(row, name))
+    throw new AccountError(
+      409,
+      "The assigned client key must match exactly one WireGuard peer tagged for this account.",
+    );
+  if (
+    checkExpiry &&
+    isExpired(readUserComment(row.comment)?.expires, new Date().toISOString().slice(0, 10))
+  )
+    throw new AccountError(409, "The assigned WireGuard peer has expired.");
+  return row;
+}
+
+export async function assertDownloadablePeer(device: string, user: string, key: string) {
+  const row = checkedPeer(await queryPeers(device, key), key, user, true);
+  if (row.disabled) throw new AccountError(403, "The assigned WireGuard peer is disabled.");
+}
+
 export async function syncVerifiedPeer(
   device: string,
   name: string,
@@ -59,17 +84,7 @@ export async function syncVerifiedPeer(
   };
   const rows = await queryPeers(device, key);
   if (rows.length === 0 && !enabled && allowMissing) return; // A removed peer is already inaccessible.
-  const row = rows[0];
-  if (rows.length !== 1 || !row || row["public-key"] !== key || !ownsPeer(row, name))
-    throw new AccountError(
-      409,
-      "The assigned client key must match exactly one WireGuard peer tagged for this account.",
-    );
-  if (
-    enabled &&
-    isExpired(readUserComment(row.comment)?.expires, new Date().toISOString().slice(0, 10))
-  )
-    throw new AccountError(409, "The assigned WireGuard peer has expired.");
+  const row = checkedPeer(rows, key, name, enabled);
   if (row.disabled === !enabled) return;
   allowed();
   const match = new Cmd("/interface wireguard peers find where")

@@ -28,6 +28,17 @@ test("downloads exact VPN assignments and keeps the administrator inventory free
   );
   try {
     const body = "client\nremote vpn.example.test 1194\n<key>\nprivate-example\n</key>\n";
+    for (const directive of [
+      "up",
+      "plugin",
+      "config",
+      "management",
+      "<connection>\nup\n</connection>",
+    ]) {
+      await expect(
+        setAccountVpnProfile("home", "alice", "openvpn", `${body + directive}\n`),
+      ).rejects.toMatchObject({ status: 400 });
+    }
     await setAccountVpnProfile("home", "user/../ALICE", "openvpn", body);
     expect(await listAccountVpnProfiles("home")).toEqual([
       { username: "user/../ALICE", protocol: "openvpn" },
@@ -68,6 +79,12 @@ test("WireGuard binding derives the uploaded client key and rejects a different 
     ]),
   );
   try {
+    for (const extra of ["PostUp = unused", `[Interface]\nPrivateKey = ${privateKey}`]) {
+      await expect(
+        setAccountVpnProfile("home", "alice", "wireguard", `${config}\n${extra}`),
+      ).rejects.toMatchObject({ status: 400 });
+    }
+    expect(run.mock.calls).toHaveLength(0);
     await expect(
       setAccountVpnProfile("home", "alice", "wireguard", config, true),
     ).rejects.toMatchObject({ status: 409 });
@@ -81,7 +98,28 @@ test("WireGuard binding derives the uploaded client key and rejects a different 
       ]),
     );
     await setAccountVpnProfile("home", "alice", "wireguard", config, false);
+    await expect(accountProfile("home", "alice", "wireguard")).rejects.toMatchObject({
+      status: 403,
+    });
+    run.mockResolvedValue(
+      JSON.stringify([
+        { ".id": "*1", "public-key": publicKey, comment: "vpn-user: bob", disabled: false },
+      ]),
+    );
+    await expect(accountProfile("home", "alice", "wireguard")).rejects.toMatchObject({
+      status: 409,
+    });
+    run.mockResolvedValue(
+      JSON.stringify([
+        { ".id": "*1", "public-key": publicKey, comment: "vpn-user: alice", disabled: false },
+      ]),
+    );
     expect((await accountProfile("home", "alice", "wireguard")).content).toBe(config);
+    run.mockResolvedValue(
+      JSON.stringify([
+        { ".id": "*1", "public-key": publicKey, comment: "vpn-user: alice", disabled: true },
+      ]),
+    );
     await setAccountVpnProfile("home", "alice", "wireguard", null);
     expect(await hasAccountVpnProfile("home", "alice", "wireguard")).toBe(false);
   } finally {

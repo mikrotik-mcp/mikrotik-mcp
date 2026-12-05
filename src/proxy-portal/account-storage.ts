@@ -102,16 +102,133 @@ export async function withAccountDb<T>(run: (db: Database) => T): Promise<T> {
   return run(await accountStore.database);
 }
 
+function invalidProfile(): never {
+  throw new AccountError(
+    400,
+    "Upload a self-contained client profile with declarative connection settings. Local commands, configuration includes and ambiguous keys are not supported.",
+  );
+}
+
+const vpnOptions = new Set(
+  (
+    "client tls-client dev dev-type proto remote remote-random remote-random-hostname resolv-retry " +
+    "connect-retry connect-retry-max connect-timeout connect-timeout-max nobind local port rport lport " +
+    "persist-key persist-tun persist-local-ip persist-remote-ip keepalive ping ping-restart ping-exit " +
+    "auth auth-nocache auth-retry cipher data-ciphers data-ciphers-fallback ncp-ciphers " +
+    "tls-version-min tls-version-max tls-cipher tls-ciphersuites key-direction remote-cert-tls " +
+    "verify-x509-name peer-fingerprint remote-cert-ku remote-cert-eku auth-user-pass " +
+    "pull pull-filter route route-ipv6 route-nopull route-metric route-delay route-gateway " +
+    "redirect-gateway redirect-private ifconfig ifconfig-ipv6 topology " +
+    "dhcp-option block-outside-dns register-dns tun-mtu tun-mtu-extra mssfix fragment mtu-disc " +
+    "sndbuf rcvbuf socket-flags explicit-exit-notify float fast-io push-peer-info " +
+    "compress comp-lzo allow-compression verb mute mute-replay-warnings " +
+    "reneg-sec reneg-bytes reneg-pkts tls-timeout hand-window tran-window tls-exit " +
+    "inactive session-timeout server-poll-timeout auth-token-user echo " +
+    "ca cert key tls-auth tls-crypt tls-crypt-v2 pkcs12 extra-certs"
+  ).split(/\s+/),
+);
+const vpnInline = new Set([
+  "ca",
+  "cert",
+  "key",
+  "tls-auth",
+  "tls-crypt",
+  "tls-crypt-v2",
+  "pkcs12",
+  "extra-certs",
+  "auth-user-pass",
+  "peer-fingerprint",
+]);
+function validateOpenVpn(content: string) {
+  let block = "",
+    connection = false,
+    client = false,
+    remote = false;
+  for (const raw of content.split(/\r\n|[\r\n]/)) {
+    const line = raw.trim();
+    if (block) {
+      if (line === `</${block}>`) block = "";
+      else if (line.startsWith("<")) invalidProfile();
+      continue;
+    }
+    if (!line || line.startsWith("#") || line.startsWith(";")) continue;
+    if (line === "<connection>" && !connection) {
+      connection = true;
+      continue;
+    }
+    if (line === "</connection>" && connection) {
+      connection = false;
+      continue;
+    }
+    const tag = /^<([a-z0-9-]+)>$/.exec(line)?.[1];
+    if (tag && vpnInline.has(tag)) {
+      block = tag;
+      continue;
+    }
+    const option = /^(?:--)?([a-z0-9-]+)(?:[ \t]+(.*))?$/.exec(line);
+    if (!option || !vpnOptions.has(option[1]!) || line.endsWith("\\")) invalidProfile();
+    // Files must travel inside the assigned profile. Bare auth-user-pass prompts the client.
+    if (
+      vpnInline.has(option[1]!) &&
+      option[1] !== "peer-fingerprint" &&
+      !(option[1] === "auth-user-pass" && !option[2]) &&
+      option[2] !== "[inline]"
+    )
+      invalidProfile();
+    if (option[1] === "client" && !option[2]) client = true;
+    if (option[1] === "remote" && option[2]) remote = true;
+  }
+  if (block || connection || !client || !remote) invalidProfile();
+}
+
 function vpnKey(content: string): string {
-  const sections = content.split(/^\s*\[([^\]\r\n]+)\]\s*$/m);
-  const interfaceText = sections[sections.indexOf("Interface") + 1] ?? "";
-  const matches = [...interfaceText.matchAll(/^\s*PrivateKey\s*=\s*([A-Za-z0-9+/]{43}=)\s*$/gm)];
-  if (matches.length !== 1 || !sections.includes("Interface") || !sections.includes("Peer"))
+  let section = "",
+    hasInterface = false,
+    hasPeer = false,
+    encoded = "";
+  const ifaceKeys = new Set([
+    "privatekey",
+    "address",
+    "listenport",
+    "dns",
+    "mtu",
+    "table",
+    "fwmark",
+  ]);
+  const peerKeys = new Set([
+    "publickey",
+    "presharedkey",
+    "endpoint",
+    "allowedips",
+    "persistentkeepalive",
+  ]);
+  for (const raw of content.split(/\r\n|[\r\n]/)) {
+    const line = raw.split("#", 1)[0]!.trim();
+    if (!line) continue;
+    const tag = /^\[(Interface|Peer)\]$/i.exec(line)?.[1]?.toLowerCase();
+    if (tag) {
+      if (tag === "interface" && hasInterface) invalidProfile();
+      section = tag;
+      if (tag === "interface") hasInterface = true;
+      else hasPeer = true;
+      continue;
+    }
+    const option = /^([A-Za-z]+)\s*=\s*(.+)$/.exec(line);
+    if (!option || !section) invalidProfile();
+    const name = option[1]!.toLowerCase();
+    if (!(section === "interface" ? ifaceKeys : peerKeys).has(name)) invalidProfile();
+    if (name === "privatekey") {
+      if (encoded) invalidProfile();
+      encoded = option[2]!.trim();
+    }
+  }
+  if (!hasInterface || !hasPeer || !/^[A-Za-z0-9+/]{43}=$/.test(encoded))
     throw new AccountError(
       400,
-      "Upload a WireGuard client config with an interface private key and peer.",
+      "Upload a WireGuard client config with one interface private key and peer.",
     );
-  const key = Buffer.from(matches[0]![1]!, "base64");
+  const key = Buffer.from(encoded, "base64");
+  if (key.toString("base64") !== encoded) invalidProfile();
   const privateKey = createPrivateKey({
     format: "der",
     type: "pkcs8",
@@ -140,8 +257,7 @@ export async function setAccountVpnProfile(
     )
       throw new AccountError(400, "The client profile exceeds the accepted format or size.");
     if (protocol === "wireguard") peer = vpnKey(content);
-    else if (!/^\s*client\s*$/m.test(content) || !/^\s*remote\s+\S+/m.test(content))
-      throw new AccountError(400, "Upload an OpenVPN client profile with a remote endpoint.");
+    else validateOpenVpn(content);
   }
   const persist = () =>
     withAccountDb((db) =>
@@ -234,5 +350,9 @@ export async function readAccountVpnProfile(
   );
   if (!result)
     throw new AccountError(404, "Your administrator has not assigned a client profile yet.");
+  if (protocol === "wireguard") {
+    const { assertDownloadablePeer } = await import("./account-wireguard");
+    await assertDownloadablePeer(device, username, vpnKey(result.content));
+  } else validateOpenVpn(result.content);
   return result.content;
 }
