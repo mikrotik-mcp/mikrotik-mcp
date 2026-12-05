@@ -1,0 +1,521 @@
+/* Policy cells, sticky headings and report scope share the dashboard's semantic colours. */
+.pam {
+  --pam-line: var(--line);
+  --pam-accent: var(--success);
+  --pam-paper: var(--surface-2);
+  --pam-alt: color-mix(in srgb, var(--surface-2) 85%, var(--surface-3));
+  min-width: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 17px;
+  background: var(--pam-paper);
+  color: var(--foreground);
+  container-type: inline-size;
+}
+.pam-head,
+.pam-tools,
+.pam-foot,
+.pam-heading,
+.pam-search,
+.pam-name,
+.pam-summary,
+.pam-foot > span {
+  display: flex;
+  align-items: center;
+}
+.pam-head {
+  position: relative;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding: 22px 24px 18px;
+  border-radius: inherit;
+  background: linear-gradient(112deg, var(--sig-fill), transparent 60%);
+}
+.pam-heading {
+  gap: 13px;
+  min-width: 0;
+}
+.pam-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid color-mix(in srgb, var(--pam-accent) 28%, var(--pam-line));
+  border-radius: 11px;
+  color: var(--pam-accent);
+  background: linear-gradient(145deg, var(--sig-soft), var(--pam-paper));
+}
+.pam-heading h2 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: clamp(20px, 2.2vw, 27px);
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  font-weight: 650;
+}
+.pam-heading p {
+  margin: 5px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.pam-summary {
+  gap: 9px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.pam-summary b {
+  color: var(--foreground);
+  font-family: var(--font-mono, monospace);
+  font-weight: 600;
+}
+.pam-signal {
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  height: 21px;
+}
+.pam-signal i {
+  width: 4px;
+  height: 12px;
+  background: var(--line-2);
+  border-radius: 1px;
+  transform: skewY(-18deg);
+}
+.pam-signal i:nth-child(2) {
+  height: 14px;
+}
+.pam-signal i:nth-child(3) {
+  height: 16px;
+}
+.pam-signal i:nth-child(4) {
+  height: 18px;
+}
+.pam-signal i:nth-child(5) {
+  height: 20px;
+}
+.pam-signal i[data-active="true"] {
+  background: var(--pam-accent);
+}
+.pam-tools {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 6px 24px 16px;
+}
+.pam-filters {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  border: 1px solid var(--pam-line);
+  border-radius: 8px;
+  padding: 3px;
+  background: var(--pam-alt);
+}
+.pam-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  min-height: 28px;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 550;
+  cursor: pointer;
+  line-height: 1.3;
+}
+.pam-filters button:hover {
+  color: var(--foreground);
+  background: var(--overlay-03);
+}
+.pam-filters button[aria-pressed="true"] {
+  background: var(--surface-3);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.pam-filters button span {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.pam-search {
+  gap: 6px;
+  width: clamp(180px, 30%, 268px);
+}
+.pam-search .monitor-field {
+  width: 100%;
+  min-width: 0;
+}
+.pam :is(.pam-filters button, .pam-name, .pam-col-head button, .pam-cell):focus-visible,
+.pam-drawer-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  z-index: 2;
+}
+.pam-scroll {
+  width: 100%;
+  min-width: 0;
+  border-block: 1px solid var(--pam-line);
+}
+.pam-scroll [data-slot="scroll-area-viewport"] {
+  max-height: min(44svh, 32rem);
+}
+.pam-scroll [data-slot="scroll-area-viewport"] > div {
+  display: block !important;
+}
+.pam-grid {
+  border-spacing: 0;
+  border-collapse: separate;
+  width: 100%;
+  min-width: 725px;
+  table-layout: fixed;
+  text-align: left;
+}
+.pam-grid :is(th, td) {
+  padding: 0;
+  vertical-align: middle;
+  border: 0;
+}
+.pam-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-3);
+  border-bottom: 1px solid var(--line-2);
+}
+.pam-grid .pam-axis,
+.pam-grid .pam-user {
+  position: sticky;
+  left: 0;
+  box-shadow: 1px 0 var(--line-2);
+  background: var(--pam-paper);
+}
+.pam-grid .pam-axis {
+  z-index: 4;
+  width: clamp(145px, 19%, 230px);
+  background: var(--surface-3);
+}
+.pam-axis div,
+.pam-user > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 12px 0 17px;
+}
+.pam-axis div {
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-weight: 550;
+}
+.pam-grid .pam-col-head {
+  border-left: 1px solid var(--pam-line);
+}
+.pam-col-head button {
+  display: grid;
+  grid-template-columns: 23px 1fr;
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 5px;
+  row-gap: 2px;
+  position: relative;
+  width: 100%;
+  min-height: 65px;
+  padding: 10px 6px 10px 10px;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.pam-col-head[data-protocol="openvpn"] {
+  --pam-protocol-ink: var(--warning);
+}
+.pam-col-head[data-protocol="wireguard"] {
+  --pam-protocol-ink: var(--entity-3);
+}
+.pam-col-head[data-protocol="socks5"] {
+  --pam-protocol-ink: var(--text-secondary);
+}
+.pam-col-head[data-protocol="mtproxy"] {
+  --pam-protocol-ink: var(--chart-1);
+}
+.pam-col-head[data-protocol="whatsapp"] {
+  --pam-protocol-ink: var(--success);
+}
+.pam-proto-icon {
+  grid-row: span 2;
+  width: 23px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--pam-protocol-ink);
+  background: color-mix(in srgb, var(--pam-protocol-ink) 9%, transparent);
+}
+.pam-col-head strong {
+  font-size: 11.5px;
+  line-height: 1.25;
+  font-weight: 650;
+}
+.pam-col-head small,
+.pam-cell-text small {
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 450;
+  line-height: 1.25;
+}
+.pam-header-arrow {
+  position: absolute;
+  inset: auto 5px 4px auto;
+  color: var(--pam-accent);
+  opacity: 0;
+}
+.pam-grid .pam-col-head[data-current="true"] {
+  box-shadow: inset 0 3px var(--pam-accent);
+  background: color-mix(in srgb, var(--surface-3) 93%, var(--sig));
+}
+.pam-col-head[data-current="true"] .pam-proto-icon,
+.pam-col-head button:hover .pam-proto-icon {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pam-protocol-ink) 26%, transparent);
+}
+.pam-col-head[data-current="true"] .pam-header-arrow,
+.pam-col-head button:hover .pam-header-arrow {
+  opacity: 1;
+}
+.pam-grid tbody :is(td, th) {
+  border-bottom: 1px solid var(--pam-line);
+}
+.pam-grid tbody tr:last-child :is(td, th) {
+  border-bottom: 0;
+}
+.pam-grid td {
+  border-left: 1px solid var(--pam-line);
+  background: var(--pam-paper);
+  padding: 3px;
+}
+.pam-grid td[data-current="true"] {
+  background: color-mix(in srgb, var(--pam-paper) 97%, var(--sig));
+}
+.pam-grid .pam-user {
+  z-index: 1;
+}
+.pam-grid tr[data-current="true"] .pam-user {
+  box-shadow:
+    inset 3px 0 var(--pam-accent),
+    1px 0 var(--line-2);
+}
+.pam-user > div {
+  padding-right: 7px;
+  min-width: 0;
+}
+.pam-name {
+  min-width: 0;
+  gap: 8px;
+  min-height: 36px;
+  border: 0;
+  padding: 0;
+  text-align: start;
+  color: var(--foreground);
+  background: transparent;
+  cursor: pointer;
+}
+.pam-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 570;
+  font-size: 12px;
+}
+.pam-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  font-size: 9px;
+  letter-spacing: -0.03em;
+  font-family: var(--font-mono, monospace);
+  background: var(--surface-3);
+  color: var(--text-secondary);
+}
+.pam-avatar[data-disabled="true"] {
+  color: var(--muted-foreground);
+  border-style: dashed;
+}
+.pam-cell {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  position: relative;
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.pam-cell[aria-pressed="true"] {
+  background: var(--sig-soft);
+  border-color: color-mix(in srgb, var(--pam-accent) 63%, transparent);
+}
+.pam-grid tbody tr:hover .pam-cell:not([aria-pressed="true"]) {
+  background: var(--overlay-02);
+}
+.pam-grid .pam-cell:hover {
+  border-color: var(--line-2);
+  background: var(--overlay-03);
+}
+.pam-cell-icon {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  flex: none;
+  border-radius: 5px;
+}
+.pam-cell-text {
+  display: grid;
+  gap: 1px;
+}
+.pam-cell-text strong {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-weight: 550;
+}
+.pam-cell[data-state="allowed"] .pam-cell-icon {
+  background: var(--sig-soft);
+  color: var(--pam-accent);
+}
+.pam-cell[data-state="allowed"] .pam-cell-text strong {
+  color: var(--pam-accent);
+}
+.pam-cell[data-state="blocked"] .pam-cell-icon {
+  color: var(--text-secondary);
+  background: var(--overlay-03);
+}
+.pam-cell[data-state="native"] .pam-cell-icon {
+  color: var(--muted-foreground);
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--line) 3px 4px);
+}
+.pam-cell:is(
+    [data-state="off"],
+    [data-state="disabled"],
+    [data-state="replaced"],
+    [data-state="stale"],
+    [data-state="unknown"]
+  )
+  .pam-cell-icon {
+  color: var(--muted-foreground);
+}
+.pam-cell[data-explicit="true"] .pam-cell-text small {
+  font-weight: 650;
+}
+.pam-pending {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--warning);
+}
+.pam-empty {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  padding: 14px;
+}
+.pam-foot {
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 18px;
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+.pam-foot > span {
+  gap: 6px;
+}
+.pam-pages {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.pam-drawer-link {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--success);
+  cursor: pointer;
+}
+@container (max-width:760px) {
+  .pam-head {
+    padding: 18px 16px 13px;
+  }
+  .pam-tools {
+    padding: 4px 16px 13px;
+  }
+  .pam-grid {
+    min-width: 740px;
+  }
+  .pam-grid .pam-axis {
+    width: 140px;
+  }
+  .pam-user > div,
+  .pam-axis div {
+    padding-left: 9px;
+  }
+}
+@container (max-width:535px) {
+  .pam-heading {
+    align-items: flex-start;
+  }
+  .pam-mark {
+    width: 33px;
+    height: 33px;
+  }
+  .pam-summary {
+    margin-left: 46px;
+  }
+  .pam-search {
+    width: 100%;
+  }
+  .pam-grid .pam-axis {
+    width: 124px;
+  }
+  .pam-avatar {
+    display: none;
+  }
+  .pam-foot {
+    align-items: flex-start;
+    padding: 10px 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pam-cell,
+  .pam-col-head button,
+  .pam-filters button {
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .pam-header-arrow {
+    transition: opacity 0.15s ease;
+  }
+}

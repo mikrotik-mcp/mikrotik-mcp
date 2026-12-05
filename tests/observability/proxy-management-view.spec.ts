@@ -401,70 +401,148 @@ test("read-only policy disables writes and a router without a policy shows no pe
   expect(postJson).not.toHaveBeenCalled();
 });
 
-test("deep links both protocols to the specified RADIUS router and honours browser navigation", async () => {
+const testProtocols = ["openvpn", "wireguard", "socks5", "mtproxy", "whatsapp"] as const;
+
+function loadProtocolMatrix(routers: DevicesPayload, usernames = ["alice"]) {
+  const policies = {
+    enabled: true,
+    defaultAllow: false,
+    revision: 1,
+    adopted: true,
+    canEdit: true,
+    overrides: [],
+    pending: [],
+    profiles: [],
+  };
+  vi.mocked(api).mockImplementation(async (path) => {
+    const { pathname } = new URL(path, "https://dashboard.test");
+    if (pathname === "/api/devices") return routers;
+    if (pathname === "/api/portal-admin/matrix")
+      return {
+        accounts: usernames.map((username) => ({ username, globalDisabled: false })),
+        protocols: Object.fromEntries(testProtocols.map((p) => [p, policies])),
+      };
+    if (pathname === "/api/mtproxy/users") return mt;
+    return {};
+  });
+}
+
+function reads(pathname: string) {
+  return vi
+    .mocked(api)
+    .mock.calls.map(([path]) => new URL(path, "https://dashboard.test"))
+    .filter((url) => url.pathname === pathname);
+}
+
+test("deep links into the specified router and protocol and invalidates the matrix on browser navigation", async () => {
   const branch = "branch & north";
-  const routers = {
+  loadProtocolMatrix({
     server: "test",
     defaultDevice: "home",
     devices: [{ name: "home" }, { name: branch }],
-  };
-  vi.mocked(api).mockImplementation(async (path) => (path === "/api/devices" ? routers : mt));
+  } as DevicesPayload);
   const target = protocolAccessHash(branch, "mtproxy");
   expect(parseViewHash(target)).toBe("aaa");
   expect(parseViewHash("#aaa/not-a-tab")).toBeNull();
   history.replaceState(null, "", target);
   try {
     await act(async () => root.render(h(AaaView)));
+    const matrix = host.querySelector("table");
+    expect(
+      matrix
+        ?.querySelector('button[aria-label^="Telegram MTProxy router policy"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
     expect(host.textContent).toContain("MTProxy personal links");
-    expect(api).toHaveBeenCalledWith(
-      `/api/mtproxy/users?device=${encodeURIComponent(branch)}`,
-      expect.anything(),
-    );
-    expect(api).not.toHaveBeenCalledWith(expect.stringContaining("device=home"), expect.anything());
+    expect(
+      reads("/api/mtproxy/users").some((url) => url.searchParams.get("device") === branch),
+    ).toBe(true);
+    const matrixReads = reads("/api/portal-admin/matrix");
+    expect(matrixReads.length).toBeGreaterThan(0);
+    expect(matrixReads.every((url) => url.searchParams.get("device") === branch)).toBe(true);
+    expect(
+      reads("/api/portal-admin/operations").some(
+        (url) =>
+          url.searchParams.get("protocol") === "mtproxy" &&
+          url.searchParams.get("device") === branch,
+      ),
+    ).toBe(true);
     await act(async () => {
       history.replaceState(null, "", "#aaa/protocol-access?device=missing");
       window.dispatchEvent(new Event("hashchange"));
     });
     expect(host.textContent).toContain("Select an enabled router");
-    expect(host.querySelector('[role="switch"]')).toBeNull();
+    expect(host.querySelector('button[aria-label^="alice,"]')).toBeNull();
+    expect(postJson).not.toHaveBeenCalled();
   } finally {
     history.replaceState(null, "", "#aaa");
   }
 });
 
 test.each(["socks5", "whatsapp"] as const)(
-  "adopted %s policy replaces the native access switches",
+  "adopted %s policy shows all five protocols and opens the account report without writing a grant",
   async (protocol) => {
-    const routers = { server: "test", defaultDevice: "home", devices: [{ name: "home" }] };
-    const policy = {
-      enabled: true,
-      defaultAllow: false,
-      revision: 1,
-      adopted: true,
-      canEdit: true,
-      accounts: [{ username: "alice", globalDisabled: false }],
-      overrides: [],
-      pending: [],
-      profiles: [],
-    };
-    vi.mocked(api).mockImplementation(async (path) => (path === "/api/devices" ? routers : policy));
+    loadProtocolMatrix(devices());
     history.replaceState(null, "", protocolAccessHash("home", protocol));
     try {
       await act(async () => root.render(h(AaaView)));
-      expect(host.textContent).toContain("Proxy portal access");
-      expect(host.textContent).toContain("alice");
-      expect(host.textContent).not.toContain("Select all");
-      expect(api).not.toHaveBeenCalledWith(
-        expect.stringContaining(
-          protocol === "socks5" ? "/api/socks/access" : "/api/whatsapp/access",
-        ),
-        expect.anything(),
-      );
+      const cells = host.querySelectorAll<HTMLButtonElement>('table button[aria-label^="alice,"]');
+      expect(cells).toHaveLength(5);
+      const label = protocol === "socks5" ? "SOCKS5" : "WhatsApp Proxy";
+      const chosen = Array.from(cells).find((cell) =>
+        cell.getAttribute("aria-label")?.startsWith(`alice, ${label}:`),
+      )!;
+      await act(async () => chosen.click());
+      for (const endpoint of ["operations", "history"]) {
+        const scoped = reads(`/api/portal-admin/${endpoint}`).some(
+          (url) =>
+            url.searchParams.get("username") === "alice" &&
+            url.searchParams.get("protocol") === protocol &&
+            url.searchParams.get("device") === "home",
+        );
+        expect(scoped).toBe(true);
+      }
+      expect(chosen.getAttribute("aria-pressed")).toBe("true");
+      expect(postJson).not.toHaveBeenCalled();
+      expect(
+        reads(protocol === "socks5" ? "/api/socks/access" : "/api/whatsapp/access"),
+      ).toHaveLength(0);
     } finally {
       history.replaceState(null, "", "#aaa");
     }
   },
 );
+
+test("pages a large directory and filters across accounts outside the rendered page", async () => {
+  const usernames = Array.from({ length: 95 }, (_, i) => `user-${String(i + 1).padStart(3, "0")}`);
+  loadProtocolMatrix(devices(), usernames);
+  history.replaceState(null, "", protocolAccessHash("home", "socks5"));
+  try {
+    await act(async () => root.render(h(AaaView)));
+    const matrix = host.querySelector("table")!;
+    expect(matrix.querySelectorAll("tbody tr").length).toBe(40);
+    const next = host.querySelector<HTMLButtonElement>('[aria-label="Next accounts"]')!;
+    await act(async () => next.click());
+    expect(matrix.querySelector("tbody tr")?.textContent).toContain("user-041");
+    await act(async () => next.click());
+    expect(matrix.querySelectorAll("tbody tr").length).toBe(15);
+    expect(next.disabled).toBe(true);
+    const input = host.querySelector<HTMLInputElement>('[aria-label="Find a matrix account"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        input,
+        "user-001",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(matrix.querySelectorAll("tbody tr").length).toBe(1);
+    expect(matrix.querySelector("tbody tr")?.textContent).toContain("user-001");
+    expect(reads("/api/portal-admin/matrix")).toHaveLength(1);
+    expect(postJson).not.toHaveBeenCalled();
+  } finally {
+    history.replaceState(null, "", "#aaa");
+  }
+});
 
 test("camera and app links carry the same Telegram server, port and exact secret", () => {
   const connection = telegramConnection(

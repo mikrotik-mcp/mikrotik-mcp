@@ -52,7 +52,6 @@ import {
   PageIntro,
   RouterPicker,
   StatusBadge,
-  Segmented,
 } from "./monitoring-ui";
 import type { Tone } from "./monitoring-ui";
 import {
@@ -1839,29 +1838,18 @@ export function AaaView(): ReactNode {
           <AaaHead
             eyebrow="protocol access"
             heading="Protocol access"
-            lead="Choose which proxy services each User Manager account can use."
+            lead="Review account permissions and connection activity across your VPNs and proxies."
             actions={router}
             tabs={tabs}
           />
           <div className="grid min-w-0 gap-4">
-            <Segmented
-              label="Access protocol"
-              value={protocol}
-              onChange={(next: AccessProtocol) => openAccess(device, next)}
-              options={[
-                { value: "openvpn", label: "OpenVPN" },
-                { value: "wireguard", label: "WireGuard" },
-                { value: "socks5", label: "SOCKS5" },
-                { value: "mtproxy", label: "Telegram MTProxy" },
-                { value: "whatsapp", label: "WhatsApp Proxy" },
-              ]}
-            />
             {device ? (
               <>
                 <PortalPolicyPanel
-                  key={`${device}:${protocol}`}
+                  key={device}
                   device={device}
                   protocol={protocol}
+                  selectProtocol={(next) => openAccess(device, next)}
                   unmanagedControls={
                     protocol === "socks5" ? (
                       <SocksUserAccess device={device} />

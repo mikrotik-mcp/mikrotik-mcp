@@ -1,0 +1,137 @@
+import { z } from "zod";
+import type { PortalProtocol } from "../../src/observability/portal-access";
+
+export const matrixProtocols = [
+  "openvpn",
+  "wireguard",
+  "socks5",
+  "mtproxy",
+  "whatsapp",
+] as const satisfies readonly PortalProtocol[];
+export const matrixProtocolLabels: Record<PortalProtocol, string> = {
+  openvpn: "OpenVPN",
+  wireguard: "WireGuard",
+  socks5: "SOCKS5",
+  mtproxy: "Telegram MTProxy",
+  whatsapp: "WhatsApp Proxy",
+};
+
+const accountSchema = z.object({
+  username: z.string(),
+  globalDisabled: z.boolean(),
+  identityChanged: z.boolean().optional(),
+});
+const accountsSchema = z.array(accountSchema);
+const columnSchema = z.object({
+  enabled: z.boolean(),
+  defaultAllow: z.boolean(),
+  revision: z.number().int().nonnegative(),
+  adopted: z.boolean(),
+  canEdit: z.boolean(),
+  overrides: z.array(
+    z.object({ username: z.string(), rule: z.enum(["inherit", "allow", "block"]) }),
+  ),
+  pending: z.array(
+    z.object({ username: z.string(), enabled: z.number(), issue: z.string().nullish() }),
+  ),
+  profiles: z.array(z.string()),
+});
+export const matrixPolicySchema = columnSchema.extend({ accounts: accountsSchema });
+export type MatrixPolicyView = z.infer<typeof matrixPolicySchema>;
+type MatrixAccount = z.infer<typeof accountSchema>;
+
+const responseSchema = z.object({
+  accounts: accountsSchema,
+  protocols: z.record(z.string(), z.unknown()),
+});
+const failedColumn = z.object({ error: z.string() });
+export type MatrixColumn = { view?: MatrixPolicyView; error?: string; accounts: MatrixAccount[] };
+export type MatrixColumns = Record<PortalProtocol, MatrixColumn>;
+
+/** Each protocol has an independent read permission. Keep the readable columns usable if a sibling fails. */
+export function readMatrixColumns(data: unknown, readError?: string): MatrixColumns {
+  const snapshot = data === undefined ? undefined : responseSchema.safeParse(data);
+  const payload = snapshot?.data;
+  const accounts = payload?.accounts ?? [];
+  const columns = matrixProtocols.map((protocol): [PortalProtocol, MatrixColumn] => {
+    if (!payload)
+      return [
+        protocol,
+        { accounts, error: readError ?? (snapshot ? "Unexpected matrix response." : undefined) },
+      ];
+    const raw = payload.protocols[protocol];
+    const parsed = columnSchema.safeParse(raw);
+    if (!parsed.success)
+      return [
+        protocol,
+        {
+          accounts,
+          error: readError ?? failedColumn.safeParse(raw).data?.error ?? "Policy unavailable.",
+        },
+      ];
+    return [
+      protocol,
+      {
+        accounts,
+        error: readError,
+        view: { ...parsed.data, accounts, canEdit: parsed.data.canEdit && !readError },
+      },
+    ];
+  });
+  return Object.fromEntries(columns) as MatrixColumns;
+}
+
+export type MatrixCell = {
+  state: "allowed" | "blocked" | "off" | "native" | "disabled" | "replaced" | "unknown" | "stale";
+  label: string;
+  source: string;
+  explicit: boolean;
+  pending: boolean;
+};
+export function matrixRows(columns: MatrixColumns) {
+  const policies = matrixProtocols.map((protocol) => {
+    const { view, error } = columns[protocol];
+    return {
+      protocol,
+      view,
+      error,
+      rules: new Map(view?.overrides.map((r) => [r.username, r.rule])),
+      pending: new Set(view?.pending.map((r) => r.username)),
+    };
+  });
+  return columns.openvpn.accounts.map((account) => {
+    const cells = policies.map(({ protocol, view, error, rules, pending }) => {
+      const rule = rules.get(account.username) ?? "inherit";
+      const explicit = rule !== "inherit";
+      const base = { explicit, pending: pending.has(account.username) };
+      const cell = (state: MatrixCell["state"], label: string, source: string): MatrixCell => ({
+        ...base,
+        state,
+        label,
+        source,
+      });
+      let value: MatrixCell;
+      if (!view) value = cell("unknown", "Unavailable", "Policy unread");
+      else if (error) value = cell("stale", "Stale", "Refresh needed");
+      else if (account.identityChanged) value = cell("replaced", "Replaced", "RADIUS identity");
+      else if (account.globalDisabled) value = cell("disabled", "Disabled", "RADIUS account");
+      else if (!view.adopted && !explicit) value = cell("native", "Native", "Gateway policy");
+      else if (!view.enabled)
+        value = cell(
+          "off",
+          "Off",
+          explicit ? `${rule === "allow" ? "Allow" : "Block"} override` : "Router policy",
+        );
+      else {
+        const granted = explicit ? rule === "allow" : view.defaultAllow;
+        value = cell(
+          granted ? "allowed" : "blocked",
+          granted ? "Allowed" : "Blocked",
+          explicit ? "Override" : "Default",
+        );
+      }
+      return [protocol, value] as const;
+    });
+    return { account, cells: Object.fromEntries(cells) as Record<PortalProtocol, MatrixCell> };
+  });
+}
