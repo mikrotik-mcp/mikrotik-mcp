@@ -738,11 +738,7 @@ export const DashboardConfigSchema = z.object({
   maxEvents: z.coerce.number().int().positive().default(100_000),
   /** Record tool input/output bodies. Off keeps only metadata. */
   captureBody: z.boolean().default(true),
-  /**
-   * Mask secret-looking input fields (password / key / psk / token / …) before
-   * storing. Off stores inputs verbatim in the dashboard and SQLite — handy for
-   * debugging, but secrets then land on disk. Defaults off per local-debug use.
-   */
+  /** Apply broad field-name masking. Known credential fields are always masked before storage. */
   redactInput: z.boolean().default(false),
   /** Per-body truncation budget in characters. */
   maxBodyBytes: z.coerce.number().int().nonnegative().default(16_384),

@@ -10,9 +10,18 @@
  * minimal — insert, filtered select, get-by-id, prune. All analytics live in the
  * pure `stats.ts` so they need no database and stay unit-testable.
  */
-import { mkdirSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fchmodSync,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+} from "node:fs";
 import { dirname } from "node:path";
 import type { Database } from "bun:sqlite";
+import { auditArguments, auditOutput, redactAuditText } from "./event";
 import type { Risk, ToolEvent } from "./event";
 
 /** Filters accepted by {@link EventStore.query}. */
@@ -71,6 +80,18 @@ interface Row {
 }
 
 function rowToEvent(r: Row): ToolEvent {
+  let args: unknown;
+  let input = r.input;
+  if (input) {
+    try {
+      args = JSON.parse(input);
+      input = JSON.stringify(auditArguments(r.tool, args, false));
+    } catch {
+      // Truncated legacy JSON can end inside an escaped credential or a container env value.
+      input = "[Incomplete input omitted]";
+    }
+  }
+  const diagnostics = r.diagnostics ? JSON.parse(redactAuditText(r.diagnostics)) : {};
   return {
     id: r.id,
     ts: r.ts,
@@ -80,17 +101,22 @@ function rowToEvent(r: Row): ToolEvent {
     device: r.device ?? undefined,
     transport: r.transport ?? undefined,
     deviceTransport: (r.device_transport ?? undefined) as ToolEvent["deviceTransport"],
-    restFallback: r.rest_fallback ?? undefined,
+    restFallback: r.rest_fallback ? redactAuditText(r.rest_fallback) : undefined,
     durationMs: r.duration_ms,
     isError: r.is_error === 1,
-    error: r.error ?? undefined,
-    input: r.input,
-    output: r.output,
+    error: r.error ? redactAuditText(r.error) : undefined,
+    input,
+    output:
+      r.output && r.tool === "invoke_tool" && !args
+        ? "[Incomplete tool capture omitted]"
+        : auditOutput(r.tool, args, r.output, r.is_error === 1),
     outputBytes: r.output_bytes,
     hasStructured: r.has_structured === 1,
     truncated: r.truncated === 1,
-    reason: r.reason ?? undefined,
-    ...(r.diagnostics ? JSON.parse(r.diagnostics) : {}),
+    reason: r.reason ? redactAuditText(r.reason) : undefined,
+    logs: diagnostics.logs,
+    logsTruncated: diagnostics.logsTruncated,
+    bodyCaptured: diagnostics.bodyCaptured,
   };
 }
 
@@ -186,7 +212,7 @@ class SqliteEventStore implements EventStore {
 
   query(filter: EventFilter): ToolEvent[] {
     const where: string[] = [];
-    const params: Record<string, unknown> = {};
+    const params: Record<string, string | number> = {};
     if (filter.tool) {
       where.push("tool = $tool");
       params.$tool = filter.tool;
@@ -220,6 +246,32 @@ class SqliteEventStore implements EventStore {
     const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
     const limit = Math.min(Math.max(filter.limit ?? 200, 1), 5000);
     const offset = Math.max(filter.offset ?? 0, 0);
+    if (filter.q) {
+      // A raw legacy match may be a secret. Count and paginate only visible matches.
+      const needle = filter.q.toLowerCase();
+      const matches: ToolEvent[] = [];
+      let visible = 0;
+      const candidates = this.db.query<Row, Record<string, string | number>>(
+        `SELECT * FROM events ${clause} ORDER BY ts DESC`,
+      );
+      for (const row of candidates.iterate(params)) {
+        const event = rowToEvent(row);
+        const fields = [
+          event.id,
+          event.tool,
+          event.title,
+          event.input,
+          event.output,
+          event.error,
+          event.reason,
+        ];
+        if (!fields.some((value) => value?.toLowerCase().includes(needle))) continue;
+        if (visible++ < offset) continue;
+        matches.push(event);
+        if (matches.length === limit) break;
+      }
+      return matches;
+    }
     const rows = this.db
       .query(`SELECT * FROM events ${clause} ORDER BY ts DESC LIMIT $limit OFFSET $offset`)
       .all({ ...params, $limit: limit, $offset: offset }) as Row[];
@@ -276,20 +328,56 @@ class SqliteEventStore implements EventStore {
   }
 }
 
+/** SQLite derives new sidecar permissions from the main file. Secure previous sidecars before reopening. */
+function protectAuditFile(path: string, create: boolean) {
+  let fd: number;
+  try {
+    fd = openSync(
+      path,
+      constants.O_RDWR |
+        constants.O_NOFOLLOW |
+        constants.O_NONBLOCK |
+        (create ? constants.O_CREAT : 0),
+      0o600,
+    );
+  } catch (error) {
+    if (!create && (error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  try {
+    const file = fstatSync(fd);
+    const uid = process.getuid?.();
+    if (!file.isFile() || file.nlink !== 1 || (uid !== undefined && file.uid !== uid))
+      throw new Error(
+        "Dashboard audit storage requires a single-link regular file owned by the service.",
+      );
+    if (uid !== undefined && (file.mode & 0o077) !== 0) fchmodSync(fd, 0o600);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /**
  * Open (or create) a SQLite-backed event store at `path` (`:memory:` for an
  * ephemeral store). Dynamically imports `bun:sqlite` so this module is safe to
  * reference from Node-loaded code paths that never call it.
  */
 export async function openSqliteStore(path: string): Promise<EventStore> {
-  // Ensure the parent directory exists (e.g. ~/.mikrotik-mcp) for file-backed
-  // stores; skip for the special in-memory database.
   if (path !== ":memory:") {
-    try {
-      mkdirSync(dirname(path), { recursive: true });
-    } catch {
-      // best-effort; opening the DB will surface a real failure
+    const parent = dirname(path);
+    mkdirSync(parent, { recursive: true, mode: 0o700 });
+    const dir = lstatSync(parent);
+    const uid = process.getuid?.();
+    if (
+      !dir.isDirectory() ||
+      (uid !== undefined && ((dir.mode & 0o022) !== 0 || (dir.uid !== uid && dir.uid !== 0)))
+    ) {
+      throw new Error(
+        "The dashboard audit directory must be protected against other local writers.",
+      );
     }
+    protectAuditFile(path, true);
+    for (const suffix of ["-wal", "-shm", "-journal"]) protectAuditFile(path + suffix, false);
   }
   const { Database } = await import("bun:sqlite");
   const db = new Database(path, { create: true });

@@ -392,6 +392,8 @@ test("legacy unredacted input is masked at lookup without modifying the stored r
     "legacy",
     { captureBody: true, redactInput: false, maxBodyBytes: 1000 },
   );
+  // Represent a row written by a version predating mandatory credential masking.
+  event.input = '{"password":"legacy-secret"}';
   rows.set("legacy", event);
   const result = await lookup()({ call_id: "legacy" });
   expect(text(result)).not.toContain("legacy-secret");
