@@ -132,7 +132,7 @@ From the repository root, build a local image, then exercise chat, media and the
 
 ```sh
 IMAGE=docker.io/alimaster/mikrotik-whatsapp-proxy
-VERSION=1.3.1
+VERSION=1.4.0
 cargo test --locked --manifest-path deployments/portal/Cargo.toml -p whatsapp-portal
 docker buildx build --target portal --load --tag "${IMAGE}:${VERSION}" deployments/portal
 ```

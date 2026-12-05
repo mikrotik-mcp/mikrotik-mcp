@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 const assets = new URL("../deployments/portal/crates/gateway/central/", import.meta.url);
 const html = readFileSync(new URL("index.html", assets), "utf8");
 const script = readFileSync(new URL("portal.js", assets), "utf8");
+const locale = readFileSync(new URL("locale.js", assets), "utf8");
 const windows: Window[] = [];
 
 afterEach(async () => {
@@ -71,6 +72,8 @@ async function start(reports: Record<number, ReturnType<typeof report>>) {
     });
   });
   Object.defineProperty(win, "fetch", { value: fetch });
+  win.eval(locale);
+  win.eval("portalLocale.mount()");
   win.eval(script);
   await vi.waitFor(() =>
     expect(page.getElementById("account")?.hasAttribute("hidden")).toBe(false),
@@ -155,4 +158,26 @@ test("distinguishes an unmeasured period from measured zero traffic without inve
   expect(page.querySelector(".wheel-total")?.textContent).toBe("Download0 B");
   expect(page.querySelector(".share-ledger tbody")?.textContent).toBe("SOCKS50 B—");
   expect(page.querySelectorAll(".share-slices circle")).toHaveLength(0);
+});
+
+test("translates daily UTC dates and service shares without changing the report or reloading it", async () => {
+  const { page, button, fetch } = await start({
+    30: report(30, [service("mtproxy", 1024, 256)], [day("2026-12-05", 1024, 256)]),
+  });
+  button("share-upload").click();
+  page.querySelector<HTMLButtonElement>('#account [data-language="fa"]')!.click();
+  const reportDay = new Intl.DateTimeFormat("fa-IR", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date("2026-12-05T00:00:00Z"));
+  expect(page.querySelector("#daily-rows tr td")?.textContent).toBe(reportDay);
+  expect(page.querySelector(".flow-frame")?.getAttribute("aria-valuetext")).toContain(reportDay);
+  expect(page.querySelector(".share-ledger caption")?.textContent).toContain("آپلود");
+  expect(page.querySelector(".share-ledger tbody")?.textContent).toContain("۲۵۶ بایت");
+  expect(page.querySelector(".share-ledger tbody")?.textContent).toContain("۱۰۰٪");
+  expect(page.querySelector("#period-value")?.textContent).toContain("۳۰");
+  expect(button("share-upload").getAttribute("aria-pressed")).toBe("true");
+  expect(fetch).toHaveBeenCalledTimes(1);
 });

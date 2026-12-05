@@ -409,3 +409,55 @@ test("central notifications use the artwork for the worker release", async () =>
     });
   }
 });
+
+test("the central worker keeps the chosen language across restarts without enabling notifications", async () => {
+  const release = { version: "1.4.0", build: "0123456789abcdef" };
+  const central = worker(device(), release);
+  await central.message("portal-language", page, { language: "fa" });
+  expect(central.db.rows.get("language")).toBe("fa");
+  await central.message(
+    "portal-language",
+    { ...page, url: "https://other.example/" },
+    { language: "en" },
+  );
+  await central.message("portal-language", page, { language: "unknown" });
+  expect((await central.message("wa-network-preference")).enabled).toBe(false);
+  expect(central.showNotification).not.toHaveBeenCalled();
+
+  const restarted = worker(central.db, release);
+  restarted.fetch.mockRejectedValueOnce(new Error("offline"));
+  let response: Promise<Response> | undefined;
+  await restarted.send("fetch", {
+    request: { url: page.url, method: "GET", mode: "navigate" },
+    respondWith(result: Promise<Response>) {
+      response = result;
+    },
+  });
+  const offline = (await response)!;
+  expect(offline.headers.get("Content-Language")).toBe("fa");
+  expect(offline.headers.get("Cache-Control")).toBe("no-store");
+  expect(await offline.text()).toContain('lang="fa" dir="rtl"');
+  await restarted.message("wa-network-enable");
+  expect(restarted.showNotification.mock.calls).toEqual([
+    [
+      "اعلان‌های شبکه فعال شدند",
+      expect.objectContaining({ lang: "fa", dir: "rtl", tag: confirmationTag }),
+    ],
+    [
+      "شبکهٔ شما تغییر کرد",
+      expect.objectContaining({ lang: "fa", dir: "rtl", tag: notificationTag }),
+    ],
+  ]);
+  await restarted.message("portal-language", page, { language: "en" });
+  restarted.fetch.mockResolvedValueOnce(Response.json({ ...change, changeId: "another" }));
+  await restarted.sync();
+  expect(restarted.showNotification.mock.lastCall?.[0]).toBe("Your network changed");
+});
+
+test("language selection is scoped to the central portal", async () => {
+  const standalone = worker();
+  await standalone.message("portal-language", page, { language: "fa" });
+  expect(standalone.db.rows.has("language")).toBe(false);
+  await standalone.message("wa-network-enable", page, { language: "fa" });
+  expect(standalone.showNotification.mock.calls[0][0]).toBe("Network alerts are on");
+});

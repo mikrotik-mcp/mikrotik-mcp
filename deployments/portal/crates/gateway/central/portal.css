@@ -1,3 +1,10 @@
+@font-face {
+  font-family: Estedad;
+  src: url("/fonts/estedad-9fe77153.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
 /* Keep the portal shell in the original sign-in palette. Data colors belong to the charts. */
 :root {
   color-scheme: light dark;
@@ -13,6 +20,7 @@
   --danger: #ae221e;
   --shadow: var(--line);
   --grid: var(--line);
+  --mono: ui-monospace, monospace;
   --serif: Georgia, Cambria, "Times New Roman", serif;
   font:
     1rem/1.5 system-ui,
@@ -168,9 +176,7 @@ h3 {
 }
 .caption {
   color: var(--accent);
-  font:
-    650 0.67rem/1.2 ui-monospace,
-    monospace;
+  font: 650 0.67rem/1.2 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.15em;
 }
@@ -286,7 +292,8 @@ input {
 }
 .password-input button {
   position: absolute;
-  inset: 1px 1px 1px auto;
+  inset-block: 1px;
+  inset-inline-end: 1px;
   width: 2.7rem;
   display: grid;
   place-items: center;
@@ -376,7 +383,7 @@ input {
   text-decoration: none;
 }
 .masthead nav {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   gap: 1.15rem;
 }
@@ -467,7 +474,7 @@ dialog h2 {
   padding: 1rem;
   display: grid;
   grid-template-columns: 1fr auto;
-  text-align: left;
+  text-align: start;
   gap: 0.45rem 0.5rem;
   color: var(--ink);
 }
@@ -555,7 +562,8 @@ dialog h2 {
 .period-options {
   position: absolute;
   z-index: 4;
-  inset: calc(100% + 0.45rem) 0 auto auto;
+  inset-block-start: calc(100% + 0.45rem);
+  inset-inline-end: 0;
   min-width: max(100%, 10rem);
   padding: 0.25rem;
   border: 1px solid var(--edge);
@@ -635,11 +643,11 @@ dialog h2 {
   margin-bottom: 0.85rem;
 }
 .metric {
-  border-left: 1px solid var(--line);
+  border-inline-start: 1px solid var(--line);
   padding: clamp(0.65rem, 2vw, 1.1rem);
 }
 .metric:first-child {
-  border-left: 0;
+  border-inline-start: 0;
   background: var(--wash);
 }
 .metric dt {
@@ -720,7 +728,7 @@ dialog {
 .share-ledger .swatch {
   display: inline-block;
   content: "";
-  margin-right: 0.35rem;
+  margin-inline-end: 0.35rem;
   width: 0.52rem;
   height: 0.52rem;
   border-radius: 2px;
@@ -733,6 +741,7 @@ dialog {
   padding: clamp(0.75rem, 2vw, 1.15rem);
 }
 .flow-field {
+  direction: ltr;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 0.35rem 0.65rem;
@@ -742,13 +751,11 @@ dialog {
   display: flex;
   justify-content: space-between;
   color: var(--muted);
-  font:
-    0.69rem/1.3 ui-monospace,
-    monospace;
+  font: 0.69rem/1.3 var(--mono);
 }
 .flow-scale {
   flex-direction: column;
-  text-align: right;
+  text-align: end;
 }
 .flow-dates {
   grid-column: 2;
@@ -792,13 +799,11 @@ dialog {
   border-top: 1px solid var(--line);
   margin-top: 1rem;
   padding-top: 0.7rem;
-  font:
-    0.73rem/1.4 ui-monospace,
-    monospace;
+  font: 0.73rem/1.4 var(--mono);
 }
 .flow-readout strong {
   font-weight: 500;
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 .read-download {
   color: var(--download-color);
@@ -960,13 +965,13 @@ table {
 }
 td,
 th {
-  text-align: right;
+  text-align: end;
   padding: 0.45rem 0.7rem;
   border-top: 1px solid var(--line);
 }
 td:first-child,
 th:first-child {
-  text-align: left;
+  text-align: start;
 }
 th {
   font-weight: 550;
@@ -1005,7 +1010,7 @@ th {
   font-size: 0.85rem;
 }
 .device-content .current {
-  margin-left: 0.4rem;
+  margin-inline-start: 0.4rem;
   font-size: 0.67rem;
   font-weight: 600;
   color: var(--accent);
@@ -1105,7 +1110,7 @@ pre {
     margin-top: 0.25rem;
   }
   .masthead > button {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
   .headline {
     align-items: flex-start;
@@ -1115,7 +1120,7 @@ pre {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .metric:nth-child(3) {
-    border-left: 0;
+    border-inline-start: 0;
   }
   .metric:nth-child(n + 3) {
     border-top: 1px solid var(--line);
@@ -1439,5 +1444,93 @@ pre {
     to {
       transform: translateY(-0.2rem);
     }
+  }
+}
+
+:root:lang(fa) {
+  --serif: Estedad, Tahoma, sans-serif;
+  --mono: Estedad, Tahoma, sans-serif;
+  font-family: Estedad, Tahoma, sans-serif;
+}
+:root:lang(fa) :is(h1, h2, h3, .wordmark, .caption, .login-form label, .metric dd) {
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+:root:lang(fa) .password-input input {
+  padding-left: 3rem;
+  padding-right: 0.8rem;
+}
+:root:lang(fa) .period-options {
+  transform-origin: top left;
+}
+:root:lang(fa) .update-toast {
+  inset-inline-end: max(1rem, env(safe-area-inset-left));
+}
+:root:lang(fa) .icon:has(use[href="#arrow"]) {
+  transform: scaleX(-1);
+}
+:root:lang(fa) :is(.flow-scale, .flow-dates) > * {
+  direction: rtl;
+}
+samp,
+pre {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+samp {
+  display: inline-block;
+}
+.language-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--edge);
+  border-radius: 0.45rem;
+  background: var(--inset);
+}
+.language-switch button {
+  min-height: 2rem;
+  padding-inline: 0.65rem;
+  border: 0;
+  border-radius: 0.3rem;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.language-switch button:hover {
+  color: var(--ink);
+}
+.language-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+  font-weight: 650;
+}
+.language-switch button:lang(fa) {
+  font-family: Estedad, Tahoma, sans-serif;
+}
+.login-head .language-switch {
+  margin-block: 0.7rem 0.15rem;
+}
+@media (max-width: 46rem) {
+  .masthead,
+  .masthead nav {
+    flex-wrap: wrap;
+  }
+  .masthead {
+    gap: 0.5rem 0.8rem;
+  }
+  .masthead nav {
+    order: 2;
+    width: 100%;
+  }
+  .masthead .language-switch {
+    margin-inline-start: auto;
+  }
+  .masthead > button {
+    margin-inline-start: 0;
   }
 }

@@ -29,6 +29,26 @@ fn value(r: &Reply) -> Value {
 }
 
 #[test]
+fn central_serves_the_english_app_manifest_and_local_persian_font() {
+    let en = value(&asset("/manifest.webmanifest").unwrap());
+    assert_eq!(en["lang"], "en");
+    assert_eq!(en["name"], "Proxy Portal");
+    assert_eq!(asset("/").unwrap().headers()["content-language"], "en, fa");
+    let font = asset("/fonts/estedad-9fe77153.woff2").unwrap();
+    assert_eq!(font.headers()["content-type"], "font/woff2");
+    assert!(font.headers()["cache-control"]
+        .to_str()
+        .unwrap()
+        .contains("immutable"));
+    assert!(font.body().starts_with(b"wOF2"));
+    assert!(
+        String::from_utf8(asset("/fonts/Estedad-OFL.txt").unwrap().into_body())
+            .unwrap()
+            .contains("SIL OPEN FONT LICENSE")
+    );
+}
+
+#[test]
 fn central_page_and_worker_advertise_the_same_release() {
     let page = String::from_utf8(asset("/").unwrap().into_body()).unwrap();
     let worker = String::from_utf8(asset("/sw.js").unwrap().into_body()).unwrap();

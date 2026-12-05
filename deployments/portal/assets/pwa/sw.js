@@ -28,9 +28,8 @@ const notificationArtwork = globalThis.PORTAL_RELEASE
     }
   : { icon: "/icon-192.png", badge: "/badge-96.png" };
 
-// Keep the device preference across worker restarts. The only other value is an
-// opaque, non-authorizing change identifier used to suppress repeat notices.
-function preferenceStore(next) {
+// Persist only local preferences and the opaque change ID; the language is independent of notification consent.
+function preferenceStore(next, key = "preference") {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("wa-network-alerts", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("settings");
@@ -39,10 +38,10 @@ function preferenceStore(next) {
       const db = request.result;
       const tx = db.transaction("settings", next ? "readwrite" : "readonly");
       const store = tx.objectStore("settings");
-      const operation = next ? store.put(next, "preference") : store.get("preference");
+      const operation = next ? store.put(next, key) : store.get(key);
       tx.oncomplete = () => {
         db.close();
-        resolve(next || operation.result || disabled);
+        resolve(next || operation.result || (key === "preference" ? disabled : undefined));
       };
       tx.onabort = () => {
         db.close();
@@ -65,6 +64,18 @@ function isPortalPage(url) {
   if (!url) return false;
   const page = new URL(url);
   return page.origin === globalThis.location.origin && page.pathname === "/" && !page.search;
+}
+
+async function portalLanguage() {
+  if (!globalThis.PORTAL_RELEASE) return "en";
+  const stored = await preferenceStore(undefined, "language").catch(() => undefined);
+  if (stored === "fa" || stored === "en") return stored;
+  const languages = globalThis.navigator?.languages ?? [globalThis.navigator?.language];
+  for (const language of languages) {
+    const base = language?.toLowerCase().split("-")[0];
+    if (base === "en" || base === "fa") return base;
+  }
+  return "en";
 }
 
 async function clearAlerts(tag = notificationTag) {
@@ -135,13 +146,22 @@ async function checkNetwork(stored) {
     }
     if (actionable(status)) {
       if (stored.lastChangeId !== status.changeId) {
-        await globalThis.registration.showNotification("Your network changed", {
-          body: "Tap to activate WhatsApp proxy access on your new network.",
-          ...notificationArtwork,
-          tag: notificationTag,
-          data: { changeId: status.changeId },
-          actions: [{ action: "renew", title: "Activate this network" }],
-        });
+        const fa = (await portalLanguage()) === "fa";
+        await globalThis.registration.showNotification(
+          fa ? "شبکهٔ شما تغییر کرد" : "Your network changed",
+          {
+            body: fa
+              ? "برای فعال کردن دسترسی پراکسی واتس‌اپ در شبکهٔ جدید، روی این اعلان بزنید."
+              : "Tap to activate WhatsApp proxy access on your new network.",
+            ...(fa && { lang: "fa", dir: "rtl" }),
+            ...notificationArtwork,
+            tag: notificationTag,
+            data: { changeId: status.changeId },
+            actions: [
+              { action: "renew", title: fa ? "فعال کردن این شبکه" : "Activate this network" },
+            ],
+          },
+        );
         await preferenceStore({ enabled: true, lastChangeId: status.changeId });
       }
     } else if (stored.lastChangeId) {
@@ -173,6 +193,12 @@ globalThis.addEventListener("message", (event) => {
     return;
   }
   if (!isPortalPage(event.source.url)) return;
+  if (release && type === "portal-language") {
+    const language = event.data.language;
+    if (language === "fa" || language === "en")
+      event.waitUntil(inOrder(() => preferenceStore(language, "language").catch(() => {})));
+    return;
+  }
   if (
     ![
       "wa-network-check",
@@ -197,11 +223,21 @@ globalThis.addEventListener("message", (event) => {
           globalThis.Notification?.permission === "granted"
         ) {
           try {
-            await globalThis.registration.showNotification("Network alerts are on", {
-              body: "When this portal detects a new network, you’ll get an alert here.",
-              ...notificationArtwork,
-              tag: confirmationTag,
-            });
+            const requested = release && event.data.language;
+            const fa =
+              (requested === "fa" || requested === "en" ? requested : await portalLanguage()) ===
+              "fa";
+            await globalThis.registration.showNotification(
+              fa ? "اعلان‌های شبکه فعال شدند" : "Network alerts are on",
+              {
+                body: fa
+                  ? "وقتی پرتال تغییر شبکه را تشخیص دهد، همین‌جا به شما خبر می‌دهد."
+                  : "When this portal detects a new network, you’ll get an alert here.",
+                ...(fa && { lang: "fa", dir: "rtl" }),
+                ...notificationArtwork,
+                tag: confirmationTag,
+              },
+            );
           } catch {
             recipient.postMessage({ ...reply, delivery: "failed" });
             return;
@@ -310,32 +346,40 @@ globalThis.addEventListener("notificationclick", (event) => {
   );
 });
 
-function offlinePage() {
+async function offlinePage() {
+  const fa = (await portalLanguage()) === "fa";
+  const language = fa ? "fa" : "en";
+  const heading = fa ? "دسترسی به صفحهٔ ورود ممکن نیست" : "Can’t reach the sign-in portal";
+  const message = fa
+    ? "اتصال اینترنت را بررسی کنید و برای ورود و مدیریت دسترسی شبکه دوباره تلاش کنید."
+    : "Check your internet connection, then try again to sign in and manage your network access.";
   const version = globalThis.PORTAL_RELEASE?.version;
-  const footer = version ? `<footer>Portal version <samp>${version}</samp></footer>` : "";
+  const footer = version
+    ? `<footer>${fa ? "نسخهٔ پرتال" : "Portal version"} <samp dir="ltr">${version}</samp></footer>`
+    : "";
   return new Response(
     `<!doctype html>
-<html lang="en" dir="ltr">
+<html lang="${language}" dir="${fa ? "rtl" : "ltr"}">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
-<title>Can’t reach the sign-in portal</title>
+<title>${heading}</title>
 <style>
   :root{color-scheme:light dark;font:1rem/1.6 system-ui,sans-serif;--bg:#fff;--card:#fff;--ink:#171717;--line:#e5e5e5;--muted:#666;background:var(--bg);color:var(--ink)}
+  ${fa ? '@font-face{font-family:Estedad;src:url("/fonts/estedad-9fe77153.woff2") format("woff2");font-weight:100 900;font-display:swap}:root{font-family:Estedad,system-ui,sans-serif}' : ""}
   @media(prefers-color-scheme:dark){:root{--bg:#0a0a0a;--card:#101010;--ink:#fafafa;--line:#2c2c2c;--muted:#acacac}}
   main{max-width:29rem;margin:10vh auto;padding:1.75rem;border:1px solid var(--line);border-radius:.5rem;background:var(--card)}
   h1{font-size:1.6rem;line-height:1.3}a{display:inline-block;background:var(--ink);color:var(--card);border-radius:.5rem;padding:.5rem 1rem}
   footer{margin-top:1.75rem;color:var(--muted);font-size:.8rem}
 </style>
-<main><h1>Can’t reach the sign-in portal</h1><p>Check your internet connection, then try again to sign in and manage your network access.</p><a href="/">Try again</a>${footer}</main>
+<main><h1>${heading}</h1><p>${message}</p><a href="/">${fa ? "تلاش دوباره" : "Try again"}</a>${footer}</main>
 </html>`,
     {
       status: 503,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Language": "en",
+        "Content-Language": language,
         "Cache-Control": "no-store",
-        "Content-Security-Policy":
-          "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+        "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; ${fa ? "font-src 'self'; " : ""}form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
         "X-Robots-Tag": "noindex, nofollow, noarchive, nosnippet",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",

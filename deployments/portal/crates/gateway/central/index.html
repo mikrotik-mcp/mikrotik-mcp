@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,7 +9,7 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
     <meta name="portal-version" content="__PORTAL_VERSION__" />
     <meta name="portal-build" content="__PORTAL_BUILD__" />
-    <title>Proxy Portal</title>
+    <title data-fa="پرتال پراکسی">Proxy Portal</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180.png?v=__PORTAL_BUILD__" />
     <link
@@ -20,6 +20,7 @@
     />
     <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/portal.svg?v=__PORTAL_BUILD__" />
     <link rel="stylesheet" href="/portal.css" />
+    <script src="/locale.js"></script>
     <script defer src="/portal-app.js"></script>
     <script defer src="/portal.js"></script>
   </head>
@@ -74,9 +75,18 @@
     <div id="startup" class="center">
       <div class="startup-card">
         <svg class="brand-mark" aria-hidden="true"><use href="#mark" /></svg>
-        <p id="startup-message" role="status">Checking your sign-in…</p>
-        <button id="startup-retry" type="button" class="button" hidden>Try again</button>
-        <noscript>Enable JavaScript to use Proxy Portal.</noscript>
+        <p id="startup-message" role="status" data-fa="در حال بررسی وضعیت ورود…">
+          Checking your sign-in…
+        </p>
+        <button id="startup-retry" type="button" class="button" hidden data-fa="تلاش دوباره">
+          Try again
+        </button>
+        <noscript
+          >Enable JavaScript to use Proxy Portal.
+          <span lang="fa" dir="rtl"
+            >برای استفاده از پرتال، جاوااسکریپت را فعال کنید.</span
+          ></noscript
+        >
       </div>
     </div>
 
@@ -85,35 +95,48 @@
         <article class="login-card">
           <header class="login-head">
             <svg class="brand-mark large" aria-hidden="true"><use href="#mark" /></svg>
-            <div class="caption">Proxy Portal</div>
-            <h1>Welcome back</h1>
-            <p>Sign in to your network account.</p>
+            <div class="caption" data-fa="پرتال پراکسی">Proxy Portal</div>
+            <div class="language-switch" role="group" aria-label="Language" data-fa-label="زبان">
+              <button type="button" lang="en" dir="ltr" data-language="en" aria-pressed="true">
+                English
+              </button>
+              <button type="button" lang="fa" dir="rtl" data-language="fa" aria-pressed="false">
+                فارسی
+              </button>
+            </div>
+            <h1 data-fa="خوش آمدید">Welcome back</h1>
+            <p data-fa="وارد حساب شبکهٔ خود شوید.">Sign in to your network account.</p>
           </header>
           <form id="login-form" method="post" action="/api/login" class="login-form">
-            <label for="username">Username</label>
+            <label for="username" data-fa="نام کاربری">Username</label>
             <input
               id="username"
+              dir="auto"
               name="username"
               autocomplete="username"
               autocapitalize="none"
               spellcheck="false"
               placeholder="Your username"
+              data-fa-placeholder="نام کاربری شما"
               required
             />
-            <label for="password">Password</label>
+            <label for="password" data-fa="رمز عبور">Password</label>
             <div class="password-input">
               <input
                 id="password"
+                dir="auto"
                 type="password"
                 name="password"
                 autocomplete="current-password"
                 placeholder="Your password"
+                data-fa-placeholder="رمز عبور شما"
                 required
               />
               <button
                 type="button"
                 id="reveal-password"
                 aria-label="Show password"
+                data-fa-label="نمایش رمز عبور"
                 aria-pressed="false"
               >
                 <svg class="icon" aria-hidden="true"><use id="eye-icon" href="#eye" /></svg>
@@ -130,21 +153,34 @@
                   stroke-linejoin="round"
                 />
               </svg>
-              <span>Keep me signed in</span>
+              <span data-fa="مرا واردشده نگه دار">Keep me signed in</span>
             </label>
             <p id="login-message" class="error" role="alert" hidden></p>
             <button type="submit" class="button primary">
-              Sign in <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
+              <span data-fa="ورود">Sign in</span>
+              <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
             </button>
           </form>
           <footer class="login-footer">
-            <p>Use the RADIUS account supplied by your administrator.</p>
+            <p data-fa="با حساب RADIUS که مدیر شبکه در اختیارتان گذاشته است وارد شوید.">
+              Use the RADIUS account supplied by your administrator.
+            </p>
             <button type="button" class="button compact install-button" data-install hidden>
-              <svg class="icon" aria-hidden="true"><use href="#download" /></svg>Install portal app
+              <svg class="icon" aria-hidden="true"><use href="#download" /></svg
+              ><span data-fa="نصب برنامهٔ پرتال">Install portal app</span>
             </button>
             <div class="portal-release">
-              <span>Portal version <samp data-portal-version>__PORTAL_VERSION__</samp></span>
-              <button type="button" class="install-link" data-show-portal-update hidden>
+              <span
+                ><span data-fa="نسخهٔ پرتال">Portal version</span>
+                <samp dir="ltr" data-portal-version>__PORTAL_VERSION__</samp></span
+              >
+              <button
+                type="button"
+                class="install-link"
+                data-show-portal-update
+                hidden
+                data-fa="مشاهدهٔ به‌روزرسانی"
+              >
                 Review update
               </button>
             </div>
@@ -156,35 +192,55 @@
     <main id="account" class="workspace" hidden>
       <header class="masthead">
         <a class="wordmark" href="#overview"
-          ><svg class="brand-mark small" aria-hidden="true"><use href="#mark" /></svg>Proxy
-          Portal</a
+          ><svg class="brand-mark small" aria-hidden="true"><use href="#mark" /></svg
+          ><span data-fa="پرتال پراکسی">Proxy Portal</span></a
         >
-        <nav aria-label="Account sections">
-          <a href="#services">Services</a><a href="#usage">Usage</a><a href="#devices">Devices</a>
+        <nav aria-label="Account sections" data-fa-label="بخش‌های حساب">
+          <a href="#services" data-fa="سرویس‌ها">Services</a
+          ><a href="#usage" data-fa="مصرف">Usage</a
+          ><a href="#devices" data-fa="دستگاه‌ها">Devices</a>
         </nav>
+        <div class="language-switch" role="group" aria-label="Language" data-fa-label="زبان">
+          <button type="button" lang="en" dir="ltr" data-language="en" aria-pressed="true">
+            English
+          </button>
+          <button type="button" lang="fa" dir="rtl" data-language="fa" aria-pressed="false">
+            فارسی
+          </button>
+        </div>
         <button id="logout" type="button" class="button compact">
-          <svg class="icon" aria-hidden="true"><use href="#exit" /></svg>Sign out
+          <svg class="icon" aria-hidden="true"><use href="#exit" /></svg
+          ><span data-fa="خروج">Sign out</span>
         </button>
       </header>
       <div id="overview" class="workspace-body">
         <div class="headline">
           <div>
-            <p class="caption">My account</p>
-            <h1 tabindex="-1" id="account-title">Network overview</h1>
+            <p class="caption" data-fa="حساب من">My account</p>
+            <h1 tabindex="-1" id="account-title" data-fa="نمای کلی شبکه">Network overview</h1>
           </div>
-          <span class="identity"><span class="dot"></span><strong id="account-name"></strong></span>
+          <span class="identity"
+            ><span class="dot"></span><strong id="account-name" dir="auto"></strong
+          ></span>
         </div>
         <div id="account-message" role="status" hidden></div>
 
         <section id="services" aria-labelledby="services-title" class="section">
           <div class="section-head">
             <div>
-              <h2 id="services-title">Your services</h2>
-              <p>Choose a service to create and manage your connections.</p>
+              <h2 id="services-title" data-fa="سرویس‌های شما">Your services</h2>
+              <p data-fa="برای ساختن یا مدیریت اتصال‌ها، یک سرویس را انتخاب کنید.">
+                Choose a service to create and manage your connections.
+              </p>
             </div>
             <span class="count" id="service-count"></span>
           </div>
-          <div id="service-list" class="services" aria-label="Available services"></div>
+          <div
+            id="service-list"
+            class="services"
+            aria-label="Available services"
+            data-fa-label="سرویس‌های در دسترس"
+          ></div>
           <section
             class="connection-desk"
             id="connection-desk"
@@ -204,21 +260,24 @@
                   max="1"
                   value="0"
                   aria-label="Issued connections"
+                  data-fa-label="اتصال‌های صادرشده"
                 ></meter>
               </div>
             </div>
             <ul id="connection-list" class="connection-list"></ul>
             <form id="issue-form" class="issue-form">
-              <label for="issue-label">Connection name</label>
+              <label for="issue-label" data-fa="نام اتصال">Connection name</label>
               <div>
                 <input
                   id="issue-label"
+                  dir="auto"
                   placeholder="e.g. Work phone"
+                  data-fa-placeholder="مثلاً گوشی کاری"
                   required
                   maxlength="64"
                   autocomplete="off"
                 />
-                <button type="submit" id="issue-submit" class="button primary">
+                <button type="submit" id="issue-submit" class="button primary" data-fa="ساخت اتصال">
                   Create connection
                 </button>
               </div>
@@ -227,11 +286,17 @@
           </section>
           <aside id="network-alerts" class="alert-prefs" aria-labelledby="alerts-title" hidden>
             <div>
-              <h3 id="alerts-title">WhatsApp network alerts</h3>
+              <h3 id="alerts-title" data-fa="اعلان‌های شبکهٔ واتس‌اپ">WhatsApp network alerts</h3>
               <p id="network-state" role="status"></p>
               <p id="alert-info"></p>
             </div>
-            <button type="button" class="button compact" id="toggle-alerts" hidden>
+            <button
+              type="button"
+              class="button compact"
+              id="toggle-alerts"
+              hidden
+              data-fa="فعال‌کردن اعلان‌ها"
+            >
               Enable alerts
             </button>
           </aside>
@@ -240,17 +305,17 @@
         <section id="usage" aria-labelledby="usage-title" class="section">
           <div class="section-head">
             <div>
-              <h2 id="usage-title">Usage report</h2>
+              <h2 id="usage-title" data-fa="گزارش مصرف">Usage report</h2>
               <p id="usage-period"></p>
             </div>
             <div class="period">
-              <label id="period-label" for="days">Period</label>
+              <label id="period-label" for="days" data-fa="بازهٔ زمانی">Period</label>
               <div class="period-picker">
                 <select id="days">
-                  <option value="1">Today (UTC)</option>
-                  <option value="7">7 days</option>
-                  <option value="30" selected>30 days</option>
-                  <option value="90">90 days</option>
+                  <option value="1" data-fa="امروز (UTC)">Today (UTC)</option>
+                  <option value="7" data-fa="۷ روز">7 days</option>
+                  <option value="30" selected data-fa="۳۰ روز">30 days</option>
+                  <option value="90" data-fa="۹۰ روز">90 days</option>
                 </select>
                 <button
                   id="period-trigger"
@@ -284,23 +349,25 @@
           <div class="reports">
             <section class="panel chart-panel" aria-labelledby="history-heading">
               <div class="panel-head report-head">
-                <h3 id="history-heading">Transfer history</h3>
-                <div class="flow-legend"><span>Download</span><span>Upload</span></div>
+                <h3 id="history-heading" data-fa="تاریخچهٔ انتقال داده">Transfer history</h3>
+                <div class="flow-legend">
+                  <span data-fa="دانلود">Download</span><span data-fa="آپلود">Upload</span>
+                </div>
               </div>
               <div id="chart"></div>
               <details id="daily-details">
-                <summary>Daily measurements</summary>
+                <summary data-fa="مصرف روزانه">Daily measurements</summary>
                 <div class="scroll">
                   <table>
-                    <caption class="sr-only">
+                    <caption class="sr-only" data-fa="مصرف روزانه به وقت UTC">
                       Daily usage in UTC
                     </caption>
                     <thead>
                       <tr>
-                        <th>Day (UTC)</th>
-                        <th>Download</th>
-                        <th>Upload</th>
-                        <th>Starts</th>
+                        <th data-fa="روز (UTC)">Day (UTC)</th>
+                        <th data-fa="دانلود">Download</th>
+                        <th data-fa="آپلود">Upload</th>
+                        <th data-fa="تعداد شروع اتصال">Starts</th>
                       </tr>
                     </thead>
                     <tbody id="daily-rows"></tbody>
@@ -310,13 +377,19 @@
             </section>
             <section class="panel share-panel" aria-labelledby="share-heading">
               <div class="panel-head report-head">
-                <h3 id="share-heading">Service breakdown</h3>
-                <div class="share-switch" role="group" aria-label="Traffic direction">
+                <h3 id="share-heading" data-fa="مصرف به تفکیک سرویس">Service breakdown</h3>
+                <div
+                  class="share-switch"
+                  role="group"
+                  aria-label="Traffic direction"
+                  data-fa-label="جهت انتقال داده"
+                >
                   <button
                     type="button"
                     id="share-download"
                     aria-pressed="true"
                     aria-controls="breakdown"
+                    data-fa="دانلود"
                   >
                     Download
                   </button>
@@ -325,6 +398,7 @@
                     id="share-upload"
                     aria-pressed="false"
                     aria-controls="breakdown"
+                    data-fa="آپلود"
                   >
                     Upload
                   </button>
@@ -338,8 +412,11 @@
         <section id="devices" aria-labelledby="devices-title" class="section">
           <div class="section-head">
             <div>
-              <h2 id="devices-title">Devices &amp; sessions</h2>
-              <p id="device-activity-window">
+              <h2 id="devices-title" data-fa="دستگاه‌ها و نشست‌ها">Devices &amp; sessions</h2>
+              <p
+                id="device-activity-window"
+                data-fa="دستگاهی فعال است که در پنج دقیقهٔ گذشته به پرتال وصل شده باشد."
+              >
                 A device counts as active when it contacts the portal within the last five minutes.
               </p>
             </div>
@@ -347,7 +424,7 @@
           <div class="device-panels">
             <section class="panel">
               <div class="panel-head">
-                <h3>Signed-in devices</h3>
+                <h3 data-fa="دستگاه‌های واردشده">Signed-in devices</h3>
                 <span
                   class="count"
                   id="browser-count"
@@ -358,7 +435,7 @@
             </section>
             <section class="panel">
               <div class="panel-head">
-                <h3>Network sessions</h3>
+                <h3 data-fa="نشست‌های شبکه">Network sessions</h3>
                 <span class="count" id="network-count"></span>
               </div>
               <ul id="network-list" class="device-list"></ul>
@@ -367,12 +444,29 @@
         </section>
         <footer class="account-footer">
           <div class="portal-release">
-            <span>Portal version <samp data-portal-version>__PORTAL_VERSION__</samp></span>
-            <button type="button" class="install-link" data-show-portal-update hidden>
+            <span
+              ><span data-fa="نسخهٔ پرتال">Portal version</span>
+              <samp dir="ltr" data-portal-version>__PORTAL_VERSION__</samp></span
+            >
+            <button
+              type="button"
+              class="install-link"
+              data-show-portal-update
+              hidden
+              data-fa="مشاهدهٔ به‌روزرسانی"
+            >
               Review update
             </button>
           </div>
-          <button type="button" class="install-link" data-install hidden>Install portal app</button>
+          <button
+            type="button"
+            class="install-link"
+            data-install
+            hidden
+            data-fa="نصب برنامهٔ پرتال"
+          >
+            Install portal app
+          </button>
           <time id="updated-at"></time>
         </footer>
       </div>
@@ -392,26 +486,49 @@
           <svg class="brand-mark small"><use href="#mark" /></svg>
         </div>
         <div>
-          <h2 id="portal-update-title">Portal update available</h2>
-          <p id="portal-update-description">Install when you’re ready to reload this page.</p>
+          <h2 id="portal-update-title" data-fa="به‌روزرسانی پرتال آماده است">
+            Portal update available
+          </h2>
+          <p
+            id="portal-update-description"
+            data-fa="هر زمان آمادهٔ بارگیری دوبارهٔ صفحه بودید، به‌روزرسانی را نصب کنید."
+          >
+            Install when you’re ready to reload this page.
+          </p>
         </div>
       </div>
       <div class="update-versions">
-        <span>Current <samp>__PORTAL_VERSION__</samp></span>
+        <span
+          ><span data-fa="نسخهٔ فعلی">Current</span> <samp dir="ltr">__PORTAL_VERSION__</samp></span
+        >
         <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
-        <span>Available <samp id="portal-update-version"></samp></span>
+        <span
+          ><span data-fa="نسخهٔ جدید">Available</span>
+          <samp dir="ltr" id="portal-update-version"></samp
+        ></span>
       </div>
       <div class="update-actions">
-        <button id="portal-update-install" type="button" class="button primary">
+        <button
+          id="portal-update-install"
+          type="button"
+          class="button primary"
+          data-fa="نصب به‌روزرسانی"
+        >
           Install update
         </button>
-        <button id="portal-update-later" type="button" class="button">Later</button>
+        <button id="portal-update-later" type="button" class="button" data-fa="بعداً">Later</button>
       </div>
     </aside>
     <dialog id="install-dialog" aria-labelledby="install-title">
       <header class="panel-head">
-        <h2 id="install-title">Install Proxy Portal</h2>
-        <button class="icon-button" data-close type="button" aria-label="Close">
+        <h2 id="install-title" data-fa="نصب پرتال پراکسی">Install Proxy Portal</h2>
+        <button
+          class="icon-button"
+          data-close
+          type="button"
+          aria-label="Close"
+          data-fa-label="بستن"
+        >
           <svg class="icon" aria-hidden="true"><use href="#close" /></svg>
         </button>
       </header>
@@ -419,8 +536,14 @@
     </dialog>
     <dialog id="profile-dialog" aria-labelledby="profile-title">
       <header class="panel-head">
-        <h2 id="profile-title">Connection settings</h2>
-        <button class="icon-button" data-close type="button" aria-label="Close">
+        <h2 id="profile-title" data-fa="تنظیمات اتصال">Connection settings</h2>
+        <button
+          class="icon-button"
+          data-close
+          type="button"
+          aria-label="Close"
+          data-fa-label="بستن"
+        >
           <svg class="icon" aria-hidden="true"><use href="#close" /></svg>
         </button>
       </header>
@@ -428,19 +551,23 @@
         <p id="profile-help"></p>
         <div id="profile-actions" class="actions"></div>
         <details id="profile-details">
-          <summary>View configuration</summary>
-          <pre id="profile-text" tabindex="0"></pre>
+          <summary data-fa="مشاهدهٔ پیکربندی">View configuration</summary>
+          <pre id="profile-text" dir="ltr" tabindex="0"></pre>
         </details>
       </div>
     </dialog>
     <dialog id="revoke-dialog" aria-labelledby="revoke-title">
-      <header class="panel-head"><h2 id="revoke-title">Revoke access?</h2></header>
+      <header class="panel-head">
+        <h2 id="revoke-title" data-fa="دسترسی لغو شود؟">Revoke access?</h2>
+      </header>
       <div class="dialog-body">
         <p id="revoke-message"></p>
         <p id="revoke-error" class="error" role="alert" hidden></p>
         <div class="actions">
-          <button type="button" class="button" data-close autofocus>Cancel</button
-          ><button type="button" id="confirm-revoke" class="button danger">Revoke</button>
+          <button type="button" class="button" data-close autofocus data-fa="انصراف">Cancel</button
+          ><button type="button" id="confirm-revoke" class="button danger" data-fa="لغو دسترسی">
+            Revoke
+          </button>
         </div>
       </div>
     </dialog>

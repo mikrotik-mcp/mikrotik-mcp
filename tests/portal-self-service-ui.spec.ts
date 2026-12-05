@@ -6,6 +6,7 @@ import { expect, test, vi } from "vite-plus/test";
 const assets = new URL("../deployments/portal/crates/gateway/central/", import.meta.url);
 const html = readFileSync(new URL("index.html", assets), "utf8");
 const script = readFileSync(new URL("portal.js", assets), "utf8");
+const locale = readFileSync(new URL("locale.js", assets), "utf8");
 
 test("an account creates, opens and revokes a named connection using its own remaining capacity", async () => {
   const win = new Window({ url: "https://portal.example/" });
@@ -67,6 +68,8 @@ test("an account creates, opens and revokes a named connection using its own rem
       return Response.json({ ok: true });
     });
     Object.defineProperty(win, "fetch", { value: fetch });
+    win.eval(locale);
+    win.eval("portalLocale.mount()");
     win.eval(script);
     const button = (id: string) => page.querySelector<HTMLButtonElement>(`#${id}`)!;
     await vi.waitFor(() => expect(page.getElementById("account-name")?.textContent).toBe("ria"));
@@ -86,8 +89,33 @@ test("an account creates, opens and revokes a named connection using its own rem
     await vi.waitFor(() =>
       expect(page.getElementById("profile-text")!.textContent).toBe("fixture-settings"),
     );
+    const callsBeforeSwitch = fetch.mock.calls.length;
+    const originalLinks = () =>
+      [...page.querySelectorAll("#profile-actions a")].map((link) => [
+        link.getAttribute("href"),
+        link.getAttribute("download"),
+      ]);
+    const links = originalLinks();
+    const changeLanguage = (language: string) =>
+      page.querySelector<HTMLButtonElement>(`#account [data-language="${language}"]`)!.click();
+    // Another tab can switch the language even while this dialog is modal.
+    changeLanguage("fa");
+    expect(page.querySelector<HTMLDialogElement>("#profile-dialog")!.open).toBe(true);
+    expect(page.getElementById("profile-title")!.textContent).toContain("تلگرام");
+    expect(page.getElementById("profile-help")!.textContent).toContain("تنظیمات");
+    expect(page.getElementById("profile-actions")!.textContent).toContain("دانلود تنظیمات");
+    expect(page.getElementById("profile-text")!.textContent).toBe("fixture-settings");
+    expect(page.getElementById("profile-text")!.getAttribute("dir")).toBe("ltr");
+    expect(originalLinks()).toEqual(links);
+    expect(page.getElementById("connection-limit")!.textContent).toContain("۱ از ۱");
+    expect(page.getElementById("usage-period")!.textContent).toContain("۳۰ روز");
+    expect(page.getElementById("connection-message")!.textContent).toContain("Travel phone");
+    expect(page.getElementById("account-name")!.textContent).toBe("ria");
+    changeLanguage("en");
+    expect(page.getElementById("profile-title")!.textContent).toBe("Telegram MTProxy");
+    expect(fetch).toHaveBeenCalledTimes(callsBeforeSwitch);
     page.querySelector<HTMLDialogElement>("#profile-dialog")!.close();
-    row.querySelector<HTMLButtonElement>(".revoke-resource")!.click();
+    page.querySelector<HTMLButtonElement>(".revoke-resource")!.click();
     expect(page.getElementById("revoke-message")?.textContent).toContain("Travel phone");
     button("confirm-revoke").click();
     await vi.waitFor(() =>

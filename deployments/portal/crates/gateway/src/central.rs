@@ -26,7 +26,7 @@ use std::{
 use zeroize::Zeroizing;
 
 const COOKIE: &str = "__Host-proxy-session";
-const CSP:&str="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+const CSP:&str="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 type Req = Request<Vec<u8>>;
 type Reply = Response<Vec<u8>>;
 fn reply(status: u16, data: &Value) -> Reply {
@@ -606,6 +606,18 @@ fn asset(path: &str) -> Result<Reply, u16> {
             "text/javascript; charset=utf-8",
             include_bytes!("../central/portal.js"),
         ),
+        "/locale.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../central/locale.js"),
+        ),
+        "/fonts/estedad-9fe77153.woff2" => (
+            "font/woff2",
+            include_bytes!("../central/fonts/estedad-9fe77153.woff2"),
+        ),
+        "/fonts/Estedad-OFL.txt" => (
+            "text/plain; charset=utf-8",
+            include_bytes!("../central/fonts/OFL.txt"),
+        ),
         "/portal.css" => (
             "text/css; charset=utf-8",
             include_bytes!("../central/portal.css"),
@@ -641,10 +653,15 @@ fn asset(path: &str) -> Result<Reply, u16> {
         "/robots.txt" => ("text/plain", b"User-agent: *\nDisallow: /\n"),
         _ => return Err(404),
     };
-    Ok(Response::builder()
-        .header("content-type", kind)
-        .body(data.into())
-        .unwrap())
+    let response = Response::builder().header("content-type", kind);
+    let response = match path {
+        "/fonts/estedad-9fe77153.woff2" => {
+            response.header("cache-control", "public, max-age=31536000, immutable")
+        }
+        "/" => response.header("content-language", "en, fa"),
+        _ => response,
+    };
+    Ok(response.body(data.into()).unwrap())
 }
 
 #[cfg(test)]

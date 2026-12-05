@@ -118,6 +118,12 @@ For the dedicated forwarder mode, set `PROXY_PORTAL_OVPN_RADIUS_TARGET` on the M
 
 The listener authenticates requests and replies, forwards PAP or MS-CHAP packets, and checks current dashboard policy before returning Access-Accept. An unavailable policy service denies access. Use a separate test account to check an allowed login, revoke the grant, then attempt a fresh login with the same file. The native check requires this gateway configuration. Tunnelling EAP methods with a separate inner identity requires policy enforcement at their RADIUS terminator.
 
+## Choose the portal language
+
+Select **English** or **فارسی** on the sign-in card or in the account header. On the first visit the portal uses a supported browser language and falls back to English. A manual selection is saved in that browser. You can switch languages during a session, including in the installed app. The installed app uses the English name **Proxy Portal** in both languages.
+
+Persian uses a right-to-left layout and the portal serves the Estedad font from its own domain. Account names, addresses, connection links and downloaded configurations keep their original values. [Estedad font and license](https://github.com/aminabedi68/Estedad)
+
 ## Update the installed portal
 
 The footer on the sign-in and account pages shows the running portal version. When the browser finds a new release, the portal shows an update notice with the available version. Choose **Install update** to activate it and reload the current page. Choose **Later** to keep working and use **Review update** in the footer when ready. Updating uses the existing portal session and works without notification permission.

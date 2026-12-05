@@ -1,40 +1,83 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
+const localeText = (en, fa) => globalThis.portalLocale?.text(en, fa) ?? en;
+const localeTag = () => globalThis.portalLocale?.tag ?? "en-US";
+const isPersian = () => globalThis.portalLocale?.lang === "fa";
+function makeFormats() {
+  const tag = localeTag();
+  return {
+    integer: new Intl.NumberFormat(tag),
+    decimal: new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }),
+    percent: new Intl.NumberFormat(tag, { style: "percent", maximumFractionDigits: 1 }),
+    date: new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" }),
+    chartDay: new Intl.DateTimeFormat(tag, { month: "short", day: "numeric", timeZone: "UTC" }),
+    utcDay: new Intl.DateTimeFormat(tag, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    }),
+  };
+}
+let formats = makeFormats();
+
 const protocols = {
   openvpn: {
     name: "OpenVPN",
     icon: "vpn",
-    action: "Get your profile",
-    help: "Download the profile and import it into your OpenVPN client.",
+    get help() {
+      return localeText(
+        "Download the profile and import it into your OpenVPN client.",
+        "پروفایل را دانلود کنید و در برنامهٔ OpenVPN وارد کنید.",
+      );
+    },
   },
   wireguard: {
     name: "WireGuard",
     icon: "wg",
-    action: "Get your configuration",
-    help: "Download the configuration and import it as a new tunnel in WireGuard. Keep this file private.",
+    get help() {
+      return localeText(
+        "Download the configuration and import it as a new tunnel in WireGuard. Keep this file private.",
+        "فایل پیکربندی را دانلود کنید و در WireGuard به‌عنوان تونل جدید وارد کنید. این فایل را خصوصی نگه دارید.",
+      );
+    },
   },
   mtproxy: {
-    name: "Telegram MTProxy",
+    get name() {
+      return localeText("Telegram MTProxy", "پراکسی تلگرام (MTProxy)");
+    },
     icon: "tg",
-    action: "Get your personal link",
-    help: "Open your personal proxy link in Telegram or enter the connection settings manually.",
+    get help() {
+      return localeText(
+        "Open your personal proxy link in Telegram or enter the connection settings manually.",
+        "لینک پراکسی شخصی‌تان را در تلگرام باز کنید یا تنظیمات اتصال را دستی وارد کنید.",
+      );
+    },
   },
   whatsapp: {
-    name: "WhatsApp Proxy",
+    get name() {
+      return localeText("WhatsApp Proxy", "پراکسی واتساپ");
+    },
     icon: "wa",
-    action: "Allow this network",
-    help: "Your current network has been authorized. Open the proxy link in WhatsApp or enter the settings manually. Network permission is shared by devices on the same public IP.",
+    get help() {
+      return localeText(
+        "Your current network has been authorized. Open the proxy link in WhatsApp or enter the settings manually. Network permission is shared by devices on the same public IP.",
+        "شبکهٔ فعلی شما مجاز شد. لینک پراکسی را در واتساپ باز کنید یا تنظیمات را دستی وارد کنید. دستگاه‌هایی که یک IP عمومی دارند، از همین مجوز استفاده می‌کنند.",
+      );
+    },
   },
   socks5: {
     name: "SOCKS5",
     icon: "socks",
-    action: "View connection settings",
-    help: "Enter the server and port in your SOCKS5 client, then sign in with your RADIUS credentials.",
+    get help() {
+      return localeText(
+        "Enter the server and port in your SOCKS5 client, then sign in with your RADIUS credentials.",
+        "آدرس سرور و پورت را در برنامهٔ SOCKS5 وارد کنید و با نام کاربری و رمز عبور RADIUS خود وارد شوید.",
+      );
+    },
   },
 };
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
-const integerFormat = new Intl.NumberFormat("en");
 const channel =
   typeof BroadcastChannel === "function" ? new BroadcastChannel("proxy-portal-auth") : null;
 let account = null;
@@ -94,6 +137,10 @@ function mountPeriodPicker() {
     trigger.setAttribute("aria-activedescendant", options[active].id);
   }
   function synchronize() {
+    options.forEach((item, index) => {
+      const option = select.options[index];
+      item.textContent = option.label || option.textContent;
+    });
     $("period-value").textContent = options[select.selectedIndex].textContent;
     options.forEach((item, i) =>
       item.setAttribute("aria-selected", String(i === select.selectedIndex)),
@@ -169,36 +216,86 @@ function mountPeriodPicker() {
       synchronize();
     },
     close,
+    synchronize,
   };
 }
 const periodPicker = mountPeriodPicker();
 
-function message(id, text = "") {
+// Keep internal status messages in their canonical form until they are displayed.
+const noticeTranslations = {
+  "The portal could not be reached. Check your connection and try again.":
+    "ارتباط با پرتال برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.",
+  "The request could not be completed. Refresh the page and try again.":
+    "درخواست انجام نشد. صفحه را تازه‌سازی کنید و دوباره تلاش کنید.",
+  "Sign in again to continue.": "برای ادامه دوباره وارد شوید.",
+  "Your account does not have permission for this action.": "حساب شما مجوز انجام این کار را ندارد.",
+  "This profile or session is no longer available.": "این پروفایل یا نشست دیگر در دسترس نیست.",
+  "The service is not ready for this action. Refresh and try again.":
+    "سرویس هنوز برای این کار آماده نیست. صفحه را تازه‌سازی کنید و دوباره تلاش کنید.",
+  "No issuance slot is available for this account or service.":
+    "سهمیهٔ ساخت اتصال برای این حساب یا سرویس تکمیل شده است.",
+  "Too many requests. Wait a moment and try again.":
+    "تعداد درخواست‌ها زیاد است. کمی صبر کنید و دوباره تلاش کنید.",
+  "The portal service is unavailable. Try again shortly.":
+    "پرتال در دسترس نیست. کمی بعد دوباره تلاش کنید.",
+  "The portal returned an unreadable response. Refresh and try again.":
+    "پاسخ پرتال قابل خواندن نبود. صفحه را تازه‌سازی کنید و دوباره تلاش کنید.",
+  "The account report could not be read. Try again shortly.":
+    "گزارش حساب قابل خواندن نبود. کمی بعد دوباره تلاش کنید.",
+  "The profile is unavailable. Contact your administrator.":
+    "پروفایل در دسترس نیست. با مدیر سامانه تماس بگیرید.",
+  "Sign-in failed. Check your credentials and portal access.":
+    "ورود ناموفق بود. نام کاربری، رمز عبور و مجوز دسترسی به پرتال را بررسی کنید.",
+  "You have signed out.": "از حساب خارج شدید.",
+  "This browser has been signed out.": "نشست این مرورگر پایان یافت.",
+};
+const visibleNotices = new Map();
+function message(id, source = "") {
   const node = $(id);
-  node.textContent = text;
-  node.hidden = !text;
+  if (!source) {
+    visibleNotices.delete(id);
+    node.textContent = "";
+    node.hidden = true;
+    return;
+  }
+  visibleNotices.set(id, source);
+  const known = typeof source === "string" && Object.hasOwn(noticeTranslations, source);
+  node.textContent =
+    typeof source === "function"
+      ? source()
+      : known
+        ? localeText(source, noticeTranslations[source])
+        : localeText(
+            "Something went wrong. Refresh and try again.",
+            "خطایی رخ داد. صفحه را تازه‌سازی کنید و دوباره تلاش کنید.",
+          );
+  node.hidden = false;
 }
 
 function bytes(value) {
-  if (!Number.isFinite(value) || value < 0) return "Unavailable";
-  const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+  if (!Number.isFinite(value) || value < 0) return localeText("Unavailable", "در دسترس نیست");
+  const units = isPersian()
+    ? ["بایت", "کیبی‌بایت", "مبی‌بایت", "گیبی‌بایت", "تبی‌بایت", "پبی‌بایت"]
+    : ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
   let size = value;
   let unit = 0;
   while (size >= 1024 && unit < units.length - 1) {
     size /= 1024;
     unit++;
   }
-  return `${new Intl.NumberFormat("en", { maximumFractionDigits: unit ? 1 : 0 }).format(size)} ${units[unit]}`;
+  return `${(unit ? formats.decimal : formats.integer).format(size)} ${units[unit]}`;
 }
 
 function count(value) {
-  return Number.isFinite(value) ? integerFormat.format(value) : "Unavailable";
+  return Number.isFinite(value)
+    ? formats.integer.format(value)
+    : localeText("Unavailable", "در دسترس نیست");
 }
 
 function date(value) {
   if (value == null || value === "") return "";
   const time = new Date(value);
-  return Number.isFinite(time.getTime()) ? dateFormat.format(time) : "";
+  return Number.isFinite(time.getTime()) ? formats.date.format(time) : "";
 }
 
 async function request(path, body) {
@@ -248,7 +345,7 @@ async function request(path, body) {
 
 function resetPassword() {
   $("password").type = "password";
-  $("reveal-password").setAttribute("aria-label", "Show password");
+  $("reveal-password").setAttribute("aria-label", localeText("Show password", "نمایش رمز عبور"));
   $("reveal-password").setAttribute("aria-pressed", "false");
   $("eye-icon").setAttribute("href", "#eye");
 }
@@ -265,6 +362,13 @@ function clearProfile() {
 
 function forgetAccount() {
   account = null;
+  visibleNotices.delete("startup-message");
+  $("startup-message").textContent = localeText(
+    "Checking your sign-in…",
+    "در حال بررسی وضعیت ورود…",
+  );
+  message("login-message");
+  message("revoke-error");
   pendingIssue = null;
   selectedProtocol = undefined;
   issuing = false;
@@ -315,17 +419,40 @@ function showLogin(notice = "") {
   $("password").value = "";
   resetPassword();
   message("login-message", notice);
-  document.title = "Sign in · Proxy Portal";
+  document.title = localeText("Sign in · Proxy Portal", "ورود · پرتال پراکسی");
 }
 
 const serviceHints = {
-  whatsapp:
-    "Open a connection on the network you want to authorize. Devices on the same public IP share access.",
-  mtproxy:
-    "Each connection has its own Telegram secret. Revoking a connection retires that secret.",
-  wireguard: "Use the personal WireGuard peer assigned to your account.",
-  openvpn: "Use the personal OpenVPN profile assigned to your account.",
-  socks5: "Use your RADIUS credentials with the SOCKS5 settings for your account.",
+  get whatsapp() {
+    return localeText(
+      "Open a connection on the network you want to authorize. Devices on the same public IP share access.",
+      "اتصال را روی شبکه‌ای باز کنید که می‌خواهید مجاز شود. دستگاه‌هایی که یک IP عمومی دارند، از همین دسترسی استفاده می‌کنند.",
+    );
+  },
+  get mtproxy() {
+    return localeText(
+      "Each connection has its own Telegram secret. Revoking a connection retires that secret.",
+      "هر اتصال تلگرام کلید اختصاصی خود را دارد. با لغو اتصال، کلید آن هم باطل می‌شود.",
+    );
+  },
+  get wireguard() {
+    return localeText(
+      "Use the personal WireGuard peer assigned to your account.",
+      "از پیکربندی اختصاصی WireGuard حساب خود استفاده کنید.",
+    );
+  },
+  get openvpn() {
+    return localeText(
+      "Use the personal OpenVPN profile assigned to your account.",
+      "از پروفایل اختصاصی OpenVPN حساب خود استفاده کنید.",
+    );
+  },
+  get socks5() {
+    return localeText(
+      "Use your RADIUS credentials with the SOCKS5 settings for your account.",
+      "تنظیمات SOCKS5 حساب خود را با نام کاربری و رمز عبور RADIUS استفاده کنید.",
+    );
+  },
 };
 function renderServices(services) {
   const admissions = services.map((s) => s.protocol).filter((p) => Object.hasOwn(protocols, p));
@@ -347,7 +474,12 @@ function renderServices(services) {
       el(
         "span",
         "service-action",
-        quota ? `${count(quota.used)} of ${count(quota.limit)} issued` : "View connections",
+        quota
+          ? localeText(
+              `${count(quota.used)} of ${count(quota.limit)} issued`,
+              `${count(quota.used)} از ${count(quota.limit)} اتصال ساخته شده`,
+            )
+          : localeText("View connections", "مشاهدهٔ اتصال‌ها"),
       ),
     );
     card.addEventListener("click", () => {
@@ -362,11 +494,43 @@ function renderServices(services) {
     return card;
   });
   $("service-list").replaceChildren(
-    ...(cards.length ? cards : [el("p", "empty", "No services are assigned to your account.")]),
+    ...(cards.length
+      ? cards
+      : [
+          el(
+            "p",
+            "empty",
+            localeText(
+              "No services are assigned to your account.",
+              "هنوز سرویسی به حساب شما اختصاص داده نشده است.",
+            ),
+          ),
+        ]),
   );
-  $("service-count").textContent = `${count(cards.length)} available`;
+  $("service-count").textContent = localeText(
+    `${count(cards.length)} available`,
+    `${count(cards.length)} سرویس در دسترس`,
+  );
   renderConnections();
 }
+function userText(tag, text) {
+  const node = el(tag, "", text);
+  node.dir = "auto";
+  return node;
+}
+function stateLabel(state) {
+  const labels = {
+    active: "فعال",
+    provisioning: "در حال ساخت",
+    revoking: "در حال لغو",
+    revoked: "لغوشده",
+    expired: "منقضی",
+  };
+  return Object.hasOwn(labels, state)
+    ? localeText(state, labels[state])
+    : localeText("Unknown", "نامشخص");
+}
+
 function renderConnections() {
   const protocol = selectedProtocol;
   const meta = protocols[protocol];
@@ -378,30 +542,40 @@ function renderConnections() {
     (item) => item.protocol === protocol && item.state !== "revoked",
   );
   const unavailable = inventory?.unavailable?.includes(protocol);
-  $("connection-title").textContent = `${meta.name} connections`;
+  $("connection-title").textContent = localeText(
+    `${meta.name} connections`,
+    `اتصال‌های ${meta.name}`,
+  );
   $("connection-hint").textContent = unavailable
-    ? "The gateway is unavailable. Refresh to check existing connections before creating another."
+    ? localeText(
+        "The gateway is unavailable. Refresh to check existing connections before creating another.",
+        "درگاه در دسترس نیست. پیش از ساخت اتصال جدید، صفحه را تازه‌سازی کنید تا اتصال‌های موجود بررسی شوند.",
+      )
     : serviceHints[protocol];
   $("connection-limit").textContent = quota
-    ? `${count(quota.used)} / ${count(quota.limit)} issued`
-    : "Limit unavailable";
+    ? localeText(
+        `${count(quota.used)} / ${count(quota.limit)} issued`,
+        `${count(quota.used)} از ${count(quota.limit)} اتصال ساخته شده`,
+      )
+    : localeText("Limit unavailable", "سهمیه در دسترس نیست");
   const meter = $("capacity-meter");
   meter.max = Math.max(1, quota?.limit || 0);
   meter.value = Math.min(meter.max, quota?.used || 0);
   const atLimit = !quota || quota.used >= quota.limit;
+  $("issue-label").dir = "auto";
   $("issue-label").disabled = Boolean(issuing || atLimit || unavailable);
   $("issue-submit").disabled = Boolean(issuing || atLimit || unavailable);
   $("issue-submit").textContent = issuing
-    ? "Creating…"
+    ? localeText("Creating…", "در حال ساخت…")
     : atLimit && quota
-      ? "Limit reached"
-      : "Create connection";
+      ? localeText("Limit reached", "سهمیه تکمیل شده")
+      : localeText("Create connection", "ساخت اتصال");
   const rows = items.map((item) => {
     const row = el("li", "connection-row");
     const detail = el("div", "connection-detail");
     detail.append(
-      el("strong", "", item.label),
-      el("small", "", [item.state, date(item.createdAt)].filter(Boolean).join(" · ")),
+      userText("strong", item.label),
+      el("small", "", [stateLabel(item.state), date(item.createdAt)].filter(Boolean).join(" · ")),
     );
     row.append(detail);
     const actions = el("div", "connection-actions");
@@ -410,10 +584,10 @@ function renderConnections() {
         "button",
         "button compact",
         protocol === "whatsapp"
-          ? "Allow this network"
+          ? localeText("Allow this network", "اجازه به این شبکه")
           : protocol === "mtproxy"
-            ? "Open link"
-            : "View settings",
+            ? localeText("Open link", "باز کردن لینک")
+            : localeText("View settings", "مشاهدهٔ تنظیمات"),
       );
       open.type = "button";
       open.addEventListener("click", () => loadProfile(protocol, open, item.id));
@@ -422,15 +596,15 @@ function renderConnections() {
     const revoke = el(
       "button",
       "button compact revoke-resource",
-      item.state === "revoking" ? "Retry revocation" : "Revoke",
+      item.state === "revoking"
+        ? localeText("Retry revocation", "تلاش دوباره برای لغو")
+        : localeText("Revoke", "لغو"),
     );
     revoke.type = "button";
     revoke.addEventListener("click", () => {
-      revokeTarget = { id: item.id, resource: true };
-      $("revoke-title").textContent = "Revoke this connection?";
-      $("revoke-message").textContent = `Revoke “${item.label}” for ${meta.name}?`;
+      revokeTarget = { id: item.id, resource: true, label: item.label, protocol };
+      renderRevoke();
       message("revoke-error");
-      $("confirm-revoke").textContent = "Revoke connection";
       $("revoke-dialog").showModal();
     });
     actions.append(revoke);
@@ -445,8 +619,8 @@ function renderConnections() {
             "li",
             "connection-empty",
             quota && !unavailable
-              ? "No connections issued."
-              : "Connection inventory is unavailable.",
+              ? localeText("No connections issued.", "هنوز اتصالی ساخته نشده است.")
+              : localeText("Connection inventory is unavailable.", "فهرست اتصال‌ها در دسترس نیست."),
           ),
         ]),
   );
@@ -468,7 +642,10 @@ $("issue-form").addEventListener("submit", async (event) => {
     pendingIssue = null;
     $("issue-label").value = "";
     await refresh(true);
-    if (current === generation) message("connection-message", `Created “${label}”.`);
+    if (current === generation)
+      message("connection-message", () =>
+        localeText(`Created “${label}”.`, `اتصال «\u2068${label}\u2069» ساخته شد.`),
+      );
   } catch (error) {
     if (current !== generation) return;
     if (error.status === 401) showLogin();
@@ -484,7 +661,10 @@ $("issue-form").addEventListener("submit", async (event) => {
   }
 });
 
-const chartDay = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
+function formatReportDay(day) {
+  return isPersian() ? formats.utcDay.format(new Date(`${day}T00:00:00Z`)) : day;
+}
+
 let reportSignature = "";
 let shareDirection = "download";
 
@@ -501,7 +681,7 @@ function renderHistory(series, measured) {
     ...rows.map((row) => {
       const tr = el("tr");
       for (const cell of [
-        row.day,
+        formatReportDay(row.day),
         bytes(row.downloadBytes),
         bytes(row.uploadBytes),
         count(row.connections),
@@ -516,8 +696,14 @@ function renderHistory(series, measured) {
   if (!peak) {
     const message =
       measured && rows.length
-        ? "No transfer recorded in this period."
-        : "Transfer measurements are unavailable for this period.";
+        ? localeText(
+            "No transfer recorded in this period.",
+            "در این بازه انتقال داده‌ای ثبت نشده است.",
+          )
+        : localeText(
+            "Transfer measurements are unavailable for this period.",
+            "آمار انتقال داده در این بازه در دسترس نیست.",
+          );
     $("chart").replaceChildren(el("p", "empty", message));
     return;
   }
@@ -576,19 +762,20 @@ function renderHistory(series, measured) {
 
   const frame = el("div", "flow-frame");
   frame.setAttribute("role", "slider");
-  frame.setAttribute("aria-label", "Explore daily transfer");
+  frame.setAttribute("aria-label", localeText("Explore daily transfer", "بررسی مصرف روزانه"));
   frame.setAttribute("aria-valuemin", "1");
   frame.setAttribute("aria-valuemax", String(rows.length));
   frame.tabIndex = 0;
   frame.append(plot);
   const scale = el("div", "flow-scale");
-  for (const value of [bytes(peak), "0 B", bytes(peak)]) scale.append(el("span", "", value));
+  for (const value of [bytes(peak), bytes(0), bytes(peak)]) scale.append(el("span", "", value));
   scale.setAttribute("aria-hidden", "true");
   const dates = el("div", "flow-dates");
-  const shortDay = (row) => chartDay.format(new Date(`${row.day}T00:00:00Z`));
+  const shortDay = (row) => formats.chartDay.format(new Date(`${row.day}T00:00:00Z`));
   dates.append(el("span", "", shortDay(rows[0])));
   if (rows.length > 1) dates.append(el("span", "", shortDay(rows.at(-1))));
   const field = el("div", "flow-field");
+  field.dir = "ltr";
   field.append(scale, frame, dates);
   const readout = el("div", "flow-readout");
   const selectedDay = el("strong");
@@ -604,14 +791,21 @@ function renderHistory(series, measured) {
     const down = bytes(row.downloadBytes);
     const up = bytes(row.uploadBytes);
     frame.setAttribute("aria-valuenow", String(day + 1));
-    frame.setAttribute("aria-valuetext", `${row.day} UTC, Download ${down}, Upload ${up}`);
+    const dayLabel = formatReportDay(row.day);
+    frame.setAttribute(
+      "aria-valuetext",
+      localeText(
+        `${dayLabel} UTC, Download ${down}, Upload ${up}`,
+        `${dayLabel} به وقت جهانی، دانلود ${down}، آپلود ${up}`,
+      ),
+    );
     guide.setAttribute("x1", x(day));
     guide.setAttribute("x2", x(day));
-    selectedDay.textContent = `${row.day} UTC`;
+    selectedDay.textContent = localeText(`${dayLabel} UTC`, `${dayLabel} به وقت جهانی`);
     downloaded.textContent = `↓ ${down}`;
-    downloaded.setAttribute("aria-label", `Download ${down}`);
+    downloaded.setAttribute("aria-label", localeText(`Download ${down}`, `دانلود ${down}`));
     uploaded.textContent = `↑ ${up}`;
-    uploaded.setAttribute("aria-label", `Upload ${up}`);
+    uploaded.setAttribute("aria-label", localeText(`Upload ${up}`, `آپلود ${up}`));
   }
   function inspectPointer(event) {
     const bounds = frame.getBoundingClientRect();
@@ -643,12 +837,21 @@ function renderShare(byProtocol) {
   const rows = byProtocol.filter((row) => Object.hasOwn(protocols, row.protocol));
   const measured = rows.some((row) => row.available);
   const field = shareDirection === "download" ? "downloadBytes" : "uploadBytes";
-  const name = shareDirection === "download" ? "Download" : "Upload";
+  const name =
+    shareDirection === "download"
+      ? localeText("Download", "دانلود")
+      : localeText("Upload", "آپلود");
   const total = rows.reduce((sum, row) => sum + (row.available ? row[field] : 0), 0);
   $("share-download").setAttribute("aria-pressed", String(shareDirection === "download"));
   $("share-upload").setAttribute("aria-pressed", String(shareDirection === "upload"));
   if (!rows.length) {
-    $("breakdown").replaceChildren(el("p", "empty", "No service measurements are available."));
+    $("breakdown").replaceChildren(
+      el(
+        "p",
+        "empty",
+        localeText("No service measurements are available.", "آمار مصرف سرویس‌ها در دسترس نیست."),
+      ),
+    );
     return;
   }
 
@@ -658,10 +861,14 @@ function renderShare(byProtocol) {
   graphic.append(svg("circle", { ...circle, class: "share-track" }));
   const slices = svg("g", { transform: "rotate(-90 64 64)", class: "share-slices" });
   const legend = el("table", "share-ledger");
-  const caption = el("caption", "sr-only", `${name} by service`);
+  const caption = el(
+    "caption",
+    "sr-only",
+    localeText(`${name} by service`, `${name} به تفکیک سرویس`),
+  );
   const head = el("thead");
   const headings = el("tr");
-  for (const text of ["Service", name, "Share"]) {
+  for (const text of [localeText("Service", "سرویس"), name, localeText("Share", "سهم")]) {
     const th = el("th", "", text);
     th.scope = "col";
     headings.append(th);
@@ -688,12 +895,16 @@ function renderShare(byProtocol) {
     title.scope = "row";
     const dot = el("i", `swatch service-${row.protocol}`);
     title.append(dot, document.createTextNode(protocols[row.protocol].name));
-    const amount = el("td", "", row.available ? bytes(value) : "Unavailable");
-    if (row.available) amount.title = `${count(value)} bytes`;
+    const amount = el(
+      "td",
+      "",
+      row.available ? bytes(value) : localeText("Unavailable", "در دسترس نیست"),
+    );
+    if (row.available) amount.title = localeText(`${count(value)} bytes`, `${count(value)} بایت`);
     const percent =
       share > 0 && share < 0.1
-        ? "<0.1%"
-        : `${share.toLocaleString("en", { maximumFractionDigits: 1 })}%`;
+        ? localeText("<0.1%", "کمتر از ۰٫۱٪")
+        : formats.percent.format(share / 100);
     tr.append(title, amount, el("td", "", total && row.available ? percent : "—"));
     body.append(tr);
   }
@@ -716,17 +927,28 @@ for (const direction of ["download", "upload"]) {
 }
 
 function renderUsage(usage) {
-  periodPicker.set(usage.days);
-  const period = usage.days === 1 ? "one day" : `${usage.days} days`;
+  const period =
+    usage.days === 1
+      ? localeText("one day", "یک روز")
+      : localeText(`${count(usage.days)} days`, `${count(usage.days)} روز`);
   const partial = usage.byProtocol.some((p) => !p.available);
   $("usage-period").textContent =
-    `Recorded traffic and connection starts over ${period}.${partial ? " Totals include services with available measurements." : ""}`;
+    localeText(
+      `Recorded traffic and connection starts over ${period}.`,
+      `مصرف و دفعات اتصال ثبت‌شده در ${period} گذشته.`,
+    ) +
+    (partial
+      ? localeText(
+          " Totals include services with available measurements.",
+          " جمع مصرف فقط سرویس‌هایی را در بر می‌گیرد که آمار آن‌ها در دسترس است.",
+        )
+      : "");
   const measured = usage.byProtocol.some((p) => p.available);
   const metrics = [
-    ["Total transfer", bytes(usage.downloadBytes + usage.uploadBytes)],
-    ["Downloaded", bytes(usage.downloadBytes)],
-    ["Uploaded", bytes(usage.uploadBytes)],
-    ["Connection starts", count(usage.connections)],
+    [localeText("Total transfer", "کل مصرف"), bytes(usage.downloadBytes + usage.uploadBytes)],
+    [localeText("Downloaded", "دانلود"), bytes(usage.downloadBytes)],
+    [localeText("Uploaded", "آپلود"), bytes(usage.uploadBytes)],
+    [localeText("Connection starts", "دفعات اتصال"), count(usage.connections)],
   ];
   $("metrics").replaceChildren(
     ...metrics.map(([label, amount]) => {
@@ -735,7 +957,7 @@ function renderUsage(usage) {
       return metric;
     }),
   );
-  const signature = JSON.stringify([usage.days, usage.series, usage.byProtocol]);
+  const signature = JSON.stringify([localeTag(), usage.days, usage.series, usage.byProtocol]);
   if (signature !== reportSignature) {
     renderHistory(usage.series, measured);
     renderShare(usage.byProtocol);
@@ -743,28 +965,75 @@ function renderUsage(usage) {
   }
 }
 
+function deviceAction(action) {
+  return action === "Sign out"
+    ? localeText("Sign out", "خروج")
+    : localeText("Disconnect", "قطع اتصال");
+}
+function renderRevoke() {
+  if (!revokeTarget) return;
+  const { resource, protocol, label, action } = revokeTarget;
+  const signingOut = action === "Sign out";
+  const title = resource ? protocols[protocol].name : revokeTarget.title();
+  $("revoke-title").textContent = resource
+    ? localeText("Revoke this connection?", "این اتصال لغو شود؟")
+    : signingOut
+      ? localeText("Sign out this device?", "این دستگاه از حساب خارج شود؟")
+      : localeText("Disconnect this session?", "این نشست قطع شود؟");
+  $("revoke-message").textContent = resource
+    ? localeText(
+        `Revoke “${label}” for ${title}?`,
+        `اتصال «\u2068${label}\u2069» برای ${title} لغو شود؟`,
+      )
+    : signingOut
+      ? localeText(
+          `${title} will need to sign in again to open the portal.`,
+          `برای باز کردن پرتال در \u2068${title}\u2069 باید دوباره وارد شوید.`,
+        )
+      : localeText(
+          `This will close the active network session for ${title}.`,
+          `نشست فعال \u2068${title}\u2069 قطع خواهد شد.`,
+        );
+  $("confirm-revoke").textContent = resource
+    ? localeText("Revoke connection", "لغو اتصال")
+    : deviceAction(action);
+}
+function browserTitle(label) {
+  if (!label || label === "Browser") return localeText("Browser", "مرورگر");
+  const match =
+    /^(Browser|Chrome|Chromium|Edge|Firefox|Opera|Safari|Samsung Internet) on (iOS|iPadOS|macOS|Android|Windows|ChromeOS|Linux)$/.exec(
+      label,
+    );
+  if (!match) return label;
+  return localeText(label, `${match[1] === "Browser" ? "مرورگر" : match[1]} در ${match[2]}`);
+}
+function networkTitle(label, meta) {
+  const known = {
+    "WireGuard peer": "همتای WireGuard",
+    "OpenVPN tunnel": "تونل OpenVPN",
+    "Proxy connection": "اتصال پراکسی",
+  };
+  if (label && Object.hasOwn(known, label)) return localeText(label, known[label]);
+  return label || meta?.name || localeText("Connection", "اتصال");
+}
 function deviceRow(target) {
-  const { id, title, glyph, current, details, action } = target;
+  const { id, glyph, current, details, action } = target;
+  const title = target.title();
   const row = el("li", "device-row");
   const content = el("div", "device-content");
-  content.append(el("strong", "", title));
-  if (current) content.append(el("span", "current", "This browser"));
+  content.append(userText("strong", title));
+  if (current) content.append(el("span", "current", localeText("This browser", "این مرورگر")));
   for (const detail of details.filter(Boolean)) content.append(el("p", "", detail));
   row.append(icon(glyph), content);
   if (id && action) {
-    const button = el("button", "button compact", action);
+    const label = deviceAction(action);
+    const button = el("button", "button compact", label);
     button.type = "button";
-    button.setAttribute("aria-label", `${action} ${title}`);
+    button.setAttribute("aria-label", `${label} ${title}`);
     button.addEventListener("click", () => {
       revokeTarget = target;
       message("revoke-error");
-      $("revoke-title").textContent =
-        action === "Sign out" ? "Sign out this device?" : "Disconnect this session?";
-      $("revoke-message").textContent =
-        action === "Sign out"
-          ? `${title} will need to sign in again to open the portal.`
-          : `This will close the active network session for ${title}.`;
-      $("confirm-revoke").textContent = action;
+      renderRevoke();
       $("revoke-dialog").showModal();
     });
     row.append(button);
@@ -776,14 +1045,17 @@ function renderDevices(sessions, devices) {
   const browsers = sessions.map((s) =>
     deviceRow({
       id: s.id,
-      title: s.label || "Browser",
+      title: () => browserTitle(s.label),
       glyph: "browser",
       current: s.current,
       action: "Sign out",
       details: [
-        s.lastSeenAt ? `Last seen ${date(s.lastSeenAt)}` : "Last seen has not been recorded",
-        s.startedAt && `Signed in ${date(s.startedAt)}`,
-        s.expiresAt && `Expires ${date(s.expiresAt)}`,
+        s.lastSeenAt
+          ? localeText(`Last seen ${date(s.lastSeenAt)}`, `آخرین فعالیت ${date(s.lastSeenAt)}`)
+          : localeText("Last seen has not been recorded", "زمان آخرین فعالیت ثبت نشده است"),
+        s.startedAt &&
+          localeText(`Signed in ${date(s.startedAt)}`, `زمان ورود ${date(s.startedAt)}`),
+        s.expiresAt && localeText(`Expires ${date(s.expiresAt)}`, `انقضا ${date(s.expiresAt)}`),
       ],
     }),
   );
@@ -791,17 +1063,25 @@ function renderDevices(sessions, devices) {
     const meta = Object.hasOwn(protocols, s.protocol) && protocols[s.protocol];
     return deviceRow({
       id: s.id,
-      title: s.label || meta?.name || "Connection",
+      title: () => networkTitle(s.label, meta),
       glyph: meta?.icon || "browser",
       action: s.canDisconnect ? "Disconnect" : null,
       details: [
-        [meta?.name, s.ip].filter(Boolean).join(" · "),
+        [meta?.name, s.ip && (isPersian() ? `\u2066${s.ip}\u2069` : s.ip)]
+          .filter(Boolean)
+          .join(" · "),
         s.protocol === "wireguard"
-          ? "Handshake observed within the last three minutes"
-          : s.startedAt && `Connected ${date(s.startedAt)}`,
+          ? localeText(
+              "Handshake observed within the last three minutes",
+              "در سه دقیقهٔ گذشته ارتباط با همتا برقرار بوده است",
+            )
+          : s.startedAt &&
+            localeText(`Connected ${date(s.startedAt)}`, `زمان اتصال ${date(s.startedAt)}`),
         [
-          s.downloadBytes != null && `Down ${bytes(s.downloadBytes)}`,
-          s.uploadBytes != null && `Up ${bytes(s.uploadBytes)}`,
+          s.downloadBytes != null &&
+            localeText(`Down ${bytes(s.downloadBytes)}`, `دانلود ${bytes(s.downloadBytes)}`),
+          s.uploadBytes != null &&
+            localeText(`Up ${bytes(s.uploadBytes)}`, `آپلود ${bytes(s.uploadBytes)}`),
         ]
           .filter(Boolean)
           .join(" · "),
@@ -809,16 +1089,35 @@ function renderDevices(sessions, devices) {
     });
   });
   const activeBrowsers = sessions.filter((session) => session.active === true).length;
-  $("browser-count").textContent =
-    `${count(activeBrowsers)} active · ${count(browsers.length)} signed in`;
+  $("browser-count").textContent = localeText(
+    `${count(activeBrowsers)} active · ${count(browsers.length)} signed in`,
+    `${count(activeBrowsers)} فعال · ${count(browsers.length)} واردشده`,
+  );
   $("network-count").textContent = count(network.length);
   $("browser-list").replaceChildren(
-    ...(browsers.length ? browsers : [el("li", "empty", "No signed-in devices found.")]),
+    ...(browsers.length
+      ? browsers
+      : [
+          el(
+            "li",
+            "empty",
+            localeText("No signed-in devices found.", "هیچ دستگاهی وارد حساب نشده است."),
+          ),
+        ]),
   );
   $("network-list").replaceChildren(
     ...(network.length
       ? network
-      : [el("li", "empty", "No active service connections were observed.")]),
+      : [
+          el(
+            "li",
+            "empty",
+            localeText(
+              "No active service connections were observed.",
+              "اتصال فعالی به سرویس‌ها مشاهده نشده است.",
+            ),
+          ),
+        ]),
   );
 }
 
@@ -847,15 +1146,20 @@ function renderAccount(data) {
     clearProfile();
   }
   account = data;
+  visibleNotices.delete("startup-message");
+  $("account-name").dir = "auto";
   $("account-name").textContent = data.username;
   renderServices(data.services);
+  periodPicker.set(data.usage.days);
   renderUsage(data.usage);
   renderDevices(data.sessions, data.devices);
-  $("updated-at").textContent = data.checkedAt ? `Updated ${date(data.checkedAt)}` : "";
+  $("updated-at").textContent = data.checkedAt
+    ? localeText(`Updated ${date(data.checkedAt)}`, `آخرین به‌روزرسانی ${date(data.checkedAt)}`)
+    : "";
   $("startup").hidden = true;
   $("signin").hidden = true;
   $("account").hidden = false;
-  document.title = "Network overview · Proxy Portal";
+  document.title = localeText("Network overview · Proxy Portal", "نمای کلی شبکه · پرتال پراکسی");
   window.dispatchEvent(
     new CustomEvent("portal-account-state", {
       detail: { whatsapp: data.services.some((s) => s.protocol === "whatsapp") },
@@ -882,7 +1186,7 @@ async function refresh(force = false) {
     } else {
       $("signin").hidden = true;
       $("startup").hidden = false;
-      $("startup-message").textContent = error.message;
+      message("startup-message", error.message);
       $("startup-retry").hidden = false;
     }
   }
@@ -911,6 +1215,19 @@ function permittedLink(raw, protocol) {
   return null;
 }
 
+function profileAction(protocol, url) {
+  if (url)
+    return protocol === "whatsapp"
+      ? localeText("Open WhatsApp", "باز کردن واتساپ")
+      : url.startsWith("tg:")
+        ? localeText("Open Telegram app", "باز کردن برنامهٔ تلگرام")
+        : localeText("Open in Telegram", "باز کردن در تلگرام");
+  return protocol === "openvpn"
+    ? localeText("Download .ovpn", "دانلود فایل \u200E.ovpn")
+    : protocol === "wireguard"
+      ? localeText("Download .conf", "دانلود فایل \u200E.conf")
+      : localeText("Download settings", "دانلود تنظیمات");
+}
 function displayProfile(protocol, profile) {
   if (
     profile?.protocol !== protocol ||
@@ -925,20 +1242,13 @@ function displayProfile(protocol, profile) {
   $("profile-dialog").dataset.protocol = protocol;
   $("profile-title").textContent = meta.name;
   $("profile-help").textContent = meta.help;
+  $("profile-text").dir = "ltr";
   $("profile-text").textContent = profile.content;
   const actions = $("profile-actions");
   for (const raw of new Set(profile.links || [])) {
     const url = permittedLink(raw, protocol);
     if (!url) continue;
-    const link = el(
-      "a",
-      "button primary",
-      protocol === "whatsapp"
-        ? "Open WhatsApp"
-        : url.startsWith("tg:")
-          ? "Open Telegram app"
-          : "Open in Telegram",
-    );
+    const link = el("a", "button primary", profileAction(protocol, url));
     link.href = url;
     link.rel = "noreferrer noopener";
     link.target = "_blank";
@@ -950,16 +1260,7 @@ function displayProfile(protocol, profile) {
   );
   download.href = downloadUrl;
   download.download = profile.filename;
-  download.append(
-    icon("download"),
-    document.createTextNode(
-      protocol === "openvpn"
-        ? "Download .ovpn"
-        : protocol === "wireguard"
-          ? "Download .conf"
-          : "Download settings",
-    ),
-  );
+  download.append(icon("download"), document.createTextNode(profileAction(protocol)));
   actions.append(download);
   $("profile-dialog").showModal();
 }
@@ -1073,7 +1374,10 @@ $("reveal-password").addEventListener("click", () => {
   if ($("password").type === "text") resetPassword();
   else {
     $("password").type = "text";
-    $("reveal-password").setAttribute("aria-label", "Hide password");
+    $("reveal-password").setAttribute(
+      "aria-label",
+      localeText("Hide password", "پنهان کردن رمز عبور"),
+    );
     $("reveal-password").setAttribute("aria-pressed", "true");
     $("eye-icon").setAttribute("href", "#hide-eye");
   }
@@ -1102,6 +1406,58 @@ window.addEventListener("pagehide", () => {
 window.addEventListener("pageshow", ({ persisted }) => {
   if (persisted) void refresh(true);
 });
+globalThis.portalLocale?.onChange(() => {
+  formats = makeFormats();
+  periodPicker.synchronize();
+  if (account) {
+    // Use the last authorized snapshot. Re-reading /api/me would discard in-progress form state.
+    renderServices(account.services);
+    renderUsage(account.usage);
+    renderDevices(account.sessions, account.devices);
+    $("updated-at").textContent = account.checkedAt
+      ? localeText(
+          `Updated ${date(account.checkedAt)}`,
+          `آخرین به‌روزرسانی ${date(account.checkedAt)}`,
+        )
+      : "";
+    document.title = localeText("Network overview · Proxy Portal", "نمای کلی شبکه · پرتال پراکسی");
+  } else if (!$("signin").hidden) {
+    document.title = localeText("Sign in · Proxy Portal", "ورود · پرتال پراکسی");
+  }
+  const revealed = $("password").type === "text";
+  $("reveal-password").setAttribute(
+    "aria-label",
+    revealed
+      ? localeText("Hide password", "پنهان کردن رمز عبور")
+      : localeText("Show password", "نمایش رمز عبور"),
+  );
+  const protocol = $("profile-dialog").dataset.protocol;
+  if (protocol && $("profile-dialog").open) {
+    $("profile-title").textContent = protocols[protocol].name;
+    $("profile-help").textContent = protocols[protocol].help;
+    for (const link of $("profile-actions").children)
+      link.lastChild.textContent = profileAction(
+        protocol,
+        link.hasAttribute("download") ? null : link.href,
+      );
+  }
+  if ($("revoke-dialog").open) renderRevoke();
+  for (const [id, source] of visibleNotices) message(id, source);
+});
+
+const requiredFields = [
+  ["username", "Enter your username.", "نام کاربری خود را وارد کنید."],
+  ["password", "Enter your password.", "رمز عبور خود را وارد کنید."],
+  ["issue-label", "Enter a connection name.", "نامی برای اتصال وارد کنید."],
+];
+for (const [id, en, fa] of requiredFields) {
+  const field = $(id);
+  field.addEventListener("invalid", () => {
+    if (field.validity.valueMissing) field.setCustomValidity(localeText(en, fa));
+  });
+  field.addEventListener("input", () => field.setCustomValidity(""));
+  globalThis.portalLocale?.onChange(() => field.setCustomValidity(""));
+}
 setInterval(() => {
   if (!document.hidden && account) void refresh();
 }, 60000);

@@ -81,7 +81,9 @@ impl Web {
             }
         };
         let headers = response.headers_mut();
-        headers.insert("cache-control", "no-store".parse().unwrap());
+        headers
+            .entry("cache-control")
+            .or_insert(http::HeaderValue::from_static("no-store"));
         headers.insert(
             "x-robots-tag",
             "noindex, nofollow, noarchive, nosnippet".parse().unwrap(),
@@ -92,7 +94,9 @@ impl Web {
                 "max-age=31536000".parse().unwrap(),
             );
             headers.insert("x-content-type-options", "nosniff".parse().unwrap());
-            headers.insert("content-language", "en".parse().unwrap());
+            headers
+                .entry("content-language")
+                .or_insert(http::HeaderValue::from_static("en"));
             headers.insert("referrer-policy", "same-origin".parse().unwrap());
             headers.entry("content-security-policy").or_insert(http::HeaderValue::from_static(concat!("default-src 'none'; script-src 'sha256-",env!("PORTAL_SCRIPT_HASH"),"'; style-src 'unsafe-inline'; connect-src 'self' https://ipu.revue.ir/ip; manifest-src 'self'; img-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")));
         }

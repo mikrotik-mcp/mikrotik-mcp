@@ -1,6 +1,70 @@
 "use strict";
 
 (() => {
+  const locale = window.portalLocale;
+  locale.mount();
+  const messages = {
+    "In Safari, tap Share, choose Add to Home Screen, then tap Add. If prompted, enable Open as Web App.":
+      "در Safari روی «اشتراک‌گذاری» بزنید، «افزودن به صفحهٔ اصلی» را انتخاب کنید و «افزودن» را بزنید. اگر گزینهٔ «باز کردن به‌عنوان برنامهٔ وب» را دیدید، آن را فعال کنید.",
+    "In your browser menu, choose Install app or Add to Home screen. If neither appears, open this page in Chrome.":
+      "از منوی مرورگر «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را انتخاب کنید. اگر این گزینه‌ها را نمی‌بینید، این صفحه را در Chrome باز کنید.",
+    "In Safari, choose File → Add to Dock, then select Add.":
+      "در Safari از منوی File گزینهٔ Add to Dock و سپس Add را انتخاب کنید.",
+    "Open the portal in Chrome or Edge and select the install icon in the address bar, or choose the install option in the browser menu.":
+      "پرتال را در Chrome یا Edge باز کنید و روی آیکون نصب در نوار آدرس بزنید. گزینهٔ نصب در منوی مرورگر هم در دسترس است.",
+    "Disable alerts": "غیرفعال‌کردن اعلان‌ها",
+    "Enable alerts": "فعال‌کردن اعلان‌ها",
+    "Notifications are blocked in your browser settings.":
+      "اعلان‌ها در تنظیمات مرورگر شما مسدود شده‌اند.",
+    "Keep the portal open to check for network changes.":
+      "برای بررسی تغییر شبکه، پرتال را باز نگه دارید.",
+    "Notifications are on. Your browser schedules background checks.":
+      "اعلان‌ها فعال‌اند. مرورگر تغییر شبکه را در پس‌زمینه بررسی می‌کند.",
+    "Notifications are on while the portal is open.": "تا زمانی که پرتال باز است، اعلان‌ها فعال‌اند.",
+    "Get a notification when your public IP changes. Tap it to authorize the new network.":
+      "با تغییر آی‌پی عمومی اعلان دریافت می‌کنید. برای مجاز کردن شبکهٔ جدید روی اعلان بزنید.",
+    "Your public IP changed. Select Allow this network to renew WhatsApp access.":
+      "آی‌پی عمومی شما تغییر کرده است. برای تمدید دسترسی واتس‌اپ، «مجاز کردن این شبکه» را انتخاب کنید.",
+    "Your network authorization expired. Select Allow this network to renew it.":
+      "مجوز این شبکه منقضی شده است. برای تمدید، «مجاز کردن این شبکه» را انتخاب کنید.",
+    "Select Allow this network to activate WhatsApp on this connection.":
+      "برای فعال کردن واتس‌اپ روی این اتصال، «مجاز کردن این شبکه» را انتخاب کنید.",
+    "This network is authorized.": "این شبکه مجاز است.",
+    "Network status is temporarily unavailable.": "وضعیت شبکه موقتاً در دسترس نیست.",
+    "Reconnect to check this network.": "برای بررسی این شبکه، دوباره به اینترنت وصل شوید.",
+    "Your notification settings could not be read. Try again.":
+      "خواندن تنظیمات اعلان ممکن نشد. دوباره تلاش کنید.",
+    "Allow notifications in your browser settings to enable alerts.":
+      "برای دریافت اعلان‌ها، دسترسی اعلان را در تنظیمات مرورگر مجاز کنید.",
+    "Alerts are off. You can enable them later.":
+      "اعلان‌ها خاموش‌اند. می‌توانید بعداً آن‌ها را فعال کنید.",
+    "Your browser could not show the confirmation. Check your notification settings and try again.":
+      "مرورگر نتوانست اعلان تأیید را نشان دهد. تنظیمات اعلان را بررسی کنید و دوباره تلاش کنید.",
+    "Your notification preference could not be saved.": "ذخیرهٔ انتخاب شما برای اعلان‌ها ممکن نشد.",
+    "Your notification settings could not be saved. Try again.":
+      "تنظیمات اعلان ذخیره نشد. دوباره تلاش کنید.",
+    "Update paused": "به‌روزرسانی متوقف شد",
+    "Installing update": "در حال نصب به‌روزرسانی",
+    "Finish portal update": "تکمیل به‌روزرسانی پرتال",
+    "Portal update available": "به‌روزرسانی پرتال آماده است",
+    "The update hasn’t finished. Try again when you’re ready.":
+      "به‌روزرسانی هنوز تمام نشده است. هر زمان آماده بودید، دوباره تلاش کنید.",
+    "Reconnect before updating. This tab will stay open.":
+      "برای به‌روزرسانی دوباره به اینترنت وصل شوید. این زبانه باز می‌ماند.",
+    "This page will reload when the update is ready.":
+      "پس از آماده شدن به‌روزرسانی، صفحه دوباره بارگیری می‌شود.",
+    "The new release is installed. Reload this tab when you’re ready.":
+      "نسخهٔ جدید نصب شده است. هر زمان آماده بودید، این زبانه را دوباره بارگیری کنید.",
+    "This page has the new release. Finish installing it when you’re ready to reload.":
+      "این صفحه نسخهٔ جدید را دارد. وقتی آمادهٔ بارگیری دوبارهٔ صفحه بودید، نصب را کامل کنید.",
+    "Install when you’re ready to reload this page.":
+      "هر زمان آمادهٔ بارگیری دوبارهٔ صفحه بودید، به‌روزرسانی را نصب کنید.",
+    "Installing…": "در حال نصب…",
+    "Reload portal": "بارگیری دوبارهٔ پرتال",
+    "Try again": "تلاش دوباره",
+    "Install update": "نصب به‌روزرسانی",
+  };
+  const tr = (message) => locale.text(message, messages[message] ?? message);
   const get = (id) => document.getElementById(id);
   const installButtons = [...document.querySelectorAll("[data-install]")];
   const standalone = matchMedia("(display-mode: standalone)");
@@ -20,7 +84,7 @@
       return "In Safari, choose File → Add to Dock, then select Add.";
     return "Open the portal in Chrome or Edge and select the install icon in the address bar, or choose the install option in the browser menu.";
   }
-  get("install-steps").textContent = manualSteps();
+  get("install-steps").textContent = tr(manualSteps());
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     promptEvent = event;
@@ -68,18 +132,19 @@
     const denied = supported && Notification.permission === "denied";
     const toggle = get("toggle-alerts");
     toggle.hidden = !eligible || !supported || denied || !preferenceLoaded;
-    toggle.textContent = enabled ? "Disable alerts" : "Enable alerts";
-    get("alert-info").textContent =
+    toggle.textContent = tr(enabled ? "Disable alerts" : "Enable alerts");
+    get("alert-info").textContent = tr(
       prefError ||
-      (denied
-        ? "Notifications are blocked in your browser settings."
-        : !supported
-          ? "Keep the portal open to check for network changes."
-          : enabled
-            ? registration.sync || registration.periodicSync
-              ? "Notifications are on. Your browser schedules background checks."
-              : "Notifications are on while the portal is open."
-            : "Get a notification when your public IP changes. Tap it to authorize the new network.");
+        (denied
+          ? "Notifications are blocked in your browser settings."
+          : !supported
+            ? "Keep the portal open to check for network changes."
+            : enabled
+              ? registration.sync || registration.periodicSync
+                ? "Notifications are on. Your browser schedules background checks."
+                : "Notifications are on while the portal is open."
+              : "Get a notification when your public IP changes. Tap it to authorize the new network."),
+    );
   }
 
   function workerMessage(type) {
@@ -98,7 +163,9 @@
         else reject(new Error("Unrecognized service worker response"));
       };
       registration.active.postMessage(
-        type === "wa-network-enable" ? { type, acknowledge: "delivery" } : { type },
+        type === "wa-network-enable"
+          ? { type, acknowledge: "delivery", language: locale.lang }
+          : { type },
         [port.port2],
       );
     });
@@ -123,6 +190,12 @@
     } catch {
       /* Foreground checks remain available when periodic sync is unsupported. */
     }
+  }
+
+  let networkStatus = "";
+  function showNetworkStatus(message) {
+    networkStatus = message;
+    get("network-state").textContent = tr(message);
   }
 
   async function check() {
@@ -153,15 +226,16 @@
           "Your network authorization expired. Select Allow this network to renew it.",
         "lease-missing": "Select Allow this network to activate WhatsApp on this connection.",
       };
-      get("network-state").textContent =
+      showNetworkStatus(
         status.state === "current"
           ? "This network is authorized."
           : status.state === "changed"
             ? descriptions[status.reason] || ""
-            : "";
+            : "",
+      );
     } catch {
       if (eligible && version === stateVersion)
-        get("network-state").textContent = "Network status is temporarily unavailable.";
+        showNetworkStatus("Network status is temporarily unavailable.");
     } finally {
       busy = false;
     }
@@ -232,7 +306,7 @@
       enabled = false;
       prefError = "";
       preferenceLoaded = false;
-      get("network-state").textContent = "";
+      showNetworkStatus("");
     }
     const changed = eligible !== detail.whatsapp;
     eligible = detail.whatsapp;
@@ -248,7 +322,7 @@
     void scheduleBackground();
   });
   window.addEventListener("offline", () => {
-    if (eligible) get("network-state").textContent = "Reconnect to check this network.";
+    if (eligible) showNetworkStatus("Reconnect to check this network.");
     void scheduleBackground();
   });
   window.addEventListener("portal-network-authorized", queueCheck);
@@ -295,28 +369,37 @@
           : build === pageBuild
             ? "Finish portal update"
             : "Portal update available";
-      get("portal-update-title").textContent = title;
-      get("portal-update-description").textContent = error
-        ? navigator.onLine
-          ? "The update hasn’t finished. Try again when you’re ready."
-          : "Reconnect before updating. This tab will stay open."
-        : installing
-          ? "This page will reload when the update is ready."
+      get("portal-update-title").textContent = tr(title);
+      get("portal-update-description").textContent = tr(
+        error
+          ? navigator.onLine
+            ? "The update hasn’t finished. Try again when you’re ready."
+            : "Reconnect before updating. This tab will stay open."
+          : installing
+            ? "This page will reload when the update is ready."
+            : active
+              ? "The new release is installed. Reload this tab when you’re ready."
+              : build === pageBuild
+                ? "This page has the new release. Finish installing it when you’re ready to reload."
+                : "Install when you’re ready to reload this page.",
+      );
+      install.textContent = tr(
+        installing
+          ? "Installing…"
           : active
-            ? "The new release is installed. Reload this tab when you’re ready."
-            : build === pageBuild
-              ? "This page has the new release. Finish installing it when you’re ready to reload."
-              : "Install when you’re ready to reload this page.";
-      install.textContent = installing
-        ? "Installing…"
-        : active
-          ? "Reload portal"
-          : error
-            ? "Try again"
-            : "Install update";
+            ? "Reload portal"
+            : error
+              ? "Try again"
+              : "Install update",
+      );
       install.disabled = later.disabled = installing;
-      status.textContent = `${title}. Version ${label}.`;
+      status.textContent = locale.text(
+        `${title}. Version ${label}.`,
+        `${tr(title)}. نسخهٔ ⁨${label}⁩.`,
+      );
     }
+
+    locale.onChange(() => display(toast.dataset.state));
 
     function queryRelease(worker) {
       return new Promise((resolve) => {
@@ -460,7 +543,18 @@
     setInterval(checkRelease, 60000);
   }
 
+  function notifyWorkerOfLanguage() {
+    registration?.active?.postMessage({ type: "portal-language", language: locale.lang });
+  }
+  locale.onChange(() => {
+    get("install-steps").textContent = tr(manualSteps());
+    renderPreference();
+    showNetworkStatus(networkStatus);
+    notifyWorkerOfLanguage();
+  });
+
   if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.addEventListener("controllerchange", notifyWorkerOfLanguage);
     const initialController = navigator.serviceWorker.controller;
     let connecting = false;
     async function connect() {
@@ -473,6 +567,7 @@
         });
         watchPortalUpdates(reg, initialController);
         registration = await navigator.serviceWorker.ready;
+        notifyWorkerOfLanguage();
         renderPreference();
         void loadPreference();
       } catch {

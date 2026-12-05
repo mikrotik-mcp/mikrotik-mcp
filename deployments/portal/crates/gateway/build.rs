@@ -5,6 +5,8 @@ use std::{env, fs, path::PathBuf};
 const CENTRAL_ASSETS: &[&str] = &[
     "central/index.html",
     "central/portal.css",
+    "central/locale.js",
+    "central/fonts/estedad-9fe77153.woff2",
     "central/portal.js",
     "central/portal-app.js",
     "central/manifest.webmanifest",
