@@ -1,7 +1,7 @@
 import { serve } from "bun";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { readFileSync } from "node:fs";
+import { constants, closeSync, fstatSync, openSync, readFileSync } from "node:fs";
 import { getConfig } from "../core/runtime";
 import { hasEnabledPortalAccount, readPortalAccess } from "../observability/portal-access";
 import type { OpenVpnHistoryStore } from "../observability/openvpn-history";
@@ -66,7 +66,11 @@ export function portalBridgeHandler(device: string, token: string, stores: Store
       if (body.action === "access") return reply(200, { allowed });
       if (body.action === "overview") {
         if (![1, 7, 30, 90].includes(body.days)) return reply(400, {});
-        return reply(200, await accountOverview(device, username, allowed, stores, body.days));
+        const overview = await accountOverview(device, username, allowed, stores, body.days);
+        if (!(await hasEnabledPortalAccount(device, username))) return reply(403, {});
+        const current = await readPortalAccess(device, username);
+        if (allowed.some((protocol) => !current[protocol])) return reply(403, {});
+        return reply(200, overview);
       }
       if (body.action === "profile") {
         const protocol = allowed.find((p) => p === body.protocol);
@@ -92,6 +96,31 @@ export function portalBridgeHandler(device: string, token: string, stores: Store
   };
 }
 
+/** The private bridge credential authorizes requests for every enrolled account. */
+export function readBridgeToken(path: string): string {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const file = fstatSync(fd);
+    if (
+      !file.isFile() ||
+      file.nlink !== 1 ||
+      file.size < 64 ||
+      file.size > 66 ||
+      (file.mode & 0o077) !== 0 ||
+      (process.getuid && file.uid !== 0 && file.uid !== process.getuid())
+    )
+      throw new Error(
+        "Use a private regular file owned by the dashboard process or root for the portal token",
+      );
+    const token = readFileSync(fd, "utf8");
+    if (!/^[0-9a-f]{64}(?:\r?\n)?$/.test(token))
+      throw new Error("Portal token must contain 32 random hex-encoded bytes");
+    return token.slice(0, 64);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function startPortalBridge(stores: Stores): (() => void) | undefined {
   const host = process.env.PROXY_PORTAL_BRIDGE_HOST;
   if (!host) return;
@@ -100,9 +129,7 @@ export function startPortalBridge(stores: Stores): (() => void) | undefined {
     throw new Error("Unknown PROXY_PORTAL_DEVICE");
   const port = Number(process.env.PROXY_PORTAL_BRIDGE_PORT ?? 9444);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid bridge port");
-  const token = readFileSync(process.env.PROXY_PORTAL_TOKEN_FILE ?? "", "utf8").trim();
-  if (!/^[0-9a-f]{64}$/.test(token))
-    throw new Error("Portal token must contain 32 random hex-encoded bytes");
+  const token = readBridgeToken(process.env.PROXY_PORTAL_TOKEN_FILE ?? "");
   const cert = process.env.PROXY_PORTAL_BRIDGE_CERT;
   const key = process.env.PROXY_PORTAL_BRIDGE_KEY;
   if (Boolean(cert) !== Boolean(key) || (!cert && !["127.0.0.1", "::1"].includes(host)))

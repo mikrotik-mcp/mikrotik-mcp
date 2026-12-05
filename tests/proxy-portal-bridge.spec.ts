@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { portalBridgeHandler } from "../src/proxy-portal/bridge";
+import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { portalBridgeHandler, readBridgeToken } from "../src/proxy-portal/bridge";
 
 const state = vi.hoisted(() => ({
   enabled: vi.fn(),
@@ -62,4 +65,29 @@ describe("private portal bridge", () => {
     expect(res.status).toBe(403);
     expect(await res.text()).not.toContain("private-profile-content");
   });
+});
+
+it("checks private account data again after the history lookup", async () => {
+  state.overview.mockResolvedValue({ devices: ["private-session"] });
+  state.policy.mockResolvedValueOnce({ socks5: true }).mockResolvedValue({});
+  const result = await call({ action: "overview", username: "alice", days: 7 });
+  expect(result.status).toBe(403);
+  expect(await result.text()).not.toContain("private-session");
+});
+
+it("requires owner-private bearer storage and refuses filesystem aliases", () => {
+  const dir = mkdtempSync(join(tmpdir(), "portal-credential-"));
+  const file = join(dir, "token");
+  try {
+    writeFileSync(file, `${"ab".repeat(32)}\n`, { mode: 0o600 });
+    expect(readBridgeToken(file)).toHaveLength(64);
+    chmodSync(file, 0o644);
+    expect(() => readBridgeToken(file)).toThrow();
+    chmodSync(file, 0o600);
+    const link = join(dir, "linked");
+    symlinkSync(file, link);
+    expect(() => readBridgeToken(link)).toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
