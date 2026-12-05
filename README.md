@@ -9,7 +9,7 @@
 
 **MikroTik MCP** connects Claude, Codex and other MCP clients to one or more MikroTik routers. Inspect the network, investigate a connection, preview changes and verify the result. The server runs on **Bun** and uses SSH by default; no agent is required on the router.
 
-**[Documentation website →](docs/README.md)** · [Getting started](docs/content/docs/guides/getting-started.md) · [AI installation prompt](docs/content/docs/guides/installation-assistant.md) · [Tool reference](docs/content/docs/reference/index.md)
+**[Documentation website →](docs/README.md)** · [Getting started](docs/content/docs/guides/getting-started.md) · [AI installation prompt](docs/content/docs/guides/installation-assistant.md) · [Tool reference](docs/content/docs/reference/index.md) · [Central Proxy Portal](docs/content/docs/guides/proxy-portal.md)
 
 ## Get connected
 

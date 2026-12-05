@@ -28,6 +28,7 @@ export class ProxySessionStore {
         startedAt INTEGER NOT NULL,lastSeenAt INTEGER NOT NULL,endedAt INTEGER,state TEXT NOT NULL,
         uploadBytes INTEGER NOT NULL,downloadBytes INTEGER NOT NULL,seen INTEGER NOT NULL,
         PRIMARY KEY(device,protocol,id));
+      CREATE INDEX IF NOT EXISTS proxy_audit_account_active ON proxy_audit_session(device,protocol,username,startedAt DESC) WHERE state='active';
       CREATE INDEX IF NOT EXISTS proxy_audit_page ON proxy_audit_session(device,protocol,startedAt DESC,id DESC);
       CREATE INDEX IF NOT EXISTS proxy_audit_active ON proxy_audit_session(device,protocol,seen) WHERE state='active';
     `);
@@ -105,6 +106,19 @@ export class ProxySessionStore {
           .run(device, protocol, this.maxEvents);
       })
       .immediate();
+  }
+
+  /** Excludes stale observations, unassigned shared IPs and every other RADIUS identity in SQL. */
+  activeForAccount(device: string, protocol: ProxyProtocol, username: string, now: number) {
+    return this.db
+      .query<
+        Pick<StoredSession, "id" | "sourceIp" | "startedAt" | "downloadBytes" | "uploadBytes">,
+        [string, string, string, number, number]
+      >(`SELECT s.id,s.sourceIp,s.startedAt,s.downloadBytes,s.uploadBytes
+      FROM proxy_audit_session s JOIN proxy_audit_source a USING(device,protocol)
+      WHERE s.device=? AND s.protocol=? AND s.username=? AND s.state='active' AND a.status='collecting'
+      AND s.seen=a.sampledAt AND a.attempt>=? AND a.sampledAt>=? ORDER BY s.startedAt DESC LIMIT 256`)
+      .all(device, protocol, username, now - auditFreshMs, now - auditFreshMs);
   }
 
   report(

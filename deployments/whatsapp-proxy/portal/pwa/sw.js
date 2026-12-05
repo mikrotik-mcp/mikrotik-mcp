@@ -274,7 +274,7 @@ globalThis.addEventListener("notificationclick", (event) => {
         ) {
           await portalRequest("/network-renew", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "X-Portal-Request": "1" },
             body: JSON.stringify({ changeId, csrf: status.csrf }),
           });
         }
@@ -305,7 +305,7 @@ function offlinePage() {
   main{max-width:29rem;margin:10vh auto;padding:1.75rem;border:1px solid #71807a;border-radius:1rem}
   h1{font-size:1.6rem;line-height:1.3}a{display:inline-block;background:#087550;color:white;border-radius:.5rem;padding:.5rem 1rem}
 </style>
-<main><h1>Can’t reach the sign-in portal</h1><p>Check your internet connection, then try again to sign in or renew your WhatsApp proxy access.</p><a href="/">Try again</a></main>
+<main><h1>Can’t reach the sign-in portal</h1><p>Check your internet connection, then try again to sign in and manage your network access.</p><a href="/">Try again</a></main>
 </html>`,
     {
       status: 503,

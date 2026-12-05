@@ -432,6 +432,40 @@ test("deep links both protocols to the specified RADIUS router and honours brows
   }
 });
 
+test.each(["socks5", "whatsapp"] as const)(
+  "adopted %s policy replaces the native access switches",
+  async (protocol) => {
+    const routers = { server: "test", defaultDevice: "home", devices: [{ name: "home" }] };
+    const policy = {
+      enabled: true,
+      defaultAllow: false,
+      revision: 1,
+      adopted: true,
+      canEdit: true,
+      accounts: [{ username: "alice", globalDisabled: false }],
+      overrides: [],
+      pending: [],
+      profiles: [],
+    };
+    vi.mocked(api).mockImplementation(async (path) => (path === "/api/devices" ? routers : policy));
+    history.replaceState(null, "", protocolAccessHash("home", protocol));
+    try {
+      await act(async () => root.render(h(AaaView)));
+      expect(host.textContent).toContain("Proxy portal access");
+      expect(host.textContent).toContain("alice");
+      expect(host.textContent).not.toContain("Select all");
+      expect(api).not.toHaveBeenCalledWith(
+        expect.stringContaining(
+          protocol === "socks5" ? "/api/socks/access" : "/api/whatsapp/access",
+        ),
+        expect.anything(),
+      );
+    } finally {
+      history.replaceState(null, "", "#aaa");
+    }
+  },
+);
+
 test("camera and app links carry the same Telegram server, port and exact secret", () => {
   const connection = telegramConnection(
     "tg://proxy?secret=dd00000000000000000000000000000000&port=2443&server=2001%3Adb8%3A%3A1",

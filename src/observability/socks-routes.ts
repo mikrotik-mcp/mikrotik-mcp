@@ -1,3 +1,4 @@
+import { nativePortalDecision } from "./portal-access";
 import { z } from "zod";
 import { listSocksAccess, setSocksAccess, SocksAccessError, setInput } from "../socks5/access";
 import { createContext } from "../core/context";
@@ -79,6 +80,14 @@ export async function socksRoutes(req: Request, url: URL) {
       )
         return json({ error: "A same-origin JSON request is required." }, 403);
       const input = setInput.parse(JSON.parse(await readOperationBody(req)));
+      if ((await nativePortalDecision(device, "socks5", input.username)) !== undefined)
+        return json(
+          {
+            error:
+              "Manage this account under RADIUS & UM → Protocol access in Proxy portal access.",
+          },
+          409,
+        );
       let ok = false;
       const start = Date.now();
       try {

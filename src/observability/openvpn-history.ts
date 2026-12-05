@@ -21,6 +21,7 @@ export interface HistorySession {
   uploadBytes?: number | null;
   previousDownloadBytes?: number | null;
   previousUploadBytes?: number | null;
+  radius?: number | null;
   uncertain: number;
   country: string;
   countryCode: string;
@@ -65,7 +66,11 @@ export interface OpenVpnHistoryReport {
 
 /** Uptime-derived start time survives process restarts; tolerate SSH transit/second rounding. */
 export function sameObservedSession(previous: HistorySession, session: OpenVpnSession, at: number) {
-  if (previous.ended !== null) return false;
+  if (
+    previous.ended !== null ||
+    (previous.radius != null && previous.radius !== Number(session.radius))
+  )
+    return false;
   if (session.uptimeSeconds === null || previous.uptime === null)
     return at - previous.lastSeen <= OPENVPN_HISTORY_INTERVAL * 3;
   return (
@@ -92,7 +97,7 @@ export class OpenVpnHistoryStore {
       /* column already exists */
     }
     const columns = db.query<{ name: string }, []>("PRAGMA table_info(ovpn_history)").all();
-    for (const column of ["downloadBytes", "uploadBytes"]) {
+    for (const column of ["downloadBytes", "uploadBytes", "radius"]) {
       if (!columns.some(({ name }) => name === column))
         db.run(`ALTER TABLE ovpn_history ADD COLUMN ${column} INTEGER`);
     }
@@ -114,6 +119,10 @@ export class OpenVpnHistoryStore {
       addressType TEXT NOT NULL DEFAULT '',
       updatedAt INTEGER NOT NULL
     )`);
+    db.run(`CREATE TABLE IF NOT EXISTS ovpn_radius_usage(
+      device TEXT NOT NULL,user TEXT NOT NULL,day INTEGER NOT NULL,
+      down INTEGER NOT NULL,up INTEGER NOT NULL,starts INTEGER NOT NULL,
+      PRIMARY KEY(device,user,day))`);
     db.run(
       "CREATE INDEX IF NOT EXISTS ovpn_history_geo ON ovpn_history(ip,lastSeen) WHERE geoStatus='pending'",
     );
@@ -126,6 +135,20 @@ export class OpenVpnHistoryStore {
     db.run(`CREATE TABLE IF NOT EXISTS ovpn_coverage (
       device TEXT PRIMARY KEY, first INTEGER NOT NULL, last INTEGER NOT NULL,
       gaps INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0)`);
+  }
+
+  /** Daily deltas are attributed only when RouterOS positively identifies a RADIUS login. */
+  seriesForAccount(device: string, username: string, from: number, to: number) {
+    return {
+      series: this.db
+        .query<
+          { ts: number; downloadBytes: number; uploadBytes: number; connections: number },
+          [string, string, number, number]
+        >(`SELECT day ts,down downloadBytes,up uploadBytes,starts connections
+        FROM ovpn_radius_usage WHERE device=? AND user=? AND day BETWEEN ? AND ? ORDER BY day`)
+        .all(device, username, from, to),
+      available: !!this.db.query("SELECT 1 FROM ovpn_coverage WHERE device=?").get(device),
+    };
   }
 
   /** Current tunnel IP ownership, without another RouterOS read. */
@@ -161,9 +184,32 @@ export class OpenVpnHistoryStore {
         ]);
         const old = active.get(identity);
         const geo = session.sourceGeo;
-        if (old && sameObservedSession(old, session, at)) {
+        const ongoing = old && sameObservedSession(old, session, at);
+        if (session.radius) {
+          const day = (t: number) => Math.floor(t / 86400000) * 86400000;
+          const start = at - (session.uptimeSeconds ?? 0) * 1000;
+          const newStart = !ongoing && session.uptimeSeconds !== null;
+          const delta = (value: number | null | undefined, previous: number | null | undefined) => {
+            if (value == null || gap) return 0;
+            if (ongoing && old?.radius === 1 && previous != null)
+              return Math.max(0, value - previous);
+            return newStart && coverage && start >= coverage.last ? value : 0;
+          };
+          const add = this.db.query(`INSERT INTO ovpn_radius_usage VALUES(?,?,?,?,?,?)
+            ON CONFLICT(device,user,day) DO UPDATE SET down=down+excluded.down,up=up+excluded.up,starts=starts+excluded.starts`);
+          add.run(
+            device,
+            session.name,
+            day(at),
+            delta(session.downloadBytes, old?.downloadBytes),
+            delta(session.uploadBytes, old?.uploadBytes),
+            0,
+          );
+          if (newStart) add.run(device, session.name, day(start), 0, 0, 1);
+        }
+        if (ongoing) {
           this.db
-            .query(`UPDATE ovpn_history SET lastSeen=?,
+            .query(`UPDATE ovpn_history SET lastSeen=?,radius=?,
             started=CASE WHEN uptime IS NULL AND ? IS NOT NULL THEN ? ELSE started END,
             downloadBytes=COALESCE(?,downloadBytes),uploadBytes=COALESCE(?,uploadBytes),
             uptime=COALESCE(?,uptime),uncertain=MAX(uncertain,?),
@@ -175,6 +221,7 @@ export class OpenVpnHistoryStore {
             geoStatus=CASE WHEN countryCode='' THEN ? ELSE geoStatus END WHERE id=?`)
             .run(
               at,
+              Number(session.radius),
               session.uptimeSeconds,
               at - (session.uptimeSeconds ?? 0) * 1000,
               session.downloadBytes ?? null,
@@ -198,7 +245,7 @@ export class OpenVpnHistoryStore {
         } else {
           this.db
             .query(
-              "INSERT INTO ovpn_history (id,device,user,identity,ip,tunnel,started,firstSeen,lastSeen,ended,uptime,uncertain,country,countryCode,asn,organization,geoStatus,city,downloadBytes,uploadBytes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              "INSERT INTO ovpn_history (id,device,user,identity,ip,tunnel,started,firstSeen,lastSeen,ended,uptime,uncertain,country,countryCode,asn,organization,geoStatus,city,downloadBytes,uploadBytes,radius) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             )
             .run(
               randomUUID(),
@@ -221,6 +268,7 @@ export class OpenVpnHistoryStore {
               geo?.city ?? "",
               session.downloadBytes ?? null,
               session.uploadBytes ?? null,
+              Number(session.radius),
             );
         }
       }
@@ -229,6 +277,9 @@ export class OpenVpnHistoryStore {
         this.db
           .query("UPDATE ovpn_history SET ended=?,uncertain=MAX(uncertain,?) WHERE id=?")
           .run(at, Number(gap), row.id);
+      this.db
+        .query("DELETE FROM ovpn_radius_usage WHERE device=? AND day<?")
+        .run(device, Math.floor(at / 86400000) * 86400000 - 90 * 86400000);
       this.db
         .query(`INSERT INTO ovpn_coverage(device,first,last) VALUES (?,?,?)
         ON CONFLICT(device) DO UPDATE SET last=excluded.last,gaps=gaps+?`)

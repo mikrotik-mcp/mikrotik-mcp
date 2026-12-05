@@ -204,7 +204,11 @@ export function disconnectOpenVpnCommand(session: OpenVpnSession): string {
   return `{ :local ids [${find}]; :if ([:len $ids] = 0) do={ :put "ovpn:gone" } else={ :if ([:len $ids] != 1) do={ :error "Ambiguous session" }; :local id [:pick $ids 0]; :if (${checks} || ([/ppp active get $id uptime] < [:totime ${literal(session.uptime)}])) do={ :put "ovpn:changed" } else={ ${new Cmd("/ppp active remove").raw("$id").build()}; :put "ovpn:sent" } } }`;
 }
 
-export async function disconnectOpenVpnSession(input: unknown, ctx: ToolContext) {
+export async function disconnectOpenVpnSession(
+  input: unknown,
+  ctx: ToolContext,
+  expectedRadiusUser?: string,
+) {
   const device = access(ctx, true);
   const { token } = disconnectOpenVpnInput.parse(input);
   const ticket = tickets.get(token);
@@ -213,6 +217,11 @@ export async function disconnectOpenVpnSession(input: unknown, ctx: ToolContext)
       409,
       "This session selection expired or belongs to another router. Refresh and select it again.",
     );
+  if (
+    expectedRadiusUser !== undefined &&
+    (!ticket.session.radius || ticket.session.name !== expectedRadiusUser)
+  )
+    throw new OpenVpnOperationError(403, "The session does not belong to this RADIUS account.");
   if (getSafeModeManager(device).isActive)
     throw new OpenVpnOperationError(
       409,

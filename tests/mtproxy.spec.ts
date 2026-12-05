@@ -5,6 +5,7 @@ import { DeviceConfigSchema, MikrotikConfigSchema } from "../src/config";
 import { setConfig } from "../src/core/runtime";
 import {
   readMtproxySessionAudit,
+  accountMtproxyLinks,
   mtproxyDisconnectSupported,
   disconnectMtproxySessions,
 } from "../src/mtproxy/service";
@@ -572,4 +573,24 @@ test("older or read-only Telemt images never receive a disconnect mutation", asy
   request.mockResolvedValueOnce(reply({ version: 1, writable: false }));
   await expect(disconnectMtproxySessions("home", name)).rejects.toThrow("does not support");
   expect(request.mock.calls.every(([, options]) => options.method === "GET")).toBe(true);
+});
+
+test("portal downloads are scoped to one exact RADIUS identity and never rotate an existing key", async () => {
+  command.mockResolvedValue("1");
+  request.mockResolvedValueOnce(reply(user));
+  expect(await accountMtproxyLinks("home", name)).toEqual([link]);
+  expect(request.mock.calls[0][0].pathname).toBe(`/v1/users/${id}`);
+  request.mockResolvedValueOnce(reply({ ...user, username: "somebody-else" }));
+  await expect(accountMtproxyLinks("home", name)).rejects.toThrow();
+  request.mockResolvedValueOnce(reply({ ...user, enabled: false }));
+  await expect(accountMtproxyLinks("home", name)).rejects.toThrow();
+  expect(request.mock.calls.every(([, options]) => options.method === "GET")).toBe(true);
+});
+
+test("first Telegram profile download issues a bounded credential on demand", async () => {
+  command.mockResolvedValue("1");
+  request.mockResolvedValueOnce(reply(null, 404)).mockImplementationOnce(successfulWrite());
+  const links = await accountMtproxyLinks("home", name);
+  expect(links).toEqual([linkWithKey(submittedKey())]);
+  expect(request.mock.calls.map(([, opts]) => opts.method)).toEqual(["GET", "POST"]);
 });

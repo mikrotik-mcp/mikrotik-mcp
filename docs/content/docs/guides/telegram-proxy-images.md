@@ -5,7 +5,7 @@ description: "Pull, configure and publish the two proxy images used by the RADIU
 
 | Image on Docker Hub                                                                           | Client traffic                                         | Access and accounting                                                                                                                          |
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| [alimaster/mikrotik-socks5-access](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) | SOCKS5 on TCP 1080, with optional TLS on the same port | Dante authenticates against RADIUS. The Go gate applies per-account restrictions and persists traffic counters.                                |
+| [alimaster/mikrotik-socks5-access](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) | SOCKS5 on TCP 1080, with optional TLS on the same port | Dante authenticates against RADIUS. The Rust gate applies per-account restrictions and persists traffic counters.                                |
 | [alimaster/mikrotik-telemt-usage](https://hub.docker.com/r/alimaster/mikrotik-telemt-usage)   | Telegram MTProxy on the port in `config.toml`          | Telemt authenticates personal secrets. The dashboard associates them with User Manager accounts and reads per-user metrics over private HTTPS. |
 
 Both images support `linux/amd64` and `linux/arm64`. To pull release 1.0.0 on a Docker host, run the command for the service you use.

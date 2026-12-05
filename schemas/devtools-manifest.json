@@ -2215,6 +2215,7 @@
         "get_routeros_container_guide",
         "list_veth_interfaces",
         "create_veth_interface",
+        "remove_veth_interface",
         "list_containers",
         "get_container",
         "add_container",
@@ -11816,6 +11817,18 @@
     },
     {
       "name": "create_veth_interface",
+      "module": "container",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": {
+        "packages": ["container"],
+        "deviceMode": "container",
+        "minVersion": "7.0"
+      },
+      "ui": null
+    },
+    {
+      "name": "remove_veth_interface",
       "module": "container",
       "group": "System & Ops",
       "noDevice": false,

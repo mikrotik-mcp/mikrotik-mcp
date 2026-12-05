@@ -289,3 +289,11 @@ test("dashboard enriches only the caller IP, without mutating cached sessions or
   expect(body.sessions[0].disconnectToken).toBe(original.sessions[0].disconnectToken);
   expect(run).toHaveBeenCalledTimes(1);
 });
+
+test("an account cannot use another user's valid disconnect ticket", async () => {
+  const token = await selection();
+  await expect(disconnectOpenVpnSession({ token, confirm: true }, ctx, "other")).rejects.toThrow(
+    "belong",
+  );
+  expect(run).toHaveBeenCalledTimes(1);
+});

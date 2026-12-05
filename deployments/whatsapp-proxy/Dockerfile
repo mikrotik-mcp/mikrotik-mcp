@@ -1,20 +1,16 @@
 # syntax=docker/dockerfile:1
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS portal
-WORKDIR /src
-COPY portal/go.mod portal/go.sum ./
-RUN go mod download
-COPY portal/*.go portal/form.html ./
-COPY portal/pwa/ ./pwa/
-ARG TARGETOS
-ARG TARGETARCH
-RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/whatsapp-portal . \
-    && mkdir -p /out/licenses \
-    && go list -m -f '{{if .Dir}}{{.Dir}}{{end}}' all | while read -r dir; do \
-        case "$dir" in /go/pkg/mod/*) \
-            dest="/out/licenses/${dir#/go/pkg/mod/}"; mkdir -p "$dest"; \
-            for f in "$dir"/LICENSE* "$dir"/COPYING* "$dir"/NOTICE*; do [ ! -f "$f" ] || cp "$f" "$dest/"; done;; esac; \
-        done \
-    && cp /usr/local/go/LICENSE /out/licenses/Go
+FROM rust:1.96-alpine AS portal
+WORKDIR /src/rust
+COPY rust/Cargo.toml rust/Cargo.lock rust/build.rs ./
+COPY rust/src ./src
+COPY rust/templates ./templates
+COPY rust/central ./central
+COPY portal/pwa ../portal/pwa
+RUN cargo build --locked --release && mkdir -p /out/licenses && cp target/release/whatsapp-portal /out/whatsapp-portal \
+    && for dep in /usr/local/cargo/registry/src/*/*; do \
+        dest="/out/licenses/${dep##*/}"; mkdir -p "$dest"; \
+        for f in "$dep"/LICENSE* "$dep"/COPYING* "$dep"/NOTICE*; do [ ! -f "$f" ] || cp "$f" "$dest/"; done; \
+    done
 
 FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2 AS runtime
 RUN apk add --no-cache bash ca-certificates curl haproxy openssl tini \
@@ -29,7 +25,8 @@ COPY --from=portal /out/licenses /usr/share/doc/whatsapp-portal/licenses
 FROM scratch
 COPY --from=runtime / /
 LABEL org.opencontainers.image.title="WhatsApp Proxy for MikroTik MCP" \
-      org.opencontainers.image.description="WhatsApp chat and media proxy with an HTTPS RADIUS portal, IP access leases and private usage snapshots" \
+      org.opencontainers.image.description="Rust WhatsApp chat and media relay and central RADIUS account portal for personal VPN profiles, proxy access, devices and usage reports" \
+      org.opencontainers.image.authors="Ali Torki" \
       org.opencontainers.image.version="1.2.0" \
       org.opencontainers.image.source="https://github.com/mikrotik-mcp/mikrotik-mcp"
 EXPOSE 443/tcp 5222/tcp 587/tcp 8443/tcp 80/tcp

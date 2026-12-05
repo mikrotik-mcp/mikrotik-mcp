@@ -1,0 +1,522 @@
+//! Public, account-scoped portal. Only this process holds the bridge credential.
+use crate::network::{BrowserNetworks, Proof, RenewalError, Status};
+use crate::{
+    devices::browser_label,
+    portal::{cookie, header, same_origin, Portal},
+    radius,
+    sessions::{
+        cookie_id, digest, policy_stamp, random_token, valid_credential, Browser, BrowserStore,
+    },
+};
+use anyhow::{ensure, Context, Result};
+use chrono::{DateTime, Utc};
+use http::{Request, Response};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{
+    fs, io,
+    net::IpAddr,
+    path::Path,
+    sync::{Arc, Mutex},
+    time::{Duration, SystemTime},
+};
+use zeroize::Zeroizing;
+
+const COOKIE: &str = "__Host-proxy-session";
+const CSP:&str="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+type Req = Request<Vec<u8>>;
+type Reply = Response<Vec<u8>>;
+fn reply(status: u16, data: &Value) -> Reply {
+    Response::builder()
+        .status(status)
+        .header("content-type", "application/json")
+        .body(data.to_string().into_bytes())
+        .unwrap()
+}
+fn error(status: u16) -> Reply {
+    let message = match status {
+        401 => "Sign in to continue.",
+        403 => "Access is disabled for this account or service.",
+        404 => "This resource is unavailable.",
+        409 => "The settings are not ready or the connection has changed.",
+        429 => "Please wait before trying again.",
+        503 => "The service is temporarily unavailable.",
+        _ => "Invalid request.",
+    };
+    let mut res = reply(status, &json!({"error":message}));
+    if status == 429 {
+        res.headers_mut()
+            .insert("retry-after", "60".parse().unwrap());
+    }
+    res
+}
+fn set_cookie(r: &mut Reply, value: &str, age: u64) {
+    r.headers_mut().insert(
+        "set-cookie",
+        format!("{COOKIE}={value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={age}")
+            .parse()
+            .unwrap(),
+    );
+}
+const PROTOCOLS: [&str; 5] = ["openvpn", "wireguard", "mtproxy", "whatsapp", "socks5"];
+
+struct Bridge {
+    agent: ureq::Agent,
+    url: String,
+    auth: Zeroizing<String>,
+}
+impl Bridge {
+    fn new(url: &str, private: &Path) -> Result<Self> {
+        let uri: http::Uri = url.parse()?;
+        ensure!(
+            uri.path() == "/internal/portal"
+                && uri.query().is_none()
+                && !url.contains('@')
+                && !url.contains('#'),
+            "Invalid portal bridge URL"
+        );
+        let secure = uri.scheme_str() == Some("https");
+        ensure!(
+            uri.host().is_some()
+                && (secure
+                    || (uri.scheme_str() == Some("http")
+                        && matches!(uri.host(), Some("127.0.0.1" | "[::1]")))),
+            "Use HTTPS for the remote portal bridge"
+        );
+        let mut config = ureq::Agent::config_builder()
+            .max_redirects(0)
+            .proxy(None)
+            .http_status_as_error(false)
+            .timeout_global(Some(Duration::from_secs(35)));
+        let ca = private.join("portal-ca.crt");
+        if ca.try_exists()? {
+            let cert = ureq::tls::Certificate::from_pem(&fs::read(ca)?)?;
+            let tls = ureq::tls::TlsConfig::builder()
+                .root_certs(ureq::tls::RootCerts::from([cert]))
+                .build();
+            config = config.tls_config(tls);
+        }
+        let raw = Zeroizing::new(fs::read_to_string(private.join("portal.token"))?);
+        let token = raw.trim();
+        ensure!(
+            token.len() == 64
+                && token
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+            "Invalid portal bridge token"
+        );
+        Ok(Self {
+            agent: config.build().into(),
+            url: url.into(),
+            auth: Zeroizing::new(format!("Bearer {token}")),
+        })
+    }
+    fn call(&self, action: &str, username: &str, mut data: Value) -> Result<Value, u16> {
+        data["action"] = action.into();
+        data["username"] = username.into();
+        let mut res = self
+            .agent
+            .post(&self.url)
+            .header("authorization", self.auth.as_str())
+            .header("content-type", "application/json")
+            .send(data.to_string().as_bytes())
+            .map_err(|_| 503u16)?;
+        match res.status().as_u16() {
+            200 => {
+                let body = res
+                    .body_mut()
+                    .with_config()
+                    .limit(2 << 20)
+                    .read_to_vec()
+                    .map_err(|_| 503u16)?;
+                serde_json::from_slice(&body).map_err(|_| 503)
+            }
+            code @ (403 | 404 | 409) => Err(code),
+            _ => Err(503),
+        }
+    }
+}
+
+struct State {
+    last_seen: std::collections::HashMap<String, SystemTime>,
+    browsers: BrowserStore,
+    networks: BrowserNetworks,
+}
+pub struct Central {
+    pub(crate) portal: Arc<Portal>,
+    bridge: Bridge,
+    state: Mutex<State>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Login {
+    username: String,
+    password: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Revoke {
+    id: String,
+}
+fn active(state: &mut State, id: &str) -> Result<Option<Browser>, u16> {
+    let now = DateTime::<Utc>::from(SystemTime::now());
+    Ok(state
+        .browsers
+        .records()
+        .map_err(|_| 503u16)?
+        .get(id)
+        .filter(|b| b.expires > now)
+        .cloned())
+}
+fn public_id(id: &str) -> String {
+    format!("browser:{}", digest(id))
+}
+
+impl Central {
+    fn permits(&self, user: &str, protocol: &str) -> Result<bool, u16> {
+        let data = self.bridge.call("access", user, json!({}))?;
+        Ok(data["allowed"]
+            .as_array()
+            .is_some_and(|list| list.iter().any(|v| v.as_str() == Some(protocol))))
+    }
+    pub(crate) fn permits_openvpn(&self, user: &str) -> bool {
+        self.permits(user, "openvpn").unwrap_or(false)
+    }
+    fn network(
+        &self,
+        r: &Req,
+        ip: IpAddr,
+        id: &str,
+        user: &str,
+        renew: bool,
+    ) -> Result<Reply, u16> {
+        match self.permits(user, "whatsapp") {
+            Ok(true) => {}
+            Ok(false) | Err(403) if !renew => {
+                return Ok(reply(200, &json!({"state":"signed-out"})))
+            }
+            Ok(false) => return Err(403),
+            Err(status) => return Err(status),
+        }
+        let proof: Option<Proof> = if renew {
+            Some(serde_json::from_slice(r.body()).map_err(|_| 400u16)?)
+        } else {
+            None
+        };
+        let State {
+            browsers, networks, ..
+        } = &mut *self.state.lock().unwrap();
+        let status = networks
+            .check(
+                browsers,
+                &mut self.portal.leases.lock().unwrap(),
+                &self.portal.policy,
+                id,
+                ip,
+                SystemTime::now(),
+                self.portal.ttl,
+                proof.as_ref(),
+            )
+            .map_err(|err| match err {
+                RenewalError::Storage(_) => 503u16,
+                RenewalError::InvalidCsrf => 403,
+                RenewalError::Capacity | RenewalError::Stale => 409,
+            })?;
+        if renew && matches!(status, Status::SignedOut) {
+            return Err(403);
+        }
+        Ok(reply(
+            200,
+            &serde_json::to_value(status).map_err(|_| 503u16)?,
+        ))
+    }
+    pub fn open(portal: Arc<Portal>, url: &str, dir: &Path, private: &Path) -> Result<Self> {
+        let dir = dir.join("central");
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .recursive(true)
+            .create(&dir)?;
+        let bridge = Bridge::new(url, private).context("configure private account bridge")?;
+        Ok(Self {
+            portal,
+            bridge,
+            state: Mutex::new(State {
+                last_seen: Default::default(),
+                browsers: BrowserStore::open(&dir)?,
+                networks: BrowserNetworks::default(),
+            }),
+        })
+    }
+    fn remove(&self, state: &mut State, id: &str, user: &str) -> io::Result<()> {
+        if let Some(ip) = state.networks.peer(id) {
+            self.portal.leases.lock().unwrap().release(ip, user, id);
+        }
+        state.networks.forget(id);
+        state.last_seen.remove(id);
+        state.browsers.revoke(|k, b| k == id && b.username == user)
+    }
+    fn login(&self, r: &Req, ip: IpAddr, previous: &str) -> Result<Reply, u16> {
+        let form: Login = serde_json::from_slice(r.body()).map_err(|_| 400u16)?;
+        let password = Zeroizing::new(form.password);
+        if !valid_credential(&form.username, 253) || !valid_credential(&password, 128) {
+            return Err(400);
+        }
+        if !self.portal.admit_login(ip, &form.username) {
+            return Err(429);
+        }
+        let _slot = self.portal.slots.try_acquire().map_err(|_| 503u16)?;
+        let ttl = radius::login(
+            self.portal.server,
+            &self.portal.secret,
+            &form.username,
+            password.as_bytes(),
+            Duration::from_secs(86400),
+            Duration::from_secs(7 * 86400),
+        )
+        .map_err(|_| 401u16)?;
+        drop(password);
+        self.portal.authenticated(&form.username);
+        self.bridge.call("access", &form.username, json!({}))?;
+        let token = random_token::<32>().map_err(|_| 503u16)?;
+        let id = digest(&token);
+        let now = SystemTime::now();
+        let mut state = self.state.lock().unwrap();
+        let mut rows = state.browsers.records().map_err(|_| 503u16)?.clone();
+        let previous_browser = rows.remove(previous);
+        rows.retain(|_, row| SystemTime::from(row.expires) > now);
+        if rows.len() >= 1024
+            || rows
+                .values()
+                .filter(|row| row.username == form.username)
+                .count()
+                >= 64
+        {
+            return Err(429);
+        }
+        rows.insert(
+            id,
+            Browser {
+                username: form.username,
+                expires: (now + ttl).into(),
+                policy: "central-v1".into(),
+                device: browser_label(header(r, "user-agent")),
+                signed_in_at: Some(now.into()),
+            },
+        );
+        state.browsers.save(rows).map_err(|_| 503u16)?;
+        let State {
+            browsers,
+            last_seen,
+            ..
+        } = &mut *state;
+        let saved = browsers.records().map_err(|_| 503u16)?;
+        last_seen.retain(|key, _| saved.contains_key(key));
+        if let Some(old) = previous_browser {
+            if let Some(ip) = state.networks.peer(previous) {
+                self.portal
+                    .leases
+                    .lock()
+                    .unwrap()
+                    .release(ip, &old.username, previous);
+            }
+            state.networks.forget(previous);
+        }
+        let State {
+            browsers, networks, ..
+        } = &mut *state;
+        networks.prune(browsers, now).map_err(|_| 503u16)?;
+
+        let mut res = reply(200, &json!({"ok":true}));
+        set_cookie(&mut res, &token, ttl.as_secs());
+        Ok(res)
+    }
+    pub fn handle(&self, r: Req, ip: IpAddr) -> Reply {
+        let mut res = self.route(&r, ip).unwrap_or_else(error);
+        res.headers_mut()
+            .insert("content-security-policy", CSP.parse().unwrap());
+        res
+    }
+    fn route(&self, r: &Req, ip: IpAddr) -> Result<Reply, u16> {
+        let path = r.uri().path();
+        let get = r.method() == http::Method::GET;
+        let post = r.method() == http::Method::POST;
+        if r.uri().query().is_some() && path != "/api/me" {
+            return Err(404);
+        }
+        if get && !path.starts_with("/api/") && path != "/network-status" {
+            return asset(path);
+        }
+        if !post && !(get && matches!(path, "/api/me" | "/network-status")) {
+            return Err(405);
+        }
+        if post
+            && (!same_origin(r)
+                || header(r, "x-portal-request") != "1"
+                || !header(r, "content-type")
+                    .split(';')
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .eq_ignore_ascii_case("application/json"))
+        {
+            return Err(403);
+        }
+        let id = cookie_id(cookie(r, COOKIE)).unwrap_or_default();
+        if post && path == "/api/login" {
+            return self.login(r, ip, &id);
+        }
+        let browser = active(&mut self.state.lock().unwrap(), &id)?;
+        if post && path == "/api/logout" {
+            if let Some(b) = browser {
+                self.remove(&mut self.state.lock().unwrap(), &id, &b.username)
+                    .map_err(|_| 503u16)?;
+            }
+            let mut res = reply(200, &json!({"ok":true}));
+            set_cookie(&mut res, "", 0);
+            return Ok(res);
+        }
+        if get && path == "/network-status" && browser.is_none() {
+            return Ok(reply(200, &json!({"state":"signed-out"})));
+        }
+        let user = browser.ok_or(401u16)?.username;
+        if get && path == "/network-status" || post && path == "/network-renew" {
+            return self.network(r, ip, &id, &user, post);
+        }
+        let body = if post && path == "/api/devices/revoke" {
+            let target: Revoke = serde_json::from_slice(r.body()).map_err(|_| 400u16)?;
+            if target.id.starts_with("browser:") {
+                self.bridge.call("access", &user, json!({}))?;
+                let mut state = self.state.lock().unwrap();
+                active(&mut state, &id)?.ok_or(401u16)?;
+                let key = state
+                    .browsers
+                    .records()
+                    .map_err(|_| 503u16)?
+                    .iter()
+                    .find(|(k, b)| b.username == user && public_id(k) == target.id)
+                    .map(|(k, _)| k.clone())
+                    .ok_or(404u16)?;
+                self.remove(&mut state, &key, &user).map_err(|_| 503u16)?;
+                json!({"ok":true})
+            } else {
+                self.bridge.call("revoke", &user, json!({"id":target.id}))?
+            }
+        } else if post && path.starts_with("/api/profiles/") {
+            let protocol = path.trim_start_matches("/api/profiles/");
+            if !PROTOCOLS.contains(&protocol) {
+                return Err(404);
+            }
+            let profile = self
+                .bridge
+                .call("profile", &user, json!({"protocol":protocol}))?;
+            let mut state = self.state.lock().unwrap();
+            let b = active(&mut state, &id)?.ok_or(401u16)?;
+            if protocol == "whatsapp" {
+                let stamp = policy_stamp(&self.portal.policy, &digest(&user)).ok_or(403u16)?;
+                let prev = state
+                    .networks
+                    .peer(&id)
+                    .map(|old| (old, user.as_str(), id.as_str()));
+                let end = SystemTime::from(b.expires).min(SystemTime::now() + self.portal.ttl);
+                if b.policy != stamp {
+                    let mut rows = state.browsers.records().map_err(|_| 503u16)?.clone();
+                    rows.get_mut(&id).ok_or(401u16)?.policy = stamp.clone();
+                    state.browsers.save(rows).map_err(|_| 503u16)?;
+                }
+                if !self
+                    .portal
+                    .leases
+                    .lock()
+                    .unwrap()
+                    .transfer(ip, &user, &id, &stamp, end, prev)
+                {
+                    return Err(409);
+                }
+                state.networks.signed_in(id, ip);
+            }
+            profile
+        } else if get && path == "/api/me" {
+            let days = match r.uri().query() {
+                None | Some("days=30") => 30,
+                Some("days=1") => 1,
+                Some("days=7") => 7,
+                Some("days=90") => 90,
+                _ => return Err(400),
+            };
+            let mut me = self.bridge.call("overview", &user, json!({"days":days}))?;
+            let mut state = self.state.lock().unwrap();
+            active(&mut state, &id)?.ok_or(401u16)?;
+            let now = SystemTime::now();
+            state.last_seen.insert(id.clone(), now);
+            let State {
+                browsers,
+                last_seen,
+                ..
+            } = &mut *state;
+            let sessions: Vec<_> = browsers
+                .records()
+                .map_err(|_| 503u16)?
+                .iter()
+                .filter(|(_, browser)| {
+                    browser.username == user && SystemTime::from(browser.expires) > now
+                })
+                .map(|(key, browser)| {
+                    let seen = last_seen
+                        .get(key)
+                        .copied()
+                        .or(browser.signed_in_at.map(SystemTime::from));
+                    let recent = seen
+                        .and_then(|t| now.duration_since(t).ok())
+                        .is_some_and(|age| age <= Duration::from_secs(300));
+                    json!({
+                        "id":public_id(key),"label":browser.device,"current":key==&id,
+                        "startedAt":browser.signed_in_at,"expiresAt":browser.expires,
+                        "active":recent,"lastSeenAt":seen.map(DateTime::<Utc>::from)
+                    })
+                })
+                .collect();
+            me["sessions"] = sessions.into();
+            me
+        } else {
+            return Err(404);
+        };
+        Ok(reply(200, &body))
+    }
+}
+fn asset(path: &str) -> Result<Reply, u16> {
+    let (kind, data): (&str, &[u8]) = match path {
+        "/" => (
+            "text/html; charset=utf-8",
+            include_bytes!("../central/index.html"),
+        ),
+        "/portal.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../central/portal.js"),
+        ),
+        "/portal.css" => (
+            "text/css; charset=utf-8",
+            include_bytes!("../central/portal.css"),
+        ),
+        "/manifest.webmanifest" => (
+            "application/manifest+json",
+            include_bytes!("../central/manifest.webmanifest"),
+        ),
+        "/portal-app.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../central/portal-app.js"),
+        ),
+        "/sw.js" | "/icon-180.png" | "/icon-192.png" | "/icon-512.png" | "/badge-96.png" => {
+            return Ok(crate::pwa::serve(path, &http::Method::GET).map(|data| data.to_vec()))
+        }
+        "/robots.txt" => ("text/plain", b"User-agent: *\nDisallow: /\n"),
+        _ => return Err(404),
+    };
+    Ok(Response::builder()
+        .header("content-type", kind)
+        .body(data.into())
+        .unwrap())
+}
+
+#[cfg(test)]
+mod tests;

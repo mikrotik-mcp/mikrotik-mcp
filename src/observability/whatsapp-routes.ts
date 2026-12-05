@@ -1,3 +1,4 @@
+import { nativePortalDecision } from "./portal-access";
 import { createContext } from "../core/context";
 import {
   listWhatsAppAccess,
@@ -75,6 +76,14 @@ export async function whatsAppRoutes(req: Request, url: URL, store?: ProxyUsageS
     const raw: unknown = JSON.parse(await readOperationBody(req));
     if (access) {
       const input = whatsappAccessInput.parse(raw);
+      if ((await nativePortalDecision(device, "whatsapp", input.username)) !== undefined)
+        return json(
+          {
+            error:
+              "Manage this account under RADIUS & UM → Protocol access in Proxy portal access.",
+          },
+          409,
+        );
       const started = Date.now();
       let ok = false;
       try {

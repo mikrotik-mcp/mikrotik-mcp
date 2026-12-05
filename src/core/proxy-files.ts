@@ -23,6 +23,7 @@ type ProxyQuery =
 function metadataCommand(query: ProxyQuery): Cmd {
   switch (query.kind) {
     case "accounts": {
+      // as-value includes .id implicitly; requesting it in proplist is rejected by User Manager.
       const cmd = new Cmd("/user-manager user print as-value proplist=name,disabled");
       return query.name === undefined ? cmd : cmd.raw("where").set("name", query.name);
     }

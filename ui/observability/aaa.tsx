@@ -30,6 +30,7 @@ import { api, postJson } from "./api";
 import { toast } from "./toast-action";
 import type { DevicesPayload } from "./types";
 import { SocksUserAccess, WhatsAppUserAccess } from "./socks-user-access";
+import { PortalPolicyPanel } from "./portal-policy";
 import { RadiusMtproxyAccess } from "./radius-mtproxy-access";
 import { parseProtocolAccessHash, protocolAccessHash } from "./navigation";
 import type { AccessProtocol } from "./navigation";
@@ -1848,22 +1849,34 @@ export function AaaView(): ReactNode {
               value={protocol}
               onChange={(next: AccessProtocol) => openAccess(device, next)}
               options={[
+                { value: "openvpn", label: "OpenVPN" },
+                { value: "wireguard", label: "WireGuard" },
                 { value: "socks5", label: "SOCKS5" },
                 { value: "mtproxy", label: "Telegram MTProxy" },
                 { value: "whatsapp", label: "WhatsApp Proxy" },
               ]}
             />
-            {!device ? (
+            {device ? (
+              <>
+                <PortalPolicyPanel
+                  key={`${device}:${protocol}`}
+                  device={device}
+                  protocol={protocol}
+                  unmanagedControls={
+                    protocol === "socks5" ? (
+                      <SocksUserAccess device={device} />
+                    ) : protocol === "whatsapp" ? (
+                      <WhatsAppUserAccess device={device} />
+                    ) : null
+                  }
+                />
+                {protocol === "mtproxy" && <RadiusMtproxyAccess key={device} device={device} />}
+              </>
+            ) : (
               <MonitorEmpty
                 compact
                 title={routers ? "Select an enabled router" : "Loading routers…"}
               />
-            ) : protocol === "socks5" ? (
-              <SocksUserAccess key={device} device={device} />
-            ) : protocol === "whatsapp" ? (
-              <WhatsAppUserAccess key={device} device={device} />
-            ) : (
-              <RadiusMtproxyAccess key={device} device={device} />
             )}
           </div>
         </>

@@ -5,7 +5,7 @@ import { redactContainerText } from "../utils/container-redaction";
 
 export const CONTAINER_UNAVAILABLE =
   "Container command unavailable. Inspect the target's version, package, device-mode and supported fields before planning changes; no automatic install/reboot.";
-type Scope = "/container" | "/container envs" | "/container mounts";
+type Scope = "/interface veth" | "/container" | "/container envs" | "/container mounts";
 
 /** Errors omit raw replies, which may echo env values or command arguments. */
 export async function containerRead(command: string, ctx: ToolContext): Promise<string> {

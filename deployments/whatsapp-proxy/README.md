@@ -1,5 +1,8 @@
 # WhatsApp chat and media proxy
 
+The managed portal is built from the Rust crate in `rust/`. Run `cargo test --locked --manifest-path rust/Cargo.toml` from this directory. The HTTPS listener accepts fixed certificates or ACME HTTP-01. In ACME mode it can load a CertMagic certificate for the configured hostname from the existing storage mount. It writes the Rust ACME account and renewed key pair to private files in that mount.
+
+
 This image forwards WhatsApp chat and media and publishes separate traffic counters for the MikroTik MCP dashboard. It packages the forwarding rules and certificate generator from Meta's WhatsApp proxy, pinned to commit `f48d4b1`. Its MIT license is included at `/usr/share/doc/whatsapp-proxy/LICENSE`. [Upstream source](https://github.com/WhatsApp/proxy/tree/f48d4b1271e01f61674d5e20980dd06d2e002857) · [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-whatsapp-proxy)
 
 | Service               | Public TCP port                  | Container TCP port | Upstream destination  |
@@ -10,7 +13,11 @@ This image forwards WhatsApp chat and media and publishes separate traffic count
 
 Choose one chat mapping and one media mapping. The upstream client guidance associates chat TLS with public port 443. For a different public chat port, map it to the raw TCP listener on 5222. WhatsApp's message encryption operates end to end. Users share the proxy endpoint, and the proxy sees connection addresses. Voice and video calls are outside the scope of this relay. [Upstream FAQ](https://github.com/WhatsApp/proxy/blob/f48d4b1271e01f61674d5e20980dd06d2e002857/FAQ.md)
 
-## Run the RADIUS portal and proxy
+## Central Proxy Portal
+
+Use the same image to serve the account portal, five service cards, VPN profile downloads, usage reports and browser management at `portal.alitorki.ir`. The dashboard supplies account policy and settings over a dedicated private bridge. [Central portal deployment and gateway settings](../../docs/content/docs/guides/proxy-portal.md)
+
+## Run the standalone WhatsApp RADIUS portal and proxy
 
 Version 1.2.0 starts in managed mode. Phones sign in on an HTTPS page using their User Manager credentials and then connect directly from the native WhatsApp app. A successful login authorizes the public source IP seen by the container for one hour by default, capped by the RADIUS `Session-Timeout` attribute. Every device behind that same public IP can use the relay during that time. After switching networks, reopen the portal on the new connection.
 
@@ -127,7 +134,7 @@ From the repository root, build a local image, then exercise chat, media and the
 ```sh
 IMAGE=docker.io/alimaster/mikrotik-whatsapp-proxy
 VERSION=1.2.0
-go -C deployments/whatsapp-proxy/portal test -race ./...
+cargo test --locked --manifest-path deployments/whatsapp-proxy/rust/Cargo.toml
 docker buildx build --load --tag "${IMAGE}:test" deployments/whatsapp-proxy
 ```
 

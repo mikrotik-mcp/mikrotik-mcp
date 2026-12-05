@@ -26,7 +26,7 @@ export const setInput = z.strictObject({
     ),
   enabled: z.boolean(),
 });
-export async function listProxyRadiusAccounts(ctx: ToolContext, name?: string) {
+export async function listProxyRadiusAccounts(ctx: ToolContext, name?: string, includeId = false) {
   const found = await readProxyRows({ kind: "accounts", name }, ctx);
   const names = new Set<string>();
   const result = found.map((row) => {
@@ -40,7 +40,14 @@ export async function listProxyRadiusAccounts(ctx: ToolContext, name?: string) {
     if (!["true", "yes", "false", "no"].includes(flag))
       throw new ProxyFileError(502, "User Manager returned an unknown global account status.");
     names.add(row.name);
-    return { username: row.name, globalDisabled: flag === "true" || flag === "yes" };
+    const id = row[".id"];
+    if (includeId && (typeof id !== "string" || !/^\*[0-9a-f]+$/i.test(id)))
+      throw new ProxyFileError(502, "User Manager did not return the account row ID.");
+    return {
+      username: row.name,
+      globalDisabled: flag === "true" || flag === "yes",
+      ...(includeId ? { id: String(id) } : {}),
+    };
   });
   if (name !== undefined && !result.length)
     throw new ProxyFileError(404, "The exact User Manager account does not exist.");
