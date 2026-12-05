@@ -1,29 +1,22 @@
-# MikroTik Proxy Portal
+# MikroTik MCP Portal Atlas
 
-Users sign in to a single HTTPS portal with their RADIUS account. MCP supplies their effective protocol grants, personal profiles, session history and usage. Administrators manage the account in **Users & VPN → RADIUS & UM → Protocol access**. See the [portal setup and policy guide](../../docs/content/docs/guides/proxy-portal.md) for dashboard configuration, the private bridge and TLS.
+Portal Atlas is the official account portal for MikroTik MCP. Users sign in with their RADIUS credentials, download their own VPN profiles, open permitted proxy links and inspect their usage and devices. Administrators manage permissions in **Users & VPN → RADIUS & UM → Protocol access**.
 
-## Protocols and deployment targets
+## Install on RouterOS
 
-| Protocol         | Runtime                                                                                                                                                 | Setup                                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| OpenVPN          | RouterOS OpenVPN server. The portal delivers the assigned client profile. The `portal` image also includes the private OpenVPN RADIUS policy forwarder. | [OpenVPN authorization](../../docs/content/docs/guides/proxy-portal.md#enforce-openvpn-access-at-reconnect) |
-| WireGuard        | RouterOS WireGuard interface and per-account peer. The portal checks the peer before delivering the assigned configuration.                             | [Assign a personal profile](../../docs/content/docs/guides/proxy-portal.md#give-an-account-access)          |
-| WhatsApp Proxy   | `portal` target. This image serves the public account portal and relays WhatsApp chat and media.                                                        | [Listener ports, certificates and mounts](relays/whatsapp/README.md)                                        |
-| SOCKS5           | `socks5` target. Dante authenticates against RADIUS; the Rust gate applies account policy and records traffic.                                          | [Dante, RADIUS and usage mounts](relays/socks5/README.md)                                                   |
-| Telegram MTProxy | `telegram` target. The Telemt gateway handles personal secrets and exposes a private management API.                                                    | [Telemt configuration and telemetry](relays/telegram/README.md)                                             |
+Use the official Docker Hub image `alimaster/mikrotik-portal-atlas:1.4.1`. The repository provides ARM64 and AMD64 variants and a `latest` tag. Record the version and image digest when deploying. [Portal Atlas image tags](https://hub.docker.com/r/alimaster/mikrotik-portal-atlas/tags)
 
-## Build and test
+1. Verify that the installed MCP release includes **Users & VPN → Portal Atlas** and the private portal bridge. MCP 6.32.0 predates this integration. Check the [official MCP releases](https://github.com/mikrotik-mcp/mikrotik-mcp/releases) for a release with Portal Atlas support.
+2. On the container-enabled router, select the Docker Hub registry and set **Remote Image** to `alimaster/mikrotik-portal-atlas:1.4.1`. Assign a private VETH and a dedicated root directory on persistent storage.
+3. Configure the private bridge, RADIUS NAS identity, secret files, persistent mounts and HTTPS ingress for your hostname. The web guide lists the exact paths, environment settings and ports. [Portal installation guide](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal#publish-the-portal)
+4. Verify a RADIUS login and access to a personal profile from a separate network. For upgrades, retain the previous image and back up the mounted state before switching traffic.
 
-From the repository root, enter the shared build context and run the workspace tests. Cargo builds both Rust crates against one lockfile. Docker Bake builds all three RouterOS images for the local Docker architecture.
+## Connected services
 
-```sh
-cd deployments/portal
-cargo test --locked --workspace
-docker buildx bake --load
-```
-
-To rebuild one image, pass its target name, for example `docker buildx bake portal --load`. The public portal is the default target for `docker build .`. Existing RouterOS installations use the same entrypoints, environment variables, mount paths and per-protocol Docker Hub repositories. Configure each upstream on its private interface and expose the ports in its setup guide.
-
-## Publish a release
-
-Use the Dockerfile and `.` build context from this directory. The [WhatsApp and portal](relays/whatsapp/README.md), [SOCKS5](relays/socks5/README.md) and [MTProxy](relays/telegram/README.md) guides give the exact repository name, target, functional checks and digest promotion steps for each image. Publish the versioned multi-platform index, verify its AMD64 and ARM64 images, then promote that same index digest to `latest`.
+| Service          | Who serves the connection                                                                                                                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenVPN          | RouterOS serves OpenVPN. Portal Atlas delivers the assigned file and includes the private OpenVPN RADIUS policy forwarder. [Reconnect authorization](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal#enforce-openvpn-access-at-reconnect) |
+| WireGuard        | RouterOS hosts the interface and peer. The portal checks the account's peer before delivering its assigned configuration. [Profile assignment](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal#give-an-account-access)                    |
+| WhatsApp Proxy   | Portal Atlas includes both chat and media listeners. [Listener ports, certificates and mounts](relays/whatsapp/README.md)                                                                                                                             |
+| SOCKS5           | The dedicated SOCKS5 relay authenticates against RADIUS, enforces account policy and records traffic. [SOCKS5 setup](relays/socks5/README.md)                                                                                                         |
+| Telegram MTProxy | The dedicated Telemt relay handles personal secrets and exposes a private management API. [Telegram setup](relays/telegram/README.md)                                                                                                                 |

@@ -6,7 +6,7 @@ The application runs as UID/GID 65534. Its policy directory is mounted read-only
 
 ## Run the Docker image
 
-The [Docker Hub image](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) supports Linux AMD64 and ARM64. The source build packages the Rust gate, Dante, the RADIUS PAM module, HAProxy and tini. HAProxy shares TCP 1080 between native SOCKS5 and SOCKS5 over TLS. Telegram's built-in SOCKS5 client uses the native connection and sends its SOCKS5 credentials in cleartext.
+The [Docker Hub image](https://hub.docker.com/r/alimaster/mikrotik-socks5-access) supports Linux AMD64 and ARM64. The image includes an account policy gate, Dante, the RADIUS PAM module, HAProxy and tini. HAProxy shares TCP 1080 between native SOCKS5 and SOCKS5 over TLS. Telegram's built-in SOCKS5 client uses the native connection and sends its SOCKS5 credentials in cleartext.
 
 Prepare the following inputs before starting the container.
 
@@ -35,7 +35,7 @@ docker run -d --name socks5-access --restart unless-stopped \
 docker logs socks5-access
 ```
 
-HAProxy and the Rust gate drop privileges during startup. The supervisor starts as root to initialize mounts and the private RADIUS configuration. Dante selects `eth0` for outbound IPv4 connections. Set `SOCKS_EXTERNAL_IPV4` to an address on the container interface to select it explicitly. To block more destinations, set `SOCKS_DENY_CIDRS` to a space-separated list of IPv4 CIDRs.
+HAProxy and the account policy gate drop privileges during startup. The supervisor starts as root to initialize mounts and the private RADIUS configuration. Dante selects `eth0` for outbound IPv4 connections. Set `SOCKS_EXTERNAL_IPV4` to an address on the container interface to select it explicitly. To block more destinations, set `SOCKS_DENY_CIDRS` to a space-separated list of IPv4 CIDRs.
 
 ### RouterOS
 
@@ -43,44 +43,9 @@ On a Linux ARM64 or AMD64-compatible RouterOS device with container support enab
 
 For dashboard integration, set `socks5.containerName` to the RouterOS container name, set `socks5.accessDirectory` to the RouterOS policy directory and mount its sibling directory with `-usage` appended at `/run/socks-usage`. See the [Telegram proxy images guide](https://mikrotik-mcp.usestrict.dev/docs/guides/telegram-proxy-images).
 
-## Build and publish
+## Upgrade an existing relay
 
-Run these commands from `deployments/portal`. The Dockerfile builds the Rust gate from source and assembles the runtime in a single filesystem layer.
-
-```sh
-cargo test --locked -p socks5-access
-docker buildx build --target socks5 --load -t socks5-access:local .
-```
-
-To publish a release, sign in with push access to the Docker Hub repository. Select a Buildx builder that supports both target architectures and set `VERSION` to the new release tag. The command omits attestation manifests from the image index for RouterOS consumers.
-
-```sh
-docker login --username alimaster
-IMAGE=docker.io/alimaster/mikrotik-socks5-access
-VERSION=1.1.0
-docker buildx build --target socks5 --platform linux/amd64,linux/arm64 \
-  --provenance=false --sbom=false \
-  --tag "${IMAGE}:${VERSION}" --push .
-docker buildx imagetools inspect "${IMAGE}:${VERSION}"
-```
-
-Check for `linux/amd64` and `linux/arm64`, then smoke-test the versioned image with a test RADIUS account. Copy the top-level `Digest` from the inspection output. Promote that exact index to `latest` and check that its digest matches.
-
-```sh
-DIGEST=sha256:...  # Replace with the verified index digest.
-docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${DIGEST}"
-docker buildx imagetools inspect "${IMAGE}:latest"
-```
-
-### Existing mounted deployments
-
-Existing deployments can continue to supply the gate and its configuration as a read-only mount. Run the following command in this directory to cross-compile the gate.
-
-```sh
-docker buildx build --platform linux/arm64 --target gate-binary --output type=local,dest=./out .
-```
-
-Mount the matching binary, `start-socks` and `haproxy.cfg` together read-only under `/opt/socks5-access`. The updated HAProxy configuration requires an OpenSSL-enabled build and accepts TLS 1.2 or newer. Keep the existing TLS material at `/run/socks-private/tls`. Earlier ARM64 images also require their mounted HAProxy binary, loader and libraries at `/opt/socks-direct`. The startup command is `/bin/bash /opt/socks5-access/start-socks`. If an uploaded gate has mode 0644, the script copies it to a private executable file before launch.
+Select a versioned release on Docker Hub for the router architecture. Keep the existing policy, RADIUS secrets, TLS material and usage mounts. For an older installation that overrides the entrypoint or mounts a custom gate, stage a fresh container using the published image's default entrypoint. Check a test account's native and TLS sign-ins and accounting before moving traffic. [SOCKS5 image tags](https://hub.docker.com/r/alimaster/mikrotik-socks5-access/tags)
 
 ## Per-account traffic accounting
 
@@ -94,6 +59,6 @@ The same private usage directory carries a per-process `disconnect-v1` heartbeat
 
 ## Connection audit
 
-The source build writes `sessions-v1.json` in the same private usage mount. Each successful TCP CONNECT has an opaque session ID, the authenticated username, client IP, opening and last-observed times, end time on closure, and separate uploaded and downloaded payload bytes. Native SOCKS5 and TLS connections use the same TCP 1080 listener. HAProxy carries the original socket address through its private loopback listeners using PROXY v2. Preserve client source addresses at the router to distinguish callers behind different public IPs.
+Per-session audit requires a relay release that publishes `sessions-v1.json` in the private usage mount. Release 1.1.0 provides cumulative per-account traffic and disconnect controls. Check the release notes for session audit support before upgrading. Each successful TCP CONNECT has an opaque session ID, the authenticated username, client IP, opening and last-observed times, end time on closure, and separate uploaded and downloaded payload bytes. Native SOCKS5 and TLS connections use the same TCP 1080 listener. HAProxy carries the original socket address through its private loopback listeners using PROXY v2. Preserve client source addresses at the router to distinguish callers behind different public IPs.
 
 The relay journals connection starts and completions, updates the dashboard snapshot every five seconds during activity, and retains the most recent 2,048 completed or interrupted connections alongside live sessions. The eviction counter increases as older rows leave the relay. The dashboard can collect a short session after it ends. An interrupted session shows its last observed time and byte counts. Back up the entire private usage directory while the relay is stopped to preserve the audit journal and snapshot together. Earlier relay images provide cumulative usage only.

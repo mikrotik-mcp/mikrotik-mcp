@@ -1,13 +1,15 @@
 ---
-title: Central Proxy Portal
-description: Publish a RADIUS-backed account portal with personal connections, usage reports and device management.
+title: Portal Atlas
+description: Install the official MikroTik MCP Portal Atlas image and manage RADIUS-backed profiles, usage reports and devices.
 ---
 
-# Central Proxy Portal
+# Portal Atlas
 
-Users sign in at their deployment’s HTTPS portal address with their existing RADIUS credentials. They see the services granted to their account and can download or open a personal configuration. The public Rust gateway is built from the shared `deployments/portal` workspace. The MCP dashboard owns the account policies, VPN files and usage history.
+Users sign in at their deployment’s HTTPS portal address with their existing RADIUS credentials. They see the services granted to their account and can download or open a personal configuration. MikroTik MCP publishes the official Portal Atlas gateway on Docker Hub. The MCP dashboard owns the account policies, VPN files and usage history.
 
 ## Open Portal Atlas
+
+The central gateway requires an official MCP release that includes **Users & VPN → Portal Atlas** and the private portal bridge. MCP 6.32.0 predates that support. If your installation has no Portal Atlas page, check the official releases for a version that includes it before configuring the central gateway. The gateway image and MCP have independent version numbers. [MikroTik MCP releases](https://github.com/mikrotik-mcp/mikrotik-mcp/releases)
 
 In the dashboard, open **Users & VPN → Portal Atlas** and select a router. Compare recorded transfer across protocols for the same reporting window. Choose a protocol to inspect its policies, limits, issued connections and activity. The bridge status describes the private listener on the MCP process serving this dashboard.
 
@@ -50,10 +52,12 @@ Select the status text in a matrix cell and choose **View report** to see that a
 - **Issued connections & limits** lists connection states and quota controls. **All accounts combined** sets a router-wide pool for that protocol. **Default per account** and personal overrides apply within that pool. Blank pool limits mean unlimited and blank personal overrides inherit the default. Lowering a limit preserves existing credentials. A pending gateway operation occupies its slot until confirmed.
 - Select an account to disconnect current proxy or OpenVPN sessions. A disconnect allows a later reconnect while access is granted. Use **Revoke** on an issued connection to withdraw the credential. For WireGuard, revoke the profile or block the account’s WireGuard access.
 
-## Publish the portal
+## Install the official Portal Atlas image [#publish-the-portal]
+
+Use `alimaster/mikrotik-portal-atlas:1.4.1` for this installation. The same repository publishes `latest` for the current release. Pin the version when deploying so you can select the same release during recovery. The registry supplies the Linux ARM64 or AMD64 variant for the gateway. [Portal Atlas on Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-portal-atlas/tags)
 
 1. Choose the public hostname for your installation (for example, `portal.example.net`). Point its DNS-only A record at the ingress IPv4 address. Add an AAAA record only when the IPv6 route reaches the same service.
-2. Run the MCP dashboard on a persistent host with access to the configured router and User Manager. Enable its private bridge using the environment below. Use an internal address reachable from the Rust container. Give the bridge a TLS certificate whose SAN matches the name or IP in `PROXY_PORTAL_BRIDGE_URL`.
+2. Use your installed MCP dashboard on a persistent host with access to the configured router and User Manager. Enable its private bridge using the environment below. Use an internal address reachable from the portal gateway. Give the bridge a TLS certificate whose SAN matches the name or IP in `PROXY_PORTAL_BRIDGE_URL`.
 3. Give both processes the same random 32-byte token, encoded as 64 lowercase hex characters. Keep the token file readable only by the two services. These commands create a fresh token in a new private directory on the dashboard host.
 
    ```sh
@@ -61,6 +65,8 @@ Select the status text in a matrix cell and choose **View report** to see that a
    mkdir portal-secrets
    openssl rand -hex 32 > portal-secrets/portal.token
    ```
+
+   Install a private copy of `portal.token` at the MCP service path in step 4 and a second copy in the gateway's private mount in step 6. Keep the existing token during upgrades.
 
 4. Set the following environment on the MCP process and restart it to start the private listener. Replace `my-router` with its configured MCP device ID and use the private address reachable from the gateway.
 
@@ -73,16 +79,7 @@ Select the status text in a matrix cell and choose **View report** to see that a
    PROXY_PORTAL_BRIDGE_KEY=/etc/mikrotik-mcp/bridge-key.pem
    ```
 
-5. Obtain a central portal gateway image for the router architecture. You can import a trusted image archive supplied by your operator, or pull a compatible versioned image from your registry. Confirm the image supports the central MCP bridge and verify its version, architecture and digest before importing it.
-
-   If a build host can reach the public project, Docker Buildx can fetch a pinned build context directly. This example builds gateway 1.4.0 for ARM64 and saves a Docker archive for import. Use `linux/amd64` for an x86-64 router.
-
-   ```sh
-   docker buildx build --platform linux/arm64 --target portal --load \
-     --tag portal-atlas:1.4.0 \
-     'https://github.com/mikrotik-mcp/mikrotik-mcp.git#f3ed6c71af2a249c26fc8c4164132cf64ada8925:deployments/portal'
-   docker image save --output portal-atlas-1.4.0.tar portal-atlas:1.4.0
-   ```
+5. On a container-enabled RouterOS device, check the router architecture and available persistent storage. Select Docker Hub (`https://registry-1.docker.io`) as the container registry and set **Remote Image** to `alimaster/mikrotik-portal-atlas:1.4.1`. Assign the gateway a dedicated VETH and a new root directory on persistent storage. The router needs DNS and HTTPS access to Docker Hub for the image pull. The gateway needs DNS and private routes to RADIUS and the dashboard bridge. Attach the mounts and environment in the next step before starting the container. [RouterOS container setup](/docs/guides/routeros-containers)
 
 6. Register the gateway’s RADIUS source IP as a NAS in User Manager. Use separate persistent mounts for its configuration and private state.
 
@@ -142,7 +139,7 @@ Persian uses a right-to-left layout and the portal serves the Estedad font from 
 
 The footer on the sign-in and account pages shows the running portal version. When the browser finds a new release, the portal shows an update notice with the available version. Choose **Install update** to activate it and reload the current page. Choose **Later** to keep working and use **Review update** in the footer when ready. Updating uses the existing portal session and works without notification permission.
 
-The portal version comes from the gateway Cargo package. The build also fingerprints the public shell, styles, scripts, manifest, icons and worker. A change to any of these files makes the worker discoverable as an update, even if the package version stays the same. A tab opened before update notices existed needs one normal reload to receive this interface.
+The portal displays its release version in the footer. Each release also fingerprints the public shell, styles, scripts, manifest, icons and worker. A change to any of these files makes the worker discoverable as an update, even if the package version stays the same. A tab opened before update notices existed needs one normal reload to receive this interface.
 
 ## Personal usage and devices
 
@@ -154,7 +151,7 @@ Clear **Keep me signed in** on a shared device to request a browser-session cook
 
 ## Security review of the public portal
 
-The December 5, 2026 review covered the public Rust listener, sign-in and session handling, the private bridge, dashboard administration, VPN file delivery and locked runtime dependencies. The checks below can also be repeated when upgrading.
+The December 5, 2026 review covered the public HTTPS listener, sign-in and session handling, the private bridge, dashboard administration, VPN file delivery and locked runtime dependencies. The checks below can also be repeated when upgrading.
 
 | Boundary             | Finding and correction                                                                                                                                                                                                                                                                                                                                                                    | Regression check                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -168,6 +165,6 @@ The December 5, 2026 review covered the public Rust listener, sign-in and sessio
 | VPN delivery         | An assigned client file could contain executable hooks. Enforce self-contained declarative client settings on assignment and delivery. A WireGuard download also revalidates the live enabled, unexpired peer and its owner.                                                                                                                                                              | Reject hooks, mismatched owners and revoked peers.                                                         |
 | Local dashboard      | The unauthenticated loopback dashboard trusted an arbitrary Host. Validate local authority and browser origin for HTTP and WebSocket requests.                                                                                                                                                                                                                                            | Foreign origins and hostnames cannot reach the local admin surface. Accepted local connections still work. |
 | Audit logs           | Debug capture could retain a password submitted through the administrator's User Manager tool. New captures mask credential fields and embedded credentials. History, export and search apply masking to older entries before showing them. The live audit database and its SQLite sidecars have owner-only permissions. Review older copies and rotate credentials if they were exposed. | Check storage with a disposable credential and compare inside the process without printing the value.      |
-| Runtime dependencies | The production JavaScript dependency graph contained packages with published advisories. Pin the patched transitive packages and verify the resulting lockfile.                                                                                                                                                                                                                           | Run `bun audit --prod` and `cargo audit` in `deployments/portal` for the shared Rust lockfile.             |
+| Runtime dependencies | The production JavaScript dependency graph contained packages with published advisories. Pin the patched transitive packages and verify the resulting lockfile.                                                                                                                                                                                                                           | Review release security notes and scan the deployed image digest against current advisories.               |
 
 Keep both the dashboard and its authenticated private bridge off the public WAN. The public TLS certificate, the bridge CA, the bridge token and the RADIUS secret serve separate purposes. Review them independently during key rotation. Release verification covers the tested build and deployment configuration. New advisories and changes in router or client configuration require subsequent checks.

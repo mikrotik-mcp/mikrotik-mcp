@@ -1,6 +1,6 @@
 # Telegram MTProxy with private usage metrics
 
-`alimaster/mikrotik-telemt-usage` runs the Telegram proxy and its private management gateway in one container. It builds the pinned Telemt 3.5.17 source with session control and connection auditing and bundles HAProxy, stunnel and tini for Linux AMD64 and ARM64. The MikroTik MCP project packages this image independently. The upstream copyright and license are included at `/usr/share/doc/telemt/LICENSE`. [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-telemt-usage) · [Upstream release](https://github.com/telemt/telemt/releases/tag/3.5.17)
+`alimaster/mikrotik-telemt-usage` runs the Telegram proxy and its private management gateway in one container. The release includes Telemt 3.5.17 with session control and bundles HAProxy, stunnel and tini for Linux AMD64 and ARM64. The MikroTik MCP project packages this image independently. The upstream copyright and license are included at `/usr/share/doc/telemt/LICENSE`. [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-telemt-usage) · [Upstream release](https://github.com/telemt/telemt/releases/tag/3.5.17)
 
 | Container port | Purpose                                                           | Where to expose it                       |
 | -------------- | ----------------------------------------------------------------- | ---------------------------------------- |
@@ -13,7 +13,7 @@ Mount a writable directory at `/data`. Telemt saves user changes by replacing `c
 
 If you already operate Telemt, keep your data and user settings. Configure `server.metrics_listen` as `127.0.0.1:9092`, `server.api.listen` as `127.0.0.1:9093` and `general.telemetry.user_enabled` as `true`. Enable the API and set a single quoted `auth_header = "Bearer …"` on its own line in `[server.api]`. The gateway reads this header on startup. Restart the container when rotating the bearer.
 
-For a new installation, run the following in a fresh directory outside your checkout. Replace `proxy.example.net` with the public hostname Telegram clients will use. This example starts in secure MTProxy mode with direct Telegram connections. Telemt requires at least one configured user, so the example creates a disabled bootstrap entry. Issue personal credentials from the RADIUS manager in the dashboard.
+For a new installation, run the following in a new private data directory. Replace `proxy.example.net` with the public hostname Telegram clients will use. This example starts in secure MTProxy mode with direct Telegram connections. Telemt requires at least one configured user, so the example creates a disabled bootstrap entry. Issue personal credentials from the RADIUS manager in the dashboard.
 
 ```sh
 umask 077
@@ -92,7 +92,7 @@ Set the dashboard device's `mtproxy.apiUrl` to the private HTTPS origin, `mtprox
 
 ## Connection audit
 
-The build from this checkout adds `GET /v1/mcp/session-audit` to the private HTTPS API. The gateway requires the configured bearer and Telemt requires user telemetry to be enabled. The dashboard resolves the native credential to its User Manager name for the selected device. A published 1.1.0 container supports session control and aggregate metrics. Build this checkout to enable individual session records.
+Per-session audit requires a release that exposes `GET /v1/mcp/session-audit` on the private HTTPS API. Release 1.1.0 provides counters and disconnect controls. Check the release notes for audit support before upgrading. The gateway requires the configured bearer and Telemt requires user telemetry to be enabled. The dashboard resolves the native credential to its User Manager name for the selected device. A published 1.1.0 container supports session control and aggregate metrics. Build this checkout to enable individual session records.
 
 Each successfully authenticated and admitted client socket gets a random persistent ID. A reconnect or a second socket using the same secret gets its own ID. The audit records the peer IP as seen by Telemt, UTC start time, last observation, disconnect time, and bytes read from and written to that client after authentication. Counts include MTProxy stream framing and exclude the initial handshake and outer TLS or TCP framing. A zero-byte record represents an admitted client that exchanged no subsequent data. Telemt cannot identify individual devices sharing a Telegram secret.
 
@@ -108,34 +108,6 @@ Use the published image as the container's remote image and mount persistent sto
 
 Older Telemt binaries support counters and credential management. Native session disconnect requires the binary from image 1.1.0 or later.
 
-Existing **ARM64 overlay** installations can continue using their original image. Install `start-mtproxy` as `/data/start-mtproxy-usage` and `haproxy.cfg` as `/data/usage-haproxy.cfg`. Keep the older HAProxy binary, musl loader and corresponding libraries mounted read-only under `/opt/proxy-haproxy`, and the existing stunnel configuration forwarding to `127.0.0.1:9091`. Set the legacy entrypoint to `/bin/bash` and command to `/data/start-mtproxy-usage`.
+## Upgrade an existing relay
 
-## Build and publish
-
-Run these commands from the repository root with Docker Buildx. The shared `deployments/portal` directory is the build context. Its allowlist includes the gateway configuration, wrapper and native telemetry sources. The Dockerfile verifies the upstream source archive against its SHA-256, applies the checked-in patches, builds with the upstream Cargo lockfile, and copies the matching license.
-
-```sh
-IMAGE=docker.io/alimaster/mikrotik-telemt-usage
-VERSION=1.2.0
-
-docker buildx build --target telegram --load -t "${IMAGE}:test" deployments/portal
-```
-
-Test the local image by substituting `${IMAGE}:test` in the run command. In the authenticated gateway check, include `/v1/mcp/session-audit`. A new volume starts with an empty session list. Sign in to the publishing account and choose a new version for each release.
-
-```sh
-docker login --username alimaster
-docker buildx build --target telegram --platform linux/amd64,linux/arm64 \
-  --provenance=false --sbom=false --push \
-  -t "${IMAGE}:${VERSION}" deployments/portal
-docker buildx imagetools inspect "${IMAGE}:${VERSION}"
-DIGEST=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${IMAGE}:${VERSION}")
-```
-
-Confirm that the index lists both platforms. Run the published `${IMAGE}@${DIGEST}` on each architecture and repeat the gateway checks before promoting the same index to `latest`.
-
-```sh
-docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${DIGEST}"
-docker buildx imagetools inspect "${IMAGE}:latest"
-test "$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${IMAGE}:latest")" = "${DIGEST}"
-```
+Select a versioned release from the official Docker Hub repository for the router architecture. Preserve the private `/data` mount, including Telemt's users, gateway token and TLS configuration. If an older installation uses a custom ARM64 entrypoint and mounted binaries, stage a new container with the published image's default entrypoint. Check public Telegram connectivity, the management API and dashboard counters before moving traffic. [Telegram relay image tags](https://hub.docker.com/r/alimaster/mikrotik-telemt-usage/tags)

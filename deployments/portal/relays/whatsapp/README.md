@@ -1,8 +1,8 @@
 # WhatsApp chat and media proxy
 
-The managed portal is built from the Rust workspace under `deployments/portal`. From the repository root, run `cargo test --locked -p whatsapp-portal --manifest-path deployments/portal/Cargo.toml`. The HTTPS listener accepts fixed certificates or ACME HTTP-01. In ACME mode it can load a CertMagic certificate for the configured hostname from the existing storage mount. It writes the Rust ACME account and renewed key pair to private files in that mount.
+MikroTik MCP's official Portal Atlas image includes the WhatsApp relay and HTTPS sign-in portal. The HTTPS listener accepts fixed certificates or ACME HTTP-01. In ACME mode it can use an existing CertMagic certificate for the configured hostname and saves its ACME account and renewed key pair in the private storage mount.
 
-This image forwards WhatsApp chat and media and publishes separate traffic counters for the MikroTik MCP dashboard. It packages the forwarding rules and certificate generator from Meta's WhatsApp proxy, pinned to commit `f48d4b1`. Its MIT license is included at `/usr/share/doc/whatsapp-proxy/LICENSE`. [Upstream source](https://github.com/WhatsApp/proxy/tree/f48d4b1271e01f61674d5e20980dd06d2e002857) · [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-whatsapp-proxy)
+This image forwards WhatsApp chat and media and publishes separate traffic counters for the MikroTik MCP dashboard. It packages the forwarding rules and certificate generator from Meta's WhatsApp proxy, pinned to commit `f48d4b1`. Its MIT license is included at `/usr/share/doc/whatsapp-proxy/LICENSE`. [Upstream source](https://github.com/WhatsApp/proxy/tree/f48d4b1271e01f61674d5e20980dd06d2e002857) · [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-portal-atlas)
 
 | Service               | Public TCP port                  | Container TCP port | Upstream destination  |
 | --------------------- | -------------------------------- | ------------------ | --------------------- |
@@ -14,13 +14,13 @@ Choose one chat mapping and one media mapping. The upstream client guidance asso
 
 ## Central Proxy Portal
 
-Use the same image to serve the account portal, five service cards, VPN profile downloads, usage reports and browser management at `portal.alitorki.ir`. The dashboard supplies account policy and settings over a dedicated private bridge. [Central portal deployment and gateway settings](../../../../docs/content/docs/guides/proxy-portal.md)
+Use `alimaster/mikrotik-portal-atlas:1.4.1` for the account portal, five service cards, VPN profile downloads, usage reports and browser management at your portal hostname. The dashboard supplies account policy and settings over a dedicated private bridge. [Central portal deployment and gateway settings](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal)
 
 ## Run the standalone WhatsApp RADIUS portal and proxy
 
-Version 1.2.0 starts in managed mode. Phones sign in on an HTTPS page using their User Manager credentials and then connect directly from the native WhatsApp app. A successful login authorizes the public source IP seen by the container for one hour by default, capped by the RADIUS `Session-Timeout` attribute. Every device behind that same public IP can use the relay during that time. After switching networks, reopen the portal on the new connection.
+For a WhatsApp-only deployment, use the same release image with `WA_ACCESS_MODE=radius` and `WA_PORTAL_HOST`. Phones sign in on an HTTPS page using their User Manager credentials and then connect directly from the native WhatsApp app. A successful login authorizes the public source IP seen by the container for one hour by default, capped by the RADIUS `Session-Timeout` attribute. Every device behind that same public IP can use the relay during that time. After switching networks, reopen the portal on the new connection.
 
-Use a DNS-only record with your provider, pointing directly to the ingress IP. Substitute your own hostname for `wa.example.net`. Prepare two private directories outside the source checkout.
+Use a DNS-only record with your provider, pointing directly to the ingress IP. Substitute your own hostname for `wa.example.net`. Prepare the two private directories below on the container host.
 
 | Directory      | Contents                                                                                                                                                                                                                                           |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,7 +43,7 @@ docker run -d --name whatsapp-proxy --restart unless-stopped \
   --mount "type=bind,src=${PWD}/wa-access,dst=/run/whatsapp-access,readonly" \
   --mount "type=bind,src=${PWD}/wa-private,dst=/run/whatsapp-private,readonly" \
   --mount type=volume,source=whatsapp-usage,target=/run/whatsapp-usage \
-  docker.io/alimaster/mikrotik-whatsapp-proxy:1.2.0
+  docker.io/alimaster/mikrotik-portal-atlas:1.4.1
 ```
 
 To serve the sign-in page at `https://wa.example.net/` when phones use chat port 5222, replace `-p 443:443/tcp` with `-p 443:8443/tcp -p 5222:5222/tcp` and add `-e WA_PORTAL_PORT=443 -e WA_CHAT_PORT=5222`. Keep the existing 8443 mapping for previously shared links and installed portal apps. In the MCP device configuration, set `whatsapp.portalPort` to `443` and `whatsapp.chatPort` to `5222` so the dashboard generates the matching QR codes.
@@ -69,7 +69,7 @@ Allow outbound TCP 443 from the relay to `ipu.revue.ir`. The private-network fal
 
 ### Remember a browser across network changes
 
-The source build includes an English sign-in portal with remembered browsers and PWA installation. To run it locally, build with `docker build --target portal -t whatsapp-proxy:local deployments/portal` from the repository root and use `whatsapp-proxy:local` as the image in the run command above.
+The official image includes the WhatsApp sign-in portal with remembered browsers and PWA installation.
 
 Leave **Keep me signed in** selected on a personal device. After moving from Wi-Fi to mobile data, open the portal again in the same browser and select **Allow this network**. This moves the browser’s grant to its current public IP. Other browsers with their own grants keep their access. **Sign out of this device** ends this browser’s remembered session. Clear the checkbox at login when using a shared device.
 
@@ -102,7 +102,7 @@ The portal checks when you return to it or reconnect. Browsers that support Back
 
 ## Use on RouterOS
 
-1. Attach the container to a dedicated VETH and select a root directory on storage with adequate space. The image supports Linux ARM64 and AMD64.
+1. Set the Docker Hub remote image to `alimaster/mikrotik-portal-atlas:1.4.1`. Attach the container to a dedicated VETH and select a root directory on storage with adequate space. The image supports Linux ARM64 and AMD64.
 2. Create dedicated router directories for policy, NAS secret/portal TLS, and usage. Configure their container mounts exactly as in the table and Docker command above. Mount the ACME cache read-write if you enable automatic certificates. Use the same environment variables as for Docker.
 3. Forward the public portal, chat and media TCP ports to the VETH according to the chart above. For ACME include the HTTP-01 port. If a separate modem handles NAT, forward the same public ports there to the router's WAN address. Limit forwarding to the selected service ports and preserve the original source address. Permit the container to resolve DNS and reach RADIUS, the WhatsApp upstreams, and the CA when using ACME.
 4. Configure the device's WhatsApp service in the MCP server with the exact container name, public hostname, chat/media ports and router directories. In **RADIUS & UM → Protocol access**, grant the desired accounts eligibility to sign in. Disabling WhatsApp access affects that proxy grant independently of the rest of the account.
@@ -122,44 +122,10 @@ Each proxy restart creates a new counter epoch. The dashboard stores the observe
 
 ## Connection audit
 
-In RADIUS mode, the source build records admitted chat and media TCP streams in `/run/whatsapp-usage/sessions-v1.json`. Each stream gets a random session ID, the peer IP observed on its socket, opening and last-observed times, an end time when closed, and separate counts of successfully relayed upload and download bytes. The account is the sole active grant for that IP when the gate admits the connection. Multiple active grants produce a shared-IP row with an empty account field. The independent public mode has no RADIUS gate and offers aggregate channel counters.
+In RADIUS mode, Portal Atlas records admitted chat and media TCP streams in `/run/whatsapp-usage/sessions-v1.json`. Each stream gets a random session ID, the peer IP observed on its socket, opening and last-observed times, an end time when closed, and separate counts of successfully relayed upload and download bytes. The account is the sole active grant for that IP when the gate admits the connection. Multiple active grants produce a shared-IP row with an empty account field. The independent public mode has no RADIUS gate and offers aggregate channel counters.
 
 The relay journals starts and completions so the dashboard can pick up short-lived streams between polls. It publishes snapshots every five seconds during activity and retains live streams alongside the most recent 2,048 completed or interrupted streams. The eviction counter records how many older rows have left the relay. After an unexpected restart the last durable samples are marked interrupted, with their last observed times and byte counts. Back up the private usage volume while the relay is stopped to preserve both the snapshot and journal. Earlier images provide channel or account counters according to their version.
 
-## Build and publish
+## Upgrade the gateway
 
-From the repository root, build a local image, then exercise chat, media and the usage snapshot on a test deployment.
-
-```sh
-IMAGE=docker.io/alimaster/mikrotik-whatsapp-proxy
-VERSION=1.4.1
-cargo test --locked --manifest-path deployments/portal/Cargo.toml -p whatsapp-portal
-docker buildx build --target portal --load --tag "${IMAGE}:${VERSION}" deployments/portal
-```
-
-The DNS regression test supplies A and AAAA records for both upstreams on an isolated IPv4-only Docker network, then verifies both transports and a SHA-256 receipt for a 2 MiB media upload. The fixture replies two seconds after the sender finishes writing. The media proxy allows up to 60 seconds of inactivity while one direction is closed. Run it against each platform of the release candidate with Python 3 and Docker.
-
-```sh
-python3 deployments/portal/relays/whatsapp/tests/dualstack.py "${IMAGE}:${VERSION}" linux/amd64
-python3 deployments/portal/relays/whatsapp/tests/dualstack.py "${IMAGE}:${VERSION}" linux/arm64
-```
-
-Sign in to the publishing account and select a new version for each release. The final image uses one filesystem layer per architecture, and the published index contains the two runnable Linux platforms.
-
-```sh
-docker login --username alimaster
-docker buildx build --target portal --platform linux/amd64,linux/arm64 \
-  --provenance=false --sbom=false --push \
-  --tag "${IMAGE}:${VERSION}" deployments/portal
-docker buildx imagetools inspect "${IMAGE}:${VERSION}"
-DIGEST=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${IMAGE}:${VERSION}")
-```
-
-Run the published `${IMAGE}@${DIGEST}` on both architectures and repeat the connection and snapshot checks. Promote the tested index by digest.
-
-```sh
-docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${DIGEST}"
-test "$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${IMAGE}:latest")" = "${DIGEST}"
-```
-
-For managed starts on RouterOS, inspect each platform manifest's `.config.digest` and register those config digests and the release version in `src/whatsapp/images.ts`. RouterOS can report only a bare version tag for local imports. Run `bunx vp test run tests/whatsapp-proxy.spec.ts` and ship the corresponding dashboard build before starting the new version from it.
+Choose a versioned release from the official Portal Atlas Docker Hub repository. Keep the existing policy, secret, session, usage and certificate mounts. Stage the new image in a fresh container root directory and retain the previous image for recovery. After switching, verify a RADIUS sign-in, a text message and a media transfer over a separate network, then check both channel counters in the dashboard. [Portal Atlas image tags](https://hub.docker.com/r/alimaster/mikrotik-portal-atlas/tags)

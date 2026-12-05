@@ -6,9 +6,9 @@ const setupGuide = "https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal#
 
 const setupPrompt = `Set up Portal Atlas using my installed MikroTik MCP. Public setup guide: ${setupGuide}
 
-1. Discover the configured routers and ask which one to use, which services to offer, the public portal hostname, and where the MCP dashboard and RADIUS User Manager run. Check RouterOS container support, CPU architecture, persistent storage and existing port mappings. Make a restorable backup before applying changes.
+1. Confirm the installed MCP release includes Portal Atlas and the private portal bridge. If it predates those features, identify an official MCP release that includes them before proceeding. Discover the configured routers and ask which one to use, which services to offer, the public portal hostname, and where the MCP dashboard and RADIUS User Manager run. Check RouterOS container support, CPU architecture, persistent storage and existing port mappings. Make a restorable backup before applying changes.
 
-2. Stage a gateway image that supports the central portal and matches the router architecture. Use a verified versioned image or a compatible image archive supplied by the operator. A build host with access to the public source can also build the portal target from a remote Docker context. Preserve existing policies, sessions and certificates for rollback.
+2. Install MikroTik MCP’s official Portal Atlas image from Docker Hub (https://hub.docker.com/r/alimaster/mikrotik-portal-atlas/tags). Set the RouterOS registry to https://registry-1.docker.io and the remote image to alimaster/mikrotik-portal-atlas:1.4.1. Check that the router supports Linux ARM64 or AMD64. Stage the gateway with a dedicated VETH and a fresh root directory on persistent storage. Preserve the existing policies, sessions and certificates for rollback.
 
 3. Run the dashboard’s private HTTPS bridge on the MCP host. Set PROXY_PORTAL_DEVICE to the selected router, choose a private bind address and port (9444 by default), and configure its TLS certificate and key. Point the gateway’s PROXY_PORTAL_BRIDGE_URL to https://<private-bridge-host>:<port>/internal/portal. Give both services the same 32-byte token encoded as 64 hex characters. Keep credentials in protected files and use only their paths in chat.
 
