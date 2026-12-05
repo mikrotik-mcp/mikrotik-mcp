@@ -54,10 +54,13 @@ fn error(status: u16) -> Reply {
     }
     res
 }
-fn set_cookie(r: &mut Reply, value: &str, age: u64) {
+fn set_cookie(r: &mut Reply, value: &str, max_age: Option<u64>) {
+    let lifetime = max_age
+        .map(|seconds| format!("; Max-Age={seconds}"))
+        .unwrap_or_default();
     r.headers_mut().insert(
         "set-cookie",
-        format!("{COOKIE}={value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={age}")
+        format!("{COOKIE}={value}; Path=/; Secure; HttpOnly; SameSite=Strict{lifetime}")
             .parse()
             .unwrap(),
     );
@@ -158,6 +161,7 @@ pub struct Central {
 struct Login {
     username: String,
     password: String,
+    remember: Option<bool>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -382,7 +386,11 @@ impl Central {
             return Err(503);
         }
         let mut res = reply(200, &json!({"ok":true}));
-        set_cookie(&mut res, &token, ttl.as_secs());
+        set_cookie(
+            &mut res,
+            &token,
+            form.remember.unwrap_or(true).then_some(ttl.as_secs()),
+        );
         Ok(res)
     }
     pub fn handle(&self, r: Req, ip: IpAddr) -> Reply {
@@ -430,7 +438,7 @@ impl Central {
                 }
             }
             let mut res = reply(200, &json!({"ok":true}));
-            set_cookie(&mut res, "", 0);
+            set_cookie(&mut res, "", Some(0));
             return Ok(res);
         }
         if get && path == "/network-status" && browser.is_none() {

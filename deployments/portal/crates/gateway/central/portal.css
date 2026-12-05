@@ -234,6 +234,70 @@ input {
 .password-input {
   position: relative;
 }
+.login-form label.remember-choice {
+  display: inline-grid;
+  grid-template-columns: 1.3rem auto;
+  justify-content: start;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+.remember-choice input {
+  grid-area: 1 / 1;
+  appearance: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--muted);
+  border-radius: 0.34rem;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--line);
+  cursor: inherit;
+}
+.remember-choice:hover input {
+  border-color: var(--ink);
+}
+.remember-choice input:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.remember-choice svg {
+  grid-area: 1 / 1;
+  justify-self: center;
+  color: var(--surface);
+  pointer-events: none;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+}
+.remember-choice input:checked + svg {
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .remember-choice input {
+    transition:
+      background-color 140ms,
+      border-color 140ms;
+  }
+  .remember-choice svg {
+    transition: stroke-dashoffset 180ms ease-out;
+  }
+}
+@media (forced-colors: active) {
+  .remember-choice input {
+    appearance: auto;
+  }
+  .remember-choice svg {
+    display: none;
+  }
+}
 .password-input input {
   padding-right: 3rem;
 }

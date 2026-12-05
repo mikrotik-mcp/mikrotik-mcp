@@ -318,16 +318,67 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. #}
         background: var(--hover);
       }
       .check {
-        display: flex;
+        display: inline-grid;
+        grid-template-columns: 1.3rem auto;
+        justify-content: start;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.65rem;
+        min-height: 2.75rem;
+        color: var(--ink);
         cursor: pointer;
       }
       .check input {
-        width: 1rem;
-        height: 1rem;
+        grid-area: 1 / 1;
+        appearance: none;
+        width: 1.3rem;
+        height: 1.3rem;
         margin: 0;
-        accent-color: var(--ink);
+        padding: 0;
+        border: 1px solid var(--subtle);
+        border-radius: 0.34rem;
+        background: var(--card);
+        box-shadow: 0 2px 0 var(--line);
+        cursor: inherit;
+      }
+      .check:hover input {
+        border-color: var(--ink);
+      }
+      .check input:checked {
+        background: var(--ink);
+        border-color: var(--ink);
+      }
+      .check input:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+      }
+      .check svg {
+        grid-area: 1 / 1;
+        justify-self: center;
+        color: var(--card);
+        pointer-events: none;
+        stroke-dasharray: 16;
+        stroke-dashoffset: 16;
+      }
+      .check input:checked + svg {
+        stroke-dashoffset: 0;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .check input {
+          transition:
+            background-color 140ms,
+            border-color 140ms;
+        }
+        .check svg {
+          transition: stroke-dashoffset 180ms ease-out;
+        }
+      }
+      @media (forced-colors: active) {
+        .check input {
+          appearance: auto;
+        }
+        .check svg {
+          display: none;
+        }
       }
       .action,
       .outline {
@@ -931,7 +982,16 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. #}
                   endif
                   %}
                 />
-                Keep me signed in
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path
+                    d="m3 8 3.2 3.2L13 4.5"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <span>Keep me signed in</span>
               </label>
               <button class="action" type="submit" id="sign-in">
                 <span class="idle-label">Sign in</span>

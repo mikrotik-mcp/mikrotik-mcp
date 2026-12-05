@@ -750,7 +750,11 @@ $("login-form").addEventListener("submit", async (event) => {
   submit.disabled = true;
   message("login-message");
   try {
-    await request("/api/login", { username: $("username").value, password: $("password").value });
+    await request("/api/login", {
+      username: $("username").value,
+      password: $("password").value,
+      remember: $("remember").checked,
+    });
     $("password").value = "";
     resetPassword();
     authBusy = false;

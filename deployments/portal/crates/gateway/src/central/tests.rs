@@ -162,14 +162,29 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
     };
     assert_eq!(login("alice", "wrong").status(), 401);
     let logged = login("alice", "password");
-    let cookie = |r: Reply| {
+    let cookie = |r: Reply, persistent| {
         assert_eq!(r.status(), 200);
         let v = r.headers()["set-cookie"].to_str().unwrap();
-        assert!(v.contains("HttpOnly") && v.contains("Secure") && v.contains("Max-Age=90"));
+        assert!(v.contains("HttpOnly") && v.contains("Secure") && v.contains("SameSite=Strict"));
+        if persistent {
+            assert!(v.contains("Max-Age=90"));
+        } else {
+            assert!(!v.contains("Max-Age=") && !v.contains("Expires="));
+        }
         v.split(';').next().unwrap().to_string()
     };
-    let alice = cookie(logged);
-    let bob = cookie(login("bob", "password"));
+    let alice = cookie(logged, true);
+    let bob = cookie(
+        central.handle(
+            request(
+                "/api/login",
+                "",
+                Some(json!({"username":"bob","password":"password","remember":false})),
+            ),
+            ip,
+        ),
+        false,
+    );
     {
         let mut state = central.state.lock().unwrap();
         let mut records = state.browsers.records().unwrap().clone();
