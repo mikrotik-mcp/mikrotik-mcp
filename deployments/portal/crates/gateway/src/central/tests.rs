@@ -50,6 +50,37 @@ fn central_page_and_worker_advertise_the_same_release() {
     assert!(page.contains(&format!(r#"name="portal-build" content="{build}""#)));
     assert!(!page.contains("__PORTAL_"));
     assert!(page.contains(&format!("data-portal-version>{version}<")));
+    for name in ["portal.svg", "icon-180.png", "icon-192.png"] {
+        assert!(page.contains(&format!(r#"/icons/{name}?v={build}""#)));
+    }
+    let manifest = value(&asset("/manifest.webmanifest").unwrap());
+    assert_eq!(manifest["id"], "/");
+    for icon in manifest["icons"].as_array().unwrap() {
+        let url: http::Uri = icon["src"].as_str().unwrap().parse().unwrap();
+        assert_eq!(url.query(), Some(format!("v={build}").as_str()));
+        assert!(url.path().starts_with("/icons/"));
+        let image = asset(url.path()).unwrap();
+        assert_eq!(image.headers()["content-type"], "image/png");
+        let body = image.body();
+        assert!(body.starts_with(b"\x89PNG\r\n\x1a\n"));
+        let width = u32::from_be_bytes(body[16..20].try_into().unwrap());
+        let height = u32::from_be_bytes(body[20..24].try_into().unwrap());
+        assert_eq!(icon["sizes"], format!("{width}x{height}"));
+    }
+    for name in [
+        "icon-180.png",
+        "icon-192.png",
+        "icon-512.png",
+        "badge-96.png",
+    ] {
+        let original_url = format!("/{name}");
+        let bytes = asset(&format!("/icons/{name}")).unwrap().into_body();
+        assert_eq!(asset(&original_url).unwrap().into_body(), bytes);
+        assert_ne!(
+            *crate::pwa::serve(&original_url, &http::Method::GET).body(),
+            bytes.as_slice()
+        );
+    }
     // The standalone WhatsApp portal keeps its own update lifecycle.
     let standalone = crate::pwa::serve("/sw.js", &http::Method::GET);
     assert!(!standalone
@@ -179,6 +210,22 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
     .unwrap();
     let ip = "127.0.0.10".parse().unwrap();
     let other = "127.0.0.11".parse().unwrap();
+    assert_eq!(
+        central
+            .handle(
+                request("/icons/portal.svg?v=1234567890abcdef", "", None),
+                ip
+            )
+            .headers()["content-type"],
+        "image/svg+xml"
+    );
+    for invalid in [
+        "/icons/portal.svg?v=bad",
+        "/icons/missing.png?v=1234567890abcdef",
+        "/portal.css?v=1234567890abcdef",
+    ] {
+        assert_eq!(central.handle(request(invalid, "", None), ip).status(), 404);
+    }
     let login = |user: &str, password: &str| {
         central.handle(
             request(

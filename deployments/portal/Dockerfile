@@ -91,7 +91,7 @@ COPY --from=portal-runtime / /
 LABEL org.opencontainers.image.title="MikroTik MCP Proxy Portal" \
       org.opencontainers.image.description="Rust WhatsApp chat and media relay and central RADIUS account portal for personal VPN profiles, proxy access, devices and usage reports" \
       org.opencontainers.image.authors="Ali Torki" \
-      org.opencontainers.image.version="1.3.0" \
+      org.opencontainers.image.version="1.3.1" \
       org.opencontainers.image.source="https://github.com/mikrotik-mcp/mikrotik-mcp"
 EXPOSE 443/tcp 5222/tcp 587/tcp 8443/tcp 80/tcp
 ENTRYPOINT ["/sbin/tini", "-g", "--", "/usr/local/bin/start-proxy"]

@@ -9,10 +9,11 @@ const CENTRAL_ASSETS: &[&str] = &[
     "central/portal-app.js",
     "central/manifest.webmanifest",
     "../../assets/pwa/sw.js",
-    "../../assets/pwa/icon-180.png",
-    "../../assets/pwa/icon-192.png",
-    "../../assets/pwa/icon-512.png",
-    "../../assets/pwa/badge-96.png",
+    "central/icons/portal.svg",
+    "central/icons/icon-180.png",
+    "central/icons/icon-192.png",
+    "central/icons/icon-512.png",
+    "central/icons/badge-96.png",
 ];
 
 // The browser compares worker script bytes when checking for an update. Stamp the
@@ -30,12 +31,38 @@ fn build_central_release() {
     let hash = format!("{:x}", digest.finalize());
     let build = &hash[..16];
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let logo = fs::read_to_string("central/icons/portal.svg").unwrap();
+    let mark_path = logo
+        .split_once(r#"<path id="portal-mark" d=""#)
+        .and_then(|(_, tail)| tail.split_once('"'))
+        .expect("portal.svg must contain the shared portal-mark path")
+        .0;
+    assert!(
+        !mark_path.is_empty()
+            && mark_path.bytes().all(|c| {
+                c.is_ascii_whitespace()
+                    || c.is_ascii_digit()
+                    || b"MmLlHhVvCcSsQqTtAaZzEe.,+-".contains(&c)
+            }),
+        "portal-mark must contain SVG path data"
+    );
     let page = fs::read_to_string("central/index.html").unwrap();
-    assert!(page.contains("__PORTAL_VERSION__") && page.contains("__PORTAL_BUILD__"));
+    assert!(
+        page.contains("__PORTAL_VERSION__")
+            && page.contains("__PORTAL_BUILD__")
+            && page.contains("__PORTAL_MARK_PATH__")
+    );
     let page = page
         .replace("__PORTAL_VERSION__", &version)
-        .replace("__PORTAL_BUILD__", build);
+        .replace("__PORTAL_BUILD__", build)
+        .replace("__PORTAL_MARK_PATH__", mark_path);
     fs::write(out.join("central-index.html"), page).unwrap();
+    let manifest = fs::read_to_string("central/manifest.webmanifest").unwrap();
+    fs::write(
+        out.join("central-manifest.webmanifest"),
+        manifest.replace("__PORTAL_BUILD__", build),
+    )
+    .unwrap();
     let worker = fs::read_to_string("../../assets/pwa/sw.js").unwrap();
     let worker = format!(
         "globalThis.PORTAL_RELEASE = {{\"version\":\"{version}\",\"build\":\"{build}\"}};\n{worker}"

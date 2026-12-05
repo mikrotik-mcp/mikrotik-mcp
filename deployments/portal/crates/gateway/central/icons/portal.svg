@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>Proxy Portal</title>
+  <rect width="48" height="48" rx="8" fill="#101010"/>
+  <path id="portal-mark" d="M6 4H42V33H36V10H12V33H6Z M21 16H27V44H21Z M4 44L18 30V36L10 44Z M30 30L44 44H38L30 36Z" fill="#fafafa"/>
+</svg>

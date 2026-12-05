@@ -60,7 +60,7 @@ impl Web {
                     .serve(authority, path, req.method())
                     .map(|_| vec![])
             }
-        } else if req.uri().query().is_some() && path != "/api/me" {
+        } else if !crate::central::accepts_uri(req.method(), req.uri()) {
             error(404)
         } else {
             let (parts, body) = req.into_parts();
@@ -154,6 +154,22 @@ mod tests {
     use rustls::{pki_types::ServerName, ClientConfig, RootCertStore};
     use std::fs;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    async fn tls_response(
+        connector: &tokio_rustls::TlsConnector,
+        addr: std::net::SocketAddr,
+        name: &'static str,
+        request: &[u8],
+    ) -> String {
+        let socket = tokio::net::TcpStream::connect(addr).await.unwrap();
+        let mut tls = connector
+            .connect(ServerName::try_from(name).unwrap(), socket)
+            .await
+            .unwrap();
+        tls.write_all(request).await.unwrap();
+        let mut response = String::new();
+        tls.read_to_string(&mut response).await.unwrap();
+        response
+    }
     #[tokio::test]
     async fn plaintext_and_tls_share_port_but_only_tls_reaches_login() {
         let name = "wa.example.net";
@@ -168,7 +184,9 @@ mod tests {
             host: name.into(),
             redirect: PortalRedirect::new(name, "443").unwrap(),
             certificates: Certificates::fixed(name, &dir).unwrap(),
-            portal: Arc::new(|_, _| Response::new(b"login-ok".to_vec())),
+            portal: Arc::new(|request, _| {
+                Response::new(format!("portal-handler {}", request.uri()).into_bytes())
+            }),
         });
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -182,7 +200,7 @@ mod tests {
         assert!(!response
             .to_ascii_lowercase()
             .contains("strict-transport-security"));
-        assert!(!response.contains("login-ok"));
+        assert!(!response.contains("portal-handler"));
         let mut roots = RootCertStore::empty();
         roots.add(cert.der().clone()).unwrap();
         let config =
@@ -191,18 +209,42 @@ mod tests {
                 .unwrap()
                 .with_root_certificates(roots)
                 .with_no_client_auth();
-        let socket = tokio::net::TcpStream::connect(addr).await.unwrap();
-        let mut tls = tokio_rustls::TlsConnector::from(Arc::new(config))
-            .connect(ServerName::try_from(name).unwrap(), socket)
-            .await
-            .unwrap();
-        tls.write_all(req).await.unwrap();
-        response.clear();
-        tls.read_to_string(&mut response).await.unwrap();
+        let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
+        let response = tls_response(&connector, addr, name, req).await;
         assert!(response
             .to_ascii_lowercase()
             .contains("strict-transport-security: max-age=31536000"));
-        assert!(response.ends_with("login-ok"));
+        assert!(response.ends_with("portal-handler /"));
+
+        for url in [
+            "/icons/portal.svg?v=1234567890abcdef",
+            "/icons/icon-180.png?v=1234567890abcdef",
+            "/icons/icon-192.png?v=1234567890abcdef",
+            "/icons/icon-512.png?v=1234567890abcdef",
+            "/icons/badge-96.png?v=1234567890abcdef",
+            "/api/me?days=7",
+        ] {
+            let req = format!("GET {url} HTTP/1.1\r\nHost: {name}\r\nConnection: close\r\n\r\n");
+            let response = tls_response(&connector, addr, name, req.as_bytes()).await;
+            assert!(response.starts_with("HTTP/1.1 200"), "{url}");
+            assert!(
+                response.ends_with(&format!("portal-handler {url}")),
+                "{url}"
+            );
+        }
+        for (method, url) in [
+            ("GET", "/icons/icon-192.png?v=invalid"),
+            ("GET", "/icons/icon-192.png?v=1234567890abcdef&x=1"),
+            ("POST", "/icons/icon-192.png?v=1234567890abcdef"),
+            ("GET", "/icon-192.png?v=1234567890abcdef"),
+            ("GET", "/network-status?v=1234567890abcdef"),
+        ] {
+            let req =
+                format!("{method} {url} HTTP/1.1\r\nHost: {name}\r\nConnection: close\r\n\r\n");
+            let response = tls_response(&connector, addr, name, req.as_bytes()).await;
+            assert!(response.starts_with("HTTP/1.1 404"), "{method} {url}");
+            assert!(!response.contains("portal-handler"));
+        }
         task.abort();
         fs::remove_dir_all(dir).unwrap();
     }

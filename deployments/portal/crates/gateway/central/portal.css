@@ -110,20 +110,8 @@ h3 {
 .brand-mark {
   width: 2.8rem;
   height: 2.8rem;
-  overflow: visible;
-}
-.mark-front {
-  fill: var(--accent);
-}
-.mark-middle {
-  fill: var(--surface);
-  stroke: var(--accent);
-  stroke-width: 1.6;
-}
-.mark-back {
-  fill: var(--wash);
-  stroke: var(--accent);
-  stroke-width: 1.6;
+  flex: none;
+  color: var(--ink);
 }
 .brand-mark.large {
   width: 3.25rem;

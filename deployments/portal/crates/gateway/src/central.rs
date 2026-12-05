@@ -403,7 +403,7 @@ impl Central {
         let path = r.uri().path();
         let get = r.method() == http::Method::GET;
         let post = r.method() == http::Method::POST;
-        if r.uri().query().is_some() && path != "/api/me" {
+        if !accepts_uri(r.method(), r.uri()) {
             return Err(404);
         }
         if get && !path.starts_with("/api/") && path != "/network-status" {
@@ -582,6 +582,20 @@ impl Central {
         Ok(reply(200, &body))
     }
 }
+// The TLS listener and central router must agree on query-bearing requests.
+// The asset router separately allowlists every filename under /icons/.
+pub(crate) fn accepts_uri(method: &http::Method, uri: &http::Uri) -> bool {
+    let Some(query) = uri.query() else {
+        return true;
+    };
+    uri.path() == "/api/me"
+        || (method == http::Method::GET
+            && uri.path().starts_with("/icons/")
+            && query
+                .strip_prefix("v=")
+                .is_some_and(|v| v.len() == 16 && v.bytes().all(|c| c.is_ascii_hexdigit())))
+}
+
 fn asset(path: &str) -> Result<Reply, u16> {
     let (kind, data): (&str, &[u8]) = match path {
         "/" => (
@@ -598,7 +612,7 @@ fn asset(path: &str) -> Result<Reply, u16> {
         ),
         "/manifest.webmanifest" => (
             "application/manifest+json",
-            include_bytes!("../central/manifest.webmanifest"),
+            include_bytes!(concat!(env!("OUT_DIR"), "/central-manifest.webmanifest")),
         ),
         "/portal-app.js" => (
             "text/javascript; charset=utf-8",
@@ -608,8 +622,21 @@ fn asset(path: &str) -> Result<Reply, u16> {
             "text/javascript; charset=utf-8",
             include_bytes!(concat!(env!("OUT_DIR"), "/central-worker.js")),
         ),
-        "/icon-180.png" | "/icon-192.png" | "/icon-512.png" | "/badge-96.png" => {
-            return Ok(crate::pwa::serve(path, &http::Method::GET).map(|data| data.to_vec()))
+        "/icons/portal.svg" => (
+            "image/svg+xml",
+            include_bytes!("../central/icons/portal.svg"),
+        ),
+        "/icons/icon-180.png" | "/icon-180.png" => {
+            ("image/png", include_bytes!("../central/icons/icon-180.png"))
+        }
+        "/icons/icon-192.png" | "/icon-192.png" => {
+            ("image/png", include_bytes!("../central/icons/icon-192.png"))
+        }
+        "/icons/icon-512.png" | "/icon-512.png" => {
+            ("image/png", include_bytes!("../central/icons/icon-512.png"))
+        }
+        "/icons/badge-96.png" | "/badge-96.png" => {
+            ("image/png", include_bytes!("../central/icons/badge-96.png"))
         }
         "/robots.txt" => ("text/plain", b"User-agent: *\nDisallow: /\n"),
         _ => return Err(404),

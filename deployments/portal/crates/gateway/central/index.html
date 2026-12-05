@@ -11,8 +11,14 @@
     <meta name="portal-build" content="__PORTAL_BUILD__" />
     <title>Proxy Portal</title>
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
-    <link rel="icon" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180.png?v=__PORTAL_BUILD__" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/icons/icon-192.png?v=__PORTAL_BUILD__"
+    />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/portal.svg?v=__PORTAL_BUILD__" />
     <link rel="stylesheet" href="/portal.css" />
     <script defer src="/portal-app.js"></script>
     <script defer src="/portal.js"></script>
@@ -21,9 +27,7 @@
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs>
         <symbol id="mark" viewBox="0 0 48 48">
-          <path d="m5 33 19-9 19 9-19 9z" class="mark-back" />
-          <path d="m5 24 19-9 19 9-19 9z" class="mark-middle" />
-          <path d="m5 15 19-9 19 9-19 9z" class="mark-front" />
+          <path d="__PORTAL_MARK_PATH__" fill="currentColor" />
         </symbol>
         <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" /></symbol>
         <symbol id="eye" viewBox="0 0 24 24">

@@ -21,6 +21,12 @@ const checkTag = "wa-network-check";
 const notificationTag = "wa-network-change";
 const confirmationTag = "wa-network-enabled";
 const disabled = { enabled: false, lastChangeId: "" };
+const notificationArtwork = globalThis.PORTAL_RELEASE
+  ? {
+      icon: `/icons/icon-192.png?v=${globalThis.PORTAL_RELEASE.build}`,
+      badge: `/icons/badge-96.png?v=${globalThis.PORTAL_RELEASE.build}`,
+    }
+  : { icon: "/icon-192.png", badge: "/badge-96.png" };
 
 // Keep the device preference across worker restarts. The only other value is an
 // opaque, non-authorizing change identifier used to suppress repeat notices.
@@ -131,8 +137,7 @@ async function checkNetwork(stored) {
       if (stored.lastChangeId !== status.changeId) {
         await globalThis.registration.showNotification("Your network changed", {
           body: "Tap to activate WhatsApp proxy access on your new network.",
-          icon: "/icon-192.png",
-          badge: "/badge-96.png",
+          ...notificationArtwork,
           tag: notificationTag,
           data: { changeId: status.changeId },
           actions: [{ action: "renew", title: "Activate this network" }],
@@ -194,8 +199,7 @@ globalThis.addEventListener("message", (event) => {
           try {
             await globalThis.registration.showNotification("Network alerts are on", {
               body: "When this portal detects a new network, you’ll get an alert here.",
-              icon: "/icon-192.png",
-              badge: "/badge-96.png",
+              ...notificationArtwork,
               tag: confirmationTag,
             });
           } catch {

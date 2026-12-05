@@ -396,3 +396,16 @@ test("central releases wait for approval from the portal for this exact build", 
   expect(standalone.skipWaiting).toHaveBeenCalledTimes(1);
   expect(await standalone.message("portal-release")).toBeUndefined();
 });
+
+test("central notifications use the artwork for the worker release", async () => {
+  const build = "0123456789abcdef";
+  const central = worker(device(), { version: "1.3.1", build });
+  await central.message("wa-network-enable");
+  expect(central.showNotification.mock.calls).toHaveLength(2);
+  for (const [, options] of central.showNotification.mock.calls) {
+    expect(options).toMatchObject({
+      icon: `/icons/icon-192.png?v=${build}`,
+      badge: `/icons/badge-96.png?v=${build}`,
+    });
+  }
+});
