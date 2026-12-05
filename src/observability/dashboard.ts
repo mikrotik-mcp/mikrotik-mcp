@@ -1759,6 +1759,7 @@ export async function runDashboard(
 ): Promise<DashboardHandle> {
   const mtproxySync = new MtproxyReconciler();
   let proxyUsage: ProxyUsageStore | undefined;
+  let portalBridge: ReturnType<typeof startPortalBridge>;
   let stopProxySessions: (() => void) | undefined;
   let stopProxyUsage: (() => void) | undefined;
   const store = await openSqliteStore(cfg.dbPath);
@@ -1978,10 +1979,15 @@ export async function runDashboard(
     if (wireguardResp) return wireguardResp;
     const approvalResp = await approvalRoutes(req, url);
     if (approvalResp) return approvalResp;
-    const portalResp = await portalAdminRoutes(req, url, {
-      usage: proxyUsage,
-      openvpn: openVpnHistory,
-    });
+    const portalResp = await portalAdminRoutes(
+      req,
+      url,
+      {
+        usage: proxyUsage,
+        openvpn: openVpnHistory,
+      },
+      portalBridge?.binding,
+    );
     if (portalResp) return portalResp;
     const accessResp = await accessSettingsRoutes(req, url);
     if (accessResp) return accessResp;
@@ -2505,9 +2511,8 @@ export async function runDashboard(
     );
   }
 
-  let stopPortalBridge: (() => void) | undefined;
   try {
-    stopPortalBridge = startPortalBridge({ usage: proxyUsage, openvpn: openVpnHistory });
+    portalBridge = startPortalBridge({ usage: proxyUsage, openvpn: openVpnHistory });
   } catch (error) {
     logger.warn(`Proxy portal bridge unavailable: ${String(error)}`);
   }
@@ -2517,7 +2522,7 @@ export async function runDashboard(
     server,
     store,
     stop() {
-      stopPortalBridge?.();
+      portalBridge?.stop();
       mtproxySync.stop();
       stopPortalPolicySync();
       stopProxySessions?.();

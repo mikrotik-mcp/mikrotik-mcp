@@ -59,6 +59,7 @@ export function resourceDb<T>(run: (db: Database) => T) {
         label TEXT NOT NULL, state TEXT NOT NULL, createdAt INTEGER NOT NULL, expiresAt INTEGER,
         requestId TEXT NOT NULL, touched INTEGER NOT NULL, legacy INTEGER NOT NULL DEFAULT 0, identity TEXT, UNIQUE(device,username,requestId));
         CREATE INDEX IF NOT EXISTS portal_resource_owner ON portal_resource(device,username,protocol,state);
+        CREATE TABLE IF NOT EXISTS portal_atlas_settings(device TEXT PRIMARY KEY, publicUrl TEXT, revision INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS portal_capacity(device TEXT NOT NULL, protocol TEXT NOT NULL, cap INTEGER NOT NULL CHECK(cap>=0),PRIMARY KEY(device,protocol));
         CREATE INDEX IF NOT EXISTS portal_resource_capacity ON portal_resource(device,protocol,state);
         CREATE TABLE IF NOT EXISTS portal_quota (device TEXT NOT NULL,protocol TEXT NOT NULL,username TEXT NOT NULL,cap INTEGER NOT NULL,PRIMARY KEY(device,protocol,username));

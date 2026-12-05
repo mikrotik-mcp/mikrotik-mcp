@@ -140,6 +140,7 @@ test("private usage and live proxy sessions exclude other users, routers and amb
     ["alice", 2],
     ["bob", 6],
     [sharedWhatsAppAccount, 17],
+    ["", 25], // Relay total already includes both named and ambiguous traffic.
   ] as const) {
     db.query("INSERT INTO proxy_hour VALUES(?,?,?,?,?,?,?,?,?)").run(
       "home",
@@ -181,6 +182,9 @@ test("private usage and live proxy sessions exclude other users, routers and amb
     })),
   });
   try {
+    expect(store.namedAccountSeries("home", "whatsapp", null, start, now).series).toEqual([
+      { ts: start, uploadBytes: 8, downloadBytes: 80, connections: 2 },
+    ]);
     expect(store.seriesForAccount("home", "whatsapp", "alice", start, now).series).toEqual([
       { ts: start, uploadBytes: 2, downloadBytes: 20, connections: 1 },
     ]);

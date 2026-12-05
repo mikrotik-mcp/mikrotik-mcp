@@ -32,6 +32,7 @@ import {
   delayPortalRelayUpdate,
   discoverPortalAccounts,
   managedPortalRules,
+  portalInventoryRevision,
   portalPolicyEdit,
   portalPolicySnapshot,
   portalRadiusAccounts,
@@ -52,6 +53,13 @@ import {
   recordPortalActivity,
 } from "../proxy-portal/resources";
 import { assertPortalTelemetry, portalAccountHistory } from "./portal-account-history";
+import { portalAtlasAnalytics } from "./portal-atlas-analytics";
+import {
+  portalAtlasGateway,
+  portalGatewayEdit,
+  savePortalAtlasGateway,
+} from "./portal-atlas-gateway";
+import type { PortalBridgeBinding } from "./portal-atlas-gateway";
 import type { PortalHistoryStores } from "./portal-account-history";
 
 const protocol = z.enum(portalProtocols);
@@ -332,6 +340,7 @@ export async function portalAdminRoutes(
   req: Request,
   url: URL,
   stores: PortalHistoryStores = {},
+  binding?: PortalBridgeBinding,
 ): Promise<Response | null> {
   const base = "/api/portal-admin/";
   if (!url.pathname.startsWith(base)) return null;
@@ -340,6 +349,8 @@ export async function portalAdminRoutes(
     ![
       "policy",
       "matrix",
+      "analytics",
+      "gateway",
       "retry",
       "profile",
       "operations",
@@ -361,6 +372,20 @@ export async function portalAdminRoutes(
   }
   try {
     guard(device);
+    if (action === "analytics") {
+      if (req.method !== "GET") return reply({ error: "Use GET." }, 405);
+      const days = daysWindow.parse(url.searchParams.get("days") ?? "7");
+      return reply(await portalAtlasAnalytics(device, days, stores));
+    }
+    if (action === "gateway" && req.method === "GET") {
+      let canEdit = true;
+      try {
+        guard(device, true);
+      } catch {
+        canEdit = false;
+      }
+      return reply({ ...(await portalAtlasGateway(device, binding)), canEdit });
+    }
     if (action === "operations" || action === "history") {
       if (req.method !== "GET") return reply({ error: "Use GET." }, 405);
       const selected = protocol.parse(url.searchParams.get("protocol"));
@@ -421,7 +446,11 @@ export async function portalAdminRoutes(
           }
         }),
       );
-      return reply({ accounts, protocols: Object.fromEntries(columns) });
+      return reply({
+        accounts,
+        inventoryRevision: portalInventoryRevision(device, accounts),
+        protocols: Object.fromEntries(columns),
+      });
     }
     if (req.method === "GET" && action === "policy") {
       const selected = protocol.parse(url.searchParams.get("protocol"));
@@ -429,7 +458,11 @@ export async function portalAdminRoutes(
         accountsFor(device),
         protocolColumn(device, selected),
       ]);
-      return reply({ ...column, accounts });
+      return reply({
+        ...column,
+        accounts,
+        inventoryRevision: portalInventoryRevision(device, accounts),
+      });
     }
     if (req.method !== "POST") return reply({ error: "Use POST." }, 405);
     guard(device, true);
@@ -446,7 +479,15 @@ export async function portalAdminRoutes(
       let ok = false;
       let audit: Record<string, unknown> = { action };
       try {
-        if (action === "capacity") {
+        if (action === "gateway") {
+          const parsed = portalGatewayEdit.safeParse(raw);
+          if (!parsed.success)
+            throw new DashboardInputError(
+              400,
+              "Use an HTTPS portal origin without credentials, a path or a query.",
+            );
+          await savePortalAtlasGateway(device, parsed.data);
+        } else if (action === "capacity") {
           const input = capacity.parse(raw);
           audit = { action, ...input };
           guardProtocolWrite(device, input.protocol);
@@ -516,9 +557,24 @@ export async function portalAdminRoutes(
         } else {
           const edit = portalPolicyEdit.parse(raw);
           audit = { action, ...edit };
-          const accounts = await accountsFor(device);
           guardProtocolWrite(device, edit.protocol);
-          await commitPortalPolicy(device, edit, accounts);
+          const accounts = await accountsFor(device);
+          const bulk = await commitPortalPolicy(device, edit, accounts);
+          if (bulk) {
+            // Return a durable receipt even when the relay is offline or the queue exceeds one pass.
+            let syncIssue: string | undefined;
+            try {
+              await applyPending(device, edit.protocol, false, 4);
+            } catch {
+              syncIssue =
+                "The gateway could not confirm all changes. Pending updates will be retried.";
+            }
+            const pending = (await portalPolicySnapshot({ device, protocol: edit.protocol }))
+              .pending.length;
+            audit = { ...audit, ...bulk, pending, syncIssue };
+            ok = true;
+            return reply({ ok, ...bulk, pending, syncIssue }, pending || syncIssue ? 202 : 200);
+          }
           await applyPending(device, edit.protocol);
         }
         ok = true;
@@ -533,7 +589,11 @@ export async function portalAdminRoutes(
           durationMs: Date.now() - started,
           isError: !ok,
           args: audit,
-          output: ok ? "Portal update confirmed." : "Portal update requires review.",
+          output: !ok
+            ? "Portal update requires review."
+            : audit.pending || audit.syncIssue
+              ? "Policy saved. Gateway verification pending."
+              : "Portal update confirmed.",
           hasStructured: false,
         });
       }

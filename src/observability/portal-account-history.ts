@@ -6,6 +6,7 @@ import { getIpGeo } from "./geo";
 import type { OpenVpnHistoryStore } from "./openvpn-history";
 import { OPENVPN_HISTORY_INTERVAL } from "./openvpn-history";
 import type { PortalProtocol } from "./portal-access";
+import { portalWireguardSeries } from "./portal-wireguard-history";
 import { assertUsageReadable } from "./proxy-usage";
 import type { ProxyUsageStore } from "./proxy-usage-history";
 
@@ -119,11 +120,7 @@ export async function portalAccountHistory(
     const where = `device=? AND started BETWEEN ? AND ?${username === null ? "" : " AND username=?"}`;
     const accounts = username === null ? [] : [username];
     return withAccountDb((db) => {
-      const series = db
-        .query<Sample, (string | number)[]>(
-          `SELECT day ts,SUM(down) downloadBytes,SUM(up) uploadBytes FROM portal_wg_usage WHERE device=? AND day BETWEEN ? AND ? ${username === null ? "" : "AND username=?"} GROUP BY day ORDER BY day`,
-        )
-        .all(device, from, now, ...accounts);
+      const series = portalWireguardSeries(db, device, username, from, now);
       const total = db
         .query<{ n: number }, (string | number)[]>(
           `SELECT count(*) n FROM portal_wg_interval WHERE ${where}`,

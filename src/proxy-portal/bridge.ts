@@ -201,7 +201,7 @@ export function readBridgeToken(path: string): string {
   }
 }
 
-export function startPortalBridge(stores: Stores): (() => void) | undefined {
+export function startPortalBridge(stores: Stores) {
   const host = process.env.PROXY_PORTAL_BRIDGE_HOST;
   if (!host) return;
   const device = process.env.PROXY_PORTAL_DEVICE ?? getConfig().defaultDevice;
@@ -223,8 +223,11 @@ export function startPortalBridge(stores: Stores): (() => void) | undefined {
     fetch: portalBridgeHandler(device, token, stores),
   });
   const stop = startAccountWireguardSampler(device);
-  return () => {
-    stop();
-    void server.stop(true);
+  return {
+    binding: { device, port, transport: cert ? ("https" as const) : ("http" as const) },
+    stop() {
+      stop();
+      void server.stop(true);
+    },
   };
 }

@@ -1,5 +1,21 @@
 import type { Database } from "bun:sqlite";
 
+/** Named peer counters are already attributed at collection time. Only sum within the selected router. */
+export function portalWireguardSeries(
+  db: Database,
+  device: string,
+  username: string | null,
+  from: number,
+  to: number,
+) {
+  return db
+    .query<{ ts: number; downloadBytes: number; uploadBytes: number }, (string | number)[]>(
+      `SELECT day ts,SUM(down) downloadBytes,SUM(up) uploadBytes FROM portal_wg_usage
+     WHERE device=? AND day BETWEEN ? AND ? ${username === null ? "" : "AND username=?"} GROUP BY day ORDER BY day`,
+    )
+    .all(device, from, to, ...(username === null ? [] : [username]));
+}
+
 export function initializeWireguardHistory(db: Database) {
   db.exec(`CREATE TABLE IF NOT EXISTS portal_wg_interval (
     id INTEGER PRIMARY KEY, device TEXT NOT NULL, username TEXT NOT NULL,peer TEXT NOT NULL,

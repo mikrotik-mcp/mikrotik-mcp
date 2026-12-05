@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
 import { constants, existsSync } from "node:fs";
 import { mkdir, open as openFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -24,6 +25,14 @@ export const portalPolicyEdit = z.discriminatedUnion("scope", [
       scope: z.literal("user"),
       username: setInput.shape.username,
       rule: z.enum(["inherit", "allow", "block"]),
+    })
+    .strict(),
+  mutation
+    .extend({
+      scope: z.literal("bulk"),
+      rule: z.enum(["allow", "block"]),
+      inventoryRevision: z.string().regex(/^[a-f0-9]{64}$/),
+      enableIfOff: z.boolean().optional(),
     })
     .strict(),
 ]);
@@ -188,6 +197,16 @@ export async function portalPolicySnapshot(key: Key) {
 }
 
 type Account = { username: string; globalDisabled: boolean; identityChanged?: boolean };
+
+/** Bind a column confirmation to this device's complete directory, regardless of RouterOS row order. */
+export function portalInventoryRevision(device: string, accounts: Account[]): string {
+  const identities = accounts
+    .map((a) => JSON.stringify([a.username, a.globalDisabled, !!a.identityChanged]))
+    .toSorted();
+  return createHash("sha256")
+    .update(JSON.stringify([device, identities]))
+    .digest("hex");
+}
 function enqueue(db: Database, key: Key, accounts: Account[], only?: string) {
   const { device, protocol } = key;
   const rule = readRule(db, key);
@@ -244,52 +263,87 @@ export async function commitPortalPolicy(
 ) {
   const db = await database();
   const { protocol } = input;
-  db.transaction(() => {
-    const current = readRule(db, { device, protocol });
-    if (current.revision !== input.revision)
-      throw new DashboardInputError(409, "The access policy changed. Refresh and retry.");
-    const rules = input.scope === "global" ? input : current;
-    if (
-      input.scope === "user" &&
-      input.rule === "allow" &&
-      accounts.some((account) => account.username === input.username && account.identityChanged)
-    )
-      throw new DashboardInputError(
-        409,
-        "The original RADIUS account was replaced. Use a unique username for the new account.",
+  return db
+    .transaction(() => {
+      const current = readRule(db, { device, protocol });
+      if (current.revision !== input.revision)
+        throw new DashboardInputError(409, "The access policy changed. Refresh and retry.");
+      let enabled = input.scope === "global" ? input.enabled : current.enabled;
+      let bulkAccounts: Account[] = [];
+      if (input.scope === "bulk") {
+        if (portalInventoryRevision(device, accounts) !== input.inventoryRevision)
+          throw new DashboardInputError(409, "The RADIUS account list changed. Refresh and retry.");
+        bulkAccounts = accounts.filter(
+          (a) => !a.identityChanged && (input.rule === "block" || !a.globalDisabled),
+        );
+        if (!bulkAccounts.length)
+          throw new DashboardInputError(409, "No eligible RADIUS accounts for this change.");
+        if (input.rule === "allow" && !enabled) {
+          if (!input.enableIfOff)
+            throw new DashboardInputError(
+              409,
+              "Confirm enabling this protocol before granting access.",
+            );
+          enabled = true;
+        }
+      }
+      if (
+        input.scope === "user" &&
+        input.rule === "allow" &&
+        accounts.some((account) => account.username === input.username && account.identityChanged)
+      )
+        throw new DashboardInputError(
+          409,
+          "The original RADIUS account was replaced. Use a unique username for the new account.",
+        );
+      if (
+        input.scope === "user" &&
+        !accounts.some((account) => account.username === input.username)
+      )
+        throw new DashboardInputError(404, "User Manager account no longer exists.");
+      db.query("INSERT OR REPLACE INTO portal_rules VALUES(?,?,?,?,?,?)").run(
+        device,
+        protocol,
+        Number(enabled),
+        Number(input.scope === "global" ? input.defaultAllow : current.defaultAllow),
+        current.revision + 1,
+        Number(input.scope === "global" || current.adopted),
       );
-    if (input.scope === "user" && !accounts.some((account) => account.username === input.username))
-      throw new DashboardInputError(404, "User Manager account no longer exists.");
-    db.query("INSERT OR REPLACE INTO portal_rules VALUES(?,?,?,?,?,?)").run(
-      device,
-      protocol,
-      Number(rules.enabled),
-      Number(rules.defaultAllow),
-      current.revision + 1,
-      Number(input.scope === "global" || current.adopted),
-    );
-    if (input.scope === "user") {
-      if (input.rule === "inherit")
-        db.query("DELETE FROM portal_exceptions WHERE device=? AND protocol=? AND username=?").run(
-          device,
-          protocol,
-          input.username,
-        );
-      else
-        db.query("INSERT OR REPLACE INTO portal_exceptions VALUES(?,?,?,?)").run(
-          device,
-          protocol,
-          input.username,
-          input.rule,
-        );
-    }
-    enqueue(
-      db,
-      { device, protocol },
-      accounts,
-      input.scope === "user" ? input.username : undefined,
-    );
-  }).immediate();
+      if (input.scope === "bulk") {
+        const save = db.query("INSERT OR REPLACE INTO portal_exceptions VALUES(?,?,?,?)");
+        for (const { username } of bulkAccounts) save.run(device, protocol, username, input.rule);
+      } else if (input.scope === "user") {
+        if (input.rule === "inherit")
+          db.query(
+            "DELETE FROM portal_exceptions WHERE device=? AND protocol=? AND username=?",
+          ).run(device, protocol, input.username);
+        else
+          db.query("INSERT OR REPLACE INTO portal_exceptions VALUES(?,?,?,?)").run(
+            device,
+            protocol,
+            input.username,
+            input.rule,
+          );
+      }
+      enqueue(
+        db,
+        { device, protocol },
+        accounts,
+        input.scope === "user" ? input.username : undefined,
+      );
+      if (input.scope === "bulk") {
+        return {
+          affected: bulkAccounts.length,
+          skipped: accounts.length - bulkAccounts.length,
+          skippedReplaced: accounts.filter((a) => a.identityChanged).length,
+          skippedDisabled:
+            input.rule === "allow"
+              ? accounts.filter((a) => !a.identityChanged && a.globalDisabled).length
+              : 0,
+        };
+      }
+    })
+    .immediate();
 }
 
 export async function discoverPortalAccounts(key: Key, accounts: Account[]) {
@@ -304,9 +358,21 @@ export async function managedPortalRules() {
 
 export async function confirmPortalRelayUpdate(key: Key, username: string, enabled: number) {
   const db = await database();
-  db.query(
-    "DELETE FROM portal_relay_updates WHERE device=? AND protocol=? AND username=? AND enabled=?",
-  ).run(key.device, key.protocol, username, enabled);
+  db.transaction(() => {
+    db.query(
+      "DELETE FROM portal_relay_updates WHERE device=? AND protocol=? AND username=? AND enabled=?",
+    ).run(key.device, key.protocol, username, enabled);
+    // Two dashboard processes can finish relay writes in the reverse of their policy revisions.
+    // Restore the newer target to the queue even if its worker has already acknowledged it.
+    db.query(`INSERT OR IGNORE INTO portal_relay_updates(device,protocol,username,enabled)
+      SELECT device,protocol,username,enabled FROM portal_targets
+      WHERE device=? AND protocol=? AND username=? AND enabled!=?`).run(
+      key.device,
+      key.protocol,
+      username,
+      enabled,
+    );
+  }).immediate();
 }
 
 /** Requeue a native setting changed outside the portal, without adopting unmanaged users. */

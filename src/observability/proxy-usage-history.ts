@@ -402,12 +402,16 @@ export class ProxyUsageStore {
     to: number,
   ) {
     const source = protocol === "whatsapp" ? "whatsapp-accounts" : protocol;
+    // Empty usernames mark observed buckets and carry the relay total. Preserve
+    // their timestamps without adding those bytes a second time to named users.
     const series = this.db
       .query<
         { ts: number; downloadBytes: number; uploadBytes: number; connections: number },
         (string | number)[]
       >(`SELECT (bucket / 86400000) * 86400000 ts,
-      SUM(down) downloadBytes,SUM(up) uploadBytes,SUM(connections) connections FROM proxy_hour
+      COALESCE(SUM(down) FILTER(WHERE username<>''),0) downloadBytes,
+      COALESCE(SUM(up) FILTER(WHERE username<>''),0) uploadBytes,
+      COALESCE(SUM(connections) FILTER(WHERE username<>''),0) connections FROM proxy_hour
       WHERE device=? AND protocol=? AND ${username === null ? "username<>?" : "username=?"} AND bucket BETWEEN ? AND ? GROUP BY ts ORDER BY ts`)
       .all(device, source, username ?? sharedWhatsAppAccount, from, to);
     return { series, available: this.source(device, source)?.lastSample != null };

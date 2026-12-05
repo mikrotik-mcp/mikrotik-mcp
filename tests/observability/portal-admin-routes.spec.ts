@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { executeMikrotikCommand } from "../../src/core/connector";
 import { assertDeviceAccess } from "../../src/core/scoped-access";
 import {
+  commitPortalPolicy,
   readPortalAccess,
   portalPolicySnapshot,
   portalRadiusAccounts,
@@ -24,6 +25,7 @@ vi.mock("../../src/core/runtime", async (orig) => ({
 }));
 vi.mock("../../src/observability/portal-access", async (orig) => ({
   ...(await orig<typeof import("../../src/observability/portal-access")>()),
+  commitPortalPolicy: vi.fn(),
   readPortalAccess: vi.fn(),
   portalPolicySnapshot: vi.fn(),
   portalRadiusAccounts: vi.fn(),
@@ -126,6 +128,57 @@ test("matrix keeps healthy columns independent and checks access before listing 
   });
   expect((await request("matrix"))?.status).toBe(403);
   expect(portalRadiusAccounts).not.toHaveBeenCalled();
+});
+
+test("bulk policies use the complete directory and scoped write permissions, report durable queued work and audit the result", async () => {
+  const matrix = await (await request("matrix"))?.json();
+  const input = {
+    scope: "bulk",
+    protocol: "wireguard",
+    rule: "allow",
+    revision: 1,
+    inventoryRevision: matrix.inventoryRevision,
+    enableIfOff: true,
+  };
+  expect(input.inventoryRevision).toMatch(/^[a-f0-9]{64}$/);
+  expect((await request("policy", { ...input, usernames: ["alice"] }))?.status).toBe(400);
+  expect((await request("policy", input, "https://other.example.test"))?.status).toBe(403);
+  vi.mocked(assertDeviceAccess).mockImplementation((_d, name) => {
+    if (name === "enable_wireguard_peer") throw new Error("forbidden");
+  });
+  expect((await request("policy", input))?.status).toBe(403);
+  expect(commitPortalPolicy).not.toHaveBeenCalled();
+  vi.mocked(assertDeviceAccess).mockReset();
+  const receipt = { affected: 1, skipped: 1, skippedDisabled: 1, skippedReplaced: 0 };
+  vi.mocked(commitPortalPolicy).mockResolvedValue(receipt);
+  vi.mocked(portalPolicySnapshot).mockRejectedValueOnce(new Error("private diagnostic"));
+  vi.mocked(portalPolicySnapshot).mockResolvedValue({
+    ...matrix.protocols.wireguard,
+    pending: [{ username: "alice", enabled: 1, issue: null }],
+  });
+  const result = await request("policy", input);
+  expect(result?.status).toBe(202);
+  expect(await result?.json()).toMatchObject({
+    ok: true,
+    ...receipt,
+    pending: 1,
+    syncIssue: expect.stringContaining("retried"),
+  });
+  expect(commitPortalPolicy).toHaveBeenCalledWith("lab", input, matrix.accounts);
+  expect(recordToolCall).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      args: expect.objectContaining({
+        protocol: "wireguard",
+        rule: "allow",
+        scope: "bulk",
+        pending: 1,
+        ...receipt,
+      }),
+    }),
+  );
+  expect(JSON.stringify(vi.mocked(recordToolCall).mock.lastCall)).not.toContain(
+    "private diagnostic",
+  );
 });
 test("rejects cross-origin assignments, unknown accounts and a narrowed admin before storing any profile", async () => {
   const profile = { protocol: "openvpn", username: "alice", content: "PRIVATE TEST MATERIAL" };
