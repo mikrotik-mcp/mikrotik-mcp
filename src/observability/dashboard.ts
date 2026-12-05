@@ -229,6 +229,7 @@ import { alertRoutes } from "./alert-routes";
 import { clientError, errorResponse, logError } from "./http-error";
 import { closeMemoryStore, memoryRoutes } from "./memory-routes";
 import { closeFeedbackStore, feedbackRoutes } from "./feedback-routes";
+import { localDashboardOriginAllowed } from "./dashboard-origin";
 import { dashboardSocketLifecycle } from "./websocket-lifecycle";
 
 const SERVER_TAG = "mikrotik-mcp";
@@ -2427,6 +2428,8 @@ export async function runDashboard(
       const voucherResponse = await voucherIssueRoute(req, url);
       if (voucherResponse) return voucherResponse;
 
+      if (!localDashboardOriginAllowed(req, url, cfg.host, cfg.token))
+        return new Response("Untrusted dashboard origin", { status: 403 });
       if (!tokenOk(req, url)) {
         return new Response("Unauthorized", { status: 401 });
       }
