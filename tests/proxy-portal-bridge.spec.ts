@@ -7,6 +7,7 @@ import { portalBridgeHandler, readBridgeToken } from "../src/proxy-portal/bridge
 
 const state = vi.hoisted(() => ({
   enabled: vi.fn(),
+  subject: vi.fn(),
   policy: vi.fn(),
   profile: vi.fn(),
   overview: vi.fn(),
@@ -20,6 +21,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../src/observability/portal-access", () => ({
   hasEnabledPortalAccount: state.enabled,
+  portalPasskeySubject: state.subject,
   readPortalAccess: state.policy,
 }));
 vi.mock("../src/proxy-portal/account", () => ({
@@ -62,6 +64,21 @@ describe("private portal bridge", () => {
     expect((await call({ action: "access", username: "alice", device: "elsewhere" })).status).toBe(
       400,
     );
+  });
+
+  it("releases the passkey principal only for a currently enabled account with portal access", async () => {
+    const action = { action: "passkeyAccount", username: "alice" };
+    state.subject.mockResolvedValue("1".repeat(64));
+    expect(await (await call(action)).json()).toEqual({
+      subject: "1".repeat(64),
+      allowed: ["socks5"],
+    });
+    expect(state.subject).toHaveBeenCalledWith("home", "alice");
+    state.policy.mockResolvedValue({});
+    expect((await call(action)).status).toBe(403);
+    state.enabled.mockResolvedValue(false);
+    expect((await call(action)).status).toBe(403);
+    expect(state.subject).toHaveBeenCalledTimes(1);
   });
 
   it("uses the bound router and the live account policy", async () => {

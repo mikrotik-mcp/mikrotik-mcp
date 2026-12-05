@@ -3,7 +3,11 @@ import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { constants, closeSync, fstatSync, openSync, readFileSync } from "node:fs";
 import { getConfig } from "../core/runtime";
-import { hasEnabledPortalAccount, readPortalAccess } from "../observability/portal-access";
+import {
+  hasEnabledPortalAccount,
+  portalPasskeySubject,
+  readPortalAccess,
+} from "../observability/portal-access";
 import type { OpenVpnHistoryStore } from "../observability/openvpn-history";
 import type { ProxyUsageStore } from "../observability/proxy-usage-history";
 import { accountOverview, revokeAccountDevice, startAccountWireguardSampler } from "./account";
@@ -45,11 +49,19 @@ const command = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("activity"),
     username: z.string(),
-    event: z.enum(["login", "logout", "network.renew", "session.revoke"]),
+    event: z.enum([
+      "login",
+      "logout",
+      "network.renew",
+      "session.revoke",
+      "passkey.enroll",
+      "passkey.remove",
+    ]),
     eventId: z.string().regex(/^[a-f0-9]{32}$/),
     at: z.number().int().nonnegative().safe(),
   }),
   z.strictObject({ action: z.literal("access"), username: z.string() }),
+  z.strictObject({ action: z.literal("passkeyAccount"), username: z.string() }),
   z.strictObject({ action: z.literal("overview"), username: z.string(), days: z.number().int() }),
   z.strictObject({
     action: z.literal("profile"),
@@ -139,6 +151,8 @@ export function portalBridgeHandler(device: string, token: string, stores: Store
       if (body.action === "revokeResource")
         return reply(200, await revokePortalResource(device, username, body.id));
       if (body.action === "access") return reply(200, { allowed });
+      if (body.action === "passkeyAccount")
+        return reply(200, { subject: await portalPasskeySubject(device, username), allowed });
       if (body.action === "overview") {
         if (![1, 7, 30, 90].includes(body.days)) return reply(400, {});
         const [overview, resources] = await Promise.all([

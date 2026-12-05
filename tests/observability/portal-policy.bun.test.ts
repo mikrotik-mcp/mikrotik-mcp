@@ -13,6 +13,7 @@ import {
   portalInventoryRevision,
   portalPolicySnapshot,
   portalRadiusAccounts,
+  portalPasskeySubject,
   nativePortalDecision,
   readPortalAccess,
 } from "../../src/observability/portal-access";
@@ -237,11 +238,14 @@ test("the same username on a replacement RADIUS row cannot reclaim the earlier a
   try {
     selected.mockResolvedValue(JSON.stringify([{ name: "alice", disabled: "false", ".id": "*8" }]));
     expect((await portalRadiusAccounts("home", "alice"))[0]?.globalDisabled).toBe(false);
+    const subject = await portalPasskeySubject("home", "alice");
+    expect(subject).toMatch(/^[a-f0-9]{64}$/);
     selected.mockResolvedValue(JSON.stringify([{ name: "alice", disabled: "false", ".id": "*9" }]));
     expect(await portalRadiusAccounts("home", "alice")).toEqual([
       { username: "alice", globalDisabled: true, identityChanged: true },
     ]);
     expect((await portalRadiusAccounts("other", "alice"))[0]?.globalDisabled).toBe(false);
+    expect(await portalPasskeySubject("other", "alice")).not.toBe(subject);
     selected.mockResolvedValue(JSON.stringify([{ name: "alice", disabled: "false" }]));
     await expect(portalRadiusAccounts("home", "alice")).rejects.toMatchObject({ status: 502 });
   } finally {

@@ -24,6 +24,8 @@ export const portalActions = [
   "device.revoke",
   "network.renew",
   "session.revoke",
+  "passkey.enroll",
+  "passkey.remove",
   "resource.issue",
   "resource.limit",
   "resource.open",

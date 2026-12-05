@@ -142,6 +142,20 @@ export async function portalRadiusAccounts(device: string, username?: string) {
     .immediate();
 }
 
+/** Bind a private gateway credential to the previously verified User Manager principal. */
+export async function portalPasskeySubject(device: string, username: string): Promise<string> {
+  const db = await database();
+  const principal = db
+    .query<{ account_id: string }, [string, string]>(
+      "SELECT account_id FROM portal_principals WHERE device=? AND username=?",
+    )
+    .get(device, username);
+  if (!principal) throw new DashboardInputError(403, "Unknown portal principal.");
+  return createHash("sha256")
+    .update(JSON.stringify([device, username, principal.account_id]))
+    .digest("hex");
+}
+
 function readRule(db: Database, { device, protocol }: Key) {
   const row = db
     .query<StoreRow, [string, string]>(
