@@ -162,7 +162,14 @@ test("distinguishes an unmeasured period from measured zero traffic without inve
 
 test("translates daily UTC dates and service shares without changing the report or reloading it", async () => {
   const { page, button, fetch } = await start({
-    30: report(30, [service("mtproxy", 1024, 256)], [day("2026-12-05", 1024, 256)]),
+    30: {
+      ...report(
+        30,
+        [service("mtproxy", 1536, 256)],
+        [{ ...day("2026-12-05", 1536, 256), connections: 12345 }],
+      ),
+      connections: 12345,
+    },
   });
   button("share-upload").click();
   page.querySelector<HTMLButtonElement>('#account [data-language="fa"]')!.click();
@@ -173,11 +180,118 @@ test("translates daily UTC dates and service shares without changing the report 
     timeZone: "UTC",
   }).format(new Date("2026-12-05T00:00:00Z"));
   expect(page.querySelector("#daily-rows tr td")?.textContent).toBe(reportDay);
+  expect([...page.querySelectorAll("#metrics dd")].map((cell) => cell.textContent)).toContain(
+    "۱۲۳۴۵",
+  );
+  expect(page.querySelector("#daily-rows tr td:last-child")?.textContent).toBe("۱۲۳۴۵");
+  expect(page.querySelector("#daily-rows tr td:nth-child(2)")?.textContent).toBe("۱٫۵ KB");
   expect(page.querySelector(".flow-frame")?.getAttribute("aria-valuetext")).toContain(reportDay);
   expect(page.querySelector(".share-ledger caption")?.textContent).toContain("آپلود");
-  expect(page.querySelector(".share-ledger tbody")?.textContent).toContain("۲۵۶ بایت");
+  expect(page.querySelector(".share-ledger tbody")?.textContent).toContain("۲۵۶ B");
   expect(page.querySelector(".share-ledger tbody")?.textContent).toContain("۱۰۰٪");
   expect(page.querySelector("#period-value")?.textContent).toContain("۳۰");
   expect(button("share-upload").getAttribute("aria-pressed")).toBe("true");
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test("Persian transfer units scale at 1024 and English keeps its binary unit labels", async () => {
+  const values = [1023, 1024, 1024 ** 2, 1024 ** 3, 1024 ** 4, 1024 ** 5];
+  const series = values.map((value, index) => day(`2026-12-0${index + 1}`, value, 0));
+  const { page } = await start({
+    30: report(
+      30,
+      [
+        service(
+          "socks5",
+          values.reduce((sum, value) => sum + value, 0),
+          0,
+        ),
+      ],
+      series,
+    ),
+  });
+  const downloads = () =>
+    [...page.querySelectorAll("#daily-rows td:nth-child(2)")].map((cell) => cell.textContent);
+  expect(downloads()).toEqual(["1023 B", "1 KiB", "1 MiB", "1 GiB", "1 TiB", "1 PiB"]);
+  page.querySelector<HTMLButtonElement>('#account [data-language="fa"]')!.click();
+  expect(downloads()).toEqual(["۱۰۲۳ B", "۱ KB", "۱ MB", "۱ GB", "۱ TB", "۱ PB"]);
+});
+
+test("the Persian pie tooltip shows both directions for the inspected service and report period", async () => {
+  const { win, page, fetch, button, selectDays } = await start({
+    30: report(30, [service("socks5", 1536, 96), service("openvpn", 144, 48)], []),
+    1: report(1, [service("socks5", 42, 0), service("wireguard", 0, 0, false)], []),
+  });
+  page.querySelector<HTMLButtonElement>('#account [data-language="fa"]')!.click();
+  const tip = () => page.querySelector('#breakdown [role="tooltip"]:not([hidden])');
+  const amounts = () =>
+    [...(tip()?.querySelectorAll("dt") ?? [])].map((label) => [
+      label.textContent,
+      label.nextElementSibling?.textContent,
+    ]);
+  const trigger = (protocol: string) =>
+    page.querySelector<HTMLButtonElement>(`.share-service[data-share-service="${protocol}"]`)!;
+  const exactBytes = trigger("socks5").closest("tr")?.querySelector("td")?.title;
+  expect(exactBytes?.replace(/[\u2066\u2069]/g, "")).toBe("۱۵۳۶ B");
+
+  page
+    .querySelector(".slice.service-socks5")!
+    .dispatchEvent(new win.PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+  expect(tip()?.textContent).toContain("SOCKS5");
+  expect(amounts()).toEqual([
+    ["دانلود", "۱٫۵ KB"],
+    ["آپلود", "۹۶ B"],
+  ]);
+
+  button("share-upload").click();
+  trigger("openvpn").focus();
+  expect(tip()?.textContent).toContain("OpenVPN");
+  expect(amounts()).toEqual([
+    ["دانلود", "۱۴۴ B"],
+    ["آپلود", "۴۸ B"],
+  ]);
+  expect(trigger("openvpn").getAttribute("aria-describedby")?.split(" ")).toContain(tip()?.id);
+  trigger("openvpn").dispatchEvent(
+    new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+  );
+  expect(tip()).toBeNull();
+
+  selectDays(1);
+  await vi.waitFor(() =>
+    expect(page.querySelector(".share-service[data-share-service=wireguard]")).not.toBeNull(),
+  );
+  trigger("socks5").click();
+  expect(amounts()).toEqual([
+    ["دانلود", "۴۲ B"],
+    ["آپلود", "۰ B"],
+  ]);
+  trigger("wireguard").click();
+  expect(amounts()).toEqual([
+    ["دانلود", "در دسترس نیست"],
+    ["آپلود", "در دسترس نیست"],
+  ]);
+  page.querySelector<HTMLButtonElement>('#account [data-language="en"]')!.click();
+  trigger("socks5").focus();
+  expect(amounts()).toEqual([
+    ["Download", "42 B"],
+    ["Upload", "0 B"],
+  ]);
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/me?days=30", "/api/me?days=1"]);
+});
+
+test("refreshing the daily timeline keeps the current pie and pinned tooltip in place", async () => {
+  const usage = report(30, [service("socks5", 512, 96)], [day("2026-12-04", 512, 96)]);
+  const { page, selectDays, button } = await start({ 30: usage });
+  const wheel = () => page.querySelector(".share-wheel");
+  const original = wheel();
+  page.querySelector<HTMLButtonElement>(".share-service")!.click();
+  usage.series.push(day("2026-12-05", 0, 0));
+  selectDays(30);
+
+  await vi.waitFor(() => expect(page.querySelectorAll("#daily-rows tr")).toHaveLength(2));
+  expect(wheel()).toBe(original);
+  expect(page.querySelector('[role="tooltip"]:not([hidden])')?.textContent).toContain("SOCKS5");
+  button("share-upload").click();
+  expect(wheel()).not.toBe(original);
+  expect(wheel()?.getAttribute("data-reveal")).toMatch(/^(waiting|playing)$/);
 });

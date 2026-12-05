@@ -8,7 +8,7 @@ function makeFormats() {
   const tag = localeTag();
   return {
     integer: new Intl.NumberFormat(tag),
-    decimal: new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }),
+    reportNumber: new Intl.NumberFormat(tag, { useGrouping: false, maximumFractionDigits: 1 }),
     percent: new Intl.NumberFormat(tag, { style: "percent", maximumFractionDigits: 1 }),
     date: new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" }),
     chartDay: new Intl.DateTimeFormat(tag, { month: "short", day: "numeric", timeZone: "UTC" }),
@@ -275,7 +275,7 @@ function message(id, source = "") {
 function bytes(value) {
   if (!Number.isFinite(value) || value < 0) return localeText("Unavailable", "در دسترس نیست");
   const units = isPersian()
-    ? ["بایت", "کیبی‌بایت", "مبی‌بایت", "گیبی‌بایت", "تبی‌بایت", "پبی‌بایت"]
+    ? ["B", "KB", "MB", "GB", "TB", "PB"]
     : ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
   let size = value;
   let unit = 0;
@@ -283,12 +283,32 @@ function bytes(value) {
     size /= 1024;
     unit++;
   }
-  return `${(unit ? formats.decimal : formats.integer).format(size)} ${units[unit]}`;
+  return `${reportCount(size)} ${units[unit]}`;
+}
+
+// Keep Persian digits and the Latin unit together, independently of the
+// surrounding label. Unavailable measurements retain their own text direction.
+function reportValue(tag, text) {
+  const field = el(tag);
+  const number = el("bdi", "", text);
+  number.dir = "auto";
+  field.append(number);
+  return field;
+}
+
+function inlineAmount(text) {
+  return isPersian() ? `\u2066${text}\u2069` : text;
 }
 
 function count(value) {
   return Number.isFinite(value)
     ? formats.integer.format(value)
+    : localeText("Unavailable", "در دسترس نیست");
+}
+
+function reportCount(value) {
+  return Number.isFinite(value)
+    ? formats.reportNumber.format(value)
     : localeText("Unavailable", "در دسترس نیست");
 }
 
@@ -667,8 +687,25 @@ function formatReportDay(day) {
 
 let reportSignature = "";
 let shareDirection = "download";
+let shareSignature = "";
+let lastRevealedView = "";
+let shareObserver;
+let dismissShareTip;
+
+document.addEventListener("pointerdown", (event) => {
+  if (!$("breakdown").contains(event.target)) dismissShareTip?.();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") dismissShareTip?.();
+});
 
 function resetReport() {
+  $("breakdown").onpointerleave = null;
+  shareObserver?.disconnect();
+  shareObserver = undefined;
+  dismissShareTip = undefined;
+  shareSignature = "";
+  lastRevealedView = "";
   reportSignature = "";
   shareDirection = "download";
   $("share-download").setAttribute("aria-pressed", "true");
@@ -680,14 +717,12 @@ function renderHistory(series, measured) {
   $("daily-rows").replaceChildren(
     ...rows.map((row) => {
       const tr = el("tr");
-      for (const cell of [
-        formatReportDay(row.day),
-        bytes(row.downloadBytes),
-        bytes(row.uploadBytes),
-        count(row.connections),
-      ]) {
-        tr.append(el("td", "", cell));
-      }
+      tr.append(
+        el("td", "", formatReportDay(row.day)),
+        reportValue("td", bytes(row.downloadBytes)),
+        reportValue("td", bytes(row.uploadBytes)),
+        el("td", "", reportCount(row.connections)),
+      );
       return tr;
     }),
   );
@@ -768,7 +803,8 @@ function renderHistory(series, measured) {
   frame.tabIndex = 0;
   frame.append(plot);
   const scale = el("div", "flow-scale");
-  for (const value of [bytes(peak), bytes(0), bytes(peak)]) scale.append(el("span", "", value));
+  for (const value of [bytes(peak), bytes(0), bytes(peak)])
+    scale.append(reportValue("span", value));
   scale.setAttribute("aria-hidden", "true");
   const dates = el("div", "flow-dates");
   const shortDay = (row) => formats.chartDay.format(new Date(`${row.day}T00:00:00Z`));
@@ -781,6 +817,7 @@ function renderHistory(series, measured) {
   const selectedDay = el("strong");
   const downloaded = el("span", "read-download");
   const uploaded = el("span", "read-upload");
+  downloaded.dir = uploaded.dir = "ltr";
   readout.append(selectedDay, downloaded, uploaded);
   let selected = -1;
   function select(index) {
@@ -796,16 +833,19 @@ function renderHistory(series, measured) {
       "aria-valuetext",
       localeText(
         `${dayLabel} UTC, Download ${down}, Upload ${up}`,
-        `${dayLabel} به وقت جهانی، دانلود ${down}، آپلود ${up}`,
+        `${dayLabel} به وقت جهانی، دانلود ${inlineAmount(down)}، آپلود ${inlineAmount(up)}`,
       ),
     );
     guide.setAttribute("x1", x(day));
     guide.setAttribute("x2", x(day));
     selectedDay.textContent = localeText(`${dayLabel} UTC`, `${dayLabel} به وقت جهانی`);
     downloaded.textContent = `↓ ${down}`;
-    downloaded.setAttribute("aria-label", localeText(`Download ${down}`, `دانلود ${down}`));
+    downloaded.setAttribute(
+      "aria-label",
+      localeText(`Download ${down}`, `دانلود ${inlineAmount(down)}`),
+    );
     uploaded.textContent = `↑ ${up}`;
-    uploaded.setAttribute("aria-label", localeText(`Upload ${up}`, `آپلود ${up}`));
+    uploaded.setAttribute("aria-label", localeText(`Upload ${up}`, `آپلود ${inlineAmount(up)}`));
   }
   function inspectPointer(event) {
     const bounds = frame.getBoundingClientRect();
@@ -833,8 +873,54 @@ function renderHistory(series, measured) {
   $("chart").replaceChildren(field, readout);
 }
 
-function renderShare(byProtocol) {
+function revealShare(wheel, view) {
+  if (lastRevealedView === view) return;
+  const play = () => {
+    lastRevealedView = view;
+    wheel.dataset.reveal = "playing";
+  };
+  if (!("IntersectionObserver" in window)) {
+    play();
+    return;
+  }
+  wheel.dataset.reveal = "waiting";
+  const observer = new IntersectionObserver((entries) => {
+    if (shareObserver !== observer || !entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    shareObserver = undefined;
+    play();
+  });
+  shareObserver = observer;
+  observer.observe(wheel);
+}
+
+function renderShare(byProtocol, days) {
   const rows = byProtocol.filter((row) => Object.hasOwn(protocols, row.protocol));
+  const container = $("breakdown");
+  const view = JSON.stringify([days, shareDirection]);
+  const signature = JSON.stringify([
+    view,
+    localeTag(),
+    rows.map(({ protocol, available, downloadBytes, uploadBytes }) => [
+      protocol,
+      available,
+      downloadBytes,
+      uploadBytes,
+    ]),
+  ]);
+  if (signature === shareSignature) return;
+  shareSignature = signature;
+  container.onpointerleave = null;
+  if (lastRevealedView !== view) lastRevealedView = "";
+  shareObserver?.disconnect();
+  shareObserver = undefined;
+  dismissShareTip = undefined;
+  const previousFocus = container.contains(document.activeElement)
+    ? document.activeElement?.dataset.shareService
+    : undefined;
+  const previousTip = container.querySelector(".share-tooltip:not([hidden])");
+  const keepTip = previousTip?.dataset.view === view ? previousTip.dataset.shareService : null;
+  const wasPinned = keepTip && previousTip.dataset.pinned === "true";
   const measured = rows.some((row) => row.available);
   const field = shareDirection === "download" ? "downloadBytes" : "uploadBytes";
   const name =
@@ -856,10 +942,35 @@ function renderShare(byProtocol) {
   }
 
   const wheel = el("div", "share-wheel");
-  const graphic = svg("svg", { viewBox: "0 0 128 128", "aria-hidden": true });
+  const graphic = svg("svg", { viewBox: "0 0 128 128", direction: "ltr", "aria-hidden": true });
   const circle = { cx: 64, cy: 64, r: 52, pathLength: 100, fill: "none" };
   graphic.append(svg("circle", { ...circle, class: "share-track" }));
-  const slices = svg("g", { transform: "rotate(-90 64 64)", class: "share-slices" });
+  const defs = svg("defs", {});
+  const mask = svg("mask", {
+    id: "share-reveal-mask",
+    maskUnits: "userSpaceOnUse",
+    x: 0,
+    y: 0,
+    width: 128,
+    height: 128,
+  });
+  mask.append(
+    svg("circle", {
+      ...circle,
+      class: "share-reveal",
+      stroke: "white",
+      "stroke-width": 20,
+      "stroke-dasharray": "100 100",
+      "stroke-dashoffset": 0,
+    }),
+  );
+  defs.append(mask);
+  graphic.append(defs);
+  const slices = svg("g", {
+    transform: "rotate(-90 64 64)",
+    class: "share-slices",
+    mask: "url(#share-reveal-mask)",
+  });
   const legend = el("table", "share-ledger");
   const caption = el(
     "caption",
@@ -875,32 +986,103 @@ function renderShare(byProtocol) {
   }
   head.append(headings);
   const body = el("tbody");
+  const tip = el("div", "share-tooltip");
+  tip.id = "share-tooltip";
+  tip.setAttribute("role", "tooltip");
+  tip.dataset.view = view;
+  tip.hidden = true;
+  const services = new Map();
+  let active;
+  let pinned = false;
+  function showTip(id) {
+    const next = services.get(id);
+    if (!next || next === active) return;
+    hideTip();
+    active = next;
+    active.tr.dataset.active = "true";
+    if (active.slice) active.slice.dataset.active = "true";
+    active.button.setAttribute("aria-describedby", tip.id);
+    tip.dataset.shareService = id;
+    tip.className = `share-tooltip service-${id}`;
+    const title = el("strong", "", protocols[id].name);
+    title.dir = "auto";
+    const details = el("dl");
+    for (const [label, value] of [
+      [localeText("Download", "دانلود"), active.row.downloadBytes],
+      [localeText("Upload", "آپلود"), active.row.uploadBytes],
+    ]) {
+      const pair = el("div");
+      pair.append(
+        el("dt", "", label),
+        reportValue("dd", bytes(active.row.available ? value : null)),
+      );
+      details.append(pair);
+    }
+    tip.replaceChildren(title, details);
+    tip.hidden = false;
+  }
+  function hideTip() {
+    if (!active) return;
+    active.button.removeAttribute("aria-describedby");
+    delete active.tr.dataset.active;
+    if (active.slice) delete active.slice.dataset.active;
+    active = undefined;
+    pinned = false;
+    tip.hidden = true;
+    delete tip.dataset.pinned;
+    delete tip.dataset.shareService;
+  }
+  function toggleTip(id) {
+    if (active?.row.protocol === id && pinned) {
+      hideTip();
+    } else {
+      showTip(id);
+      pinned = true;
+      tip.dataset.pinned = "true";
+    }
+  }
   let offset = 0;
   for (const row of rows) {
     const value = row[field];
     const share = total && row.available ? (value / total) * 100 : 0;
+    let slice;
     if (share > 0) {
-      slices.append(
-        svg("circle", {
-          ...circle,
-          class: `slice service-${row.protocol}`,
-          "stroke-dasharray": `${share} ${100 - share}`,
-          "stroke-dashoffset": -offset,
-        }),
-      );
+      slice = svg("circle", {
+        ...circle,
+        class: `slice service-${row.protocol}`,
+        "data-share-service": row.protocol,
+        "stroke-dasharray": `${share} ${100 - share}`,
+        "stroke-dashoffset": -offset,
+      });
+      slices.append(slice);
       offset += share;
     }
     const tr = el("tr");
     const title = el("th");
     title.scope = "row";
+    const button = el("button", "share-service");
+    button.type = "button";
+    button.dataset.shareService = row.protocol;
     const dot = el("i", `swatch service-${row.protocol}`);
-    title.append(dot, document.createTextNode(protocols[row.protocol].name));
-    const amount = el(
+    const serviceName = el("bdi", "", protocols[row.protocol].name);
+    button.append(dot, serviceName);
+    title.append(button);
+    services.set(row.protocol, { row, slice, tr, button, end: offset });
+    button.addEventListener("focus", () => showTip(row.protocol));
+    button.addEventListener("blur", hideTip);
+    button.addEventListener("click", () => toggleTip(row.protocol));
+    tr.addEventListener("pointerover", (event) => {
+      if (event.pointerType !== "touch") showTip(row.protocol);
+    });
+    const amount = reportValue(
       "td",
-      "",
       row.available ? bytes(value) : localeText("Unavailable", "در دسترس نیست"),
     );
-    if (row.available) amount.title = localeText(`${count(value)} bytes`, `${count(value)} بایت`);
+    if (row.available)
+      amount.title = localeText(
+        `${reportCount(value)} bytes`,
+        inlineAmount(`${reportCount(value)} B`),
+      );
     const percent =
       share > 0 && share < 0.1
         ? localeText("<0.1%", "کمتر از ۰٫۱٪")
@@ -910,19 +1092,59 @@ function renderShare(byProtocol) {
   }
   graphic.append(slices);
   const center = el("div", "wheel-total");
-  center.append(el("span", "", name), el("strong", "", measured ? bytes(total) : "—"));
+  center.append(el("span", "", name), reportValue("strong", measured ? bytes(total) : "—"));
   wheel.append(graphic, center);
+  const figure = el("div", "share-figure");
+  figure.append(wheel, tip);
+  // Dash gaps can count as hits on a stroked SVG circle. Resolve the actual
+  // sector from the same clockwise, top-origin coordinates used to draw it.
+  function hitService(event) {
+    const rect = graphic.getBoundingClientRect();
+    if (!rect.width || !rect.height)
+      return event.target.closest("[data-share-service]")?.dataset.shareService;
+    const x = ((event.clientX - rect.left) / rect.width) * 128 - 64;
+    const y = ((event.clientY - rect.top) / rect.height) * 128 - 64;
+    const radius = Math.hypot(x, y);
+    if (radius < 45 || radius > 59) return;
+    const position = ((Math.atan2(x, -y) / (Math.PI * 2) + 1) % 1) * 100;
+    for (const [id, service] of services) {
+      if (service.slice && position < service.end) return id;
+    }
+  }
+  function hoverSlice(event) {
+    if (event.pointerType !== "touch") showTip(hitService(event));
+  }
+  graphic.addEventListener("pointerover", hoverSlice);
+  graphic.addEventListener("pointermove", hoverSlice);
+  graphic.addEventListener("click", (event) => {
+    const id = hitService(event);
+    if (id) toggleTip(id);
+    else hideTip();
+  });
   legend.append(caption, head, body);
   const ledger = el("div", "share-scroll");
   ledger.append(legend);
-  $("breakdown").replaceChildren(wheel, ledger);
+  container.replaceChildren(figure, ledger);
+  container.onpointerleave = () => {
+    if (!pinned && !container.contains(document.activeElement)) hideTip();
+  };
+  dismissShareTip = hideTip;
+  if (keepTip && services.has(keepTip)) {
+    showTip(keepTip);
+    if (wasPinned) {
+      pinned = true;
+      tip.dataset.pinned = "true";
+    }
+  }
+  services.get(previousFocus)?.button.focus({ preventScroll: true });
+  if (total > 0) revealShare(wheel, view);
 }
 
 for (const direction of ["download", "upload"]) {
   $(`share-${direction}`).addEventListener("click", () => {
     if (!account || shareDirection === direction) return;
     shareDirection = direction;
-    renderShare(account.usage.byProtocol);
+    renderShare(account.usage.byProtocol, account.usage.days);
   });
 }
 
@@ -948,19 +1170,19 @@ function renderUsage(usage) {
     [localeText("Total transfer", "کل مصرف"), bytes(usage.downloadBytes + usage.uploadBytes)],
     [localeText("Downloaded", "دانلود"), bytes(usage.downloadBytes)],
     [localeText("Uploaded", "آپلود"), bytes(usage.uploadBytes)],
-    [localeText("Connection starts", "دفعات اتصال"), count(usage.connections)],
+    [localeText("Connection starts", "دفعات اتصال"), reportCount(usage.connections)],
   ];
   $("metrics").replaceChildren(
     ...metrics.map(([label, amount]) => {
       const metric = el("dl", "metric");
-      metric.append(el("dt", "", label), el("dd", "", measured ? amount : "—"));
+      metric.append(el("dt", "", label), reportValue("dd", measured ? amount : "—"));
       return metric;
     }),
   );
   const signature = JSON.stringify([localeTag(), usage.days, usage.series, usage.byProtocol]);
   if (signature !== reportSignature) {
     renderHistory(usage.series, measured);
-    renderShare(usage.byProtocol);
+    renderShare(usage.byProtocol, usage.days);
     reportSignature = signature;
   }
 }
@@ -1079,9 +1301,9 @@ function renderDevices(sessions, devices) {
             localeText(`Connected ${date(s.startedAt)}`, `زمان اتصال ${date(s.startedAt)}`),
         [
           s.downloadBytes != null &&
-            localeText(`Down ${bytes(s.downloadBytes)}`, `دانلود ${bytes(s.downloadBytes)}`),
+            `${localeText("Down", "دانلود")} ${inlineAmount(bytes(s.downloadBytes))}`,
           s.uploadBytes != null &&
-            localeText(`Up ${bytes(s.uploadBytes)}`, `آپلود ${bytes(s.uploadBytes)}`),
+            `${localeText("Up", "آپلود")} ${inlineAmount(bytes(s.uploadBytes))}`,
         ]
           .filter(Boolean)
           .join(" · "),
