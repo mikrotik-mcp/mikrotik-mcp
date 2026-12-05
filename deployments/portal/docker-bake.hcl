@@ -5,7 +5,17 @@ group "default" {
 target "portal" {
   context = "."
   target  = "portal"
-  tags    = ["mikrotik-portal:local"]
+  tags    = ["mikrotik-portal-atlas:local"]
+}
+
+variable "PORTAL_VERSION" {
+  default = "1.4.1"
+}
+
+target "portal-release" {
+  inherits  = ["portal"]
+  platforms = ["linux/amd64", "linux/arm64"]
+  tags      = ["docker.io/alimaster/mikrotik-portal-atlas:${PORTAL_VERSION}"]
 }
 
 target "socks5" {

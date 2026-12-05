@@ -501,3 +501,31 @@ test("trusts each released WhatsApp config digest only under its own version", (
     ),
   ).toBe(false);
 });
+
+test("managed Portal Atlas starts require an official platform config digest", () => {
+  const repository = "alimaster/mikrotik-portal-atlas";
+  const configDigests = [
+    "257fa56bc9f0a8cf37c42ae5df4373d93e0a1214287d0457508442ff84b30302",
+    "32be431be115e835a660726778e826b52f8728f6115dee50d8597f752fc0aa6c",
+  ];
+  for (const digest of configDigests) {
+    for (const tag of ["1.4.1", "latest"]) {
+      expect(isManagedWhatsAppImage(tag, digest)).toBe(true);
+      expect(isManagedWhatsAppImage(`${repository}:${tag}`, digest)).toBe(true);
+      expect(isManagedWhatsAppImage(`docker.io/${repository}:${tag}`, `sha256:${digest}`)).toBe(
+        true,
+      );
+    }
+    for (const tag of [
+      `${repository}:1.4.0`,
+      "alimaster/mikrotik-whatsapp-proxy:1.4.1",
+      "someone/mikrotik-portal-atlas:1.4.1",
+    ]) {
+      expect(isManagedWhatsAppImage(tag, digest)).toBe(false);
+    }
+  }
+  const indexDigest = "6d5cca80fc8bbaf679198c5f76b48c4b8914f05fb5b1df51867be1c8bc36a5cd";
+  const legacyDigest = "b2adf5cab7a9266b1c5c129069919204b6e67c99d1be3cc0645c6b8d145356f2";
+  expect(isManagedWhatsAppImage(`${repository}:latest`, indexDigest)).toBe(false);
+  expect(isManagedWhatsAppImage(`${repository}:1.2.0`, legacyDigest)).toBe(false);
+});

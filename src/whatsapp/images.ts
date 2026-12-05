@@ -33,11 +33,35 @@ export const whatsappManagedImages: ReadonlyMap<string, ReadonlySet<string>> = n
   ],
 ]);
 
+const atlasManagedImages: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  [
+    "1.4.1",
+    new Set<string>([
+      "257fa56bc9f0a8cf37c42ae5df4373d93e0a1214287d0457508442ff84b30302",
+      "32be431be115e835a660726778e826b52f8728f6115dee50d8597f752fc0aa6c",
+    ]),
+  ],
+]);
+
 export function isManagedWhatsAppImage(tag: unknown, id: unknown) {
   if (typeof tag !== "string" || typeof id !== "string") return false;
-  const version = /^(?:(?:docker\.io\/)?alimaster\/mikrotik-whatsapp-proxy:)?(\d+\.\d+\.\d+)$/.exec(
-    tag,
-  )?.[1];
   const digest = /^(?:sha256:)?([a-f0-9]{64})$/.exec(id)?.[1];
-  return !!version && !!digest && whatsappManagedImages.get(version)?.has(digest) === true;
+  if (!digest) return false;
+
+  // RouterOS reports a bare tag for archive imports and may retain the repository for pulls.
+  const reference =
+    /^(?:(?:docker\.io\/)?alimaster\/(mikrotik-portal-atlas|mikrotik-whatsapp-proxy):)?(latest|\d+\.\d+\.\d+)$/.exec(
+      tag,
+    );
+  if (!reference) return false;
+  const [, repository, version] = reference;
+  if (repository !== "mikrotik-whatsapp-proxy") {
+    if (version === "latest")
+      return [...atlasManagedImages.values()].some((digests) => digests.has(digest));
+    if (atlasManagedImages.get(version)?.has(digest)) return true;
+  }
+  return (
+    repository !== "mikrotik-portal-atlas" &&
+    whatsappManagedImages.get(version)?.has(digest) === true
+  );
 }
