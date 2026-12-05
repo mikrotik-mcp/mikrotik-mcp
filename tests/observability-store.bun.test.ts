@@ -58,3 +58,51 @@ test("call evidence survives restart and upgrades an existing event database wit
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("historic login and container credentials stay private in detail, exports and free-text searches", async () => {
+  const store = await openSqliteStore(":memory:");
+  try {
+    const row = buildEvent(
+      {
+        tool: "invoke_tool",
+        title: "Configure container",
+        risk: "WRITE",
+        ts: 1,
+        durationMs: 1,
+        isError: false,
+        args: {},
+        output: "updated",
+        hasStructured: false,
+      },
+      "old-container",
+      { captureBody: true, maxBodyBytes: 1000 },
+    );
+    row.input = JSON.stringify({
+      name: "set_container_env",
+      arguments: { value: "sample-opaque", name: "RADIUS_PASSWORD", password: "sample-login" },
+    });
+    row.output = JSON.stringify({
+      status: "updated",
+      rows: [{ value: "sample-container-output" }],
+    });
+    row.reason = "token=sample-reason";
+    row.logs = [{ offsetMs: 1, level: "info", message: "private-key=sample-diagnostic" }];
+    store.insert(row);
+    store.insert({
+      ...row,
+      id: "old-truncated",
+      input: '{"name":"set_container_env","arguments":{"value":"sample-truncated',
+      truncated: true,
+    });
+    const rows = store.query({});
+    expect(rows.length).toBe(2);
+    expect(JSON.stringify(rows)).not.toContain("sample-");
+    expect(JSON.stringify(store.get(row.id))).not.toContain("sample-");
+    expect(store.query({ q: "sample-opaque" })).toHaveLength(0);
+    expect(store.query({ q: "updated" }).map((x) => x.id)).toEqual([row.id]);
+    expect(store.query({ q: "Configure container", offset: 1, limit: 1 })).toHaveLength(1);
+    expect(store.get(row.id)?.input).toContain("RADIUS_PASSWORD");
+  } finally {
+    store.close();
+  }
+});
