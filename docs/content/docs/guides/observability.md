@@ -24,13 +24,13 @@ it records:
 
 ### Secrets are redacted
 
-Tool inputs can contain credentials (passwords, private keys, pre-shared keys,
-tokens). With `redactInput=true`, any value under a sensitive key
-(`pass`, `secret`, `private-key`, `passphrase`, `psk`, `token`, …) is replaced
-with `«redacted»` before storage or streaming. **Input redaction defaults off** for
-local debugging; enable it for credential-safe history. Known credential assignments,
-authorization values and private keys in output/logs are masked independently.
-MCP lookups re-redact saved evidence, including legacy unredacted input.
+The recorder masks known credential fields, including passwords, private keys,
+pre-shared keys, tokens and container environment values, before storing or
+streaming new events. This applies even when debugging with `redactInput=false`.
+Enable `redactInput` to mask additional fields whose names resemble credentials.
+Known credential assignments, authorization headers and private keys in output
+and diagnostic logs are also masked.
+Dashboard lists, searches, exports and MCP lookups apply the credential filter to saved evidence, including legacy records. Older unredacted database files and backups still require private storage.
 Bodies are truncated to a configurable budget. Set `captureBody=false` to keep
 metadata without input/output bodies or diagnostic logs.
 
@@ -104,7 +104,7 @@ Then open **http://127.0.0.1:9090/** in a browser on the same machine.
 | `MIKROTIK_DASHBOARD__DB_PATH`        | `--dashboard-db`             | `~/.mikrotik-mcp/events.db` | SQLite file (per-user home on Win/macOS/Linux); `:memory:` for an ephemeral store.                                  |
 | `MIKROTIK_DASHBOARD__MAX_EVENTS`     | `--dashboard-max-events`     | `100000`                    | Retention cap; older rows are pruned.                                                                               |
 | `MIKROTIK_DASHBOARD__CAPTURE_BODY`   | `--dashboard-capture-body`   | `true`                      | Record bodies; input redaction is a separate setting.                                                               |
-| `MIKROTIK_DASHBOARD__REDACT_INPUT`   | `--dashboard-redact-input`   | `false`                     | Enable to mask credential fields before persisting input.                                                           |
+| `MIKROTIK_DASHBOARD__REDACT_INPUT`   | `--dashboard-redact-input`   | `false`                     | Enable broader masking for field names that resemble credentials.                                                   |
 | `MIKROTIK_DASHBOARD__MAX_BODY_BYTES` | `--dashboard-max-body-bytes` | `16384`                     | Per-body truncation budget.                                                                                         |
 | `MIKROTIK_DASHBOARD__TOKEN`          | `--dashboard-token`          | _(none)_                    | Optional bearer token; when set, the page, API and WebSocket all require it.                                        |
 | `MIKROTIK_DASHBOARD__TERMINAL`       | `--dashboard-terminal`       | `true`                      | Serve the [Terminal](/docs/guides/terminal). It needs no token: set one, or turn this off, on an untrusted network. |
