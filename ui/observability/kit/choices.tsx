@@ -3,7 +3,7 @@
  * slider. Built on Radix for keyboard and screen reader behaviour.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { animate } from "animejs";
 import {
   Checkbox as CheckboxPrimitive,
@@ -104,7 +104,8 @@ export function Switch({
   id,
   className,
   "aria-label": ariaLabel,
-}: {
+  ...focusProps
+}: Pick<ComponentProps<typeof SwitchPrimitive.Root>, "onFocus" | "onKeyDown" | "tabIndex"> & {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   label?: ReactNode;
@@ -119,6 +120,7 @@ export function Switch({
   const sid = id ?? auto;
   const track = (
     <SwitchPrimitive.Root
+      {...focusProps}
       id={sid}
       className="kit-track"
       checked={checked}

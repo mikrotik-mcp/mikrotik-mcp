@@ -81,12 +81,38 @@ export function readMatrixColumns(data: unknown, readError?: string): MatrixColu
   return Object.fromEntries(columns) as MatrixColumns;
 }
 
+function editablePolicy(
+  column: MatrixColumn,
+  account: MatrixAccount | undefined,
+  pending: boolean,
+) {
+  const view = column.view;
+  return Boolean(
+    view?.adopted &&
+    view.enabled &&
+    view.canEdit &&
+    !column.error &&
+    account &&
+    !account.globalDisabled &&
+    !account.identityChanged &&
+    !pending,
+  );
+}
+
+/** Check the same eligibility again at dispatch against the latest snapshot. */
+export function canEditMatrixCell(column: MatrixColumn, username: string): boolean {
+  const account = column.accounts.find((row) => row.username === username);
+  const pending = column.view?.pending.some((row) => row.username === username) ?? false;
+  return editablePolicy(column, account, pending);
+}
+
 export type MatrixCell = {
   state: "allowed" | "blocked" | "off" | "native" | "disabled" | "replaced" | "unknown" | "stale";
   label: string;
   source: string;
   explicit: boolean;
   pending: boolean;
+  editable: boolean;
 };
 export function matrixRows(columns: MatrixColumns) {
   const policies = matrixProtocols.map((protocol) => {
@@ -103,7 +129,12 @@ export function matrixRows(columns: MatrixColumns) {
     const cells = policies.map(({ protocol, view, error, rules, pending }) => {
       const rule = rules.get(account.username) ?? "inherit";
       const explicit = rule !== "inherit";
-      const base = { explicit, pending: pending.has(account.username) };
+      const awaitingSync = pending.has(account.username);
+      const base = {
+        explicit,
+        pending: awaitingSync,
+        editable: editablePolicy(columns[protocol], account, awaitingSync),
+      };
       const cell = (state: MatrixCell["state"], label: string, source: string): MatrixCell => ({
         ...base,
         state,

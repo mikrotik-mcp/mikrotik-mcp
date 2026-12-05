@@ -9,7 +9,11 @@ The public entry point is `https://portal.alitorki.ir/`. A user signs in with th
 
 ## Give an account access
 
-Open **Users & VPN → RADIUS & UM → Protocol access** and select the router. The access matrix shows each RADIUS account across all five protocols. Choose a column heading to edit the router policy, or choose the cell where an account and protocol meet to edit that account’s override. Review the change and save it. A disabled RADIUS account cannot sign in. Switching a protocol off blocks it for every account, including accounts with an explicit grant.
+Open **Users & VPN → RADIUS & UM → Protocol access** and select the router. Each row is a RADIUS account and each column is a protocol.
+
+- Use the switch in an editable cell to allow or block that account immediately. The switch saves an account override. To follow future changes to the protocol default, use the cell’s reset control to remove the override.
+- Select the status text in a cell to inspect the account and its report. Select a protocol heading to edit the router-wide policy.
+- Inline switches appear for centrally managed, enabled protocols and eligible RADIUS accounts when the operator has write access. Check the cell status for native policies, disabled accounts or a gateway update awaiting confirmation.
 
 | Service          | User receives                                              | Gateway setup                                                                                                                                                  |
 | ---------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -31,7 +35,7 @@ OpenVPN and WireGuard use a client identity previously assigned by the administr
 
 ## Monitor portal operations in RADIUS
 
-Select a matrix cell and choose **View report** to see that account’s traffic, activity and issued connections for the selected protocol. Selecting a column heading shows the protocol across all accounts.
+Select the status text in a matrix cell and choose **View report** to see that account’s traffic, activity and issued connections for the selected protocol. Selecting a column heading shows the protocol across all accounts.
 
 - **Traffic overview** shows upload and download over 1, 7, 30 or 90 UTC days. Connection records include source IP, approximate location when available, observation times, duration and transfer counters. WireGuard reports intervals of observed peer activity. WhatsApp connections on a shared IP can remain unassigned.
 - **Portal activity** records sign-ins, downloads, issuance and revocation. Select an event for details or page back through older entries.

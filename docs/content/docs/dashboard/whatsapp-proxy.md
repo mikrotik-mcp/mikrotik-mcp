@@ -10,7 +10,7 @@ Open **Users & VPN → WhatsApp Proxy** and choose the router hosting the relay.
 ## Allow an account
 
 1. Choose **RADIUS protocol access** on the proxy page. This opens the access matrix for the same router with the **WhatsApp Proxy** column selected.
-2. Select the WhatsApp cell for an enabled User Manager account. Choose **Allow** under **Account override** and save. Accounts with no override follow the protocol default. Routers using native access expose their WhatsApp controls below the report.
+2. Turn on the switch in the account’s **WhatsApp Proxy** cell. The change saves immediately. The reset control restores the protocol default. Accounts with no override follow the protocol default. Routers using native access expose their WhatsApp controls below the report.
 3. Give the user the sign-in page and connection details under **Connect a phone**. The account password belongs in the HTTPS portal.
 
 The portal validates the account with RADIUS and grants its source IP a temporary lease. People behind the same NAT or carrier gateway can share that lease. Revoking WhatsApp permission withdraws that account's grant. An IP with another valid grant remains eligible. Restarting the relay clears its leases.

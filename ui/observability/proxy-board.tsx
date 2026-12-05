@@ -14,14 +14,19 @@ export function useProxyRead<T>(
   }: { retainOnError?: boolean; onFailure?: (denied: boolean) => void } = {},
 ) {
   const notifyFailure = useEffectEvent((denied: boolean) => onFailure?.(denied));
-  const [result, setResult] = useState<{ url: string; data?: T; error?: string }>({ url });
+  const [result, setResult] = useState<{
+    url: string;
+    data?: T;
+    error?: string;
+    readRevision?: number;
+  }>({ url });
   // An older poll can complete after a confirmed write. Discard its stale snapshot.
   const generation = useRef(0);
   function updateConfirmed(update: (data: T) => T) {
     generation.current++;
     setResult((previous) =>
       previous.url === url && previous.data !== undefined
-        ? { url, data: update(previous.data) }
+        ? { url, data: update(previous.data), readRevision: previous.readRevision }
         : previous,
     );
   }
@@ -32,7 +37,8 @@ export function useProxyRead<T>(
       const started = generation.current;
       try {
         const data = await api<T>(url, controller.signal);
-        if (!controller.signal.aborted && started === generation.current) setResult({ url, data });
+        if (!controller.signal.aborted && started === generation.current)
+          setResult({ url, data, readRevision: revision });
       } catch (e) {
         const denied =
           e instanceof Error && "status" in e && (e.status === 401 || e.status === 403);
@@ -41,6 +47,7 @@ export function useProxyRead<T>(
           setResult((previous) => ({
             url,
             data: !denied && retainOnError && previous.url === url ? previous.data : undefined,
+            readRevision: revision,
             error: e instanceof Error ? e.message : "Could not read router.",
           }));
         }

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { api, postJson } from "../../ui/observability/api";
 import { RadiusMtproxyAccess } from "../../ui/observability/radius-mtproxy-access";
 import { telegramConnection } from "../../ui/observability/telegram-connection";
+import { PortalPolicyPanel } from "../../ui/observability/portal-policy";
+import type { PortalUserRule } from "../../src/observability/portal-access";
 import { AaaView } from "../../ui/observability/aaa";
 import { parseViewHash, protocolAccessHash } from "../../ui/observability/navigation";
 import { SocksUserAccess, WhatsAppUserAccess } from "../../ui/observability/socks-user-access";
@@ -512,6 +514,166 @@ test.each(["socks5", "whatsapp"] as const)(
     }
   },
 );
+
+const baseColumn = () => ({
+  enabled: true,
+  defaultAllow: false,
+  revision: 4,
+  adopted: true,
+  canEdit: true,
+  overrides: [] as { username: string; rule: PortalUserRule }[],
+  pending: [] as { username: string; enabled: number; issue: string }[],
+  profiles: [],
+});
+function editableMatrix() {
+  const snapshot = {
+    accounts: [
+      { username: "Ali", globalDisabled: false },
+      { username: "ali", globalDisabled: false },
+      { username: "disabled", globalDisabled: true },
+      { username: "replaced", globalDisabled: true, identityChanged: true },
+    ],
+    protocols: Object.fromEntries(testProtocols.map((p) => [p, baseColumn()])) as Record<
+      (typeof testProtocols)[number],
+      ReturnType<typeof baseColumn>
+    >,
+  };
+  vi.mocked(api).mockImplementation(async (path) =>
+    path.startsWith("/api/portal-admin/matrix?") ? structuredClone(snapshot) : {},
+  );
+  return snapshot;
+}
+const drawEditableMatrix = () =>
+  act(async () =>
+    root.render(
+      h(PortalPolicyPanel, {
+        device: "branch & north",
+        protocol: "socks5",
+        selectProtocol: vi.fn(),
+      }),
+    ),
+  );
+function inlineSwitch(protocol: string, username: string) {
+  return host.querySelector<HTMLButtonElement>(
+    `table [role="switch"][aria-label="${protocol} access for ${username}"]`,
+  );
+}
+
+test("inline toggle updates exactly one account and protocol, then restores inheritance with the new revision", async () => {
+  const snapshot = editableMatrix();
+  const view = snapshot.protocols.whatsapp;
+  let finish: () => void = () => {};
+  vi.mocked(postJson).mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    view.revision++;
+    view.overrides.push({ username: "Ali", rule: "allow" });
+    return { ok: true };
+  });
+  await drawEditableMatrix();
+  const toggle = inlineSwitch("WhatsApp Proxy", "Ali")!;
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  await act(async () => {
+    toggle.click();
+    toggle.click();
+  });
+  expect(postJson).toHaveBeenCalledTimes(1);
+  expect(postJson).toHaveBeenCalledWith("/api/portal-admin/policy?device=branch%20%26%20north", {
+    scope: "user",
+    protocol: "whatsapp",
+    username: "Ali",
+    rule: "allow",
+    revision: 4,
+  });
+  expect(host.querySelector(".portal-selection-trigger")?.getAttribute("aria-expanded")).toBe(
+    "false",
+  );
+  await act(async () => finish());
+  expect(inlineSwitch("WhatsApp Proxy", "Ali")?.getAttribute("aria-checked")).toBe("true");
+  expect(inlineSwitch("WhatsApp Proxy", "ali")?.getAttribute("aria-checked")).toBe("false");
+  expect(inlineSwitch("SOCKS5", "Ali")?.getAttribute("aria-checked")).toBe("false");
+  expect(
+    reads("/api/portal-admin/operations").every((url) => !url.searchParams.has("username")),
+  ).toBe(true);
+  vi.mocked(postJson).mockImplementationOnce(async () => {
+    view.overrides = [];
+    view.revision++;
+    return { ok: true };
+  });
+  const resetLabel = "Use WhatsApp Proxy default for Ali";
+  const reset = host.querySelector<HTMLButtonElement>(`table button[aria-label="${resetLabel}"]`)!;
+  await act(async () => reset.click());
+  expect(postJson).toHaveBeenLastCalledWith(
+    "/api/portal-admin/policy?device=branch%20%26%20north",
+    {
+      scope: "user",
+      protocol: "whatsapp",
+      username: "Ali",
+      rule: "inherit",
+      revision: 5,
+    },
+  );
+  expect(inlineSwitch("WhatsApp Proxy", "Ali")?.getAttribute("aria-checked")).toBe("false");
+  expect(host.querySelector(`table button[aria-label="${resetLabel}"]`)).toBeNull();
+});
+
+test("ineligible matrix cells retain inspection but cannot write an override", async () => {
+  const { protocols } = editableMatrix();
+  protocols.openvpn.adopted = false;
+  protocols.wireguard.enabled = false;
+  protocols.mtproxy.canEdit = false;
+  protocols.whatsapp.pending.push({ username: "Ali", enabled: 1, issue: "Gateway pending" });
+  await drawEditableMatrix();
+  for (const [protocol, user] of [
+    ["OpenVPN", "Ali"],
+    ["WireGuard", "Ali"],
+    ["Telegram MTProxy", "Ali"],
+    ["WhatsApp Proxy", "Ali"],
+    ["SOCKS5", "disabled"],
+    ["SOCKS5", "replaced"],
+  ]) {
+    expect(inlineSwitch(protocol!, user!)?.disabled ?? true).toBe(true);
+    expect(host.querySelector(`table button[aria-label^="${user}, ${protocol}:"]`)).not.toBeNull();
+  }
+  expect(inlineSwitch("SOCKS5", "Ali")?.disabled).toBe(false);
+  vi.mocked(api).mockRejectedValue(new Error("Fixture snapshot unavailable"));
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>('button[aria-label="Refresh access matrix"]')!.click(),
+  );
+  expect(inlineSwitch("SOCKS5", "Ali")?.disabled ?? true).toBe(true);
+  expect(postJson).not.toHaveBeenCalled();
+});
+
+test("a conflicting inline change is reported and the next click uses the reloaded revision", async () => {
+  const { protocols } = editableMatrix();
+  await drawEditableMatrix();
+  vi.mocked(postJson).mockImplementationOnce(async () => {
+    protocols.socks5.revision = 7;
+    protocols.socks5.defaultAllow = true;
+    throw new Error("The access policy changed. Refresh and retry.");
+  });
+  await act(async () => inlineSwitch("SOCKS5", "Ali")!.click());
+  expect(host.querySelector("table")?.textContent).toContain("The access policy changed");
+  expect(inlineSwitch("SOCKS5", "Ali")?.getAttribute("aria-checked")).toBe("true");
+  vi.mocked(postJson).mockImplementationOnce(async () => {
+    protocols.socks5.revision++;
+    protocols.socks5.overrides.push({ username: "Ali", rule: "block" });
+    return { ok: true };
+  });
+  await act(async () => inlineSwitch("SOCKS5", "Ali")!.click());
+  expect(postJson).toHaveBeenLastCalledWith(
+    "/api/portal-admin/policy?device=branch%20%26%20north",
+    {
+      scope: "user",
+      protocol: "socks5",
+      username: "Ali",
+      rule: "block",
+      revision: 7,
+    },
+  );
+  expect(inlineSwitch("SOCKS5", "Ali")?.getAttribute("aria-checked")).toBe("false");
+});
 
 test("pages a large directory and filters across accounts outside the rendered page", async () => {
   const usernames = Array.from({ length: 95 }, (_, i) => `user-${String(i + 1).padStart(3, "0")}`);

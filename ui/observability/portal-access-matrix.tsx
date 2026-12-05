@@ -18,14 +18,15 @@ import {
   Network,
   Power,
   RefreshCw,
+  RotateCcw,
   Send,
   Unplug,
   UserRound,
   Users,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { PortalProtocol } from "../../src/observability/portal-access";
-import { DetailList, RowDrawer, RowMenu, RowMore } from "./kit";
+import type { PortalProtocol, PortalUserRule } from "../../src/observability/portal-access";
+import { DetailList, RowDrawer, RowMenu, RowMore, Switch } from "./kit";
 import { MonitorButton, MonitorEmpty, MonitorNote, MonitorSearch } from "./monitoring-ui";
 import {
   matrixProtocolLabels,
@@ -37,16 +38,17 @@ import type { MatrixColumns } from "./portal-matrix-model";
 import { useProxyRead } from "./proxy-board";
 import "./portal-access-matrix.css";
 
-export { matrixPolicySchema, matrixProtocolLabels } from "./portal-matrix-model";
+export { canEditMatrixCell, matrixPolicySchema, matrixProtocolLabels } from "./portal-matrix-model";
 export type { MatrixPolicyView } from "./portal-matrix-model";
 
 export function usePortalMatrixPolicies(device: string, revision: number) {
-  const { data, error } = useProxyRead<unknown>(
+  const { data, error, readRevision } = useProxyRead<unknown>(
     `/api/portal-admin/matrix?device=${encodeURIComponent(device)}`,
     revision,
     30_000,
   );
-  return useMemo(() => readMatrixColumns(data, error), [data, error]);
+  const columns = useMemo(() => readMatrixColumns(data, error), [data, error]);
+  return { columns, readRevision };
 }
 
 const protocolIcons = {
@@ -76,7 +78,16 @@ const pageSize = 40;
 type MatrixRow = ReturnType<typeof matrixRows>[number];
 const hasOverride = (row: MatrixRow) => matrixProtocols.some((p) => row.cells[p].explicit);
 const hasPending = (row: MatrixRow) => matrixProtocols.some((p) => row.cells[p].pending);
+export type MatrixEditState = {
+  protocol: PortalProtocol;
+  username: string;
+  phase: "saving" | "refreshing" | "error" | "saved";
+  message?: string;
+};
 type Props = {
+  onRuleChange: (protocol: PortalProtocol, username: string, rule: PortalUserRule) => void;
+  editState: MatrixEditState | null;
+  writesBusy: boolean;
   columns: MatrixColumns;
   protocol: PortalProtocol;
   account: string | null;
@@ -140,7 +151,16 @@ function moveCell(
   if (viewport) revealColumn(viewport, matrixProtocols[nextCol]!);
 }
 
-export function PortalAccessMatrix({ columns, protocol, account, onSelect, onRefresh }: Props) {
+export function PortalAccessMatrix({
+  columns,
+  protocol,
+  account,
+  onSelect,
+  onRefresh,
+  onRuleChange,
+  editState,
+  writesBusy,
+}: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [paging, setPaging] = useState({ page: 0, anchor: account });
@@ -218,7 +238,10 @@ export function PortalAccessMatrix({ columns, protocol, account, onSelect, onRef
           </div>
           <div>
             <h2 id={titleId}>Access matrix</h2>
-            <p id={helpId}>Select a cell for account access, or a protocol for router policy.</p>
+            <p id={helpId}>
+              Use a switch to change access. Select a status for details or a protocol for router
+              policy.
+            </p>
           </div>
         </div>
         <div className="pam-summary">
@@ -374,37 +397,100 @@ export function PortalAccessMatrix({ columns, protocol, account, onSelect, onRef
                     const Icon = cellIcons[cell.state];
                     const selected = p === protocol && user.username === account;
                     const description = `${user.username}, ${matrixProtocolLabels[p]}: ${cell.label} · ${cell.source}${cell.pending ? " · Gateway update pending" : ""}`;
+                    const current =
+                      currentCursor.username === user.username && currentCursor.protocol === p;
+                    const feedback =
+                      editState?.username === user.username && editState.protocol === p
+                        ? editState
+                        : null;
+                    const saving = feedback?.phase === "saving" || feedback?.phase === "refreshing";
+                    const focus = () => setCursor({ username: user.username, protocol: p });
+                    const navigate = (event: KeyboardEvent<HTMLButtonElement>) =>
+                      moveCell(event, index, col, rows.length);
+                    const resetLabel = `Use ${matrixProtocolLabels[p]} default for ${user.username}`;
                     return (
                       <td key={p} data-col={p} data-current={p === protocol}>
-                        <button
-                          type="button"
-                          className="pam-cell"
-                          data-state={cell.state}
-                          data-explicit={cell.explicit}
-                          data-matrix-cell={col}
-                          aria-label={description}
-                          title={description}
-                          aria-pressed={selected}
-                          tabIndex={
-                            currentCursor.username === user.username && currentCursor.protocol === p
-                              ? 0
-                              : -1
-                          }
-                          onFocus={() => setCursor({ username: user.username, protocol: p })}
-                          onKeyDown={(e) => moveCell(e, index, col, rows.length)}
-                          onClick={() => onSelect(p, user.username)}
-                        >
-                          <span className="pam-cell-icon">
-                            <Icon size={12} />
-                          </span>
-                          <span className="pam-cell-text">
-                            <strong>{cell.label}</strong>
-                            <small>{cell.source}</small>
-                          </span>
-                          {cell.pending && (
-                            <Clock3 size={11} className="pam-pending" aria-hidden="true" />
+                        <div className="pam-cell-line" data-editable={cell.editable}>
+                          <button
+                            type="button"
+                            className="pam-cell"
+                            data-state={cell.state}
+                            data-explicit={cell.explicit}
+                            data-matrix-cell={col}
+                            aria-label={description}
+                            title={`View details for ${description}`}
+                            aria-pressed={selected}
+                            tabIndex={current ? 0 : -1}
+                            onFocus={focus}
+                            onKeyDown={navigate}
+                            onClick={() => onSelect(p, user.username)}
+                          >
+                            {!cell.editable && (
+                              <span className="pam-cell-icon">
+                                <Icon size={12} />
+                              </span>
+                            )}
+                            <span className="pam-cell-text">
+                              <strong>{cell.label}</strong>
+                              <small>{cell.source}</small>
+                            </span>
+                            {cell.pending && (
+                              <Clock3 size={11} className="pam-pending" aria-hidden="true" />
+                            )}
+                          </button>
+                          {cell.editable && (
+                            <div className="pam-cell-actions">
+                              <Switch
+                                checked={cell.state === "allowed"}
+                                aria-label={`${matrixProtocolLabels[p]} access for ${user.username}`}
+                                busy={saving}
+                                disabled={writesBusy}
+                                tabIndex={current ? 0 : -1}
+                                onFocus={focus}
+                                onKeyDown={navigate}
+                                onCheckedChange={(checked) =>
+                                  onRuleChange(p, user.username, checked ? "allow" : "block")
+                                }
+                              />
+                              {cell.explicit && (
+                                <button
+                                  type="button"
+                                  className="pam-inherit"
+                                  aria-label={resetLabel}
+                                  title={resetLabel}
+                                  disabled={writesBusy}
+                                  tabIndex={current ? 0 : -1}
+                                  onFocus={focus}
+                                  onKeyDown={navigate}
+                                  onClick={(event) => {
+                                    event.currentTarget
+                                      .closest("td")
+                                      ?.querySelector<HTMLButtonElement>(".pam-cell")
+                                      ?.focus({ preventScroll: true });
+                                    onRuleChange(p, user.username, "inherit");
+                                  }}
+                                >
+                                  <RotateCcw size={13} aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
                           )}
-                        </button>
+                        </div>
+                        {feedback && (
+                          <small
+                            className="pam-edit-feedback"
+                            data-phase={feedback.phase}
+                            role={feedback.phase === "error" ? "alert" : "status"}
+                          >
+                            {feedback.message ??
+                              {
+                                saving: "Saving…",
+                                refreshing: "Checking policy…",
+                                error: "Update failed.",
+                                saved: "Saved.",
+                              }[feedback.phase]}
+                          </small>
+                        )}
                       </td>
                     );
                   })}

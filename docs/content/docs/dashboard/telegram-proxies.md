@@ -24,7 +24,7 @@ Open **Users & VPN → SOCKS5** to inspect the configured container, public endp
 
 ### Change one user's SOCKS5 access
 
-Open **RADIUS & UM → Protocol access**, select the router and choose the user’s **SOCKS5** cell. Set **Account override** and save. For routers still using native SOCKS5 access, use the native controls for that protocol. Blocking a user rejects new direct and TLS-wrapped SOCKS5 connections and closes that user's open proxy connections. Other users keep their sessions. The account's password, profiles, OpenVPN access and personal MTProxy keys keep their existing settings.
+Open **RADIUS & UM → Protocol access**, select the router and use the switch in the user’s **SOCKS5** cell. The change saves immediately for that account. Use the reset control in the same cell to inherit the protocol default again. For routers still using native SOCKS5 access, use the native controls for that protocol. Blocking a user rejects new direct and TLS-wrapped SOCKS5 connections and closes that user's open proxy connections. Other users keep their sessions. The account's password, profiles, OpenVPN access and personal MTProxy keys keep their existing settings.
 
 Accounts start with SOCKS5 allowed. Allowing an account that is globally disabled in User Manager still leaves RADIUS authentication disabled for that account. The SOCKS5 setting belongs to the exact username and survives container and dashboard restarts. If an operator deletes and later recreates a blocked username, the replacement account inherits its SOCKS5 restriction until an operator allows it.
 
