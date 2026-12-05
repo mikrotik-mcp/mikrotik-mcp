@@ -1,3 +1,6 @@
+import { setPortalCapacity } from "../proxy-portal/resource-store";
+import { blockNativeOpenVpn, releaseNativeOpenVpn } from "../proxy-portal/openvpn-native";
+import { hasAccountVpnProfile, AccountError } from "../proxy-portal/account-storage";
 import { z } from "zod";
 import { createContext } from "../core/context";
 import { disconnectProxyUser } from "../core/proxy-client-control";
@@ -20,7 +23,6 @@ import {
   setAccountVpnProfile,
   syncAccountWireGuardPeer,
 } from "../proxy-portal/account";
-import { AccountError } from "../proxy-portal/account-storage";
 import { DashboardInputError, readOperationBody } from "./bounded-request";
 import { recordToolCall } from "./recorder";
 import {
@@ -38,12 +40,65 @@ import {
 } from "./portal-access";
 import type { PortalProtocol } from "./portal-access";
 
+import {
+  retireAssignedVpnProfile,
+  reconcilePortalResources,
+  resourceConnectionAllowed,
+  withdrawProtocolResources,
+  refreshLegacyTelegram,
+  portalOperations,
+  setPortalQuota,
+  revokePortalResource,
+  recordPortalActivity,
+} from "../proxy-portal/resources";
+import { assertPortalTelemetry, portalAccountHistory } from "./portal-account-history";
+import type { PortalHistoryStores } from "./portal-account-history";
+
 const protocol = z.enum(portalProtocols);
 const profile = z.strictObject({
   protocol: z.enum(["openvpn", "wireguard"]),
   username: setInput.shape.username,
   content: z.string().min(1).max(262144).nullable(),
 });
+const accountName = setInput.shape.username;
+const quota = z.strictObject({
+  protocol,
+  username: accountName.nullable(),
+  limit: z.number().int().min(0).max(32).nullable(),
+});
+const capacity = z.strictObject({
+  protocol,
+  limit: z.number().int().nonnegative().safe().nullable(),
+});
+const issued = z.strictObject({ protocol, username: accountName, id: z.uuid() });
+const disconnect = z.strictObject({
+  protocol: z.enum(["socks5", "mtproxy", "whatsapp", "openvpn"]),
+  username: accountName,
+});
+const pageOffset = z.coerce.number().int().min(0).max(1_000_000);
+const daysWindow = z.coerce
+  .number()
+  .pipe(z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)]));
+async function currentOwner(device: string, username: string) {
+  const account = (await portalRadiusAccounts(device, username)).find(
+    (a) => a.username === username,
+  );
+  if (!account) throw new DashboardInputError(404, "User Manager account does not exist.");
+  if (account.identityChanged)
+    throw new DashboardInputError(409, "This username belongs to a different RADIUS identity.");
+}
+function guardDisconnect(device: string, selected: PortalProtocol) {
+  try {
+    assertDeviceAccess(
+      [device],
+      selected === "openvpn" ? "disconnect_ovpn_session" : "disconnect_proxy_user",
+      selected === "openvpn" ? "DESTRUCTIVE" : "WRITE",
+    );
+  } catch {
+    throw new DashboardInputError(403, "Disconnect is outside the current dashboard scope.");
+  }
+}
+
 const reply = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "cache-control": "no-store" } });
 const active = new Set<string>();
@@ -120,7 +175,15 @@ async function applyPending(
     const current = await (protocol === "socks5" ? listSocksAccess(ctx) : listWhatsAppAccess(ctx));
     if (current.configured) {
       gatewayUsers = new Map(current.users.map((u) => [u.username, u.enabled]));
-      if (checkDrift) await detectGatewayDrift(key, gatewayUsers);
+      if (checkDrift) {
+        const native = new Map(gatewayUsers);
+        if (protocol === "socks5")
+          for (const [username, isEnabled] of native) {
+            if (!(await resourceConnectionAllowed(device, username, protocol)) && !isEnabled)
+              native.delete(username);
+          }
+        await detectGatewayDrift(key, native);
+      }
     }
   }
   if (protocol === "mtproxy" && getDevice(device).mtproxy) {
@@ -142,24 +205,34 @@ async function applyPending(
   for (const { username, enabled } of pending.slice(0, limit)) {
     try {
       guard(device, true);
-      if (gatewayUsers?.get(username) === !!enabled) {
+      const singleton = protocol === "wireguard" || protocol === "socks5";
+      const effective =
+        !!enabled && (!singleton || (await resourceConnectionAllowed(device, username, protocol)));
+      if (!enabled) await withdrawProtocolResources(device, username, protocol);
+      if (gatewayUsers?.get(username) === effective) {
         await confirmPortalRelayUpdate(key, username, enabled);
         continue;
       }
-      if (protocol === "openvpn" && !enabled) await disconnectAccountOpenVpn(device, username);
-      else if (protocol === "whatsapp")
+      if (protocol === "openvpn") {
+        if (!enabled) {
+          if (await hasAccountVpnProfile(device, username, "openvpn"))
+            await blockNativeOpenVpn(device, username);
+          await disconnectAccountOpenVpn(device, username);
+        } else if (await resourceConnectionAllowed(device, username, protocol))
+          await releaseNativeOpenVpn(device, username);
+      } else if (protocol === "whatsapp")
         await setWhatsAppAccess(ctx, { username, enabled: !!enabled });
       else if (protocol === "socks5") {
         try {
-          await setSocksAccess(ctx, { username, enabled: !!enabled });
+          await setSocksAccess(ctx, { username, enabled: effective });
         } catch (e) {
           if (enabled || !(e instanceof ProxyFileError) || e.status !== 404) throw e;
           // A deleted RADIUS account cannot log in again. Close any already admitted sockets.
           await disconnectProxyUser(device, { protocol, username });
         }
       } else if (protocol === "wireguard")
-        await syncAccountWireGuardPeer(device, username, !!enabled);
-      else if (protocol === "mtproxy" && credentials?.has(username)) {
+        await syncAccountWireGuardPeer(device, username, effective);
+      else if (protocol === "mtproxy" && !enabled && credentials?.has(username)) {
         let closeFailed = false;
         if (canDisconnectTelegram) {
           try {
@@ -205,6 +278,10 @@ export function startPortalPolicyReconciliation() {
         protocols.push(key.protocol);
         byDevice.set(key.device, protocols);
       }
+      for (const device of listDevices().names) {
+        if (stopped) break;
+        await reconcilePortalResources(device).catch(() => undefined);
+      }
       for (const [device, protocols] of byDevice) {
         if (stopped || active.has(device) || !listDevices().names.includes(device)) continue;
         await exclusive(device, async () => {
@@ -230,11 +307,28 @@ export function startPortalPolicyReconciliation() {
   };
 }
 
-export async function portalAdminRoutes(req: Request, url: URL): Promise<Response | null> {
+export async function portalAdminRoutes(
+  req: Request,
+  url: URL,
+  stores: PortalHistoryStores = {},
+): Promise<Response | null> {
   const base = "/api/portal-admin/";
   if (!url.pathname.startsWith(base)) return null;
   const action = url.pathname.slice(base.length);
-  if (!["policy", "retry", "profile"].includes(action)) return reply({ error: "Not found." }, 404);
+  if (
+    ![
+      "policy",
+      "retry",
+      "profile",
+      "operations",
+      "history",
+      "quota",
+      "capacity",
+      "revoke-issued",
+      "disconnect",
+    ].includes(action)
+  )
+    return reply({ error: "Not found." }, 404);
   const requested = url.searchParams.get("device");
   if (!requested) return reply({ error: "Select a router." }, 400);
   let device: string;
@@ -245,6 +339,53 @@ export async function portalAdminRoutes(req: Request, url: URL): Promise<Respons
   }
   try {
     guard(device);
+    if (action === "operations" || action === "history") {
+      if (req.method !== "GET") return reply({ error: "Use GET." }, 405);
+      const selected = protocol.parse(url.searchParams.get("protocol"));
+      const username = accountName.nullable().parse(url.searchParams.get("username"));
+      assertPortalTelemetry(device, selected);
+      if (username !== null) await currentOwner(device, username);
+      if (action === "operations") {
+        const itemOffset = pageOffset.parse(url.searchParams.get("itemsOffset") ?? 0);
+        const activityOffset = pageOffset.parse(url.searchParams.get("activityOffset") ?? 0);
+        let inventoryComplete = true;
+        if (selected === "mtproxy") {
+          try {
+            await refreshLegacyTelegram(device);
+          } catch {
+            inventoryComplete = false;
+          }
+        }
+        return reply({
+          ...(await portalOperations(
+            device,
+            selected,
+            username ?? undefined,
+            itemOffset,
+            activityOffset,
+          )),
+          inventoryComplete,
+        });
+      }
+      const days = daysWindow.parse(url.searchParams.get("days") ?? "7");
+      const offset = z.coerce
+        .number()
+        .int()
+        .min(0)
+        .max(1000000)
+        .parse(url.searchParams.get("offset") ?? "0");
+      let canDisconnect = selected !== "wireguard";
+      try {
+        guard(device, true);
+        guardDisconnect(device, selected);
+      } catch {
+        canDisconnect = false;
+      }
+      return reply({
+        ...(await portalAccountHistory(device, selected, username, days, offset, stores)),
+        canDisconnect,
+      });
+    }
     if (req.method === "GET" && action === "policy") {
       const selected = protocol.parse(url.searchParams.get("protocol"));
       const [settings, accounts, files] = await Promise.all([
@@ -276,7 +417,38 @@ export async function portalAdminRoutes(req: Request, url: URL): Promise<Respons
       let ok = false;
       let audit: Record<string, unknown> = { action };
       try {
-        if (action === "profile") {
+        if (action === "capacity") {
+          const input = capacity.parse(raw);
+          audit = { action, ...input };
+          guardProtocolWrite(device, input.protocol);
+          await setPortalCapacity(device, input.protocol, input.limit);
+        } else if (action === "quota") {
+          const input = quota.parse(raw);
+          audit = { action, ...input };
+          guardProtocolWrite(device, input.protocol);
+          if (input.username !== null) await currentOwner(device, input.username);
+          await setPortalQuota(device, input.protocol, input.username, input.limit);
+        } else if (action === "revoke-issued") {
+          const input = issued.parse(raw);
+          audit = { action, ...input };
+          guardProtocolWrite(device, input.protocol);
+          await currentOwner(device, input.username);
+          await revokePortalResource(device, input.username, input.id, "admin", input.protocol);
+        } else if (action === "disconnect") {
+          const input = disconnect.parse(raw);
+          audit = { action, ...input };
+          guardDisconnect(device, input.protocol);
+          await currentOwner(device, input.username);
+          if (input.protocol === "openvpn") await disconnectAccountOpenVpn(device, input.username);
+          else await disconnectProxyUser(device, input);
+          await recordPortalActivity(
+            device,
+            input.username,
+            "device.revoke",
+            "admin",
+            input.protocol,
+          );
+        } else if (action === "profile") {
           const input = profile.parse(raw);
           audit = {
             action,
@@ -295,6 +467,8 @@ export async function portalAdminRoutes(req: Request, url: URL): Promise<Respons
             throw new DashboardInputError(404, "User Manager account does not exist.");
           const access = await readPortalAccess(device, input.username);
           guardProtocolWrite(device, input.protocol);
+          if (input.content === null)
+            await retireAssignedVpnProfile(device, input.username, input.protocol);
           await setAccountVpnProfile(
             device,
             input.username,
@@ -303,7 +477,8 @@ export async function portalAdminRoutes(req: Request, url: URL): Promise<Respons
             !!account &&
               !account.globalDisabled &&
               access[input.protocol] &&
-              input.content !== null,
+              input.content !== null &&
+              (await resourceConnectionAllowed(device, input.username, input.protocol)),
           );
         } else if (action === "retry") {
           const selected = z.strictObject({ protocol }).parse(raw).protocol;
@@ -340,7 +515,12 @@ export async function portalAdminRoutes(req: Request, url: URL): Promise<Respons
         { error: "Invalid portal settings. Check the username, protocol and profile format." },
         400,
       );
-    if (e instanceof DashboardInputError || e instanceof AccountError)
+    if (
+      e instanceof DashboardInputError ||
+      e instanceof AccountError ||
+      e instanceof ProxyFileError ||
+      e instanceof MtproxyError
+    )
       return reply({ error: e.message }, e.status);
     return reply(
       {

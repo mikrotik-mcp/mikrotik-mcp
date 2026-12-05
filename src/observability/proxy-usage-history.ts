@@ -391,15 +391,25 @@ export class ProxyUsageStore {
     to: number,
   ) {
     if (!username || username === sharedWhatsAppAccount) throw new Error("Missing named account");
+    return this.namedAccountSeries(device, protocol, username, from, to);
+  }
+  /** Administrator aggregation excludes unowned/shared-IP traffic. */
+  namedAccountSeries(
+    device: string,
+    protocol: ProxyProtocol,
+    username: string | null,
+    from: number,
+    to: number,
+  ) {
     const source = protocol === "whatsapp" ? "whatsapp-accounts" : protocol;
     const series = this.db
       .query<
         { ts: number; downloadBytes: number; uploadBytes: number; connections: number },
-        [string, string, string, number, number]
+        (string | number)[]
       >(`SELECT (bucket / 86400000) * 86400000 ts,
       SUM(down) downloadBytes,SUM(up) uploadBytes,SUM(connections) connections FROM proxy_hour
-      WHERE device=? AND protocol=? AND username=? AND bucket BETWEEN ? AND ? GROUP BY ts ORDER BY ts`)
-      .all(device, source, username, from, to);
+      WHERE device=? AND protocol=? AND ${username === null ? "username<>?" : "username=?"} AND bucket BETWEEN ? AND ? GROUP BY ts ORDER BY ts`)
+      .all(device, source, username ?? sharedWhatsAppAccount, from, to);
     return { series, available: this.source(device, source)?.lastSample != null };
   }
 

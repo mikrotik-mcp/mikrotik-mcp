@@ -1978,7 +1978,10 @@ export async function runDashboard(
     if (wireguardResp) return wireguardResp;
     const approvalResp = await approvalRoutes(req, url);
     if (approvalResp) return approvalResp;
-    const portalResp = await portalAdminRoutes(req, url);
+    const portalResp = await portalAdminRoutes(req, url, {
+      usage: proxyUsage,
+      openvpn: openVpnHistory,
+    });
     if (portalResp) return portalResp;
     const accessResp = await accessSettingsRoutes(req, url);
     if (accessResp) return accessResp;

@@ -10,6 +10,12 @@ import { portalAdminRoutes } from "../../src/observability/portal-admin-routes";
 import { recordToolCall } from "../../src/observability/recorder";
 import { listAccountVpnProfiles, setAccountVpnProfile } from "../../src/proxy-portal/account";
 
+import { setPortalQuota, revokePortalResource } from "../../src/proxy-portal/resources";
+vi.mock("../../src/proxy-portal/resources", async (orig) => ({
+  ...(await orig<typeof import("../../src/proxy-portal/resources")>()),
+  setPortalQuota: vi.fn(),
+  revokePortalResource: vi.fn(),
+}));
 vi.mock("../../src/core/connector", () => ({ executeMikrotikCommand: vi.fn() }));
 vi.mock("../../src/core/scoped-access", () => ({ assertDeviceAccess: vi.fn() }));
 vi.mock("../../src/core/runtime", async (orig) => ({
@@ -108,4 +114,69 @@ test("binds uploads to the chosen account and keeps private configuration out of
   expect(JSON.stringify(vi.mocked(recordToolCall).mock.calls)).not.toContain(
     "private.example.test",
   );
+});
+
+test("monitoring paths cannot receive a policy mutation and require the protocol read scope", async () => {
+  expect(
+    (
+      await request("operations", {
+        scope: "global",
+        enabled: true,
+        defaultAllow: true,
+        revision: 0,
+        protocol: "openvpn",
+      })
+    )?.status,
+  ).toBe(405);
+  vi.mocked(assertDeviceAccess).mockImplementation((_d, tool) => {
+    if (tool === "list_ovpn_sessions") throw new Error("Read scope denied");
+  });
+  expect((await request("history"))?.status).toBe(403);
+  expect((await request("operations"))?.status).toBe(403);
+});
+
+test("rejects replaced RADIUS principals and foreign origins before mutating issued connections", async () => {
+  vi.mocked(portalRadiusAccounts).mockResolvedValue([
+    { username: "alice", identityChanged: true, globalDisabled: true },
+  ]);
+  const input = {
+    username: "alice",
+    protocol: "openvpn",
+    id: "a29ab1af-a24b-43f9-ae38-0db22c72e35b",
+  };
+  expect((await request("revoke-issued", input))?.status).toBe(409);
+  expect(
+    (await request("quota", { protocol: "openvpn", username: "alice", limit: 1 }))?.status,
+  ).toBe(409);
+  expect((await request("disconnect", { protocol: "openvpn", username: "alice" }))?.status).toBe(
+    409,
+  );
+  expect(
+    (
+      await request(
+        "quota",
+        { protocol: "openvpn", username: null, limit: 0 },
+        "https://other.example.test",
+      )
+    )?.status,
+  ).toBe(403);
+});
+
+test("scoped admin can inherit an account limit and passes immutable protocol and owner to native revoke", async () => {
+  const id = "a29ab1af-a24b-43f9-ae38-0db22c72e35b";
+  expect(
+    (await request("quota", { protocol: "openvpn", username: "alice", limit: null }))?.status,
+  ).toBe(200);
+  expect(setPortalQuota).toHaveBeenCalledWith("lab", "openvpn", "alice", null);
+  expect(
+    (await request("revoke-issued", { protocol: "openvpn", username: "alice", id }))?.status,
+  ).toBe(200);
+  expect(revokePortalResource).toHaveBeenCalledWith("lab", "alice", id, "admin", "openvpn");
+  vi.mocked(assertDeviceAccess).mockImplementation((_d, t) => {
+    if (t === "disconnect_ovpn_session") throw new Error("Narrow scope");
+  });
+  expect(
+    (await request("revoke-issued", { protocol: "openvpn", username: "alice", id }))?.status,
+  ).toBe(403);
+  expect(revokePortalResource).toHaveBeenCalledTimes(1);
 });

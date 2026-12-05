@@ -30,6 +30,7 @@ export interface HistorySession {
   organization: string;
 }
 export interface HistoryFilter {
+  radiusOnly?: boolean;
   device: string;
   user: string;
   from: number;
@@ -138,15 +139,15 @@ export class OpenVpnHistoryStore {
   }
 
   /** Daily deltas are attributed only when RouterOS positively identifies a RADIUS login. */
-  seriesForAccount(device: string, username: string, from: number, to: number) {
+  seriesForAccount(device: string, username: string | null, from: number, to: number) {
     return {
       series: this.db
         .query<
           { ts: number; downloadBytes: number; uploadBytes: number; connections: number },
-          [string, string, number, number]
-        >(`SELECT day ts,down downloadBytes,up uploadBytes,starts connections
-        FROM ovpn_radius_usage WHERE device=? AND user=? AND day BETWEEN ? AND ? ORDER BY day`)
-        .all(device, username, from, to),
+          (string | number)[]
+        >(`SELECT day ts,SUM(down) downloadBytes,SUM(up) uploadBytes,SUM(starts) connections
+        FROM ovpn_radius_usage WHERE device=? ${username === null ? "" : "AND user=?"} AND day BETWEEN ? AND ? GROUP BY day ORDER BY day`)
+        .all(device, ...(username === null ? [] : [username]), from, to),
       available: !!this.db.query("SELECT 1 FROM ovpn_coverage WHERE device=?").get(device),
     };
   }
@@ -323,7 +324,7 @@ export class OpenVpnHistoryStore {
     const cached = this.cache.get(key);
     if (cached && cached.expires > now) return cached.report;
     const { device, user, from, to, offset } = filter;
-    const where = "device=? AND (?='' OR user=?) AND started>=? AND started<=?";
+    const where = `device=? AND (?='' OR user=?) AND started>=? AND started<=?${filter.radiusOnly ? " AND radius=1" : ""}`;
     const args = [device, user, user, from, to];
     const totals = this.db
       .query<OpenVpnHistoryReport["totals"], (string | number)[]>(`SELECT

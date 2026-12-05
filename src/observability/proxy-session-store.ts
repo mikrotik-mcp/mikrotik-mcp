@@ -29,6 +29,7 @@ export class ProxySessionStore {
         uploadBytes INTEGER NOT NULL,downloadBytes INTEGER NOT NULL,seen INTEGER NOT NULL,
         PRIMARY KEY(device,protocol,id));
       CREATE INDEX IF NOT EXISTS proxy_audit_account_active ON proxy_audit_session(device,protocol,username,startedAt DESC) WHERE state='active';
+      CREATE INDEX IF NOT EXISTS proxy_audit_account_page ON proxy_audit_session(device,protocol,username,startedAt DESC,id DESC);
       CREATE INDEX IF NOT EXISTS proxy_audit_page ON proxy_audit_session(device,protocol,startedAt DESC,id DESC);
       CREATE INDEX IF NOT EXISTS proxy_audit_active ON proxy_audit_session(device,protocol,seen) WHERE state='active';
     `);
@@ -128,6 +129,7 @@ export class ProxySessionStore {
     limit: number,
     offset: number,
     now = Date.now(),
+    filter?: { username?: string; from: number },
   ): ProxySessionAuditPage {
     return this.db.transaction(() => {
       const source = this.db
@@ -144,16 +146,29 @@ export class ProxySessionStore {
               (source.sampledAt === null || now - source.attempt > auditFreshMs)
             ? "unavailable"
             : source.status;
+      const conditions = ["device=?", "protocol=?"];
+      const args: (string | number)[] = [device, protocol];
+      if (filter?.username !== undefined) {
+        conditions.push("username=?");
+        args.push(filter.username);
+      }
+      if (filter) {
+        conditions.push("startedAt>=?");
+        args.push(filter.from);
+      }
+      const where = conditions.join(" AND ");
       const total = this.db
-        .query<{ count: number }, [string, string]>(
-          "SELECT COUNT(*) AS count FROM proxy_audit_session WHERE device=? AND protocol=?",
+        .query<{ count: number }, (string | number)[]>(
+          `SELECT COUNT(*) AS count FROM proxy_audit_session WHERE ${where}`,
         )
-        .get(device, protocol)!.count;
+        .get(...args)!.count;
       const rows = this.db
-        .query<StoredSession, [string, string, number, number]>(`SELECT id,username,sourceIp,
-        startedAt,lastSeenAt,endedAt,state,uploadBytes,downloadBytes FROM proxy_audit_session
-        WHERE device=? AND protocol=? ORDER BY startedAt DESC,id DESC LIMIT ? OFFSET ?`)
-        .all(device, protocol, limit, offset);
+        .query<
+          StoredSession,
+          (string | number)[]
+        >(`SELECT id,username,sourceIp,startedAt,lastSeenAt,endedAt,state,uploadBytes,downloadBytes
+        FROM proxy_audit_session WHERE ${where} ORDER BY startedAt DESC,id DESC LIMIT ? OFFSET ?`)
+        .all(...args, limit, offset);
       return {
         status,
         sampledAt: source?.sampledAt ?? null,
