@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,nofollow,noarchive,nosnippet" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f3" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c100f" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
     <title>Proxy Portal</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
@@ -231,22 +231,49 @@
               <h2 id="usage-title">Usage report</h2>
               <p id="usage-period"></p>
             </div>
-            <label class="period"
-              >Period
-              <select id="days">
-                <option value="1">Today (UTC)</option>
-                <option value="7">7 days</option>
-                <option value="30" selected>30 days</option>
-                <option value="90">90 days</option>
-              </select></label
-            >
+            <div class="period">
+              <label id="period-label" for="days">Period</label>
+              <div class="period-picker">
+                <select id="days">
+                  <option value="1">Today (UTC)</option>
+                  <option value="7">7 days</option>
+                  <option value="30" selected>30 days</option>
+                  <option value="90">90 days</option>
+                </select>
+                <button
+                  id="period-trigger"
+                  class="period-trigger"
+                  type="button"
+                  role="combobox"
+                  aria-labelledby="period-label period-value"
+                  aria-controls="period-options"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  hidden
+                >
+                  <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                    <rect x="3.5" y="5" width="17" height="16" rx="3" />
+                    <path d="M7.5 3v4m9-4v4M3.5 10h17m-12 5h4" />
+                  </svg>
+                  <span id="period-value"></span>
+                  <span class="period-caret" aria-hidden="true"></span>
+                </button>
+                <ul
+                  id="period-options"
+                  class="period-options"
+                  role="listbox"
+                  aria-labelledby="period-label"
+                  hidden
+                ></ul>
+              </div>
+            </div>
           </div>
           <div class="metrics" id="metrics"></div>
           <div class="reports">
-            <section class="panel chart-panel">
-              <div class="panel-head">
-                <h3>Transfer history</h3>
-                <div class="legend"><span>Download</span><span>Upload</span></div>
+            <section class="panel chart-panel" aria-labelledby="history-heading">
+              <div class="panel-head report-head">
+                <h3 id="history-heading">Transfer history</h3>
+                <div class="flow-legend"><span>Download</span><span>Upload</span></div>
               </div>
               <div id="chart"></div>
               <details id="daily-details">
@@ -269,8 +296,28 @@
                 </div>
               </details>
             </section>
-            <section class="panel">
-              <div class="panel-head"><h3>Service breakdown</h3></div>
+            <section class="panel share-panel" aria-labelledby="share-heading">
+              <div class="panel-head report-head">
+                <h3 id="share-heading">Service breakdown</h3>
+                <div class="share-switch" role="group" aria-label="Traffic direction">
+                  <button
+                    type="button"
+                    id="share-download"
+                    aria-pressed="true"
+                    aria-controls="breakdown"
+                  >
+                    Download
+                  </button>
+                  <button
+                    type="button"
+                    id="share-upload"
+                    aria-pressed="false"
+                    aria-controls="breakdown"
+                  >
+                    Upload
+                  </button>
+                </div>
+              </div>
               <div id="breakdown"></div>
             </section>
           </div>

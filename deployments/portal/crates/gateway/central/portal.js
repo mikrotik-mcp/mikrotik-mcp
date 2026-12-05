@@ -68,6 +68,111 @@ function icon(name, extraClass = "") {
   return node;
 }
 
+function mountPeriodPicker() {
+  const select = $("days");
+  const trigger = $("period-trigger");
+  const list = $("period-options");
+  const picker = select.parentElement;
+  const options = Array.from(select.options, (option, index) => {
+    const item = el("li", "period-option", option.label || option.textContent);
+    item.id = `period-option-${index}`;
+    item.setAttribute("role", "option");
+    item.addEventListener("click", () => {
+      commit(index);
+      trigger.focus();
+    });
+    list.append(item);
+    return item;
+  });
+  let active = select.selectedIndex;
+  let search = "";
+  let typedAt = 0;
+
+  function highlight(index) {
+    active = index;
+    options.forEach((item, i) => item.classList.toggle("highlighted", i === active));
+    trigger.setAttribute("aria-activedescendant", options[active].id);
+  }
+  function synchronize() {
+    $("period-value").textContent = options[select.selectedIndex].textContent;
+    options.forEach((item, i) =>
+      item.setAttribute("aria-selected", String(i === select.selectedIndex)),
+    );
+  }
+  function open() {
+    if (!list.hidden) return;
+    list.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    highlight(select.selectedIndex);
+  }
+  function close() {
+    list.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.removeAttribute("aria-activedescendant");
+    search = "";
+  }
+  function commit(index) {
+    close();
+    if (select.selectedIndex === index) return;
+    select.selectedIndex = index;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  trigger.addEventListener("click", () => (list.hidden ? open() : close()));
+  trigger.addEventListener("keydown", (event) => {
+    const { key } = event;
+    if (key === "Tab") {
+      if (!list.hidden) commit(active);
+      return;
+    }
+    if (event.ctrlKey || event.metaKey) return;
+    if (key === "Escape" && !list.hidden) close();
+    else if (key === "Enter" || key === " ") {
+      if (list.hidden) open();
+      else commit(active);
+    } else if (key === "ArrowDown" || key === "ArrowUp") {
+      if (list.hidden) open();
+      else
+        highlight(
+          Math.max(0, Math.min(options.length - 1, active + (key === "ArrowDown" ? 1 : -1))),
+        );
+    } else if (key === "Home" || key === "End") {
+      open();
+      highlight(key === "Home" ? 0 : options.length - 1);
+    } else if (key.length === 1 && !event.altKey) {
+      const now = Date.now();
+      search = (now - typedAt < 700 ? search : "") + key.toLowerCase();
+      typedAt = now;
+      const index = options.findIndex((option) =>
+        option.textContent.toLowerCase().startsWith(search),
+      );
+      if (index >= 0) {
+        open();
+        highlight(index);
+      }
+    } else return;
+    event.preventDefault();
+  });
+  const dismissOutside = (event) => {
+    if (!list.hidden && !picker.contains(event.target)) close();
+  };
+  document.addEventListener("pointerdown", dismissOutside);
+  document.addEventListener("focusin", dismissOutside);
+  select.addEventListener("change", synchronize);
+  synchronize();
+  select.hidden = true;
+  $("period-label").htmlFor = trigger.id;
+  trigger.hidden = false;
+  return {
+    set(days) {
+      select.value = String(days);
+      synchronize();
+    },
+    close,
+  };
+}
+const periodPicker = mountPeriodPicker();
+
 function message(id, text = "") {
   const node = $(id);
   node.textContent = text;
@@ -189,8 +294,10 @@ function forgetAccount() {
     "updated-at",
   ])
     $(id).replaceChildren();
+  resetReport();
   $("daily-details").open = false;
-  $("days").value = "30";
+  periodPicker.close();
+  periodPicker.set(30);
   $("account").hidden = true;
   message("account-message");
 }
@@ -377,83 +484,239 @@ $("issue-form").addEventListener("submit", async (event) => {
   }
 });
 
+const chartDay = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
+let reportSignature = "";
+let shareDirection = "download";
+
+function resetReport() {
+  reportSignature = "";
+  shareDirection = "download";
+  $("share-download").setAttribute("aria-pressed", "true");
+  $("share-upload").setAttribute("aria-pressed", "false");
+}
+
 function renderHistory(series, measured) {
-  if (!measured) {
-    $("chart").replaceChildren(
-      el("p", "empty", "Transfer measurements are unavailable for this period."),
-    );
-    $("daily-details").hidden = true;
-    $("daily-rows").replaceChildren();
-    return;
-  }
-  const rows = [...series].sort((a, b) => a.day.localeCompare(b.day));
-  const tableRows = rows.map((row) => {
-    const tr = el("tr");
-    for (const value of [
-      row.day,
-      bytes(row.downloadBytes),
-      bytes(row.uploadBytes),
-      count(row.connections),
-    ])
-      tr.append(el("td", "", value));
-    return tr;
-  });
-  $("daily-rows").replaceChildren(...tableRows);
-  $("daily-details").hidden = rows.length === 0;
-  const peak = Math.max(
-    0,
-    ...rows.map((r) => Math.max(0, r.downloadBytes || 0) + Math.max(0, r.uploadBytes || 0)),
+  const rows = measured ? [...series].sort((a, b) => a.day.localeCompare(b.day)) : [];
+  $("daily-rows").replaceChildren(
+    ...rows.map((row) => {
+      const tr = el("tr");
+      for (const cell of [
+        row.day,
+        bytes(row.downloadBytes),
+        bytes(row.uploadBytes),
+        count(row.connections),
+      ]) {
+        tr.append(el("td", "", cell));
+      }
+      return tr;
+    }),
   );
+  $("daily-details").hidden = !rows.length;
+  const peak = rows.reduce((max, r) => Math.max(max, r.downloadBytes, r.uploadBytes), 0);
   if (!peak) {
-    $("chart").replaceChildren(el("p", "empty", "No transfer recorded in this period."));
+    const message =
+      measured && rows.length
+        ? "No transfer recorded in this period."
+        : "Transfer measurements are unavailable for this period.";
+    $("chart").replaceChildren(el("p", "empty", message));
     return;
   }
-  const plot = el("div", "plot");
-  const width = 540;
-  const height = 152;
-  const graphic = svg("svg", {
-    role: "img",
-    "aria-label": "Daily download and upload totals. Exact values are in Daily measurements below.",
-    viewBox: "0 0 540 152",
-    preserveAspectRatio: "none",
-  });
-  for (const y of [0, height / 2, height - 1])
-    graphic.append(svg("line", { x1: 0, x2: width, y1: y, y2: y }));
+
+  // Both directions use the same scale on opposite sides of the zero line.
+  const width = 640;
+  const middle = 88;
+  const range = middle - 5;
   const step = width / rows.length;
-  const barWidth = Math.min(42, step * 0.7);
-  for (const [i, row] of rows.entries()) {
-    const g = svg("g", {});
-    const tip = svg("title", {});
-    tip.textContent = `${row.day} · Download ${bytes(row.downloadBytes)} · Upload ${bytes(row.uploadBytes)}`;
-    g.append(tip);
-    let y = height;
-    for (const [kind, value] of [
+  const barWidth = Math.min(42, step * 0.74);
+  const x = (n) => (n + 0.5) * step;
+  const plot = svg("svg", {
+    viewBox: `0 0 ${width} ${middle * 2}`,
+    preserveAspectRatio: "none",
+    "aria-hidden": true,
+  });
+  for (const y of [
+    middle - range,
+    middle - range / 2,
+    middle,
+    middle + range / 2,
+    middle + range,
+  ]) {
+    plot.append(
+      svg("line", {
+        x1: 0,
+        x2: width,
+        y1: y,
+        y2: y,
+        class: y === middle ? "flow-zero" : "flow-grid",
+      }),
+    );
+  }
+  const bars = svg("g", { class: "flow-bars" });
+  rows.forEach((row, i) => {
+    for (const [direction, n] of [
       ["download", row.downloadBytes],
       ["upload", row.uploadBytes],
     ]) {
-      const h = (Math.max(0, value || 0) / peak) * height;
-      y -= h;
-      g.append(
+      if (!n) continue;
+      const height = (range * n) / peak;
+      bars.append(
         svg("rect", {
-          x: (i + 0.5) * step - barWidth / 2,
-          y,
+          x: x(i) - barWidth / 2,
+          y: direction === "download" ? middle - height : middle,
           width: barWidth,
-          height: h,
-          class: kind,
+          height,
+          rx: Math.min(2, height / 2, barWidth / 3),
+          class: `flow-${direction}`,
         }),
       );
     }
-    graphic.append(g);
+  });
+  const guide = svg("line", { y1: 0, y2: middle * 2, class: "flow-guide" });
+  plot.append(bars, guide);
+
+  const frame = el("div", "flow-frame");
+  frame.setAttribute("role", "slider");
+  frame.setAttribute("aria-label", "Explore daily transfer");
+  frame.setAttribute("aria-valuemin", "1");
+  frame.setAttribute("aria-valuemax", String(rows.length));
+  frame.tabIndex = 0;
+  frame.append(plot);
+  const scale = el("div", "flow-scale");
+  for (const value of [bytes(peak), "0 B", bytes(peak)]) scale.append(el("span", "", value));
+  scale.setAttribute("aria-hidden", "true");
+  const dates = el("div", "flow-dates");
+  const shortDay = (row) => chartDay.format(new Date(`${row.day}T00:00:00Z`));
+  dates.append(el("span", "", shortDay(rows[0])));
+  if (rows.length > 1) dates.append(el("span", "", shortDay(rows.at(-1))));
+  const field = el("div", "flow-field");
+  field.append(scale, frame, dates);
+  const readout = el("div", "flow-readout");
+  const selectedDay = el("strong");
+  const downloaded = el("span", "read-download");
+  const uploaded = el("span", "read-upload");
+  readout.append(selectedDay, downloaded, uploaded);
+  let selected = -1;
+  function select(index) {
+    const day = Math.max(0, Math.min(rows.length - 1, index));
+    if (day === selected) return;
+    selected = day;
+    const row = rows[day];
+    const down = bytes(row.downloadBytes);
+    const up = bytes(row.uploadBytes);
+    frame.setAttribute("aria-valuenow", String(day + 1));
+    frame.setAttribute("aria-valuetext", `${row.day} UTC, Download ${down}, Upload ${up}`);
+    guide.setAttribute("x1", x(day));
+    guide.setAttribute("x2", x(day));
+    selectedDay.textContent = `${row.day} UTC`;
+    downloaded.textContent = `↓ ${down}`;
+    downloaded.setAttribute("aria-label", `Download ${down}`);
+    uploaded.textContent = `↑ ${up}`;
+    uploaded.setAttribute("aria-label", `Upload ${up}`);
   }
-  const axis = el("div", "axis");
-  axis.append(el("span", "", rows[0].day));
-  if (rows.length > 1) axis.append(el("span", "", rows[rows.length - 1].day));
-  plot.append(el("div", "axis top", bytes(peak)), graphic, axis);
-  $("chart").replaceChildren(plot);
+  function inspectPointer(event) {
+    const bounds = frame.getBoundingClientRect();
+    if (bounds.width)
+      select(Math.floor(((event.clientX - bounds.left) / bounds.width) * rows.length));
+  }
+  frame.addEventListener("pointerdown", inspectPointer);
+  frame.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse" || event.buttons) inspectPointer(event);
+  });
+  frame.addEventListener("keydown", (event) => {
+    const positions = {
+      ArrowRight: selected + 1,
+      ArrowUp: selected + 1,
+      ArrowLeft: selected - 1,
+      ArrowDown: selected - 1,
+      Home: 0,
+      End: rows.length - 1,
+    };
+    if (!Object.hasOwn(positions, event.key)) return;
+    event.preventDefault();
+    select(positions[event.key]);
+  });
+  select(rows.length - 1);
+  $("chart").replaceChildren(field, readout);
+}
+
+function renderShare(byProtocol) {
+  const rows = byProtocol.filter((row) => Object.hasOwn(protocols, row.protocol));
+  const measured = rows.some((row) => row.available);
+  const field = shareDirection === "download" ? "downloadBytes" : "uploadBytes";
+  const name = shareDirection === "download" ? "Download" : "Upload";
+  const total = rows.reduce((sum, row) => sum + (row.available ? row[field] : 0), 0);
+  $("share-download").setAttribute("aria-pressed", String(shareDirection === "download"));
+  $("share-upload").setAttribute("aria-pressed", String(shareDirection === "upload"));
+  if (!rows.length) {
+    $("breakdown").replaceChildren(el("p", "empty", "No service measurements are available."));
+    return;
+  }
+
+  const wheel = el("div", "share-wheel");
+  const graphic = svg("svg", { viewBox: "0 0 128 128", "aria-hidden": true });
+  const circle = { cx: 64, cy: 64, r: 52, pathLength: 100, fill: "none" };
+  graphic.append(svg("circle", { ...circle, class: "share-track" }));
+  const slices = svg("g", { transform: "rotate(-90 64 64)", class: "share-slices" });
+  const legend = el("table", "share-ledger");
+  const caption = el("caption", "sr-only", `${name} by service`);
+  const head = el("thead");
+  const headings = el("tr");
+  for (const text of ["Service", name, "Share"]) {
+    const th = el("th", "", text);
+    th.scope = "col";
+    headings.append(th);
+  }
+  head.append(headings);
+  const body = el("tbody");
+  let offset = 0;
+  for (const row of rows) {
+    const value = row[field];
+    const share = total && row.available ? (value / total) * 100 : 0;
+    if (share > 0) {
+      slices.append(
+        svg("circle", {
+          ...circle,
+          class: `slice service-${row.protocol}`,
+          "stroke-dasharray": `${share} ${100 - share}`,
+          "stroke-dashoffset": -offset,
+        }),
+      );
+      offset += share;
+    }
+    const tr = el("tr");
+    const title = el("th");
+    title.scope = "row";
+    const dot = el("i", `swatch service-${row.protocol}`);
+    title.append(dot, document.createTextNode(protocols[row.protocol].name));
+    const amount = el("td", "", row.available ? bytes(value) : "Unavailable");
+    if (row.available) amount.title = `${count(value)} bytes`;
+    const percent =
+      share > 0 && share < 0.1
+        ? "<0.1%"
+        : `${share.toLocaleString("en", { maximumFractionDigits: 1 })}%`;
+    tr.append(title, amount, el("td", "", total && row.available ? percent : "—"));
+    body.append(tr);
+  }
+  graphic.append(slices);
+  const center = el("div", "wheel-total");
+  center.append(el("span", "", name), el("strong", "", measured ? bytes(total) : "—"));
+  wheel.append(graphic, center);
+  legend.append(caption, head, body);
+  const ledger = el("div", "share-scroll");
+  ledger.append(legend);
+  $("breakdown").replaceChildren(wheel, ledger);
+}
+
+for (const direction of ["download", "upload"]) {
+  $(`share-${direction}`).addEventListener("click", () => {
+    if (!account || shareDirection === direction) return;
+    shareDirection = direction;
+    renderShare(account.usage.byProtocol);
+  });
 }
 
 function renderUsage(usage) {
-  $("days").value = String(usage.days);
+  periodPicker.set(usage.days);
   const period = usage.days === 1 ? "one day" : `${usage.days} days`;
   const partial = usage.byProtocol.some((p) => !p.available);
   $("usage-period").textContent =
@@ -472,26 +735,12 @@ function renderUsage(usage) {
       return metric;
     }),
   );
-  renderHistory(usage.series, measured);
-  const rows = usage.byProtocol
-    .filter(({ protocol }) => Object.hasOwn(protocols, protocol))
-    .map((row) => {
-      const item = el("div", "break-row");
-      const title = el("div", "row-title");
-      title.append(
-        el("strong", "", protocols[row.protocol].name),
-        el("span", "", row.available ? bytes(row.downloadBytes + row.uploadBytes) : "Unavailable"),
-      );
-      item.append(title);
-      if (row.available)
-        item.append(
-          el("small", "", `Down ${bytes(row.downloadBytes)} · Up ${bytes(row.uploadBytes)}`),
-        );
-      return item;
-    });
-  $("breakdown").replaceChildren(
-    ...(rows.length ? rows : [el("p", "empty", "No service measurements are available.")]),
-  );
+  const signature = JSON.stringify([usage.days, usage.series, usage.byProtocol]);
+  if (signature !== reportSignature) {
+    renderHistory(usage.series, measured);
+    renderShare(usage.byProtocol);
+    reportSignature = signature;
+  }
 }
 
 function deviceRow(target) {
@@ -628,7 +877,7 @@ async function refresh(force = false) {
     if (id !== readId) return;
     if (error.status === 401 || error.status === 403) showLogin(account ? error.message : "");
     else if (account) {
-      $("days").value = String(account.usage.days);
+      periodPicker.set(account.usage.days);
       message("account-message", error.message);
     } else {
       $("signin").hidden = true;

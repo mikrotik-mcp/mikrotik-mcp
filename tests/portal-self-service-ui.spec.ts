@@ -104,3 +104,34 @@ test("an account creates, opens and revokes a named connection using its own rem
     win.close();
   }
 });
+
+test("the portal and its installed app retain the original light and dark sign-in palette", () => {
+  const legacy = readFileSync(new URL("../templates/login.html", assets), "utf8");
+  const shell = readFileSync(new URL("portal.css", assets), "utf8");
+  const manifest = JSON.parse(readFileSync(new URL("manifest.webmanifest", assets), "utf8"));
+  const values = (source: string, token: string) =>
+    Array.from(
+      source.matchAll(new RegExp(`--${token}:\\s*(#[a-f\\d]{3,6})\\s*;`, "gi")),
+      ([, hex]) => (hex.length === 4 ? hex.replace(/[a-f\d]/gi, "$&$&") : hex),
+    );
+
+  for (const [current, original] of [
+    ["bg", "background"],
+    ["surface", "card"],
+    ["ink", "ink"],
+    ["muted", "subtle"],
+    ["line", "line"],
+    ["edge", "input"],
+    ["inset", "hover"],
+    ["danger", "error"],
+  ]) {
+    const palette = values(legacy, original);
+    expect(palette).toHaveLength(2);
+    expect(values(shell, current)).toEqual(palette);
+  }
+  const [light, dark] = values(legacy, "background");
+  expect(html).toContain(`media="(prefers-color-scheme: light)" content="${light}"`);
+  expect(html).toContain(`media="(prefers-color-scheme: dark)" content="${dark}"`);
+  expect(manifest.theme_color).toBe(dark);
+  expect(manifest.background_color).toBe(dark);
+});
