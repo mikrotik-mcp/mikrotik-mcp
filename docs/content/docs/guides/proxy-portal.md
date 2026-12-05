@@ -1,0 +1,92 @@
+---
+title: Central Proxy Portal
+description: Publish a RADIUS-backed account portal with personal connections, usage reports and device management.
+---
+
+# Central Proxy Portal
+
+The public entry point is `https://portal.alitorki.ir/`. A user signs in with their existing RADIUS credentials, sees the services granted to that account, and downloads or opens a personal configuration. The portal runs inside the Rust WhatsApp relay image. The MCP dashboard owns the account policies, VPN files and usage history.
+
+## Give an account access
+
+Open **Users & VPN → RADIUS & UM → Protocol access → Proxy portal access** on the router that hosts the accounts. Select a service, enable it, and choose the default for RADIUS accounts. An account exception can grant or block a single service. Switching the service off blocks access even for accounts with an explicit grant. The initial policy grants no services. A disabled User Manager account cannot use the portal.
+
+| Service          | User receives                                              | Gateway setup                                                                                                                                                                                  |
+| ---------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenVPN          | A personal `.ovpn` file                                    | Assign the file to its owner in the dashboard. For enforcement when an already downloaded file reconnects, route OpenVPN authentication through the dedicated RADIUS listener described below. |
+| WireGuard        | A personal `.conf` file                                    | Assign the client file to its owner. Its private key must derive the public key of a router peer tagged for that account. The dashboard can disable this peer.                                 |
+| Telegram MTProxy | A personal Telegram proxy link with a secret and an expiry | Configure the router's managed Telemt service. Revoking a grant invalidates the managed secret.                                                                                                |
+| WhatsApp         | A native WhatsApp proxy link with chat and media ports     | Opening the settings grants a time-limited lease on the IP observed by the relay. Devices behind a shared public IP share reachability for that lease.                                         |
+| SOCKS5           | Endpoint, port and account name                            | Configure the RADIUS-backed SOCKS5 service. The user enters their RADIUS password in their client.                                                                                             |
+
+Only upload client files issued for the selected owner. Keep client keys and the dashboard data directory on protected storage. The dashboard lists assignments and accepts replacements and removals. When a gateway write fails, the policy page shows pending updates and allows a retry. The reconciler also retries them. Allowing a previously blocked service may require a new profile or Telegram secret.
+
+## Publish the portal
+
+1. Point a DNS-only A record for `portal.alitorki.ir` at the ingress IPv4 address. Add an AAAA record only when the IPv6 route reaches the same service.
+2. Run the MCP dashboard on a persistent host with access to the configured router and User Manager. Enable its private bridge using the environment below. Use an internal address reachable from the Rust container. Give the bridge a TLS certificate whose SAN matches the name or IP in `PROXY_PORTAL_BRIDGE_URL`.
+3. Give both processes the same random 32-byte token, encoded as 64 lowercase hex characters. Keep the token file readable only by the two services. These commands create a fresh token in a new private directory on the dashboard host.
+
+   ```sh
+   umask 077
+   mkdir portal-secrets
+   openssl rand -hex 32 > portal-secrets/portal.token
+   ```
+
+4. Supply the following environment to the existing MCP process and restart it so the private listener starts. These example addresses belong to the private deployment network.
+
+   ```sh
+   PROXY_PORTAL_BRIDGE_HOST=192.168.10.20
+   PROXY_PORTAL_BRIDGE_PORT=9444
+   PROXY_PORTAL_DEVICE=home-ax3
+   PROXY_PORTAL_TOKEN_FILE=/etc/mikrotik-mcp/portal.token
+   PROXY_PORTAL_BRIDGE_CERT=/etc/mikrotik-mcp/bridge-chain.pem
+   PROXY_PORTAL_BRIDGE_KEY=/etc/mikrotik-mcp/bridge-key.pem
+   ```
+
+5. Build the image from the repository. Use a distinct local tag when staging. Copy the token to the relay's private directory as `portal.token`. For a privately issued bridge certificate, put its trusted CA certificate in `portal-ca.crt` in the same directory. The private directory also holds `radius.secret`. Register the relay's egress IP with User Manager as a NAS. Supply its existing read-only WhatsApp policy directory, writable usage directory and writable ACME directory.
+
+   ```sh
+   docker build -t local/proxy-portal:rust deployments/whatsapp-proxy
+   ```
+
+   Use these container settings with the volume mounts from the [relay deployment](https://github.com/mikrotik-mcp/mikrotik-mcp/tree/master/deployments/whatsapp-proxy). Set `RADIUS_SERVER` to the User Manager authentication endpoint. Configure the dashboard's WhatsApp `publicHost`, `chatPort`, `mediaPort`, and portal URL settings to agree with the published mappings.
+
+   ```sh
+   WA_ACCESS_MODE=radius
+   PROXY_PORTAL_HOST=portal.alitorki.ir
+   PROXY_PORTAL_BRIDGE_URL=https://bridge.internal.example:9444/internal/portal
+   WA_PROXY_HOST=portal.alitorki.ir
+   WA_PORTAL_PORT=443
+   WA_CHAT_PORT=5222
+   WA_MEDIA_PORT=587
+   WA_ACME=true
+   RADIUS_SERVER=192.168.10.1:1812
+   ```
+
+   The bridge requires HTTPS on a network interface. A co-located deployment may use HTTP between two processes sharing the same loopback interface. Restrict its private port to the relay. Expose the public HTTPS portal and retain the MCP dashboard on its management network.
+
+| Public TCP port | Container TCP port | Purpose                          |
+| --------------- | ------------------ | -------------------------------- |
+| 80              | 80                 | ACME HTTP-01 and HTTPS redirects |
+| 443             | 8443               | Central HTTPS portal             |
+| 5222            | 5222               | WhatsApp chat                    |
+| 587             | 587                | WhatsApp media                   |
+
+If these ports already serve the WhatsApp relay, switch the existing ingress only after staging the new container. Preserve client source IPs for chat, media and portal traffic. A dedicated certificate for the new portal hostname is required. With fixed certificates, set `WA_ACME=false` and mount `server.crt` and `server.key` for the new hostname. Browsers sign in once on the new origin and may install the portal from that origin.
+
+## Enforce OpenVPN access at reconnect
+
+The image includes a private RADIUS authentication forwarder. Use it for an **OpenVPN-only NAS or an upstream explicitly scoped to OpenVPN**. RouterOS groups multiple PPP protocols under the same RADIUS service. On a NAS that also authenticates other PPP services, isolate the OpenVPN NAS or apply the equivalent access check in the OpenVPN-specific virtual server at the RADIUS gateway. [MikroTik RADIUS client and PPP service documentation](https://help.mikrotik.com/docs/spaces/ROS/pages/328097/RADIUS)
+
+Set `PROXY_PORTAL_OVPN_RADIUS_BIND` to the relay's private IP and a dedicated UDP port (for example `192.168.10.30:18120`) and `PROXY_PORTAL_OVPN_NAS_IP` to the expected source address of that NAS. Route the NAS's authentication requests to that socket. Configure the same shared secret on the OVPN NAS-to-relay and relay-to-User Manager hops. Enable Message-Authenticator on requests and require it in replies. Preserve accounting on the upstream accounting service. Configure a NAS timeout sufficient for both the User Manager and MCP policy checks. Remove alternate direct authentication paths and matching local PPP secrets for accounts governed here before relying on native denial.
+
+The listener authenticates requests and replies, forwards PAP or MS-CHAP packets, and checks current dashboard policy before returning Access-Accept. An unavailable policy service denies access. Use a separate test account to check an allowed login, revoke the grant, then attempt a fresh login with the same file. The native check requires this gateway configuration. Tunnelling EAP methods with a separate inner identity requires policy enforcement at their RADIUS terminator.
+
+## Personal usage and devices
+
+The signed-in overview offers 1, 7, 30 and 90 UTC calendar days. Reports combine recorded uploads, downloads and connection starts, with daily series and a service breakdown. Collection begins when the corresponding sampler is active. WireGuard has byte counters and a recent-handshake indicator. A WireGuard handshake does not identify a separate device or count a new session. Shared-IP WhatsApp traffic without a unique account assignment is excluded from personal reports.
+
+A portal device counts as active when its browser signed in or refreshed the account overview in the past five minutes. Visible tabs refresh every minute. Signed-in browsers are listed separately from active network connections. Revoking a browser invalidates its saved portal session and releases its WhatsApp network grant. A verified RADIUS OpenVPN connection can also be disconnected individually. Raw TCP connections and WireGuard handshakes lack a stable physical-device identity. Users can inspect them and manage the browsers and connections that support individual revocation.
+
+Browser cookies are host-only, Secure and HttpOnly. RADIUS Session-Timeout caps the session, and expiry is persisted across process restarts. Profile downloads and usage responses are never saved in the service worker cache. The central page accepts only same-origin actions. It checks access again when a profile is requested, including from an existing browser session.
