@@ -15,8 +15,8 @@ description: "Find the MCP server, Portal Atlas and relay images and verify your
 Each image has its own version numbers. Pin a version tag for scheduled upgrades, or pin the published index digest for an immutable reference. The `latest` tag follows the image publisher's selected release. Docker chooses the matching Linux architecture from the published index.
 
 ```sh
-docker buildx imagetools inspect alimaster/mikrotik-portal-atlas:1.4.1
-docker pull alimaster/mikrotik-portal-atlas:1.4.1
+docker buildx imagetools inspect alimaster/mikrotik-portal-atlas:1.5.0
+docker pull alimaster/mikrotik-portal-atlas:1.5.0
 ```
 
 Record the top-level `Digest` and check for the host's platform. On RouterOS, select this release in the container's remote-image field and follow the service guide for its network, mounts and credentials. Pulling an image leaves running services on their existing deployment until you schedule the upgrade.

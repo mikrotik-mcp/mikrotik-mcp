@@ -91,7 +91,7 @@ COPY --from=portal-runtime / /
 LABEL org.opencontainers.image.title="MikroTik MCP Portal Atlas" \
       org.opencontainers.image.description="Official MikroTik MCP account portal for RADIUS sign-in, personal VPN profiles, proxy access, device management and usage reports" \
       org.opencontainers.image.authors="Ali Torki" \
-      org.opencontainers.image.version="1.4.1" \
+      org.opencontainers.image.version="1.5.0" \
       org.opencontainers.image.url="https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal" \
       org.opencontainers.image.source="https://github.com/mikrotik-mcp/mikrotik-mcp"
 EXPOSE 443/tcp 5222/tcp 587/tcp 8443/tcp 80/tcp

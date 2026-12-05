@@ -59,7 +59,7 @@ MikroTik MCP publishes Portal Atlas as `alimaster/mikrotik-portal-atlas` on Dock
 **Docker.** To deploy a specific release and use the same version during recovery, pull the versioned tag:
 
 ```sh
-docker pull alimaster/mikrotik-portal-atlas:1.4.1
+docker pull alimaster/mikrotik-portal-atlas:1.5.0
 ```
 
 To follow the current release, pull the `latest` tag instead:
@@ -70,7 +70,7 @@ docker pull alimaster/mikrotik-portal-atlas:latest
 
 Docker selects the matching architecture automatically. A pull downloads the image. An existing container continues to use its previous image until you recreate it with the new image and its existing mounts.
 
-**RouterOS.** In **Containers**, use `https://registry-1.docker.io` as the registry and enter `alimaster/mikrotik-portal-atlas:1.4.1` in **Remote Image**. RouterOS pulls the image directly from Docker Hub.
+**RouterOS.** In **Containers**, use `https://registry-1.docker.io` as the registry and enter `alimaster/mikrotik-portal-atlas:1.5.0` in **Remote Image**. RouterOS pulls the image directly from Docker Hub.
 
 ## Configure the gateway
 
@@ -152,6 +152,14 @@ The listener authenticates requests and replies, forwards PAP or MS-CHAP packets
 Select **English** or **فارسی** on the sign-in card or in the account header. On the first visit the portal uses a supported browser language and falls back to English. A manual selection is saved in that browser. You can switch languages during a session, including in the installed app. The installed app uses the English name **Proxy Portal** in both languages.
 
 Persian uses a right-to-left layout and the portal serves the Estedad font from its own domain. Account names, addresses, connection links and downloaded configurations keep their original values. [Estedad font and license](https://github.com/aminabedi68/Estedad)
+
+## Remember a browser or use a passkey
+
+Select **Keep me signed in** to remember this browser for up to 30 days. A shorter RADIUS session limit takes precedence. Clearing the checkbox creates a browser-session cookie. Signing out or revoking the browser ends its session early. WhatsApp network grants keep their own expiry.
+
+Open the portal at its configured public HTTPS address. Sign in with your RADIUS password, go to **Devices → Passkeys**, and confirm your password to add a key. Follow your browser’s prompt to save the key on a device or in a password manager. On your next visit, open the same HTTPS address (including the port), enter your RADIUS username, and choose **Sign in with a passkey**. You can remove a key under **Devices → Passkeys**.
+
+Passkey login requires a supported browser and a private MCP bridge with passkey support. Each login checks the current User Manager account, its portal access, and the authorization from its last RADIUS password verification. Sign in with your password again to renew an expired authorization. Your password also remains available for a browser without passkey support.
 
 ## Update the installed portal
 
