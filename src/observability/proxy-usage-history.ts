@@ -382,6 +382,27 @@ export class ProxyUsageStore {
       };
     })();
   }
+  /** Public self-service queries must never select the shared traffic bucket or the user directory. */
+  seriesForAccount(
+    device: string,
+    protocol: ProxyProtocol,
+    username: string,
+    from: number,
+    to: number,
+  ) {
+    if (!username || username === sharedWhatsAppAccount) throw new Error("Missing named account");
+    const source = protocol === "whatsapp" ? "whatsapp-accounts" : protocol;
+    const series = this.db
+      .query<
+        { ts: number; downloadBytes: number; uploadBytes: number; connections: number },
+        [string, string, string, number, number]
+      >(`SELECT (bucket / 86400000) * 86400000 ts,
+      SUM(down) downloadBytes,SUM(up) uploadBytes,SUM(connections) connections FROM proxy_hour
+      WHERE device=? AND protocol=? AND username=? AND bucket BETWEEN ? AND ? GROUP BY ts ORDER BY ts`)
+      .all(device, source, username, from, to);
+    return { series, available: this.source(device, source)?.lastSample != null };
+  }
+
   accountReport(
     device: string,
     protocol: ProxyProtocol,
