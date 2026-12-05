@@ -1,7 +1,16 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { mkdtempSync, rmSync } from "node:fs";
+import { rejects } from "node:assert/strict";
+import {
+  chmodSync,
+  linkSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { openSqliteStore } from "../src/observability/store";
@@ -106,3 +115,43 @@ test("historic login and container credentials stay private in detail, exports a
     store.close();
   }
 });
+
+test.skipIf(process.platform === "win32")(
+  "protects the audit database and sidecars without changing its parent or link targets",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "audit-modes-"));
+    const path = join(dir, "events.db");
+    try {
+      chmodSync(dir, 0o755);
+      const store = await openSqliteStore(path);
+      try {
+        for (const file of [path, `${path}-wal`, `${path}-shm`])
+          expect(statSync(file).mode & 0o777).toBe(0o600);
+        // An older writer left a readable main file and active sidecars behind.
+        for (const file of [path, `${path}-wal`, `${path}-shm`]) chmodSync(file, 0o644);
+        const reopened = await openSqliteStore(path);
+        try {
+          for (const file of [path, `${path}-wal`, `${path}-shm`])
+            expect(statSync(file).mode & 0o777).toBe(0o600);
+        } finally {
+          reopened.close();
+        }
+      } finally {
+        store.close();
+      }
+      expect(statSync(dir).mode & 0o777).toBe(0o755);
+      const unrelated = join(dir, "other");
+      writeFileSync(unrelated, "not a database");
+      chmodSync(unrelated, 0o644);
+      const linkedDb = join(dir, "linked.db");
+      symlinkSync(unrelated, `${linkedDb}-wal`);
+      await rejects(openSqliteStore(linkedDb));
+      rmSync(`${linkedDb}-wal`);
+      linkSync(unrelated, `${linkedDb}-shm`);
+      await rejects(openSqliteStore(linkedDb));
+      expect(statSync(unrelated).mode & 0o777).toBe(0o644);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);

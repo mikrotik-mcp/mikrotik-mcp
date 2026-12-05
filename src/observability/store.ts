@@ -10,7 +10,15 @@
  * minimal — insert, filtered select, get-by-id, prune. All analytics live in the
  * pure `stats.ts` so they need no database and stay unit-testable.
  */
-import { mkdirSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fchmodSync,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+} from "node:fs";
 import { dirname } from "node:path";
 import type { Database } from "bun:sqlite";
 import { auditArguments, auditOutput, redactAuditText } from "./event";
@@ -320,20 +328,56 @@ class SqliteEventStore implements EventStore {
   }
 }
 
+/** SQLite derives new sidecar permissions from the main file. Secure previous sidecars before reopening. */
+function protectAuditFile(path: string, create: boolean) {
+  let fd: number;
+  try {
+    fd = openSync(
+      path,
+      constants.O_RDWR |
+        constants.O_NOFOLLOW |
+        constants.O_NONBLOCK |
+        (create ? constants.O_CREAT : 0),
+      0o600,
+    );
+  } catch (error) {
+    if (!create && (error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  try {
+    const file = fstatSync(fd);
+    const uid = process.getuid?.();
+    if (!file.isFile() || file.nlink !== 1 || (uid !== undefined && file.uid !== uid))
+      throw new Error(
+        "Dashboard audit storage requires a single-link regular file owned by the service.",
+      );
+    if (uid !== undefined && (file.mode & 0o077) !== 0) fchmodSync(fd, 0o600);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /**
  * Open (or create) a SQLite-backed event store at `path` (`:memory:` for an
  * ephemeral store). Dynamically imports `bun:sqlite` so this module is safe to
  * reference from Node-loaded code paths that never call it.
  */
 export async function openSqliteStore(path: string): Promise<EventStore> {
-  // Ensure the parent directory exists (e.g. ~/.mikrotik-mcp) for file-backed
-  // stores; skip for the special in-memory database.
   if (path !== ":memory:") {
-    try {
-      mkdirSync(dirname(path), { recursive: true });
-    } catch {
-      // best-effort; opening the DB will surface a real failure
+    const parent = dirname(path);
+    mkdirSync(parent, { recursive: true, mode: 0o700 });
+    const dir = lstatSync(parent);
+    const uid = process.getuid?.();
+    if (
+      !dir.isDirectory() ||
+      (uid !== undefined && ((dir.mode & 0o022) !== 0 || (dir.uid !== uid && dir.uid !== 0)))
+    ) {
+      throw new Error(
+        "The dashboard audit directory must be protected against other local writers.",
+      );
     }
+    protectAuditFile(path, true);
+    for (const suffix of ["-wal", "-shm", "-journal"]) protectAuditFile(path + suffix, false);
   }
   const { Database } = await import("bun:sqlite");
   const db = new Database(path, { create: true });
