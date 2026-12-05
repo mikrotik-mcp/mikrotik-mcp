@@ -57,6 +57,7 @@ let mountRows: unknown[] = [],
 function cfg(extra: Record<string, unknown> = {}) {
   setConfig(
     MikrotikConfigSchema.parse({
+      dashboard: { dbPath: ":memory:" },
       defaultDevice: "home",
       devices: { home: { socks5: target }, other: {} },
       ...extra,

@@ -60,6 +60,7 @@ function submittedKey() {
 function config(readOnly = false) {
   setConfig(
     MikrotikConfigSchema.parse({
+      dashboard: { dbPath: ":memory:" },
       defaultDevice: "home",
       devices: { home: { mtproxy: target }, other: {}, shared: { mtproxy: target } },
       readOnly,
@@ -102,6 +103,7 @@ afterEach(() => {
 test("session audit decodes only managed identities for this router and checks its private bearer", async () => {
   setConfig(
     MikrotikConfigSchema.parse({
+      dashboard: { dbPath: ":memory:" },
       devices: { home: { mtproxy: { ...target, usageMetrics: true } } },
     }),
   );
@@ -311,7 +313,11 @@ test.each([
   "reconciliation classifies %s as %s and deletes with a fresh control-plane revision",
   async (disabledCount, accountStatus) => {
     setConfig(
-      MikrotikConfigSchema.parse({ defaultDevice: "home", devices: { home: { mtproxy: target } } }),
+      MikrotikConfigSchema.parse({
+        dashboard: { dbPath: ":memory:" },
+        defaultDevice: "home",
+        devices: { home: { mtproxy: target } },
+      }),
     );
     const sync = new MtproxyReconciler();
     request
@@ -346,7 +352,11 @@ test.each([
 
 test("reconciliation preserves credentials when User Manager fails or re-enables the account", async () => {
   setConfig(
-    MikrotikConfigSchema.parse({ defaultDevice: "home", devices: { home: { mtproxy: target } } }),
+    MikrotikConfigSchema.parse({
+      dashboard: { dbPath: ":memory:" },
+      defaultDevice: "home",
+      devices: { home: { mtproxy: target } },
+    }),
   );
   const sync = new MtproxyReconciler();
   request.mockResolvedValueOnce(reply([user])).mockResolvedValueOnce(reply(user));
@@ -366,7 +376,11 @@ test("reconciliation preserves credentials when User Manager fails or re-enables
 
 test("a scope/config change while rechecking an inactive account prevents removal", async () => {
   setConfig(
-    MikrotikConfigSchema.parse({ defaultDevice: "home", devices: { home: { mtproxy: target } } }),
+    MikrotikConfigSchema.parse({
+      dashboard: { dbPath: ":memory:" },
+      defaultDevice: "home",
+      devices: { home: { mtproxy: target } },
+    }),
   );
   const sync = new MtproxyReconciler();
   request.mockResolvedValueOnce(reply([user])).mockResolvedValueOnce(reply(user));
@@ -390,6 +404,7 @@ test("an operator can configure a longer finite credential lifetime for one devi
   expect(await (await route("users")).json()).toMatchObject({ maxCredentialHours: 24 });
   setConfig(
     MikrotikConfigSchema.parse({
+      dashboard: { dbPath: ":memory:" },
       defaultDevice: "home",
       devices: { home: { mtproxy: { ...target, maxCredentialHours: 72 } } },
     }),
@@ -540,6 +555,7 @@ test.each(["expiry", "revoke"] as const)(
   async (action) => {
     setConfig(
       MikrotikConfigSchema.parse({
+        dashboard: { dbPath: ":memory:" },
         defaultDevice: "home",
         access: { enabled: true, denyTools: ["list_mtproxy_users"] },
         devices: { home: { mtproxy: target } },
