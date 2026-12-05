@@ -93,8 +93,7 @@ Dates are epoch milliseconds; bounds/user are optional; offset defaults to zero.
 Authentication and the `list_ovpn_sessions` read policy apply even to cached results.
 Storage failure returns an error rather than fabricated empty history.
 
-Checks: `bun test tests/openvpn-history.bun.test.ts` covers the real SQLite store;
-`bunx vp test run tests/openvpn-history.spec.ts` covers the collector and API.
+The release tests cover the SQLite store, collector and API.
 
 ## Disconnect one connection
 

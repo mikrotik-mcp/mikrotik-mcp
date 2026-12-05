@@ -49,8 +49,7 @@ by installing this release or visiting the page.
   jumps and FastTrack blockers are shown before preview; safety checks still run
   against fresh router data before applying.
 
-The dashboard build and backend must be updated together. A running installed
-package does not pick up source changes in a separate checkout automatically.
+Upgrade the installed server to update the dashboard and backend together.
 
 ## Workflow
 
@@ -179,8 +178,7 @@ policies must be inspected against their snapshot before manual reconciliation.
 
 ## Verification
 
-`bunx vp test run tests/service-routing tests/observability/service-routing-view.spec.ts`
-covers policy scope, family separation, FastTrack/conflict handling, preview binding,
+The release tests cover policy scope, family separation, FastTrack/conflict handling, preview binding,
 read-back, ambiguous writes, authorization, failover hysteresis and UI confirmation.
 Domain, counter and live-polling component tests also cover wildcard boundaries,
 DNS consent/conflicts, decimal precision, counter resets and missing samples.

@@ -11,14 +11,8 @@ full AI client. Nothing to install — it runs via `bunx` (or `npx`).
 ## Quick start (UI)
 
 ```bash
-# Dev server (loads .env automatically via Bun), opens the web UI:
-bun run inspect
-
-# Or against the bundled build in dist/:
-bun run inspect:built
-
-# Or use the committed config (lets you pick a server in the UI):
-bun run inspect:config
+# Start the official Inspector against the installed MCP CLI:
+bunx @modelcontextprotocol/inspector mikrotik-mcp serve --config /absolute/path/devices.json
 ```
 
 This launches:
@@ -28,28 +22,18 @@ This launches:
 
 In the UI: click **Connect**, then open **Tools → List Tools** to browse the
 catalog, pick one (e.g. `list_interfaces`), fill its arguments, and **Run**.
-**Prompts → List Prompts** shows the 9 guided workflows. Set the **Logging level**
+**Prompts → List Prompts** shows the installed workflows. Set the **Logging level**
 to see the per-call `[device] Executing …` messages this server emits.
 
 > The proxy mints a session **auth token** at startup and the browser opens with
-> it pre-filled. To pin it: `MCP_PROXY_AUTH_TOKEN=$(openssl rand -hex 32) bun run inspect`.
+> it pre-filled. To pin it: set `MCP_PROXY_AUTH_TOKEN` to a private random value before launching the Inspector.
 > Override ports with `CLIENT_PORT` / `SERVER_PORT`. Avoid `DANGEROUSLY_OMIT_AUTH=true`.
 
 ## Passing connection details
 
-The dev scripts run `bun run src/cli.ts serve`, and Bun auto-loads `.env`, so the
-simplest path is to put your credentials in `.env` (copy `.env.example`). To set
-them inline instead, use the Inspector's `-e` flag:
-
-```bash
-bunx @modelcontextprotocol/inspector \
-  -e MIKROTIK_HOST=192.168.88.1 -e MIKROTIK_USERNAME=admin -e MIKROTIK_PASSWORD=•••• \
-  bun run src/cli.ts serve
-```
-
-The committed [`mcp-inspector.config.json`](https://github.com/mikrotik-mcp/mikrotik-mcp/blob/main/mcp-inspector.config.json) holds
-named entries you can edit (`mikrotik`, `mikrotik-built`, `mikrotik-http`) and
-select with `--server`.
+Pass the absolute path to the configuration used by your installed MCP server.
+Use an account with the permissions required for your checks. The account and
+SSH key path are read from that file. [Configure router access](/docs/guides/configuration)
 
 ## CLI mode (scriptable / CI)
 
@@ -57,21 +41,19 @@ select with `--server`.
 
 ```bash
 # List every tool
-bunx @modelcontextprotocol/inspector --cli bun run src/cli.ts serve --method tools/list
+bunx @modelcontextprotocol/inspector --cli mikrotik-mcp serve --config /absolute/path/devices.json --method tools/list
 
 # List prompts
-bunx @modelcontextprotocol/inspector --cli bun run src/cli.ts serve --method prompts/list
+bunx @modelcontextprotocol/inspector --cli mikrotik-mcp serve --config /absolute/path/devices.json --method prompts/list
 
 # Call a tool (connection-free — lists configured devices)
-bunx @modelcontextprotocol/inspector --cli bun run src/cli.ts serve \
+bunx @modelcontextprotocol/inspector --cli mikrotik-mcp serve --config /absolute/path/devices.json \
   --method tools/call --tool-name list_mikrotik_devices
 
-# Call a tool that hits the device (needs reachable creds in env/.env)
-bunx @modelcontextprotocol/inspector --cli bun run src/cli.ts serve \
+# Call a tool that hits the device (uses the device credentials in the selected config)
+bunx @modelcontextprotocol/inspector --cli mikrotik-mcp serve --config /absolute/path/devices.json \
   --method tools/call --tool-name list_interfaces --tool-arg type_filter=ether
 ```
-
-`bun run inspect:cli` is a shortcut for the first one.
 
 ## Multiple devices
 
@@ -79,8 +61,7 @@ When [several devices](/docs/guides/multi-device) are configured, every tool exp
 `device` argument. Target one from the CLI with `--tool-arg device=<name>`:
 
 ```bash
-MIKROTIK_DEVICES='{"defaultDevice":"site-a","devices":{ … }}' \
-bunx @modelcontextprotocol/inspector --cli bun run src/cli.ts serve \
+bunx @modelcontextprotocol/inspector --cli mikrotik-mcp serve --config /absolute/path/devices.json \
   --method tools/call --tool-name get_system_identity --tool-arg device=site-b
 ```
 
@@ -92,12 +73,11 @@ Run the server over HTTP, then point the Inspector at it:
 
 ```bash
 # Terminal 1 — serve over streamable-http
-MIKROTIK_HOST=192.168.88.1 bun run src/cli.ts serve --transport streamable-http --mcp-port 8000
+mikrotik-mcp serve --config /absolute/path/devices.json --transport streamable-http --mcp-port 8000
 
 # Terminal 2 — connect the Inspector UI to it
 bunx @modelcontextprotocol/inspector
 # then in the UI choose Transport "Streamable HTTP" and URL http://127.0.0.1:8000/mcp
-# (the mcp-inspector.config.json "mikrotik-http" entry is preconfigured for this)
 ```
 
 Or open the UI straight at the right target:
@@ -110,4 +90,4 @@ Or open the UI straight at the right target:
 | UI connects but tool calls error with "Failed to connect to MikroTik device" | Credentials/host are wrong or unreachable — verify with `mikrotik-mcp auth-check`. |
 | No `device` dropdown though you set devices                                  | A `device` selector only appears when **more than one** device is configured.      |
 | Port already in use                                                          | Set `CLIENT_PORT` / `SERVER_PORT`.                                                 |
-| Want raw logs                                                                | Set `MIKROTIK_LOG_LEVEL=debug` (the config's `mikrotik` server already does).      |
+| Want raw logs                                                                | Set `MIKROTIK_LOG_LEVEL=debug`.                                                    |

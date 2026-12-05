@@ -81,11 +81,11 @@ instructions; it does not independently prove that a router change took effect.
 
 ```bash
 # CLI flags
-bun run start --dashboard --dashboard-host 127.0.0.1 --dashboard-redact-input=true
-bun run start --dashboard --dashboard-port 9090 --dashboard-db ./events.db
+mikrotik-mcp serve --dashboard --dashboard-host 127.0.0.1 --dashboard-redact-input=true
+mikrotik-mcp serve --dashboard --dashboard-port 9090 --dashboard-db ./events.db
 
 # or env vars
-MIKROTIK_DASHBOARD__ENABLED=true bun run start
+MIKROTIK_DASHBOARD__ENABLED=true mikrotik-mcp serve
 ```
 
 Then open **http://127.0.0.1:9090/** in a browser on the same machine.
@@ -154,11 +154,7 @@ of a server that runs somewhere else and takes all data from it: the API, the
 live WebSocket and the SSE fallback. That machine opens no SSH connection to a
 router and stores no events.
 
-The page is the build on the machine that runs the command
-(`dist/ui/observability.html`, made by `bun run build:ui`, and included in an
-installed package). If that machine has no build, the server's page is used. The
-startup log line says which one. The file is read on each request, so a rebuild
-shows on the next browser refresh.
+The command serves the dashboard shipped in its installed package, with the remote dashboard as a fallback. The startup log identifies which one it uses.
 
 **On the server.** The dashboard port is the data source, so it must be enabled
 and reachable from the other machine. Set a token.

@@ -133,10 +133,4 @@ return routes, NAT uncertainty, ECMP, unmodelled routing state, gateway/egress
 mismatch, asymmetry, freshness/skew/integrity, ownership and access checks before
 storage lookup, cross-origin requests and bounded input.
 
-```bash
-bunx vp test run tests/paths
-bun run test:types
-bunx tsc --noEmit -p ui/tsconfig.json
-```
-
 These checks validate the offline model. Confirm actual delivery separately from a real client; no saved-configuration result proves production connectivity.

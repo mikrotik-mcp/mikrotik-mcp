@@ -26,11 +26,11 @@ anything you could not actually execute.
 Install and run directly on the host using Bun. Do not install or require Docker,
 Docker Desktop, Compose or another container runtime for this setup.
 
-Source of truth:
-- Repository: https://github.com/mikrotik-mcp/mikrotik-mcp
-- Read README.md, docs/getting-started.md, docs/configuration.md,
-  docs/connecting-clients.md, docs/transports.md and docs/security.md.
-- For multiple routers, read docs/multi-device.md.
+Official documentation:
+- Start at https://mikrotik-mcp.usestrict.dev/docs/guides/getting-started
+- Read configuration, connecting-clients, transports and security under
+  https://mikrotik-mcp.usestrict.dev/docs/guides/ .
+- For multiple routers, use https://mikrotik-mcp.usestrict.dev/docs/guides/multi-device
 - Use documentation matching the selected release. Verify commands and options
   against that version's --help and configuration schema. Do not copy old tool
   counts, invent options or assume every MCP client supports HTTP connections.
@@ -55,9 +55,8 @@ packageManager and engine requirements; install a compatible stable Bun from
 official sources only if needed. Do not downgrade or replace a working shared
 runtime without approval. Explain privileged operations before asking me to
 approve them through the OS; never ask for my administrator password in chat.
-Prefer the published @usex/mikrotik-mcp package for normal use. Install an
-explicit verified release, record its version, and check the executable works.
-Only build from source when necessary or requested. Resolve absolute executable
+Install an explicit verified release of the published @usex/mikrotik-mcp package.
+Record its version and check the installed executable works. Resolve absolute executable
 paths so GUI clients and background services do not depend on my shell PATH.
 
 3. Establish secure SSH access

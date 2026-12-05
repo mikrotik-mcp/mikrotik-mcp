@@ -55,9 +55,9 @@ The six new workspaces are **result-only**: opening, searching, copying or expor
 does not invoke a tool, run a probe, apply a plan or commit a transaction. Existing
 interactive views retain their established controls and authorization checks.
 
-## Build and compatibility
+## Compatibility
 
-Run `bun run build:ui` to produce self-contained `dist/ui/<id>.html` resources.
+The official package includes self-contained HTML resources for its app views.
 Tool UI metadata and resource registration share the same view IDs. Existing
 structured-result contracts are retained: when a tool already returns structured
 data, presentation metadata is added separately for the host rather than replacing

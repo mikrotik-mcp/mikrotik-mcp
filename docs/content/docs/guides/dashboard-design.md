@@ -143,18 +143,11 @@ The island uses bottom-anchored content and a 260ms non-bouncing resize, so clos
 does not jump the compact pill up to the old panel's top edge. Reduced motion
 removes the resize animation.
 
-## Running the actual dashboard
+## Open the dashboard
 
-The running MCP server serves the built dashboard on its configured dashboard port
-(normally `9091`). Run `bun run build:ui`, then reload that page. No router restart
-is needed to read a newly built HTML file.
-
-For UI development, `bun run dev:dashboard` serves the actual SPA on `127.0.0.1:9191`
-and proxies REST, WebSocket and SSE endpoints to the existing server on `9091`.
-It does not start the MCP server or inject fake device data. The proxy matches
-`/api/` endpoints, not the frontend `api.ts` module. An offline mock fixture named
-`design-preview.html` is not the application and must not be used as a dashboard
-entry point. Open `/` with a page hash instead.
+The [shared service](/docs/guides/shared-service) serves the packaged dashboard at
+`http://127.0.0.1:9090` by default. For a custom installation, use its configured
+dashboard address. Open the dashboard URL in a browser and select the page in the sidebar.
 
 Service Health's owning-router picker uses the shared `Select` component, with
 explicit loading, unavailable and empty-device placeholders. A router change
@@ -170,11 +163,4 @@ clears the previous router's selected targets and evidence.
 - `ui/observability/activity-model.ts`: interval validation, totals and update comparison.
 - `ui/observability/tailwind.css`: shared light/dark semantic tokens.
 
-Build with `bun run build:ui`. Navigation invariants are covered by
-`bunx vp test run tests/observability/navigation.spec.ts tests/observability/navigation-pins.spec.ts tests/observability/activity-model.spec.ts`. Type-check the UI with
-`bunx tsc --noEmit -p ui/tsconfig.json`. Visual checks should cover desktop and
-mobile, both themes, collapsed groups, search/no-results, hash navigation,
-Escape dismissal and keyboard focus. Also check pin/unpin, reload persistence,
-mobile shortcuts, unchanged versus changed chart samples, pause/reduced motion,
-empty/zero/error-only data, and exact tooltip/table counts. Shell and chart testing
-does not require router access; use explicitly labelled offline fixtures.
+The release tests cover navigation, saved pins, activity series and keyboard interaction.

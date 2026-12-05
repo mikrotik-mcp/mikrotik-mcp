@@ -182,13 +182,6 @@ in the local snapshot database. Storage failure is an operation error, not a
 successful recorded run. Histories show the latest 100 records; this version has
 no automatic deletion, tenant isolation or immutable/WORM storage.
 
-Run:
-
-```sh
-bunx vp test run tests/service-contracts tests/observability/bounded-request.spec.ts
-bun run tests/service-contracts/store.smoke.ts
-```
-
 Tests cover approved IP ranges, mixed DNS answers, exact IP pinning, DNS-only
 checks, latency/status failures, unknown evidence, native localhost TCP/TLS/HTTPS
 failure handling, fresh-export packet regressions, history/access checks, explicit

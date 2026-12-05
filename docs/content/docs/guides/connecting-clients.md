@@ -149,30 +149,6 @@ backslashes such as `C:\\Users\\you\\...`. This is a Bun server: do not replace
 Bun with Node.js. Never add a shell banner or other stdout output to the launcher;
 stdout carries the MCP protocol.
 
-### Running from source
-
-With this repository's dependencies installed, the same Bun command can run
-`src/cli.ts` instead of the installed bundle:
-
-```json
-{
-  "mcpServers": {
-    "mikrotik": {
-      "command": "/absolute/path/bun",
-      "args": [
-        "run",
-        "/absolute/path/mikrotik-mcp/src/cli.ts",
-        "serve",
-        "--transport",
-        "stdio",
-        "--config",
-        "/absolute/path/devices.json"
-      ]
-    }
-  }
-}
-```
-
 ## Claude and OpenAI apps
 
 ### Claude Desktop (stdio)

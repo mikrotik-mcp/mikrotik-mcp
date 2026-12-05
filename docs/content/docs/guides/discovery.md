@@ -1,31 +1,19 @@
 ---
-title: "Discovery \u2014 Neighbors, Topology & `bun run discover`"
-description: "Practical setup, operations and limits for Discovery \u2014 Neighbors, Topology & `bun run discover`."
+title: "Neighbor discovery and topology"
+description: "Find directly connected devices and onboard a neighbor from the topology dashboard."
 ---
 
 Find MikroTik devices on the local network (by MAC, before they even have an IP),
 visualise how they interconnect, and onboard new ones — all from MNDP (MikroTik
 Neighbor Discovery Protocol) and `/ip neighbor`.
 
-## `bun run discover` — list devices on the LAN
+## Discover devices from a managed router
 
-A standalone script that listens for MNDP announcements (UDP 5678) and prints
-each device's **MAC**, identity, IPv4, interface, board and RouterOS version:
-
-```bash
-bun run discover                 # ~6s listen, aligned table
-bun run discover --timeout 12    # longer window
-bun run discover --json | jq -r '.[].mac'   # just the MACs, scriptable
-```
-
-It sprays the MNDP request to the limited broadcast **and every interface's
-directed broadcast** (like WinBox), so it finds a device even when it's on a
-non-default-route NIC. The MAC it prints is what you put in a device config to
-reach the router over [MAC-Telnet](/docs/guides/transports) (Layer-2, no IP).
-
-The script reports how many external datagrams it received, which makes failures
-actionable: `received 0` usually means another tool (WinBox) is holding UDP 5678,
-or a host firewall is dropping inbound UDP.
+Select a connected router, then open **Network → Topology** or call `list_neighbors`.
+The router reports identities, addresses and MACs from its neighbor cache. Open a
+neighbor on the map to inspect it or prepare a device configuration. For a first
+router on a segment without an IP address, obtain its MAC from the device label
+or the Neighbors tab in WinBox and configure [MAC-Telnet](/docs/guides/transports).
 
 ## Neighbors / MNDP tools
 

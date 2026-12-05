@@ -19,7 +19,7 @@ updating the running server so its catalog includes the new tool.
 
 The MCP host queries City and ASN MMDB files with the maxmind library. Full matching records appear under `providers.city.data` and `providers.asn.data`. Lookups accept public IPv4 and IPv6 literals and stay on the host.
 
-At startup and daily at 03:00 UTC, the server checks the files in `assets/iplocation` on this repository's GitHub master branch. Changed downloads are checked against their Git blob hashes and opened before replacing the cached files in `~/.mikrotik-mcp/iplocation`. A failed update leaves previously loaded records available. Source checkouts can use the Git copies offline. npm installations need network access for the first download.
+At startup and daily at 03:00 UTC, the server checks the files in `assets/iplocation` on this repository's GitHub master branch. Changed downloads are checked against their Git blob hashes and opened before replacing the cached files in `~/.mikrotik-mcp/iplocation`. A failed update leaves previously loaded records available. npm installations need network access for the first download.
 
 Complete reports are cached for five minutes and partial reports for thirty seconds. Geolocation is approximate.
 

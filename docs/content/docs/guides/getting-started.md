@@ -40,17 +40,12 @@ mikrotik-mcp-service install
 Open `http://127.0.0.1:9090` to add routers, then connect your AI clients to
 `http://127.0.0.1:8000/mcp`. Update and restart later with `mikrotik-mcp-upgrade`.
 The same commands support Windows, macOS and Linux with systemd. See
-[Shared service deployment](/docs/guides/shared-service) for the source-checkout
-setup before publication, startup behavior and troubleshooting.
+[Shared service deployment](/docs/guides/shared-service) for startup behavior, updates and troubleshooting.
 
-### From source
+### Run the published Docker image
 
-```bash
-git clone https://github.com/mikrotik-mcp/mikrotik-mcp.git
-cd mikrotik-mcp
-bun install
-bun run start               # runs src/cli.ts serve (stdio transport)
-```
+Use the [Docker installation guide](/docs/guides/docker) for the official
+`alimaster/mikrotik-mcp` image and its persistent configuration.
 
 ## Verify connectivity
 

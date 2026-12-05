@@ -24,8 +24,6 @@ mikrotik-mcp-service install --config "path/to/devices.json"
 
 Relative paths are resolved before the service is registered. The service uses that file directly; it does not copy your credentials into a second config.
 
-> The service commands are new source changes after 6.11.0. Until a package containing them is published, run `bun scripts/service.ts install` from this checkout. It installs the two commands into Bun's global bin directory and copies the manager outside the checkout. You can then use the commands normally, even after moving the checkout. The application itself uses the installed global package.
-
 ## Connect your AI apps once
 
 Use **`http://127.0.0.1:8000/mcp`** as the Streamable HTTP MCP endpoint. The dashboard runs separately on **`http://127.0.0.1:9090`**.
@@ -76,7 +74,7 @@ The service manager stores its own metadata in `~/.mikrotik-mcp/service/`. Do no
 
 ### Command not found
 
-Run `bun pm --global bin` and ensure the printed directory is on your PATH. Open a new terminal after installing Bun. From a checkout, `bun scripts/service.ts install` also works directly.
+Run `bun pm --global bin` and ensure the printed directory is on your PATH. Open a new terminal after installing Bun. Verify that the published package includes the service commands with `mikrotik-mcp-service --help`.
 
 ### Port already in use
 

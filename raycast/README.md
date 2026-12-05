@@ -11,17 +11,19 @@ does the SSH/RouterOS work).
 Run the MCP server with the dashboard enabled:
 
 ```bash
-mikrotik-mcp serve --dashboard          # binds 0.0.0.0:9090 by default
+mikrotik-mcp serve --dashboard --dashboard-host 127.0.0.1 --dashboard-port 9090
 ```
 
 Set a token if you want the dashboard gated (recommended if it's reachable on your LAN).
 
 ## Setup
 
-Open any command's preferences (⌘,) and set:
+The published MCP package includes the browser dashboard. If the extension is already installed in Raycast, open a command's preferences (⌘,) and set:
 
 - **Dashboard URL** — e.g. `http://127.0.0.1:9090`
 - **Access Token** — the dashboard bearer token (leave empty if unset)
+
+For an installation without the extension, open the [official dashboard](https://mikrotik-mcp.usestrict.dev/docs/guides/observability) to use the network tools and reports.
 
 ## Commands
 
@@ -60,30 +62,6 @@ Open any command's preferences (⌘,) and set:
   baseline removal, entity/event deletion, counter reset) always ask for confirmation.
 - Charts are rendered with native substitutes (progress-icon gauges, unicode sparklines,
   colored tags) since Raycast has no chart kit.
-
-## Development
-
-This extension has its own npm dependencies and lockfile, separate from the
-Bun MCP server. Run these commands from `raycast/`:
-
-`react` and `react-dom` are pinned to `19.2.1`, matching the React runtime of the
-installed Raycast host. Charts use `react-dom/server` to render SVG, so upgrading
-React DOM independently of the host causes an incompatible-versions error.
-When updating these packages, verify the host runtime version first and keep
-both exact versions aligned with it.
-
-```bash
-npm ci           # install the extension's locked dependencies
-npm run dev      # ray develop (hot reload)
-npm run build    # type-check, then build command executables
-npm run lint     # ray lint
-```
-
-If Raycast reports **Missing executable. You might need to build the extension**,
-run `npm run build` in this directory. Then run `npm run dev` to import this
-checkout into Raycast and refresh its development commands. Installing packages
-alone does not compile the command entry points. See the
-[Raycast CLI documentation](https://developers.raycast.com/information/developer-tools/cli).
 
 ## Tunnel Bandwidth
 

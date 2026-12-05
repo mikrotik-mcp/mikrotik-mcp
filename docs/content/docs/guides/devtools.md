@@ -3,16 +3,7 @@ title: "Dashboard developer tools"
 description: "Practical setup, operations and limits for Dashboard developer tools."
 ---
 
-Run the MCP dashboard backend on localhost port 9091, then run:
-
-```sh
-bun run dev:tools
-```
-
-Open `http://127.0.0.1:9191/`. The DevFrame dock appears over the real dashboard.
-Click it and authorize using the one-time code printed in the development terminal.
-If 9191 is occupied, use `bun run dev:tools --port 9194`.
-The backend is separate; DevTools does not launch it or load a device configuration.
+The DevFrame dock helps maintainers inspect UI accessibility and public catalog metadata during development. For a deployed server, use [Live Feed](/docs/dashboard/feed) to inspect calls and the [MCP Inspector](/docs/guides/inspector) to check the published tool catalog. Dashboard contributors can start with the [contribution guide](https://github.com/mikrotik-mcp/mikrotik-mcp/blob/master/CONTRIBUTING.md).
 
 ## Included
 
@@ -27,11 +18,6 @@ The backend is separate; DevTools does not launch it or load a device configurat
 - **Accessibility:** axe-based audits of the current dashboard page, violation
   details and page highlights. Open the page you want to audit before running a scan.
 - **Shared Hub:** dock navigation, command palette, messages and appearance settings.
-
-Run `bun run gen:schemas` after catalog/schema changes. Data queries reread those
-generated public files; restart the dev server after navigation source changes.
-Run `bun run build:ui` to populate the build-artifact source. These are local
-development inputs, not measurements from a running router.
 
 ## MCP inspection
 
@@ -59,8 +45,7 @@ exact tool name and returns its schema, annotations, module, requirements and vi
 Neither function invokes the tool. Declared capabilities and enabled modules are
 not a guarantee that access policy or a specific router permits a call.
 
-The public `schemas/devtools-manifest.json` is generated alongside the catalog by
-`bun run gen:schemas`. View bindings use the same resolver as MCP registration;
+The public `schemas/devtools-manifest.json` is generated alongside the catalog. View bindings use the same resolver as MCP registration;
 Vite does not import tool handlers or the Bun-only server runtime.
 
 ## Boundaries

@@ -4,6 +4,14 @@ Thanks for helping out! This is a Bun-native MCP server that exposes MikroTik
 RouterOS as tools. This guide covers the layout and the one workflow that matters
 most: **adding a tool**.
 
+## Maintainer guides
+
+- [Development environment and release checks](.github/maintainers/development.md)
+- [Dashboard developer tools](.github/maintainers/dashboard-devtools.md)
+- [Documentation website](.github/maintainers/documentation.md)
+- [MCP server Docker publication](.github/maintainers/docker-publishing.md)
+- [Raycast extension development](.github/maintainers/raycast.md)
+
 ## Setup
 
 ```bash
@@ -119,3 +127,22 @@ the SchemaStore step.
 bun run schemastore:sync 6.26.0 --check
 bun run schemastore:sync 6.26.0
 ```
+
+## Release Portal Atlas
+
+The Portal Atlas gateway has its own version and Docker Hub repository. Keep the gateway Cargo package, lockfile, OCI version label and `PORTAL_VERSION` in the Bake file aligned. After the portal tests pass, sign in with push access to `alimaster/mikrotik-portal-atlas`. Run the following in `deployments/portal`:
+
+```sh
+docker buildx bake portal-release --push
+docker buildx imagetools inspect docker.io/alimaster/mikrotik-portal-atlas:1.4.1
+```
+
+Check that the published index contains runnable Linux AMD64 and ARM64 images and that both report the release version. Use the inspected index digest to promote the same content to `latest`:
+
+```sh
+image=docker.io/alimaster/mikrotik-portal-atlas
+docker buildx imagetools create --tag "${image}:latest" "${image}@sha256:<verified-index-digest>"
+docker buildx imagetools inspect "${image}:latest"
+```
+
+Verify that both tags resolve to the same index. For managed WhatsApp starts, record each platform manifest’s **config digest** in `src/whatsapp/images.ts` and test both architectures before releasing MCP. Update the version pinned in the operator guide and dashboard setup prompt.

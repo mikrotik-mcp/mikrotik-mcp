@@ -138,5 +138,4 @@ returned as text and errors are surfaced uniformly.
 ## Generated artifacts
 
 The `schemas/` JSON Schemas and the [tool reference](/docs/reference) are
-**generated from the same source** the server runs on (`bun run gen`), so they
-can never drift from the implementation. See [Development](/docs/guides/development).
+**generated from the same source** used by the packaged server. See [Development](/docs/guides/development).

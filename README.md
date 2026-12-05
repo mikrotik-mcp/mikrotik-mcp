@@ -4,12 +4,12 @@
   RouterOS management, diagnostics and evidence for your AI assistant.</p>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7C3AED.svg" /></a>
   <img alt="Bun runtime" src="https://img.shields.io/badge/runtime-Bun-06B6D4.svg" />
-  <a href="docs/README.md"><img alt="Documentation" src="https://img.shields.io/badge/docs-field%20guide-1F2937.svg" /></a>
+  <a href="https://mikrotik-mcp.usestrict.dev/docs"><img alt="Documentation" src="https://img.shields.io/badge/docs-field%20guide-1F2937.svg" /></a>
 </div>
 
 **MikroTik MCP** connects Claude, Codex and other MCP clients to one or more MikroTik routers. Inspect the network, investigate a connection, preview changes and verify the result. The server runs on **Bun** and uses SSH by default; no agent is required on the router.
 
-**[Documentation website →](docs/README.md)** · [Getting started](docs/content/docs/guides/getting-started.md) · [AI installation prompt](docs/content/docs/guides/installation-assistant.md) · [Tool reference](docs/content/docs/reference/index.md) · [Central Proxy Portal](docs/content/docs/guides/proxy-portal.md)
+**[Documentation website →](https://mikrotik-mcp.usestrict.dev/docs)** · [Getting started](https://mikrotik-mcp.usestrict.dev/docs/guides/getting-started) · [AI installation prompt](https://mikrotik-mcp.usestrict.dev/docs/guides/installation-assistant) · [Tool reference](https://mikrotik-mcp.usestrict.dev/docs/reference) · [Central Proxy Portal](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal)
 
 ## Get connected
 
@@ -38,7 +38,7 @@ Add this server to a local MCP client, replacing the example host, username and 
 }
 ```
 
-Import the matching **public** key into the intended RouterOS user, then verify connectivity with `auth-check` before making changes. The [setup guide](docs/content/docs/guides/getting-started.md) covers passwords, key creation and troubleshooting. Prefer one shared process? Follow [service deployment](docs/content/docs/guides/shared-service.md) and [client configuration](docs/content/docs/guides/connecting-clients.md). Docker is optional.
+Import the matching **public** key into the intended RouterOS user, then verify connectivity with `auth-check` before making changes. The [setup guide](https://mikrotik-mcp.usestrict.dev/docs/guides/getting-started) covers passwords, key creation and troubleshooting. Prefer one shared process? Follow [service deployment](https://mikrotik-mcp.usestrict.dev/docs/guides/shared-service) and [client configuration](https://mikrotik-mcp.usestrict.dev/docs/guides/connecting-clients). Docker is optional.
 
 ## Explore the dashboard
 
@@ -54,7 +54,7 @@ Open `http://127.0.0.1:9090`. The dashboard brings together:
 - **Controlled changes:** plans, Safe Mode, access scope, transactions, rollouts, snapshots and recovery workflows.
 - **MCP workspace:** tool-call tracing, configuration, memory, prompts and module controls.
 
-See [every dashboard page](docs/content/docs/dashboard/index.md), with full-page previews and instructions for its controls and limitations.
+See [every dashboard page](https://mikrotik-mcp.usestrict.dev/docs/dashboard), with full-page previews and instructions for its controls and limitations.
 
 <!-- Keep the GitHub video attachment URL alone so GitHub renders a player. -->
 
@@ -64,14 +64,14 @@ https://github.com/user-attachments/assets/f6dba72e-60f8-47ef-9045-2e871d92c8f0
 
 ## Documentation
 
-The new website lives in `docs/`. Run `cd docs && bun install --frozen-lockfile && bun run dev`, then open `http://localhost:4000`. It includes operational guides, all dashboard pages, the generated tool/configuration/prompt references and a clearly marked historical archive. [Build and deployment instructions](docs/README.md).
+Read the [official documentation](https://mikrotik-mcp.usestrict.dev/docs) for installation, dashboard guides, the tool catalog, configuration and prompts.
 
-| Start here                                                   | Continue with                                                                  |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| [Configuration](docs/content/docs/guides/configuration.md)   | [Multiple routers and failover](docs/content/docs/guides/endpoint-failover.md) |
-| [Docker and persistence](docs/content/docs/guides/docker.md) | [Publishing images](docs/content/docs/guides/docker-publishing.md)             |
-| [Security and access](docs/content/docs/guides/security.md)  | [Safe Mode](docs/content/docs/guides/safe-mode.md)                             |
-| [Development](docs/content/docs/guides/development.md)       | [Architecture](docs/content/docs/guides/architecture.md)                       |
+| Start here                                                                      | Continue with                                                                                     |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [Configuration](https://mikrotik-mcp.usestrict.dev/docs/guides/configuration)   | [Multiple routers and failover](https://mikrotik-mcp.usestrict.dev/docs/guides/endpoint-failover) |
+| [Docker and persistence](https://mikrotik-mcp.usestrict.dev/docs/guides/docker) | [Official Docker images](https://mikrotik-mcp.usestrict.dev/docs/guides/docker-publishing)        |
+| [Security and access](https://mikrotik-mcp.usestrict.dev/docs/guides/security)  | [Safe Mode](https://mikrotik-mcp.usestrict.dev/docs/guides/safe-mode)                             |
+| [Portal Atlas](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal)     | [Architecture](https://mikrotik-mcp.usestrict.dev/docs/guides/architecture)                       |
 
 Only manage routers you are authorized to control. Use scoped credentials, review write operations and keep recoverable backups. Safe Mode and multi-device rollback have practical limits; they do not replace verification.
 
@@ -81,4 +81,4 @@ Only manage routers you are authorized to control. Use scoped credentials, revie
 
 ### Scheduled tunnel bandwidth tests
 
-The dashboard and Raycast support manual and scheduled inter-router bandwidth tests with read-only path preflight, bounded load, persisted history, charts and selected-test comparisons. Optional Raycast background polling dispatches native macOS result notifications, including failures. Source interface/address fields describe route expectations, not forced binding. See the [bandwidth testing guide](docs/content/docs/guides/bandwidth-tests.md) for setup, credentials, restart behavior and notification requirements.
+The dashboard and Raycast support manual and scheduled inter-router bandwidth tests with read-only path preflight, bounded load, persisted history, charts and selected-test comparisons. Optional Raycast background polling dispatches native macOS result notifications, including failures. Source interface/address fields describe route expectations, not forced binding. See the [bandwidth testing guide](https://mikrotik-mcp.usestrict.dev/docs/guides/bandwidth-tests) for setup, credentials, restart behavior and notification requirements.

@@ -66,9 +66,7 @@ investigation workflow; this panel does not promise a real-time packet trace.
   migration. Existing records survive but have unknown indexes; new exports preserve
   decoded indexes. Template namespaces are isolated by sender and wire version.
 
-Offline checks: `bunx vp test run tests/investigations/flow-path.spec.ts
-tests/flows/exporter-decoder.spec.ts`, and
-`bun test tests/flows/store.bun.test.ts` for a real SQLite migration/reopen test.
+The release tests cover flow decoding, path attribution, and SQLite migration and reopen behavior.
 Production export arrival and router name lookup require separate live validation.
 
 References: [MikroTik Traffic Flow](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/traffic-flow/),

@@ -4,11 +4,10 @@ description: "Practical setup, operations and limits for Client checks, router m
 ---
 
 Three device-scoped dashboard workspaces share their handlers with 13 MCP tools.
-Build the UI once, then start the server with the dashboard:
+Start the installed MCP server with the dashboard enabled:
 
 ```bash
-bun run build:ui
-bun run start --dashboard --dashboard-port 9091 --config /absolute/path/devices.json
+mikrotik-mcp serve --dashboard --dashboard-port 9091 --config /absolute/path/devices.json
 ```
 
 Open **Investigate → Client Check**, **Operate → Router Migration**, or
@@ -149,17 +148,7 @@ Lists return the latest 100 records per router. Client histories contain observe
 migration plans contain configuration values. Protect this database like snapshots.
 Invitation expiry does not purge history; there is no automatic retention purge.
 
-Run offline checks with:
-
-```bash
-bunx vp test run tests/workspaces tests/observability/navigation.spec.ts
-bun run tests/workspaces/store.bun.ts
-bun run test:types
-bunx tsc --noEmit -p ui/tsconfig.json
-bun run build:ui
-```
-
-Checks exercise privacy canaries, bounded capabilities, concurrent result handling,
+The offline release checks exercise privacy canaries, bounded capabilities, concurrent result handling,
 SQLite isolation/fencing, mapping/dependency guards, backup ordering, rehearsal,
 staging and ambiguous Safe Mode outcomes with mocked device I/O. These tests do not
 prove a hardware migration on a real router. Perform that rehearsal on an isolated

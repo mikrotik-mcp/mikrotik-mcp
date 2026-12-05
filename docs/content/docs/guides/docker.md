@@ -7,18 +7,25 @@ The server is a single Bun process, so a container image is small and simple. It
 reaches the RouterOS device over the network via SSH, so the container only needs
 outbound access to the device.
 
-A ready-to-use **`docker-compose.yml`** ships in the repo root:
+Use the official Docker Hub image, `alimaster/mikrotik-mcp`. For a new installation, download the Compose file and example configuration from the matching MCP release into an empty deployment directory. These two files are sufficient to start the published server.
 
-```bash
-test -e devices.json || cp docker/devices.example.json devices.json
-# Edit devices.json: devices, credentials/key paths, dashboard.enabled, etc.
-docker compose pull mikrotik-mcp
-docker compose up -d mikrotik-mcp  # → http://localhost:8000/mcp
+```sh
+mkdir -m 700 mikrotik-deployment && cd mikrotik-deployment
+umask 077
+test -e docker-compose.yml || curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/mikrotik-mcp/mikrotik-mcp/6.32.0/docker-compose.yml
+test -e devices.json || curl -fsSLo devices.json https://raw.githubusercontent.com/mikrotik-mcp/mikrotik-mcp/6.32.0/docker/devices.example.json
 ```
 
-It requires an existing writable `devices.json`, runs HTTP by default and includes an optional `chatgpt` profile
-(a Cloudflare tunnel) — see [Deploying to ChatGPT Apps](#deploying-to-chatgpt-apps).
-The sections below explain the pieces it wires up.
+Open `devices.json` in your editor. Configure the devices you manage and set `dashboard.enabled` to `true` if you want the dashboard. Keep an existing installation's configuration and mounts when upgrading. Start the server with the selected release:
+
+```sh
+export MIKROTIK_IMAGE_TAG=6.32.0
+docker compose pull mikrotik-mcp
+docker compose up -d mikrotik-mcp
+docker compose ps mikrotik-mcp
+```
+
+The example binds the MCP endpoint to `http://127.0.0.1:8000/mcp` and the dashboard to `http://127.0.0.1:9090`. It includes an optional [ChatGPT tunnel profile](#deploying-to-chatgpt-apps).
 
 ## Host compatibility
 
@@ -56,12 +63,15 @@ or globally override `DOCKER_DEFAULT_PLATFORM`. Compose intentionally has no
 ### Windows PowerShell quick start
 
 Install/start Docker Desktop with its WSL2 backend and **Linux containers**, then
-run these commands from this repository's directory in PowerShell:
+create an empty deployment directory and obtain the release files in PowerShell:
 
 ```powershell
-if (-not (Test-Path -LiteralPath .\devices.json)) {
-  Copy-Item .\docker\devices.example.json .\devices.json
-}
+New-Item -ItemType Directory -Path mikrotik-deployment -ErrorAction Stop | Out-Null
+Set-Location mikrotik-deployment
+$release = 'https://raw.githubusercontent.com/mikrotik-mcp/mikrotik-mcp/6.32.0'
+Invoke-WebRequest "$release/docker-compose.yml" -OutFile docker-compose.yml
+Invoke-WebRequest "$release/docker/devices.example.json" -OutFile devices.json
+$env:MIKROTIK_IMAGE_TAG = '6.32.0'
 notepad .\devices.json
 # Configure your devices and set dashboard.enabled to true before starting.
 docker compose pull mikrotik-mcp
@@ -70,7 +80,7 @@ docker compose ps mikrotik-mcp
 ```
 
 Dashboard: **http://localhost:9090**; MCP: **http://localhost:8000/mcp**.
-The existing JSON is never overwritten by the copy step. Keep it UTF-8 and mount
+Keep the JSON in UTF-8 and mount
 SSH keys separately; a Windows key path in JSON is not a container path. For a
 different configuration file, set `$env:MIKROTIK_CONFIG_PATH = 'C:/path/devices.json'`
 before `docker compose up`; quote paths containing spaces. Named volumes keep
@@ -87,16 +97,12 @@ or Node.js is required when using the published image.
 ## Published image
 
 Docker Hub: **[alimaster/mikrotik-mcp](https://hub.docker.com/r/alimaster/mikrotik-mcp)**.
-The versioned `6.4.0` image provides `linux/amd64` and `linux/arm64`; Docker
-selects the matching architecture automatically. Compose uses `6.4.0` by default,
-with no implicit local build. Prefer a release tag for deliberate upgrades;
-`latest` moves only after explicit promotion and may point to an older release.
+The versioned image supports `linux/amd64` and `linux/arm64`. Docker selects the
+matching architecture. Compose uses `latest` by default. Set `MIKROTIK_IMAGE_TAG`
+to a version to keep subsequent pulls and restarts on the same release.
 
-```bash
-docker pull alimaster/mikrotik-mcp:latest
-# Optional: opt into the moving tag. Use the same override for pull and up.
-MIKROTIK_IMAGE_TAG=latest docker compose pull mikrotik-mcp
-MIKROTIK_IMAGE_TAG=latest docker compose up -d mikrotik-mcp
+```sh
+docker pull alimaster/mikrotik-mcp:6.32.0
 ```
 
 Pulling an image does not restart an existing container. `up -d` recreates the
@@ -104,68 +110,12 @@ service when its image/config changes while retaining the configured JSON and
 state mounts. Confirm pending configuration edits before recreation; never use
 `down -v` for an upgrade. Keep one writer per `devices.json`.
 
-For local development, build a separate tag and select it explicitly:
-
-```bash
-docker build --pull -t alimaster/mikrotik-mcp:local .
-MIKROTIK_IMAGE_TAG=local docker compose up -d --pull never mikrotik-mcp
-```
-
-Maintainers: use the **[Docker Hub publishing workflow](/docs/guides/docker-publishing)**.
-Push the versioned tag first, verify its remote manifest and pulled runtime, then
-promote that exact digest to `latest`. Publishing is separate from a Git release
-and does not restart an existing service.
-
 ## Minimal production image
 
-The repository Dockerfile pins **Bun 1.4.2 Alpine**, the latest stable release
-checked on October 3, 2026. All stages use the same Bun version; there is no Node
-runtime, Git, compiler toolchain, or package installation in the final image.
-To deliberately test a newer version, use `--build-arg BUN_VERSION=x.y.z`.
-The builder runs on `BUILDPLATFORM` and produces architecture-independent
-JavaScript and HTML; the final Bun image uses the requested target platform.
-This avoids QEMU/JSC failures during cross-platform builds. No `.node` binaries
-are copied from the builder. Even the private state directory and default JSON
-are prepared on `BUILDPLATFORM`: the final stage contains no `RUN`, so assembling
-the other architecture never executes its binaries. The state directory is
-owned by `bun` with mode `0700`; the seed JSON is `0600`.
-To publish both supported architectures, use
-`docker buildx build --platform linux/amd64,linux/arm64` with your desired output.
-Run the resulting image on matching hardware: Bun 1.4.2's x64 JavaScriptCore was
-observed aborting with `MemoryExhaustion` under QEMU on an ARM Docker Desktop host.
-Successful cross-building is not a native amd64 runtime validation; do not
-disable production JIT or skip verification to hide an emulation failure.
-
-For a local build on any supported host, `docker build -t mikrotik-mcp:local .`
-uses the engine's native architecture. For a two-architecture build without
-publishing, use a multi-platform-capable Buildx builder and an OCI output:
-
-```sh
-docker buildx build --platform linux/amd64,linux/arm64 --output type=oci,dest=mikrotik-mcp.oci.tar .
-```
-
-The `Docker portability` GitHub workflow builds and smoke-tests separately on
-native Ubuntu x86-64 and ARM64 runners (no QEMU). It checks the packaged Bun and
-MCP versions, non-root UID, healthcheck, dashboard HTML, MCP initialization and
-tool pagination, and a writable disposable JSON mount. The MCP port is changed
-in that fixture to verify that the healthcheck follows JSON settings. Containers
-have `--network none`, no real device credentials, and no published ports. This
-does not claim a Windows Desktop end-to-end test or verify live router access;
-CI results must pass before claiming native validation of a release.
-
-The multi-stage build installs the frozen lockfile with the repository's Bun
-settings, then uses Bun's bundler to minify the CLI and bundle ordinary runtime
-dependencies. SDK and Zod remain together; the Docker-only bundler also handles
-centrs' raw TypeScript directly. Published npm/MCPB builds remain unchanged.
-`ssh2`, `figlet` and their required dependencies remain file-backed. Only the
-banner's Small font ships; optional native SSH accelerators are omitted, using
-the same pure-JavaScript fallback as an install with lifecycle scripts disabled.
-
-The final image includes the dashboard and all MCP App views, prompts, schemas,
-built-in policies, offline flags and third-party notices. It excludes the source
-tree, library-only bundles, declarations, source maps, tests and build tools.
-`.dockerignore` is an allow-list so local `.env` files, router configs, keys,
-databases and host dependencies do not enter the build context.
+The published image includes the Bun runtime, MCP CLI, dashboard, app views,
+prompts, schemas and built-in policies. Its state directory belongs to the
+service user. The [official images guide](/docs/guides/docker-publishing) lists
+the separate portal and relay releases.
 
 The server runs as **UID/GID 1000 (`bun`)**. Persist its default databases,
 knowledge memory and backups at `/home/bun/.mikrotik-mcp`; Compose mounts a named
@@ -260,8 +210,7 @@ and transport require restarting the server; Docker port publishing must match.
 
 ### Single-file mount
 
-Use the complete JSON example and `docker run` command in the
-[README](/docs/guides/docker#persistent-devicesjson).
+Use the release configuration and Compose file from the [quick start](#windows-powershell-quick-start) or the shell commands at the top of this page.
 Mount the host file read-write at `/home/bun/.mikrotik-mcp/devices.json` and keep
 `mikrotik-state` mounted at its parent. The file must already exist; `--mount`
 fails for a missing source, and Compose uses `create_host_path: false` to avoid

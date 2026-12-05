@@ -52,8 +52,7 @@ refreshing the UI alone does not enrich existing history.
 Tunnel icon motion is decorative, can be paused and respects reduced-motion
 preferences. Opening results does not launch any additional reads or probes.
 
-Journey verification: `bunx vp test run tests/investigations` includes regression
-coverage for physical/logical ingress, conditional prefix/distance ranking, table
+Journey verification includes regression coverage for physical/logical ingress, conditional prefix/distance ranking, table
 isolation, equal-cost candidates, gateway mapping, incomplete evidence and collection
 of address/policy fields without secrets. These are offline tests, not client packet
 captures or proof of live path selection.
@@ -115,7 +114,7 @@ operational procedures; saved evidence is historical, not a live health assertio
 
 ## Verification
 
-`bunx vp test run tests/investigations/collect.spec.ts` covers identity joins,
+The collection tests cover identity joins,
 property minimisation, unknown/error semantics, exact target resolution,
 multi-device access checks, injection rejection, table limits and concurrency.
 Tests inject a reader and never contact a router.
