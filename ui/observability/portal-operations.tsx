@@ -1,13 +1,27 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import "./portal-report.css";
 import { z } from "zod";
 import { NumberInput, RowDrawer, RowMenu, RowMore, DetailList } from "./kit";
 import type { ReactNode } from "react";
 import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
+  Activity,
+  ArrowDownLeft,
+  ArrowUpRight,
   Cable,
+  ChartNoAxesCombined,
+  ChevronRight,
+  Clock3,
+  Eye,
+  Gauge,
+  History,
   KeyRound,
   ListChecks,
+  LogIn,
+  LogOut,
+  RefreshCw,
+  ShieldAlert,
+  ShieldMinus,
+  SlidersHorizontal,
   Unplug,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -22,12 +36,12 @@ import {
   MonitorButton,
   MonitorEmpty,
   MonitorNote,
-  MonitorPanel,
+  Segmented,
   MonitorSelect,
   StatusBadge,
 } from "./monitoring-ui";
 import { useProxyRead } from "./proxy-board";
-import { TrafficChart } from "./um-report-charts";
+import { ProxyHistoryBars } from "./proxy-usage";
 
 const count = z.number().int().nonnegative();
 const timestamp = count.max(8_640_000_000_000_000);
@@ -106,21 +120,23 @@ const shortDay = new Intl.DateTimeFormat(undefined, {
 });
 const dayMs = 86_400_000;
 const charged = new Set(["provisioning", "active", "revoking"]);
-const names: Record<string, string> = {
-  login: "Signed in",
-  logout: "Signed out",
-  overview: "Account overview delivered",
-  "capacity.update": "Changed router-wide capacity",
-  "resource.limit": "Reached the issuance limit",
-  "profile.open": "Downloaded connection settings",
-  "device.revoke": "Disconnected network sessions",
-  "network.renew": "Renewed network access",
-  "session.revoke": "Revoked a portal session",
-  "resource.issue": "Created a connection",
-  "resource.open": "Opened a connection",
-  "resource.revoke": "Revoked a connection",
-  "quota.update": "Updated an issuance limit",
-};
+const names = new Map(
+  Object.entries({
+    login: "Signed in",
+    logout: "Signed out",
+    overview: "Account overview delivered",
+    "capacity.update": "Changed router-wide capacity",
+    "resource.limit": "Reached the issuance limit",
+    "profile.open": "Downloaded connection settings",
+    "device.revoke": "Disconnected network sessions",
+    "network.renew": "Renewed network access",
+    "session.revoke": "Revoked a portal session",
+    "resource.issue": "Created a connection",
+    "resource.open": "Opened a connection",
+    "resource.revoke": "Revoked a connection",
+    "quota.update": "Updated an issuance limit",
+  }),
+);
 function InspectRow({
   title,
   kind,
@@ -308,25 +324,27 @@ function CredentialList({
   const [revoke, setRevoke] = useState<string | null>(null);
   return (
     <>
-      {username === null && (
+      <div className="portal-report-quota-fields">
+        {username === null && (
+          <QuotaEditor
+            key={`capacity-${view.capacity?.limit}`}
+            shared
+            view={view}
+            username={null}
+            canEdit={canEdit}
+            busy={busy}
+            mutate={mutate}
+          />
+        )}
         <QuotaEditor
-          key={`capacity-${view.capacity?.limit}`}
-          shared
-          view={view}
-          username={null}
-          canEdit={canEdit}
-          busy={busy}
-          mutate={mutate}
+          key={JSON.stringify([
+            username,
+            view.globalLimit,
+            view.overrides.find((o) => o.username === username)?.limit,
+          ])}
+          {...{ view, username, canEdit, busy, mutate }}
         />
-      )}
-      <QuotaEditor
-        key={JSON.stringify([
-          username,
-          view.globalLimit,
-          view.overrides.find((o) => o.username === username)?.limit,
-        ])}
-        {...{ view, username, canEdit, busy, mutate }}
-      />
+      </div>
       {view.items.length ? (
         <Table
           label="Issued portal connections"
@@ -409,64 +427,26 @@ function Connections({
   data,
   username,
   busy,
-  days,
   offset,
   setOffset,
   mutate,
-  drawKey,
 }: {
   data: PortalAccountHistory & { canDisconnect: boolean };
   username: string | null;
   busy: boolean;
-  days: number;
   offset: number;
   setOffset: (v: number) => void;
   mutate: Mutation;
-  drawKey: string;
 }) {
   const [confirm, setConfirm] = useState(false);
-  const end = Math.floor(data.asOf / dayMs) * dayMs;
-  const byDay = new Map(data.series.map((s) => [s.ts, s]));
-  const series = Array.from({ length: days }, (_, n) => {
-    const ts = end - (days - 1 - n) * dayMs;
-    return byDay.get(ts) ?? { ts, downloadBytes: 0, uploadBytes: 0 };
-  });
-  const axis = series.filter(
-    (_, i) => i === 0 || i === days - 1 || i % Math.max(1, Math.ceil(days / 5)) === 0,
-  );
   return (
     <>
-      {["waiting", "unconfigured", "unavailable", "unsupported"].includes(data.status) && (
-        <MonitorNote tone="warn">
-          The connection collector is {data.status}. Previously recorded measurements are retained.
-        </MonitorNote>
-      )}
-      {data.series.length > 0 && (
-        <div className="portal-traffic">
-          <div className="portal-traffic-legend" aria-label="Daily transfer chart legend">
-            <strong>Daily transfer</strong>
-            <span>Download</span>
-            <span>Upload</span>
-          </div>
-          <TrafficChart
-            drawKey={drawKey}
-            down={series.map((x) => x.downloadBytes)}
-            up={series.map((x) => x.uploadBytes)}
-            labels={axis.map((x) => shortDay.format(x.ts))}
-            label="Recorded daily download and upload"
-            card={(i) => ({
-              title: shortDay.format(series[i]!.ts),
-              sub: byDay.has(series[i]!.ts) ? "Recorded traffic" : "No recorded traffic",
-              rows: [
-                { label: "Download", value: bytes(series[i]!.downloadBytes), color: "var(--sig)" },
-                { label: "Upload", value: bytes(series[i]!.uploadBytes), color: "var(--warning)" },
-              ],
-            })}
-          />
-        </div>
-      )}
       <div className="portal-ops-subhead">
-        <strong>{data.intervalOnly ? "Observed peer intervals" : "Connection history"}</strong>
+        <h3 className="portal-report-heading">
+          <Cable aria-hidden="true" size={17} />
+          {data.intervalOnly ? "Observed peer intervals" : "Connection history"}
+          <span className="portal-report-tally">{data.total.toLocaleString()}</span>
+        </h3>
         {username &&
           data.canDisconnect &&
           (confirm ? (
@@ -580,7 +560,8 @@ function Connections({
             Previous
           </MonitorButton>
           <span>
-            {offset + 1}–{Math.min(data.total, offset + data.rows.length)} of {data.total}
+            {Math.min(offset + 1, data.total)}–{Math.min(data.total, offset + data.rows.length)} of{" "}
+            {data.total}
           </span>
           <MonitorButton
             size="sm"
@@ -595,15 +576,7 @@ function Connections({
   );
 }
 
-export function PortalOperationsPanel({
-  device,
-  protocol,
-  accounts,
-  account,
-  selectAccount,
-  canEdit,
-  title,
-}: {
+type OperationsProps = {
   device: string;
   protocol: PortalProtocol;
   accounts: string[];
@@ -611,10 +584,267 @@ export function PortalOperationsPanel({
   selectAccount: (name: string | null) => void;
   canEdit: boolean;
   title: string;
+};
+
+const windows = [
+  { value: 1, label: "Today" },
+  { value: 7, label: "7d" },
+  { value: 30, label: "30d" },
+  { value: 90, label: "90d" },
+];
+const eventIcons = new Map(
+  Object.entries({
+    login: LogIn,
+    logout: LogOut,
+    overview: Eye,
+    "profile.open": Eye,
+    "resource.open": Eye,
+    "resource.issue": KeyRound,
+    "resource.revoke": ShieldMinus,
+    "session.revoke": ShieldMinus,
+    "device.revoke": Unplug,
+    "resource.limit": ShieldAlert,
+    "network.renew": RefreshCw,
+    "quota.update": SlidersHorizontal,
+    "capacity.update": Gauge,
+  }),
+);
+function eventTone(action: string) {
+  if (action.endsWith(".revoke") || action === "resource.limit") return "warning";
+  if (action.endsWith(".update")) return "policy";
+  if (action === "login" || action === "resource.issue") return "access";
+  return "default";
+}
+
+function ReportPages({
+  label,
+  start,
+  pageSize,
+  total,
+  onChange,
+}: {
+  label: string;
+  start: number;
+  pageSize: number;
+  total: number;
+  onChange: (offset: number) => void;
 }) {
-  const username = account !== null && accounts.includes(account) ? account : null;
-  const [mode, setMode] = useState("activity");
+  if (!start && total <= pageSize) return null;
+  return (
+    <nav className="portal-ops-pages" aria-label={label}>
+      <MonitorButton
+        size="sm"
+        disabled={!start}
+        onClick={() => onChange(Math.max(0, start - pageSize))}
+      >
+        Previous
+      </MonitorButton>
+      <span>
+        {Math.min(total, start + 1)}–{Math.min(total, start + pageSize)} of {total}
+      </span>
+      <MonitorButton
+        size="sm"
+        disabled={start + pageSize >= total}
+        onClick={() => onChange(start + pageSize)}
+      >
+        Next
+      </MonitorButton>
+    </nav>
+  );
+}
+
+function ActivityTimeline({ entries }: { entries: Operations["activity"] }) {
+  const [detail, setDetail] = useState<Operations["activity"][number] | null>(null);
+  return (
+    <>
+      <ScrollArea
+        type="auto"
+        orientation="vertical"
+        className="portal-report-feed-scroll"
+        viewportProps={{ tabIndex: 0, role: "region", "aria-label": "Portal audit events" }}
+      >
+        <ol className="portal-report-feed">
+          {entries.map((event) => {
+            const Icon = eventIcons.get(event.action) ?? ListChecks;
+            const name = names.get(event.action) ?? event.action;
+            return (
+              <li key={event.id}>
+                <button
+                  type="button"
+                  className="portal-report-event"
+                  onClick={() => setDetail(event)}
+                >
+                  <span className="portal-report-event-icon" data-tone={eventTone(event.action)}>
+                    <Icon aria-hidden="true" size={14} />
+                  </span>
+                  <span className="portal-report-event-body">
+                    <strong>{name}</strong>
+                    <span>
+                      <bdi>{event.username || "All accounts"}</bdi> <i aria-hidden="true">·</i>{" "}
+                      {event.actor}
+                    </span>
+                    <time dateTime={new Date(event.at).toISOString()}>
+                      {dateTime.format(event.at)}
+                    </time>
+                  </span>
+                  <ChevronRight className="portal-report-event-open" aria-hidden="true" size={14} />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </ScrollArea>
+      {detail && (
+        <RowDrawer
+          open
+          onClose={() => setDetail(null)}
+          label="Portal activity"
+          title={names.get(detail.action) ?? detail.action}
+          storageKey="portal-operations"
+        >
+          <DetailList
+            items={[
+              { label: "Time", value: dateTime.format(detail.at) },
+              { label: "Account", value: detail.username || "All accounts" },
+              { label: "Actor", value: detail.actor },
+              { label: "Service", value: detail.protocol ?? "Portal" },
+              ...(detail.resourceId ? [{ label: "Connection ID", value: detail.resourceId }] : []),
+            ]}
+          />
+        </RowDrawer>
+      )}
+    </>
+  );
+}
+
+function TransferReport({ data, days }: { data: PortalAccountHistory; days: number }) {
+  const dayEnd = Math.floor(data.asOf / dayMs) * dayMs;
+  const from = dayEnd - (days - 1) * dayMs;
+  let download = 0;
+  let upload = 0;
+  let peakDay = 0;
+  let peakBytes = 0;
+  for (const sample of data.series) {
+    download += sample.downloadBytes;
+    upload += sample.uploadBytes;
+    const transferred = sample.downloadBytes + sample.uploadBytes;
+    if (transferred > peakBytes) {
+      peakDay = sample.ts;
+      peakBytes = transferred;
+    }
+  }
+  const total = download + upload;
+  const readout = (n: number) => (data.measured ? bytes(n) : "—");
+  return (
+    <>
+      <div className="portal-report-transfer-head">
+        <div>
+          <h3 className="portal-report-heading">
+            <ChartNoAxesCombined size={17} aria-hidden="true" />
+            Data transfer
+          </h3>
+          <p className="portal-report-range">
+            {from === dayEnd
+              ? shortDay.format(from)
+              : `${shortDay.format(from)} – ${shortDay.format(dayEnd)}`}{" "}
+            UTC
+          </p>
+        </div>
+        <StatusBadge
+          tone={data.status === "collecting" || data.status === "sampled" ? "good" : "warn"}
+        >
+          {data.status}
+        </StatusBadge>
+      </div>
+      <div className="portal-report-total">{readout(total)}</div>
+      <dl className="portal-report-directions">
+        <div>
+          <dt>
+            <ArrowDownLeft size={14} />
+            Download
+          </dt>
+          <dd>{readout(download)}</dd>
+        </div>
+        <div>
+          <dt>
+            <ArrowUpRight size={14} />
+            Upload
+          </dt>
+          <dd>{readout(upload)}</dd>
+        </div>
+      </dl>
+      {data.series.length ? (
+        <div className="portal-report-chart">
+          <ProxyHistoryBars
+            view="traffic"
+            data={{
+              from,
+              to: data.asOf,
+              bucketMs: dayMs,
+              series: data.series,
+              totals: { downloadBytes: download, uploadBytes: upload, connections: null },
+            }}
+          />
+        </div>
+      ) : (
+        <MonitorEmpty
+          compact
+          title={
+            data.measured ? "No recorded transfer in this window" : "No traffic measurements yet"
+          }
+        />
+      )}
+      <div className="portal-report-chart-foot">
+        {peakBytes > 0 && days > 1 && (
+          <span>
+            Peak day <strong>{shortDay.format(peakDay)}</strong> · {bytes(peakBytes)}
+          </span>
+        )}
+        <span>
+          <Clock3 size={13} aria-hidden="true" />
+          {data.series.length.toLocaleString()} of {days} UTC {days === 1 ? "day" : "days"} with
+          samples
+        </span>
+      </div>
+    </>
+  );
+}
+
+export function PortalOperationsPanel(props: OperationsProps) {
   const [days, setDays] = useState(7);
+  const { device, protocol, account, accounts, selectAccount } = props;
+  if (account !== null && !accounts.includes(account)) {
+    return (
+      <MonitorNote tone="warn">
+        Reports are unavailable for this account.
+        <MonitorButton size="sm" onClick={() => selectAccount(null)}>
+          View all accounts
+        </MonitorButton>
+      </MonitorNote>
+    );
+  }
+  return (
+    <OperationsReport
+      key={JSON.stringify([device, protocol, account])}
+      {...props}
+      days={days}
+      setDays={setDays}
+    />
+  );
+}
+
+function OperationsReport({
+  device,
+  protocol,
+  accounts,
+  account: username,
+  selectAccount,
+  canEdit,
+  title,
+  days,
+  setDays,
+}: OperationsProps & { days: number; setDays: (days: number) => void }) {
+  const headingId = useId();
   const [offset, setOffset] = useState(0);
   const [itemOffset, setItemOffset] = useState(0);
   const [activityOffset, setActivityOffset] = useState(0);
@@ -664,15 +894,6 @@ export function PortalOperationsPanel({
       setRev((n) => n + 1);
     }
   }
-  const scope = q.toString();
-  const [previousScope, setPreviousScope] = useState(scope);
-  if (scope !== previousScope) {
-    setPreviousScope(scope);
-    setOffset(0);
-    setItemOffset(0);
-    setActivityOffset(0);
-    setMessage(undefined);
-  }
   const metricResponse = useMemo(
     () => (history.data === undefined ? undefined : historySchema.safeParse(history.data)),
     [history.data],
@@ -683,24 +904,32 @@ export function PortalOperationsPanel({
   );
   const metrics = metricResponse?.data;
   const inventoryData = inventoryResponse?.data;
-  const readError =
-    mode === "traffic"
-      ? (history.error ??
-        (metricResponse && !metricResponse.success
-          ? "Unexpected history response. Refresh after the dashboard upgrade."
-          : undefined))
-      : (inventory.error ??
-        (inventoryResponse && !inventoryResponse.success
-          ? "Unexpected inventory response. Refresh after the dashboard upgrade."
-          : undefined));
-  const total = (key: "downloadBytes" | "uploadBytes") =>
-    metrics?.measured ? bytes(metrics.series.reduce((s, r) => s + r[key], 0)) : "—";
+  const historyError =
+    history.error ??
+    (metricResponse && !metricResponse.success
+      ? "Unexpected history response. Refresh after the dashboard upgrade."
+      : undefined);
+  const inventoryError =
+    inventory.error ??
+    (inventoryResponse && !inventoryResponse.success
+      ? "Unexpected inventory response. Refresh after the dashboard upgrade."
+      : undefined);
   return (
-    <MonitorPanel
-      className="portal-ops"
-      title={`${title} · Portal operations`}
-      extra={
-        <div className="flex flex-wrap gap-2">
+    <section className="portal-report" aria-labelledby={headingId}>
+      <header className="portal-report-header">
+        <div className="portal-report-heading-group">
+          <span className="portal-report-heading-icon">
+            <Activity aria-hidden="true" size={23} />
+          </span>
+          <div>
+            <h2 id={headingId}>{title} report</h2>
+            <p>
+              {username === null ? "All RADIUS accounts" : <bdi>{username}</bdi>}{" "}
+              <span aria-hidden="true">/</span> <bdi>{device}</bdi>
+            </p>
+          </div>
+        </div>
+        <div className="portal-report-controls">
           <MonitorSelect
             value={username === null ? "*" : `u:${username}`}
             label="Operations account"
@@ -708,76 +937,18 @@ export function PortalOperationsPanel({
               { value: "*", label: "All accounts" },
               ...accounts.map((x) => ({ value: `u:${x}`, label: x })),
             ]}
-            onChange={(s) => {
-              selectAccount(s === "*" ? null : s.slice(2));
-              setOffset(0);
-              setMessage(undefined);
-            }}
+            onChange={(v) => selectAccount(v === "*" ? null : v.slice(2))}
           />
-          <MonitorSelect
-            value={String(days)}
-            label="Traffic window"
-            options={[1, 7, 30, 90].map((d) => ({
-              value: String(d),
-              label: d === 1 ? "Today" : `${d} days`,
-            }))}
-            onChange={(v) => {
-              setDays(Number(v));
-              setOffset(0);
-            }}
+          <MonitorButton
+            size="sm"
+            variant="ghost"
+            aria-label="Refresh portal report"
+            title="Refresh portal report"
+            icon={<RefreshCw size={14} />}
+            onClick={() => setRev((n) => n + 1)}
           />
         </div>
-      }
-    >
-      <div className="portal-ops-stats">
-        {[
-          {
-            icon: <KeyRound />,
-            label: "Issued in use",
-            v: inventoryData ? inventoryData.counts.inUse : "—",
-          },
-          {
-            icon: <Cable />,
-            label: metrics?.intervalOnly ? "Observed intervals" : "Connection starts",
-            v: metrics?.measured || metrics?.total ? metrics.total : "—",
-          },
-          { icon: <ArrowDownToLine />, label: "Download", v: total("downloadBytes") },
-          { icon: <ArrowUpFromLine />, label: "Upload", v: total("uploadBytes") },
-        ].map((x) => (
-          <div key={x.label}>
-            {x.icon}
-            <span>{x.label}</span>
-            <strong>{x.v}</strong>
-          </div>
-        ))}
-      </div>
-      {protocol === "whatsapp" && username === null && (
-        <p className="portal-ops-caption">
-          Transfer totals include traffic attributed to RADIUS accounts. Shared-IP connections
-          appear as unassigned in the history.
-        </p>
-      )}
-      <div className="portal-ops-subhead">
-        <nav className="portal-ops-tabs" aria-label="Portal operations">
-          {[
-            ["activity", "Activity"],
-            ["credentials", "Connections & limits"],
-            ["traffic", "Traffic history"],
-          ].map(([value, label]) => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={mode === value}
-              onClick={() => setMode(value!)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-        <MonitorButton variant="ghost" size="sm" onClick={() => setRev((n) => n + 1)}>
-          Refresh
-        </MonitorButton>
-      </div>
+      </header>
       {message && (
         <MonitorNote
           role={message.error ? "alert" : "status"}
@@ -786,110 +957,133 @@ export function PortalOperationsPanel({
           {message.text}
         </MonitorNote>
       )}
-      {readError && (
+      {inventoryError && (
         <MonitorNote role="alert" tone="bad">
-          {readError}
+          {inventoryError}
         </MonitorNote>
       )}
-      {mode === "traffic" && metrics && (
-        <Connections
-          key={q.toString()}
-          {...{
-            data: metrics,
-            username,
-            busy,
-            days,
-            offset,
-            setOffset,
-            mutate,
-            drawKey: `${q}|${days}`,
-          }}
-        />
-      )}
-      {mode === "credentials" && inventoryData && (
-        <CredentialList
-          key={q.toString()}
-          {...{ view: inventoryData, username, canEdit, busy, mutate }}
-        />
-      )}
-      {mode === "activity" &&
-        inventoryData &&
-        (inventoryData.activity.length ? (
-          <Table
-            label="Recent account activity"
-            head={["Time", "RADIUS account", "Action", "Performed by", "Service"]}
-          >
-            {inventoryData.activity.map((e) => (
-              <InspectRow
-                key={e.id}
-                title={names[e.action] ?? e.action}
-                kind="Portal activity"
-                details={[
-                  { label: "Time", value: dateTime.format(e.at) },
-                  { label: "Account", value: e.username || "All accounts" },
-                  { label: "Actor", value: e.actor },
-                  { label: "Service", value: e.protocol ?? "Portal" },
-                  ...(e.resourceId ? [{ label: "Connection ID", value: e.resourceId }] : []),
-                ]}
-              >
-                <td>{dateTime.format(e.at)}</td>
-                <th scope="row">
-                  <bdi>{e.username || "All accounts"}</bdi>
-                </th>
-                <td>
-                  <ListChecks size={13} /> {names[e.action] ?? e.action}
-                </td>
-                <td>{e.actor}</td>
-                <td>{e.protocol ?? "Portal"}</td>
-              </InspectRow>
-            ))}
-          </Table>
-        ) : (
-          <MonitorEmpty compact title="No recorded portal activity in this scope" />
-        ))}
-      {!(mode === "traffic" ? metrics : inventoryData) && !readError && (
-        <MonitorEmpty compact title="Loading portal operations…" />
-      )}
-      {inventoryData && !inventoryData.inventoryComplete && (
-        <MonitorNote tone="warn">
-          Telegram could not refresh its native inventory. Showing the last known issued
-          connections.
+      {historyError && (
+        <MonitorNote role="alert" tone="bad">
+          {historyError}
         </MonitorNote>
       )}
-      {inventoryData &&
-        mode !== "traffic" &&
-        (() => {
-          const activity = mode === "activity";
-          const count = activity ? inventoryData.counts.activity : inventoryData.counts.resources;
-          const start = activity ? activityOffset : itemOffset;
-          const change = activity ? setActivityOffset : setItemOffset;
-          if (count <= inventoryData.pageSize && !start) return null;
-          return (
-            <nav
-              className="portal-ops-pages"
-              aria-label={activity ? "Activity pages" : "Issued connection pages"}
-            >
-              <MonitorButton
-                size="sm"
-                disabled={start === 0}
-                onClick={() => change(Math.max(0, start - inventoryData.pageSize))}
-              >
-                Previous
-              </MonitorButton>
-              <span>
-                {Math.min(count, start + 1)}–{Math.min(count, start + inventoryData.pageSize)} of{" "}
-                {count}
+      <div className="portal-report-spread">
+        <section
+          className="portal-report-card portal-report-transfer"
+          aria-label="Traffic overview"
+        >
+          <div className="portal-report-window">
+            <Segmented
+              value={days}
+              label="Traffic window"
+              options={windows}
+              onChange={(value) => {
+                setDays(value);
+                setOffset(0);
+              }}
+            />
+          </div>
+          {metrics ? (
+            <TransferReport data={metrics} days={days} />
+          ) : (
+            <MonitorEmpty
+              compact
+              title={historyError ? "Traffic report unavailable" : "Loading traffic report…"}
+            />
+          )}
+        </section>
+        <section className="portal-report-card portal-report-activity" aria-label="Portal activity">
+          <div className="portal-report-card-head">
+            <h3 className="portal-report-heading">
+              <History size={17} aria-hidden="true" />
+              Portal activity
+            </h3>
+            {inventoryData && (
+              <span className="portal-report-tally">
+                {inventoryData.counts.activity.toLocaleString()}
               </span>
-              <MonitorButton
-                size="sm"
-                disabled={start + inventoryData.pageSize >= count}
-                onClick={() => change(start + inventoryData.pageSize)}
-              >
-                Next
-              </MonitorButton>
-            </nav>
-          );
-        })()}
-    </MonitorPanel>
+            )}
+          </div>
+          {inventoryData ? (
+            <>
+              {inventoryData.activity.length ? (
+                <ActivityTimeline entries={inventoryData.activity} />
+              ) : (
+                <MonitorEmpty compact title="No portal events in this scope" />
+              )}
+              <ReportPages
+                label="Activity pages"
+                start={activityOffset}
+                pageSize={inventoryData.pageSize}
+                total={inventoryData.counts.activity}
+                onChange={setActivityOffset}
+              />
+            </>
+          ) : (
+            <MonitorEmpty
+              compact
+              title={inventoryError ? "Activity unavailable" : "Loading activity…"}
+            />
+          )}
+        </section>
+      </div>
+      {metrics && (
+        <section
+          className="portal-report-card portal-report-records"
+          aria-label="Network connections"
+        >
+          <Connections
+            data={metrics}
+            username={username}
+            busy={busy}
+            offset={offset}
+            setOffset={setOffset}
+            mutate={mutate}
+          />
+          {protocol === "whatsapp" && username === null && (
+            <p className="portal-ops-caption">
+              Transfer totals include traffic attributed to RADIUS accounts. Shared-IP connections
+              appear as unassigned in the history.
+            </p>
+          )}
+        </section>
+      )}
+      {inventoryData && (
+        <details className="portal-report-card portal-report-limits">
+          <summary>
+            <span className="portal-report-heading">
+              <KeyRound size={17} aria-hidden="true" />
+              Issued connections &amp; limits
+            </span>
+            <span className="portal-report-summary-count">
+              {inventoryData.counts.inUse.toLocaleString()} in use
+            </span>
+            <ChevronRight aria-hidden="true" size={17} />
+          </summary>
+          <div className="portal-report-limits-body">
+            {!inventoryData.inventoryComplete && (
+              <MonitorNote tone="warn">
+                Telegram could not refresh its native inventory. Showing the last known issued
+                connections.
+              </MonitorNote>
+            )}
+            <CredentialList
+              view={inventoryData}
+              username={username}
+              canEdit={canEdit}
+              busy={busy}
+              mutate={mutate}
+            />
+            <ReportPages
+              label="Issued connection pages"
+              start={itemOffset}
+              pageSize={inventoryData.pageSize}
+              total={inventoryData.counts.resources}
+              onChange={setItemOffset}
+            />
+          </div>
+        </details>
+      )}
+    </section>
   );
 }

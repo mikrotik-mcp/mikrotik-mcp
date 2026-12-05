@@ -70,7 +70,10 @@ export function ProxyHistoryBars({
   data,
   view,
 }: {
-  data: Pick<ProxyUsageHistory, "from" | "to" | "bucketMs" | "series" | "totals">;
+  data: Pick<ProxyUsageHistory, "from" | "to" | "bucketMs"> & {
+    series: ({ ts: number } & Partial<ProxyUsageHistory["totals"]>)[];
+    totals: Pick<ProxyUsageHistory["totals"], "downloadBytes" | "uploadBytes" | "connections">;
+  };
   view: MetricView;
 }) {
   const { series, from, to, bucketMs, totals } = data;
@@ -95,7 +98,7 @@ export function ProxyHistoryBars({
       ? "UTC day"
       : `${bucketMs / dayMs}-day interval (UTC)`;
   const shortLabel = (t: number) =>
-    to - from <= dayMs ? clockStamp(t) : dayStamp(t, to - from >= 365 * dayMs);
+    hourly && to - from <= dayMs ? clockStamp(t) : dayStamp(t, to - from >= 365 * dayMs);
   return (
     <div className="proxy-history-plot">
       <div className="proxy-plot-legend">

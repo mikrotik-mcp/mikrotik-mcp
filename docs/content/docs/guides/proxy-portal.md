@@ -9,7 +9,7 @@ The public entry point is `https://portal.alitorki.ir/`. A user signs in with th
 
 ## Give an account access
 
-Open **Users & VPN → RADIUS & UM → Protocol access → Proxy portal access** on the router that hosts the accounts. Select a service, enable it, and choose the default for RADIUS accounts. An account exception can grant or block a single service. Switching the service off blocks access even for accounts with an explicit grant. The initial policy grants no services. A disabled User Manager account cannot use the portal.
+Open **Users & VPN → RADIUS & UM → Protocol access** and select the router. The access matrix shows each RADIUS account across all five protocols. Choose a column heading to edit the router policy, or choose the cell where an account and protocol meet to edit that account’s override. Review the change and save it. A disabled RADIUS account cannot sign in. Switching a protocol off blocks it for every account, including accounts with an explicit grant.
 
 | Service          | User receives                                              | Gateway setup                                                                                                                                                  |
 | ---------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -31,12 +31,12 @@ OpenVPN and WireGuard use a client identity previously assigned by the administr
 
 ## Monitor portal operations in RADIUS
 
-Open **Users & VPN → RADIUS & UM → Protocol access**, choose a protocol and open **Portal operations**. Set **All accounts combined** to bound total occupied slots for the protocol on this router. Blank keeps the pool unlimited. The **Default per account** and individual overrides apply within that pool. An in-progress issue or revocation occupies a slot until the gateway confirms its result. The account selector switches between a router-wide view and an individual RADIUS account. Selecting a name in the policy editor also selects that account in operations.
+Select a matrix cell and choose **View report** to see that account’s traffic, activity and issued connections for the selected protocol. Selecting a column heading shows the protocol across all accounts.
 
-- **Activity** records portal actions with the account, time, actor and service. The timeline includes sign-ins, profile downloads, connection creation and revocation. Select **Next** to read older entries.
-- **Connections & limits** lists issued connections and their lifecycle states. Set the default issuance limit under **All accounts** or select an account to set its override. An empty account limit inherits the default. A global zero pauses issuance for everyone. Lowering a limit preserves existing credentials. Use **Revoke** on a specific issued connection to withdraw it.
-- **Traffic history** shows daily download and upload totals and individual connection records. Choose a window of 1, 7, 30 or 90 UTC days. Each record includes its source IP, approximate location when available, observation times, duration and transfer counters. WhatsApp traffic shared by multiple accounts stays unassigned. WireGuard reports intervals of observed peer activity. A change of endpoint or a gap in observations starts a new interval.
-- Select an account in **Traffic history** to disconnect its current proxy or OpenVPN sessions. A disconnect permits a later reconnect while access is allowed. To withdraw a WireGuard profile, use its revoke action or block the account's WireGuard access. Read and write controls follow the dashboard operator's router and protocol scopes.
+- **Traffic overview** shows upload and download over 1, 7, 30 or 90 UTC days. Connection records include source IP, approximate location when available, observation times, duration and transfer counters. WireGuard reports intervals of observed peer activity. WhatsApp connections on a shared IP can remain unassigned.
+- **Portal activity** records sign-ins, downloads, issuance and revocation. Select an event for details or page back through older entries.
+- **Issued connections & limits** lists connection states and quota controls. **All accounts combined** sets a router-wide pool for that protocol. **Default per account** and personal overrides apply within that pool. Blank pool limits mean unlimited and blank personal overrides inherit the default. Lowering a limit preserves existing credentials. A pending gateway operation occupies its slot until confirmed.
+- Select an account to disconnect current proxy or OpenVPN sessions. A disconnect allows a later reconnect while access is granted. Use **Revoke** on an issued connection to withdraw the credential. For WireGuard, revoke the profile or block the account’s WireGuard access.
 
 ## Publish the portal
 
