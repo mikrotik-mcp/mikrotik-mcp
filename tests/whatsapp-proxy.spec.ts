@@ -37,7 +37,11 @@ const snapshot = () => ({
 });
 function configure(settings: typeof config | undefined = config) {
   setConfig(
-    MikrotikConfigSchema.parse({ defaultDevice: "r", devices: { r: { whatsapp: settings } } }),
+    MikrotikConfigSchema.parse({
+      dashboard: { dbPath: ":memory:" },
+      defaultDevice: "r",
+      devices: { r: { whatsapp: settings } },
+    }),
   );
 }
 function router(command: string) {
@@ -188,7 +192,13 @@ test("does not echo unsupported commands, oversized output or ambiguous containe
 });
 
 test("requires configured WhatsApp and container read access before probing", async () => {
-  setConfig(MikrotikConfigSchema.parse({ defaultDevice: "r", devices: { r: {} } }));
+  setConfig(
+    MikrotikConfigSchema.parse({
+      dashboard: { dbPath: ":memory:" },
+      defaultDevice: "r",
+      devices: { r: {} },
+    }),
+  );
   await expect(probeLocation()).rejects.toThrow("Configure a WhatsApp proxy container");
   configure();
   access.mockImplementation(() => {
