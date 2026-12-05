@@ -1,3 +1,4 @@
+import { initializeWireguardHistory } from "../observability/portal-wireguard-history";
 import { createPrivateKey, createPublicKey } from "node:crypto";
 import { lstat, mkdir, open } from "node:fs/promises";
 import { constants } from "node:fs";
@@ -76,6 +77,7 @@ async function openAccountDb(base: string) {
         device TEXT NOT NULL, username TEXT NOT NULL, day INTEGER NOT NULL, up INTEGER NOT NULL, down INTEGER NOT NULL,
         PRIMARY KEY(device,username,day)
       );`);
+    initializeWireguardHistory(db);
     return db;
   } catch (error) {
     db.close();

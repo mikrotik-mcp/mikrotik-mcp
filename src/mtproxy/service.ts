@@ -1,3 +1,8 @@
+import {
+  telegramResourceName,
+  telegramOwners,
+  sumTelegramCounters,
+} from "../proxy-portal/telegram-accounting";
 import { createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
@@ -291,8 +296,20 @@ export async function mtproxyDisconnectSupported(name: string): Promise<boolean>
 /** Cancel the current owners for one device-scoped native Telegram credential. */
 export async function disconnectMtproxySessions(name: string, username: string): Promise<void> {
   const device = mtproxyDeviceName(name);
-  const target = getDevice(device).mtproxy;
   const input = accountInput.parse({ username });
+  const ids = await telegramOwners(device, input.username, true);
+  const nativeIds = [credentialId(device, input.username), ...ids.keys()];
+  for (const id of nativeIds) {
+    try {
+      await disconnectNativeSessions(device, id);
+    } catch (error) {
+      if (!(error instanceof MtproxyError && error.status === 404 && nativeIds.length > 1))
+        throw error;
+    }
+  }
+}
+async function disconnectNativeSessions(device: string, id: string) {
+  const target = getDevice(device).mtproxy;
   if (!target) throw new MtproxyError(409, "MTProxy is not configured.");
   const guard = () => {
     assertDeviceAccess([device], "disconnect_proxy_user", "WRITE");
@@ -302,7 +319,6 @@ export async function disconnectMtproxySessions(name: string, username: string):
   if (!(await mtproxyDisconnectSupported(device))) {
     throw new MtproxyError(409, "This Telemt installation does not support session disconnect.");
   }
-  const id = credentialId(device, input.username);
   try {
     const response = await request(
       target,
@@ -347,8 +363,12 @@ export async function readMtproxySessionAudit(name: string) {
   }
   guard();
   const snapshot = parseProxySessionSnapshot(raw, "mtproxy");
+  const aliases = snapshot.sessions.some((s) => s.username?.startsWith("pa-"))
+    ? await telegramOwners(device)
+    : new Map<string, string>();
   const sessions = snapshot.sessions.flatMap((session) => {
-    const username = session.username && accountName(device, session.username);
+    const username =
+      session.username && (aliases.get(session.username) ?? accountName(device, session.username));
     return username ? [{ ...session, username }] : [];
   });
   return { ...snapshot, sessions };
@@ -362,10 +382,18 @@ export async function readMtproxyUsage(name: string) {
   const guard = () => requireCurrentTarget(device, "users", target);
   const result = await request(target, "/metrics", "GET", undefined, undefined, guard, "metrics");
   guard();
-  return parseMtproxyUsage(device, String(result.data));
+  const aliases = await telegramOwners(device);
+  const sample = parseMtproxyUsage(device, String(result.data), aliases);
+  if (aliases.size)
+    sample.users = await sumTelegramCounters(device, sample.uptimeMs, sample.users, aliases);
+  return sample;
 }
 
-export function parseMtproxyUsage(device: string, raw: string) {
+export function parseMtproxyUsage(
+  device: string,
+  raw: string,
+  aliases = new Map<string, string>(),
+) {
   const uptime = /^telemt_uptime_seconds (\d+(?:\.\d+)?)\s*$/m.exec(raw);
   const emitted =
     /^telemt_telemetry_user_series_users\{family="stats",status="emitted"\} (\d+)\s*$/m.exec(raw);
@@ -391,7 +419,7 @@ export function parseMtproxyUsage(device: string, raw: string) {
     /^telemt_user_(connections_total|connections_current|octets_from_client_total|octets_to_client_total)\{user="([A-Za-z0-9_.-]+)"\} (\d+)\s*$/gm;
   for (const match of raw.matchAll(lines)) {
     seen.add(match[2]!);
-    const name = accountName(device, match[2]!);
+    const name = aliases.has(match[2]!) ? match[2]! : accountName(device, match[2]!);
     if (!name) continue;
     const key = keys[match[1] as keyof typeof keys];
     const row = rows.get(name) ?? {};
@@ -527,7 +555,12 @@ export async function listMtproxy(ctx: ToolContext) {
 }
 
 /** Reads the current links for a single verified RADIUS identity without rotating its secret. */
-export async function accountMtproxyLinks(device: string, name: string) {
+export async function accountMtproxyLinks(
+  device: string,
+  name: string,
+  resourceId?: string,
+  createMissing = true,
+) {
   accountInput.parse({ username: name });
   const ctx = createContext(undefined, device);
   const target = getDevice(device).mtproxy;
@@ -535,13 +568,14 @@ export async function accountMtproxyLinks(device: string, name: string) {
   const guard = () => requireCurrentTarget(device, "users", target);
   guard();
   if (!(await hasAccount(ctx, name, false))) throw new MtproxyError(403, "Account unavailable.");
-  const id = credentialId(device, name);
+  const id = resourceId ? telegramResourceName(device, resourceId) : credentialId(device, name);
   const read = () => request(target, `/v1/users/${id}`, "GET", undefined, undefined, guard);
   let result;
   try {
     result = await read();
   } catch (error) {
-    if (!(error instanceof MtproxyError) || error.status !== 404) throw error;
+    if (!createMissing || resourceId || !(error instanceof MtproxyError) || error.status !== 404)
+      throw error;
     const expiresAt = new Date(
       Date.now() + (target.maxCredentialHours ?? defaultCredentialHours) * hour,
     ).toISOString();
@@ -610,6 +644,7 @@ export async function mutateMtproxy(
   ctx: ToolContext,
   action: Exclude<MtproxyAction, "users">,
   raw: unknown,
+  resourceId?: string,
 ) {
   const device = mtproxyDeviceName(ctx.device);
   if (!canManage(device, action))
@@ -619,7 +654,7 @@ export async function mutateMtproxy(
     throw new MtproxyError(409, "The private Telemt API is not configured for this router.");
   const input = (action === "issue" || action === "expiry" ? expiryInput : accountInput).parse(raw);
   const name = input.username;
-  const id = credentialId(device, name);
+  const id = resourceId ? telegramResourceName(device, resourceId) : credentialId(device, name);
   const guard = () => requireCurrentTarget(device, action, target);
   const path = `/v1/users/${id}`;
   if (action === "revoke") return deleteCredential(device, target, id, guard);
@@ -709,4 +744,53 @@ export async function mutateMtproxy(
       return { ok: true, pending: true, links };
     });
   }
+}
+
+/** Confirm both the persistent credential and existing sockets have been retired before recording success. */
+export async function retirePortalTelegram(device: string, id: string, legacyUser?: string) {
+  const native = legacyUser ? credentialId(device, legacyUser) : telegramResourceName(device, id),
+    target = getDevice(device).mtproxy;
+  if (!target) throw new MtproxyError(409, "MTProxy is not configured.");
+  const guard = () => {
+    requireCurrentTarget(device, "users", target);
+    requireCurrentTarget(device, "revoke", target);
+  };
+  const list = await request(target, "/v1/users", "GET", undefined, undefined, guard);
+  requireRevision(list.revision);
+  const exists = validate(z.array(userInfo), list.data).some((row) => row.username === native);
+  if (exists) {
+    const path = `/v1/users/${native}`;
+    const before = await request(target, path, "GET", undefined, undefined, guard);
+    validate(userInfo.extend({ username: z.literal(native) }), before.data);
+    // Deny new logins even if this relay cannot acknowledge closing its current streams.
+    let closeFailed = false;
+    try {
+      await disconnectNativeSessions(device, native);
+    } catch {
+      closeFailed = true;
+    }
+    const result = await deleteCredential(
+      device,
+      target,
+      native,
+      guard,
+      requireRevision(before.revision),
+    );
+    if (result.pending) throw new MtproxyError(409, "Telegram is applying the revocation.");
+    if (!closeFailed) return;
+  }
+  const audit = await request(
+    target,
+    "/v1/mcp/session-audit",
+    "GET",
+    undefined,
+    undefined,
+    guard,
+    "audit",
+  );
+  const snapshot = parseProxySessionSnapshot(audit.data, "mtproxy");
+  if (
+    snapshot.sessions.some((session) => session.username === native && session.state === "active")
+  )
+    throw new MtproxyError(409, "Telegram streams are still closing.");
 }

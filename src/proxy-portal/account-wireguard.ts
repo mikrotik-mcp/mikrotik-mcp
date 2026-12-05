@@ -1,3 +1,4 @@
+import { observeWireguardInterval } from "../observability/portal-wireguard-history";
 import { isIP } from "node:net";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -85,6 +86,20 @@ export async function syncVerifiedPeer(
   const rows = await queryPeers(device, key);
   if (rows.length === 0 && !enabled && allowMissing) return; // A removed peer is already inaccessible.
   const row = checkedPeer(rows, key, name, enabled);
+  if (enabled) {
+    const { resourceDb, resourceStoreMayExist } = await import("./resource-store");
+    if (
+      resourceStoreMayExist() &&
+      (await resourceDb((db) =>
+        db
+          .query(
+            "SELECT 1 FROM portal_resource WHERE device=? AND protocol='wireguard' AND identity=? AND state IN ('revoking','revoked','expired') LIMIT 1",
+          )
+          .get(device, key),
+      ))
+    )
+      throw new AccountError(409, "This WireGuard public key has been retired. Assign a new peer.");
+  }
   if (row.disabled === !enabled) return;
   allowed();
   const match = new Cmd("/interface wireguard peers find where")
@@ -180,6 +195,11 @@ export function startAccountWireguardSampler(device: string) {
                 row.rx === undefined ||
                 row.tx === undefined
               ) {
+                observeWireguardInterval(
+                  db,
+                  { device, username, peer },
+                  { at, active: false, ip: null, down: 0, up: 0, contiguous: false },
+                );
                 db.query("DELETE FROM portal_wg_presence WHERE device=? AND username=?").run(
                   device,
                   username,
@@ -206,17 +226,35 @@ export function startAccountWireguardSampler(device: string) {
                 up,
                 down,
               );
+              const online = !row.disabled && !!ip && age !== null && age <= 180;
+              const endpoint = isIP(ip) ? ip : null;
+              observeWireguardInterval(
+                db,
+                { device, username, peer },
+                {
+                  at,
+                  active: online,
+                  ip: endpoint,
+                  down,
+                  up,
+                  contiguous: !!recent && row.rx >= old.up && row.tx >= old.down,
+                },
+              );
               db.query("INSERT OR REPLACE INTO portal_wg_presence VALUES(?,?,?,?,?,?,?,?)").run(
                 device,
                 username,
                 peer,
                 at,
-                Number(!row.disabled && !!ip && age !== null && age <= 180),
-                isIP(ip) ? ip : null,
+                Number(online),
+                endpoint,
                 row.rx,
                 row.tx,
               );
             }
+            db.query("DELETE FROM portal_wg_interval WHERE device=? AND lastSeen<?").run(
+              device,
+              at - 90 * dayMs,
+            );
             db.query("DELETE FROM portal_wg_usage WHERE day<?").run(
               Math.floor(at / dayMs) * dayMs - 90 * dayMs,
             );

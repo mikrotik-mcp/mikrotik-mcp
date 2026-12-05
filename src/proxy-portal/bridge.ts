@@ -6,17 +6,49 @@ import { getConfig } from "../core/runtime";
 import { hasEnabledPortalAccount, readPortalAccess } from "../observability/portal-access";
 import type { OpenVpnHistoryStore } from "../observability/openvpn-history";
 import type { ProxyUsageStore } from "../observability/proxy-usage-history";
+import { accountOverview, revokeAccountDevice, startAccountWireguardSampler } from "./account";
+
 import {
-  accountOverview,
-  accountProfile,
-  revokeAccountDevice,
-  startAccountWireguardSampler,
-} from "./account";
+  issuePortalResource,
+  legacyPortalProfile,
+  listPortalResources,
+  openPortalResource,
+  recordPortalActivity,
+  resourceConnectionAllowed,
+  revokePortalResource,
+} from "./resources";
 
 type Stores = { usage?: ProxyUsageStore; openvpn?: OpenVpnHistoryStore };
 const protocols = ["openvpn", "wireguard", "mtproxy", "whatsapp", "socks5"] as const;
 
 const command = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("resources"), username: z.string() }),
+  z.strictObject({
+    action: z.literal("issueResource"),
+    username: z.string(),
+    protocol: z.enum(protocols),
+    label: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .regex(/^[^\p{Cc}]+$/u),
+    requestId: z.uuid(),
+  }),
+  z.strictObject({ action: z.literal("openResource"), username: z.string(), id: z.uuid() }),
+  z.strictObject({ action: z.literal("revokeResource"), username: z.string(), id: z.uuid() }),
+  z.strictObject({
+    action: z.literal("connectionAccess"),
+    username: z.string(),
+    protocol: z.literal("openvpn"),
+  }),
+  z.strictObject({
+    action: z.literal("activity"),
+    username: z.string(),
+    event: z.enum(["login", "logout", "network.renew", "session.revoke"]),
+    eventId: z.string().regex(/^[a-f0-9]{32}$/),
+    at: z.number().int().nonnegative().safe(),
+  }),
   z.strictObject({ action: z.literal("access"), username: z.string() }),
   z.strictObject({ action: z.literal("overview"), username: z.string(), days: z.number().int() }),
   z.strictObject({
@@ -59,23 +91,70 @@ export function portalBridgeHandler(device: string, token: string, stores: Store
     )
       return reply(400, {});
     try {
+      if (body.action === "activity") {
+        await recordPortalActivity(
+          device,
+          username,
+          body.event,
+          "user",
+          body.event === "network.renew" ? "whatsapp" : undefined,
+          undefined,
+          { id: body.eventId, at: body.at },
+        );
+        return reply(200, { ok: true });
+      }
       if (!(await hasEnabledPortalAccount(device, username))) return reply(403, {});
       const access = await readPortalAccess(device, username);
       const allowed = protocols.filter((p) => access[p]);
       if (!allowed.length) return reply(403, {});
+      if (body.action === "connectionAccess") {
+        return reply(200, {
+          allowed:
+            access[body.protocol] &&
+            (await resourceConnectionAllowed(device, username, body.protocol)),
+        });
+      }
+      if (body.action === "resources")
+        return reply(200, await listPortalResources(device, username, allowed));
+      if (body.action === "issueResource") {
+        if (!access[body.protocol]) return reply(403, {});
+        return reply(
+          200,
+          await issuePortalResource(device, username, {
+            protocol: body.protocol,
+            label: body.label,
+            requestId: body.requestId,
+          }),
+        );
+      }
+      if (body.action === "openResource") {
+        const profile = await openPortalResource(device, username, body.id);
+        if (
+          !(await hasEnabledPortalAccount(device, username)) ||
+          !(await readPortalAccess(device, username))[profile.protocol]
+        )
+          return reply(403, {});
+        return reply(200, profile);
+      }
+      if (body.action === "revokeResource")
+        return reply(200, await revokePortalResource(device, username, body.id));
       if (body.action === "access") return reply(200, { allowed });
       if (body.action === "overview") {
         if (![1, 7, 30, 90].includes(body.days)) return reply(400, {});
-        const overview = await accountOverview(device, username, allowed, stores, body.days);
+        const [overview, resources] = await Promise.all([
+          accountOverview(device, username, allowed, stores, body.days),
+          listPortalResources(device, username, allowed),
+        ]);
         if (!(await hasEnabledPortalAccount(device, username))) return reply(403, {});
         const current = await readPortalAccess(device, username);
         if (allowed.some((protocol) => !current[protocol])) return reply(403, {});
-        return reply(200, overview);
+        await recordPortalActivity(device, username, "overview");
+        return reply(200, { ...overview, resources });
       }
       if (body.action === "profile") {
         const protocol = allowed.find((p) => p === body.protocol);
         if (!protocol) return reply(403, {});
-        const profile = await accountProfile(device, username, protocol);
+        const profile = await legacyPortalProfile(device, username, protocol);
         if (
           !(await hasEnabledPortalAccount(device, username)) ||
           !(await readPortalAccess(device, username))[protocol]
@@ -85,13 +164,14 @@ export function portalBridgeHandler(device: string, token: string, stores: Store
       }
       if (body.action === "revoke" && typeof body.id === "string" && body.id.length <= 256) {
         await revokeAccountDevice(device, username, body.id, allowed);
+        await recordPortalActivity(device, username, "device.revoke");
         return reply(200, { ok: true });
       }
       return reply(400, {});
     } catch (error) {
       // Responses to the public portal must never include RouterOS errors or profile material.
       const status = (error as { status?: number } | null)?.status;
-      return reply(status === 404 || status === 409 || status === 403 ? status : 503, {});
+      return reply(status && [400, 403, 404, 409, 422, 429].includes(status) ? status : 503, {});
     }
   };
 }

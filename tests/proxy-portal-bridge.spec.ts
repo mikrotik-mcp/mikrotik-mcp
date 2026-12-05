@@ -11,6 +11,12 @@ const state = vi.hoisted(() => ({
   profile: vi.fn(),
   overview: vi.fn(),
   revoke: vi.fn(),
+  resources: vi.fn(),
+  issue: vi.fn(),
+  open: vi.fn(),
+  withdraw: vi.fn(),
+  audit: vi.fn(),
+  connection: vi.fn(),
 }));
 vi.mock("../src/observability/portal-access", () => ({
   hasEnabledPortalAccount: state.enabled,
@@ -21,6 +27,16 @@ vi.mock("../src/proxy-portal/account", () => ({
   accountProfile: state.profile,
   revokeAccountDevice: state.revoke,
   startAccountWireguardSampler: vi.fn(),
+}));
+
+vi.mock("../src/proxy-portal/resources", () => ({
+  legacyPortalProfile: state.profile,
+  listPortalResources: state.resources,
+  issuePortalResource: state.issue,
+  openPortalResource: state.open,
+  revokePortalResource: state.withdraw,
+  recordPortalActivity: state.audit,
+  resourceConnectionAllowed: state.connection,
 }));
 
 const handle = portalBridgeHandler("home", "private-test-token", {});
@@ -90,4 +106,49 @@ it("requires owner-private bearer storage and refuses filesystem aliases", () =>
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+describe("issued connections", () => {
+  const id = "550e8400-e29b-41d4-a716-446655440000";
+  it("uses the authenticated subject and validates the operation before reserving a slot", async () => {
+    const input = { protocol: "socks5", label: "Laptop", requestId: id };
+    state.issue.mockResolvedValue({ item: { id } });
+    expect((await call({ username: "alice", action: "issueResource", ...input })).status).toBe(200);
+    expect(state.issue).toHaveBeenCalledWith("home", "alice", input);
+    expect(
+      (await call({ username: "alice", action: "issueResource", ...input, protocol: "whatsapp" }))
+        .status,
+    ).toBe(403);
+    state.issue.mockRejectedValue({ status: 422 });
+    expect((await call({ username: "alice", action: "issueResource", ...input })).status).toBe(422);
+  });
+  it("rechecks the live permission before returning an issued profile", async () => {
+    state.open.mockResolvedValue({ protocol: "socks5", content: "fixture" });
+    state.policy.mockResolvedValueOnce({ socks5: true }).mockResolvedValue({});
+    const response = await call({ action: "openResource", username: "alice", id });
+    expect(response.status).toBe(403);
+    expect(await response.text()).not.toContain("fixture");
+  });
+  it("accepts queued events only via the authenticated private listener after signout", async () => {
+    const event = {
+      action: "activity",
+      username: "alice",
+      event: "logout",
+      eventId: "c".repeat(32),
+      at: 3600,
+    };
+    state.enabled.mockResolvedValue(false);
+    expect((await call(event, "wrong")).status).toBe(401);
+    expect((await call({ ...event, event: "quota.update" })).status).toBe(400);
+    expect((await call(event)).status).toBe(200);
+    expect(state.audit).toHaveBeenCalledExactlyOnceWith(
+      "home",
+      "alice",
+      "logout",
+      "user",
+      undefined,
+      undefined,
+      { id: event.eventId, at: 3600 },
+    );
+  });
 });

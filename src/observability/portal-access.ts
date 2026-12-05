@@ -221,7 +221,7 @@ function enqueue(db: Database, key: Key, accounts: Account[], only?: string) {
       username,
       enabled,
     );
-    if ((protocol === "mtproxy" || protocol === "openvpn") && enabled) {
+    if (protocol === "mtproxy" && enabled) {
       // These grants affect future requests. Neither protocol needs a new gateway credential here.
       db.query("DELETE FROM portal_relay_updates WHERE device=? AND protocol=? AND username=?").run(
         device,
