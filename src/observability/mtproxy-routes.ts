@@ -1,3 +1,4 @@
+import { nativePortalDecision } from "./portal-access";
 import { z } from "zod";
 import { createContext } from "../core/context";
 import { resolveDeviceName } from "../core/runtime";
@@ -45,6 +46,18 @@ export async function mtproxyRoutes(
     )
       return json({ error: "A same-origin JSON request is required." }, 403);
     const body: unknown = JSON.parse(await readOperationBody(req));
+    if (
+      action !== "revoke" &&
+      typeof body === "object" &&
+      body !== null &&
+      "username" in body &&
+      typeof body.username === "string" &&
+      (await nativePortalDecision(device, "mtproxy", body.username)) === false
+    )
+      return json(
+        { error: "Allow Telegram MTProxy for this RADIUS account in Proxy portal access first." },
+        409,
+      );
     const started = Date.now();
     let ok = false;
     try {
