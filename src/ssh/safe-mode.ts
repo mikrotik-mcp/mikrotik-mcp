@@ -592,3 +592,26 @@ export function getSafeModeManager(deviceName: string): SafeModeManager {
   }
   return m;
 }
+
+/** Return metadata for every currently active Safe Mode session across devices. */
+export function listActiveSafeModes(): Array<{
+  device: string;
+  active: boolean;
+  summary: string;
+}> {
+  const out: Array<{
+    device: string;
+    active: boolean;
+    summary: string;
+  }> = [];
+  for (const [device, mgr] of managers.entries()) {
+    if (mgr.isActive) {
+      out.push({
+        device,
+        active: true,
+        summary: mgr.status(),
+      });
+    }
+  }
+  return out;
+}

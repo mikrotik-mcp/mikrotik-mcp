@@ -8,6 +8,7 @@ import type { ListToolsResult } from "@modelcontextprotocol/sdk/types.js";
 import type { SendLog } from "./core/context";
 import { isListedTool, registerTools } from "./core/registry";
 import { registerUiResources } from "./core/ui-resources";
+import { registerLiveResources } from "./core/live-resources";
 import { VLAN_INSTRUCTIONS } from "./core/vlan-guidance";
 import { registerVlanKnowledgeResource } from "./core/vlan-resource";
 import { CONTAINER_INSTRUCTIONS } from "./core/container-guidance";
@@ -299,7 +300,9 @@ export function createServer(opts: { sendLog?: SendLog } = {}): CreatedServer {
       ],
     },
     {
-      capabilities: {},
+      capabilities: {
+        resources: { subscribe: true },
+      },
       instructions,
     },
   );
@@ -353,6 +356,7 @@ export function createServer(opts: { sendLog?: SendLog } = {}): CreatedServer {
   // MCP App views (`ui://…`) — interactive dashboards rendered inline by hosts
   // that support the Apps extension (Claude, ChatGPT). Plain clients ignore them.
   const uiViewCount = registerUiResources(server);
+  registerLiveResources(server);
   registerVlanKnowledgeResource(server);
   registerContainerKnowledgeResource(server);
   // Optionally paginate `tools/list` so a very large catalog (several hundred

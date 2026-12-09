@@ -18,6 +18,17 @@ export interface ToolContext {
   /** Error / failure message. */
   error: (message: string) => void;
   /**
+   * Emit an MCP `notifications/progress` update for the active tool call.
+   * No-op when the client did not supply a `progressToken` in `_meta`.
+   */
+  reportProgress?: (progress: number, total?: number, message?: string) => void;
+  /**
+   * Ask the connected MCP client for structured interactive confirmation or
+   * input via MCP Elicitation (`elicitation/create`). Returns `null` when the
+   * client does not advertise elicitation support (allowing a graceful fallback).
+   */
+  elicit?: (request: ElicitPrompt) => Promise<ElicitOutcome | null>;
+  /**
    * Name of the device this call targets, when the client selected one.
    * `undefined` means "use the configured default device".
    */
@@ -83,6 +94,22 @@ export interface ToolAccess {
 
 /** How a device command was actually carried. */
 export type DeviceTransport = "ssh" | "rest" | "mac-telnet";
+
+/** Structured prompt sent to an MCP client via `elicitation/create`. */
+export interface ElicitPrompt {
+  message: string;
+  requestedSchema: {
+    type: "object";
+    properties: Record<string, Record<string, unknown>>;
+    required?: string[];
+  };
+}
+
+/** Normalized outcome returned from an MCP Elicitation prompt. */
+export interface ElicitOutcome {
+  action: "accept" | "decline" | "cancel";
+  content?: Record<string, unknown>;
+}
 
 export type SendLog = (level: "info" | "error", message: string) => void;
 

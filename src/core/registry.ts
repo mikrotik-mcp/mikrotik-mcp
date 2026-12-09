@@ -658,20 +658,43 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         // skipped; the tool it runs comes through here on its own.
         const approvals = getConfig().approvals;
         if (!def.dispatcher && needsApproval(approvals, risk)) {
+          const targetDevice = def.noDevice ? undefined : resolveDeviceName(deviceName);
           const decision = checkApproval(approvals!, {
             tool: def.name,
             title: def.title,
             risk,
-            device: def.noDevice ? undefined : resolveDeviceName(deviceName),
+            device: targetDevice,
             args: rest,
             shownArgs: redact(rest),
             reason: typeof reason === "string" ? reason : undefined,
           });
           if (!decision.allowed) {
-            logger.info(`Approval needed for ${def.name}`);
-            return { content: [{ type: "text", text: decision.text }], isError: true };
+            // If the MCP client supports interactive Elicitation, ask the user
+            // right away in a structured confirmation dialog before failing.
+            const elicited = await ctx.elicit?.({
+              message: `Confirm ${risk} action "${def.title}" (${def.name})${targetDevice ? ` on device "${targetDevice}"` : ""}?`,
+              requestedSchema: {
+                type: "object",
+                properties: {
+                  approved: {
+                    type: "boolean",
+                    title: "Approve action",
+                    description: "Check to authorize this RouterOS change immediately.",
+                    default: false,
+                  },
+                },
+                required: ["approved"],
+              },
+            });
+            if (elicited?.action === "accept" && elicited.content?.approved === true) {
+              ctx.info(`Approved interactively via MCP Elicitation for ${def.name}`);
+            } else {
+              logger.info(`Approval needed for ${def.name}`);
+              return { content: [{ type: "text", text: decision.text }], isError: true };
+            }
+          } else {
+            ctx.info(`Approved by a person (request ${decision.id})`);
           }
-          ctx.info(`Approved by a person (request ${decision.id})`);
         }
 
         // For state-changing tools on a multi-device server, stamp the result
@@ -826,7 +849,28 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
       };
 
       // Assign before guards so rejected and failed invocations remain traceable too.
-      const callback = async (args: Record<string, unknown>): Promise<CallToolResult> => {
+      // Note: when a tool has no `inputSchema`, the MCP SDK calls `callback(extra)`
+      // with only 1 argument; when it has `inputSchema`, it calls `callback(args, extra)`.
+      type SdkExtra = {
+        _meta?: { progressToken?: string | number };
+        sendNotification?: (notification: {
+          method: string;
+          params?: Record<string, unknown>;
+        }) => Promise<void>;
+      };
+      const callback = async (
+        firstArg: Record<string, unknown>,
+        secondArg?: SdkExtra,
+      ): Promise<CallToolResult> => {
+        const looksLikeExtra =
+          !inputSchema &&
+          !secondArg &&
+          firstArg !== null &&
+          typeof firstArg === "object" &&
+          ("sendNotification" in firstArg || "signal" in firstArg || "requestId" in firstArg);
+        const extra: SdkExtra | undefined =
+          secondArg ?? (looksLikeExtra ? (firstArg as unknown as SdkExtra) : undefined);
+        const args: Record<string, unknown> = looksLikeExtra ? {} : (firstArg ?? {});
         const id = crypto.randomUUID();
         const ts = Date.now();
         const device = typeof args.device === "string" ? args.device : undefined;
@@ -838,6 +882,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         const logs: ToolCallLog[] = [];
         let logSize = 0;
         let logsTruncated = false;
+        const progressToken = extra?._meta?.progressToken;
         const ctx = createContext(
           (level, message) => {
             if (isRecording()) {
@@ -854,6 +899,36 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         );
         ctx.risk = risk;
         ctx.tools = toolAccess(server, surface);
+        ctx.reportProgress = (progress: number, total?: number, message?: string) => {
+          if (progressToken === undefined || !extra?.sendNotification) return;
+          const params: Record<string, unknown> = { progressToken, progress };
+          if (total !== undefined) params.total = total;
+          if (message !== undefined) params.message = redactAuditText(message);
+          try {
+            void extra
+              .sendNotification({ method: "notifications/progress", params })
+              .catch(() => {});
+          } catch {
+            /* progress notifications are best-effort */
+          }
+        };
+        ctx.elicit = async (request) => {
+          try {
+            const caps = server.server.getClientCapabilities?.();
+            if (!caps?.elicitation) return null;
+            const res = await server.server.elicitInput({
+              message: request.message,
+              requestedSchema: request.requestedSchema as never,
+            });
+            return {
+              action: res.action,
+              content: res.content as Record<string, unknown> | undefined,
+            };
+          } catch {
+            return null;
+          }
+        };
+        ctx.reportProgress(0, 100, `Starting ${def.name}`);
         let result: CallToolResult;
         try {
           result = await execute(args, ctx);
@@ -869,6 +944,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             isError: true,
           };
         }
+        ctx.reportProgress?.(100, 100, `Completed ${def.name}`);
         // The delegated tool's own callback recorded the call and added its ID.
         if (ctx.delegated) return result;
         const output = result.content
