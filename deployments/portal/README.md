@@ -4,10 +4,10 @@ Portal Atlas is the official account portal for MikroTik MCP. Users sign in with
 
 ## Install on RouterOS
 
-Use the official Docker Hub image `alimaster/mikrotik-portal-atlas:1.6.0`. The repository provides ARM64 and AMD64 variants and a `latest` tag. Record the version and image digest when deploying. [Portal Atlas image tags](https://hub.docker.com/r/alimaster/mikrotik-portal-atlas/tags)
+Use the official Docker Hub image `alimaster/mikrotik-portal-atlas:1.6.1`. The repository provides ARM64 and AMD64 variants and a `latest` tag. Record the version and image digest when deploying. [Portal Atlas image tags](https://hub.docker.com/r/alimaster/mikrotik-portal-atlas/tags)
 
 1. Verify that the installed MCP release includes **Users & VPN → Portal Atlas** and the private portal bridge. MCP 6.32.0 predates this integration. Check the [official MCP releases](https://github.com/mikrotik-mcp/mikrotik-mcp/releases) for a release with Portal Atlas support.
-2. On the container-enabled router, select the Docker Hub registry and set **Remote Image** to `alimaster/mikrotik-portal-atlas:1.6.0`. Assign a private VETH and a dedicated root directory on persistent storage.
+2. On the container-enabled router, select the Docker Hub registry and set **Remote Image** to `alimaster/mikrotik-portal-atlas:1.6.1`. Assign a private VETH and a dedicated root directory on persistent storage.
 3. Configure the private bridge, RADIUS NAS identity, secret files, persistent mounts and HTTPS ingress for your hostname. The web guide lists the exact paths, environment settings and ports. [Portal installation guide](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal#publish-the-portal)
 4. Verify a RADIUS login and access to a personal profile from a separate network. For upgrades, retain the previous image and back up the mounted state before switching traffic.
 
