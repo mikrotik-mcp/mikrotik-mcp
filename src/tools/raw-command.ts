@@ -13,6 +13,122 @@ import type { ToolModule } from "../core/registry";
 import { hasConsoleError } from "../core/routeros";
 import { checkSyntax, describeProblem } from "../core/syntax-check";
 
+/**
+ * Advisory hints mapping common raw RouterOS CLI paths to their dedicated MCP
+ * tools. Appended to `run_routeros_command` output when a dedicated tool exists,
+ * so agents immediately learn the right tool name and stop falling back to raw CLI.
+ */
+const DEDICATED_TOOL_HINTS: Array<{ pattern: RegExp; tools: string[] }> = [
+  {
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)mangle(?:\/|\s+)print\b/i,
+    tools: ["list_mangle_rules", "get_firewall_rule_counters"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)mangle(?:\/|\s+)(add|set|remove|move)\b/i,
+    tools: ["create_mangle_rule", "update_mangle_rule", "remove_mangle_rule", "move_mangle_rule"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)filter(?:\/|\s+)print\b/i,
+    tools: ["list_filter_rules", "get_firewall_rule_counters"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)filter(?:\/|\s+)(add|set|remove|move)\b/i,
+    tools: ["create_filter_rule", "update_filter_rule", "remove_filter_rule", "move_filter_rule"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)nat(?:\/|\s+)print\b/i,
+    tools: ["list_nat_rules", "get_firewall_rule_counters"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)raw(?:\/|\s+)print\b/i,
+    tools: ["list_raw_rules", "get_firewall_rule_counters"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)connection(?:\/|\s+)tracking(?:\/|\s+)print\b/i,
+    tools: ["get_connection_tracking_settings"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)settings(?:\/|\s+)(print|set)\b/i,
+    tools: ["get_ip_settings", "update_ip_settings"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)route(?:\/|\s+)print\b/i,
+    tools: ["list_routes"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)print\b/i,
+    tools: ["list_interfaces", "get_interface_stats"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)ethernet(?:\/|\s+)monitor\b/i,
+    tools: ["monitor_ethernet_interface"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)gre(?:\/|\s+)(print|set|add|remove)\b/i,
+    tools: ["list_gre_tunnels", "get_gre_tunnel", "update_gre_tunnel", "create_gre_tunnel"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)wireguard(?:\/|\s+)(print|set)\b/i,
+    tools: ["list_wireguard_interfaces", "update_wireguard_interface", "list_wireguard_peers"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)ovpn-server\b/i,
+    tools: ["get_ovpn_server", "configure_ovpn_server", "list_ovpn_server_bindings"],
+  },
+  {
+    pattern: /^\/queue(?:\/|\s+)interface(?:\/|\s+)(print|set)\b/i,
+    tools: ["list_queue_interfaces", "set_interface_queue"],
+  },
+  {
+    pattern: /^\/queue(?:\/|\s+)tree(?:\/|\s+)(print|add|set|remove)\b/i,
+    tools: ["list_queue_trees", "create_queue_tree", "update_queue_tree", "remove_queue_tree"],
+  },
+  {
+    pattern: /^\/queue(?:\/|\s+)type(?:\/|\s+)(print|add|set|remove)\b/i,
+    tools: ["list_queue_types", "create_queue_type", "update_queue_type"],
+  },
+  {
+    pattern: /^\/ppp(?:\/|\s+)profile(?:\/|\s+)(print|set|add)\b/i,
+    tools: ["list_ppp_profiles", "update_ppp_profile", "create_ppp_profile"],
+  },
+  {
+    pattern: /^\/ppp(?:\/|\s+)active(?:\/|\s+)print\b/i,
+    tools: ["get_ppp_active"],
+  },
+  {
+    pattern: /^\/system(?:\/|\s+)resource(?:\/|\s+)cpu(?:\/|\s+)print\b/i,
+    tools: ["get_system_cpu"],
+  },
+  {
+    pattern: /^\/system(?:\/|\s+)resource(?:\/|\s+)print\b/i,
+    tools: ["get_system_resources"],
+  },
+  {
+    pattern: /^\/ping\b/i,
+    tools: ["ping"],
+  },
+  {
+    pattern: /^\/container(?:\/|\s+)(print|set|add|remove|start|stop)\b/i,
+    tools: [
+      "list_containers",
+      "get_container",
+      "add_container",
+      "set_container",
+      "remove_container",
+    ],
+  },
+];
+
+export function dedicatedToolHintForCommand(command: string): string | undefined {
+  const trimmed = command.trim();
+  for (const entry of DEDICATED_TOOL_HINTS) {
+    if (entry.pattern.test(trimmed)) {
+      return `Hint: dedicated MCP tool(s) exist for this command — prefer ${entry.tools.join(", ")} via invoke_tool instead of run_routeros_command.`;
+    }
+  }
+  return undefined;
+}
+
 export const rawCommandTools: ToolModule = [
   defineTool({
     name: "run_routeros_command",
@@ -62,7 +178,9 @@ export const rawCommandTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx, { maxMs: 30_000 });
       if (hasConsoleError(result))
         return { text: `RouterOS command error: ${result}`, isError: true };
-      return result.trim() ? result : "(command completed with no output)";
+      const body = result.trim() ? result : "(command completed with no output)";
+      const hint = dedicatedToolHintForCommand(cmd);
+      return hint ? `${body}\n\n${hint}` : body;
     },
   }),
   defineTool({
