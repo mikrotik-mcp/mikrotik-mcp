@@ -99,6 +99,7 @@ import { l2tpTools } from "./l2tp";
 import { lteTools } from "./lte";
 import { macvlanTools } from "./macvlan";
 import { mplsTools } from "./mpls";
+import { routingIsisTools } from "./routing-isis";
 import { logTools } from "./logs";
 import { systemLoggingTools } from "./logging";
 import { neighborTools } from "./neighbor";
@@ -551,6 +552,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "MPLS interfaces, LDP instances/neighbors, forwarding table, label bindings, and traffic engineering (`/mpls`).",
     tools: mplsTools,
+  },
+  {
+    label: "Routing — IS-IS & Stats",
+    slug: "routing-isis",
+    group: "Routing",
+    description:
+      "IS-IS routing instances, interface templates, neighbors, LSPs, and routing engine stats (`/routing isis`, `/routing stats`).",
+    tools: routingIsisTools,
   },
   {
     label: "Routing — Static",
