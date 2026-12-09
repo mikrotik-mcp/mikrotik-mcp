@@ -42,6 +42,7 @@ import { configTemplateTools } from "./config-template";
 import { containerTools } from "./container";
 import { containerStackTools } from "./container-stack";
 import { diskTools } from "./disk";
+import { hardwarePartitionsTools } from "./hardware-partitions";
 import { rawCommandTools } from "./raw-command";
 import { toolGatewayTools } from "./tool-gateway";
 import { dnsTools } from "./dns";
@@ -1277,6 +1278,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Console, LEDs, license, note, NTP server, password, ports, regulatory, reset, special-login, watchdog.",
     tools: systemConfigTools,
+  },
+  {
+    label: "Partitions & Hardware Resources",
+    slug: "hardware-partitions",
+    group: "System & Ops",
+    description:
+      "Flash dual-boot partitions and USB/PCI/IRQ hardware inventory (`/partitions`, `/system resource usb|pci|irq`).",
+    tools: hardwarePartitionsTools,
   },
   {
     label: "Firmware Lifecycle",
