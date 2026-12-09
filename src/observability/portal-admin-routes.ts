@@ -47,6 +47,7 @@ import {
   resourceConnectionAllowed,
   withdrawProtocolResources,
   refreshLegacyTelegram,
+  portalLimitSummary,
   portalOperations,
   setPortalQuota,
   revokePortalResource,
@@ -159,9 +160,10 @@ type ProfileIndex = ReturnType<typeof listAccountVpnProfiles>;
 
 async function protocolColumn(device: string, selected: PortalProtocol, index?: ProfileIndex) {
   const vpn = selected === "openvpn" || selected === "wireguard";
-  const [settings, files] = await Promise.all([
+  const [settings, files, limits] = await Promise.all([
     portalPolicySnapshot({ device, protocol: selected }),
     vpn ? (index ?? listAccountVpnProfiles(device)) : [],
+    portalLimitSummary(device, selected).catch(() => undefined),
   ]);
   let canEdit = true;
   try {
@@ -173,6 +175,7 @@ async function protocolColumn(device: string, selected: PortalProtocol, index?: 
     ...settings,
     canEdit,
     profiles: files.filter((file) => file.protocol === selected).map((file) => file.username),
+    ...(limits ? { limits } : {}),
   };
 }
 

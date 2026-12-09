@@ -37,6 +37,7 @@ import {
 import type { PortalActor, PortalResource } from "./resource-store";
 import { publishWhatsAppResource } from "./whatsapp-resource";
 export {
+  portalLimitSummary,
   portalOperations,
   setPortalQuota,
   recordPortalActivity,

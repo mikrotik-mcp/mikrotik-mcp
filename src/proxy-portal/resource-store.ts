@@ -223,6 +223,36 @@ export function setPortalQuota(
       .immediate(),
   );
 }
+export function portalLimitSummary(device: string, protocol: PortalProtocol) {
+  let exists = false;
+  try {
+    exists = resourceStoreMayExist();
+  } catch {
+    exists = false;
+  }
+  if (!exists)
+    return Promise.resolve({
+      capacity: { limit: null as number | null, used: 0 },
+      globalLimit: 1,
+      maxLimit: maxPortalLimit(protocol),
+      overrides: [] as { username: string; limit: number }[],
+    });
+  return resourceDb((db) =>
+    db.transaction(() => {
+      const overrides = db
+        .query<{ username: string; limit: number }, [string, string]>(
+          "SELECT username,cap AS \"limit\" FROM portal_quota WHERE device=? AND protocol=? AND username!='' ORDER BY username",
+        )
+        .all(device, protocol);
+      return {
+        capacity: portalCapacity(db, device, protocol),
+        globalLimit: boundLimit(db, device, "", protocol),
+        maxLimit: maxPortalLimit(protocol),
+        overrides,
+      };
+    })(),
+  );
+}
 export function portalOperations(
   device: string,
   protocol: PortalProtocol,
