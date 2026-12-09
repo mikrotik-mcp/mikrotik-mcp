@@ -137,6 +137,22 @@ test("GlobalRule and UserRule surface protocol-specific issuance cap editors for
   expect(host.textContent).toContain("Portal issuance caps (Telegram MTProto links)");
   expect(host.textContent).toContain("Router-wide Telegram MTProto links cap");
   expect(host.textContent).toContain("Default Telegram MTProto links per account");
+  expect(host.textContent).toContain("1 custom account");
+  expect(host.querySelector(".cap-ring")).not.toBeNull();
+  expect(host.querySelector(".cap-slots")).not.toBeNull();
+  expect(host.querySelector('input[type="range"]')).not.toBeNull();
+
+  // Clicking a quick preset chip marks the card dirty and allows saving the new cap.
+  const preset50 = [...host.querySelectorAll<HTMLButtonElement>(".cap-chip")].find(
+    (btn) => btn.textContent?.trim() === "50",
+  )!;
+  await act(async () => preset50.click());
+  const poolForm = host.querySelector<HTMLFormElement>('form[data-kind="pool"]')!;
+  expect(poolForm.dataset.dirty).toBe("true");
+  await act(async () => {
+    poolForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(save).toHaveBeenCalledWith("capacity", { limit: 50 });
 
   await act(async () =>
     root.render(
