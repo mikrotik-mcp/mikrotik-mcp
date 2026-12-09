@@ -1,0 +1,188 @@
+/** Link Aggregation / Bonding — `/interface bonding`. */
+import { z } from "zod";
+import { executeMikrotikCommand } from "../core/connector";
+import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import type { ToolModule } from "../core/registry";
+import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
+import { interfaceName, unsetProperties } from "../core/schema";
+
+const BondingMode = z.enum([
+  "802.3ad",
+  "active-backup",
+  "balance-alb",
+  "balance-rr",
+  "balance-tlb",
+  "balance-xor",
+  "broadcast",
+]);
+
+const LinkMonitoring = z.enum(["mii", "arp", "none"]);
+
+export const bondingTools: ToolModule = [
+  defineTool({
+    name: "create_bonding_interface",
+    title: "Create Bonding (LAG / LACP) Interface",
+    annotations: WRITE,
+    description:
+      "Creates an Ethernet link-aggregation / bonding interface (`/interface bonding add`) — " +
+      "supports 802.3ad (LACP), active-backup, balance-rr, balance-xor, broadcast, balance-tlb, and balance-alb.",
+    inputSchema: {
+      name: interfaceName("Bonding interface name, e.g. 'bond-uplink'"),
+      slaves: z.string().describe("Comma-separated member interfaces, e.g. 'sfp1,sfp2'"),
+      mode: BondingMode.default("802.3ad").describe("Bonding mode (default: 802.3ad / LACP)"),
+      transmit_hash_policy: z
+        .enum(["layer-2", "layer-2-and-3", "layer-3-and-4"])
+        .optional()
+        .describe("Transmit hash policy for 802.3ad / balance-xor"),
+      lacp_rate: z.enum(["1sec", "30secs"]).optional().describe("LACPDU rate for 802.3ad"),
+      link_monitoring: LinkMonitoring.optional().describe("Link monitoring method: mii, arp, none"),
+      mii_interval: z.string().optional().describe("MII polling interval, e.g. '100ms'"),
+      arp_ip_targets: z.string().optional().describe("Comma-separated ARP monitor target IPs"),
+      primary: z.string().optional().describe("Primary slave interface for active-backup mode"),
+      mtu: z.number().int().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Creating bonding interface: name=${a.name}, slaves=${a.slaves}, mode=${a.mode}`);
+      const cmd = new Cmd("/interface bonding add")
+        .set("name", a.name)
+        .set("slaves", a.slaves)
+        .set("mode", a.mode)
+        .opt("transmit-hash-policy", a.transmit_hash_policy)
+        .opt("lacp-rate", a.lacp_rate)
+        .opt("link-monitoring", a.link_monitoring)
+        .opt("mii-interval", a.mii_interval)
+        .opt("arp-ip-targets", a.arp_ip_targets)
+        .opt("primary", a.primary)
+        .opt("mtu", a.mtu)
+        .opt("comment", a.comment)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to create bonding interface: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/interface bonding print detail where name=${quoted(a.name)}`,
+        ctx,
+      );
+      return `Bonding interface created successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "list_bonding_interfaces",
+    title: "List Bonding Interfaces",
+    annotations: READ,
+    description:
+      "Lists all bonding / LAG interfaces (`/interface bonding print detail`). Optional `name_filter`.",
+    inputSchema: {
+      name_filter: z.string().optional().describe("Partial name match"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing bonding interfaces");
+      const filters = a.name_filter ? [`name~${quoted(a.name_filter)}`] : [];
+      const result = await executeMikrotikCommand(
+        `/interface bonding print detail${whereClause(filters)}`,
+        ctx,
+      );
+      return isEmpty(result) ? "No bonding interfaces found." : `BONDING INTERFACES:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "monitor_bonding_interface",
+    title: "Monitor Bonding Interface Status",
+    annotations: READ,
+    description:
+      "Reads live bonding link status (`/interface bonding monitor ... once`) — active/inactive slaves, " +
+      "LACP state, and partner info.",
+    inputSchema: {
+      name: z.string().describe("Bonding interface name"),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Monitoring bonding interface: name=${a.name}`);
+      const result = await executeMikrotikCommand(
+        `/interface bonding monitor [find name=${quoted(a.name)}] once`,
+        ctx,
+      );
+      return isEmpty(result)
+        ? `Bonding interface '${a.name}' not found.`
+        : `BONDING STATUS (${a.name}):\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_bonding_interface",
+    title: "Update Bonding Interface",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Modifies an existing bonding interface (`/interface bonding set [find name=...]`). Supports `unset`.",
+    inputSchema: {
+      name: z.string().describe("Current bonding interface name"),
+      new_name: interfaceName("Optional new name").optional(),
+      slaves: z.string().optional(),
+      mode: BondingMode.optional(),
+      transmit_hash_policy: z.enum(["layer-2", "layer-2-and-3", "layer-3-and-4"]).optional(),
+      lacp_rate: z.enum(["1sec", "30secs"]).optional(),
+      link_monitoring: LinkMonitoring.optional(),
+      mii_interval: z.string().optional(),
+      arp_ip_targets: z.string().optional(),
+      primary: z.string().optional(),
+      mtu: z.number().int().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating bonding interface: name=${a.name}`);
+      const base = `/interface bonding set [find name=${quoted(a.name)}]`;
+      const cmd = new Cmd(base)
+        .opt("name", a.new_name)
+        .opt("slaves", a.slaves)
+        .opt("mode", a.mode)
+        .opt("transmit-hash-policy", a.transmit_hash_policy)
+        .opt("lacp-rate", a.lacp_rate)
+        .opt("link-monitoring", a.link_monitoring)
+        .opt("mii-interval", a.mii_interval)
+        .opt("arp-ip-targets", a.arp_ip_targets)
+        .opt("primary", a.primary)
+        .opt("mtu", a.mtu)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+      if (cmd === base) return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update bonding interface: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/interface bonding print detail where name=${quoted(a.new_name ?? a.name)}`,
+        ctx,
+      );
+      return isEmpty(details)
+        ? `Bonding interface '${a.name}' not found.`
+        : `Bonding interface updated successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "remove_bonding_interface",
+    title: "Remove Bonding Interface",
+    annotations: DESTRUCTIVE,
+    description: "Permanently deletes a bonding interface (`/interface bonding remove`).",
+    inputSchema: { name: z.string() },
+    async handler(a, ctx) {
+      ctx.info(`Removing bonding interface: name=${a.name}`);
+      const count = await executeMikrotikCommand(
+        `/interface bonding print count-only where name=${quoted(a.name)}`,
+        ctx,
+      );
+      if (count.trim() === "0") return `Bonding interface '${a.name}' not found.`;
+      const result = await executeMikrotikCommand(
+        `/interface bonding remove [find name=${quoted(a.name)}]`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to remove bonding interface: ${result}`;
+      return `Bonding interface '${a.name}' removed successfully.`;
+    },
+  }),
+];

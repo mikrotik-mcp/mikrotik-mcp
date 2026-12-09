@@ -23,6 +23,7 @@ import { appViewTools } from "./app-views";
 import { backupTools } from "./backup";
 import { localBackupTools } from "./local-backup";
 import { s3BackupTools } from "./s3-backup";
+import { bondingTools } from "./bonding";
 import { bridgeTools } from "./bridge";
 import { certificateTools } from "./certificate";
 import { certStewardTools } from "./cert-steward";
@@ -360,6 +361,13 @@ export const moduleCatalog: ModuleInfo[] = [
       "Read VLAN design/safety knowledge and preview partial IPv4 scaffolding; full L2, dual-stack " +
       "isolation and client verification remain explicit migration work.",
     tools: vlanDesignerTools,
+  },
+  {
+    label: "Bonding (LAG / LACP)",
+    slug: "bonding",
+    group: "Interfaces",
+    description: "Link aggregation and 802.3ad LACP bonding interfaces (`/interface bonding`).",
+    tools: bondingTools,
   },
   {
     label: "Bridge",
