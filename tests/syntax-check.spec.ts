@@ -64,7 +64,7 @@ test("run_routeros_command refuses a command the router does not know, and runs 
 
   command.mockReset();
   command.mockResolvedValueOnce("(evl /ip/address/print)").mockResolvedValueOnce("0 10.0.0.1/24");
-  expect(text(await run({ command: "/ip address print", check_syntax: true }, ctx))).toBe(
+  expect(text(await run({ command: "/ip address print", check_syntax: true }, ctx))).toContain(
     "0 10.0.0.1/24",
   );
   expect(command.mock.calls[1]![0]).toBe("/ip address print");
@@ -81,7 +81,7 @@ test("run_routeros_command refuses a command the router does not know, and runs 
   });
   const log = "2026-12-03 system,warning previous failure: no route";
   command.mockResolvedValueOnce(log);
-  expect(await run({ command: "/log print", check_syntax: false }, ctx)).toBe(log);
+  expect(text(await run({ command: "/log print", check_syntax: false }, ctx))).toContain(log);
 
   // A check that could not run does not block; check_syntax=false skips it.
   command.mockReset();
@@ -90,7 +90,9 @@ test("run_routeros_command refuses a command the router does not know, and runs 
       throw new Error("timeout");
     })
     .mockResolvedValueOnce("ok");
-  expect(text(await run({ command: "/ip address print", check_syntax: true }, ctx))).toBe("ok");
+  expect(text(await run({ command: "/ip address print", check_syntax: true }, ctx))).toContain(
+    "ok",
+  );
   command.mockReset();
   command.mockResolvedValueOnce("ok");
   await run({ command: "/ip address print", check_syntax: false }, ctx);

@@ -24,6 +24,7 @@ test("the report period commits one request, restores the last successful period
   const reads: string[] = [];
   const win = openPortal(async (path) => {
     if (path === "/api/logout") return Response.json({ ok: true });
+    if (path === "/api/health") return Response.json({ ok: true });
     const days = new URL(path, "https://portal.example").searchParams.get("days")!;
     reads.push(days);
     if (days === "90") return new Response(null, { status: 503 });

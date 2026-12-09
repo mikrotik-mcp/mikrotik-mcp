@@ -70,7 +70,8 @@ test("keeps portal activity readable beside a failed traffic report and limits e
   expect(host.querySelector(".portal-report")?.textContent).toContain(
     "Issued connections & limits",
   );
-  expect(host.querySelector("input")?.disabled).toBe(true);
+  const capInput = host.querySelector<HTMLInputElement>('input[role="spinbutton"]');
+  expect(capInput?.disabled).toBe(true);
   for (const [path] of vi.mocked(api).mock.calls)
     expect(new URL(path, "http://localhost").searchParams.get("username")).toBe("faye");
   expect(postJson).not.toHaveBeenCalled();

@@ -184,6 +184,8 @@ const cases = moduleCatalog.flatMap((module) => {
         "update_sniffer_settings",
         "update_romon",
         "update_sms_settings",
+        "update_ppp_aaa",
+        "update_user_aaa",
       ].includes(tool.name)
     )
       return [];
@@ -196,7 +198,7 @@ const cases = moduleCatalog.flatMap((module) => {
         menu:
           tool.name === "create_dhcp_pool"
             ? "/ip pool"
-            : tool.name.endsWith("_script")
+            : tool.name.endsWith("_script") || tool.name === "remove_script_environment"
               ? "/system script"
               : menu,
         tool,

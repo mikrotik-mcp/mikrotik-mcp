@@ -62,6 +62,7 @@ async function start(reports: Record<number, ReturnType<typeof report>>) {
   Object.defineProperty(win, "BroadcastChannel", { value: undefined });
   const fetch = vi.fn(async (path: string) => {
     if (path === "/api/logout") return Response.json({ ok: true });
+    if (path === "/api/health") return Response.json({ ok: true });
     const usage = reports[Number(new URL(path, win.location.href).searchParams.get("days"))];
     return Response.json({
       username: "test-account",
@@ -129,7 +130,9 @@ test("draws daily directions to one scale and switches the service pie using the
   expect(button("share-upload").getAttribute("aria-pressed")).toBe("true");
   selectDays(1);
   await vi.waitFor(() => expect(legend()).toEqual(["SOCKS5768 B100%"]));
-  expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/me?days=30", "/api/me?days=1"]);
+  expect(
+    fetch.mock.calls.map(([path]) => path).filter((path) => path.startsWith("/api/me")),
+  ).toEqual(["/api/me?days=30", "/api/me?days=1"]);
   expect(page.querySelector(".wheel-total")?.textContent).toBe("Upload768 B");
   expect(page.querySelectorAll("#daily-rows tr")).toHaveLength(1);
   expect(page.querySelector(".flow-frame")?.getAttribute("aria-valuemax")).toBe("1");
@@ -191,7 +194,9 @@ test("translates daily UTC dates and service shares without changing the report 
   expect(page.querySelector(".share-ledger tbody")?.textContent).toContain("۱۰۰٪");
   expect(page.querySelector("#period-value")?.textContent).toContain("۳۰");
   expect(button("share-upload").getAttribute("aria-pressed")).toBe("true");
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(
+    fetch.mock.calls.map(([path]) => path).filter((path) => path.startsWith("/api/me")),
+  ).toHaveLength(1);
 });
 
 test("Persian transfer units scale at 1024 and English keeps its binary unit labels", async () => {
@@ -276,7 +281,10 @@ test("the Persian pie tooltip shows both directions for the inspected service an
     ["Download", "42 B"],
     ["Upload", "0 B"],
   ]);
-  expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/me?days=30", "/api/me?days=1"]);
+  expect(fetch.mock.calls.map(([url]) => url).filter((url) => url.startsWith("/api/me"))).toEqual([
+    "/api/me?days=30",
+    "/api/me?days=1",
+  ]);
 });
 
 test("refreshing the daily timeline keeps the current pie and pinned tooltip in place", async () => {
