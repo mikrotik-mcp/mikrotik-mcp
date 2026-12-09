@@ -549,4 +549,62 @@ export const userTools: ToolModule = [
       return `SSH key ${a.key_id} removed successfully.`;
     },
   }),
+
+  // ── User AAA — `/user aaa` ───────────────────────────────────────────────
+  defineTool({
+    name: "get_user_aaa",
+    title: "Get Router User AAA / RADIUS Settings",
+    annotations: READ,
+    description:
+      "Reads global router login AAA/RADIUS settings (`/user aaa print`) — whether router " +
+      "administrators authenticate via RADIUS (`use-radius`), accounting, default group, and " +
+      "excluded groups. For PPP client AAA use get_ppp_aaa.",
+    async handler(_a, ctx) {
+      ctx.info("Getting /user aaa settings");
+      const result = await executeMikrotikCommand("/user aaa print", ctx);
+      return isEmpty(result)
+        ? "Unable to read user AAA settings."
+        : `USER AAA SETTINGS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_user_aaa",
+    title: "Update Router User AAA / RADIUS Settings",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Updates router administrator AAA/RADIUS settings (`/user aaa set`) — toggle RADIUS " +
+      "authentication (`use_radius`), accounting, `default_group`, `exclude_groups`, and `interim_update`.",
+    inputSchema: {
+      use_radius: z.boolean().optional().describe("Authenticate router admin logins via RADIUS"),
+      accounting: z.boolean().optional().describe("Send RADIUS accounting for admin logins"),
+      default_group: z
+        .string()
+        .optional()
+        .describe("Fallback user group for RADIUS users (e.g. 'read', 'full')"),
+      exclude_groups: z
+        .string()
+        .optional()
+        .describe("Comma-separated local groups excluded from RADIUS"),
+      interim_update: z
+        .string()
+        .optional()
+        .describe("Accounting interim update interval, e.g. '5m'"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Updating /user aaa settings");
+      const cmd = new Cmd("/user aaa set")
+        .bool("use-radius", a.use_radius)
+        .bool("accounting", a.accounting)
+        .opt("default-group", a.default_group)
+        .opt("exclude-groups", a.exclude_groups)
+        .opt("interim-update", a.interim_update)
+        .build();
+      if (cmd === "/user aaa set") return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update user AAA settings: ${result}`;
+      const details = await executeMikrotikCommand("/user aaa print", ctx);
+      return `User AAA settings updated successfully:\n\n${details}`;
+    },
+  }),
 ];
