@@ -63,16 +63,23 @@ export const addressListTools: ToolModule = [
     inputSchema: {
       list_filter: z.string().optional().describe("Partial list-name match"),
       address_filter: z.string().optional().describe("Partial address match"),
+      comment_filter: z.string().optional().describe("Partial comment match (regex/substring)"),
       dynamic_only: z.boolean().default(false).describe("Only show dynamically-added entries"),
+      detail: z
+        .boolean()
+        .default(false)
+        .describe("Return full detail output including comments and timeouts"),
     },
     async handler(a, ctx) {
       ctx.info("Listing address-list entries");
       const filters: string[] = [];
       if (a.list_filter) filters.push(`list~${quoted(a.list_filter)}`);
       if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
+      if (a.comment_filter) filters.push(`comment~${quoted(a.comment_filter)}`);
       if (a.dynamic_only) filters.push("dynamic=yes");
+      const detail = a.detail ? " detail" : "";
       const result = await executeMikrotikCommand(
-        `/ip firewall address-list print${whereClause(filters)}`,
+        `/ip firewall address-list print${detail}${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)

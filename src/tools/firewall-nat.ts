@@ -431,8 +431,13 @@ export const firewallNatTools: ToolModule = [
         .describe("Substring of the configured dst-port expression, e.g. 1080"),
       protocol_filter: z.string().optional(),
       interface_filter: z.string().optional(),
+      comment_filter: z.string().optional().describe("Partial comment match (regex/substring)"),
       disabled_only: z.boolean().default(false),
       invalid_only: z.boolean().default(false),
+      show_ids: z
+        .boolean()
+        .default(false)
+        .describe("Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before"),
     },
     async handler(a, ctx) {
       ctx.info(
@@ -451,11 +456,13 @@ export const firewallNatTools: ToolModule = [
           `(in-interface~${quoted(a.interface_filter)} or out-interface~${quoted(a.interface_filter)})`,
         );
       }
+      if (a.comment_filter) filters.push(`comment~${quoted(a.comment_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.invalid_only) filters.push("invalid=yes");
 
+      const showIds = a.show_ids ? " show-ids" : "";
       const result = await executeMikrotikCommand(
-        `/ip firewall nat print${whereClause(filters)}`,
+        `/ip firewall nat print${showIds}${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)
