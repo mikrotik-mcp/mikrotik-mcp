@@ -40,6 +40,63 @@ const DEDICATED_TOOL_HINTS: Array<{ pattern: RegExp; tools: string[] }> = [
     tools: ["list_nat_rules", "get_firewall_rule_counters"],
   },
   {
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)nat(?:\/|\s+)(add|set|remove|move)\b/i,
+    tools: ["create_nat_rule", "update_nat_rule", "remove_nat_rule", "move_nat_rule"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)address-list(?:\/|\s+)(print|add|remove|set)\b/i,
+    tools: ["list_address_lists", "add_address_list_entry", "remove_address_list_entry"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)address(?:\/|\s+)print\b/i,
+    tools: ["list_ip_addresses"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)service(?:\/|\s+)print\b/i,
+    tools: ["list_ip_services"],
+  },
+  {
+    pattern: /^\/system(?:\/|\s+)script(?:\/|\s+)environment(?:\/|\s+)(print|remove)\b/i,
+    tools: ["list_script_environment", "remove_script_environment"],
+  },
+  {
+    pattern: /^\/system(?:\/|\s+)script(?:\/|\s+)(print|add|set|remove|run)\b/i,
+    tools: [
+      "list_scripts",
+      "get_script",
+      "add_script",
+      "update_script",
+      "remove_script",
+      "run_script",
+    ],
+  },
+  {
+    pattern: /^\/system(?:\/|\s+)scheduler(?:\/|\s+)(print|add|set|remove)\b/i,
+    tools: [
+      "list_schedulers",
+      "get_scheduler",
+      "create_scheduler",
+      "update_scheduler",
+      "remove_scheduler",
+    ],
+  },
+  {
+    pattern: /^\/ppp(?:\/|\s+)aaa(?:\/|\s+)(print|set)\b/i,
+    tools: ["get_ppp_aaa", "update_ppp_aaa"],
+  },
+  {
+    pattern: /^\/log(?:\/|\s+)print\b/i,
+    tools: ["get_logs", "search_logs"],
+  },
+  {
+    pattern: /^\/certificate(?:\/|\s+)print\b/i,
+    tools: ["list_certificates"],
+  },
+  {
+    pattern: /^\/file(?:\/|\s+)print\b/i,
+    tools: ["list_files"],
+  },
+  {
     pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)raw(?:\/|\s+)print\b/i,
     tools: ["list_raw_rules", "get_firewall_rule_counters"],
   },
