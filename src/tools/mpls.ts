@@ -1,0 +1,244 @@
+/** MPLS & LDP & Traffic Engineering — `/mpls`. */
+import { z } from "zod";
+import { executeMikrotikCommand } from "../core/connector";
+import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import type { ToolModule } from "../core/registry";
+import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
+import { unsetProperties } from "../core/schema";
+
+export const mplsTools: ToolModule = [
+  // ── MPLS Interfaces — `/mpls interface` ──────────────────────────────────
+  defineTool({
+    name: "list_mpls_interfaces",
+    title: "List MPLS Interfaces",
+    annotations: READ,
+    description:
+      "Lists MPLS-enabled interfaces and their MPLS MTU (`/mpls interface print detail`).",
+    async handler(_a, ctx) {
+      ctx.info("Listing MPLS interfaces");
+      const result = await executeMikrotikCommand("/mpls interface print detail", ctx);
+      return isEmpty(result) ? "No MPLS interfaces configured." : `MPLS INTERFACES:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "add_mpls_interface",
+    title: "Add MPLS Interface",
+    annotations: WRITE,
+    description: "Enables MPLS on an interface (`/mpls interface add`) with a specified MPLS MTU.",
+    inputSchema: {
+      interface: z.string().describe("Interface name or 'all'"),
+      mpls_mtu: z.number().int().default(1508).describe("MPLS MTU in bytes (default: 1508)"),
+      comment: z.string().optional(),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Adding MPLS interface: interface=${a.interface}`);
+      const cmd = new Cmd("/mpls interface add")
+        .set("interface", a.interface)
+        .set("mpls-mtu", a.mpls_mtu)
+        .opt("comment", a.comment)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to add MPLS interface: ${result}`;
+      const details = await executeMikrotikCommand("/mpls interface print detail", ctx);
+      return `MPLS interface added successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "remove_mpls_interface",
+    title: "Remove MPLS Interface",
+    annotations: DESTRUCTIVE,
+    description: "Removes an MPLS interface entry (`/mpls interface remove [find interface=...]`).",
+    inputSchema: { interface: z.string() },
+    async handler(a, ctx) {
+      ctx.info(`Removing MPLS interface: interface=${a.interface}`);
+      const count = await executeMikrotikCommand(
+        `/mpls interface print count-only where interface=${quoted(a.interface)}`,
+        ctx,
+      );
+      if (count.trim() === "0") return `MPLS interface '${a.interface}' not found.`;
+      const result = await executeMikrotikCommand(
+        `/mpls interface remove [find interface=${quoted(a.interface)}]`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to remove MPLS interface: ${result}`;
+      return `MPLS interface '${a.interface}' removed successfully.`;
+    },
+  }),
+
+  // ── MPLS LDP — `/mpls ldp` ───────────────────────────────────────────────
+  defineTool({
+    name: "list_mpls_ldp",
+    title: "List MPLS LDP Instances, Interfaces & Neighbors",
+    annotations: READ,
+    description:
+      "Inspects MPLS LDP configuration and live neighbor state (`/mpls ldp print detail`, " +
+      "`/mpls ldp interface print`, `/mpls ldp neighbor print`).",
+    inputSchema: {
+      include_neighbors: z.boolean().default(true),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing MPLS LDP status");
+      const instances = await executeMikrotikCommand("/mpls ldp print detail", ctx);
+      const ifaces = await executeMikrotikCommand("/mpls ldp interface print detail", ctx);
+      const parts = [
+        `MPLS LDP INSTANCES:\n\n${isEmpty(instances) ? "(none)" : instances}`,
+        `MPLS LDP INTERFACES:\n\n${isEmpty(ifaces) ? "(none)" : ifaces}`,
+      ];
+      if (a.include_neighbors) {
+        const neighbors = await executeMikrotikCommand("/mpls ldp neighbor print detail", ctx);
+        parts.push(`MPLS LDP NEIGHBORS:\n\n${isEmpty(neighbors) ? "(none)" : neighbors}`);
+      }
+      return parts.join("\n\n");
+    },
+  }),
+
+  defineTool({
+    name: "create_mpls_ldp_instance",
+    title: "Create MPLS LDP Instance",
+    annotations: WRITE,
+    description:
+      "Creates an MPLS LDP instance (`/mpls ldp add`) on RouterOS v7 with LSR ID and transport addresses.",
+    inputSchema: {
+      lsr_id: z.string().describe("LDP Router ID (typically loopback IPv4)"),
+      transport_addresses: z.string().describe("Transport IP address(es), e.g. loopback IP"),
+      af: z.enum(["ip", "ipv6"]).default("ip").describe("Address family"),
+      vrf: z.string().optional(),
+      preferred_path: z.string().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Creating MPLS LDP instance: lsr_id=${a.lsr_id}`);
+      const cmd = new Cmd("/mpls ldp add")
+        .set("lsr-id", a.lsr_id)
+        .set("transport-addresses", a.transport_addresses)
+        .set("af", a.af)
+        .opt("vrf", a.vrf)
+        .opt("preferred-path", a.preferred_path)
+        .opt("comment", a.comment)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to create MPLS LDP instance: ${result}`;
+      const details = await executeMikrotikCommand("/mpls ldp print detail", ctx);
+      return `MPLS LDP instance created successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "add_mpls_ldp_interface",
+    title: "Add MPLS LDP Interface",
+    annotations: WRITE,
+    description: "Adds an interface to LDP discovery (`/mpls ldp interface add`).",
+    inputSchema: {
+      interface: z.string().describe("Interface name"),
+      accept_dynamic_neighbors: z.boolean().default(true),
+      hello_interval: z.string().optional(),
+      hold_time: z.string().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Adding MPLS LDP interface: interface=${a.interface}`);
+      const cmd = new Cmd("/mpls ldp interface add")
+        .set("interface", a.interface)
+        .bool("accept-dynamic-neighbors", a.accept_dynamic_neighbors)
+        .opt("hello-interval", a.hello_interval)
+        .opt("hold-time", a.hold_time)
+        .opt("comment", a.comment)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to add MPLS LDP interface: ${result}`;
+      const details = await executeMikrotikCommand("/mpls ldp interface print detail", ctx);
+      return `MPLS LDP interface added successfully:\n\n${details}`;
+    },
+  }),
+
+  // ── MPLS Forwarding & Bindings & Traffic Engineering ─────────────────────
+  defineTool({
+    name: "get_mpls_forwarding_table",
+    title: "Get MPLS Forwarding Table & Label Bindings",
+    annotations: READ,
+    description:
+      "Inspects the live MPLS label forwarding table (`/mpls forwarding-table print`), plus optional " +
+      "`/mpls local-bindings print` and `/mpls remote-bindings print`.",
+    inputSchema: {
+      dst_address_filter: z.string().optional().describe("Partial destination prefix match"),
+      include_bindings: z
+        .boolean()
+        .default(false)
+        .describe("Also include local and remote LDP bindings"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Getting MPLS forwarding table");
+      const filters = a.dst_address_filter ? [`dst-address~${quoted(a.dst_address_filter)}`] : [];
+      const ft = await executeMikrotikCommand(
+        `/mpls forwarding-table print detail${whereClause(filters)}`,
+        ctx,
+      );
+      if (!a.include_bindings) {
+        return isEmpty(ft) ? "MPLS forwarding table is empty." : `MPLS FORWARDING TABLE:\n\n${ft}`;
+      }
+      const local = await executeMikrotikCommand("/mpls local-bindings print", ctx);
+      const remote = await executeMikrotikCommand("/mpls remote-bindings print", ctx);
+      return [
+        `MPLS FORWARDING TABLE:\n\n${isEmpty(ft) ? "(empty)" : ft}`,
+        `MPLS LOCAL BINDINGS:\n\n${isEmpty(local) ? "(empty)" : local}`,
+        `MPLS REMOTE BINDINGS:\n\n${isEmpty(remote) ? "(empty)" : remote}`,
+      ].join("\n\n");
+    },
+  }),
+
+  defineTool({
+    name: "list_mpls_traffic_eng",
+    title: "List MPLS Traffic Engineering Tunnels & Paths",
+    annotations: READ,
+    description:
+      "Lists MPLS Traffic Engineering interfaces, tunnels, and explicit paths " +
+      "(`/mpls traffic-eng interface|tunnel|tunnel-path print detail`).",
+    async handler(_a, ctx) {
+      ctx.info("Listing MPLS Traffic Engineering");
+      const ifaces = await executeMikrotikCommand("/mpls traffic-eng interface print detail", ctx);
+      const tunnels = await executeMikrotikCommand("/mpls traffic-eng tunnel print detail", ctx);
+      const paths = await executeMikrotikCommand("/mpls traffic-eng tunnel-path print detail", ctx);
+      return [
+        `MPLS TE INTERFACES:\n\n${isEmpty(ifaces) ? "(none)" : ifaces}`,
+        `MPLS TE TUNNELS:\n\n${isEmpty(tunnels) ? "(none)" : tunnels}`,
+        `MPLS TE PATHS:\n\n${isEmpty(paths) ? "(none)" : paths}`,
+      ].join("\n\n");
+    },
+  }),
+
+  defineTool({
+    name: "update_mpls_settings",
+    title: "Update MPLS Settings",
+    annotations: WRITE_IDEMPOTENT,
+    description: "Updates global MPLS settings (`/mpls settings set`).",
+    inputSchema: {
+      dynamic_label_range: z.string().optional().describe("e.g. '16-1048575'"),
+      propagate_ttl: z.boolean().optional(),
+      allow_fast_path: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info("Updating /mpls settings");
+      const base = "/mpls settings set";
+      const cmd = new Cmd(base)
+        .opt("dynamic-label-range", a.dynamic_label_range)
+        .bool("propagate-ttl", a.propagate_ttl)
+        .bool("allow-fast-path", a.allow_fast_path)
+        .unset(a.unset)
+        .build();
+      if (cmd === base) return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update MPLS settings: ${result}`;
+      const details = await executeMikrotikCommand("/mpls settings print", ctx);
+      return `MPLS settings updated successfully:\n\n${details}`;
+    },
+  }),
+];

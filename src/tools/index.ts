@@ -98,6 +98,7 @@ import { ipsecTools } from "./ipsec";
 import { l2tpTools } from "./l2tp";
 import { lteTools } from "./lte";
 import { macvlanTools } from "./macvlan";
+import { mplsTools } from "./mpls";
 import { logTools } from "./logs";
 import { systemLoggingTools } from "./logging";
 import { neighborTools } from "./neighbor";
@@ -542,6 +543,14 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Addressing & Routing",
     description: "IPv4 DHCP relay agents with Option 82 support (`/ip dhcp-relay`).",
     tools: ipDhcpRelayTools,
+  },
+  {
+    label: "MPLS & LDP",
+    slug: "mpls",
+    group: "Routing",
+    description:
+      "MPLS interfaces, LDP instances/neighbors, forwarding table, label bindings, and traffic engineering (`/mpls`).",
+    tools: mplsTools,
   },
   {
     label: "Routing — Static",
