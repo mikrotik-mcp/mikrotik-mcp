@@ -52,7 +52,12 @@ pub(crate) fn cookie<'a>(r: &'a Req, k: &str) -> &'a str {
         .unwrap_or("")
 }
 pub(crate) fn same_origin(r: &Req) -> bool {
-    header(r, "origin").eq_ignore_ascii_case(&format!("https://{}", header(r, "host")))
+    let origin = header(r, "origin");
+    let host = header(r, "host");
+    origin
+        .get(..8)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("https://"))
+        && origin[8..].eq_ignore_ascii_case(host)
 }
 fn browser_cookie(r: &mut Reply, t: &str, age: u64) {
     r.headers_mut().append(
@@ -158,7 +163,7 @@ impl Portal {
         if response.status() == 429 {
             response
                 .headers_mut()
-                .insert("retry-after", "60".parse().unwrap());
+                .insert("retry-after", http::HeaderValue::from_static("60"));
         }
         response
     }

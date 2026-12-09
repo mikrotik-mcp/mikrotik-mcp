@@ -1,3 +1,12 @@
 [workspace]
 resolver = "2"
 members = ["crates/gateway", "crates/socks5"]
+
+# Keep the default unwind strategy: the listener turns a panicking request
+# handler into a 503 through the blocking task's JoinError instead of
+# terminating the whole portal process.
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = true

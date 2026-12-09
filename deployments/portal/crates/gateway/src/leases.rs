@@ -119,6 +119,8 @@ impl Leases {
     ) -> bool {
         self.transfer_resource(ip, user, owner, generation, end, previous, None)
     }
+    /// Transfer a lease with explicit parameters.
+    #[allow(clippy::too_many_arguments)]
     pub fn transfer_resource(
         &mut self,
         ip: IpAddr,

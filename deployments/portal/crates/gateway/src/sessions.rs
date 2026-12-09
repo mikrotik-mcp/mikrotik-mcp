@@ -29,7 +29,16 @@ pub struct Browser {
     pub signed_in_at: Option<DateTime<Utc>>,
 }
 pub fn digest(text: &str) -> String {
-    format!("{:x}", Sha256::digest(text.as_bytes()))
+    hex_encode(&Sha256::digest(text.as_bytes()))
+}
+fn hex_encode(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(TABLE[(b >> 4) as usize] as char);
+        out.push(TABLE[(b & 0x0f) as usize] as char);
+    }
+    out
 }
 fn hex(s: &str, n: usize) -> bool {
     s.len() == n
@@ -74,7 +83,7 @@ pub fn cookie_id(token: &str) -> Option<String> {
 pub fn random_token<const N: usize>() -> io::Result<String> {
     let mut bytes = [0; N];
     getrandom::getrandom(&mut bytes).map_err(|e| io::Error::other(e.to_string()))?;
-    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+    Ok(hex_encode(&bytes))
 }
 pub fn valid_credential(s: &str, max: usize) -> bool {
     !s.is_empty() && s.len() <= max && !s.chars().any(char::is_control)

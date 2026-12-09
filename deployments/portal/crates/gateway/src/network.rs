@@ -76,6 +76,7 @@ impl BrowserNetworks {
             },
         );
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn check(
         &mut self,
         store: &mut BrowserStore,

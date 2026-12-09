@@ -1,8 +1,10 @@
 //! Propagate half-close in each direction and count only successful writes.
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
+
+const RELAY_BUF_SIZE: usize = 32 * 1024;
 
 #[derive(Default)]
 pub struct Counters {
@@ -10,39 +12,51 @@ pub struct Counters {
     pub download: AtomicU64,
 }
 
-struct Meter<'a> {
-    socket: &'a TcpStream,
-    user: &'a AtomicU64,
-    session: &'a AtomicU64,
-}
-impl Write for Meter<'_> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        let n = self.socket.write(buf)?;
-        self.user.fetch_add(n as u64, Ordering::Relaxed);
-        self.session.fetch_add(n as u64, Ordering::Relaxed);
-        Ok(n)
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        self.socket.flush()
-    }
-}
-
 fn pump(
     mut source: &TcpStream,
-    dest: &TcpStream,
+    mut dest: &TcpStream,
     user: &AtomicU64,
     session: &AtomicU64,
 ) -> io::Result<()> {
-    let result = io::copy(
-        &mut source,
-        &mut Meter {
-            socket: dest,
-            user,
-            session,
-        },
-    );
+    let mut buf = [0u8; RELAY_BUF_SIZE];
+    let result = loop {
+        match source.read(&mut buf) {
+            Ok(0) => break Ok(()),
+            Ok(read_n) => {
+                let mut written = 0;
+                while written < read_n {
+                    match dest.write(&buf[written..read_n]) {
+                        Ok(0) => {
+                            break;
+                        }
+                        Ok(n) => {
+                            written += n;
+                            user.fetch_add(n as u64, Ordering::Relaxed);
+                            session.fetch_add(n as u64, Ordering::Relaxed);
+                        }
+                        Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                        Err(e) => {
+                            let _ = source.shutdown(Shutdown::Both);
+                            let _ = dest.shutdown(Shutdown::Both);
+                            return Err(e);
+                        }
+                    }
+                }
+                if written < read_n {
+                    let _ = source.shutdown(Shutdown::Both);
+                    let _ = dest.shutdown(Shutdown::Both);
+                    return Err(io::Error::new(
+                        io::ErrorKind::WriteZero,
+                        "failed to write whole buffer",
+                    ));
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => break Err(e),
+        }
+    };
     match result {
-        Ok(_) => dest.shutdown(Shutdown::Write),
+        Ok(()) => dest.shutdown(Shutdown::Write),
         Err(e) => {
             let _ = source.shutdown(Shutdown::Both);
             let _ = dest.shutdown(Shutdown::Both);
@@ -57,6 +71,8 @@ pub fn relay(
     user: &Counters,
     session: &Counters,
 ) -> io::Result<()> {
+    let _ = client.set_nodelay(true);
+    let _ = backend.set_nodelay(true);
     thread::scope(|s| {
         let upload = s.spawn(|| pump(client, backend, &user.upload, &session.upload));
         let download = pump(backend, client, &user.download, &session.download);

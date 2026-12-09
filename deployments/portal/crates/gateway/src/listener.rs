@@ -94,18 +94,24 @@ impl Web {
             .or_insert(http::HeaderValue::from_static("no-store"));
         headers.insert(
             "x-robots-tag",
-            "noindex, nofollow, noarchive, nosnippet".parse().unwrap(),
+            http::HeaderValue::from_static("noindex, nofollow, noarchive, nosnippet"),
         );
         if secure {
             headers.insert(
                 "strict-transport-security",
-                "max-age=31536000".parse().unwrap(),
+                http::HeaderValue::from_static("max-age=31536000"),
             );
-            headers.insert("x-content-type-options", "nosniff".parse().unwrap());
+            headers.insert(
+                "x-content-type-options",
+                http::HeaderValue::from_static("nosniff"),
+            );
             headers
                 .entry("content-language")
                 .or_insert(http::HeaderValue::from_static("en"));
-            headers.insert("referrer-policy", "same-origin".parse().unwrap());
+            headers.insert(
+                "referrer-policy",
+                http::HeaderValue::from_static("same-origin"),
+            );
             headers.entry("content-security-policy").or_insert(http::HeaderValue::from_static(concat!("default-src 'none'; script-src 'sha256-",env!("PORTAL_SCRIPT_HASH"),"'; style-src 'unsafe-inline'; connect-src 'self' https://ipu.revue.ir/ip; manifest-src 'self'; img-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")));
         }
         Ok(response.map(|v| Full::new(Bytes::from(v))))
@@ -138,6 +144,7 @@ impl Web {
                     .max_buf_size(8192)
                     .timer(TokioTimer::new())
                     .header_read_timeout(Duration::from_secs(5));
+                let _ = socket.set_nodelay(true);
                 if secure {
                     if let Ok(Ok(stream)) =
                         timeout(Duration::from_secs(5), tls.accept(socket)).await

@@ -2,10 +2,19 @@
 # The public account portal, Telegram and SOCKS5 use one deployment context.
 FROM rust:1.96-alpine AS rust-workspace
 WORKDIR /src
+
+# Install only required build dependencies (gzip is used by build.rs to precompress static assets)
+RUN apk add --no-cache musl-dev gzip
+
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY assets/pwa ./assets/pwa
-RUN cargo build --locked --release --workspace \
+
+# The release profile (fat LTO, one codegen unit, strip) lives in Cargo.toml.
+ARG TARGETARCH
+RUN --mount=type=cache,target=/usr/local/cargo/registry,id=portal-cargo-registry-${TARGETARCH} \
+    --mount=type=cache,target=/src/target,id=portal-build-${TARGETARCH} \
+    cargo build --locked --release --workspace \
     && mkdir -p /out/licenses \
     && cp target/release/whatsapp-portal target/release/socks5-access /out/ \
     && for dep in /usr/local/cargo/registry/src/*/*; do \
@@ -52,7 +61,7 @@ RUN tar xzf /tmp/telemt.tar.gz --strip-components=1 \
     && patch -p1 < /tmp/session-control.patch && patch -p1 < /tmp/session-audit.patch
 COPY relays/telegram/session_audit.rs src/proxy/session_audit.rs
 ARG TARGETARCH
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,id=telemt-cargo-registry-${TARGETARCH} \
     --mount=type=cache,target=/src/target,id=telemt-build-${TARGETARCH} \
     CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --locked --release --bin telemt \
     && cp target/release/telemt /usr/local/bin/telemt && strip /usr/local/bin/telemt
@@ -66,7 +75,7 @@ COPY --chmod=0755 relays/telegram/start-mtproxy /usr/local/bin/start-mtproxy
 COPY --chmod=0644 relays/telegram/haproxy.cfg /etc/telemt-usage/haproxy.cfg
 COPY --chmod=0644 relays/telegram/stunnel.conf /etc/mtproxy-admin.conf
 
-# Give RouterOS a single filesystem layer to unpack.
+# Give RouterOS a single filesystem layer to unpack
 FROM scratch AS telegram
 COPY --from=telegram-runtime / /
 LABEL org.opencontainers.image.title="MikroTik MCP Telemt usage gateway" \
@@ -91,7 +100,7 @@ COPY --from=portal-runtime / /
 LABEL org.opencontainers.image.title="MikroTik MCP Portal Atlas" \
       org.opencontainers.image.description="Official MikroTik MCP account portal for RADIUS sign-in, personal VPN profiles, proxy access, device management and usage reports" \
       org.opencontainers.image.authors="Ali Torki" \
-      org.opencontainers.image.version="1.5.0" \
+      org.opencontainers.image.version="1.6.0" \
       org.opencontainers.image.url="https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal" \
       org.opencontainers.image.source="https://github.com/mikrotik-mcp/mikrotik-mcp"
 EXPOSE 443/tcp 5222/tcp 587/tcp 8443/tcp 80/tcp
