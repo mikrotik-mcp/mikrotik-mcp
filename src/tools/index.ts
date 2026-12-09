@@ -75,6 +75,7 @@ import { mtproxyTools } from "./mtproxy";
 import { ipSshTools } from "./ip-ssh";
 import { ipCloudTools } from "./ip-cloud";
 import { ipDhcpClientTools } from "./ip-dhcp-client";
+import { ipDhcpRelayTools } from "./ip-dhcp-relay";
 import { ipSettingsTools } from "./ip-settings";
 import { ipVrfTools } from "./ip-vrf";
 import { ipv6AddressTools } from "./ipv6-address";
@@ -506,6 +507,13 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Addressing & Routing",
     description: "Virtual Routing and Forwarding instances (`/ip vrf`).",
     tools: ipVrfTools,
+  },
+  {
+    label: "IPv4 DHCP Relay",
+    slug: "ip-dhcp-relay",
+    group: "Addressing & Routing",
+    description: "IPv4 DHCP relay agents with Option 82 support (`/ip dhcp-relay`).",
+    tools: ipDhcpRelayTools,
   },
   {
     label: "Routing — Static",

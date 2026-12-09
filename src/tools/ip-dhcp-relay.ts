@@ -1,0 +1,147 @@
+/** IPv4 DHCP Relay — `/ip dhcp-relay`. */
+import { z } from "zod";
+import { executeMikrotikCommand } from "../core/connector";
+import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import type { ToolModule } from "../core/registry";
+import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
+import { unsetProperties } from "../core/schema";
+
+export const ipDhcpRelayTools: ToolModule = [
+  defineTool({
+    name: "add_ip_dhcp_relay",
+    title: "Add IPv4 DHCP Relay",
+    annotations: WRITE,
+    description:
+      "Creates an IPv4 DHCP relay agent (`/ip dhcp-relay add`) that forwards DHCP requests " +
+      "from a local interface to one or more upstream DHCP servers. For IPv6 use add_ipv6_dhcp_relay.",
+    inputSchema: {
+      name: z.string().describe("Relay instance name"),
+      interface: z.string().describe("Interface facing DHCP clients"),
+      dhcp_server: z.string().describe("Comma-separated upstream DHCP server IPv4 address(es)"),
+      local_address: z
+        .string()
+        .optional()
+        .describe("Local source IPv4 address for relayed packets"),
+      delay_threshold: z
+        .string()
+        .optional()
+        .describe("Only relay packets older than this duration, e.g. '2s'"),
+      add_relay_info: z.boolean().optional().describe("Insert DHCP Option 82 relay agent info"),
+      relay_info_remote_id: z.string().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Adding IPv4 DHCP relay: name=${a.name}`);
+      const cmd = new Cmd("/ip dhcp-relay add")
+        .set("name", a.name)
+        .set("interface", a.interface)
+        .set("dhcp-server", a.dhcp_server)
+        .opt("local-address", a.local_address)
+        .opt("delay-threshold", a.delay_threshold)
+        .bool("add-relay-info", a.add_relay_info)
+        .opt("relay-info-remote-id", a.relay_info_remote_id)
+        .opt("comment", a.comment)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to add IPv4 DHCP relay: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/ip dhcp-relay print detail where name=${quoted(a.name)}`,
+        ctx,
+      );
+      return `IPv4 DHCP relay added successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "list_ip_dhcp_relays",
+    title: "List IPv4 DHCP Relays",
+    annotations: READ,
+    description: "Lists IPv4 DHCP relay agents (`/ip dhcp-relay print detail`).",
+    inputSchema: {
+      name_filter: z.string().optional(),
+      interface_filter: z.string().optional(),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing IPv4 DHCP relays");
+      const filters: string[] = [];
+      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
+      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
+      const result = await executeMikrotikCommand(
+        `/ip dhcp-relay print detail${whereClause(filters)}`,
+        ctx,
+      );
+      return isEmpty(result) ? "No IPv4 DHCP relays found." : `IPV4 DHCP RELAYS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_ip_dhcp_relay",
+    title: "Update IPv4 DHCP Relay",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set [find name=...]`). Supports `unset`.",
+    inputSchema: {
+      name: z.string(),
+      new_name: z.string().optional(),
+      interface: z.string().optional(),
+      dhcp_server: z.string().optional(),
+      local_address: z.string().optional(),
+      delay_threshold: z.string().optional(),
+      add_relay_info: z.boolean().optional(),
+      relay_info_remote_id: z.string().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating IPv4 DHCP relay: name=${a.name}`);
+      const base = `/ip dhcp-relay set [find name=${quoted(a.name)}]`;
+      const cmd = new Cmd(base)
+        .opt("name", a.new_name)
+        .opt("interface", a.interface)
+        .opt("dhcp-server", a.dhcp_server)
+        .opt("local-address", a.local_address)
+        .opt("delay-threshold", a.delay_threshold)
+        .bool("add-relay-info", a.add_relay_info)
+        .opt("relay-info-remote-id", a.relay_info_remote_id)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+      if (cmd === base) return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update IPv4 DHCP relay: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/ip dhcp-relay print detail where name=${quoted(a.new_name ?? a.name)}`,
+        ctx,
+      );
+      return isEmpty(details)
+        ? `IPv4 DHCP relay '${a.name}' not found.`
+        : `IPv4 DHCP relay updated successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "remove_ip_dhcp_relay",
+    title: "Remove IPv4 DHCP Relay",
+    annotations: DESTRUCTIVE,
+    description: "Removes an IPv4 DHCP relay agent (`/ip dhcp-relay remove [find name=...]`).",
+    inputSchema: { name: z.string() },
+    async handler(a, ctx) {
+      ctx.info(`Removing IPv4 DHCP relay: name=${a.name}`);
+      const count = await executeMikrotikCommand(
+        `/ip dhcp-relay print count-only where name=${quoted(a.name)}`,
+        ctx,
+      );
+      if (count.trim() === "0") return `IPv4 DHCP relay '${a.name}' not found.`;
+      const result = await executeMikrotikCommand(
+        `/ip dhcp-relay remove [find name=${quoted(a.name)}]`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to remove IPv4 DHCP relay: ${result}`;
+      return `IPv4 DHCP relay '${a.name}' removed successfully.`;
+    },
+  }),
+];
