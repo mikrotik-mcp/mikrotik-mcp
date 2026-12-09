@@ -513,6 +513,14 @@ test("managed Portal Atlas starts require an official platform config digest", (
       "bfbec254ebf906dd3a27c56a373e3add56282fd77b2c6cc796c089f2db1ea2e1",
       "55595f88b052f9a05f3250423c03f1b7377c4919f4eee3b34bfdc00d32b6730d",
     ],
+    "1.5.1": [
+      "2b57d200f1456cdb972a0527d640543200bcaa3ac9737650ffda3105787eed24",
+      "c572e1c6b5e05e48a9cc766e8c7e0d620dfea4628b2ecb796c13cb98fad68616",
+    ],
+    "1.6.0": [
+      "6fa36b235cfbb3073dc9c41054e0f65be0588c642262bd786f68323274d9960d",
+      "73f4a6bb1f22061589b9fa81fe72eda27345c88a747105d0f4bebbf01ec714b7",
+    ],
   };
   for (const [version, digests] of Object.entries(configDigests)) {
     for (const digest of digests) {
@@ -525,7 +533,7 @@ test("managed Portal Atlas starts require an official platform config digest", (
       }
       for (const tag of [
         `${repository}:1.4.0`,
-        `${repository}:${version === "1.5.0" ? "1.4.1" : "1.5.0"}`,
+        `${repository}:${version === "1.6.0" ? "1.5.1" : "1.6.0"}`,
         `alimaster/mikrotik-whatsapp-proxy:${version}`,
         `someone/mikrotik-portal-atlas:${version}`,
       ]) {

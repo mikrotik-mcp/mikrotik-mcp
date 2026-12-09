@@ -134,7 +134,7 @@ The Portal Atlas gateway has its own version and Docker Hub repository. Keep the
 
 ```sh
 docker buildx bake portal-release --push
-docker buildx imagetools inspect docker.io/alimaster/mikrotik-portal-atlas:1.5.0
+docker buildx imagetools inspect docker.io/alimaster/mikrotik-portal-atlas:1.6.0
 ```
 
 Check that the published index contains runnable Linux AMD64 and ARM64 images and that both report the release version. Use the inspected index digest to promote the same content to `latest`:
