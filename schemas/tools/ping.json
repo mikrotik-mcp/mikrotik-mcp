@@ -28,6 +28,10 @@
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
     },
+    "do_not_fragment": {
+      "description": "Set IPv4 Don't Fragment (DF) flag for Path MTU discovery (e.g. size=1472)",
+      "type": "boolean"
+    },
     "interval": {
       "description": "Time between packets, e.g. \"200ms\" or \"1s\" (RouterOS default: 1s).",
       "type": "string",

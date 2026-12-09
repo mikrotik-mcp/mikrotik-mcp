@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "monitor_ethernet_interface",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Exact Ethernet interface name, e.g. 'ether1' or 'ether3'"
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

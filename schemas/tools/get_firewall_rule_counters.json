@@ -12,6 +12,14 @@
       "type": "string",
       "enum": ["filter", "nat", "mangle", "raw"]
     },
+    "chain": {
+      "description": "Exact chain filter, e.g. 'forward', 'input', 'prerouting', 'postrouting'",
+      "type": "string"
+    },
+    "action": {
+      "description": "Exact action filter, e.g. 'fasttrack-connection', 'mark-routing', 'drop'",
+      "type": "string"
+    },
     "rule_id": {
       "description": "Stable internal ID, e.g. *1F",
       "type": "string",

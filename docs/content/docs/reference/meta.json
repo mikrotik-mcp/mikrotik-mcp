@@ -76,6 +76,7 @@
     "---Addressing & Routing---",
     "ip-address",
     "ip-pool",
+    "ip-settings",
     "routes",
     "multiwan",
     "dhcp",

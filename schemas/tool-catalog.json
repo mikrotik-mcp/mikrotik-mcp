@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.35.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1049,
+  "toolCount": 1056,
   "tools": [
     {
       "name": "create_client_check",
@@ -2699,6 +2699,12 @@
               "vlan",
               "pppoe-out",
               "pppoe-server",
+              "ovpn-in",
+              "ovpn-out",
+              "gre-tunnel",
+              "ipip-tunnel",
+              "eoip-tunnel",
+              "veth",
               "wifi",
               "wireless",
               "lte",
@@ -2741,6 +2747,89 @@
           "name": {
             "type": "string",
             "description": "Exact interface name, e.g. 'ether1', 'wg0'"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_interface_stats",
+      "title": "Get Network Interface Traffic & Drop Counters",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read per-interface traffic, drop, queue-drop, error, and FastPath counters (`/interface print stats-detail` or `stats`). Use to diagnose packet loss, `tx-queue-drop` saturation, link errors, or whether FastPath (`fp-rx`/`fp-tx`) is active on Ethernet, WireGuard, GRE, or OpenVPN interfaces. Filter by exact `name`, partial `name_filter`, `type_filter`, or `running_only`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Exact interface name, e.g. 'ether3' or 'gre-nl2'",
+            "type": "string"
+          },
+          "name_filter": {
+            "description": "Partial interface name regex/substring match",
+            "type": "string"
+          },
+          "type_filter": {
+            "description": "RouterOS interface type, e.g. 'ether', 'wg', 'gre-tunnel', 'ovpn-in'",
+            "type": "string",
+            "enum": [
+              "ether",
+              "wg",
+              "bridge",
+              "vlan",
+              "pppoe-out",
+              "pppoe-server",
+              "ovpn-in",
+              "ovpn-out",
+              "gre-tunnel",
+              "ipip-tunnel",
+              "eoip-tunnel",
+              "veth",
+              "wifi",
+              "wireless",
+              "lte",
+              "loopback",
+              "sfp",
+              "sfp-sfpplus"
+            ]
+          },
+          "running_only": {
+            "default": false,
+            "type": "boolean"
+          },
+          "detail": {
+            "default": true,
+            "description": "When true, uses `stats-detail` (includes tx-queue-drop, fp-rx/tx, errors); when false, compact `stats` table.",
+            "type": "boolean"
+          }
+        },
+        "required": ["running_only", "detail"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "monitor_ethernet_interface",
+      "title": "Monitor Ethernet Link Status",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspect live negotiated Ethernet link properties (`/interface ethernet monitor <name> once`) — link status, negotiated speed/rate (e.g. 1Gbps), full-duplex state, flow control, and advertised/link-partner capabilities. Bounded single snapshot (`once`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Exact Ethernet interface name, e.g. 'ether1' or 'ether3'"
           }
         },
         "required": ["name"],
@@ -5976,6 +6065,129 @@
           }
         },
         "required": ["name", "additional_ranges"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_ip_settings",
+      "title": "Get IPv4 Global Settings",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read IPv4 global settings (`/ip settings print`) — IP forwarding, FastPath and FastTrack active status and packet/byte counters, RP filter, TCP syncookies/timestamps, redirect acceptance, ECMP multipath hash policy, and ARP/neighbor cache ceilings.\n\nUse this to check whether FastPath or FastTrack is active or to inspect kernel IPv4 tuning before calling update_ip_settings. For IPv6 global settings use get_ipv6_settings.\n\nReturns the full `/ip settings print` output as a text block.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_ip_settings",
+      "title": "Update IPv4 Global Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Update IPv4 global settings (`/ip settings set`) — modify device-wide IPv4 kernel controls such as FastPath (`allow_fast_path`), `rp_filter`, `tcp_syncookies`, `tcp_timestamps`, `ip_forward`, ICMP redirect acceptance, ECMP hash policy, and neighbor table limits.\n\nRead the current values first with get_ip_settings. For IPv6 global settings use update_ipv6_settings.\n\nReturns the updated `/ip settings print` output on success.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ip_forward": {
+            "description": "Enable IPv4 packet forwarding (router mode).",
+            "type": "boolean"
+          },
+          "send_redirects": {
+            "description": "Allow sending ICMP redirect messages.",
+            "type": "boolean"
+          },
+          "accept_source_route": {
+            "description": "Accept IPv4 packets with source-routing options.",
+            "type": "boolean"
+          },
+          "accept_redirects": {
+            "description": "Accept ICMP redirect messages.",
+            "type": "boolean"
+          },
+          "secure_redirects": {
+            "description": "Accept ICMP redirects only from gateways in the default gateway list.",
+            "type": "boolean"
+          },
+          "rp_filter": {
+            "description": "Reverse-path filtering mode: no, loose, or strict.",
+            "type": "string",
+            "enum": ["no", "loose", "strict"]
+          },
+          "ipv4_multipath_hash_policy": {
+            "description": "ECMP multipath hash policy: l3, l4, or l3-inner.",
+            "type": "string",
+            "enum": ["l3", "l4", "l3-inner"]
+          },
+          "tcp_syncookies": {
+            "description": "Enable TCP SYN cookies to mitigate SYN flood attacks.",
+            "type": "boolean"
+          },
+          "tcp_timestamps": {
+            "description": "TCP timestamps mode: random-offset, raw-ts, or disabled.",
+            "type": "string",
+            "enum": ["random-offset", "raw-ts", "disabled"]
+          },
+          "max_neighbor_entries": {
+            "description": "Hard ceiling on the IPv4 ARP/neighbor table.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "arp_timeout": {
+            "description": "ARP entry timeout, e.g. '30s' or '1m'.",
+            "type": "string"
+          },
+          "icmp_rate_limit": {
+            "description": "ICMP error rate limit.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "icmp_rate_mask": {
+            "description": "Bitmask of ICMP types subject to rate limit.",
+            "type": "string"
+          },
+          "route_cache": {
+            "description": "Enable route cache (RouterOS v6 / legacy).",
+            "type": "boolean"
+          },
+          "allow_fast_path": {
+            "description": "Allow IPv4 FastPath processing.",
+            "type": "boolean"
+          },
+          "loose_tcp_tracking": {
+            "description": "Use loose TCP connection tracking state checks.",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_connection_tracking_settings",
+      "title": "Get Firewall Connection Tracking Settings",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read IPv4 firewall connection-tracking configuration and live counters (`/ip firewall connection tracking print`) — enabled state, `loose-tcp-tracking`, `max-entries`, `total-entries`, TCP/UDP/ICMP timeouts, and FastPath/FastTrack compatibility. Use before modifying connection-tracking parameters or diagnosing conntrack table pressure.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     },
@@ -15411,7 +15623,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Find stable RouterOS rule IDs (.id), packets, bytes, chain, action and comment in IPv4 or IPv6 filter, NAT, mangle or raw. Use comment for an exact match, comment_contains for a literal substring, or rule_id for one stable ID. Returns all matches in rule order, including duplicate comments. Use the IDs as place_before anchors or to compare counters without resetting them.",
+      "description": "Find stable RouterOS rule IDs (.id), packets, bytes, chain, action and comment in IPv4 or IPv6 filter, NAT, mangle or raw. Filter by chain, action, comment (exact), comment_contains (literal substring), or rule_id (one stable ID). Returns all matches in rule order, including duplicate comments. Use the IDs as place_before anchors or to compare rule stats/counters without resetting them.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15424,6 +15636,14 @@
           "table": {
             "type": "string",
             "enum": ["filter", "nat", "mangle", "raw"]
+          },
+          "chain": {
+            "description": "Exact chain filter, e.g. 'forward', 'input', 'prerouting', 'postrouting'",
+            "type": "string"
+          },
+          "action": {
+            "description": "Exact action filter, e.g. 'fasttrack-connection', 'mark-routing', 'drop'",
+            "type": "string"
           },
           "rule_id": {
             "description": "Stable internal ID, e.g. *1F",
@@ -15700,6 +15920,10 @@
           "interface_filter": {
             "type": "string"
           },
+          "comment_filter": {
+            "description": "Partial comment match (regex/substring)",
+            "type": "string"
+          },
           "disabled_only": {
             "default": false,
             "type": "boolean"
@@ -15711,9 +15935,14 @@
           "dynamic_only": {
             "default": false,
             "type": "boolean"
+          },
+          "show_ids": {
+            "default": false,
+            "description": "Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before",
+            "type": "boolean"
           }
         },
-        "required": ["disabled_only", "invalid_only", "dynamic_only"],
+        "required": ["disabled_only", "invalid_only", "dynamic_only", "show_ids"],
         "additionalProperties": false
       }
     },
@@ -17505,6 +17734,10 @@
           "packet_mark_filter": {
             "type": "string"
           },
+          "comment_filter": {
+            "description": "Partial comment match (regex/substring)",
+            "type": "string"
+          },
           "disabled_only": {
             "default": false,
             "type": "boolean"
@@ -17516,9 +17749,14 @@
           "dynamic_only": {
             "default": false,
             "type": "boolean"
+          },
+          "show_ids": {
+            "default": false,
+            "description": "Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before",
+            "type": "boolean"
           }
         },
-        "required": ["disabled_only", "invalid_only", "dynamic_only"],
+        "required": ["disabled_only", "invalid_only", "dynamic_only", "show_ids"],
         "additionalProperties": false
       }
     },
@@ -25519,6 +25757,87 @@
       }
     },
     {
+      "name": "update_gre_tunnel",
+      "title": "Update GRE Tunnel Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing IPv4 GRE tunnel interface (`/interface gre set [find name=...]`) — change MTU, allow-fast-path, keepalive, local/remote address, clamp-tcp-mss, dont-fragment, dscp, ipsec-secret, comment, or disabled state without recreating the tunnel. Only supplied fields are changed; omitted fields are left as-is. For creating a new GRE tunnel use create_gre_tunnel; to inspect one use get_gre_tunnel. Returns the updated GRE tunnel detail.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Current name of the GRE tunnel interface to update"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Optional new name for the GRE tunnel interface"
+          },
+          "remote_address": {
+            "description": "Remote endpoint IP address",
+            "type": "string"
+          },
+          "local_address": {
+            "description": "Local endpoint IP address",
+            "type": "string"
+          },
+          "keepalive": {
+            "description": "Keepalive interval/retries, e.g. '10s,10'",
+            "type": "string"
+          },
+          "dont_fragment": {
+            "description": "Don't-fragment behavior",
+            "type": "string",
+            "enum": ["inherit", "no"]
+          },
+          "clamp_tcp_mss": {
+            "description": "Clamp TCP MSS to the tunnel MTU",
+            "type": "boolean"
+          },
+          "allow_fast_path": {
+            "description": "Allow FastPath processing for this tunnel",
+            "type": "boolean"
+          },
+          "ipsec_secret": {
+            "description": "Pre-shared key to auto-create an IPsec policy securing the tunnel",
+            "type": "string"
+          },
+          "dscp": {
+            "description": "DSCP for encapsulated packets: 'inherit' or 0-63",
+            "type": "string"
+          },
+          "mtu": {
+            "description": "Tunnel MTU in bytes, e.g. 1476",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "remove_gre_tunnel",
       "title": "Remove GRE Tunnel Interface",
       "risk": "destructive",
@@ -28407,6 +28726,23 @@
       }
     },
     {
+      "name": "get_system_cpu",
+      "title": "Get Per-Core CPU Load",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Return per-core CPU utilization breakdown (`/system resource cpu print`) — load, IRQ, and disk percentage for each individual CPU core. Use to detect single-core bottlenecks (for example single-threaded OpenVPN or PPPoE processing) when aggregate CPU load in `get_system_resources` looks low.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "get_system_health",
       "title": "Get System Health Sensors",
       "risk": "read",
@@ -29555,6 +29891,10 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "do_not_fragment": {
+            "description": "Set IPv4 Don't Fragment (DF) flag for Path MTU discovery (e.g. size=1472)",
+            "type": "boolean"
           },
           "interval": {
             "description": "Time between packets, e.g. \"200ms\" or \"1s\" (RouterOS default: 1s).",

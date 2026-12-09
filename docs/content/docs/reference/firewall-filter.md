@@ -20,15 +20,17 @@ description: "Filter rules and a guided basic setup (`/ip firewall filter`)."
 
 **Get Firewall Rule IDs and Traffic Counters** · Risk: **read**
 
-Find stable RouterOS rule IDs (.id), packets, bytes, chain, action and comment in IPv4 or IPv6 filter, NAT, mangle or raw. Use comment for an exact match, comment_contains for a literal substring, or rule_id for one stable ID. Returns all matches in rule order, including duplicate comments. Use the IDs as place_before anchors or to compare counters without resetting them.
+Find stable RouterOS rule IDs (.id), packets, bytes, chain, action and comment in IPv4 or IPv6 filter, NAT, mangle or raw. Filter by chain, action, comment (exact), comment_contains (literal substring), or rule_id (one stable ID). Returns all matches in rule order, including duplicate comments. Use the IDs as place_before anchors or to compare rule stats/counters without resetting them.
 
-| Parameter          | Required | Definition                                                                  |
-| ------------------ | -------- | --------------------------------------------------------------------------- |
-| `family`           | Yes      | `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                 |
-| `table`            | Yes      | `{"type":"string","enum":["filter","nat","mangle","raw"]}`                  |
-| `rule_id`          | No       | Stable internal ID, e.g. *1F `{"type":"string","pattern":"^\\*[0-9a-f]+$"}` |
-| `comment`          | No       | Exact rule comment `{"type":"string"}`                                      |
-| `comment_contains` | No       | Case-sensitive literal substring `{"type":"string","minLength":1}`          |
+| Parameter          | Required | Definition                                                                                   |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------- |
+| `family`           | Yes      | `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                                  |
+| `table`            | Yes      | `{"type":"string","enum":["filter","nat","mangle","raw"]}`                                   |
+| `chain`            | No       | Exact chain filter, e.g. 'forward', 'input', 'prerouting', 'postrouting' `{"type":"string"}` |
+| `action`           | No       | Exact action filter, e.g. 'fasttrack-connection', 'mark-routing', 'drop' `{"type":"string"}` |
+| `rule_id`          | No       | Stable internal ID, e.g. *1F `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                  |
+| `comment`          | No       | Exact rule comment `{"type":"string"}`                                                       |
+| `comment_contains` | No       | Case-sensitive literal substring `{"type":"string","minLength":1}`                           |
 
 ## create_filter_rule
 
@@ -96,17 +98,19 @@ Creates an IPv4 firewall FILTER rule (`/ip firewall filter`) — the accept/drop
 
 Lists IPv4 firewall FILTER rules (`/ip firewall filter`) in chain/match order — each with its chain, action, matchers and comment. Use get_firewall_rule_counters for stable .ids and packet/byte counters. This is the accept/drop decision table, NOT NAT (address translation), mangle (marking) or raw (pre-conntrack); for IPv6 use list_ipv6_filter_rules. Optional filters narrow by chain, action, src/dst address, protocol or interface, or to only disabled/invalid/dynamic rules.
 
-| Parameter            | Required | Definition                           |
-| -------------------- | -------- | ------------------------------------ |
-| `chain_filter`       | No       | `{"type":"string"}`                  |
-| `action_filter`      | No       | `{"type":"string"}`                  |
-| `src_address_filter` | No       | `{"type":"string"}`                  |
-| `dst_address_filter` | No       | `{"type":"string"}`                  |
-| `protocol_filter`    | No       | `{"type":"string"}`                  |
-| `interface_filter`   | No       | `{"type":"string"}`                  |
-| `disabled_only`      | Yes      | `{"default":false,"type":"boolean"}` |
-| `invalid_only`       | Yes      | `{"default":false,"type":"boolean"}` |
-| `dynamic_only`       | Yes      | `{"default":false,"type":"boolean"}` |
+| Parameter            | Required | Definition                                                                                                          |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `chain_filter`       | No       | `{"type":"string"}`                                                                                                 |
+| `action_filter`      | No       | `{"type":"string"}`                                                                                                 |
+| `src_address_filter` | No       | `{"type":"string"}`                                                                                                 |
+| `dst_address_filter` | No       | `{"type":"string"}`                                                                                                 |
+| `protocol_filter`    | No       | `{"type":"string"}`                                                                                                 |
+| `interface_filter`   | No       | `{"type":"string"}`                                                                                                 |
+| `comment_filter`     | No       | Partial comment match (regex/substring) `{"type":"string"}`                                                         |
+| `disabled_only`      | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
+| `invalid_only`       | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
+| `dynamic_only`       | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
+| `show_ids`           | Yes      | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
 
 ## get_filter_rule
 

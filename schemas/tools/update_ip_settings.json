@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_ip_settings",
+  "type": "object",
+  "properties": {
+    "ip_forward": {
+      "description": "Enable IPv4 packet forwarding (router mode).",
+      "type": "boolean"
+    },
+    "send_redirects": {
+      "description": "Allow sending ICMP redirect messages.",
+      "type": "boolean"
+    },
+    "accept_source_route": {
+      "description": "Accept IPv4 packets with source-routing options.",
+      "type": "boolean"
+    },
+    "accept_redirects": {
+      "description": "Accept ICMP redirect messages.",
+      "type": "boolean"
+    },
+    "secure_redirects": {
+      "description": "Accept ICMP redirects only from gateways in the default gateway list.",
+      "type": "boolean"
+    },
+    "rp_filter": {
+      "description": "Reverse-path filtering mode: no, loose, or strict.",
+      "type": "string",
+      "enum": ["no", "loose", "strict"]
+    },
+    "ipv4_multipath_hash_policy": {
+      "description": "ECMP multipath hash policy: l3, l4, or l3-inner.",
+      "type": "string",
+      "enum": ["l3", "l4", "l3-inner"]
+    },
+    "tcp_syncookies": {
+      "description": "Enable TCP SYN cookies to mitigate SYN flood attacks.",
+      "type": "boolean"
+    },
+    "tcp_timestamps": {
+      "description": "TCP timestamps mode: random-offset, raw-ts, or disabled.",
+      "type": "string",
+      "enum": ["random-offset", "raw-ts", "disabled"]
+    },
+    "max_neighbor_entries": {
+      "description": "Hard ceiling on the IPv4 ARP/neighbor table.",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "arp_timeout": {
+      "description": "ARP entry timeout, e.g. '30s' or '1m'.",
+      "type": "string"
+    },
+    "icmp_rate_limit": {
+      "description": "ICMP error rate limit.",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "icmp_rate_mask": {
+      "description": "Bitmask of ICMP types subject to rate limit.",
+      "type": "string"
+    },
+    "route_cache": {
+      "description": "Enable route cache (RouterOS v6 / legacy).",
+      "type": "boolean"
+    },
+    "allow_fast_path": {
+      "description": "Allow IPv4 FastPath processing.",
+      "type": "boolean"
+    },
+    "loose_tcp_tracking": {
+      "description": "Use loose TCP connection tracking state checks.",
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

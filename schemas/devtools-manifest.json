@@ -223,7 +223,14 @@
       "group": "Interfaces",
       "description": "Generic interface listing and enable/disable (`/interface`).",
       "alwaysOn": false,
-      "tools": ["list_interfaces", "get_interface", "enable_interface", "disable_interface"]
+      "tools": [
+        "list_interfaces",
+        "get_interface",
+        "get_interface_stats",
+        "monitor_ethernet_interface",
+        "enable_interface",
+        "disable_interface"
+      ]
     },
     {
       "slug": "vlan",
@@ -411,6 +418,14 @@
         "list_ip_pool_used",
         "expand_ip_pool"
       ]
+    },
+    {
+      "slug": "ip-settings",
+      "label": "IP Settings",
+      "group": "Addressing & Routing",
+      "description": "Global IPv4 kernel settings: FastPath/FastTrack status and counters, forwarding, RP filter, TCP timestamps/syncookies (`/ip settings`).",
+      "alwaysOn": false,
+      "tools": ["get_ip_settings", "update_ip_settings", "get_connection_tracking_settings"]
     },
     {
       "slug": "routes",
@@ -1539,6 +1554,7 @@
         "create_gre_tunnel",
         "list_gre_tunnels",
         "get_gre_tunnel",
+        "update_gre_tunnel",
         "remove_gre_tunnel",
         "create_ipip_tunnel",
         "list_ipip_tunnels",
@@ -1680,6 +1696,7 @@
         "get_system_identity",
         "set_system_identity",
         "get_system_resources",
+        "get_system_cpu",
         "get_system_health",
         "get_routerboard",
         "get_system_clock",
@@ -3182,6 +3199,26 @@
       }
     },
     {
+      "name": "get_interface_stats",
+      "module": "interfaces",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "monitor_ethernet_interface",
+      "module": "interfaces",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "enable_interface",
       "module": "interfaces",
       "group": "Interfaces",
@@ -4042,6 +4079,38 @@
       "noDevice": false,
       "requires": null,
       "ui": null
+    },
+    {
+      "name": "get_ip_settings",
+      "module": "ip-settings",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_ip_settings",
+      "module": "ip-settings",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_connection_tracking_settings",
+      "module": "ip-settings",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
     },
     {
       "name": "add_route",
@@ -8852,6 +8921,14 @@
       }
     },
     {
+      "name": "update_gre_tunnel",
+      "module": "tunnels",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "remove_gre_tunnel",
       "module": "tunnels",
       "group": "VPN & Tunneling",
@@ -9637,6 +9714,18 @@
     },
     {
       "name": "get_system_resources",
+      "module": "system",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "get_system_cpu",
       "module": "system",
       "group": "System & Ops",
       "noDevice": false,

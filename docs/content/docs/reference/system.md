@@ -8,6 +8,7 @@ description: "Identity, resources, health, clock/NTP, packages, reboot/shutdown.
 - [Get System Identity](#get_system_identity)
 - [Set System Identity](#set_system_identity)
 - [Get System Resources](#get_system_resources)
+- [Get Per-Core CPU Load](#get_system_cpu)
 - [Get System Health Sensors](#get_system_health)
 - [Get RouterBOARD Hardware Info](#get_routerboard)
 - [Get System Clock](#get_system_clock)
@@ -43,6 +44,14 @@ Set the system hostname (`/system identity set`) — the name shown in neighbor 
 **Get System Resources** · Risk: **read**
 
 Return system resource counters (`/system resource print`) — CPU load and count, free/total memory, uptime, board name, RouterOS version, and architecture. Use to assess load or confirm firmware version. For hardware sensor readings (voltage, temperature) use `get_system_health`; for hardware model and serial number use `get_routerboard`.
+
+No tool-specific parameters.
+
+## get_system_cpu
+
+**Get Per-Core CPU Load** · Risk: **read**
+
+Return per-core CPU utilization breakdown (`/system resource cpu print`) — load, IRQ, and disk percentage for each individual CPU core. Use to detect single-core bottlenecks (for example single-threaded OpenVPN or PPPoE processing) when aggregate CPU load in `get_system_resources` looks low.
 
 No tool-specific parameters.
 

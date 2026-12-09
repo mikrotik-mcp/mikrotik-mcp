@@ -7,6 +7,8 @@ description: "Generic interface listing and enable/disable (`/interface`)."
 
 - [List All Network Interfaces](#list_interfaces)
 - [Get Network Interface Details](#get_interface)
+- [Get Network Interface Traffic & Drop Counters](#get_interface_stats)
+- [Monitor Ethernet Link Status](#monitor_ethernet_interface)
 - [Enable a Network Interface](#enable_interface)
 - [Disable a Network Interface](#disable_interface)
 
@@ -16,12 +18,12 @@ description: "Generic interface listing and enable/disable (`/interface`)."
 
 List all interfaces (`/interface print`) — the primary discovery tool for every interface name, type, and running state on the device (ethernet, bridge, WireGuard, PPPoE, VLAN, WiFi, SFP, LTE, loopback). Filter by `type_filter` (e.g. 'ether', 'bridge', 'wg'), `name_filter` (partial name match), `running_only`, or `disabled_only`. For a single interface's full property block use `get_interface`; to create type-specific interfaces use `create_vlan_interface`, `create_wireguard_interface`, or `create_wireless_interface`. Returns name, type, MAC, MTU, and running/disabled state for each matched interface.
 
-| Parameter       | Required | Definition                                                                                                                                                                                  |
-| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type_filter`   | No       | RouterOS interface type, e.g. 'ether', 'bridge' `{"type":"string","enum":["ether","wg","bridge","vlan","pppoe-out","pppoe-server","wifi","wireless","lte","loopback","sfp","sfp-sfpplus"]}` |
-| `name_filter`   | No       | Partial name match, e.g. 'ether' `{"type":"string"}`                                                                                                                                        |
-| `running_only`  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                        |
-| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                        |
+| Parameter       | Required | Definition                                                                                                                                                                                                                                                       |
+| --------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type_filter`   | No       | RouterOS interface type, e.g. 'ether', 'bridge' `{"type":"string","enum":["ether","wg","bridge","vlan","pppoe-out","pppoe-server","ovpn-in","ovpn-out","gre-tunnel","ipip-tunnel","eoip-tunnel","veth","wifi","wireless","lte","loopback","sfp","sfp-sfpplus"]}` |
+| `name_filter`   | No       | Partial name match, e.g. 'ether' `{"type":"string"}`                                                                                                                                                                                                             |
+| `running_only`  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                             |
+| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                             |
 
 ## get_interface
 
@@ -32,6 +34,30 @@ Get full detail for a single interface by exact name (`/interface print detail w
 | Parameter | Required | Definition                                                     |
 | --------- | -------- | -------------------------------------------------------------- |
 | `name`    | Yes      | Exact interface name, e.g. 'ether1', 'wg0' `{"type":"string"}` |
+
+## get_interface_stats
+
+**Get Network Interface Traffic & Drop Counters** · Risk: **read**
+
+Read per-interface traffic, drop, queue-drop, error, and FastPath counters (`/interface print stats-detail` or `stats`). Use to diagnose packet loss, `tx-queue-drop` saturation, link errors, or whether FastPath (`fp-rx`/`fp-tx`) is active on Ethernet, WireGuard, GRE, or OpenVPN interfaces. Filter by exact `name`, partial `name_filter`, `type_filter`, or `running_only`.
+
+| Parameter      | Required | Definition                                                                                                                                                                                                                                                                            |
+| -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`         | No       | Exact interface name, e.g. 'ether3' or 'gre-nl2' `{"type":"string"}`                                                                                                                                                                                                                  |
+| `name_filter`  | No       | Partial interface name regex/substring match `{"type":"string"}`                                                                                                                                                                                                                      |
+| `type_filter`  | No       | RouterOS interface type, e.g. 'ether', 'wg', 'gre-tunnel', 'ovpn-in' `{"type":"string","enum":["ether","wg","bridge","vlan","pppoe-out","pppoe-server","ovpn-in","ovpn-out","gre-tunnel","ipip-tunnel","eoip-tunnel","veth","wifi","wireless","lte","loopback","sfp","sfp-sfpplus"]}` |
+| `running_only` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                  |
+| `detail`       | Yes      | When true, uses `stats-detail` (includes tx-queue-drop, fp-rx/tx, errors); when false, compact `stats` table. `{"default":true,"type":"boolean"}`                                                                                                                                     |
+
+## monitor_ethernet_interface
+
+**Monitor Ethernet Link Status** · Risk: **read**
+
+Inspect live negotiated Ethernet link properties (`/interface ethernet monitor <name> once`) — link status, negotiated speed/rate (e.g. 1Gbps), full-duplex state, flow control, and advertised/link-partner capabilities. Bounded single snapshot (`once`).
+
+| Parameter | Required | Definition                                                                   |
+| --------- | -------- | ---------------------------------------------------------------------------- |
+| `name`    | Yes      | Exact Ethernet interface name, e.g. 'ether1' or 'ether3' `{"type":"string"}` |
 
 ## enable_interface
 

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "get_interface_stats",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "Exact interface name, e.g. 'ether3' or 'gre-nl2'",
+      "type": "string"
+    },
+    "name_filter": {
+      "description": "Partial interface name regex/substring match",
+      "type": "string"
+    },
+    "type_filter": {
+      "description": "RouterOS interface type, e.g. 'ether', 'wg', 'gre-tunnel', 'ovpn-in'",
+      "type": "string",
+      "enum": [
+        "ether",
+        "wg",
+        "bridge",
+        "vlan",
+        "pppoe-out",
+        "pppoe-server",
+        "ovpn-in",
+        "ovpn-out",
+        "gre-tunnel",
+        "ipip-tunnel",
+        "eoip-tunnel",
+        "veth",
+        "wifi",
+        "wireless",
+        "lte",
+        "loopback",
+        "sfp",
+        "sfp-sfpplus"
+      ]
+    },
+    "running_only": {
+      "default": false,
+      "type": "boolean"
+    },
+    "detail": {
+      "default": true,
+      "description": "When true, uses `stats-detail` (includes tx-queue-drop, fp-rx/tx, errors); when false, compact `stats` table.",
+      "type": "boolean"
+    }
+  },
+  "required": ["running_only", "detail"],
+  "additionalProperties": false
+}
