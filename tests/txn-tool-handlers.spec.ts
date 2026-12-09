@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   persist: vi.fn(),
   put: vi.fn(),
   drop: vi.fn(),
+  store: vi.fn(),
 }));
 vi.mock("../src/txn/coordinator", () => ({
   busyDevices: mocks.busy,
@@ -31,6 +32,7 @@ vi.mock("../src/txn/session", () => ({
   persistTxn: mocks.persist,
   putTxn: mocks.put,
   dropTxn: mocks.drop,
+  txnStore: mocks.store,
 }));
 
 const ctx: ToolContext = { device: "fixture", info: vi.fn(), error: vi.fn() };
@@ -207,4 +209,87 @@ test("abort carries the operator reason through the state machine", async () => 
     "ABORTED",
   );
   expect(mocks.persist).toHaveBeenCalledOnce();
+});
+
+test("add_transaction_step blocks empty commands and irreversible reboot/shutdown/reset/upgrade commands", async () => {
+  expect(
+    await call("add_transaction_step", {
+      txn_id: "txn-test",
+      target_device: "peer",
+      command: "   ",
+    }),
+  ).toContain("cannot be empty");
+
+  for (const dangerous of [
+    "/system reboot",
+    "/system shutdown",
+    "/system reset-configuration no-defaults=yes",
+    "/system package update install",
+  ]) {
+    expect(
+      await call("add_transaction_step", {
+        txn_id: "txn-test",
+        target_device: "peer",
+        command: dangerous,
+      }),
+    ).toContain("irreversible");
+  }
+});
+
+test("get_transaction_status and list_transactions report live and historical transactions", async () => {
+  mocks.list.mockReturnValue([entry]);
+  mocks.store.mockResolvedValue({
+    get: (id: string) =>
+      id === "txn-old"
+        ? {
+            id: "txn-old",
+            ts: 1,
+            updated: 2,
+            devices: ["fixture"],
+            commitOrder: ["fixture"],
+            phase: "done",
+            state: "COMMITTED",
+            participants: [{ device: "fixture", stage: "committed", snapshotId: "snap-1" }],
+            results: [],
+            warnings: [],
+            label: "old-run",
+          }
+        : null,
+    events: () => [
+      { txnId: "txn-old", seq: 1, ts: 2, kind: "commit", device: "fixture", ok: true },
+    ],
+    list: () => [
+      {
+        id: "txn-old",
+        ts: 1,
+        updated: 2,
+        devices: ["fixture"],
+        commitOrder: ["fixture"],
+        phase: "done",
+        state: "COMMITTED",
+        participants: [],
+        results: [],
+        warnings: [],
+        label: "old-run",
+      },
+    ],
+  });
+
+  // Live transaction status
+  const liveStatus = await call("get_transaction_status", { txn_id: "txn-test" });
+  expect(liveStatus).toContain("txn-test (LIVE)");
+
+  // Historical transaction status with timeline
+  const histStatus = await call("get_transaction_status", { txn_id: "txn-old" });
+  expect(histStatus).toContain("txn-old (HISTORICAL)");
+  expect(histStatus).toContain("snap-1");
+  expect(histStatus).toContain("Timeline (1 event(s))");
+
+  // Missing transaction
+  expect(await call("get_transaction_status", { txn_id: "txn-missing" })).toContain("not found");
+
+  // List shows both live and recent history
+  const listed = await call("list_transactions", { limit: 10 });
+  expect(listed).toContain("LIVE TRANSACTIONS (1)");
+  expect(listed).toContain("RECENT HISTORY (1)");
 });

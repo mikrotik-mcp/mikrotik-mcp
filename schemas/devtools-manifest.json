@@ -2609,7 +2609,9 @@
         "add_transaction_step",
         "verify_transaction",
         "commit_transaction",
-        "abort_transaction"
+        "abort_transaction",
+        "get_transaction_status",
+        "list_transactions"
       ]
     },
     {
@@ -13939,6 +13941,30 @@
       "ui": {
         "resourceUri": "ui://mikrotik/operations.html?v=2",
         "visibility": ["model"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "get_transaction_status",
+      "module": "txn",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_transactions",
+      "module": "txn",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
         "automatic": true
       }
     },

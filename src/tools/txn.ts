@@ -13,7 +13,7 @@
  * reach for this at all.
  */
 import { z } from "zod";
-import { DANGEROUS, WRITE, defineTool } from "../core/registry";
+import { DANGEROUS, READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { resolveDeviceName } from "../core/runtime";
 import { busyDevices, createDeviceExecutor, runTransaction } from "../txn/coordinator";
@@ -29,6 +29,7 @@ import {
   newTxnId,
   persistTxn,
   putTxn,
+  txnStore,
 } from "../txn/session";
 import type { LiveTxn } from "../txn/session";
 
@@ -184,6 +185,15 @@ export const txnTools: ToolModule = [
         );
       }
 
+      // Normalize assertion device/from references with resolveDeviceName so
+      // aliases/labels resolve consistently with `devices`.
+      const normalizedAssertions = a.assertions?.map((item: Assertion) => {
+        if (item.kind === "ping") {
+          return { ...item, from: resolveDeviceName(item.from) };
+        }
+        return { ...item, device: resolveDeviceName(item.device) };
+      });
+
       let txn: Txn;
       try {
         txn = beginTransaction({
@@ -191,7 +201,7 @@ export const txnTools: ToolModule = [
           devices,
           commitOrder: a.commit_order ? resolveAll(a.commit_order) : undefined,
           jumpHost: a.jump_host ? resolveDeviceName(a.jump_host) : undefined,
-          assertions: a.assertions as Assertion[] | undefined,
+          assertions: normalizedAssertions as Assertion[] | undefined,
         });
       } catch (e) {
         return `Failed to begin transaction: ${e instanceof Error ? e.message : String(e)}`;
@@ -246,8 +256,21 @@ export const txnTools: ToolModule = [
           "only be queued beforehand. Abort it and open a new one to change the plan."
         );
       }
+      const cmd = a.command.trim();
+      if (!cmd) {
+        return "Refused: transaction step command cannot be empty.";
+      }
+      if (
+        /^\/system\s+(?:reboot|shutdown|reset-configuration)\b/i.test(cmd) ||
+        /^\/system\s+package\s+update\s+install\b/i.test(cmd)
+      ) {
+        return (
+          `Refused: '${cmd}' is an irreversible or session-killing operation and cannot be queued ` +
+          "inside a Safe Mode transaction."
+        );
+      }
 
-      entry.steps[device] = [...(entry.steps[device] ?? []), a.command];
+      entry.steps[device] = [...(entry.steps[device] ?? []), cmd];
       ctx.info(`[${device}] queued step ${entry.steps[device].length} for ${a.txn_id}`);
       const total = Object.values(entry.steps).reduce((n, s) => n + s.length, 0);
       return (
@@ -373,6 +396,122 @@ export const txnTools: ToolModule = [
           ? "ABORTED — no participant committed. Inspect the per-device rollback evidence; staging may have affected live traffic."
           : `${run.state ?? "OPEN"} — abort could not return the fleet to clean; see the per-device state below.`,
       );
+    },
+  }),
+
+  defineTool({
+    name: "get_transaction_status",
+    title: "Get Cross-Device Transaction Status",
+    annotations: READ,
+    hostOnly: true,
+    description:
+      "Inspects the current state, queued steps, participant stages, snapshot IDs, assertion " +
+      "results, and timeline events of a live or historical cross-device transaction without " +
+      "touching any router.",
+    inputSchema: {
+      txn_id: z.string().min(1).describe("Transaction id from begin_transaction"),
+    },
+    async handler(a) {
+      const entry = getTxn(a.txn_id);
+      if (entry) {
+        const lines = [
+          `Transaction: ${entry.txn.id} (LIVE)`,
+          ...(entry.label ? [`Label: ${entry.label}`] : []),
+          `Phase: ${entry.txn.phase}${entry.txn.state ? ` (${entry.txn.state})` : ""}`,
+          `Commit order: ${entry.txn.commitOrder.join(" → ")}`,
+          "",
+          "Participants:",
+          ...entry.txn.participants.map((p) => {
+            const stepsCount = entry.steps[p.device]?.length ?? 0;
+            const snap = p.snapshotId ? ` snapshot=${p.snapshotId}` : "";
+            const err = p.error ? ` error=${p.error}` : "";
+            return `  ${p.device}: ${p.stage} (${stepsCount} queued step(s))${snap}${err}`;
+          }),
+        ];
+        if (entry.txn.results.length > 0) {
+          lines.push("", "Assertions:");
+          for (const r of entry.txn.results) {
+            const target = "device" in r.assertion ? r.assertion.device : r.assertion.from;
+            lines.push(
+              `  [${r.ok ? "PASS" : "FAIL"}] ${r.assertion.kind} @ ${target} — ${r.detail}`,
+            );
+          }
+        }
+        return lines.join("\n");
+      }
+
+      try {
+        const store = await txnStore();
+        const rec = store.get(a.txn_id);
+        if (!rec) return `Transaction '${a.txn_id}' not found in live sessions or history.`;
+        const evs = store.events(a.txn_id);
+        const lines = [
+          `Transaction: ${rec.id} (HISTORICAL)`,
+          ...(rec.label ? [`Label: ${rec.label}`] : []),
+          `Phase: ${rec.phase}${rec.state ? ` (${rec.state})` : ""}`,
+          `Commit order: ${rec.commitOrder.join(" → ")}`,
+          "",
+          "Participants:",
+          ...rec.participants.map(
+            (p) =>
+              `  ${p.device}: ${p.stage}${p.snapshotId ? ` snapshot=${p.snapshotId}` : ""}${p.error ? ` error=${p.error}` : ""}`,
+          ),
+        ];
+        if (evs.length > 0) {
+          lines.push("", `Timeline (${evs.length} event(s)):`);
+          for (const ev of evs) {
+            lines.push(
+              `  #${ev.seq} [${ev.ok ? "OK" : "ERR"}] ${ev.kind}${ev.device ? ` @ ${ev.device}` : ""}${ev.detail ? ` — ${ev.detail}` : ""}`,
+            );
+          }
+        }
+        return lines.join("\n");
+      } catch {
+        return `Transaction '${a.txn_id}' not found in live sessions.`;
+      }
+    },
+  }),
+
+  defineTool({
+    name: "list_transactions",
+    title: "List Cross-Device Transactions",
+    annotations: READ,
+    hostOnly: true,
+    description:
+      "Lists open live cross-device transactions and recent historical transactions from the " +
+      "local SQLite log without touching any router.",
+    inputSchema: {
+      limit: z.number().int().min(1).max(100).default(20),
+    },
+    async handler(a) {
+      const liveList = listTxns();
+      const lines: string[] = [];
+      if (liveList.length > 0) {
+        lines.push(`LIVE TRANSACTIONS (${liveList.length}):`);
+        for (const e of liveList) {
+          lines.push(
+            `  ${e.txn.id}  phase=${e.txn.phase}  devices=[${e.txn.devices.join(", ")}]${e.label ? `  "${e.label}"` : ""}`,
+          );
+        }
+      } else {
+        lines.push("LIVE TRANSACTIONS (0): none open.");
+      }
+
+      try {
+        const store = await txnStore();
+        const hist = store.list(a.limit);
+        if (hist.length > 0) {
+          lines.push("", `RECENT HISTORY (${hist.length}):`);
+          for (const r of hist) {
+            lines.push(
+              `  ${r.id}  state=${r.state ?? r.phase}  devices=[${r.devices.join(", ")}]${r.label ? `  "${r.label}"` : ""}`,
+            );
+          }
+        }
+      } catch {
+        // Store unavailable (e.g. Node test runtime without bun:sqlite)
+      }
+      return lines.join("\n");
     },
   }),
 ];

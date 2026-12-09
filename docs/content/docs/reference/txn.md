@@ -10,6 +10,8 @@ description: "Preferred workflow for coordinated multi-router configuration chan
 - [Prepare and Verify a Transaction](#verify_transaction)
 - [Commit a Cross-Device Transaction](#commit_transaction)
 - [Abort a Cross-Device Transaction](#abort_transaction)
+- [Get Cross-Device Transaction Status](#get_transaction_status)
+- [List Cross-Device Transactions](#list_transactions)
 
 ## begin_transaction
 
@@ -67,3 +69,23 @@ Rolls back every participant of an open transaction — closes each Safe Mode se
 | --------- | -------- | --------------------------------------------------------- |
 | `txn_id`  | Yes      | Transaction id from begin_transaction `{"type":"string"}` |
 | `reason`  | No       | Recorded in the transaction log `{"type":"string"}`       |
+
+## get_transaction_status
+
+**Get Cross-Device Transaction Status** · Risk: **read**
+
+Inspects the current state, queued steps, participant stages, snapshot IDs, assertion results, and timeline events of a live or historical cross-device transaction without touching any router.
+
+| Parameter | Required | Definition                                                              |
+| --------- | -------- | ----------------------------------------------------------------------- |
+| `txn_id`  | Yes      | Transaction id from begin_transaction `{"type":"string","minLength":1}` |
+
+## list_transactions
+
+**List Cross-Device Transactions** · Risk: **read**
+
+Lists open live cross-device transactions and recent historical transactions from the local SQLite log without touching any router.
+
+| Parameter | Required | Definition                                                  |
+| --------- | -------- | ----------------------------------------------------------- |
+| `limit`   | Yes      | `{"default":20,"type":"integer","minimum":1,"maximum":100}` |

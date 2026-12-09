@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.37.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1200,
+  "toolCount": 1202,
   "tools": [
     {
       "name": "create_client_check",
@@ -41979,6 +41979,55 @@
           }
         },
         "required": ["txn_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_transaction_status",
+      "title": "Get Cross-Device Transaction Status",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspects the current state, queued steps, participant stages, snapshot IDs, assertion results, and timeline events of a live or historical cross-device transaction without touching any router.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "txn_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Transaction id from begin_transaction"
+          }
+        },
+        "required": ["txn_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_transactions",
+      "title": "List Cross-Device Transactions",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists open live cross-device transactions and recent historical transactions from the local SQLite log without touching any router.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": ["limit"],
         "additionalProperties": false
       }
     },

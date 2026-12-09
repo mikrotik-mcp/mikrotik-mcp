@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "get_transaction_status",
+  "type": "object",
+  "properties": {
+    "txn_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Transaction id from begin_transaction"
+    }
+  },
+  "required": ["txn_id"],
+  "additionalProperties": false
+}
