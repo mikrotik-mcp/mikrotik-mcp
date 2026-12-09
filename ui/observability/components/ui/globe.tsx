@@ -1108,22 +1108,32 @@ export function DefaultShowcaseGlobe({
     [resolvedArcs],
   );
 
+  const cobeMarkersRef = React.useRef(cobeMarkers);
+  cobeMarkersRef.current = cobeMarkers;
+  const cobeArcsRef = React.useRef(cobeArcs);
+  cobeArcsRef.current = cobeArcs;
+
+  const focusLat = focusLocation?.[0] ?? null;
+  const focusLng = focusLocation?.[1] ?? null;
+
   React.useEffect(() => {
-    if (!focusLocation) {
+    if (focusLat === null || focusLng === null) {
       focusTargetRef.current = null;
       return;
     }
-    const [lat, lng] = focusLocation;
-    if (!(Number.isFinite(lat) && Number.isFinite(lng))) {
+    if (!(Number.isFinite(focusLat) && Number.isFinite(focusLng))) {
       focusTargetRef.current = null;
       return;
     }
-    // In cobe, phi rotates longitude (facing [lat, lng] at phi = π - lng_rad - π/2 = π/2 - lng_rad)
+    // In cobe, phi rotates longitude (facing [lat, lng] at phi = π/2 - lng_rad)
     // and theta tilts latitude (clamped to keep poles readable).
-    const targetPhi = Math.PI / 2 - (lng * Math.PI) / 180;
-    const targetTheta = Math.max(-0.4, Math.min(0.65, (lat * Math.PI) / 180 - demoConfig.theta));
+    const targetPhi = Math.PI / 2 - (focusLng * Math.PI) / 180;
+    const targetTheta = Math.max(
+      -0.4,
+      Math.min(0.65, (focusLat * Math.PI) / 180 - demoConfig.theta),
+    );
     focusTargetRef.current = { phi: targetPhi, theta: targetTheta };
-  }, [focusLocation]);
+  }, [focusLat, focusLng]);
 
   const handlePointerDown = React.useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     pointerInteracting.current = { x: e.clientX, y: e.clientY };
@@ -1240,8 +1250,8 @@ export function DefaultShowcaseGlobe({
       scale: 1,
       offset: [0, 0],
       opacity,
-      markers: cobeMarkers,
-      arcs: cobeArcs,
+      markers: cobeMarkersRef.current,
+      arcs: cobeArcsRef.current,
       arcColor,
       arcWidth: 0.5,
       arcHeight: 0.25,
@@ -1292,8 +1302,8 @@ export function DefaultShowcaseGlobe({
         theta: demoConfig.theta + thetaOffsetRef.current + dragOffset.current.theta,
         width: logicalSize,
         height: logicalSize,
-        markers: cobeMarkers,
-        arcs: cobeArcs,
+        markers: cobeMarkersRef.current,
+        arcs: cobeArcsRef.current,
       });
       raf = requestAnimationFrame(tick);
     };
@@ -1303,7 +1313,7 @@ export function DefaultShowcaseGlobe({
       cancelAnimationFrame(raf);
       globe.destroy();
     };
-  }, [isInView, cobeMarkers, cobeArcs, bufferSize, shouldReduceMotion, isDark]);
+  }, [isInView, bufferSize, shouldReduceMotion, isDark]);
 
   const orbitText = React.useMemo(() => orbitPhrase.repeat(12), [orbitPhrase]);
 

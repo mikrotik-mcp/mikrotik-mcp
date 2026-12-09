@@ -13,11 +13,10 @@ import type { DeviceInfo, DevicesPayload, SSHPoolPayload } from "../../ui/observ
 vi.hoisted(() => {
   Reflect.deleteProperty(Element.prototype, "animate");
 });
-// Isolate the management-path drawing from table interactions.
-vi.mock("../../ui/observability/connectivity", () => ({
-  ManagementPaths: ({ devices }: { devices: DeviceInfo[] }) =>
-    h("div", { "data-testid": "paths" }, devices.map((d) => d.name).join(",")),
-  PathLegend: () => null,
+// Isolate the globe canvas from table interactions.
+vi.mock("../../ui/observability/device-globe", () => ({
+  DevicesGlobe: ({ devices }: { devices: DeviceInfo[] }) =>
+    h("div", { "data-testid": "globe" }, devices.map((d) => d.name).join(",")),
 }));
 let host: HTMLDivElement;
 let root: Root;
@@ -607,10 +606,10 @@ test("search matches names, addresses and hardware, and can reset an empty resul
   await click(button("Clear filters"));
   expect(names()).toHaveLength(4);
 });
-test("table filters do not filter the management paths or fleet-wide pool statistics", async () => {
+test("table filters do not filter the fleet globe or fleet-wide pool statistics", async () => {
   await render();
   await filter("Offline");
-  expect(host.querySelector('[data-testid="paths"]')?.textContent).toBe(
+  expect(host.querySelector('[data-testid="globe"]')?.textContent).toBe(
     "edge,branch,pending,disabled",
   );
   const poolMetric = [...host.querySelectorAll(".monitor-metric")].find(

@@ -14,7 +14,6 @@ import {
 import { DetailList, RowDrawer, RowMenu, RowMore } from "./kit";
 import type { RowAction, Tone as KitTone } from "./kit";
 import { LoadingState } from "./loading-state";
-import { ManagementPaths, PathLegend } from "./connectivity";
 import { DevicesGlobe } from "./device-globe";
 import {
   addressOf,
@@ -455,21 +454,13 @@ export function DevicesView({
         </MetricStrip>
 
         <MonitorPanel
-          className="dv-paths-panel"
-          title="How MCP reaches each router"
-          description="Management path only, not your clients' traffic. A line lights up while a call runs, and turns amber when the path loses packets."
-          extra={<PathLegend />}
-        >
-          <ManagementPaths devices={list} pulses={pulses} />
-        </MonitorPanel>
-
-        <MonitorPanel
           className="dv-globe-panel"
-          title="Router locations"
-          description="Configured MikroTik routers plotted by country and city from their public IP geolocation."
+          title="Router locations & live status"
+          description="All configured MikroTik routers grouped by country and city with live reachability, management path, latency, and active MCP call pulses."
         >
           <DevicesGlobe
             devices={list}
+            pulses={pulses}
             selectedName={selected?.name ?? null}
             onSelectDevice={(name) => setPicked(name)}
           />
