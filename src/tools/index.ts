@@ -63,6 +63,7 @@ import { firmwareLifecycleTools } from "./firmware-lifecycle";
 import { firmwareRepoTools } from "./firmware-repo";
 import { wifiMigrationTools } from "./wifi-migration";
 import { zoneFirewallTools } from "./zone-firewall";
+import { zerotierTools } from "./zerotier";
 import { portForwardTools } from "./port-forward";
 import { interfaceTools } from "./interfaces";
 import { ipAddressTools } from "./ip-address";
@@ -486,6 +487,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "MikroTik RouterOS v7 Back to Home WireGuard VPN users and status (`/interface back-to-home-vpn`, `/interface back-to-home-user`).",
     tools: backToHomeTools,
+  },
+  {
+    label: "ZeroTier SD-WAN",
+    slug: "zerotier",
+    group: "VPN",
+    description:
+      "ZeroTier instances, network interfaces, peers, and self-hosted controller (`/zerotier`).",
+    tools: zerotierTools,
   },
   // ── Switch chip (`/interface ethernet switch`) ───────────────────────────
   {
