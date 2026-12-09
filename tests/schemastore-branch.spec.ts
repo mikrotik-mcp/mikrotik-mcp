@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { prepareSchemaBranch, schemaPath } from "../scripts/schemastore-branch";
+import { prepareSchemaBranch, pushSchemaBranch, schemaPath } from "../scripts/schemastore-branch";
 
 const ref = "refs/heads/schema-release";
 let root: string;
@@ -108,4 +108,38 @@ test("reuses the reviewed branch head and rejects a moved or deleted PR head", (
   expect(git(fork, "show", `${ref}:review.txt`)).toBe("reviewed content");
   git(fork, "update-ref", "-d", ref);
   expect(() => prepareSchemaBranch(work, work, ref, reviewedHead)).toThrow();
+});
+
+test("pushSchemaBranch falls back to SSH on workflow scope rejection and rethrows other errors", () => {
+  const calls: string[][] = [];
+  const work = (...args: string[]) => {
+    calls.push(args);
+    return "";
+  };
+
+  // Non-workflow error must rethrow immediately without touching remote URL
+  const failNonWorkflow = () => {
+    throw new Error("remote: Permission denied");
+  };
+  expect(() => pushSchemaBranch(work, failNonWorkflow, "ali-master/schemastore", ref)).toThrow(
+    "Permission denied",
+  );
+  expect(calls).toEqual([]);
+
+  // Workflow scope rejection switches remote to SSH and retries
+  const failWorkflow = () => {
+    throw new Error(
+      "refusing to allow an OAuth App to create or update workflow `.github/workflows/auto-update.yml` without `workflow` scope",
+    );
+  };
+  expect(pushSchemaBranch(work, failWorkflow, "ali-master/schemastore", ref)).toBe("ssh");
+  expect(calls).toEqual([
+    ["remote", "set-url", "fork", "git@github.com:ali-master/schemastore.git"],
+    ["push", "fork", `HEAD:${ref}`],
+  ]);
+
+  // Happy path returns https without fallback
+  calls.length = 0;
+  expect(pushSchemaBranch(work, () => "", "ali-master/schemastore", ref)).toBe("https");
+  expect(calls).toEqual([]);
 });

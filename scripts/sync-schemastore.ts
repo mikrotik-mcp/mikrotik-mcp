@@ -3,7 +3,7 @@ import { spawnSync } from "bun";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { prepareSchemaBranch, schemaPath } from "./schemastore-branch";
+import { prepareSchemaBranch, pushSchemaBranch, schemaPath } from "./schemastore-branch";
 import { schemaStoreConfig, sameConfigSchema } from "./schemastore-schema";
 
 const upstream = "SchemaStore/schemastore";
@@ -128,6 +128,18 @@ function sync() {
       upstream.toLowerCase()
     )
       throw new Error(`Expected ${fork} to be a fork of ${upstream}.`);
+    // Sync the fork's default branch from upstream via GitHub API before pushing.
+    // Upstream SchemaStore commits between the fork's last sync and the schema
+    // revision often touch `.github/workflows/*`; pushing those commits with an
+    // OAuth token lacking the `workflow` scope gets rejected by GitHub. Server-
+    // side `merge-upstream` updates the fork's base commits using GitHub itself,
+    // so our push only uploads the single schema commit.
+    try {
+      run(["gh", "repo", "sync", fork, "--branch", "master"], dir);
+    } catch {
+      // Best-effort: continue even if the fork is already synced or diverged;
+      // SSH push fallback below still handles any remaining workflow-scope rejection.
+    }
     work("remote", "add", "fork", `https://github.com/${fork}.git`);
     // gh supplies credentials through the helper, including on hosts using SSH for origin.
     const forkGit = (...args: string[]) =>
@@ -139,7 +151,7 @@ function sync() {
       work("diff", "--cached", "--check");
       work("commit", "-m", `feat: update MikroTik MCP config schema for ${version}`);
     }
-    forkGit("push", "fork", `HEAD:${ref}`);
+    pushSchemaBranch(work, forkGit, fork, ref);
     const title = `Update MikroTik MCP configuration schema for ${version}`;
     const body = `Sync the editor schema with the [MikroTik MCP ${version} configuration](https://github.com/mikrotik-mcp/mikrotik-mcp/blob/${revision}/src/config.ts). Both structured configuration files and legacy device maps use the updated device definition.\n\nValidated with SchemaStore's \`node cli.js check --schema-name=mikrotik-mcp.json\`.\n`;
     if (pending) {
