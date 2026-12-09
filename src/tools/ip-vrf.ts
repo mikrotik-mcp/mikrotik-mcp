@@ -1,0 +1,119 @@
+/** IP VRF (Virtual Routing and Forwarding) — `/ip vrf`. */
+import { z } from "zod";
+import { executeMikrotikCommand } from "../core/connector";
+import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import type { ToolModule } from "../core/registry";
+import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
+import { unsetProperties } from "../core/schema";
+
+export const ipVrfTools: ToolModule = [
+  defineTool({
+    name: "create_ip_vrf",
+    title: "Create IP VRF",
+    annotations: WRITE,
+    description:
+      "Creates a Virtual Routing and Forwarding instance (`/ip vrf add`) to isolate interfaces " +
+      "into an independent routing table on RouterOS v7.",
+    inputSchema: {
+      name: z.string().describe("VRF name (also becomes the routing-table name)"),
+      interfaces: z
+        .string()
+        .describe("Comma-separated interfaces assigned to this VRF, e.g. 'ether2,vlan10'"),
+      comment: z.string().optional(),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Creating IP VRF: name=${a.name}, interfaces=${a.interfaces}`);
+      const cmd = new Cmd("/ip vrf add")
+        .set("name", a.name)
+        .set("interfaces", a.interfaces)
+        .opt("comment", a.comment)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to create IP VRF: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/ip vrf print detail where name=${quoted(a.name)}`,
+        ctx,
+      );
+      return `IP VRF created successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "list_ip_vrfs",
+    title: "List IP VRFs",
+    annotations: READ,
+    description: "Lists configured IP VRF instances (`/ip vrf print detail`).",
+    inputSchema: {
+      name_filter: z.string().optional().describe("Partial VRF name match"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing IP VRFs");
+      const filters = a.name_filter ? [`name~${quoted(a.name_filter)}`] : [];
+      const result = await executeMikrotikCommand(
+        `/ip vrf print detail${whereClause(filters)}`,
+        ctx,
+      );
+      return isEmpty(result) ? "No IP VRFs found." : `IP VRFS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_ip_vrf",
+    title: "Update IP VRF",
+    annotations: WRITE_IDEMPOTENT,
+    description: "Updates an existing IP VRF (`/ip vrf set [find name=...]`). Supports `unset`.",
+    inputSchema: {
+      name: z.string().describe("Current VRF name"),
+      new_name: z.string().optional(),
+      interfaces: z.string().optional().describe("Updated comma-separated interface list"),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating IP VRF: name=${a.name}`);
+      const base = `/ip vrf set [find name=${quoted(a.name)}]`;
+      const cmd = new Cmd(base)
+        .opt("name", a.new_name)
+        .opt("interfaces", a.interfaces)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+      if (cmd === base) return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update IP VRF: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/ip vrf print detail where name=${quoted(a.new_name ?? a.name)}`,
+        ctx,
+      );
+      return isEmpty(details)
+        ? `IP VRF '${a.name}' not found.`
+        : `IP VRF updated successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "remove_ip_vrf",
+    title: "Remove IP VRF",
+    annotations: DESTRUCTIVE,
+    description: "Permanently removes an IP VRF (`/ip vrf remove [find name=...]`).",
+    inputSchema: { name: z.string() },
+    async handler(a, ctx) {
+      ctx.info(`Removing IP VRF: name=${a.name}`);
+      const count = await executeMikrotikCommand(
+        `/ip vrf print count-only where name=${quoted(a.name)}`,
+        ctx,
+      );
+      if (count.trim() === "0") return `IP VRF '${a.name}' not found.`;
+      const result = await executeMikrotikCommand(
+        `/ip vrf remove [find name=${quoted(a.name)}]`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to remove IP VRF: ${result}`;
+      return `IP VRF '${a.name}' removed successfully.`;
+    },
+  }),
+];

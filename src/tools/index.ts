@@ -76,6 +76,7 @@ import { ipSshTools } from "./ip-ssh";
 import { ipCloudTools } from "./ip-cloud";
 import { ipDhcpClientTools } from "./ip-dhcp-client";
 import { ipSettingsTools } from "./ip-settings";
+import { ipVrfTools } from "./ip-vrf";
 import { ipv6AddressTools } from "./ipv6-address";
 import { ipv6DhcpClientTools } from "./ipv6-dhcp-client";
 import { ipv6PrefixFollowTools } from "./ipv6-prefix-follow";
@@ -498,6 +499,13 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Global IPv4 kernel settings: FastPath/FastTrack status and counters, forwarding, RP filter, TCP timestamps/syncookies (`/ip settings`).",
     tools: ipSettingsTools,
+  },
+  {
+    label: "IP VRF",
+    slug: "ip-vrf",
+    group: "Addressing & Routing",
+    description: "Virtual Routing and Forwarding instances (`/ip vrf`).",
+    tools: ipVrfTools,
   },
   {
     label: "Routing — Static",
