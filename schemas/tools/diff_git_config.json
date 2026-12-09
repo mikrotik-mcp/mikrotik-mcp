@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "diff_git_config",
+  "type": "object",
+  "properties": {
+    "from_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Base Git ref or commit SHA (e.g. HEAD~1)"
+    },
+    "to_ref": {
+      "default": "HEAD",
+      "description": "Target Git ref or commit SHA",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["from_ref", "to_ref"],
+  "additionalProperties": false
+}

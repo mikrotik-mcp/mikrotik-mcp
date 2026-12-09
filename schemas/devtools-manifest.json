@@ -2482,7 +2482,10 @@
         "list_config_snapshots",
         "get_config_snapshot",
         "diff_config_snapshots",
-        "remove_config_snapshot"
+        "remove_config_snapshot",
+        "list_git_config_history",
+        "diff_git_config",
+        "get_git_config_revision"
       ]
     },
     {
@@ -13306,6 +13309,38 @@
       "noDevice": false,
       "requires": null,
       "ui": null
+    },
+    {
+      "name": "list_git_config_history",
+      "module": "config-snapshot",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "diff_git_config",
+      "module": "config-snapshot",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_git_config_revision",
+      "module": "config-snapshot",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
     },
     {
       "name": "config_set_baseline",

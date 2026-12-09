@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.36.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1197,
+  "toolCount": 1200,
   "tools": [
     {
       "name": "create_client_check",
@@ -39885,6 +39885,86 @@
           }
         },
         "required": ["ids"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_git_config_history",
+      "title": "List GitOps Config History",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists Git commit history for a router's mirrored `.rsc` configuration in the configured GitOps mirror repository. Returns commit SHAs, ISO timestamps, and commit subjects without touching the live router.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": ["limit"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "diff_git_config",
+      "title": "Diff GitOps Config Revisions",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Shows a unified Git diff between two commits/refs for a router's mirrored `.rsc` configuration in the GitOps repository (host-only, zero router I/O).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "from_ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Base Git ref or commit SHA (e.g. HEAD~1)"
+          },
+          "to_ref": {
+            "default": "HEAD",
+            "description": "Target Git ref or commit SHA",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["from_ref", "to_ref"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_git_config_revision",
+      "title": "Read GitOps Config Revision",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads a historical `.rsc` configuration for a router from a specific Git commit/ref in the GitOps mirror repository so you can inspect or prepare a rollback.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ref": {
+            "default": "HEAD",
+            "description": "Git ref or commit SHA to read",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["ref"],
         "additionalProperties": false
       }
     },

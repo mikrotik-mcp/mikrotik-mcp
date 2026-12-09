@@ -500,6 +500,56 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
       "default": "annotate",
       "type": "string",
       "enum": ["off", "annotate", "filter"]
+    },
+    "auth": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "audience": {
+          "type": "string"
+        },
+        "jwksUri": {
+          "type": "string"
+        },
+        "hs256Secret": {
+          "type": "string"
+        },
+        "authorizationServer": {
+          "type": "string"
+        },
+        "resourceUrl": {
+          "type": "string"
+        },
+        "roleClaim": {
+          "default": "roles",
+          "type": "string"
+        },
+        "defaultRole": {
+          "default": "viewer",
+          "type": "string",
+          "enum": ["viewer", "vpn-operator", "firewall-admin", "operator", "admin"]
+        },
+        "rateLimitMax": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rateLimitWindowMs": {
+          "default": 60000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["enabled", "roleClaim", "defaultRole", "rateLimitMax", "rateLimitWindowMs"],
+      "additionalProperties": false
     }
   },
   "required": [

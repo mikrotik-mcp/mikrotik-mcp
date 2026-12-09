@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "get_git_config_revision",
+  "type": "object",
+  "properties": {
+    "ref": {
+      "default": "HEAD",
+      "description": "Git ref or commit SHA to read",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["ref"],
+  "additionalProperties": false
+}
