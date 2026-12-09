@@ -28,7 +28,6 @@ export const ipDhcpRelayTools: ToolModule = [
         .describe("Only relay packets older than this duration, e.g. '2s'"),
       add_relay_info: z.boolean().optional().describe("Insert DHCP Option 82 relay agent info"),
       relay_info_remote_id: z.string().optional(),
-      comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
@@ -41,7 +40,6 @@ export const ipDhcpRelayTools: ToolModule = [
         .opt("delay-threshold", a.delay_threshold)
         .bool("add-relay-info", a.add_relay_info)
         .opt("relay-info-remote-id", a.relay_info_remote_id)
-        .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
@@ -91,7 +89,6 @@ export const ipDhcpRelayTools: ToolModule = [
       delay_threshold: z.string().optional(),
       add_relay_info: z.boolean().optional(),
       relay_info_remote_id: z.string().optional(),
-      comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
     },
@@ -106,7 +103,6 @@ export const ipDhcpRelayTools: ToolModule = [
         .opt("delay-threshold", a.delay_threshold)
         .bool("add-relay-info", a.add_relay_info)
         .opt("relay-info-remote-id", a.relay_info_remote_id)
-        .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .unset(a.unset)
         .build();

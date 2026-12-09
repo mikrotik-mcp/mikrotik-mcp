@@ -9,7 +9,7 @@
     },
     "include_vpn_status": {
       "default": true,
-      "description": "Also print `/interface back-to-home-vpn print detail`",
+      "description": "Also print `/ip cloud print` (includes back-to-home-vpn state)",
       "type": "boolean"
     }
   },

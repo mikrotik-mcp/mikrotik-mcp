@@ -25,7 +25,6 @@ Creates an IPv4 DHCP relay agent (`/ip dhcp-relay add`) that forwards DHCP reque
 | `delay_threshold`      | No       | Only relay packets older than this duration, e.g. '2s' `{"type":"string"}` |
 | `add_relay_info`       | No       | Insert DHCP Option 82 relay agent info `{"type":"boolean"}`                |
 | `relay_info_remote_id` | No       | `{"type":"string"}`                                                        |
-| `comment`              | No       | `{"type":"string"}`                                                        |
 | `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                       |
 
 ## list_ip_dhcp_relays
@@ -55,7 +54,6 @@ Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set [find name=...]`). Sup
 | `delay_threshold`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `add_relay_info`       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `relay_info_remote_id` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `comment`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`             | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `unset`                | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 

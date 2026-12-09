@@ -184,8 +184,8 @@ export const mplsTools: ToolModule = [
       if (!a.include_bindings) {
         return isEmpty(ft) ? "MPLS forwarding table is empty." : `MPLS FORWARDING TABLE:\n\n${ft}`;
       }
-      const local = await executeMikrotikCommand("/mpls local-bindings print", ctx);
-      const remote = await executeMikrotikCommand("/mpls remote-bindings print", ctx);
+      const local = await executeMikrotikCommand("/mpls ldp local-mapping print", ctx);
+      const remote = await executeMikrotikCommand("/mpls ldp remote-mapping print", ctx);
       return [
         `MPLS FORWARDING TABLE:\n\n${isEmpty(ft) ? "(empty)" : ft}`,
         `MPLS LOCAL BINDINGS:\n\n${isEmpty(local) ? "(empty)" : local}`,
@@ -205,7 +205,7 @@ export const mplsTools: ToolModule = [
       ctx.info("Listing MPLS Traffic Engineering");
       const ifaces = await executeMikrotikCommand("/mpls traffic-eng interface print detail", ctx);
       const tunnels = await executeMikrotikCommand("/mpls traffic-eng tunnel print detail", ctx);
-      const paths = await executeMikrotikCommand("/mpls traffic-eng tunnel-path print detail", ctx);
+      const paths = await executeMikrotikCommand("/mpls traffic-eng path print detail", ctx);
       return [
         `MPLS TE INTERFACES:\n\n${isEmpty(ifaces) ? "(none)" : ifaces}`,
         `MPLS TE TUNNELS:\n\n${isEmpty(tunnels) ? "(none)" : tunnels}`,

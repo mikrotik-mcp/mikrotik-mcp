@@ -6949,7 +6949,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists Back to Home (BTH) WireGuard VPN users configured on RouterOS v7 (`/interface back-to-home-user print detail`) along with `/interface back-to-home-vpn` status.",
+      "description": "Lists Back to Home (BTH) WireGuard VPN users configured on RouterOS v7 (`/ip cloud back-to-home-user print detail`) along with `/ip cloud print` BTH status.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6960,7 +6960,7 @@
           },
           "include_vpn_status": {
             "default": true,
-            "description": "Also print `/interface back-to-home-vpn print detail`",
+            "description": "Also print `/ip cloud print` (includes back-to-home-vpn state)",
             "type": "boolean"
           }
         },
@@ -6976,7 +6976,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a new Back to Home VPN user (`/interface back-to-home-user add`) on RouterOS v7 (requires `/ip cloud set back-to-home-vpn=enabled` on supported ARM/ARM64/Tile devices).",
+      "description": "Creates a new Back to Home VPN user (`/ip cloud back-to-home-user add`) on RouterOS v7 (requires `/ip cloud set back-to-home-vpn=enabled` on supported ARM/ARM64/Tile devices).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7015,7 +7015,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing Back to Home VPN user (`/interface back-to-home-user set [find name=...]`). Supports `unset`.",
+      "description": "Modifies an existing Back to Home VPN user (`/ip cloud back-to-home-user set [find name=...]`). Supports `unset`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7060,7 +7060,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Revokes and removes a Back to Home VPN user (`/interface back-to-home-user remove`).",
+      "description": "Revokes and removes a Back to Home VPN user (`/ip cloud back-to-home-user remove`).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8756,9 +8756,6 @@
           "relay_info_remote_id": {
             "type": "string"
           },
-          "comment": {
-            "type": "string"
-          },
           "disabled": {
             "default": false,
             "type": "boolean"
@@ -8828,9 +8825,6 @@
             "type": "boolean"
           },
           "relay_info_remote_id": {
-            "type": "string"
-          },
-          "comment": {
             "type": "string"
           },
           "disabled": {

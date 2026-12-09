@@ -1,4 +1,4 @@
-/** Back to Home VPN — `/interface back-to-home-vpn` & `/interface back-to-home-user`. */
+/** Back to Home VPN — `/ip cloud back-to-home-user` & `/ip cloud`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -13,26 +13,26 @@ export const backToHomeTools: ToolModule = [
     annotations: READ,
     description:
       "Lists Back to Home (BTH) WireGuard VPN users configured on RouterOS v7 " +
-      "(`/interface back-to-home-user print detail`) along with `/interface back-to-home-vpn` status.",
+      "(`/ip cloud back-to-home-user print detail`) along with `/ip cloud print` BTH status.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial username match"),
       include_vpn_status: z
         .boolean()
         .default(true)
-        .describe("Also print `/interface back-to-home-vpn print detail`"),
+        .describe("Also print `/ip cloud print` (includes back-to-home-vpn state)"),
     },
     async handler(a, ctx) {
       ctx.info("Listing Back to Home VPN users");
       const filters = a.name_filter ? [`name~${quoted(a.name_filter)}`] : [];
       const users = await executeMikrotikCommand(
-        `/interface back-to-home-user print detail${whereClause(filters)}`,
+        `/ip cloud back-to-home-user print detail${whereClause(filters)}`,
         ctx,
       );
       if (!a.include_vpn_status) {
         return isEmpty(users) ? "No Back to Home users found." : `BACK TO HOME USERS:\n\n${users}`;
       }
-      const vpn = await executeMikrotikCommand("/interface back-to-home-vpn print detail", ctx);
-      return `BACK TO HOME VPN:\n\n${isEmpty(vpn) ? "(not enabled)" : vpn}\n\nBACK TO HOME USERS:\n\n${isEmpty(users) ? "(none)" : users}`;
+      const vpn = await executeMikrotikCommand("/ip cloud print", ctx);
+      return `BACK TO HOME VPN (IP CLOUD):\n\n${isEmpty(vpn) ? "(not enabled)" : vpn}\n\nBACK TO HOME USERS:\n\n${isEmpty(users) ? "(none)" : users}`;
     },
   }),
 
@@ -41,7 +41,7 @@ export const backToHomeTools: ToolModule = [
     title: "Add Back to Home VPN User",
     annotations: WRITE,
     description:
-      "Creates a new Back to Home VPN user (`/interface back-to-home-user add`) on RouterOS v7 " +
+      "Creates a new Back to Home VPN user (`/ip cloud back-to-home-user add`) on RouterOS v7 " +
       "(requires `/ip cloud set back-to-home-vpn=enabled` on supported ARM/ARM64/Tile devices).",
     inputSchema: {
       name: z.string().describe("Username / device label"),
@@ -52,7 +52,7 @@ export const backToHomeTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding Back to Home user: name=${a.name}`);
-      const cmd = new Cmd("/interface back-to-home-user add")
+      const cmd = new Cmd("/ip cloud back-to-home-user add")
         .set("name", a.name)
         .bool("allow-lan", a.allow_lan)
         .opt("expires", a.expires)
@@ -62,7 +62,7 @@ export const backToHomeTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to add Back to Home user: ${result}`;
       const details = await executeMikrotikCommand(
-        `/interface back-to-home-user print detail where name=${quoted(a.name)}`,
+        `/ip cloud back-to-home-user print detail where name=${quoted(a.name)}`,
         ctx,
       );
       return `Back to Home user added successfully:\n\n${details}`;
@@ -74,7 +74,7 @@ export const backToHomeTools: ToolModule = [
     title: "Update Back to Home VPN User",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing Back to Home VPN user (`/interface back-to-home-user set [find name=...]`). Supports `unset`.",
+      "Modifies an existing Back to Home VPN user (`/ip cloud back-to-home-user set [find name=...]`). Supports `unset`.",
     inputSchema: {
       name: z.string(),
       new_name: z.string().optional(),
@@ -86,7 +86,7 @@ export const backToHomeTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating Back to Home user: name=${a.name}`);
-      const base = `/interface back-to-home-user set [find name=${quoted(a.name)}]`;
+      const base = `/ip cloud back-to-home-user set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
         .opt("name", a.new_name)
         .bool("allow-lan", a.allow_lan)
@@ -99,7 +99,7 @@ export const backToHomeTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update Back to Home user: ${result}`;
       const details = await executeMikrotikCommand(
-        `/interface back-to-home-user print detail where name=${quoted(a.new_name ?? a.name)}`,
+        `/ip cloud back-to-home-user print detail where name=${quoted(a.new_name ?? a.name)}`,
         ctx,
       );
       return isEmpty(details)
@@ -113,17 +113,17 @@ export const backToHomeTools: ToolModule = [
     title: "Remove Back to Home VPN User",
     annotations: DESTRUCTIVE,
     description:
-      "Revokes and removes a Back to Home VPN user (`/interface back-to-home-user remove`).",
+      "Revokes and removes a Back to Home VPN user (`/ip cloud back-to-home-user remove`).",
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing Back to Home user: name=${a.name}`);
       const count = await executeMikrotikCommand(
-        `/interface back-to-home-user print count-only where name=${quoted(a.name)}`,
+        `/ip cloud back-to-home-user print count-only where name=${quoted(a.name)}`,
         ctx,
       );
       if (count.trim() === "0") return `Back to Home user '${a.name}' not found.`;
       const result = await executeMikrotikCommand(
-        `/interface back-to-home-user remove [find name=${quoted(a.name)}]`,
+        `/ip cloud back-to-home-user remove [find name=${quoted(a.name)}]`,
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove Back to Home user: ${result}`;

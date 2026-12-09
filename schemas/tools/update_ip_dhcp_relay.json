@@ -27,9 +27,6 @@
     "relay_info_remote_id": {
       "type": "string"
     },
-    "comment": {
-      "type": "string"
-    },
     "disabled": {
       "type": "boolean"
     },

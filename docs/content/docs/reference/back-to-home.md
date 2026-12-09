@@ -14,18 +14,18 @@ description: "MikroTik RouterOS v7 Back to Home WireGuard VPN users and status (
 
 **List Back to Home VPN Users** · Risk: **read**
 
-Lists Back to Home (BTH) WireGuard VPN users configured on RouterOS v7 (`/interface back-to-home-user print detail`) along with `/interface back-to-home-vpn` status.
+Lists Back to Home (BTH) WireGuard VPN users configured on RouterOS v7 (`/ip cloud back-to-home-user print detail`) along with `/ip cloud print` BTH status.
 
-| Parameter            | Required | Definition                                                                                |
-| -------------------- | -------- | ----------------------------------------------------------------------------------------- |
-| `name_filter`        | No       | Partial username match `{"type":"string"}`                                                |
-| `include_vpn_status` | Yes      | Also print `/interface back-to-home-vpn print detail` `{"default":true,"type":"boolean"}` |
+| Parameter            | Required | Definition                                                                                         |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `name_filter`        | No       | Partial username match `{"type":"string"}`                                                         |
+| `include_vpn_status` | Yes      | Also print `/ip cloud print` (includes back-to-home-vpn state) `{"default":true,"type":"boolean"}` |
 
 ## add_back_to_home_user
 
 **Add Back to Home VPN User** · Risk: **write**
 
-Creates a new Back to Home VPN user (`/interface back-to-home-user add`) on RouterOS v7 (requires `/ip cloud set back-to-home-vpn=enabled` on supported ARM/ARM64/Tile devices).
+Creates a new Back to Home VPN user (`/ip cloud back-to-home-user add`) on RouterOS v7 (requires `/ip cloud set back-to-home-vpn=enabled` on supported ARM/ARM64/Tile devices).
 
 | Parameter   | Required | Definition                                                      |
 | ----------- | -------- | --------------------------------------------------------------- |
@@ -39,7 +39,7 @@ Creates a new Back to Home VPN user (`/interface back-to-home-user add`) on Rout
 
 **Update Back to Home VPN User** · Risk: **write-idempotent**
 
-Modifies an existing Back to Home VPN user (`/interface back-to-home-user set [find name=...]`). Supports `unset`.
+Modifies an existing Back to Home VPN user (`/ip cloud back-to-home-user set [find name=...]`). Supports `unset`.
 
 | Parameter   | Required | Definition                                                                                                                                                                                                                                                   |
 | ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -55,7 +55,7 @@ Modifies an existing Back to Home VPN user (`/interface back-to-home-user set [f
 
 **Remove Back to Home VPN User** · Risk: **destructive**
 
-Revokes and removes a Back to Home VPN user (`/interface back-to-home-user remove`).
+Revokes and removes a Back to Home VPN user (`/ip cloud back-to-home-user remove`).
 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
