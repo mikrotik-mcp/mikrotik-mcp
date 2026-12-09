@@ -1,12 +1,18 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use sha2::{Digest, Sha256};
-use std::{env, fs, path::PathBuf};
+use std::{
+    env, fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
 
 const CENTRAL_ASSETS: &[&str] = &[
     "central/index.html",
     "central/portal.css",
     "central/locale.js",
     "central/fonts/estedad-9fe77153.woff2",
+    "central/qr.js",
     "central/portal.js",
     "central/passkeys.js",
     "central/portal-app.js",
@@ -18,6 +24,28 @@ const CENTRAL_ASSETS: &[&str] = &[
     "central/icons/icon-512.png",
     "central/icons/badge-96.png",
 ];
+
+fn write_gzip(dest: &Path, data: &[u8]) {
+    let mut child = Command::new("gzip")
+        .args(["-9", "-n", "-c"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("gzip must be available at build time to precompress static portal assets");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(data)
+        .expect("failed to feed data to gzip");
+    let output = child.wait_with_output().expect("gzip failed");
+    assert!(
+        output.status.success() && !output.stdout.is_empty(),
+        "gzip exited with status {}",
+        output.status
+    );
+    fs::write(dest, output.stdout).unwrap();
+}
 
 // The browser compares worker script bytes when checking for an update. Stamp the
 // worker and page with the same identity, including releases that only change CSS.
@@ -33,6 +61,7 @@ fn build_central_release() {
     }
     let hash = format!("{:x}", digest.finalize());
     let build = &hash[..16];
+    println!("cargo:rustc-env=PORTAL_BUILD_ID={build}");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let logo = fs::read_to_string("central/icons/portal.svg").unwrap();
     let mark_path = logo
@@ -59,18 +88,34 @@ fn build_central_release() {
         .replace("__PORTAL_VERSION__", &version)
         .replace("__PORTAL_BUILD__", build)
         .replace("__PORTAL_MARK_PATH__", mark_path);
-    fs::write(out.join("central-index.html"), page).unwrap();
-    let manifest = fs::read_to_string("central/manifest.webmanifest").unwrap();
-    fs::write(
-        out.join("central-manifest.webmanifest"),
-        manifest.replace("__PORTAL_BUILD__", build),
-    )
-    .unwrap();
+    fs::write(out.join("central-index.html"), &page).unwrap();
+    write_gzip(&out.join("central-index.html.gz"), page.as_bytes());
+    let manifest = fs::read_to_string("central/manifest.webmanifest")
+        .unwrap()
+        .replace("__PORTAL_BUILD__", build);
+    fs::write(out.join("central-manifest.webmanifest"), &manifest).unwrap();
+    write_gzip(
+        &out.join("central-manifest.webmanifest.gz"),
+        manifest.as_bytes(),
+    );
     let worker = fs::read_to_string("../../assets/pwa/sw.js").unwrap();
     let worker = format!(
         "globalThis.PORTAL_RELEASE = {{\"version\":\"{version}\",\"build\":\"{build}\"}};\n{worker}"
     );
-    fs::write(out.join("central-worker.js"), worker).unwrap();
+    fs::write(out.join("central-worker.js"), &worker).unwrap();
+    write_gzip(&out.join("central-worker.js.gz"), worker.as_bytes());
+    for (src, out_name) in [
+        ("central/portal.css", "central-portal.css.gz"),
+        ("central/portal.js", "central-portal.js.gz"),
+        ("central/passkeys.js", "central-passkeys.js.gz"),
+        ("central/portal-app.js", "central-portal-app.js.gz"),
+        ("central/locale.js", "central-locale.js.gz"),
+        ("central/qr.js", "central-qr.js.gz"),
+        ("central/icons/portal.svg", "central-portal.svg.gz"),
+    ] {
+        let bytes = fs::read(src).unwrap_or_else(|err| panic!("cannot read {src}: {err}"));
+        write_gzip(&out.join(out_name), &bytes);
+    }
 }
 
 fn main() {

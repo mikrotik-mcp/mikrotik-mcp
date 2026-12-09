@@ -29,6 +29,42 @@ fn value(r: &Reply) -> Value {
 }
 
 #[test]
+fn central_serves_precompressed_gzip_assets_and_etag_304() {
+    let raw = asset("/portal.js").unwrap();
+    let etag = raw.headers()["etag"].to_str().unwrap().to_owned();
+    assert_eq!(etag, ASSET_ETAG);
+    assert_eq!(raw.headers()["vary"], "accept-encoding");
+    assert!(raw.headers().get("content-encoding").is_none());
+
+    let gz_req = Request::builder()
+        .method("GET")
+        .uri("/portal.js")
+        .header("accept-encoding", "gzip, deflate, br")
+        .body(vec![])
+        .unwrap();
+    let gz = asset_for_request(&gz_req, "/portal.js").unwrap();
+    assert_eq!(gz.headers()["content-encoding"], "gzip");
+    assert_eq!(gz.headers()["etag"], ASSET_ETAG);
+    assert!(gz.body().starts_with(&[0x1f, 0x8b]));
+    assert!(gz.body().len() < raw.body().len() / 2);
+
+    let inm_req = Request::builder()
+        .method("GET")
+        .uri("/portal.js")
+        .header("if-none-match", &etag)
+        .header("accept-encoding", "gzip")
+        .body(vec![])
+        .unwrap();
+    let not_mod = asset_for_request(&inm_req, "/portal.js").unwrap();
+    assert_eq!(not_mod.status(), 304);
+    assert!(not_mod.body().is_empty());
+
+    let qr = asset("/qr.js").unwrap();
+    assert_eq!(qr.headers()["content-type"], "text/javascript; charset=utf-8");
+    assert!(!qr.body().is_empty());
+}
+
+#[test]
 fn central_serves_the_english_app_manifest_and_local_persian_font() {
     let en = value(&asset("/manifest.webmanifest").unwrap());
     assert_eq!(en["lang"], "en");

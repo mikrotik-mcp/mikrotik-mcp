@@ -1674,3 +1674,113 @@ samp {
 .passkey-form :is(label, p) {
   font-size: 0.85rem;
 }
+
+.quota-alert {
+  margin-block: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--inset);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+.diagnostics-bar {
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.85rem;
+  background: var(--surface);
+}
+.diagnostics-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.diagnostics-head h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+.diagnostics-head p {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.diagnostics-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.85rem;
+}
+.diag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: var(--inset);
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.diag-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #22c55e;
+  flex: none;
+}
+.diag-dot.warn {
+  background: #f59e0b;
+}
+.diag-dot.down {
+  background: #ef4444;
+}
+.panel-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.profile-qr {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+  padding: 0.9rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.75rem;
+  background: var(--inset);
+}
+.qr-svg {
+  width: min(210px, 100%);
+  height: auto;
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+.profile-qr-caption {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-align: center;
+}
+.profile-guide {
+  margin-block-start: 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.65rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--inset);
+}
+.profile-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.guide-steps {
+  margin: 0.6rem 0 0.2rem;
+  padding-inline-start: 1.25rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}

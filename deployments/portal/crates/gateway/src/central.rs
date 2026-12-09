@@ -34,7 +34,7 @@ fn reply(status: u16, data: &Value) -> Reply {
     Response::builder()
         .status(status)
         .header("content-type", "application/json")
-        .body(data.to_string().into_bytes())
+        .body(serde_json::to_vec(data).unwrap())
         .unwrap()
 }
 fn error(status: u16) -> Reply {
@@ -51,7 +51,7 @@ fn error(status: u16) -> Reply {
     let mut res = reply(status, &json!({"error":message}));
     if status == 429 {
         res.headers_mut()
-            .insert("retry-after", "60".parse().unwrap());
+            .insert("retry-after", http::HeaderValue::from_static("60"));
     }
     res
 }
@@ -135,12 +135,13 @@ impl Bridge {
     fn call(&self, action: &str, username: &str, mut data: Value) -> Result<Value, u16> {
         data["action"] = action.into();
         data["username"] = username.into();
+        let payload = serde_json::to_vec(&data).map_err(|_| 503u16)?;
         let mut res = self
             .agent
             .post(&self.url)
             .header("authorization", self.auth.as_str())
             .header("content-type", "application/json")
-            .send(data.to_string().as_bytes())
+            .send(&payload)
             .map_err(|_| 503u16)?;
         match res.status().as_u16() {
             200 => {
@@ -450,7 +451,7 @@ impl Central {
     pub fn handle(&self, r: Req, ip: IpAddr) -> Reply {
         let mut res = self.route(&r, ip).unwrap_or_else(error);
         res.headers_mut()
-            .insert("content-security-policy", CSP.parse().unwrap());
+            .insert("content-security-policy", http::HeaderValue::from_static(CSP));
         res
     }
     fn route(&self, r: &Req, ip: IpAddr) -> Result<Reply, u16> {
@@ -460,13 +461,24 @@ impl Central {
         if !accepts_uri(r.method(), r.uri()) {
             return Err(404);
         }
+        if get && path == "/healthz" {
+            return Ok(reply(
+                200,
+                &json!({
+                    "ok": true,
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "build": env!("PORTAL_BUILD_ID"),
+                }),
+            ));
+        }
         if get && !path.starts_with("/api/") && path != "/network-status" {
-            return asset(path);
+            return asset_for_request(r, path);
         }
         let readable = matches!(
             path,
             "/api/me"
                 | "/api/resources"
+                | "/api/health"
                 | "/network-status"
                 | "/api/passkeys"
                 | "/api/passkeys/status"
@@ -538,6 +550,57 @@ impl Central {
                 } else {
                     self.bridge.call("revoke", &user, json!({"id":target.id}))?
                 }
+            } else if post && path == "/api/devices/revoke-all" {
+                self.bridge.call("access", &user, json!({}))?;
+                let mut state = self.state.lock().unwrap();
+                active(&mut state, &id)?.ok_or(401u16)?;
+                let keys: Vec<String> = state
+                    .browsers
+                    .records()
+                    .map_err(|_| 503u16)?
+                    .iter()
+                    .filter(|(k, b)| b.username == user && k.as_str() != id)
+                    .map(|(k, _)| k.clone())
+                    .collect();
+                let mut revoked = 0usize;
+                for key in keys {
+                    self.remove(&mut state, &key, &user).map_err(|_| 503u16)?;
+                    revoked += 1;
+                }
+                if revoked > 0 {
+                    self.activity
+                        .record(&user, "session.revoke")
+                        .map_err(|_| 503u16)?;
+                }
+                json!({"ok":true, "revoked": revoked})
+            } else if get && path == "/api/health" {
+                let started = std::time::Instant::now();
+                let access = self.bridge.call("access", &user, json!({}));
+                let bridge_ms = started.elapsed().as_millis() as u64;
+                let (bridge_ok, services) = match access {
+                    Ok(data) => {
+                        let allowed: Vec<String> = data["allowed"]
+                            .as_array()
+                            .map(|list| {
+                                list.iter()
+                                    .filter_map(|v| v.as_str().map(str::to_owned))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        (true, allowed)
+                    }
+                    Err(_) => (false, Vec::new()),
+                };
+                json!({
+                    "ok": true,
+                    "portalVersion": env!("CARGO_PKG_VERSION"),
+                    "portalBuild": env!("PORTAL_BUILD_ID"),
+                    "bridgeOk": bridge_ok,
+                    "bridgeMs": bridge_ms,
+                    "services": services,
+                    "clientIp": ip.to_string(),
+                    "checkedAt": DateTime::<Utc>::from(SystemTime::now()),
+                })
             } else if get && path == "/api/resources" {
                 self.bridge.call("resources", &user, json!({}))?
             } else if post && path == "/api/resources/issue" {
@@ -643,7 +706,7 @@ impl Central {
                 return Err(404);
             };
         // Long-running bridge reads may finish after a parallel logout.
-        if path != "/api/devices/revoke" {
+        if path != "/api/devices/revoke" && path != "/api/devices/revoke-all" {
             active(&mut self.state.lock().unwrap(), &id)?.ok_or(401u16)?;
         }
         Ok(reply(200, &body))
@@ -663,76 +726,217 @@ pub(crate) fn accepts_uri(method: &http::Method, uri: &http::Uri) -> bool {
                 .is_some_and(|v| v.len() == 16 && v.bytes().all(|c| c.is_ascii_hexdigit())))
 }
 
-fn asset(path: &str) -> Result<Reply, u16> {
-    let (kind, data): (&str, &[u8]) = match path {
-        "/" => (
-            "text/html; charset=utf-8",
-            include_bytes!(concat!(env!("OUT_DIR"), "/central-index.html")),
-        ),
-        "/portal.js" => (
-            "text/javascript; charset=utf-8",
-            include_bytes!("../central/portal.js"),
-        ),
-        "/passkeys.js" => (
-            "text/javascript; charset=utf-8",
-            include_bytes!("../central/passkeys.js"),
-        ),
-        "/locale.js" => (
-            "text/javascript; charset=utf-8",
-            include_bytes!("../central/locale.js"),
-        ),
-        "/fonts/estedad-9fe77153.woff2" => (
-            "font/woff2",
-            include_bytes!("../central/fonts/estedad-9fe77153.woff2"),
-        ),
-        "/fonts/Estedad-OFL.txt" => (
-            "text/plain; charset=utf-8",
-            include_bytes!("../central/fonts/OFL.txt"),
-        ),
-        "/portal.css" => (
-            "text/css; charset=utf-8",
-            include_bytes!("../central/portal.css"),
-        ),
-        "/manifest.webmanifest" => (
-            "application/manifest+json",
-            include_bytes!(concat!(env!("OUT_DIR"), "/central-manifest.webmanifest")),
-        ),
-        "/portal-app.js" => (
-            "text/javascript; charset=utf-8",
-            include_bytes!("../central/portal-app.js"),
-        ),
-        "/sw.js" => (
-            "text/javascript; charset=utf-8",
-            include_bytes!(concat!(env!("OUT_DIR"), "/central-worker.js")),
-        ),
-        "/icons/portal.svg" => (
-            "image/svg+xml",
-            include_bytes!("../central/icons/portal.svg"),
-        ),
-        "/icons/icon-180.png" | "/icon-180.png" => {
-            ("image/png", include_bytes!("../central/icons/icon-180.png"))
-        }
-        "/icons/icon-192.png" | "/icon-192.png" => {
-            ("image/png", include_bytes!("../central/icons/icon-192.png"))
-        }
-        "/icons/icon-512.png" | "/icon-512.png" => {
-            ("image/png", include_bytes!("../central/icons/icon-512.png"))
-        }
-        "/icons/badge-96.png" | "/badge-96.png" => {
-            ("image/png", include_bytes!("../central/icons/badge-96.png"))
-        }
-        "/robots.txt" => ("text/plain", b"User-agent: *\nDisallow: /\n"),
+const ASSET_ETAG: &str = concat!("\"", env!("PORTAL_BUILD_ID"), "\"");
+
+fn accepts_gzip(r: &Req) -> bool {
+    header(r, "accept-encoding")
+        .split(',')
+        .any(|part| {
+            let mut segments = part.split(';');
+            let encoding = segments.next().unwrap_or("").trim();
+            if !encoding.eq_ignore_ascii_case("gzip") {
+                return false;
+            }
+            for param in segments {
+                if let Some((k, v)) = param.split_once('=') {
+                    if k.trim().eq_ignore_ascii_case("q") {
+                        return v.trim().parse::<f32>().map_or(true, |q| q > 0.0);
+                    }
+                }
+            }
+            true
+        })
+}
+
+fn etag_matches(r: &Req, etag: &str) -> bool {
+    let inm = header(r, "if-none-match").trim();
+    if inm.is_empty() {
+        return false;
+    }
+    inm == "*"
+        || inm.split(',').any(|candidate| {
+            let tag = candidate.trim();
+            tag == etag || tag.strip_prefix("W/") == Some(etag)
+        })
+}
+
+struct AssetEntry {
+    kind: &'static str,
+    raw: &'static [u8],
+    gzip: Option<&'static [u8]>,
+}
+
+fn lookup_asset(path: &str) -> Result<AssetEntry, u16> {
+    let entry = match path {
+        "/" => AssetEntry {
+            kind: "text/html; charset=utf-8",
+            raw: include_bytes!(concat!(env!("OUT_DIR"), "/central-index.html")),
+            gzip: Some(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/central-index.html.gz"
+            ))),
+        },
+        "/portal.js" => AssetEntry {
+            kind: "text/javascript; charset=utf-8",
+            raw: include_bytes!("../central/portal.js"),
+            gzip: Some(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/central-portal.js.gz"
+            ))),
+        },
+        "/qr.js" => AssetEntry {
+            kind: "text/javascript; charset=utf-8",
+            raw: include_bytes!("../central/qr.js"),
+            gzip: Some(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/central-qr.js.gz"
+            ))),
+        },
+        "/passkeys.js" => AssetEntry {
+            kind: "text/javascript; charset=utf-8",
+            raw: include_bytes!("../central/passkeys.js"),
+            gzip: Some(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/central-passkeys.js.gz"
+            ))),
+        },
+        "/locale.js" => AssetEntry {
+            kind: "text/javascript; charset=utf-8",
+            raw: include_bytes!("../central/locale.js"),
+            gzip: Some(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/central-locale.js.gz"
+            ))),
+        },
+        "/fonts/estedad-9fe77153.woff2" => AssetEntry {
+            kind: "font/woff2",
+            raw: include_bytes!("../central/fonts/estedad-9fe77153.woff2"),
+            gzip: None,
+        },
+        "/fonts/Estedad-OFL.txt" => AssetEntry {
+            kind: "text/plain; charset=utf-8",
+            raw: include_bytes!("../central/fonts/OFL.txt"),
+            gzip: None,
+        },
+        "/portal.css" => AssetEntry {
+            kind: "text/css; charset=utf-8",
+            raw: include_bytes!("../central/portal.css"),
+            gzip: Some(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/central-portal.css.gz"
+            ))),
+        },
+        "/manifest.webmanifest" => AssetEntry {
+            kind: "application/manifest+json",
+            raw: include_bytes!(concat!(env!("OUT_DIR"), "/central-manifest.webmanifest")),
+            gzip: Some(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/central-manifest.webmanifest.gz"
+            ))),
+        },
+        "/portal-app.js" => AssetEntry {
+            kind: "text/javascript; charset=utf-8",
+            raw: include_bytes!("../central/portal-app.js"),
+            gzip: Some(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/central-portal-app.js.gz"
+            ))),
+        },
+        "/sw.js" => AssetEntry {
+            kind: "text/javascript; charset=utf-8",
+            raw: include_bytes!(concat!(env!("OUT_DIR"), "/central-worker.js")),
+            gzip: Some(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/central-worker.js.gz"
+            ))),
+        },
+        "/icons/portal.svg" => AssetEntry {
+            kind: "image/svg+xml",
+            raw: include_bytes!("../central/icons/portal.svg"),
+            gzip: Some(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/central-portal.svg.gz"
+            ))),
+        },
+        "/icons/icon-180.png" | "/icon-180.png" => AssetEntry {
+            kind: "image/png",
+            raw: include_bytes!("../central/icons/icon-180.png"),
+            gzip: None,
+        },
+        "/icons/icon-192.png" | "/icon-192.png" => AssetEntry {
+            kind: "image/png",
+            raw: include_bytes!("../central/icons/icon-192.png"),
+            gzip: None,
+        },
+        "/icons/icon-512.png" | "/icon-512.png" => AssetEntry {
+            kind: "image/png",
+            raw: include_bytes!("../central/icons/icon-512.png"),
+            gzip: None,
+        },
+        "/icons/badge-96.png" | "/badge-96.png" => AssetEntry {
+            kind: "image/png",
+            raw: include_bytes!("../central/icons/badge-96.png"),
+            gzip: None,
+        },
+        "/robots.txt" => AssetEntry {
+            kind: "text/plain",
+            raw: b"User-agent: *\nDisallow: /\n",
+            gzip: None,
+        },
         _ => return Err(404),
     };
-    let response = Response::builder().header("content-type", kind);
-    let response = match path {
+    Ok(entry)
+}
+
+fn build_asset_response(path: &str, entry: AssetEntry, use_gzip: bool, not_modified: bool) -> Reply {
+    let mut builder = Response::builder()
+        .header("content-type", entry.kind)
+        .header("etag", ASSET_ETAG);
+    if entry.gzip.is_some() {
+        builder = builder.header("vary", "accept-encoding");
+    }
+    builder = match path {
         "/fonts/estedad-9fe77153.woff2" => {
-            response.header("cache-control", "public, max-age=31536000, immutable")
+            builder.header("cache-control", "public, max-age=31536000, immutable")
         }
-        "/" => response.header("content-language", "en, fa"),
-        _ => response,
+        "/icons/portal.svg"
+        | "/icons/icon-180.png"
+        | "/icon-180.png"
+        | "/icons/icon-192.png"
+        | "/icon-192.png"
+        | "/icons/icon-512.png"
+        | "/icon-512.png"
+        | "/icons/badge-96.png"
+        | "/badge-96.png"
+        | "/fonts/Estedad-OFL.txt" => builder.header("cache-control", "public, max-age=86400"),
+        "/" => builder.header("content-language", "en, fa"),
+        _ => builder,
     };
-    Ok(response.body(data.into()).unwrap())
+    if not_modified {
+        return builder.status(304).body(Vec::new()).unwrap();
+    }
+    if use_gzip {
+        if let Some(gz) = entry.gzip {
+            return builder
+                .header("content-encoding", "gzip")
+                .body(gz.into())
+                .unwrap();
+        }
+    }
+    builder.body(entry.raw.into()).unwrap()
+}
+
+fn asset_for_request(r: &Req, path: &str) -> Result<Reply, u16> {
+    let entry = lookup_asset(path)?;
+    let not_modified = etag_matches(r, ASSET_ETAG);
+    let use_gzip = !not_modified && accepts_gzip(r);
+    Ok(build_asset_response(path, entry, use_gzip, not_modified))
+}
+
+#[cfg(test)]
+fn asset(path: &str) -> Result<Reply, u16> {
+    let entry = lookup_asset(path)?;
+    Ok(build_asset_response(path, entry, false, false))
 }
 
 #[cfg(test)]

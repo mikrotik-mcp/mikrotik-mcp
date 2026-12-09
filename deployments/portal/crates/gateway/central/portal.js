@@ -377,6 +377,11 @@ function clearProfile() {
   delete $("profile-dialog").dataset.resourceId;
   $("profile-text").replaceChildren();
   $("profile-actions").replaceChildren();
+  $("profile-qr").replaceChildren();
+  $("profile-qr").hidden = true;
+  $("profile-guide-steps").replaceChildren();
+  $("profile-guide").hidden = true;
+  $("profile-guide").open = false;
   $("profile-details").open = false;
 }
 
@@ -425,8 +430,13 @@ function forgetAccount() {
     "network-count",
     "usage-period",
     "updated-at",
+    "quota-alert",
+    "diagnostics-pills",
   ])
     $(id).replaceChildren();
+  $("quota-alert").hidden = true;
+  $("diagnostics-pills").hidden = true;
+  $("revoke-other-browsers").hidden = true;
   resetReport();
   $("daily-details").open = false;
   periodPicker.close();
@@ -1320,6 +1330,8 @@ function renderDevices(sessions, devices) {
     });
   });
   const activeBrowsers = sessions.filter((session) => session.active === true).length;
+  const otherBrowsers = sessions.filter((session) => !session.current).length;
+  $("revoke-other-browsers").hidden = otherBrowsers === 0;
   $("browser-count").textContent = localeText(
     `${count(activeBrowsers)} active · ${count(browsers.length)} signed in`,
     `${count(activeBrowsers)} فعال · ${count(browsers.length)} واردشده`,
@@ -1352,6 +1364,41 @@ function renderDevices(sessions, devices) {
   );
 }
 
+function renderQuotaAlerts(data) {
+  const alertEl = $("quota-alert");
+  const limits = data.resources?.limits || {};
+  const warnings = [];
+  for (const [protocol, quota] of Object.entries(limits)) {
+    if (!quota || !quota.limit) continue;
+    const ratio = quota.used / quota.limit;
+    if (ratio >= 0.8) {
+      const name = protocols[protocol]?.name ?? protocol;
+      if (quota.used >= quota.limit) {
+        warnings.push(
+          localeText(
+            `${name}: connection limit reached (${count(quota.used)}/${count(quota.limit)}).`,
+            `${name}: سقف اتصال‌ها پر شده است (${count(quota.used)} از ${count(quota.limit)}).`,
+          ),
+        );
+      } else {
+        warnings.push(
+          localeText(
+            `${name}: nearing connection limit (${count(quota.used)}/${count(quota.limit)}).`,
+            `${name}: نزدیک به سقف اتصال‌ها (${count(quota.used)} از ${count(quota.limit)}).`,
+          ),
+        );
+      }
+    }
+  }
+  if (!warnings.length) {
+    alertEl.hidden = true;
+    alertEl.replaceChildren();
+    return;
+  }
+  alertEl.textContent = warnings.join(" · ");
+  alertEl.hidden = false;
+}
+
 function renderAccount(data) {
   if (
     !data ||
@@ -1382,6 +1429,7 @@ function renderAccount(data) {
   $("account-name").dir = "auto";
   $("account-name").textContent = data.username;
   renderServices(data.services);
+  renderQuotaAlerts(data);
   periodPicker.set(data.usage.days);
   renderUsage(data.usage);
   renderDevices(data.sessions, data.devices);
@@ -1464,6 +1512,82 @@ function profileAction(protocol, url) {
       ? localeText("Download .conf", "دانلود فایل \u200E.conf")
       : localeText("Download settings", "دانلود تنظیمات");
 }
+function protocolGuideSteps(protocol) {
+  switch (protocol) {
+    case "wireguard":
+      return [
+        localeText(
+          "Install the official WireGuard app on iOS, Android, macOS, or Windows.",
+          "اپ رسمی WireGuard را روی iOS، Android، macOS یا Windows نصب کنید.",
+        ),
+        localeText(
+          "Tap + and scan the QR code above, or download and import the .conf file.",
+          "روی + بزنید و QR Code بالا را اسکن کنید یا فایل .conf را دانلود و ایمپورت کنید.",
+        ),
+        localeText(
+          "Enable the tunnel toggle to connect.",
+          "کلید اتصال تونل را روشن کنید تا متصل شوید.",
+        ),
+      ];
+    case "mtproxy":
+      return [
+        localeText(
+          "Tap Open in Telegram or scan the QR code with your phone camera.",
+          "روی «باز کردن در تلگرام» بزنید یا QR Code را با دوربین گوشی اسکن کنید.",
+        ),
+        localeText(
+          "Confirm Connect Proxy inside Telegram.",
+          "درون تلگرام گزینه Connect Proxy را تایید کنید.",
+        ),
+      ];
+    case "socks5":
+      return [
+        localeText(
+          "Tap Open in Telegram or scan the QR code, or copy the server details into your client.",
+          "روی «باز کردن در تلگرام» بزنید، QR Code را اسکن کنید یا مشخصات سرور را در کلاینت خود وارد کنید.",
+        ),
+        localeText(
+          "Sign in with your portal username and password if your app asks for credentials.",
+          "در صورت درخواست برنامه، نام کاربری و رمز عبور پورتال خود را وارد کنید.",
+        ),
+      ];
+    case "whatsapp":
+      return [
+        localeText(
+          "Open WhatsApp → Settings → Storage and data → Proxy, or tap Open WhatsApp above.",
+          "در واتساپ به مسیر Settings → Storage and data → Proxy بروید یا روی «باز کردن واتساپ» بزنید.",
+        ),
+        localeText(
+          "Keep this connection active on your current network; renew from the portal if your IP changes.",
+          "این اتصال روی شبکه فعلی شما فعال است؛ در صورت تغییر IP از پورتال آن را تمدید کنید.",
+        ),
+      ];
+    case "openvpn":
+      return [
+        localeText(
+          "Install OpenVPN Connect on your phone or computer.",
+          "برنامه OpenVPN Connect را روی گوشی یا کامپیوتر نصب کنید.",
+        ),
+        localeText(
+          "Download the .ovpn file above and import it into OpenVPN Connect.",
+          "فایل .ovpn بالا را دانلود کرده و داخل OpenVPN Connect ایمپورت کنید.",
+        ),
+        localeText(
+          "Connect using your portal username and password.",
+          "با نام کاربری و رمز عبور پورتال خود متصل شوید.",
+        ),
+      ];
+    default:
+      return [];
+  }
+}
+
+function qrPayloadForProfile(protocol, profile, permittedLinks) {
+  if (protocol === "wireguard") return profile.content;
+  if (permittedLinks.length > 0) return permittedLinks[0];
+  return null;
+}
+
 function displayProfile(protocol, profile) {
   if (
     profile?.protocol !== protocol ||
@@ -1481,14 +1605,40 @@ function displayProfile(protocol, profile) {
   $("profile-text").dir = "ltr";
   $("profile-text").textContent = profile.content;
   const actions = $("profile-actions");
+  const validLinks = [];
   for (const raw of new Set(profile.links || [])) {
     const url = permittedLink(raw, protocol);
     if (!url) continue;
+    validLinks.push(url);
     const link = el("a", "button primary", profileAction(protocol, url));
     link.href = url;
     link.rel = "noreferrer noopener";
     link.target = "_blank";
     actions.append(link);
+  }
+  const qrPayload = qrPayloadForProfile(protocol, profile, validLinks);
+  if (qrPayload && typeof globalThis.renderPortalQrSvg === "function") {
+    const qrSvg = globalThis.renderPortalQrSvg(
+      qrPayload,
+      localeText(`${meta.name} QR code`, `کد QR برای ${meta.name}`),
+    );
+    if (qrSvg) {
+      const caption = el(
+        "p",
+        "profile-qr-caption",
+        localeText(
+          "Scan with your phone camera or client app for instant setup.",
+          "برای تنظیم سریع، با دوربین گوشی یا اپ کلاینت اسکن کنید.",
+        ),
+      );
+      $("profile-qr").replaceChildren(qrSvg, caption);
+      $("profile-qr").hidden = false;
+    }
+  }
+  const steps = protocolGuideSteps(protocol);
+  if (steps.length) {
+    $("profile-guide-steps").replaceChildren(...steps.map((step) => el("li", "", step)));
+    $("profile-guide").hidden = false;
   }
   const download = el("a", `button${!actions.children.length ? " primary" : ""}`);
   downloadUrl = URL.createObjectURL(
@@ -1634,6 +1784,99 @@ $("profile-dialog").addEventListener("close", clearProfile);
 $("revoke-dialog").addEventListener("close", () => {
   revokeTarget = null;
 });
+async function runHealthCheck() {
+  const button = $("run-health-check");
+  const summary = $("diagnostics-summary");
+  const pills = $("diagnostics-pills");
+  button.disabled = true;
+  summary.textContent = localeText(
+    "Measuring portal & service latency…",
+    "در حال اندازه‌گیری تاخیر پورتال و سرویس‌ها…",
+  );
+  const started = performance.now();
+  try {
+    const res = await request("/api/health");
+    const rttMs = Math.max(1, Math.round(performance.now() - started));
+    const bridgeMs = typeof res.bridgeMs === "number" ? res.bridgeMs : 0;
+    const rttClass = rttMs < 150 ? "" : rttMs < 400 ? "warn" : "down";
+    summary.textContent = localeText(
+      `Portal reachable (${count(rttMs)} ms) · Bridge ${res.bridgeOk ? `${count(bridgeMs)} ms` : "degraded"} · IP ${res.clientIp || "—"}`,
+      `پورتال در دسترس (${count(rttMs)} ms) · پل ارتباطی ${res.bridgeOk ? `${count(bridgeMs)} ms` : "ناپایدار"} · آی‌پی ${res.clientIp || "—"}`,
+    );
+    const items = [];
+    const makePill = (label, stateClass) => {
+      const pill = el("span", "diag-pill");
+      const dot = el("span", `diag-dot${stateClass ? ` ${stateClass}` : ""}`);
+      pill.append(dot, document.createTextNode(label));
+      return pill;
+    };
+    items.push(
+      makePill(localeText(`Portal ${count(rttMs)} ms`, `پورتال ${count(rttMs)} ms`), rttClass),
+    );
+    items.push(
+      makePill(
+        res.bridgeOk
+          ? localeText(`Bridge ${count(bridgeMs)} ms`, `پل ${count(bridgeMs)} ms`)
+          : localeText("Bridge unreachable", "پل در دسترس نیست"),
+        res.bridgeOk ? "" : "down",
+      ),
+    );
+    const activeSet = new Set(Array.isArray(res.services) ? res.services : []);
+    for (const svc of account?.services || []) {
+      const name = protocols[svc.protocol]?.name ?? svc.protocol;
+      const online = res.bridgeOk && activeSet.has(svc.protocol);
+      items.push(
+        makePill(
+          localeText(
+            `${name}: ${online ? "Online" : "Unavailable"}`,
+            `${name}: ${online ? "آنلاین" : "در دسترس نیست"}`,
+          ),
+          online ? "" : "down",
+        ),
+      );
+    }
+    pills.replaceChildren(...items);
+    pills.hidden = false;
+  } catch (error) {
+    summary.textContent = localeText(
+      `Health check failed: ${error.message}`,
+      `خطا در تست اتصال: ${error.message}`,
+    );
+    pills.hidden = true;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("run-health-check").addEventListener("click", () => {
+  void runHealthCheck();
+});
+
+$("revoke-other-browsers").addEventListener("click", async () => {
+  const button = $("revoke-other-browsers");
+  button.disabled = true;
+  try {
+    const res = await request("/api/devices/revoke-all", {});
+    const removed = typeof res.revoked === "number" ? res.revoked : 0;
+    message(
+      "account-message",
+      removed > 0
+        ? localeText(
+            `Signed out ${count(removed)} other device(s).`,
+            `${count(removed)} دستگاه دیگر از حساب خارج شدند.`,
+          )
+        : localeText("No other signed-in devices found.", "دستگاه دیگری برای خروج وجود ندارد."),
+    );
+    await refresh(true);
+    channel?.postMessage("updated");
+  } catch (error) {
+    if (error.status === 401) showLogin(error.message);
+    else message("account-message", error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $("days").addEventListener("change", () => refresh(true));
 $("startup-retry").addEventListener("click", () => refresh(true));
 if (channel)
@@ -1658,6 +1901,7 @@ globalThis.portalLocale?.onChange(() => {
   if (account) {
     // Use the last authorized snapshot. Re-reading /api/me would discard in-progress form state.
     renderServices(account.services);
+    renderQuotaAlerts(account);
     renderUsage(account.usage);
     renderDevices(account.sessions, account.devices);
     $("updated-at").textContent = account.checkedAt
