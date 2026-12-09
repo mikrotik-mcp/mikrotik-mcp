@@ -334,6 +334,66 @@ export const tunnelTools: ToolModule = [
   }),
 
   defineTool({
+    name: "update_ipip_tunnel",
+    title: "Update IPIP Tunnel Interface",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Modifies an existing IPv4 IPIP tunnel interface (`/interface ipip set [find name=...]`) — " +
+      "change MTU, allow-fast-path, keepalive, local/remote address, clamp-tcp-mss, dont-fragment, " +
+      "dscp, ipsec-secret, comment, or disabled state without recreating the tunnel.",
+    inputSchema: {
+      name: z.string().describe("Current name of the IPIP tunnel interface to update"),
+      new_name: interfaceName("Optional new name for the IPIP tunnel interface").optional(),
+      remote_address: z.string().optional().describe("Remote endpoint IP address"),
+      local_address: z.string().optional().describe("Local endpoint IP address"),
+      keepalive: z.string().optional().describe("Keepalive interval/retries, e.g. '10s,3'"),
+      dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
+      clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
+      allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
+      ipsec_secret: z.string().optional().describe("Pre-shared key for IPsec policy"),
+      dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
+      mtu: z.number().int().optional().describe("Tunnel MTU in bytes"),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating IPIP tunnel: name=${a.name}`);
+      const cmd = new Cmd(`/interface ipip set [find name=${quoted(a.name)}]`)
+        .opt("name", a.new_name)
+        .opt("remote-address", a.remote_address)
+        .opt("local-address", a.local_address)
+        .opt("keepalive", a.keepalive)
+        .opt("dont-fragment", a.dont_fragment)
+        .bool("clamp-tcp-mss", a.clamp_tcp_mss)
+        .bool("allow-fast-path", a.allow_fast_path)
+        .opt("ipsec-secret", a.ipsec_secret)
+        .opt("dscp", a.dscp)
+        .opt("mtu", a.mtu)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+
+      if (cmd === `/interface ipip set [find name=${quoted(a.name)}]`) {
+        return "No updates specified.";
+      }
+
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update IPIP tunnel: ${result}`;
+
+      const finalName = a.new_name ?? a.name;
+      const details = await executeMikrotikCommand(
+        `/interface ipip print detail where name=${quoted(finalName)}`,
+        ctx,
+      );
+      return isEmpty(details)
+        ? `IPIP tunnel '${a.name}' not found.`
+        : `IPIP tunnel updated successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
     name: "remove_ipip_tunnel",
     title: "Remove IPIP Tunnel Interface",
     annotations: DESTRUCTIVE,
@@ -483,6 +543,74 @@ export const tunnelTools: ToolModule = [
   }),
 
   defineTool({
+    name: "update_eoip_tunnel",
+    title: "Update EoIP Tunnel Interface",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Modifies an existing EoIP tunnel interface (`/interface eoip set [find name=...]`) — " +
+      "change MTU, tunnel-id, allow-fast-path, keepalive, local/remote address, clamp-tcp-mss, " +
+      "dont-fragment, dscp, ipsec-secret, mac-address, arp, comment, or disabled state.",
+    inputSchema: {
+      name: z.string().describe("Current name of the EoIP tunnel interface to update"),
+      new_name: interfaceName("Optional new name for the EoIP tunnel interface").optional(),
+      remote_address: z.string().optional(),
+      tunnel_id: z.number().int().optional(),
+      local_address: z.string().optional(),
+      keepalive: z.string().optional(),
+      dont_fragment: DontFragment.optional(),
+      clamp_tcp_mss: z.boolean().optional(),
+      allow_fast_path: z.boolean().optional(),
+      ipsec_secret: z.string().optional(),
+      dscp: z.string().optional(),
+      mac_address: z.string().optional(),
+      arp: Arp.optional(),
+      arp_timeout: z.string().optional(),
+      mtu: z.number().int().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating EoIP tunnel: name=${a.name}`);
+      const cmd = new Cmd(`/interface eoip set [find name=${quoted(a.name)}]`)
+        .opt("name", a.new_name)
+        .opt("remote-address", a.remote_address)
+        .opt("tunnel-id", a.tunnel_id)
+        .opt("local-address", a.local_address)
+        .opt("keepalive", a.keepalive)
+        .opt("dont-fragment", a.dont_fragment)
+        .bool("clamp-tcp-mss", a.clamp_tcp_mss)
+        .bool("allow-fast-path", a.allow_fast_path)
+        .opt("ipsec-secret", a.ipsec_secret)
+        .opt("dscp", a.dscp)
+        .opt("mac-address", a.mac_address)
+        .opt("arp", a.arp)
+        .opt("arp-timeout", a.arp_timeout)
+        .opt("mtu", a.mtu)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+
+      if (cmd === `/interface eoip set [find name=${quoted(a.name)}]`) {
+        return "No updates specified.";
+      }
+
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update EoIP tunnel: ${result}`;
+
+      const finalName = a.new_name ?? a.name;
+      const details = await executeMikrotikCommand(
+        `/interface eoip print detail where name=${quoted(finalName)}`,
+        ctx,
+      );
+      return isEmpty(details)
+        ? `EoIP tunnel '${a.name}' not found.`
+        : `EoIP tunnel updated successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
     name: "remove_eoip_tunnel",
     title: "Remove EoIP Tunnel Interface",
     annotations: DESTRUCTIVE,
@@ -626,6 +754,72 @@ export const tunnelTools: ToolModule = [
       return isEmpty(result)
         ? `VXLAN tunnel '${a.name}' not found.`
         : `VXLAN TUNNEL DETAILS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_vxlan_tunnel",
+    title: "Update VXLAN Tunnel Interface",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Modifies an existing VXLAN overlay interface (`/interface vxlan set [find name=...]`) — " +
+      "change VNI, port, local-address, interface, group, MTU, allow-fast-path, max-fdb-size, " +
+      "mac-address, arp, comment, or disabled state.",
+    inputSchema: {
+      name: z.string().describe("Current name of the VXLAN interface to update"),
+      new_name: interfaceName("Optional new name for the VXLAN interface").optional(),
+      vni: z.number().int().optional(),
+      port: z.number().int().optional(),
+      local_address: z.string().optional(),
+      interface: z.string().optional(),
+      group: z.string().optional(),
+      vteps_ip_version: VtepsIpVersion.optional(),
+      mac_address: z.string().optional(),
+      arp: Arp.optional(),
+      arp_timeout: z.string().optional(),
+      max_fdb_size: z.number().int().optional(),
+      allow_fast_path: z.boolean().optional(),
+      mtu: z.number().int().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating VXLAN tunnel: name=${a.name}`);
+      const cmd = new Cmd(`/interface vxlan set [find name=${quoted(a.name)}]`)
+        .opt("name", a.new_name)
+        .opt("vni", a.vni)
+        .opt("port", a.port)
+        .opt("local-address", a.local_address)
+        .opt("interface", a.interface)
+        .opt("group", a.group)
+        .opt("vteps-ip-version", a.vteps_ip_version)
+        .opt("mac-address", a.mac_address)
+        .opt("arp", a.arp)
+        .opt("arp-timeout", a.arp_timeout)
+        .opt("max-fdb-size", a.max_fdb_size)
+        .bool("allow-fast-path", a.allow_fast_path)
+        .opt("mtu", a.mtu)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+
+      if (cmd === `/interface vxlan set [find name=${quoted(a.name)}]`) {
+        return "No updates specified.";
+      }
+
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update VXLAN tunnel: ${result}`;
+
+      const finalName = a.new_name ?? a.name;
+      const details = await executeMikrotikCommand(
+        `/interface vxlan print detail where name=${quoted(finalName)}`,
+        ctx,
+      );
+      return isEmpty(details)
+        ? `VXLAN tunnel '${a.name}' not found.`
+        : `VXLAN tunnel updated successfully:\n\n${details}`;
     },
   }),
 
