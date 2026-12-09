@@ -41,23 +41,31 @@ export interface UpgradeIO {
   install: () => Promise<void>;
   installedVersion: () => Promise<string>;
   restart: () => Promise<void>;
-  ready: (version: string) => Promise<boolean>;
+  /** Return `true` when ready, `false` when unreachable, or the observed version string when a different version answered. */
+  ready: (version: string) => Promise<boolean | string>;
   wait: () => Promise<void>;
 }
 
-/** Restart only a verified installation, and require the running MCP to report that version. */
+/** Run a versioned command, then verify the running server answers as that version. */
 export async function upgrade(io: UpgradeIO): Promise<string> {
   await io.install();
   const version = await io.installedVersion();
   if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version))
     throw new Error("Installed CLI did not return a valid version; service was not restarted.");
   await io.restart();
+  let lastSeen: string | undefined;
   for (let attempt = 0; attempt < 30; attempt++) {
-    if (await io.ready(version)) return version;
+    const seen = await io.ready(version);
+    if (seen === true) return version;
+    if (typeof seen === "string") lastSeen = seen;
     await io.wait();
   }
+  const mismatch =
+    lastSeen && lastSeen !== version
+      ? ` The port is still answering as ${lastSeen} instead of ${version} (an older process or stale service registration may still be holding the port).`
+      : "";
   throw new Error(
-    "Service did not become ready. Check the service logs listed by mikrotik-mcp-service status.",
+    `Service did not become ready.${mismatch} Check the service logs listed by mikrotik-mcp-service status.`,
   );
 }
 
@@ -773,6 +781,51 @@ async function adoptMac(): Promise<ServiceState | undefined> {
   };
 }
 
+/**
+ * On macOS, make sure the registered LaunchAgent executes `state.cli` (preserving
+ * all custom EnvironmentVariables, logs, and flags). If the plist drifted to a
+ * different CLI path (for example a temporary local build), rewrite only
+ * `ProgramArguments[1]` and reload the agent cleanly so `upgrade` and `restart`
+ * actually launch the installed version instead of timing out.
+ */
+export async function syncMacLaunchAgentCli(
+  state: ServiceState,
+  runCommand: (
+    args: string[],
+    env?: NodeJS.ProcessEnv,
+    visible?: boolean,
+    quiet?: boolean,
+  ) => Promise<string> = command,
+): Promise<boolean> {
+  if (state.platform !== "darwin") return false;
+  const file = nativeFile("darwin");
+  if (!(await optionalFile(file))) return false;
+  let agent: { Label?: string; ProgramArguments?: unknown[] };
+  try {
+    agent = JSON.parse(await runCommand(["/usr/bin/plutil", "-convert", "json", "-o", "-", file]));
+  } catch {
+    return false;
+  }
+  if (agent.Label !== LABEL || !Array.isArray(agent.ProgramArguments)) return false;
+  const currentCli = agent.ProgramArguments[1];
+  if (typeof currentCli !== "string" || currentCli === state.cli) return false;
+  const updated = {
+    ...agent,
+    ProgramArguments: [agent.ProgramArguments[0], state.cli, ...agent.ProgramArguments.slice(2)],
+  };
+  await save(file, JSON.stringify(updated));
+  await runCommand(["/usr/bin/plutil", "-convert", "xml1", file]);
+  const domain = `gui/${process.getuid!()}`;
+  await runCommand(
+    ["/bin/launchctl", "bootout", `${domain}/${LABEL}`],
+    process.env,
+    false,
+    true,
+  ).catch(() => {});
+  await runCommand(["/bin/launchctl", "bootstrap", domain, file]);
+  return true;
+}
+
 /** Control only the saved OS service; router configuration is never involved. */
 async function control(
   state: ServiceState,
@@ -780,6 +833,11 @@ async function control(
 ): Promise<void> {
   if (state.platform === "darwin") {
     const target = `gui/${process.getuid!()}/${LABEL}`;
+    if (action === "restart") {
+      // If the plist drifted to an older CLI path, sync + reload it (which already
+      // starts the new binary) instead of kickstarting the stale registration.
+      if (await syncMacLaunchAgentCli(state)) return;
+    }
     await command(
       action === "restart"
         ? ["/bin/launchctl", "kickstart", "-k", target]
@@ -958,7 +1016,10 @@ async function waitReady(state: ServiceState): Promise<string> {
     install: async () => {},
     installedVersion: async () => version,
     restart: async () => {},
-    ready: (v) => ready(`http://127.0.0.1:${state.port}/mcp`, v),
+    ready: async (v) => {
+      const seen = (await probe(`http://127.0.0.1:${state.port}/mcp`)).version;
+      return seen === v ? true : (seen ?? false);
+    },
     wait: () => sleep(1000),
   });
   return version;
@@ -1410,7 +1471,10 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
             );
             stage = "ready";
           },
-          ready: (wanted) => ready(mcp, wanted),
+          ready: async (wanted) => {
+            const seen = (await probe(mcp)).version;
+            return seen === wanted ? true : (seen ?? false);
+          },
           wait: () => sleep(1000),
         });
         const after = await probe(mcp, { tools: true });

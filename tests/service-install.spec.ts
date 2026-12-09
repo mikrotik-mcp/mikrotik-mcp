@@ -5,6 +5,8 @@ import {
   removeCommandWrappers,
   psQuote,
   serviceOptions,
+  syncMacLaunchAgentCli,
+  upgrade,
   validatePorts,
   windowsInstall,
   windowsQuote,
@@ -503,5 +505,60 @@ describe("operation lock stale recovery", () => {
     expect(spy.mock.calls.map((c) => String(c[0])).join("\n")).toContain("Shared service · status");
     // Lock must remain untouched by status.
     expect((await lstat(lockDir)).isDirectory()).toBe(true);
+  });
+});
+
+describe("LaunchAgent CLI drift & version mismatch diagnostics", () => {
+  it("repairs a macOS LaunchAgent pointing to a drifted CLI path while preserving EnvironmentVariables", async () => {
+    await setup();
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    const plist = join(mock.home, "Library/LaunchAgents/dev.usestrict.mikrotik-mcp.plist");
+    await mkdir(join(plist, ".."), { recursive: true });
+    const drifted = {
+      Label: "dev.usestrict.mikrotik-mcp",
+      EnvironmentVariables: {
+        PROXY_PORTAL_DEVICE: "home-ax3",
+        PROXY_PORTAL_BRIDGE_PORT: "9444",
+      },
+      ProgramArguments: [
+        "/Users/a/.bun/bin/bun",
+        "/Users/a/.mikrotik-mcp/local-runtime/old-build/dist/cli.js",
+        "serve",
+      ],
+    };
+    await writeFile(plist, JSON.stringify(drifted));
+    const ran: string[][] = [];
+    const repaired = await syncMacLaunchAgentCli(
+      {
+        ...state,
+        platform: "darwin",
+        cli: "/Users/a/.bun/install/global/node_modules/@usex/mikrotik-mcp/dist/cli.js",
+      },
+      async (args) => {
+        ran.push(args);
+        if (args.includes("-convert") && args.includes("json")) return JSON.stringify(drifted);
+        return "";
+      },
+    );
+    expect(repaired).toBe(true);
+    const written = JSON.parse(await readFile(plist, "utf8"));
+    expect(written.ProgramArguments[1]).toBe(
+      "/Users/a/.bun/install/global/node_modules/@usex/mikrotik-mcp/dist/cli.js",
+    );
+    expect(written.EnvironmentVariables).toEqual(drifted.EnvironmentVariables);
+    expect(ran.some((args) => args.includes("bootout"))).toBe(true);
+    expect(ran.some((args) => args.includes("bootstrap"))).toBe(true);
+  });
+
+  it("reports the stale answering version when another process holds the port after restart", async () => {
+    await expect(
+      upgrade({
+        install: async () => {},
+        installedVersion: async () => "6.34.0",
+        restart: async () => {},
+        ready: async () => "6.32.0",
+        wait: async () => {},
+      }),
+    ).rejects.toThrow("still answering as 6.32.0 instead of 6.34.0");
   });
 });
