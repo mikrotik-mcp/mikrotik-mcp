@@ -96,6 +96,7 @@ import { ipv6RouteTools } from "./ipv6-route";
 import { ipv6SettingsTools } from "./ipv6-settings";
 import { ipsecTools } from "./ipsec";
 import { l2tpTools } from "./l2tp";
+import { macvlanTools } from "./macvlan";
 import { logTools } from "./logs";
 import { systemLoggingTools } from "./logging";
 import { neighborTools } from "./neighbor";
@@ -381,6 +382,14 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Interfaces",
     description: "Virtual Router Redundancy Protocol active/standby failover (`/interface vrrp`).",
     tools: vrrpTools,
+  },
+  {
+    label: "MACVLAN & Detect Internet",
+    slug: "macvlan",
+    group: "Interfaces",
+    description:
+      "Virtual MACVLAN interfaces and automatic WAN/LAN internet detection (`/interface macvlan`, `/interface detect-internet`).",
+    tools: macvlanTools,
   },
   {
     label: "Bridge",
