@@ -21,6 +21,12 @@ import { DEFAULT_SNAPSHOT_DB } from "../config";
 import { contentSha, countLines, normalizeExport, parseExportMeta } from "../snapshots/format";
 import { openSnapshotStore } from "../snapshots/store";
 import type { Snapshot, SnapshotStore } from "../snapshots/store";
+import {
+  diffGitMirror,
+  getGitMirrorConfig,
+  listGitMirrorHistory,
+  showGitMirrorFile,
+} from "../snapshots/git-mirror";
 import type { ToolContext } from "../core/context";
 
 // A single lazily-opened store, reused across calls for the life of the server
@@ -291,6 +297,70 @@ export const configSnapshotTools: ToolModule = [
       const removed = store.delete(a.ids);
       if (removed === 0) return `No snapshots removed (none of the given ids matched).`;
       return `Removed ${removed} snapshot${removed === 1 ? "" : "s"}.`;
+    },
+  }),
+
+  defineTool({
+    name: "list_git_config_history",
+    title: "List GitOps Config History",
+    annotations: READ,
+    hostOnly: true,
+    description:
+      "Lists Git commit history for a router's mirrored `.rsc` configuration in the configured GitOps mirror repository. Returns commit SHAs, ISO timestamps, and commit subjects without touching the live router.",
+    inputSchema: {
+      limit: z.number().int().min(1).max(200).default(20),
+    },
+    async handler(a, ctx) {
+      const cfg = getGitMirrorConfig();
+      if (!cfg) return "Git mirror is not configured. Enable `snapshots.gitMirror.dir` first.";
+      const device = resolveDeviceName(ctx.device);
+      const commits = await listGitMirrorHistory(cfg, device, a.limit);
+      if (commits.length === 0) return `No Git history found for device '${device}'.`;
+      const lines = commits.map((c) => `${c.sha.slice(0, 8)}  ${c.date}  ${c.subject}`);
+      return `GIT CONFIG HISTORY (${device}, ${commits.length} commits):\n\n${lines.join("\n")}`;
+    },
+  }),
+
+  defineTool({
+    name: "diff_git_config",
+    title: "Diff GitOps Config Revisions",
+    annotations: READ,
+    hostOnly: true,
+    description:
+      "Shows a unified Git diff between two commits/refs for a router's mirrored `.rsc` configuration in the GitOps repository (host-only, zero router I/O).",
+    inputSchema: {
+      from_ref: z.string().min(1).describe("Base Git ref or commit SHA (e.g. HEAD~1)"),
+      to_ref: z.string().min(1).default("HEAD").describe("Target Git ref or commit SHA"),
+    },
+    async handler(a, ctx) {
+      const cfg = getGitMirrorConfig();
+      if (!cfg) return "Git mirror is not configured. Enable `snapshots.gitMirror.dir` first.";
+      const device = resolveDeviceName(ctx.device);
+      const diff = await diffGitMirror(cfg, device, a.from_ref, a.to_ref);
+      return diff.trim()
+        ? `GIT CONFIG DIFF (${device}: ${a.from_ref}..${a.to_ref}):\n\n${diff}`
+        : `No differences between ${a.from_ref} and ${a.to_ref} for '${device}'.`;
+    },
+  }),
+
+  defineTool({
+    name: "get_git_config_revision",
+    title: "Read GitOps Config Revision",
+    annotations: READ,
+    hostOnly: true,
+    description:
+      "Reads a historical `.rsc` configuration for a router from a specific Git commit/ref in the GitOps mirror repository so you can inspect or prepare a rollback.",
+    inputSchema: {
+      ref: z.string().min(1).default("HEAD").describe("Git ref or commit SHA to read"),
+    },
+    async handler(a, ctx) {
+      const cfg = getGitMirrorConfig();
+      if (!cfg) return "Git mirror is not configured. Enable `snapshots.gitMirror.dir` first.";
+      const device = resolveDeviceName(ctx.device);
+      const body = await showGitMirrorFile(cfg, device, a.ref);
+      return body.trim()
+        ? `GIT CONFIG REVISION (${device} @ ${a.ref}):\n\n${body}`
+        : `Empty revision at ${a.ref} for '${device}'.`;
     },
   }),
 ];

@@ -146,3 +146,62 @@ export function noteSnapshot(snapshot: Snapshot): void {
 export function gitMirrorIdle(): Promise<unknown> {
   return chain;
 }
+
+/** Return the active Git mirror config (or undefined if disabled). */
+export function getGitMirrorConfig(): GitMirrorConfig | undefined {
+  return active;
+}
+
+const SAFE_GIT_REF = /^[A-Za-z0-9._/^~-]+$/;
+
+function assertGitRef(ref: string): void {
+  if (!ref || ref.startsWith("-") || !SAFE_GIT_REF.test(ref)) {
+    throw new Error(`Invalid Git revision reference: '${ref}'`);
+  }
+}
+
+/** List commit history for a device's mirrored `.rsc` file in Git. */
+export async function listGitMirrorHistory(
+  cfg: GitMirrorConfig,
+  device: string,
+  limit = 20,
+): Promise<Array<{ sha: string; date: string; subject: string }>> {
+  const file = `${safeName(device)}.rsc`;
+  const max = Math.max(1, Math.min(200, Math.floor(limit)));
+  const out = await runner(
+    ["log", `-n`, String(max), "--format=%H%x1f%aI%x1f%s", "--", file],
+    cfg.dir,
+  );
+  return out
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [sha = "", date = "", subject = ""] = line.split("\x1F");
+      return { sha, date, subject };
+    });
+}
+
+/** Compute a unified Git diff between two revisions of a device's mirrored `.rsc`. */
+export async function diffGitMirror(
+  cfg: GitMirrorConfig,
+  device: string,
+  fromRef: string,
+  toRef = "HEAD",
+): Promise<string> {
+  assertGitRef(fromRef);
+  assertGitRef(toRef);
+  const file = `${safeName(device)}.rsc`;
+  return runner(["diff", fromRef, toRef, "--", file], cfg.dir);
+}
+
+/** Read a historical revision of a device's mirrored `.rsc` file (for rollback inspection). */
+export async function showGitMirrorFile(
+  cfg: GitMirrorConfig,
+  device: string,
+  ref = "HEAD",
+): Promise<string> {
+  assertGitRef(ref);
+  const file = `${safeName(device)}.rsc`;
+  return runner(["show", `${ref}:${file}`], cfg.dir);
+}

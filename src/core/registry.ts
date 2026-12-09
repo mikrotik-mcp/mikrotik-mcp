@@ -35,6 +35,7 @@ import type { ToolCallLog } from "../observability/event";
 import { recordToolToMemory } from "../memory/auto-record";
 import { emitAlertEvent } from "../alerts/engine";
 import { isRecording, recordToolCall } from "../observability/recorder";
+import { recordOtelSpan } from "../observability/otel";
 
 /**
  * Read tools whose names start with one of these verbs render their output in
@@ -853,7 +854,8 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
           // early-returns unless the dashboard is enabled, and alerting must not
           // silently depend on `--dashboard`. A no-op when no engine is
           // installed, and synchronous by contract so it cannot delay the call.
-          if (!delegated)
+          if (!delegated) {
+            const endedAt = Date.now();
             emitAlertEvent({
               kind: "tool_call",
               risk,
@@ -862,6 +864,22 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
               isError: isErr,
               detail: isErr ? errMsg : undefined,
             });
+            recordOtelSpan({
+              name: `mcp.tool.${def.name}`,
+              kind: 2,
+              startMs: startedAt,
+              endMs: endedAt,
+              isError: isErr,
+              errorMessage: errMsg,
+              attributes: {
+                "mcp.tool.name": def.name,
+                "mcp.tool.risk": risk,
+                ...(deviceName ? { "mikrotik.device": deviceName } : {}),
+                ...(ctx.transport ? { "mikrotik.transport": ctx.transport } : {}),
+                ...(ctx.callId ? { "mcp.call_id": ctx.callId } : {}),
+              },
+            });
+          }
         }
       };
 
