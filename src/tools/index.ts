@@ -20,6 +20,7 @@ import { flightRecorderTools } from "./flight-recorder";
 import { recoveryLabTools } from "./recovery-lab";
 import { roundTripTools } from "./round-trip";
 import { appViewTools } from "./app-views";
+import { backToHomeTools } from "./back-to-home";
 import { backupTools } from "./backup";
 import { localBackupTools } from "./local-backup";
 import { s3BackupTools } from "./s3-backup";
@@ -446,6 +447,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "PPPoE client WAN uplinks and PPPoE server instances (`/interface pppoe-client`, `/interface pppoe-server`).",
     tools: pppoeTools,
+  },
+  {
+    label: "Back to Home VPN",
+    slug: "back-to-home",
+    group: "VPN",
+    description:
+      "MikroTik RouterOS v7 Back to Home WireGuard VPN users and status (`/interface back-to-home-vpn`, `/interface back-to-home-user`).",
+    tools: backToHomeTools,
   },
   // ── Switch chip (`/interface ethernet switch`) ───────────────────────────
   {
