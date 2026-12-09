@@ -11,9 +11,14 @@ import { portalAdminRoutes } from "../../src/observability/portal-admin-routes";
 import { recordToolCall } from "../../src/observability/recorder";
 import { listAccountVpnProfiles, setAccountVpnProfile } from "../../src/proxy-portal/account";
 
-import { setPortalQuota, revokePortalResource } from "../../src/proxy-portal/resources";
+import {
+  portalLimitSummary,
+  setPortalQuota,
+  revokePortalResource,
+} from "../../src/proxy-portal/resources";
 vi.mock("../../src/proxy-portal/resources", async (orig) => ({
   ...(await orig<typeof import("../../src/proxy-portal/resources")>()),
+  portalLimitSummary: vi.fn(),
   setPortalQuota: vi.fn(),
   revokePortalResource: vi.fn(),
 }));
@@ -79,6 +84,12 @@ beforeEach(() => {
     { username: "alice", protocol: "openvpn" },
     { username: "bob", protocol: "wireguard" },
   ]);
+  vi.mocked(portalLimitSummary).mockImplementation(async (_device, proto) => ({
+    capacity: { limit: proto === "mtproxy" ? 20 : null, used: proto === "mtproxy" ? 3 : 0 },
+    globalLimit: proto === "mtproxy" ? 2 : 1,
+    maxLimit: proto === "mtproxy" || proto === "whatsapp" ? 32 : 1,
+    overrides: [],
+  }));
 });
 
 test("exposes profile assignment metadata to the scoped admin without returning files", async () => {
@@ -109,8 +120,18 @@ test("the matrix reads one account directory and profile index, with write scope
     "wireguard",
   ]);
   expect(matrix.protocols.openvpn).toMatchObject({ canEdit: true, profiles: ["alice"] });
-  expect(matrix.protocols.wireguard).toMatchObject({ canEdit: false, profiles: ["bob"] });
-  expect(matrix.protocols.socks5).toMatchObject({ profiles: [] });
+  expect(matrix.protocols.wireguard).toMatchObject({
+    canEdit: false,
+    profiles: ["bob"],
+    limits: { capacity: { limit: null, used: 0 }, globalLimit: 1, maxLimit: 1, overrides: [] },
+  });
+  expect(matrix.protocols.mtproxy).toMatchObject({
+    limits: { capacity: { limit: 20, used: 3 }, globalLimit: 2, maxLimit: 32, overrides: [] },
+  });
+  expect(matrix.protocols.socks5).toMatchObject({
+    profiles: [],
+    limits: { capacity: { limit: null, used: 0 }, globalLimit: 1, maxLimit: 1, overrides: [] },
+  });
   expect(portalRadiusAccounts).toHaveBeenCalledTimes(1);
   expect(listAccountVpnProfiles).toHaveBeenCalledTimes(1);
 });

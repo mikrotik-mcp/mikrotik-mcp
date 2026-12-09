@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { api, postJson } from "../../ui/observability/api";
 import { PortalOperationsPanel } from "../../ui/observability/portal-operations";
+import { GlobalRule, UserRule } from "../../ui/observability/portal-policy-editors";
 
 vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
 
@@ -109,4 +110,62 @@ test("uses the gateway's separate disconnect permission and requires confirmatio
     protocol: "whatsapp",
     username: "faye",
   });
+});
+
+test("GlobalRule and UserRule surface protocol-specific issuance cap editors for MTProto, SOCKS5, and WireGuard", async () => {
+  const save = vi.fn().mockResolvedValue(true);
+  const view = {
+    enabled: true,
+    defaultAllow: true,
+    revision: 2,
+    adopted: true,
+    canEdit: true,
+    overrides: [],
+    pending: [],
+    profiles: ["faye"],
+    accounts: [{ username: "faye", globalDisabled: false }],
+    limits: {
+      capacity: { limit: 20, used: 2 },
+      globalLimit: 3,
+      maxLimit: 32,
+      overrides: [{ username: "faye", limit: 5 }],
+    },
+  };
+  await act(async () =>
+    root.render(h(GlobalRule, { view, protocol: "mtproxy", save, busy: false })),
+  );
+  expect(host.textContent).toContain("Portal issuance caps (Telegram MTProto links)");
+  expect(host.textContent).toContain("Router-wide Telegram MTProto links cap");
+  expect(host.textContent).toContain("Default Telegram MTProto links per account");
+
+  await act(async () =>
+    root.render(
+      h(GlobalRule, {
+        view: {
+          ...view,
+          limits: { capacity: { limit: 10, used: 1 }, globalLimit: 1, maxLimit: 1, overrides: [] },
+        },
+        protocol: "wireguard",
+        save,
+        busy: false,
+      }),
+    ),
+  );
+  expect(host.textContent).toContain("Portal issuance caps (WireGuard peers)");
+
+  await act(async () =>
+    root.render(
+      h(UserRule, {
+        view: {
+          ...view,
+          limits: { capacity: { limit: 8, used: 0 }, globalLimit: 1, maxLimit: 1, overrides: [] },
+        },
+        protocol: "socks5",
+        username: "faye",
+        save,
+        busy: false,
+      }),
+    ),
+  );
+  expect(host.textContent).toContain("Account issuance cap (SOCKS5 connections)");
 });
