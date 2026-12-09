@@ -1,6 +1,18 @@
 #!/usr/bin/env bun
 import { sleep, spawn } from "bun";
-import { chmod, lstat, mkdir, readFile, rename, rmdir, unlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1009,6 +1021,147 @@ export function serviceOptions(argv: string[]): {
   return { action, config: values.config, port, dashboardPort, explicitPorts };
 }
 
+/** Maximum age (ms) for an ownerless legacy lock directory before treating it as stale. */
+const LEGACY_LOCK_STALE_MS = 10_000;
+const LOCK_OWNER_FILE = "owner.json";
+
+interface LockOwner {
+  pid: number;
+  action?: string;
+  startedAt?: string;
+}
+
+function isPidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM means the process exists, owned by another user; ESRCH means no such process.
+    return (error as NodeJS.ErrnoException)?.code === "EPERM";
+  }
+}
+
+/**
+ * Acquire the exclusive service operation lock, automatically reclaiming locks
+ * left behind by killed or crashed processes (both PID-tracked and empty legacy
+ * `operation.lock` directories).
+ */
+export async function acquireOperationLock(
+  lockDir: string,
+  action: string,
+  opts: { isAlive?: (pid: number) => boolean; legacyStaleMs?: number } = {},
+): Promise<() => Promise<void>> {
+  const checkAlive = opts.isAlive ?? isPidAlive;
+  const legacyStaleMs = opts.legacyStaleMs ?? LEGACY_LOCK_STALE_MS;
+  const ownerPath = join(lockDir, LOCK_OWNER_FILE);
+
+  const tryCreate = async (): Promise<boolean> => {
+    try {
+      await mkdir(lockDir, { mode: 0o700 });
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === "EEXIST") return false;
+      throw error;
+    }
+  };
+
+  let acquired = await tryCreate();
+  if (!acquired) {
+    let stale = false;
+    let activePid: number | undefined;
+    const rawOwner = await optionalFile(ownerPath);
+    if (rawOwner) {
+      try {
+        const owner = JSON.parse(rawOwner) as Partial<LockOwner>;
+        if (typeof owner.pid === "number" && Number.isInteger(owner.pid) && owner.pid > 0) {
+          if (checkAlive(owner.pid)) activePid = owner.pid;
+          else stale = true;
+        } else {
+          stale = true;
+        }
+      } catch {
+        // Corrupt/partial owner file: fall back to directory age check.
+        const info = await stat(lockDir).catch(() => null);
+        stale = Boolean(info && Date.now() - info.mtimeMs >= legacyStaleMs);
+      }
+    } else {
+      // Either a legacy empty lock directory from an older version or a sibling
+      // process mid-acquisition (just created the directory, writing owner.json).
+      const info = await stat(lockDir).catch(() => null);
+      if (!info) {
+        stale = true;
+      } else if (Date.now() - info.mtimeMs >= legacyStaleMs) {
+        stale = true;
+      } else {
+        // Give a racing sibling a brief window to finish writing owner.json.
+        await sleep(150);
+        const retryOwner = await optionalFile(ownerPath);
+        if (retryOwner) {
+          try {
+            const owner = JSON.parse(retryOwner) as Partial<LockOwner>;
+            if (typeof owner.pid === "number" && checkAlive(owner.pid)) activePid = owner.pid;
+            else stale = true;
+          } catch {
+            stale = false;
+          }
+        }
+      }
+    }
+
+    if (stale) {
+      await rm(lockDir, { recursive: true, force: true }).catch(() => {});
+      acquired = await tryCreate();
+    }
+
+    if (!acquired) {
+      const holder = activePid ? ` (PID ${activePid})` : "";
+      throw new Error(
+        `Another service operation is already running${holder}. If you are sure nothing is running, remove: ${lockDir}`,
+      );
+    }
+  }
+
+  const ownerPayload = JSON.stringify({
+    pid: process.pid,
+    action,
+    startedAt: new Date().toISOString(),
+  });
+  try {
+    await writeFile(ownerPath, ownerPayload, { mode: 0o600 });
+  } catch {
+    // Non-fatal: lock directory itself still guards concurrency.
+  }
+
+  let released = false;
+  const releaseSync = (): void => {
+    if (released) return;
+    released = true;
+    try {
+      rmSync(lockDir, { recursive: true, force: true });
+    } catch {
+      // Best-effort cleanup on signal/exit.
+    }
+  };
+  const onSignal = (signal: NodeJS.Signals): void => {
+    releaseSync();
+    process.off(signal, onSignal);
+    process.kill(process.pid, signal);
+  };
+  const signals: NodeJS.Signals[] =
+    process.platform === "win32" ? ["SIGINT", "SIGTERM"] : ["SIGINT", "SIGTERM", "SIGHUP"];
+  for (const sig of signals) process.on(sig, onSignal);
+
+  return async () => {
+    for (const sig of signals) process.off(sig, onSignal);
+    if (released) return;
+    released = true;
+    await rm(lockDir, { recursive: true, force: true }).catch(async () => {
+      await rmdir(lockDir).catch(() => {});
+    });
+  };
+}
+
 /** Set up, upgrade or remove a local shared server without editing AI client settings. */
 export async function main(argv = process.argv.slice(2)): Promise<void> {
   const options = serviceOptions(argv);
@@ -1029,13 +1182,8 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   const metadata = join(directory, "service.json");
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const lock = join(directory, "operation.lock");
-  try {
-    await mkdir(lock, { mode: 0o700 });
-  } catch {
-    throw new Error(
-      `Another service operation may be running. If a previous command was killed, remove this empty directory: ${lock}`,
-    );
-  }
+  const releaseLock =
+    options.action === "status" ? async () => {} : await acquireOperationLock(lock, options.action);
   try {
     const raw = await optionalFile(metadata);
     let state: ServiceState | undefined = raw ? JSON.parse(raw) : undefined;
@@ -1318,7 +1466,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       );
     }
   } finally {
-    await rmdir(lock);
+    await releaseLock();
   }
 }
 

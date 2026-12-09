@@ -90,7 +90,7 @@ Use the new MCP URL in your AI clients. The installer does not stop an unrelated
 
 Run `mikrotik-mcp-service status`. On macOS, inspect the LaunchAgent's `StandardErrorPath` and `StandardOutPath` (new installations use `~/.mikrotik-mcp/service.stderr.log` and `service.stdout.log`). On Linux, use `journalctl --user -u mikrotik-mcp.service`. On Windows, inspect **Task Scheduler → MikroTik MCP → Last Run Result**, then run the displayed config with `mikrotik-mcp serve --config "path/to/devices.json"` in a terminal after stopping the task to see startup errors.
 
-An interrupted installation can be retried with `install`; it reuses the saved service metadata. If the manager was forcibly killed, first make sure no other service operation is running, then remove the empty `~/.mikrotik-mcp/service/operation.lock` directory and retry.
+An interrupted installation can be retried with `install`; it reuses the saved service metadata. Stale `operation.lock` directories left behind by killed or crashed runs are automatically reclaimed on the next command once the owning process is no longer running.
 
 ## Service-manager references
 

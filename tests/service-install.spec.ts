@@ -1,4 +1,5 @@
 import {
+  acquireOperationLock,
   linuxUnit,
   main,
   removeCommandWrappers,
@@ -11,7 +12,7 @@ import {
 import type { ServiceState } from "../scripts/service.ts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { lstatSync, symlinkSync, writeFileSync } from "node:fs";
-import { lstat, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, mkdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -442,5 +443,65 @@ describe("install, restart, uninstall and help screens", () => {
     await main(["--help"]);
     expect(printed()).toContain("Shared service · help");
     expect(mock.commands).toHaveLength(0);
+  });
+});
+
+describe("operation lock stale recovery", () => {
+  it("automatically reclaims a lock owned by a dead PID", async () => {
+    await setup();
+    const lockDir = join(mock.home, ".mikrotik-mcp/service/operation.lock");
+    await mkdir(lockDir, { recursive: true });
+    await writeFile(
+      join(lockDir, "owner.json"),
+      JSON.stringify({ pid: 999_999, action: "upgrade" }),
+    );
+
+    const release = await acquireOperationLock(lockDir, "upgrade", { isAlive: () => false });
+    const owner = JSON.parse(await readFile(join(lockDir, "owner.json"), "utf8"));
+    expect(owner.pid).toBe(process.pid);
+    expect(owner.action).toBe("upgrade");
+    await release();
+    await expect(lstat(lockDir)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("refuses to steal a lock owned by a live PID", async () => {
+    await setup();
+    const lockDir = join(mock.home, ".mikrotik-mcp/service/operation.lock");
+    await mkdir(lockDir, { recursive: true });
+    await writeFile(join(lockDir, "owner.json"), JSON.stringify({ pid: 4242, action: "upgrade" }));
+
+    await expect(
+      acquireOperationLock(lockDir, "upgrade", { isAlive: (pid) => pid === 4242 }),
+    ).rejects.toThrow("Another service operation is already running (PID 4242)");
+  });
+
+  it("reclaims a stale empty legacy operation.lock directory left by older versions", async () => {
+    await setup();
+    const lockDir = join(mock.home, ".mikrotik-mcp/service/operation.lock");
+    await mkdir(lockDir, { recursive: true });
+    const old = new Date(Date.now() - 60_000);
+    await utimes(lockDir, old, old);
+
+    const release = await acquireOperationLock(lockDir, "upgrade", { legacyStaleMs: 10_000 });
+    const owner = JSON.parse(await readFile(join(lockDir, "owner.json"), "utf8"));
+    expect(owner.pid).toBe(process.pid);
+    await release();
+    await expect(lstat(lockDir)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("allows read-only status even while a live operation lock is held", async () => {
+    await setup();
+    await main(["install", "--mcp-port", "28039", "--dashboard-port", "28040"]);
+    const lockDir = join(mock.home, ".mikrotik-mcp/service/operation.lock");
+    await mkdir(lockDir, { recursive: true });
+    await writeFile(
+      join(lockDir, "owner.json"),
+      JSON.stringify({ pid: process.pid, action: "upgrade" }),
+    );
+    const spy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await main(["status"]);
+    expect(spy.mock.calls.map((c) => String(c[0])).join("\n")).toContain("Shared service · status");
+    // Lock must remain untouched by status.
+    expect((await lstat(lockDir)).isDirectory()).toBe(true);
   });
 });
