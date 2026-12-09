@@ -84,6 +84,7 @@ describe("update_* tools", () => {
       "update_container",
       "update_user",
       "update_user_group",
+      "update_ip_settings",
       "update_ipv6_settings",
       "update_routing_settings",
       "update_igmp_proxy_settings",
