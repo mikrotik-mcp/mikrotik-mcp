@@ -48,6 +48,15 @@ test("an account creates, opens and revokes a named connection using its own rem
               : [],
           },
         });
+      if (path === "/api/health")
+        return Response.json({
+          ok: true,
+          checkedAt: 1700000000000,
+          clientIp: "198.51.100.1",
+          portal: { ok: true, latencyMs: 12 },
+          bridge: { ok: true, latencyMs: 18 },
+          services: [{ protocol: "mtproxy", available: true, activeSessions: 0 }],
+        });
       operations.push(path);
       expect(body).not.toHaveProperty("username");
       if (path.endsWith("/issue")) {
