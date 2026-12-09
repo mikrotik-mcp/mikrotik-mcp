@@ -52,7 +52,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "bunup && chmod +x dist/cli.js && bun run test:built && bun run build:ui",
+    "build": "bun run --bun scripts/build.ts",
     "build:ip-db": "bun scripts/build-ip-db.ts",
     "build:ui": "bun run --bun scripts/build-ui.ts",
     "build:mcp": "bun run --bun scripts/build-mcpb.ts",
