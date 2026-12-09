@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_firewall_connections",
+  "type": "object",
+  "properties": {
+    "protocol_filter": {
+      "description": "Exact protocol, e.g. 'tcp', 'udp', 'icmp'",
+      "type": "string"
+    },
+    "src_address_filter": {
+      "description": "Partial src-address match",
+      "type": "string"
+    },
+    "dst_address_filter": {
+      "description": "Partial dst-address match",
+      "type": "string"
+    },
+    "connection_mark_filter": {
+      "description": "Exact connection-mark match",
+      "type": "string"
+    },
+    "fasttrack_only": {
+      "default": false,
+      "description": "Show only fasttracked connections",
+      "type": "boolean"
+    },
+    "count_only": {
+      "default": false,
+      "description": "Return only the matching connection count",
+      "type": "boolean"
+    },
+    "limit": {
+      "default": 50,
+      "description": "Max lines to return (ignored if count_only)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+    }
+  },
+  "required": ["fasttrack_only", "count_only", "limit"],
+  "additionalProperties": false
+}

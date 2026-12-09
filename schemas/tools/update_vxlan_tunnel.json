@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_vxlan_tunnel",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Current name of the VXLAN interface to update"
+    },
+    "new_name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Optional new name for the VXLAN interface"
+    },
+    "vni": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "port": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "local_address": {
+      "type": "string"
+    },
+    "interface": {
+      "type": "string"
+    },
+    "group": {
+      "type": "string"
+    },
+    "vteps_ip_version": {
+      "type": "string",
+      "enum": ["ipv4", "ipv6"]
+    },
+    "mac_address": {
+      "type": "string"
+    },
+    "arp": {
+      "type": "string",
+      "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+    },
+    "arp_timeout": {
+      "type": "string"
+    },
+    "max_fdb_size": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "allow_fast_path": {
+      "type": "boolean"
+    },
+    "mtu": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "unset": {
+      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

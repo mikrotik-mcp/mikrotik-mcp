@@ -13,14 +13,17 @@ description: "GRE, IPIP, EoIP and VXLAN tunnels (`/interface gre|ipip|eoip|vxlan
 - [Create IPIP Tunnel Interface](#create_ipip_tunnel)
 - [List IPIP Tunnel Interfaces](#list_ipip_tunnels)
 - [Get IPIP Tunnel Interface Detail](#get_ipip_tunnel)
+- [Update IPIP Tunnel Interface](#update_ipip_tunnel)
 - [Remove IPIP Tunnel Interface](#remove_ipip_tunnel)
 - [Create EoIP Tunnel Interface](#create_eoip_tunnel)
 - [List EoIP Tunnel Interfaces](#list_eoip_tunnels)
 - [Get EoIP Tunnel Interface Detail](#get_eoip_tunnel)
+- [Update EoIP Tunnel Interface](#update_eoip_tunnel)
 - [Remove EoIP Tunnel Interface](#remove_eoip_tunnel)
 - [Create VXLAN Tunnel Interface](#create_vxlan_tunnel)
 - [List VXLAN Tunnel Interfaces](#list_vxlan_tunnels)
 - [Get VXLAN Tunnel Interface Detail](#get_vxlan_tunnel)
+- [Update VXLAN Tunnel Interface](#update_vxlan_tunnel)
 - [Remove VXLAN Tunnel Interface](#remove_vxlan_tunnel)
 
 ## create_gre_tunnel
@@ -138,6 +141,29 @@ Fetches full detail for a single IPIP tunnel interface by name (`/interface ipip
 | --------- | -------- | ------------------- |
 | `name`    | Yes      | `{"type":"string"}` |
 
+## update_ipip_tunnel
+
+**Update IPIP Tunnel Interface** · Risk: **write-idempotent**
+
+Modifies an existing IPv4 IPIP tunnel interface (`/interface ipip set [find name=...]`) — change MTU, allow-fast-path, keepalive, local/remote address, clamp-tcp-mss, dont-fragment, dscp, ipsec-secret, comment, or disabled state without recreating the tunnel.
+
+| Parameter         | Required | Definition                                                                                                                                                                                                                                                   |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`            | Yes      | Current name of the IPIP tunnel interface to update `{"type":"string"}`                                                                                                                                                                                      |
+| `new_name`        | No       | Optional new name for the IPIP tunnel interface `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                       |
+| `remote_address`  | No       | Remote endpoint IP address `{"type":"string"}`                                                                                                                                                                                                               |
+| `local_address`   | No       | Local endpoint IP address `{"type":"string"}`                                                                                                                                                                                                                |
+| `keepalive`       | No       | Keepalive interval/retries, e.g. '10s,3' `{"type":"string"}`                                                                                                                                                                                                 |
+| `dont_fragment`   | No       | Don't-fragment behavior `{"type":"string","enum":["inherit","no"]}`                                                                                                                                                                                          |
+| `clamp_tcp_mss`   | No       | Clamp TCP MSS to the tunnel MTU `{"type":"boolean"}`                                                                                                                                                                                                         |
+| `allow_fast_path` | No       | Allow FastPath processing for this tunnel `{"type":"boolean"}`                                                                                                                                                                                               |
+| `ipsec_secret`    | No       | Pre-shared key for IPsec policy `{"type":"string"}`                                                                                                                                                                                                          |
+| `dscp`            | No       | DSCP for encapsulated packets: 'inherit' or 0-63 `{"type":"string"}`                                                                                                                                                                                         |
+| `mtu`             | No       | Tunnel MTU in bytes `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                              |
+| `comment`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`           | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+
 ## remove_ipip_tunnel
 
 **Remove IPIP Tunnel Interface** · Risk: **destructive**
@@ -193,6 +219,33 @@ Fetches full detail for a single EoIP tunnel interface by name (`/interface eoip
 | --------- | -------- | ------------------- |
 | `name`    | Yes      | `{"type":"string"}` |
 
+## update_eoip_tunnel
+
+**Update EoIP Tunnel Interface** · Risk: **write-idempotent**
+
+Modifies an existing EoIP tunnel interface (`/interface eoip set [find name=...]`) — change MTU, tunnel-id, allow-fast-path, keepalive, local/remote address, clamp-tcp-mss, dont-fragment, dscp, ipsec-secret, mac-address, arp, comment, or disabled state.
+
+| Parameter         | Required | Definition                                                                                                                                                                                                                                                   |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`            | Yes      | Current name of the EoIP tunnel interface to update `{"type":"string"}`                                                                                                                                                                                      |
+| `new_name`        | No       | Optional new name for the EoIP tunnel interface `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                       |
+| `remote_address`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `tunnel_id`       | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `local_address`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `keepalive`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `dont_fragment`   | No       | `{"type":"string","enum":["inherit","no"]}`                                                                                                                                                                                                                  |
+| `clamp_tcp_mss`   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `allow_fast_path` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `ipsec_secret`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `dscp`            | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `mac_address`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `arp`             | No       | `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`                                                                                                                                                                 |
+| `arp_timeout`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `mtu`             | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `comment`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`           | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+
 ## remove_eoip_tunnel
 
 **Remove EoIP Tunnel Interface** · Risk: **destructive**
@@ -246,6 +299,32 @@ Fetches full detail for a single VXLAN interface by name (`/interface vxlan prin
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `name`    | Yes      | `{"type":"string"}` |
+
+## update_vxlan_tunnel
+
+**Update VXLAN Tunnel Interface** · Risk: **write-idempotent**
+
+Modifies an existing VXLAN overlay interface (`/interface vxlan set [find name=...]`) — change VNI, port, local-address, interface, group, MTU, allow-fast-path, max-fdb-size, mac-address, arp, comment, or disabled state.
+
+| Parameter          | Required | Definition                                                                                                                                                                                                                                                   |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`             | Yes      | Current name of the VXLAN interface to update `{"type":"string"}`                                                                                                                                                                                            |
+| `new_name`         | No       | Optional new name for the VXLAN interface `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                             |
+| `vni`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `port`             | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `local_address`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `interface`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `group`            | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `vteps_ip_version` | No       | `{"type":"string","enum":["ipv4","ipv6"]}`                                                                                                                                                                                                                   |
+| `mac_address`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `arp`              | No       | `{"type":"string","enum":["disabled","enabled","local-proxy-arp","proxy-arp","reply-only"]}`                                                                                                                                                                 |
+| `arp_timeout`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `max_fdb_size`     | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `allow_fast_path`  | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `mtu`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `comment`          | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`            | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 
 ## remove_vxlan_tunnel
 

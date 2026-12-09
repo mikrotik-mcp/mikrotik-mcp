@@ -209,7 +209,7 @@ Lists currently connected PPP sessions (`/ppp active print`) — L2TP, PPTP, SST
 
 **Get PPP AAA Settings** · Risk: **read**
 
-Read global PPP AAA / RADIUS settings (`/ppp aaa print detail`) — whether PPP services (OpenVPN, L2TP, PPTP, SSTP, PPPoE) authenticate via RADIUS (`use-radius`), send accounting updates (`accounting`), interim update interval, and circuit-id-in-nas-port-id. Use to verify User Manager / RADIUS integration for PPP clients.
+Read global PPP AAA / RADIUS settings (`/ppp aaa print`) — whether PPP services (OpenVPN, L2TP, PPTP, SSTP, PPPoE) authenticate via RADIUS (`use-radius`), send accounting updates (`accounting`), interim update interval, and circuit-id-in-nas-port-id. Use to verify User Manager / RADIUS integration for PPP clients.
 
 No tool-specific parameters.
 

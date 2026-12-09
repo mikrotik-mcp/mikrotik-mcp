@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "move_raw_rule",
+  "type": "object",
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "description": "Rule ID to move"
+    },
+    "destination": {
+      "type": "string",
+      "description": "Target rule ID to place this rule before"
+    }
+  },
+  "required": ["rule_id", "destination"],
+  "additionalProperties": false
+}

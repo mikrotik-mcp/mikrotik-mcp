@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_ip_address",
+  "type": "object",
+  "properties": {
+    "address_id": {
+      "type": "string",
+      "description": "RouterOS .id (e.g. '*1') or current CIDR address"
+    },
+    "address": {
+      "description": "New CIDR address, e.g. '192.168.1.2/24'",
+      "type": "string"
+    },
+    "interface": {
+      "description": "New interface name",
+      "type": "string"
+    },
+    "network": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "unset": {
+      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
+    }
+  },
+  "required": ["address_id"],
+  "additionalProperties": false
+}

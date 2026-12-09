@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_connection_tracking_settings",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "description": "Connection tracking mode",
+      "type": "string",
+      "enum": ["auto", "yes", "no"]
+    },
+    "loose_tcp_tracking": {
+      "description": "Allow TCP connections without SYN",
+      "type": "boolean"
+    },
+    "max_entries": {
+      "description": "Maximum tracked connections",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "tcp_established_timeout": {
+      "description": "e.g. '1d' or '1h'",
+      "type": "string"
+    },
+    "tcp_syn_sent_timeout": {
+      "description": "e.g. '5s'",
+      "type": "string"
+    },
+    "tcp_syn_received_timeout": {
+      "description": "e.g. '5s'",
+      "type": "string"
+    },
+    "tcp_fin_wait_timeout": {
+      "description": "e.g. '10s'",
+      "type": "string"
+    },
+    "tcp_time_wait_timeout": {
+      "description": "e.g. '10s'",
+      "type": "string"
+    },
+    "tcp_close_timeout": {
+      "description": "e.g. '10s'",
+      "type": "string"
+    },
+    "udp_timeout": {
+      "description": "e.g. '10s'",
+      "type": "string"
+    },
+    "udp_stream_timeout": {
+      "description": "e.g. '3m'",
+      "type": "string"
+    },
+    "icmp_timeout": {
+      "description": "e.g. '10s'",
+      "type": "string"
+    },
+    "generic_timeout": {
+      "description": "e.g. '10m'",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

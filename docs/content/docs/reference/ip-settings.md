@@ -8,6 +8,8 @@ description: "Global IPv4 kernel settings: FastPath/FastTrack status and counter
 - [Get IPv4 Global Settings](#get_ip_settings)
 - [Update IPv4 Global Settings](#update_ip_settings)
 - [Get Firewall Connection Tracking Settings](#get_connection_tracking_settings)
+- [Update Firewall Connection Tracking Settings](#update_connection_tracking_settings)
+- [List Active Firewall Connections](#list_firewall_connections)
 
 ## get_ip_settings
 
@@ -57,3 +59,41 @@ Returns the updated `/ip settings print` output on success.
 Read IPv4 firewall connection-tracking configuration and live counters (`/ip firewall connection tracking print`) — enabled state, `loose-tcp-tracking`, `max-entries`, `total-entries`, TCP/UDP/ICMP timeouts, and FastPath/FastTrack compatibility. Use before modifying connection-tracking parameters or diagnosing conntrack table pressure.
 
 No tool-specific parameters.
+
+## update_connection_tracking_settings
+
+**Update Firewall Connection Tracking Settings** · Risk: **write-idempotent**
+
+Modify IPv4 firewall connection-tracking settings (`/ip firewall connection tracking set`) — enable/disable/auto mode, `loose_tcp_tracking`, `max_entries`, and TCP/UDP/ICMP/generic timeouts. Read current settings first with get_connection_tracking_settings.
+
+| Parameter                  | Required | Definition                                                                                              |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `enabled`                  | No       | Connection tracking mode `{"type":"string","enum":["auto","yes","no"]}`                                 |
+| `loose_tcp_tracking`       | No       | Allow TCP connections without SYN `{"type":"boolean"}`                                                  |
+| `max_entries`              | No       | Maximum tracked connections `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `tcp_established_timeout`  | No       | e.g. '1d' or '1h' `{"type":"string"}`                                                                   |
+| `tcp_syn_sent_timeout`     | No       | e.g. '5s' `{"type":"string"}`                                                                           |
+| `tcp_syn_received_timeout` | No       | e.g. '5s' `{"type":"string"}`                                                                           |
+| `tcp_fin_wait_timeout`     | No       | e.g. '10s' `{"type":"string"}`                                                                          |
+| `tcp_time_wait_timeout`    | No       | e.g. '10s' `{"type":"string"}`                                                                          |
+| `tcp_close_timeout`        | No       | e.g. '10s' `{"type":"string"}`                                                                          |
+| `udp_timeout`              | No       | e.g. '10s' `{"type":"string"}`                                                                          |
+| `udp_stream_timeout`       | No       | e.g. '3m' `{"type":"string"}`                                                                           |
+| `icmp_timeout`             | No       | e.g. '10s' `{"type":"string"}`                                                                          |
+| `generic_timeout`          | No       | e.g. '10m' `{"type":"string"}`                                                                          |
+
+## list_firewall_connections
+
+**List Active Firewall Connections** · Risk: **read**
+
+Inspect live IPv4 tracked connections (`/ip firewall connection print`) — see active src/dst addresses, protocol, connection-mark, fasttrack flag, and bytes/packets, or get a fast `count_only` total. Always filter (by protocol, src/dst address, connection_mark, or fasttrack_only) or set `count_only=true` on busy routers.
+
+| Parameter                | Required | Definition                                                                                              |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------- |
+| `protocol_filter`        | No       | Exact protocol, e.g. 'tcp', 'udp', 'icmp' `{"type":"string"}`                                           |
+| `src_address_filter`     | No       | Partial src-address match `{"type":"string"}`                                                           |
+| `dst_address_filter`     | No       | Partial dst-address match `{"type":"string"}`                                                           |
+| `connection_mark_filter` | No       | Exact connection-mark match `{"type":"string"}`                                                         |
+| `fasttrack_only`         | Yes      | Show only fasttracked connections `{"default":false,"type":"boolean"}`                                  |
+| `count_only`             | Yes      | Return only the matching connection count `{"default":false,"type":"boolean"}`                          |
+| `limit`                  | Yes      | Max lines to return (ignored if count_only) `{"default":50,"type":"integer","minimum":1,"maximum":200}` |

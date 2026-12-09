@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_eoip_tunnel",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Current name of the EoIP tunnel interface to update"
+    },
+    "new_name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Optional new name for the EoIP tunnel interface"
+    },
+    "remote_address": {
+      "type": "string"
+    },
+    "tunnel_id": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "local_address": {
+      "type": "string"
+    },
+    "keepalive": {
+      "type": "string"
+    },
+    "dont_fragment": {
+      "type": "string",
+      "enum": ["inherit", "no"]
+    },
+    "clamp_tcp_mss": {
+      "type": "boolean"
+    },
+    "allow_fast_path": {
+      "type": "boolean"
+    },
+    "ipsec_secret": {
+      "type": "string"
+    },
+    "dscp": {
+      "type": "string"
+    },
+    "mac_address": {
+      "type": "string"
+    },
+    "arp": {
+      "type": "string",
+      "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+    },
+    "arp_timeout": {
+      "type": "string"
+    },
+    "mtu": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "unset": {
+      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

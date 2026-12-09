@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_raw_rule",
+  "type": "object",
+  "properties": {
+    "chain": {
+      "type": "string",
+      "description": "Chain: 'prerouting', 'output', or a custom chain"
+    },
+    "action": {
+      "type": "string",
+      "description": "Action: 'drop', 'notrack', 'accept', 'jump', 'return', 'log', 'add-src-to-address-list', etc."
+    },
+    "src_address": {
+      "type": "string"
+    },
+    "dst_address": {
+      "type": "string"
+    },
+    "src_port": {
+      "type": "string"
+    },
+    "dst_port": {
+      "type": "string"
+    },
+    "port": {
+      "type": "string"
+    },
+    "protocol": {
+      "type": "string"
+    },
+    "in_interface": {
+      "type": "string"
+    },
+    "out_interface": {
+      "type": "string"
+    },
+    "in_interface_list": {
+      "type": "string"
+    },
+    "out_interface_list": {
+      "type": "string"
+    },
+    "src_address_list": {
+      "type": "string"
+    },
+    "dst_address_list": {
+      "type": "string"
+    },
+    "src_address_type": {
+      "type": "string"
+    },
+    "dst_address_type": {
+      "type": "string"
+    },
+    "src_mac_address": {
+      "type": "string"
+    },
+    "tcp_flags": {
+      "type": "string"
+    },
+    "tcp_mss": {
+      "type": "string"
+    },
+    "packet_size": {
+      "type": "string"
+    },
+    "dscp": {
+      "type": "string"
+    },
+    "ipsec_policy": {
+      "type": "string"
+    },
+    "limit": {
+      "type": "string"
+    },
+    "jump_target": {
+      "type": "string"
+    },
+    "address_list": {
+      "type": "string"
+    },
+    "address_list_timeout": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    },
+    "log": {
+      "default": false,
+      "type": "boolean"
+    },
+    "log_prefix": {
+      "type": "string"
+    },
+    "place_before": {
+      "description": "Rule ID to insert this rule before, e.g. '*1'",
+      "type": "string"
+    }
+  },
+  "required": ["chain", "action", "disabled", "log"],
+  "additionalProperties": false
+}

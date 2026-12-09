@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.35.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1060,
+  "toolCount": 1073,
   "tools": [
     {
       "name": "create_client_check",
@@ -5844,6 +5844,54 @@
       }
     },
     {
+      "name": "update_ip_address",
+      "title": "Update IPv4 Address",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing IPv4 address assignment (`/ip address set`) without deleting and recreating it. Accepts either a RouterOS `.id` (e.g. '*1') or the current CIDR address (e.g. '192.168.1.1/24'). Change address, interface, network, comment, or disabled state.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "address_id": {
+            "type": "string",
+            "description": "RouterOS .id (e.g. '*1') or current CIDR address"
+          },
+          "address": {
+            "description": "New CIDR address, e.g. '192.168.1.2/24'",
+            "type": "string"
+          },
+          "interface": {
+            "description": "New interface name",
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["address_id"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "remove_ip_address",
       "title": "Remove IPv4 Address",
       "risk": "destructive",
@@ -6188,6 +6236,131 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_connection_tracking_settings",
+      "title": "Update Firewall Connection Tracking Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modify IPv4 firewall connection-tracking settings (`/ip firewall connection tracking set`) — enable/disable/auto mode, `loose_tcp_tracking`, `max_entries`, and TCP/UDP/ICMP/generic timeouts. Read current settings first with get_connection_tracking_settings.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "description": "Connection tracking mode",
+            "type": "string",
+            "enum": ["auto", "yes", "no"]
+          },
+          "loose_tcp_tracking": {
+            "description": "Allow TCP connections without SYN",
+            "type": "boolean"
+          },
+          "max_entries": {
+            "description": "Maximum tracked connections",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "tcp_established_timeout": {
+            "description": "e.g. '1d' or '1h'",
+            "type": "string"
+          },
+          "tcp_syn_sent_timeout": {
+            "description": "e.g. '5s'",
+            "type": "string"
+          },
+          "tcp_syn_received_timeout": {
+            "description": "e.g. '5s'",
+            "type": "string"
+          },
+          "tcp_fin_wait_timeout": {
+            "description": "e.g. '10s'",
+            "type": "string"
+          },
+          "tcp_time_wait_timeout": {
+            "description": "e.g. '10s'",
+            "type": "string"
+          },
+          "tcp_close_timeout": {
+            "description": "e.g. '10s'",
+            "type": "string"
+          },
+          "udp_timeout": {
+            "description": "e.g. '10s'",
+            "type": "string"
+          },
+          "udp_stream_timeout": {
+            "description": "e.g. '3m'",
+            "type": "string"
+          },
+          "icmp_timeout": {
+            "description": "e.g. '10s'",
+            "type": "string"
+          },
+          "generic_timeout": {
+            "description": "e.g. '10m'",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_firewall_connections",
+      "title": "List Active Firewall Connections",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspect live IPv4 tracked connections (`/ip firewall connection print`) — see active src/dst addresses, protocol, connection-mark, fasttrack flag, and bytes/packets, or get a fast `count_only` total. Always filter (by protocol, src/dst address, connection_mark, or fasttrack_only) or set `count_only=true` on busy routers.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "protocol_filter": {
+            "description": "Exact protocol, e.g. 'tcp', 'udp', 'icmp'",
+            "type": "string"
+          },
+          "src_address_filter": {
+            "description": "Partial src-address match",
+            "type": "string"
+          },
+          "dst_address_filter": {
+            "description": "Partial dst-address match",
+            "type": "string"
+          },
+          "connection_mark_filter": {
+            "description": "Exact connection-mark match",
+            "type": "string"
+          },
+          "fasttrack_only": {
+            "default": false,
+            "description": "Show only fasttracked connections",
+            "type": "boolean"
+          },
+          "count_only": {
+            "default": false,
+            "description": "Return only the matching connection count",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Max lines to return (ignored if count_only)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": ["fasttrack_only", "count_only", "limit"],
         "additionalProperties": false
       }
     },
@@ -16262,6 +16435,122 @@
       }
     },
     {
+      "name": "create_raw_rule",
+      "title": "Create IPv4 Firewall Raw Rule",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates an IPv4 firewall raw rule (`/ip firewall raw add`) — the pre-connection-tracking table for IPv4 traffic. Use to drop DDoS/spoofed traffic cheaply before conntrack (`action=drop`) or to exempt flows from connection tracking (`action=notrack`). For IPv6 raw rules use create_ipv6_raw_rule. Supports `place_before` with a stable `.id`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "chain": {
+            "type": "string",
+            "description": "Chain: 'prerouting', 'output', or a custom chain"
+          },
+          "action": {
+            "type": "string",
+            "description": "Action: 'drop', 'notrack', 'accept', 'jump', 'return', 'log', 'add-src-to-address-list', etc."
+          },
+          "src_address": {
+            "type": "string"
+          },
+          "dst_address": {
+            "type": "string"
+          },
+          "src_port": {
+            "type": "string"
+          },
+          "dst_port": {
+            "type": "string"
+          },
+          "port": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "in_interface": {
+            "type": "string"
+          },
+          "out_interface": {
+            "type": "string"
+          },
+          "in_interface_list": {
+            "type": "string"
+          },
+          "out_interface_list": {
+            "type": "string"
+          },
+          "src_address_list": {
+            "type": "string"
+          },
+          "dst_address_list": {
+            "type": "string"
+          },
+          "src_address_type": {
+            "type": "string"
+          },
+          "dst_address_type": {
+            "type": "string"
+          },
+          "src_mac_address": {
+            "type": "string"
+          },
+          "tcp_flags": {
+            "type": "string"
+          },
+          "tcp_mss": {
+            "type": "string"
+          },
+          "packet_size": {
+            "type": "string"
+          },
+          "dscp": {
+            "type": "string"
+          },
+          "ipsec_policy": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "string"
+          },
+          "jump_target": {
+            "type": "string"
+          },
+          "address_list": {
+            "type": "string"
+          },
+          "address_list_timeout": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          },
+          "log": {
+            "default": false,
+            "type": "boolean"
+          },
+          "log_prefix": {
+            "type": "string"
+          },
+          "place_before": {
+            "description": "Rule ID to insert this rule before, e.g. '*1'",
+            "type": "string"
+          }
+        },
+        "required": ["chain", "action", "disabled", "log"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "list_raw_rules",
       "title": "List IPv4 Firewall Raw Rules",
       "risk": "read",
@@ -16270,7 +16559,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List IPv4 /ip firewall raw rules in evaluation order. Inspect a prerouting drop or notrack before connection tracking and NAT. For IPv6 use list_ipv6_raw_rules. Use get_firewall_rule_counters for stable IDs and byte/packet counters.",
+      "description": "List IPv4 `/ip firewall raw` rules in evaluation order. Inspect prerouting drops or notrack rules before connection tracking and NAT. Supports optional `chain_filter`, `action_filter`, `comment_filter`, `disabled_only`, and `show_ids`. For IPv6 use list_ipv6_raw_rules. Use get_firewall_rule_counters for stable IDs and byte/packet counters.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -16278,8 +16567,255 @@
           "chain_filter": {
             "description": "Exact chain, e.g. prerouting or a custom chain",
             "type": "string"
+          },
+          "action_filter": {
+            "description": "Exact action, e.g. drop or notrack",
+            "type": "string"
+          },
+          "comment_filter": {
+            "description": "Partial comment match (regex/substring)",
+            "type": "string"
+          },
+          "disabled_only": {
+            "default": false,
+            "type": "boolean"
+          },
+          "show_ids": {
+            "default": false,
+            "description": "Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before",
+            "type": "boolean"
           }
         },
+        "required": ["disabled_only", "show_ids"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_raw_rule",
+      "title": "Get IPv4 Firewall Raw Rule Details",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Retrieves full detail for a single IPv4 firewall raw rule (`/ip firewall raw print detail where .id=`). For IPv6 use get_ipv6_raw_rule.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "description": "Rule ID from list output e.g. \"*1\" or \"0\""
+          }
+        },
+        "required": ["rule_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_raw_rule",
+      "title": "Update IPv4 Firewall Raw Rule",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing IPv4 firewall raw rule (`/ip firewall raw set`). Pass `unset` to clear properties. For IPv6 use update_ipv6_raw_rule.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "description": "Rule ID from list_raw_rules e.g. \"*1\""
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          },
+          "chain": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "src_address": {
+            "type": "string"
+          },
+          "dst_address": {
+            "type": "string"
+          },
+          "src_port": {
+            "type": "string"
+          },
+          "dst_port": {
+            "type": "string"
+          },
+          "port": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "in_interface": {
+            "type": "string"
+          },
+          "out_interface": {
+            "type": "string"
+          },
+          "in_interface_list": {
+            "type": "string"
+          },
+          "out_interface_list": {
+            "type": "string"
+          },
+          "src_address_list": {
+            "type": "string"
+          },
+          "dst_address_list": {
+            "type": "string"
+          },
+          "src_address_type": {
+            "type": "string"
+          },
+          "dst_address_type": {
+            "type": "string"
+          },
+          "src_mac_address": {
+            "type": "string"
+          },
+          "tcp_flags": {
+            "type": "string"
+          },
+          "tcp_mss": {
+            "type": "string"
+          },
+          "packet_size": {
+            "type": "string"
+          },
+          "dscp": {
+            "type": "string"
+          },
+          "ipsec_policy": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "log": {
+            "type": "boolean"
+          },
+          "log_prefix": {
+            "type": "string"
+          }
+        },
+        "required": ["rule_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_raw_rule",
+      "title": "Remove IPv4 Firewall Raw Rule",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Deletes an IPv4 firewall raw rule (`/ip firewall raw remove`). For IPv6 use remove_ipv6_raw_rule.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "description": "Rule ID from list_raw_rules e.g. \"*1\""
+          }
+        },
+        "required": ["rule_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "move_raw_rule",
+      "title": "Move IPv4 Firewall Raw Rule",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reorders an IPv4 firewall raw rule (`/ip firewall raw move`). Moves `rule_id` before `destination` (both resolved to stable `.id` values).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "description": "Rule ID to move"
+          },
+          "destination": {
+            "type": "string",
+            "description": "Target rule ID to place this rule before"
+          }
+        },
+        "required": ["rule_id", "destination"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "enable_raw_rule",
+      "title": "Enable IPv4 Firewall Raw Rule",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Enables a disabled IPv4 firewall raw rule (`/ip firewall raw set ... disabled=no`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": ["rule_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "disable_raw_rule",
+      "title": "Disable IPv4 Firewall Raw Rule",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Disables an IPv4 firewall raw rule (`/ip firewall raw set ... disabled=yes`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": ["rule_id"],
         "additionalProperties": false
       }
     },
@@ -24012,7 +24548,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read global PPP AAA / RADIUS settings (`/ppp aaa print detail`) — whether PPP services (OpenVPN, L2TP, PPTP, SSTP, PPPoE) authenticate via RADIUS (`use-radius`), send accounting updates (`accounting`), interim update interval, and circuit-id-in-nas-port-id. Use to verify User Manager / RADIUS integration for PPP clients.",
+      "description": "Read global PPP AAA / RADIUS settings (`/ppp aaa print`) — whether PPP services (OpenVPN, L2TP, PPTP, SSTP, PPPoE) authenticate via RADIUS (`use-radius`), send accounting updates (`accounting`), interim update interval, and circuit-id-in-nas-port-id. Use to verify User Manager / RADIUS integration for PPP clients.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -26052,6 +26588,87 @@
       }
     },
     {
+      "name": "update_ipip_tunnel",
+      "title": "Update IPIP Tunnel Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing IPv4 IPIP tunnel interface (`/interface ipip set [find name=...]`) — change MTU, allow-fast-path, keepalive, local/remote address, clamp-tcp-mss, dont-fragment, dscp, ipsec-secret, comment, or disabled state without recreating the tunnel.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Current name of the IPIP tunnel interface to update"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Optional new name for the IPIP tunnel interface"
+          },
+          "remote_address": {
+            "description": "Remote endpoint IP address",
+            "type": "string"
+          },
+          "local_address": {
+            "description": "Local endpoint IP address",
+            "type": "string"
+          },
+          "keepalive": {
+            "description": "Keepalive interval/retries, e.g. '10s,3'",
+            "type": "string"
+          },
+          "dont_fragment": {
+            "description": "Don't-fragment behavior",
+            "type": "string",
+            "enum": ["inherit", "no"]
+          },
+          "clamp_tcp_mss": {
+            "description": "Clamp TCP MSS to the tunnel MTU",
+            "type": "boolean"
+          },
+          "allow_fast_path": {
+            "description": "Allow FastPath processing for this tunnel",
+            "type": "boolean"
+          },
+          "ipsec_secret": {
+            "description": "Pre-shared key for IPsec policy",
+            "type": "string"
+          },
+          "dscp": {
+            "description": "DSCP for encapsulated packets: 'inherit' or 0-63",
+            "type": "string"
+          },
+          "mtu": {
+            "description": "Tunnel MTU in bytes",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "remove_ipip_tunnel",
       "title": "Remove IPIP Tunnel Interface",
       "risk": "destructive",
@@ -26198,6 +26815,93 @@
         "properties": {
           "name": {
             "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_eoip_tunnel",
+      "title": "Update EoIP Tunnel Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing EoIP tunnel interface (`/interface eoip set [find name=...]`) — change MTU, tunnel-id, allow-fast-path, keepalive, local/remote address, clamp-tcp-mss, dont-fragment, dscp, ipsec-secret, mac-address, arp, comment, or disabled state.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Current name of the EoIP tunnel interface to update"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Optional new name for the EoIP tunnel interface"
+          },
+          "remote_address": {
+            "type": "string"
+          },
+          "tunnel_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "local_address": {
+            "type": "string"
+          },
+          "keepalive": {
+            "type": "string"
+          },
+          "dont_fragment": {
+            "type": "string",
+            "enum": ["inherit", "no"]
+          },
+          "clamp_tcp_mss": {
+            "type": "boolean"
+          },
+          "allow_fast_path": {
+            "type": "boolean"
+          },
+          "ipsec_secret": {
+            "type": "string"
+          },
+          "dscp": {
+            "type": "string"
+          },
+          "mac_address": {
+            "type": "string"
+          },
+          "arp": {
+            "type": "string",
+            "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+          },
+          "arp_timeout": {
+            "type": "string"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
           }
         },
         "required": ["name"],
@@ -26352,6 +27056,94 @@
         "properties": {
           "name": {
             "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_vxlan_tunnel",
+      "title": "Update VXLAN Tunnel Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing VXLAN overlay interface (`/interface vxlan set [find name=...]`) — change VNI, port, local-address, interface, group, MTU, allow-fast-path, max-fdb-size, mac-address, arp, comment, or disabled state.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Current name of the VXLAN interface to update"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Optional new name for the VXLAN interface"
+          },
+          "vni": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "port": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "local_address": {
+            "type": "string"
+          },
+          "interface": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "vteps_ip_version": {
+            "type": "string",
+            "enum": ["ipv4", "ipv6"]
+          },
+          "mac_address": {
+            "type": "string"
+          },
+          "arp": {
+            "type": "string",
+            "enum": ["disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"]
+          },
+          "arp_timeout": {
+            "type": "string"
+          },
+          "max_fdb_size": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "allow_fast_path": {
+            "type": "boolean"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
           }
         },
         "required": ["name"],

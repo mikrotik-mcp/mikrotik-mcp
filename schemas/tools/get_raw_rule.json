@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "get_raw_rule",
+  "type": "object",
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "description": "Rule ID from list output e.g. \"*1\" or \"0\""
+    }
+  },
+  "required": ["rule_id"],
+  "additionalProperties": false
+}

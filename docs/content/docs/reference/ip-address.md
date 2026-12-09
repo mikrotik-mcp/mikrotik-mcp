@@ -8,6 +8,7 @@ description: "Interface IP addressing (`/ip address`)."
 - [Add IPv4 Address to Interface](#add_ip_address)
 - [List IPv4 Addresses](#list_ip_addresses)
 - [Get IPv4 Address Details](#get_ip_address)
+- [Update IPv4 Address](#update_ip_address)
 - [Remove IPv4 Address](#remove_ip_address)
 
 ## add_ip_address
@@ -49,6 +50,22 @@ Retrieves full detail for a single IPv4 address entry (`/ip address print detail
 | Parameter    | Required | Definition                                                        |
 | ------------ | -------- | ----------------------------------------------------------------- |
 | `address_id` | Yes      | RouterOS .id (e.g. '*1') or the address value `{"type":"string"}` |
+
+## update_ip_address
+
+**Update IPv4 Address** · Risk: **write-idempotent**
+
+Modifies an existing IPv4 address assignment (`/ip address set`) without deleting and recreating it. Accepts either a RouterOS `.id` (e.g. '*1') or the current CIDR address (e.g. '192.168.1.1/24'). Change address, interface, network, comment, or disabled state.
+
+| Parameter    | Required | Definition                                                                                                                                                                                                                                                   |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `address_id` | Yes      | RouterOS .id (e.g. '*1') or current CIDR address `{"type":"string"}`                                                                                                                                                                                         |
+| `address`    | No       | New CIDR address, e.g. '192.168.1.2/24' `{"type":"string"}`                                                                                                                                                                                                  |
+| `interface`  | No       | New interface name `{"type":"string"}`                                                                                                                                                                                                                       |
+| `network`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `comment`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`      | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 
 ## remove_ip_address
 

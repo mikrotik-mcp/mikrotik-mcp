@@ -401,7 +401,13 @@
       "group": "Addressing & Routing",
       "description": "Interface IP addressing (`/ip address`).",
       "alwaysOn": false,
-      "tools": ["add_ip_address", "list_ip_addresses", "get_ip_address", "remove_ip_address"]
+      "tools": [
+        "add_ip_address",
+        "list_ip_addresses",
+        "get_ip_address",
+        "update_ip_address",
+        "remove_ip_address"
+      ]
     },
     {
       "slug": "ip-pool",
@@ -425,7 +431,13 @@
       "group": "Addressing & Routing",
       "description": "Global IPv4 kernel settings: FastPath/FastTrack status and counters, forwarding, RP filter, TCP timestamps/syncookies (`/ip settings`).",
       "alwaysOn": false,
-      "tools": ["get_ip_settings", "update_ip_settings", "get_connection_tracking_settings"]
+      "tools": [
+        "get_ip_settings",
+        "update_ip_settings",
+        "get_connection_tracking_settings",
+        "update_connection_tracking_settings",
+        "list_firewall_connections"
+      ]
     },
     {
       "slug": "routes",
@@ -995,7 +1007,16 @@
       "group": "Security",
       "description": "Inspect IPv4 raw firewall rules before connection tracking (`/ip firewall raw`).",
       "alwaysOn": false,
-      "tools": ["list_raw_rules"]
+      "tools": [
+        "create_raw_rule",
+        "list_raw_rules",
+        "get_raw_rule",
+        "update_raw_rule",
+        "remove_raw_rule",
+        "move_raw_rule",
+        "enable_raw_rule",
+        "disable_raw_rule"
+      ]
     },
     {
       "slug": "proxy-clients",
@@ -1561,14 +1582,17 @@
         "create_ipip_tunnel",
         "list_ipip_tunnels",
         "get_ipip_tunnel",
+        "update_ipip_tunnel",
         "remove_ipip_tunnel",
         "create_eoip_tunnel",
         "list_eoip_tunnels",
         "get_eoip_tunnel",
+        "update_eoip_tunnel",
         "remove_eoip_tunnel",
         "create_vxlan_tunnel",
         "list_vxlan_tunnels",
         "get_vxlan_tunnel",
+        "update_vxlan_tunnel",
         "remove_vxlan_tunnel"
       ]
     },
@@ -4009,6 +4033,14 @@
       }
     },
     {
+      "name": "update_ip_address",
+      "module": "ip-address",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "remove_ip_address",
       "module": "ip-address",
       "group": "Addressing & Routing",
@@ -4106,6 +4138,26 @@
     },
     {
       "name": "get_connection_tracking_settings",
+      "module": "ip-settings",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_connection_tracking_settings",
+      "module": "ip-settings",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_firewall_connections",
       "module": "ip-settings",
       "group": "Addressing & Routing",
       "noDevice": false,
@@ -6505,6 +6557,14 @@
       "ui": null
     },
     {
+      "name": "create_raw_rule",
+      "module": "firewall-raw",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "list_raw_rules",
       "module": "firewall-raw",
       "group": "Security",
@@ -6515,6 +6575,58 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "get_raw_rule",
+      "module": "firewall-raw",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_raw_rule",
+      "module": "firewall-raw",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_raw_rule",
+      "module": "firewall-raw",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "move_raw_rule",
+      "module": "firewall-raw",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "enable_raw_rule",
+      "module": "firewall-raw",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "disable_raw_rule",
+      "module": "firewall-raw",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "disconnect_proxy_user",
@@ -8993,6 +9105,14 @@
       }
     },
     {
+      "name": "update_ipip_tunnel",
+      "module": "tunnels",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "remove_ipip_tunnel",
       "module": "tunnels",
       "group": "VPN & Tunneling",
@@ -9033,6 +9153,14 @@
       }
     },
     {
+      "name": "update_eoip_tunnel",
+      "module": "tunnels",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "remove_eoip_tunnel",
       "module": "tunnels",
       "group": "VPN & Tunneling",
@@ -9071,6 +9199,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "update_vxlan_tunnel",
+      "module": "tunnels",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "remove_vxlan_tunnel",

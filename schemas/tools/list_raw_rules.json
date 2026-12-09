@@ -6,7 +6,25 @@
     "chain_filter": {
       "description": "Exact chain, e.g. prerouting or a custom chain",
       "type": "string"
+    },
+    "action_filter": {
+      "description": "Exact action, e.g. drop or notrack",
+      "type": "string"
+    },
+    "comment_filter": {
+      "description": "Partial comment match (regex/substring)",
+      "type": "string"
+    },
+    "disabled_only": {
+      "default": false,
+      "type": "boolean"
+    },
+    "show_ids": {
+      "default": false,
+      "description": "Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before",
+      "type": "boolean"
     }
   },
+  "required": ["disabled_only", "show_ids"],
   "additionalProperties": false
 }
