@@ -241,23 +241,54 @@
           id="diagnostics"
           aria-labelledby="diagnostics-title"
           class="section diagnostics-bar"
+          data-state="idle"
         >
           <div class="diagnostics-head">
-            <div>
-              <h2 id="diagnostics-title" data-fa="سلامت اتصال و سرویس‌ها">Connection health</h2>
+            <div class="diag-heading">
+              <div class="diag-title-row">
+                <span class="diag-beacon" aria-hidden="true"></span>
+                <h2 id="diagnostics-title" data-fa="سلامت اتصال و سرویس‌ها">Connection health</h2>
+                <span id="diagnostics-badge" class="diag-grade" hidden></span>
+              </div>
               <p
                 id="diagnostics-summary"
                 role="status"
-                data-fa="برای بررسی تاخیر و وضعیت سرویس‌ها روی تست کلیک کنید."
+                data-fa="برای سنجش کیفیت مسیر، تاخیر پل ارتباطی و آمادگی سرویس‌ها روی تست کلیک کنید."
               >
-                Run a quick check to measure latency and verify service readiness.
+                Measure path latency, bridge responsiveness, and live service readiness.
               </p>
             </div>
-            <button type="button" id="run-health-check" class="button compact" data-fa="تست اتصال">
-              Test connection
-            </button>
+            <div class="diag-actions">
+              <span id="diagnostics-time" class="diag-time" hidden></span>
+              <button
+                type="button"
+                id="run-health-check"
+                class="button compact diag-run-btn"
+                data-fa="تست اتصال"
+              >
+                Test connection
+              </button>
+            </div>
           </div>
-          <div id="diagnostics-pills" class="diagnostics-pills" hidden></div>
+
+          <div id="diagnostics-body" class="diag-body" hidden>
+            <div class="diag-stage">
+              <div class="diag-radar-wrap" id="diagnostics-radar" aria-hidden="true"></div>
+              <div class="diag-route-wrap">
+                <div class="diag-route" id="diagnostics-route"></div>
+                <div class="diag-telemetry" id="diagnostics-telemetry"></div>
+              </div>
+            </div>
+            <div class="diag-services-wrap">
+              <div class="diag-services-head">
+                <span class="diag-services-label" data-fa="وضعیت سرویس‌های مجاز">
+                  Authorized services
+                </span>
+                <span id="diagnostics-service-ratio" class="diag-service-ratio"></span>
+              </div>
+              <div id="diagnostics-pills" class="diagnostics-services"></div>
+            </div>
+          </div>
         </section>
 
         <section id="services" aria-labelledby="services-title" class="section">

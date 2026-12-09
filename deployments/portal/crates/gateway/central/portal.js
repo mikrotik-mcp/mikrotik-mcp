@@ -393,6 +393,10 @@ const passkeys = globalThis.createPortalPasskeys?.({
   date,
 });
 
+let lastHealth = null;
+const healthHistory = [];
+const HEALTH_HISTORY_MAX = 8;
+
 function forgetAccount() {
   account = null;
   passkeys?.setUser(null);
@@ -432,10 +436,19 @@ function forgetAccount() {
     "updated-at",
     "quota-alert",
     "diagnostics-pills",
+    "diagnostics-radar",
+    "diagnostics-route",
+    "diagnostics-telemetry",
   ])
     $(id).replaceChildren();
+  lastHealth = null;
+  healthHistory.length = 0;
   $("quota-alert").hidden = true;
-  $("diagnostics-pills").hidden = true;
+  $("diagnostics").dataset.state = "idle";
+  $("diagnostics-body").hidden = true;
+  $("diagnostics-badge").hidden = true;
+  $("diagnostics-time").hidden = true;
+  $("diagnostics-service-ratio").textContent = "";
   $("revoke-other-browsers").hidden = true;
   resetReport();
   $("daily-details").open = false;
@@ -1430,6 +1443,8 @@ function renderAccount(data) {
   $("account-name").textContent = data.username;
   renderServices(data.services);
   renderQuotaAlerts(data);
+  if (lastHealth) renderHealthDashboard(lastHealth, false);
+  else void runHealthCheck();
   periodPicker.set(data.usage.days);
   renderUsage(data.usage);
   renderDevices(data.sessions, data.devices);
@@ -1784,65 +1799,347 @@ $("profile-dialog").addEventListener("close", clearProfile);
 $("revoke-dialog").addEventListener("close", () => {
   revokeTarget = null;
 });
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  return node;
+}
+
+function healthGrade(rttMs, bridgeOk, onlineCount, totalCount) {
+  if (!bridgeOk || (totalCount > 0 && onlineCount === 0)) {
+    return {
+      state: "down",
+      score: Math.max(12, Math.min(35, Math.round(35 - rttMs / 40))),
+      label: localeText("Degraded", "ناپایدار"),
+    };
+  }
+  const partial = totalCount > 0 && onlineCount < totalCount;
+  let score = 100;
+  if (rttMs > 60) score -= Math.min(35, Math.round((rttMs - 60) / 10));
+  if (partial) score = Math.min(score, 74);
+  score = Math.max(25, Math.min(100, score));
+  if (partial || rttMs >= 260) {
+    return { state: "warn", score, label: localeText("Moderate", "متوسط") };
+  }
+  return {
+    state: "ok",
+    score,
+    label: rttMs < 110 ? localeText("Optimal", "عالی") : localeText("Healthy", "سالم"),
+  };
+}
+
+function buildRadarSvg(score, state, scanning) {
+  const r = 46;
+  const circ = 2 * Math.PI * r;
+  const filled = scanning ? circ * 0.28 : (circ * Math.max(4, score)) / 100;
+  const svg = svgEl("svg", {
+    class: `diag-radar-svg${scanning ? " is-scanning" : ""}`,
+    viewBox: "0 0 120 120",
+    role: "img",
+    "aria-hidden": "true",
+  });
+  for (const ringR of [22, 34, 46]) {
+    svg.append(
+      svgEl("circle", {
+        cx: 60,
+        cy: 60,
+        r: ringR,
+        class: "diag-radar-ring",
+      }),
+    );
+  }
+  svg.append(svgEl("line", { x1: 60, y1: 10, x2: 60, y2: 110, class: "diag-radar-axis" }));
+  svg.append(svgEl("line", { x1: 10, y1: 60, x2: 110, y2: 60, class: "diag-radar-axis" }));
+  if (scanning) {
+    svg.append(
+      svgEl("path", {
+        d: "M60 60 L60 14 A46 46 0 0 1 106 60 Z",
+        class: "diag-radar-sweep",
+      }),
+    );
+  }
+  svg.append(
+    svgEl("circle", {
+      cx: 60,
+      cy: 60,
+      r,
+      class: `diag-radar-arc is-${state}`,
+      "stroke-dasharray": `${filled.toFixed(1)} ${circ.toFixed(1)}`,
+      transform: "rotate(-90 60 60)",
+    }),
+  );
+  const scoreText = svgEl("text", { x: 60, y: 58, class: "diag-radar-score" });
+  scoreText.textContent = scanning ? "…" : count(score);
+  const subText = svgEl("text", { x: 60, y: 74, class: "diag-radar-sub" });
+  subText.textContent = scanning ? localeText("SCAN", "سنجش") : localeText("SCORE", "امتیاز");
+  svg.append(scoreText, subText);
+  return svg;
+}
+
+function buildSparklineSvg(samples) {
+  const width = 112;
+  const height = 28;
+  const svg = svgEl("svg", {
+    class: "diag-spark",
+    viewBox: `0 0 ${width} ${height}`,
+    "aria-hidden": "true",
+  });
+  if (!samples.length) return svg;
+  const maxVal = Math.max(120, ...samples);
+  const step = samples.length > 1 ? (width - 8) / (samples.length - 1) : 0;
+  const pts = samples.map((v, i) => {
+    const x = samples.length > 1 ? 4 + i * step : width / 2;
+    const y = height - 4 - Math.min(1, v / maxVal) * (height - 8);
+    return [x, y];
+  });
+  if (pts.length > 1) {
+    const d = pts
+      .map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`)
+      .join(" ");
+    const areaD = `${d} L${pts[pts.length - 1][0].toFixed(1)} ${height - 2} L${pts[0][0].toFixed(1)} ${height - 2} Z`;
+    svg.append(svgEl("path", { d: areaD, class: "diag-spark-area" }));
+    svg.append(svgEl("path", { d, class: "diag-spark-line" }));
+  }
+  const [lx, ly] = pts[pts.length - 1];
+  svg.append(
+    svgEl("circle", { cx: lx.toFixed(1), cy: ly.toFixed(1), r: 2.8, class: "diag-spark-dot" }),
+  );
+  return svg;
+}
+
+function renderHealthDashboard(snapshot, scanning = false) {
+  const section = $("diagnostics");
+  const summary = $("diagnostics-summary");
+  const badge = $("diagnostics-badge");
+  const timeEl = $("diagnostics-time");
+  const body = $("diagnostics-body");
+  const radarWrap = $("diagnostics-radar");
+  const routeWrap = $("diagnostics-route");
+  const telemetryWrap = $("diagnostics-telemetry");
+  const pillsWrap = $("diagnostics-pills");
+  const ratioEl = $("diagnostics-service-ratio");
+
+  if (scanning) {
+    section.dataset.state = "scanning";
+    summary.textContent = localeText(
+      "Probing portal edge, bridge link, and authorized services…",
+      "در حال سنجش لبهٔ پورتال، پل ارتباطی و سرویس‌های مجاز…",
+    );
+    badge.hidden = false;
+    badge.className = "diag-grade is-scanning";
+    badge.textContent = localeText("Scanning", "در حال تست");
+    body.hidden = false;
+    radarWrap.replaceChildren(buildRadarSvg(0, "scanning", true));
+    return;
+  }
+
+  if (!snapshot) return;
+  if (snapshot.error) {
+    section.dataset.state = "down";
+    badge.hidden = false;
+    badge.className = "diag-grade is-down";
+    badge.textContent = localeText("Offline", "قطع");
+    summary.textContent = localeText(
+      `Health check failed: ${snapshot.error}`,
+      `خطا در تست اتصال: ${snapshot.error}`,
+    );
+    body.hidden = true;
+    return;
+  }
+
+  const { rttMs, bridgeOk, bridgeMs, clientIp, services, portalVersion, checkedAt } = snapshot;
+  const activeSet = new Set(Array.isArray(services) ? services : []);
+  const accountServices = account?.services || [];
+  let onlineCount = 0;
+  for (const svc of accountServices) {
+    if (bridgeOk && activeSet.has(svc.protocol)) onlineCount++;
+  }
+  const totalCount = accountServices.length;
+  const grade = healthGrade(rttMs, bridgeOk, onlineCount, totalCount);
+
+  section.dataset.state = grade.state;
+  badge.hidden = false;
+  badge.className = `diag-grade is-${grade.state}`;
+  badge.textContent = `${grade.label} · ${count(grade.score)}/${count(100)}`;
+
+  if (checkedAt) {
+    timeEl.hidden = false;
+    timeEl.textContent = localeText(`Checked ${date(checkedAt)}`, `بررسی: ${date(checkedAt)}`);
+  }
+
+  summary.textContent = bridgeOk
+    ? localeText(
+        `End-to-end path is active (${count(rttMs)} ms) with ${count(onlineCount)} of ${count(totalCount)} services ready.`,
+        `مسیر ارتباطی فعال است (${count(rttMs)} ms) و ${count(onlineCount)} از ${count(totalCount)} سرویس آماده به کارند.`,
+      )
+    : localeText(
+        `Portal responded (${count(rttMs)} ms), but the router bridge is unreachable.`,
+        `پورتال پاسخ داد (${count(rttMs)} ms)، اما پل ارتباطی با روتر در دسترس نیست.`,
+      );
+
+  // 1) Radar gauge
+  radarWrap.replaceChildren(buildRadarSvg(grade.score, grade.state, false));
+
+  // 2) Live 3-node path visualization (Client -> Portal -> Router Bridge)
+  const portalState = rttMs < 150 ? "ok" : rttMs < 350 ? "warn" : "down";
+  const bridgeState = !bridgeOk ? "down" : bridgeMs < 200 ? "ok" : bridgeMs < 500 ? "warn" : "down";
+
+  const makeNode = (roleLabel, titleText, metaText, state) => {
+    const node = el("div", `diag-node is-${state}`);
+    const dot = el("span", "diag-node-dot");
+    const role = el("span", "diag-node-role", roleLabel);
+    const title = el("strong", "diag-node-title", titleText);
+    const meta = el("span", "diag-node-meta", metaText);
+    node.append(dot, role, title, meta);
+    return node;
+  };
+  const makeLink = (msText, state) => {
+    const link = el("div", `diag-link is-${state}`);
+    const track = el("span", "diag-link-track");
+    const pulse = el("span", "diag-link-pulse");
+    track.append(pulse);
+    const label = el("span", "diag-link-ms", msText);
+    link.append(label, track);
+    return link;
+  };
+
+  routeWrap.replaceChildren(
+    makeNode(
+      localeText("You", "شما"),
+      clientIp || "—",
+      localeText("Client edge", "دستگاه فعلی"),
+      "ok",
+    ),
+    makeLink(`${count(rttMs)} ms`, portalState),
+    makeNode(
+      localeText("Portal", "پورتال"),
+      portalVersion ? `v${portalVersion}` : "Atlas",
+      localeText("Gateway", "درگاه وب"),
+      portalState,
+    ),
+    makeLink(bridgeOk ? `${count(bridgeMs)} ms` : localeText("Offline", "قطع"), bridgeState),
+    makeNode(
+      localeText("Router", "روتر"),
+      bridgeOk ? localeText("Bridge OK", "پل متصل") : localeText("Unreachable", "غیرقابل دسترس"),
+      localeText(
+        `${count(onlineCount)}/${count(totalCount)} online`,
+        `${count(onlineCount)} از ${count(totalCount)} آنلاین`,
+      ),
+      bridgeState,
+    ),
+  );
+
+  // 3) Telemetry strip: Portal RTT + Sparkline, Bridge RTT, Client IP
+  const makeTile = (labelText, valueText, subNodeOrText, state = "ok") => {
+    const tile = el("div", `diag-tile is-${state}`);
+    tile.append(
+      el("span", "diag-tile-label", labelText),
+      el("strong", "diag-tile-value", valueText),
+    );
+    if (subNodeOrText instanceof Node) {
+      const wrap = el("div", "diag-tile-extra");
+      wrap.append(subNodeOrText);
+      tile.append(wrap);
+    } else if (subNodeOrText) {
+      tile.append(el("span", "diag-tile-sub", subNodeOrText));
+    }
+    return tile;
+  };
+
+  const rttTile = makeTile(
+    localeText("Portal latency", "تاخیر پورتال"),
+    `${count(rttMs)} ms`,
+    buildSparklineSvg(healthHistory),
+    portalState,
+  );
+  const bridgeTile = makeTile(
+    localeText("Router bridge", "پل روتر"),
+    bridgeOk ? `${count(bridgeMs)} ms` : localeText("Degraded", "ناپایدار"),
+    bridgeOk
+      ? localeText("Direct tunnel healthy", "ارتباط مستقیم برقرار است")
+      : localeText("Check router connection", "اتصال روتر را بررسی کنید"),
+    bridgeState,
+  );
+  const ipTile = makeTile(
+    localeText("Detected IP", "آی‌پی شناسایی‌شده"),
+    clientIp || "—",
+    localeText("Current public address", "آدرس عمومی فعلی شما"),
+    "ok",
+  );
+  telemetryWrap.replaceChildren(rttTile, bridgeTile, ipTile);
+
+  // 4) Interactive service status cards
+  ratioEl.textContent = localeText(
+    `${count(onlineCount)} of ${count(totalCount)} online`,
+    `${count(onlineCount)} از ${count(totalCount)} آنلاین`,
+  );
+
+  const cards = [];
+  for (const svc of accountServices) {
+    const proto = protocols[svc.protocol];
+    const name = proto?.name ?? svc.protocol;
+    const online = bridgeOk && activeSet.has(svc.protocol);
+    const issued = Array.isArray(account?.resources?.items)
+      ? account.resources.items.filter((i) => i.protocol === svc.protocol && i.state === "active")
+          .length
+      : 0;
+    const card = el("button", `diag-svc-card is-${online ? "ok" : "down"}`);
+    card.type = "button";
+    card.addEventListener("click", () => {
+      const target = document.querySelector(
+        `#service-list button[data-protocol="${svc.protocol}"]`,
+      );
+      if (target) {
+        target.click();
+        target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
+
+    const head = el("span", "diag-svc-head");
+    const iconSvg = svgEl("svg", { class: "icon diag-svc-icon", "aria-hidden": "true" });
+    iconSvg.append(svgEl("use", { href: `#${proto?.icon || "vpn"}` }));
+    const dot = el("span", `diag-dot${online ? "" : " down"}`);
+    head.append(iconSvg, dot);
+
+    const title = el("strong", "diag-svc-name", name);
+    const statusText = online
+      ? issued > 0
+        ? localeText(`Online · ${count(issued)} active`, `آنلاین · ${count(issued)} فعال`)
+        : localeText("Online · Ready", "آنلاین · آماده")
+      : localeText("Unavailable", "در دسترس نیست");
+    const meta = el("span", "diag-svc-meta", statusText);
+
+    card.append(head, title, meta);
+    cards.push(card);
+  }
+  pillsWrap.replaceChildren(...cards);
+  body.hidden = false;
+}
+
 async function runHealthCheck() {
   const button = $("run-health-check");
-  const summary = $("diagnostics-summary");
-  const pills = $("diagnostics-pills");
   button.disabled = true;
-  summary.textContent = localeText(
-    "Measuring portal & service latency…",
-    "در حال اندازه‌گیری تاخیر پورتال و سرویس‌ها…",
-  );
+  renderHealthDashboard(lastHealth, true);
   const started = performance.now();
   try {
     const res = await request("/api/health");
     const rttMs = Math.max(1, Math.round(performance.now() - started));
     const bridgeMs = typeof res.bridgeMs === "number" ? res.bridgeMs : 0;
-    const rttClass = rttMs < 150 ? "" : rttMs < 400 ? "warn" : "down";
-    summary.textContent = localeText(
-      `Portal reachable (${count(rttMs)} ms) · Bridge ${res.bridgeOk ? `${count(bridgeMs)} ms` : "degraded"} · IP ${res.clientIp || "—"}`,
-      `پورتال در دسترس (${count(rttMs)} ms) · پل ارتباطی ${res.bridgeOk ? `${count(bridgeMs)} ms` : "ناپایدار"} · آی‌پی ${res.clientIp || "—"}`,
-    );
-    const items = [];
-    const makePill = (label, stateClass) => {
-      const pill = el("span", "diag-pill");
-      const dot = el("span", `diag-dot${stateClass ? ` ${stateClass}` : ""}`);
-      pill.append(dot, document.createTextNode(label));
-      return pill;
+    healthHistory.push(rttMs);
+    if (healthHistory.length > HEALTH_HISTORY_MAX) healthHistory.shift();
+    lastHealth = {
+      rttMs,
+      bridgeOk: Boolean(res.bridgeOk),
+      bridgeMs,
+      clientIp: res.clientIp || "",
+      services: Array.isArray(res.services) ? res.services : [],
+      portalVersion: res.portalVersion || "",
+      checkedAt: res.checkedAt || new Date().toISOString(),
     };
-    items.push(
-      makePill(localeText(`Portal ${count(rttMs)} ms`, `پورتال ${count(rttMs)} ms`), rttClass),
-    );
-    items.push(
-      makePill(
-        res.bridgeOk
-          ? localeText(`Bridge ${count(bridgeMs)} ms`, `پل ${count(bridgeMs)} ms`)
-          : localeText("Bridge unreachable", "پل در دسترس نیست"),
-        res.bridgeOk ? "" : "down",
-      ),
-    );
-    const activeSet = new Set(Array.isArray(res.services) ? res.services : []);
-    for (const svc of account?.services || []) {
-      const name = protocols[svc.protocol]?.name ?? svc.protocol;
-      const online = res.bridgeOk && activeSet.has(svc.protocol);
-      items.push(
-        makePill(
-          localeText(
-            `${name}: ${online ? "Online" : "Unavailable"}`,
-            `${name}: ${online ? "آنلاین" : "در دسترس نیست"}`,
-          ),
-          online ? "" : "down",
-        ),
-      );
-    }
-    pills.replaceChildren(...items);
-    pills.hidden = false;
+    renderHealthDashboard(lastHealth, false);
   } catch (error) {
-    summary.textContent = localeText(
-      `Health check failed: ${error.message}`,
-      `خطا در تست اتصال: ${error.message}`,
-    );
-    pills.hidden = true;
+    lastHealth = { error: error.message || localeText("Request failed", "خطا در درخواست") };
+    renderHealthDashboard(lastHealth, false);
   } finally {
     button.disabled = false;
   }
@@ -1902,6 +2199,7 @@ globalThis.portalLocale?.onChange(() => {
     // Use the last authorized snapshot. Re-reading /api/me would discard in-progress form state.
     renderServices(account.services);
     renderQuotaAlerts(account);
+    if (lastHealth) renderHealthDashboard(lastHealth, false);
     renderUsage(account.usage);
     renderDevices(account.sessions, account.devices);
     $("updated-at").textContent = account.checkedAt
