@@ -8,6 +8,10 @@ import { networkToolTools } from "../src/tools/network-tools";
 import { firewallRuleCounters } from "../src/tools/firewall-rule-counters";
 import { firewallMangleTools } from "../src/tools/firewall-mangle";
 import { firewallFilterTools } from "../src/tools/firewall-filter";
+import { firewallNatTools } from "../src/tools/firewall-nat";
+import { addressListTools } from "../src/tools/address-list";
+import { pppTools } from "../src/tools/ppp";
+import { schedulerTools } from "../src/tools/scheduler";
 import { dedicatedToolHintForCommand } from "../src/tools/raw-command";
 
 const command = vi.hoisted(() => vi.fn());
@@ -158,5 +162,81 @@ test("dedicatedToolHintForCommand suggests dedicated tools for raw CLI paths", (
     "update_gre_tunnel",
   );
   expect(dedicatedToolHintForCommand("/ping 1.1.1.1 count=4 do-not-fragment")).toContain("ping");
+  expect(dedicatedToolHintForCommand("/ppp/aaa/print detail")).toContain("get_ppp_aaa");
+  expect(dedicatedToolHintForCommand("/system/script/environment/print detail")).toContain(
+    "list_script_environment",
+  );
+  expect(dedicatedToolHintForCommand('/log/print where message~"oom"')).toContain("get_logs");
   expect(dedicatedToolHintForCommand(":put [/system clock get time]")).toBeUndefined();
+});
+
+test("get_ppp_aaa, update_ppp_aaa, and get_ppp_active service_filter/detail", async () => {
+  const getAaa = pppTools.find((t) => t.name === "get_ppp_aaa")!;
+  const updAaa = pppTools.find((t) => t.name === "update_ppp_aaa")!;
+  const active = pppTools.find((t) => t.name === "get_ppp_active")!;
+
+  command.mockResolvedValueOnce("use-radius: yes\naccounting: yes");
+  expect(await getAaa.handler({} as never, ctx)).toContain("use-radius: yes");
+  expect(command).toHaveBeenCalledWith("/ppp aaa print detail", ctx);
+
+  expect(await updAaa.handler({} as never, ctx)).toBe("No updates specified.");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("use-radius: yes\ninterim-update: 5m");
+  expect(await updAaa.handler({ use_radius: true, interim_update: "5m" } as never, ctx)).toContain(
+    "interim-update: 5m",
+  );
+  expect(command).toHaveBeenCalledWith("/ppp aaa set use-radius=yes interim-update=5m", ctx);
+
+  command.mockResolvedValueOnce("name=ali service=ovpn");
+  await active.handler({ service_filter: "ovpn", detail: true } as never, ctx);
+  expect(command).toHaveBeenCalledWith('/ppp active print detail where service="ovpn"', ctx);
+});
+
+test("list_script_environment and remove_script_environment", async () => {
+  const listEnv = schedulerTools.find((t) => t.name === "list_script_environment")!;
+  const rmEnv = schedulerTools.find((t) => t.name === "remove_script_environment")!;
+
+  command.mockResolvedValueOnce('name="aliLock" value="false"');
+  expect(await listEnv.handler({ name_filter: "ali" } as never, ctx)).toContain("aliLock");
+  expect(command).toHaveBeenCalledWith(
+    '/system script environment print detail where name~"ali"',
+    ctx,
+  );
+
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await rmEnv.handler({ name: "aliLock" } as never, ctx)).toContain("removed successfully");
+  expect(command).toHaveBeenCalledWith(
+    '/system script environment remove [find name="aliLock"]',
+    ctx,
+  );
+});
+
+test("list_address_lists detail/comment_filter and list_nat_rules show_ids/comment_filter", async () => {
+  const listAddr = addressListTools.find((t) => t.name === "list_address_lists")!;
+  const listNat = firewallNatTools.find((t) => t.name === "list_nat_rules")!;
+
+  command.mockResolvedValueOnce("list=OVPN address=1.2.3.4");
+  await listAddr.handler(
+    { list_filter: "OVPN", comment_filter: "home", detail: true, dynamic_only: false } as never,
+    ctx,
+  );
+  expect(command).toHaveBeenCalledWith(
+    '/ip firewall address-list print detail where list~"OVPN" comment~"home"',
+    ctx,
+  );
+
+  command.mockResolvedValueOnce("*A chain=dstnat");
+  await listNat.handler(
+    {
+      chain_filter: "dstnat",
+      comment_filter: "relay",
+      show_ids: true,
+      disabled_only: false,
+      invalid_only: false,
+    } as never,
+    ctx,
+  );
+  expect(command).toHaveBeenCalledWith(
+    '/ip firewall nat print show-ids where chain=dstnat comment~"relay"',
+    ctx,
+  );
 });
