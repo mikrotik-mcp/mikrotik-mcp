@@ -87,6 +87,7 @@ describe("update_* tools", () => {
       "update_ppp_aaa",
       "update_ip_settings",
       "update_connection_tracking_settings",
+      "update_email_settings",
       "update_ipv6_settings",
       "update_routing_settings",
       "update_igmp_proxy_settings",

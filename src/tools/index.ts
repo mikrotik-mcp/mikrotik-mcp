@@ -107,6 +107,7 @@ import { ipIntelligenceTools } from "./ip-intelligence";
 import { sshTestTools } from "./ssh-test";
 import { packetCaptureTools } from "./packet-capture";
 import { bandwidthServerTools } from "./tool-bandwidth-server";
+import { emailTools } from "./tool-email";
 import { floodPingTools } from "./tool-flood-ping";
 import { graphingTools } from "./tool-graphing";
 import { ipScanTools } from "./tool-ip-scan";
@@ -1312,6 +1313,13 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Tools",
     description: "Bandwidth-test server settings and sessions (`/tool bandwidth-server`).",
     tools: bandwidthServerTools,
+  },
+  {
+    label: "E-mail (SMTP)",
+    slug: "tool-email",
+    group: "Tools",
+    description: "Router SMTP client settings and outbound e-mail delivery (`/tool e-mail`).",
+    tools: emailTools,
   },
   {
     label: "Flood Ping",
