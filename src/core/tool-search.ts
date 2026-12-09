@@ -159,6 +159,15 @@ const DOMAIN_WORDS: Record<string, string[]> = {
   night: ["scheduler", "schedule"],
   job: ["scheduler", "schedule"],
   inside: ["forward", "nat"],
+  fastpath: ["ip", "settings", "fasttrack", "stats"],
+  fasttrack: ["ip", "settings", "fastpath", "filter", "counters"],
+  conntrack: ["connection", "tracking"],
+  df: ["ping", "mtu"],
+  pmtu: ["ping", "mtu"],
+  qdisc: ["queue", "type"],
+  fqcodel: ["queue", "type"],
+  percore: ["cpu", "system"],
+  cores: ["cpu", "system"],
   codes: ["vouchers"],
   guests: ["hotspot", "vouchers"],
 };
@@ -170,7 +179,9 @@ const own = (table: Record<string, string[]>, key: string): string[] =>
 /** Expand query tokens with verb synonyms and with the catalog's word for a user's word. */
 function expandQuery(tokens: string[]): Set<string> {
   const out = new Set(tokens);
-  const firewall = tokens.some((t) => t === "firewall" || t === "mangle" || t === "nat");
+  const firewall = tokens.some(
+    (t) => t === "firewall" || t === "mangle" || t === "nat" || t === "filter" || t === "raw",
+  );
   for (const t of tokens) {
     for (const s of own(SYNONYMS, t)) out.add(s);
     // Firewall statistics are per-rule packet/byte counters; VPN statistics are session usage.
