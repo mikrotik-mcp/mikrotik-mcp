@@ -442,21 +442,94 @@ export const pppTools: ToolModule = [
     annotations: READ,
     description:
       "Lists currently connected PPP sessions (`/ppp active print`) — L2TP, PPTP, SSTP, OpenVPN, and PPPoE clients that are live on the router right now. " +
-      "Use this to monitor active VPN connections; supports optional partial-username filter. " +
+      "Use this to monitor active VPN connections; supports optional partial-username filter (`name_filter`), exact service filter (`service_filter`), and `detail` output (includes session-id, caller-id, limit-bytes, uptime). " +
       "Active sessions are read-only runtime state — to force-disconnect one use disconnect_ppp_active; to manage the underlying user account use list_ppp_secrets. " +
       "Returns session entries showing username, service type, assigned IP, uptime, and encoding.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial username match"),
+      service_filter: Service.optional().describe(
+        "Filter by PPP service type, e.g. 'ovpn', 'l2tp', 'pppoe'",
+      ),
+      detail: z
+        .boolean()
+        .default(false)
+        .describe("Include full detail fields (session-id, caller-id, encoding, etc.)"),
     },
     async handler(a, ctx) {
       ctx.info("Listing active PPP sessions");
       const filters: string[] = [];
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
+      if (a.service_filter) filters.push(`service=${quoted(a.service_filter)}`);
 
-      const result = await executeMikrotikCommand(`/ppp active print${whereClause(filters)}`, ctx);
+      const detail = a.detail ? " detail" : "";
+      const result = await executeMikrotikCommand(
+        `/ppp active print${detail}${whereClause(filters)}`,
+        ctx,
+      );
       return isEmpty(result)
         ? "No active PPP sessions found."
         : `ACTIVE PPP SESSIONS:\n\n${result}`;
+    },
+  }),
+
+  // ── AAA `/ppp aaa` ────────────────────────────────────────────────────────
+  defineTool({
+    name: "get_ppp_aaa",
+    title: "Get PPP AAA Settings",
+    annotations: READ,
+    description:
+      "Read global PPP AAA / RADIUS settings (`/ppp aaa print detail`) — whether PPP services " +
+      "(OpenVPN, L2TP, PPTP, SSTP, PPPoE) authenticate via RADIUS (`use-radius`), send accounting " +
+      "updates (`accounting`), interim update interval, and circuit-id-in-nas-port-id. " +
+      "Use to verify User Manager / RADIUS integration for PPP clients.",
+    async handler(_a, ctx) {
+      ctx.info("Getting PPP AAA settings");
+      const result = await executeMikrotikCommand("/ppp aaa print detail", ctx);
+      return isEmpty(result)
+        ? "Unable to read PPP AAA settings."
+        : `PPP AAA SETTINGS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_ppp_aaa",
+    title: "Update PPP AAA Settings",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Update global PPP AAA / RADIUS settings (`/ppp aaa set`) — toggle RADIUS authentication " +
+      "(`use_radius`), accounting (`accounting`), `interim_update` interval, and " +
+      "`use_circuit_id_in_nas_port_id`. Read current state first with get_ppp_aaa.",
+    inputSchema: {
+      use_radius: z
+        .boolean()
+        .optional()
+        .describe("Authenticate PPP users against RADIUS / User Manager"),
+      accounting: z
+        .boolean()
+        .optional()
+        .describe("Send RADIUS accounting start/stop/interim packets"),
+      interim_update: z
+        .string()
+        .optional()
+        .describe("RADIUS accounting interim-update interval, e.g. '5m' or '0s'"),
+      use_circuit_id_in_nas_port_id: z
+        .boolean()
+        .optional()
+        .describe("Include DHCP/PPPoE circuit-id in RADIUS NAS-Port-Id attribute"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Updating PPP AAA settings");
+      const cmd = new Cmd("/ppp aaa set")
+        .bool("use-radius", a.use_radius)
+        .bool("accounting", a.accounting)
+        .opt("interim-update", a.interim_update)
+        .bool("use-circuit-id-in-nas-port-id", a.use_circuit_id_in_nas_port_id)
+        .build();
+      if (cmd === "/ppp aaa set") return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update PPP AAA settings: ${result}`;
+      const details = await executeMikrotikCommand("/ppp aaa print detail", ctx);
+      return `PPP AAA settings updated successfully:\n\n${details}`;
     },
   }),
 
