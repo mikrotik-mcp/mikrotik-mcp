@@ -1,0 +1,113 @@
+/** Enterprise Packages — `/dude`, `/tr069-client`, `/ip calea`, `/interface bridge calea`. */
+import { z } from "zod";
+import { executeMikrotikCommand } from "../core/connector";
+import { READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import type { ToolModule } from "../core/registry";
+import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
+
+export const enterprisePackagesTools: ToolModule = [
+  // ── The Dude — `/dude` ───────────────────────────────────────────────────
+  defineTool({
+    name: "get_dude_status",
+    title: "Get The Dude Server Status",
+    annotations: READ,
+    description:
+      "Reads The Dude network-monitoring server configuration and status (`/dude print`). " +
+      "Requires the `dude` extra package.",
+    async handler(_a, ctx) {
+      ctx.info("Getting /dude status");
+      const result = await executeMikrotikCommand("/dude print", ctx);
+      return isEmpty(result) ? "The Dude server not configured." : `THE DUDE SERVER:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_dude_settings",
+    title: "Update The Dude Server Settings",
+    annotations: WRITE_IDEMPOTENT,
+    description: "Enables/disables The Dude server or sets its data-directory (`/dude set`).",
+    inputSchema: {
+      enabled: z.boolean().optional(),
+      data_directory: z.string().optional().describe("Storage path for Dude DB, e.g. 'usb1/dude'"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Updating /dude settings");
+      const cmd = new Cmd("/dude set")
+        .bool("enabled", a.enabled)
+        .opt("data-directory", a.data_directory)
+        .build();
+      if (cmd === "/dude set") return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update Dude settings: ${result}`;
+      const details = await executeMikrotikCommand("/dude print", ctx);
+      return `The Dude settings updated successfully:\n\n${details}`;
+    },
+  }),
+
+  // ── TR-069 CWMP Client — `/tr069-client` ─────────────────────────────────
+  defineTool({
+    name: "get_tr069_client",
+    title: "Get TR-069 (CWMP) Client Settings",
+    annotations: READ,
+    description:
+      "Reads TR-069 ACS client configuration (`/tr069-client print`). Requires the `tr069-client` package.",
+    async handler(_a, ctx) {
+      ctx.info("Getting /tr069-client settings");
+      const result = await executeMikrotikCommand("/tr069-client print", ctx);
+      return isEmpty(result) ? "TR-069 client not configured." : `TR-069 CLIENT:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_tr069_client",
+    title: "Update TR-069 (CWMP) Client Settings",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Configures `/tr069-client set` — ACS URL, credentials, periodic inform interval, and enabled state.",
+    inputSchema: {
+      enabled: z.boolean().optional(),
+      acs_url: z.string().optional().describe("ACS server URL"),
+      username: z.string().optional(),
+      password: z.string().optional(),
+      periodic_inform_enabled: z.boolean().optional(),
+      periodic_inform_interval: z.string().optional().describe("e.g. '1h'"),
+      connection_request_port: z.number().int().optional(),
+    },
+    async handler(a, ctx) {
+      ctx.info("Updating /tr069-client settings");
+      const cmd = new Cmd("/tr069-client set")
+        .bool("enabled", a.enabled)
+        .opt("acs-url", a.acs_url)
+        .opt("username", a.username)
+        .opt("password", a.password)
+        .bool("periodic-inform-enabled", a.periodic_inform_enabled)
+        .opt("periodic-inform-interval", a.periodic_inform_interval)
+        .opt("connection-request-port", a.connection_request_port)
+        .build();
+      if (cmd === "/tr069-client set") return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update TR-069 client: ${result}`;
+      const details = await executeMikrotikCommand("/tr069-client print", ctx);
+      return `TR-069 client updated successfully:\n\n${details}`;
+    },
+  }),
+
+  // ── CALEA Lawful Intercept — `/ip calea` & `/interface bridge calea` ─────
+  defineTool({
+    name: "list_calea_rules",
+    title: "List IP & Bridge CALEA Rules",
+    annotations: READ,
+    description:
+      "Lists CALEA lawful-intercept rules on both IP (`/ip calea print detail`) and Bridge " +
+      "(`/interface bridge calea print detail`). Requires the `calea` package.",
+    async handler(_a, ctx) {
+      ctx.info("Listing CALEA rules");
+      const ipCalea = await executeMikrotikCommand("/ip calea print detail", ctx);
+      const brCalea = await executeMikrotikCommand("/interface bridge calea print detail", ctx);
+      return [
+        `IP CALEA RULES:\n\n${isEmpty(ipCalea) ? "(none)" : ipCalea}`,
+        `BRIDGE CALEA RULES:\n\n${isEmpty(brCalea) ? "(none)" : brCalea}`,
+      ].join("\n\n");
+    },
+  }),
+];

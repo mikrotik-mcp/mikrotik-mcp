@@ -44,6 +44,7 @@ import { containerStackTools } from "./container-stack";
 import { diskTools } from "./disk";
 import { hardwarePartitionsTools } from "./hardware-partitions";
 import { iotTelemetryTools } from "./iot-telemetry";
+import { enterprisePackagesTools } from "./enterprise-packages";
 import { rawCommandTools } from "./raw-command";
 import { toolGatewayTools } from "./tool-gateway";
 import { dnsTools } from "./dns";
@@ -1295,6 +1296,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "MQTT/Bluetooth/GPIO/Modbus IoT, LoRaWAN gateways, GPS coordinates, and UPS monitoring (`/iot`, `/lora`, `/system gps`, `/system ups`).",
     tools: iotTelemetryTools,
+  },
+  {
+    label: "Enterprise Packages (Dude, TR-069, CALEA)",
+    slug: "enterprise-packages",
+    group: "System & Ops",
+    description:
+      "The Dude server, TR-069 CWMP client, and IP/Bridge CALEA rules (`/dude`, `/tr069-client`, `/ip calea`, `/interface bridge calea`).",
+    tools: enterprisePackagesTools,
   },
   {
     label: "Firmware Lifecycle",
