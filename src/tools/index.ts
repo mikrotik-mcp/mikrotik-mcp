@@ -45,6 +45,7 @@ import { diskTools } from "./disk";
 import { hardwarePartitionsTools } from "./hardware-partitions";
 import { iotTelemetryTools } from "./iot-telemetry";
 import { enterprisePackagesTools } from "./enterprise-packages";
+import { specialtyHardwareTools } from "./specialty-hardware";
 import { rawCommandTools } from "./raw-command";
 import { toolGatewayTools } from "./tool-gateway";
 import { dnsTools } from "./dns";
@@ -1304,6 +1305,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "The Dude server, TR-069 CWMP client, and IP/Bridge CALEA rules (`/dude`, `/tr069-client`, `/ip calea`, `/interface bridge calea`).",
     tools: enterprisePackagesTools,
+  },
+  {
+    label: "Specialty Hardware & Legacy Menus",
+    slug: "specialty-hardware",
+    group: "System & Ops",
+    description:
+      "60 GHz wireless (w60g), HWMP+ mesh, serial PPP, LCD, special-login console server, and IP packing (`/interface w60g|mesh|ppp-client|ppp-server`, `/system lcd`, `/special-login`, `/ip packing`).",
+    tools: specialtyHardwareTools,
   },
   {
     label: "Firmware Lifecycle",

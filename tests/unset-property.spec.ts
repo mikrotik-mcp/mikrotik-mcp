@@ -95,6 +95,7 @@ describe("update_* tools", () => {
       "update_system_gps",
       "update_dude_settings",
       "update_tr069_client",
+      "update_system_lcd",
       "update_ipv6_settings",
       "update_routing_settings",
       "update_igmp_proxy_settings",
