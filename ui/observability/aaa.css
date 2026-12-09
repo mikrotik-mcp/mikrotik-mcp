@@ -716,6 +716,20 @@
   padding-top: 16px;
   border-top: 1px dashed var(--border);
 }
+.policy-limits {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+.policy-limit-card {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px;
+  background: var(--background);
+}
 .policy-file-head {
   align-items: flex-start;
   gap: 10px;

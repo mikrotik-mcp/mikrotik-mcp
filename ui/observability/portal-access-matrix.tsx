@@ -40,8 +40,13 @@ import { PortalColumnAction } from "./portal-column-action";
 import type { ColumnChange } from "./portal-column-action";
 import "./portal-access-matrix.css";
 
-export { canEditMatrixCell, matrixPolicySchema, matrixProtocolLabels } from "./portal-matrix-model";
-export type { MatrixPolicyView } from "./portal-matrix-model";
+export {
+  canEditMatrixCell,
+  matrixPolicySchema,
+  matrixProtocolLabels,
+  matrixProtocolResourceNouns,
+} from "./portal-matrix-model";
+export type { MatrixPolicyLimits, MatrixPolicyView } from "./portal-matrix-model";
 
 export function usePortalMatrixPolicies(device: string, revision: number) {
   const { data, error, readRevision } = useProxyRead<unknown>(
@@ -343,6 +348,11 @@ export function PortalAccessMatrix({
                         : view.defaultAllow
                           ? "Default allow"
                           : "Default block";
+                const limitBadge = view?.limits
+                  ? view.limits.capacity.limit !== null
+                    ? `Pool ${view.limits.capacity.used}/${view.limits.capacity.limit} · ${view.limits.globalLimit}/acct`
+                    : `${view.limits.globalLimit}/acct · Pool ∞`
+                  : null;
                 return (
                   <th
                     scope="col"
@@ -354,7 +364,7 @@ export function PortalAccessMatrix({
                     <button
                       type="button"
                       className="pam-protocol-select"
-                      aria-label={`${matrixProtocolLabels[p]} router policy, ${sub}`}
+                      aria-label={`${matrixProtocolLabels[p]} router policy, ${sub}${limitBadge ? `, ${limitBadge}` : ""}`}
                       aria-pressed={protocol === p && account === null}
                       onClick={() => onSelect(p, null)}
                     >
@@ -363,6 +373,7 @@ export function PortalAccessMatrix({
                       </span>
                       <strong>{matrixProtocolLabels[p]}</strong>
                       <small>{sub}</small>
+                      {limitBadge && <span className="pam-limit-pill">{limitBadge}</span>}
                       <ArrowDownRight className="pam-header-arrow" size={12} />
                     </button>
                     <div

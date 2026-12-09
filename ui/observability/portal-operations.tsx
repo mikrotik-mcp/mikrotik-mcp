@@ -40,6 +40,7 @@ import {
   MonitorSelect,
   StatusBadge,
 } from "./monitoring-ui";
+import { matrixProtocolResourceNouns as resourceNouns } from "./portal-matrix-model";
 import { useProxyRead } from "./proxy-board";
 import { ProxyHistoryBars } from "./proxy-usage";
 
@@ -221,6 +222,7 @@ function Table({ label, head, children }: { label: string; head: string[]; child
 }
 
 function QuotaEditor({
+  protocol,
   view,
   username,
   shared = false,
@@ -228,6 +230,7 @@ function QuotaEditor({
   busy,
   mutate,
 }: {
+  protocol: PortalProtocol;
   view: Operations;
   username: string | null;
   shared?: boolean;
@@ -235,6 +238,7 @@ function QuotaEditor({
   busy: boolean;
   mutate: Mutation;
 }) {
+  const noun = resourceNouns[protocol];
   const local = view.overrides.find((r) => r.username === username)?.limit;
   const initial = shared
     ? view.capacity?.limit == null
@@ -267,14 +271,14 @@ function QuotaEditor({
       <label htmlFor={fieldId}>
         <strong>
           {shared
-            ? "All accounts combined"
+            ? `All accounts combined (${noun.plural})`
             : username === null
-              ? "Default per account"
-              : "Account issuance limit"}
+              ? `Default ${noun.plural} per account`
+              : `Account ${noun.plural} limit`}
         </strong>
         <span>
           {shared
-            ? `${view.capacity?.used ?? 0} slots are in use on this router. Leave blank for unlimited capacity.`
+            ? `${view.capacity?.used ?? 0} ${noun.plural} are in use on this router. Leave blank for unlimited capacity.`
             : username === null
               ? "Applies to accounts that inherit the default. Zero pauses issuance for everyone."
               : `Router default: ${view.globalLimit}. Leave blank to inherit it.`}
@@ -282,7 +286,7 @@ function QuotaEditor({
       </label>
       <NumberInput
         id={fieldId}
-        label={shared ? "All accounts combined" : "Account issuance limit"}
+        label={shared ? `All accounts combined (${noun.plural})` : `Account ${noun.plural} limit`}
         allowEmpty={shared || username !== null}
         step={1}
         min={0}
@@ -303,20 +307,22 @@ function QuotaEditor({
       </MonitorButton>
       <small>
         {shared
-          ? "New connections must fit both the router-wide capacity and the account limit."
-          : `Maximum ${view.maxLimit}. Lowering a limit preserves existing connections.`}
+          ? `New ${noun.plural} must fit both the router-wide capacity and the account limit.`
+          : `Maximum ${view.maxLimit} per account. Lowering a limit preserves existing ${noun.plural}.`}
       </small>
     </form>
   );
 }
 
 function CredentialList({
+  protocol,
   view,
   username,
   canEdit,
   busy,
   mutate,
 }: {
+  protocol: PortalProtocol;
   view: Operations;
   username: string | null;
   canEdit: boolean;
@@ -330,6 +336,7 @@ function CredentialList({
         {username === null && (
           <QuotaEditor
             key={`capacity-${view.capacity?.limit}`}
+            protocol={protocol}
             shared
             view={view}
             username={null}
@@ -344,7 +351,7 @@ function CredentialList({
             view.globalLimit,
             view.overrides.find((o) => o.username === username)?.limit,
           ])}
-          {...{ view, username, canEdit, busy, mutate }}
+          {...{ protocol, view, username, canEdit, busy, mutate }}
         />
       </div>
       {view.items.length ? (
@@ -586,6 +593,8 @@ type OperationsProps = {
   selectAccount: (name: string | null) => void;
   canEdit: boolean;
   title: string;
+  syncRevision?: number;
+  onLimitsChange?: () => void;
 };
 
 const windows = [
@@ -845,6 +854,8 @@ function OperationsReport({
   selectAccount,
   canEdit,
   title,
+  syncRevision = 0,
+  onLimitsChange,
   days,
   setDays,
 }: OperationsProps & { days: number; setDays: (days: number) => void }) {
@@ -859,7 +870,7 @@ function OperationsReport({
   if (username !== null) q.set("username", username);
   const inventory = useProxyRead<unknown>(
     `/api/portal-admin/operations?${q}&itemsOffset=${itemOffset}&activityOffset=${activityOffset}`,
-    rev,
+    rev + syncRevision,
     30_000,
     {
       retainOnError: false,
@@ -889,6 +900,8 @@ function OperationsReport({
               ? "Issuance limit saved."
               : "Revocation submitted. Check the connection state below.",
       });
+      if (action === "quota" || action === "capacity" || action === "revoke-issued")
+        onLimitsChange?.();
       return true;
     } catch (e) {
       setMessage({ error: true, text: e instanceof Error ? e.message : "Update failed." });
@@ -1053,7 +1066,7 @@ function OperationsReport({
         </section>
       )}
       {inventoryData && (
-        <details className="portal-report-card portal-report-limits">
+        <details className="portal-report-card portal-report-limits" open>
           <summary>
             <span className="portal-report-heading">
               <KeyRound size={17} aria-hidden="true" />
@@ -1072,6 +1085,7 @@ function OperationsReport({
               </MonitorNote>
             )}
             <CredentialList
+              protocol={protocol}
               view={inventoryData}
               username={username}
               canEdit={canEdit}

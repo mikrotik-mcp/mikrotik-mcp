@@ -305,6 +305,14 @@
   font-weight: 450;
   line-height: 1.25;
 }
+.pam-limit-pill {
+  grid-column: 1 / -1;
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-family: var(--font-mono, monospace);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
 .pam-header-arrow {
   position: absolute;
   inset: auto 5px 4px auto;

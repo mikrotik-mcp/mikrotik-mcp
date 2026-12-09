@@ -16,6 +16,26 @@ export const matrixProtocolLabels: Record<PortalProtocol, string> = {
   whatsapp: "WhatsApp Proxy",
 };
 
+export const matrixProtocolResourceNouns: Record<
+  PortalProtocol,
+  { singular: string; plural: string }
+> = {
+  openvpn: { singular: "OpenVPN profile", plural: "OpenVPN profiles" },
+  wireguard: { singular: "WireGuard peer", plural: "WireGuard peers" },
+  socks5: { singular: "SOCKS5 connection", plural: "SOCKS5 connections" },
+  mtproxy: { singular: "Telegram MTProto link", plural: "Telegram MTProto links" },
+  whatsapp: { singular: "WhatsApp authorization", plural: "WhatsApp authorizations" },
+};
+
+const nonNegativeInt = z.number().int().nonnegative();
+export const matrixLimitsSchema = z.object({
+  capacity: z.object({ limit: nonNegativeInt.nullable(), used: nonNegativeInt }),
+  globalLimit: nonNegativeInt,
+  maxLimit: nonNegativeInt,
+  overrides: z.array(z.object({ username: z.string(), limit: nonNegativeInt })),
+});
+export type MatrixPolicyLimits = z.infer<typeof matrixLimitsSchema>;
+
 const accountSchema = z.object({
   username: z.string(),
   globalDisabled: z.boolean(),
@@ -35,6 +55,7 @@ const columnSchema = z.object({
     z.object({ username: z.string(), enabled: z.number(), issue: z.string().nullish() }),
   ),
   profiles: z.array(z.string()),
+  limits: matrixLimitsSchema.optional(),
 });
 export const matrixPolicySchema = columnSchema.extend({ accounts: accountsSchema });
 export type MatrixPolicyView = z.infer<typeof matrixPolicySchema>;

@@ -117,14 +117,17 @@ function PolicyInspector({
   const ProtocolIcon = matrixProtocolIcons[protocol];
   const ScopeIcon = account === null ? UsersRound : UserRound;
   const [feedback, setFeedback] = useState<{ error: boolean; text: string }>();
-  async function save(action: "policy" | "retry" | "profile", body: Record<string, unknown>) {
+  async function save(action: Parameters<Save>[0], body: Record<string, unknown>) {
     if (busy || !view.canEdit) return false;
     setFeedback(undefined);
     try {
       await write(protocol, action, body);
       setFeedback({
         error: false,
-        text: "Saved. The portal will apply the change on the next request.",
+        text:
+          action === "quota" || action === "capacity"
+            ? "Issuance limit saved. The portal will enforce it immediately."
+            : "Saved. The portal will apply the change on the next request.",
       });
       return true;
     } catch (e) {
@@ -422,6 +425,8 @@ export function PortalPolicyPanel({
               title={labels[protocol]}
               accounts={view.accounts.filter((a) => !a.identityChanged).map((a) => a.username)}
               canEdit={view.canEdit}
+              syncRevision={revision}
+              onLimitsChange={refresh}
             />
           </div>
           {!view.adopted && unmanagedControls}

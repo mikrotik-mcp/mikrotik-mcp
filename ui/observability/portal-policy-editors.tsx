@@ -5,21 +5,26 @@ import {
   Check,
   CircleSlash,
   FileKey2,
+  Gauge,
   GitMerge,
   LockKeyhole,
   Minus,
   Route,
+  SlidersHorizontal,
   Upload,
   UsersRound,
 } from "lucide-react";
 import type { PortalProtocol, PortalUserRule } from "../../src/observability/portal-access";
-import { RadioCards, Switch } from "./kit";
+import { NumberInput, RadioCards, Switch } from "./kit";
 import { MonitorButton } from "./monitoring-ui";
-import { matrixProtocolLabels as labels } from "./portal-matrix-model";
-import type { MatrixPolicyView } from "./portal-matrix-model";
+import {
+  matrixProtocolLabels as labels,
+  matrixProtocolResourceNouns as resourceNouns,
+} from "./portal-matrix-model";
+import type { MatrixPolicyLimits, MatrixPolicyView } from "./portal-matrix-model";
 
 export type Save = (
-  action: "policy" | "retry" | "profile",
+  action: "policy" | "retry" | "profile" | "quota" | "capacity",
   body: Record<string, unknown>,
 ) => Promise<boolean>;
 
@@ -93,6 +98,165 @@ function AccessChange({ delta }: { delta: number }) {
     >
       <Icon size={14} aria-hidden="true" />
       <span>{label}</span>
+    </div>
+  );
+}
+
+function PolicyLimitField({
+  protocol,
+  limits,
+  username,
+  shared = false,
+  canEdit,
+  busy,
+  save,
+}: {
+  protocol: PortalProtocol;
+  limits: MatrixPolicyLimits;
+  username: string | null;
+  shared?: boolean;
+  canEdit: boolean;
+  busy: boolean;
+  save: Save;
+}) {
+  const fieldId = useId();
+  const noun = resourceNouns[protocol];
+  const local = limits.overrides.find((row) => row.username === username)?.limit;
+  const initial = shared
+    ? limits.capacity.limit == null
+      ? ""
+      : String(limits.capacity.limit)
+    : username === null
+      ? String(limits.globalLimit)
+      : local === undefined
+        ? ""
+        : String(local);
+  const [value, setValue] = useState(initial);
+  const n = Number(value);
+  const valid =
+    value === ""
+      ? shared || username !== null
+      : Number.isSafeInteger(n) && n >= 0 && (shared || n <= limits.maxLimit);
+  const title = shared
+    ? `Router-wide ${noun.plural} cap`
+    : username === null
+      ? `Default ${noun.plural} per account`
+      : `Account ${noun.plural} limit`;
+  const help = shared
+    ? `${limits.capacity.used} active on this router. Leave blank for unlimited router capacity.`
+    : username === null
+      ? limits.maxLimit === 1
+        ? `Applies to accounts inheriting the default (0 pauses issuance, 1 allows an active ${noun.singular}).`
+        : `Applies to accounts inheriting the default (0–${limits.maxLimit}). Zero pauses new issuance.`
+      : `Router default: ${limits.globalLimit}. Leave blank to inherit it.`;
+  return (
+    <form
+      className="portal-limit-form policy-limit-card"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (valid && value !== initial && !busy && canEdit)
+          await save(shared ? "capacity" : "quota", {
+            ...(shared ? {} : { username }),
+            limit: value === "" ? null : n,
+          });
+      }}
+    >
+      <label htmlFor={fieldId}>
+        <strong>{title}</strong>
+        <span>{help}</span>
+      </label>
+      <NumberInput
+        id={fieldId}
+        label={title}
+        allowEmpty={shared || username !== null}
+        step={1}
+        min={0}
+        max={shared ? undefined : limits.maxLimit}
+        value={value === "" ? null : n}
+        placeholder={
+          shared ? "Unlimited" : username === null ? undefined : `Inherit (${limits.globalLimit})`
+        }
+        disabled={!canEdit || busy}
+        onChange={(next) => setValue(next === null ? "" : String(next))}
+      />
+      <MonitorButton
+        type="submit"
+        size="sm"
+        disabled={!canEdit || busy || !valid || value === initial}
+      >
+        Save cap
+      </MonitorButton>
+      <small>
+        {shared
+          ? `Caps total portal-issued ${noun.plural} across all RADIUS accounts on this router.`
+          : `Max ${limits.maxLimit} per account. Lowering a limit keeps existing ${noun.plural}.`}
+      </small>
+    </form>
+  );
+}
+
+export function PolicyLimits({
+  protocol,
+  limits,
+  username,
+  canEdit,
+  busy,
+  save,
+}: {
+  protocol: PortalProtocol;
+  limits: MatrixPolicyLimits;
+  username: string | null;
+  canEdit: boolean;
+  busy: boolean;
+  save: Save;
+}) {
+  const noun = resourceNouns[protocol];
+  const Icon = username === null ? Gauge : SlidersHorizontal;
+  return (
+    <div className="policy-limits" aria-label={`${labels[protocol]} issuance limits`}>
+      <div className="policy-file-head">
+        <Icon size={18} aria-hidden="true" />
+        <div>
+          <strong>
+            {username === null
+              ? `Portal issuance caps (${noun.plural})`
+              : `Account issuance cap (${noun.plural})`}
+          </strong>
+          <p>
+            {username === null
+              ? `Set the maximum ${noun.plural} users can create on this router and per RADIUS account.`
+              : `Override how many active ${noun.plural} ${username} can hold at once.`}
+          </p>
+        </div>
+      </div>
+      <div className="portal-report-quota-fields">
+        {username === null && (
+          <PolicyLimitField
+            key={`capacity-${protocol}-${limits.capacity.limit}`}
+            protocol={protocol}
+            limits={limits}
+            username={null}
+            shared
+            canEdit={canEdit}
+            busy={busy}
+            save={save}
+          />
+        )}
+        <PolicyLimitField
+          key={JSON.stringify([
+            protocol,
+            username,
+            limits.globalLimit,
+            limits.overrides.find((row) => row.username === username)?.limit,
+          ])}
+          protocol={protocol}
+          limits={limits}
+          username={username}
+          canEdit={canEdit}
+          busy={busy}
+          save={save}
+        />
+      </div>
     </div>
   );
 }
@@ -194,6 +358,16 @@ export function GlobalRule({ view, protocol, save, busy }: EditorProps) {
           )}
         </p>
       </aside>
+      {view.limits && (
+        <PolicyLimits
+          protocol={protocol}
+          limits={view.limits}
+          username={null}
+          canEdit={view.canEdit}
+          busy={busy}
+          save={save}
+        />
+      )}
     </section>
   );
 }
@@ -353,6 +527,16 @@ export function UserRule({
           </div>
           {fileError && <p role="alert">{fileError}</p>}
         </div>
+      )}
+      {view.limits && (
+        <PolicyLimits
+          protocol={protocol}
+          limits={view.limits}
+          username={username}
+          canEdit={view.canEdit}
+          busy={busy}
+          save={save}
+        />
       )}
     </section>
   );
