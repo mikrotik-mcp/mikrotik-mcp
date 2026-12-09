@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "get_system_hardware_resources",
+  "type": "object",
+  "properties": {
+    "section": {
+      "default": "all",
+      "description": "Hardware section to inspect (default: all)",
+      "type": "string",
+      "enum": ["all", "usb", "pci", "irq"]
+    }
+  },
+  "required": ["section"],
+  "additionalProperties": false
+}

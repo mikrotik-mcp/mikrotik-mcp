@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_lora",
+  "type": "object",
+  "properties": {
+    "include_traffic": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["include_traffic"],
+  "additionalProperties": false
+}

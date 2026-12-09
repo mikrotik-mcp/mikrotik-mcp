@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_isis_instances",
+  "type": "object",
+  "properties": {
+    "include_lsp": {
+      "default": false,
+      "description": "Also print `/routing isis lsp print`",
+      "type": "boolean"
+    }
+  },
+  "required": ["include_lsp"],
+  "additionalProperties": false
+}

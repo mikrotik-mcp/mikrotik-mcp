@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_zerotier_controller",
+  "type": "object",
+  "properties": {
+    "network_filter": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

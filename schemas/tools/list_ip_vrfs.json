@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_ip_vrfs",
+  "type": "object",
+  "properties": {
+    "name_filter": {
+      "description": "Partial VRF name match",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "remove_tftp_rule",
+  "type": "object",
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "description": "Rule ID from list_tftp_rules, e.g. '*1'"
+    }
+  },
+  "required": ["rule_id"],
+  "additionalProperties": false
+}

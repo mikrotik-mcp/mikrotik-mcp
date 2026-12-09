@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_lte_apn_profile",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Profile name"
+    },
+    "apn": {
+      "type": "string",
+      "description": "Carrier APN string, e.g. 'internet'"
+    },
+    "authentication": {
+      "type": "string",
+      "enum": ["none", "pap", "chap"]
+    },
+    "user": {
+      "type": "string"
+    },
+    "password": {
+      "type": "string"
+    },
+    "ip_type": {
+      "type": "string",
+      "enum": ["auto", "ipv4", "ipv6", "ipv4-ipv6"]
+    },
+    "add_default_route": {
+      "default": true,
+      "type": "boolean"
+    },
+    "default_route_distance": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "use_peer_dns": {
+      "default": true,
+      "type": "boolean"
+    },
+    "passthrough_interface": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    }
+  },
+  "required": ["name", "apn", "add_default_route", "use_peer_dns"],
+  "additionalProperties": false
+}

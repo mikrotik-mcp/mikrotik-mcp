@@ -1,0 +1,116 @@
+---
+title: "SMB, TFTP & Media"
+description: "SMB file sharing, TFTP provisioning server, and DLNA media server (`/ip smb|tftp|media`)."
+---
+
+## Tools
+
+- [Get IP SMB Server Settings, Shares & Users](#get_smb_settings)
+- [Update IP SMB Server Settings](#update_smb_settings)
+- [Add SMB Share](#add_smb_share)
+- [Remove SMB Share](#remove_smb_share)
+- [List TFTP Server Rules](#list_tftp_rules)
+- [Add TFTP Server Rule](#add_tftp_rule)
+- [Remove TFTP Server Rule](#remove_tftp_rule)
+- [Get DLNA Media Server Settings & Shares](#get_media_settings)
+- [Update DLNA Media Server Settings](#update_media_settings)
+
+## get_smb_settings
+
+**Get IP SMB Server Settings, Shares & Users** · Risk: **read**
+
+Reads MikroTik SMB file-sharing configuration (`/ip smb print`, `/ip smb shares print detail`, `/ip smb users print detail`).
+
+No tool-specific parameters.
+
+## update_smb_settings
+
+**Update IP SMB Server Settings** · Risk: **write-idempotent**
+
+Configures global SMB server settings (`/ip smb set`) — enable/disable, domain, interfaces, comment.
+
+| Parameter    | Required | Definition                                          |
+| ------------ | -------- | --------------------------------------------------- |
+| `enabled`    | No       | `{"type":"string","enum":["yes","no","auto"]}`      |
+| `domain`     | No       | Workgroup / SMB domain name `{"type":"string"}`     |
+| `interfaces` | No       | Allowed interface list or 'all' `{"type":"string"}` |
+| `comment`    | No       | `{"type":"string"}`                                 |
+
+## add_smb_share
+
+**Add SMB Share** · Risk: **write**
+
+Creates an SMB network share (`/ip smb shares add`) exposing a router disk/directory.
+
+| Parameter      | Required | Definition                                                                  |
+| -------------- | -------- | --------------------------------------------------------------------------- |
+| `name`         | Yes      | Share name `{"type":"string"}`                                              |
+| `directory`    | Yes      | Directory path on router/USB disk, e.g. 'usb1/share' `{"type":"string"}`    |
+| `valid_users`  | No       | Comma-separated allowed SMB users `{"type":"string"}`                       |
+| `read_only`    | Yes      | `{"default":false,"type":"boolean"}`                                        |
+| `max_sessions` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `comment`      | No       | `{"type":"string"}`                                                         |
+| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                                        |
+
+## remove_smb_share
+
+**Remove SMB Share** · Risk: **destructive**
+
+Deletes an SMB share definition (`/ip smb shares remove [find name=...]`).
+
+| Parameter | Required | Definition          |
+| --------- | -------- | ------------------- |
+| `name`    | Yes      | `{"type":"string"}` |
+
+## list_tftp_rules
+
+**List TFTP Server Rules** · Risk: **read**
+
+Lists TFTP server access/mapping rules (`/ip tftp print detail`).
+
+No tool-specific parameters.
+
+## add_tftp_rule
+
+**Add TFTP Server Rule** · Risk: **write**
+
+Adds a TFTP file-serving rule (`/ip tftp add`) for PXE boot or device provisioning.
+
+| Parameter       | Required | Definition                                                              |
+| --------------- | -------- | ----------------------------------------------------------------------- |
+| `req_filename`  | Yes      | Requested filename regex, e.g. '.*' or 'pxelinux.0' `{"type":"string"}` |
+| `real_filename` | Yes      | Actual path on router storage `{"type":"string"}`                       |
+| `ip_addresses`  | No       | Allowed client IP/CIDR `{"type":"string"}`                              |
+| `allow`         | Yes      | `{"default":true,"type":"boolean"}`                                     |
+| `read_only`     | Yes      | `{"default":true,"type":"boolean"}`                                     |
+| `comment`       | No       | `{"type":"string"}`                                                     |
+| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                    |
+
+## remove_tftp_rule
+
+**Remove TFTP Server Rule** · Risk: **destructive**
+
+Removes a TFTP rule by `.id` (`/ip tftp remove`).
+
+| Parameter | Required | Definition                                                  |
+| --------- | -------- | ----------------------------------------------------------- |
+| `rule_id` | Yes      | Rule ID from list_tftp_rules, e.g. '*1' `{"type":"string"}` |
+
+## get_media_settings
+
+**Get DLNA Media Server Settings & Shares** · Risk: **read**
+
+Reads DLNA media server settings and shared directories (`/ip media settings print` and `/ip media print`).
+
+No tool-specific parameters.
+
+## update_media_settings
+
+**Update DLNA Media Server Settings** · Risk: **write-idempotent**
+
+Configures DLNA media server settings (`/ip media settings set`).
+
+| Parameter   | Required | Definition           |
+| ----------- | -------- | -------------------- |
+| `enabled`   | No       | `{"type":"boolean"}` |
+| `interface` | No       | `{"type":"string"}`  |

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "repartition_flash",
+  "type": "object",
+  "properties": {
+    "partitions": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8,
+      "description": "Desired number of flash partitions (1-8)"
+    }
+  },
+  "required": ["partitions"],
+  "additionalProperties": false
+}

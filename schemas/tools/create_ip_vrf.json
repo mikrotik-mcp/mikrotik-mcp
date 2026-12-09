@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_ip_vrf",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "VRF name (also becomes the routing-table name)"
+    },
+    "interfaces": {
+      "type": "string",
+      "description": "Comma-separated interfaces assigned to this VRF, e.g. 'ether2,vlan10'"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "interfaces", "disabled"],
+  "additionalProperties": false
+}

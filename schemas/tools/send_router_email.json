@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "send_router_email",
+  "type": "object",
+  "properties": {
+    "to": {
+      "type": "string",
+      "description": "Recipient e-mail address"
+    },
+    "subject": {
+      "type": "string",
+      "description": "E-mail subject"
+    },
+    "body": {
+      "description": "Message body",
+      "type": "string"
+    },
+    "cc": {
+      "type": "string"
+    },
+    "file": {
+      "description": "Comma-separated router filenames to attach",
+      "type": "string"
+    },
+    "from": {
+      "type": "string"
+    },
+    "server": {
+      "type": "string"
+    },
+    "port": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "tls": {
+      "type": "string",
+      "enum": ["no", "yes", "starttls"]
+    }
+  },
+  "required": ["to", "subject"],
+  "additionalProperties": false
+}

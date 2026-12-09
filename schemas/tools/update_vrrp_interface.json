@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_vrrp_interface",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Current VRRP interface name"
+    },
+    "new_name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Optional new name"
+    },
+    "interface": {
+      "type": "string"
+    },
+    "vrid": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 254
+    },
+    "interval": {
+      "type": "string"
+    },
+    "preemption_mode": {
+      "type": "boolean"
+    },
+    "version": {
+      "type": "string",
+      "enum": ["2", "3"]
+    },
+    "v3_protocol": {
+      "type": "string",
+      "enum": ["ipv4", "ipv6"]
+    },
+    "authentication": {
+      "type": "string",
+      "enum": ["none", "simple", "ah"]
+    },
+    "password": {
+      "type": "string"
+    },
+    "sync_connection_tracking": {
+      "type": "boolean"
+    },
+    "group_authority": {
+      "type": "string"
+    },
+    "on_master": {
+      "type": "string"
+    },
+    "on_backup": {
+      "type": "string"
+    },
+    "on_fail": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "unset": {
+      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

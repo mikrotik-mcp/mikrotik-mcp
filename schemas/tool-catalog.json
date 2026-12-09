@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.35.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1073,
+  "toolCount": 1197,
   "tools": [
     {
       "name": "create_client_check",
@@ -3241,6 +3241,1051 @@
       }
     },
     {
+      "name": "create_bonding_interface",
+      "title": "Create Bonding (LAG / LACP) Interface",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates an Ethernet link-aggregation / bonding interface (`/interface bonding add`) — supports 802.3ad (LACP), active-backup, balance-rr, balance-xor, broadcast, balance-tlb, and balance-alb.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Bonding interface name, e.g. 'bond-uplink'"
+          },
+          "slaves": {
+            "type": "string",
+            "description": "Comma-separated member interfaces, e.g. 'sfp1,sfp2'"
+          },
+          "mode": {
+            "default": "802.3ad",
+            "description": "Bonding mode (default: 802.3ad / LACP)",
+            "type": "string",
+            "enum": [
+              "802.3ad",
+              "active-backup",
+              "balance-alb",
+              "balance-rr",
+              "balance-tlb",
+              "balance-xor",
+              "broadcast"
+            ]
+          },
+          "transmit_hash_policy": {
+            "description": "Transmit hash policy for 802.3ad / balance-xor",
+            "type": "string",
+            "enum": ["layer-2", "layer-2-and-3", "layer-3-and-4"]
+          },
+          "lacp_rate": {
+            "description": "LACPDU rate for 802.3ad",
+            "type": "string",
+            "enum": ["1sec", "30secs"]
+          },
+          "link_monitoring": {
+            "description": "Link monitoring method: mii, arp, none",
+            "type": "string",
+            "enum": ["mii", "arp", "none"]
+          },
+          "mii_interval": {
+            "description": "MII polling interval, e.g. '100ms'",
+            "type": "string"
+          },
+          "arp_ip_targets": {
+            "description": "Comma-separated ARP monitor target IPs",
+            "type": "string"
+          },
+          "primary": {
+            "description": "Primary slave interface for active-backup mode",
+            "type": "string"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "slaves", "mode", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_bonding_interfaces",
+      "title": "List Bonding Interfaces",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists all bonding / LAG interfaces (`/interface bonding print detail`). Optional `name_filter`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "description": "Partial name match",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "monitor_bonding_interface",
+      "title": "Monitor Bonding Interface Status",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads live bonding link status (`/interface bonding monitor ... once`) — active/inactive slaves, LACP state, and partner info.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Bonding interface name"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_bonding_interface",
+      "title": "Update Bonding Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing bonding interface (`/interface bonding set [find name=...]`). Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Current bonding interface name"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Optional new name"
+          },
+          "slaves": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "802.3ad",
+              "active-backup",
+              "balance-alb",
+              "balance-rr",
+              "balance-tlb",
+              "balance-xor",
+              "broadcast"
+            ]
+          },
+          "transmit_hash_policy": {
+            "type": "string",
+            "enum": ["layer-2", "layer-2-and-3", "layer-3-and-4"]
+          },
+          "lacp_rate": {
+            "type": "string",
+            "enum": ["1sec", "30secs"]
+          },
+          "link_monitoring": {
+            "type": "string",
+            "enum": ["mii", "arp", "none"]
+          },
+          "mii_interval": {
+            "type": "string"
+          },
+          "arp_ip_targets": {
+            "type": "string"
+          },
+          "primary": {
+            "type": "string"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_bonding_interface",
+      "title": "Remove Bonding Interface",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Permanently deletes a bonding interface (`/interface bonding remove`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_vrrp_interface",
+      "title": "Create VRRP Interface",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates a Virtual Router Redundancy Protocol interface (`/interface vrrp add`) for active/standby gateway high availability between MikroTik routers. Assign a matching `vrid` (1-255) on both routers and higher `priority` on the primary.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "VRRP interface name, e.g. 'vrrp-lan'"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Underlying parent interface, e.g. 'bridge' or 'ether1'"
+          },
+          "vrid": {
+            "default": 1,
+            "description": "Virtual Router ID (1-255)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "priority": {
+            "default": 100,
+            "description": "Priority (higher becomes master)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 254
+          },
+          "interval": {
+            "description": "Advertisement interval, e.g. '1s'",
+            "type": "string"
+          },
+          "preemption_mode": {
+            "description": "Allow higher-priority router to preempt master",
+            "type": "boolean"
+          },
+          "version": {
+            "description": "VRRP protocol version: '2' or '3'",
+            "type": "string",
+            "enum": ["2", "3"]
+          },
+          "v3_protocol": {
+            "description": "Address family for VRRP v3: 'ipv4' or 'ipv6'",
+            "type": "string",
+            "enum": ["ipv4", "ipv6"]
+          },
+          "authentication": {
+            "type": "string",
+            "enum": ["none", "simple", "ah"]
+          },
+          "password": {
+            "type": "string"
+          },
+          "sync_connection_tracking": {
+            "description": "Sync firewall conntrack state between VRRP peers (RouterOS v7)",
+            "type": "boolean"
+          },
+          "group_authority": {
+            "description": "Group authority VRRP interface name",
+            "type": "string"
+          },
+          "on_master": {
+            "description": "Script to run when transitioning to master",
+            "type": "string"
+          },
+          "on_backup": {
+            "description": "Script to run when transitioning to backup",
+            "type": "string"
+          },
+          "on_fail": {
+            "description": "Script to run on VRRP failure",
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "interface", "vrid", "priority", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_vrrp_interfaces",
+      "title": "List VRRP Interfaces",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists configured VRRP HA interfaces (`/interface vrrp print detail`) with master/backup flags, VRID, priority, and parent interface.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "description": "Partial name match",
+            "type": "string"
+          },
+          "interface_filter": {
+            "description": "Exact parent interface name",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_vrrp_interface",
+      "title": "Update VRRP Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Updates an existing VRRP interface (`/interface vrrp set [find name=...]`) — priority, preemption, scripts, conntrack sync, or disabled state. Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Current VRRP interface name"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Optional new name"
+          },
+          "interface": {
+            "type": "string"
+          },
+          "vrid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 254
+          },
+          "interval": {
+            "type": "string"
+          },
+          "preemption_mode": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string",
+            "enum": ["2", "3"]
+          },
+          "v3_protocol": {
+            "type": "string",
+            "enum": ["ipv4", "ipv6"]
+          },
+          "authentication": {
+            "type": "string",
+            "enum": ["none", "simple", "ah"]
+          },
+          "password": {
+            "type": "string"
+          },
+          "sync_connection_tracking": {
+            "type": "boolean"
+          },
+          "group_authority": {
+            "type": "string"
+          },
+          "on_master": {
+            "type": "string"
+          },
+          "on_backup": {
+            "type": "string"
+          },
+          "on_fail": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_vrrp_interface",
+      "title": "Remove VRRP Interface",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Permanently deletes a VRRP interface (`/interface vrrp remove`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_macvlan_interface",
+      "title": "Create MACVLAN Interface",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates a virtual MACVLAN interface (`/interface macvlan add`) on RouterOS v7 — gives a parent Ethernet/bridge interface an additional independent MAC address (useful for multi-WAN DHCP clients on a single physical port or container isolation).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "MACVLAN interface name, e.g. 'macvlan1'"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Parent physical or bridge interface"
+          },
+          "mode": {
+            "default": "private",
+            "description": "MACVLAN mode: private, vepa, or bridge",
+            "type": "string",
+            "enum": ["bridge", "private", "vepa"]
+          },
+          "mac_address": {
+            "description": "Explicit MAC address (auto-generated if omitted)",
+            "type": "string"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "interface", "mode", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_macvlan_interfaces",
+      "title": "List MACVLAN Interfaces",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists MACVLAN interfaces (`/interface macvlan print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_macvlan_interface",
+      "title": "Update MACVLAN Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Updates a MACVLAN interface (`/interface macvlan set [find name=...]`). Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Optional new name"
+          },
+          "interface": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["bridge", "private", "vepa"]
+          },
+          "mac_address": {
+            "type": "string"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_macvlan_interface",
+      "title": "Remove MACVLAN Interface",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Deletes a MACVLAN interface (`/interface macvlan remove`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_detect_internet",
+      "title": "Get Detect-Internet Settings & State",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads `/interface detect-internet print` configuration (detect/lan/wan/internet interface lists) and live per-interface state (`/interface detect-internet state print`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_detect_internet",
+      "title": "Update Detect-Internet Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Configures `/interface detect-internet set` — set `detect_interface_list`, `lan_interface_list`, `wan_interface_list`, or `internet_interface_list` (pass 'none' to disable).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "detect_interface_list": {
+            "description": "Interface list to probe, or 'none'",
+            "type": "string"
+          },
+          "lan_interface_list": {
+            "type": "string"
+          },
+          "wan_interface_list": {
+            "type": "string"
+          },
+          "internet_interface_list": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_lte_interfaces",
+      "title": "List LTE / 5G Interfaces",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists cellular LTE/5G modem interfaces (`/interface lte print detail`) — APN profile, network-mode, band, SIM slot, and running state.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "monitor_lte_interface",
+      "title": "Monitor LTE / 5G Signal & Modem Info",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads live cellular metrics (`/interface lte monitor ... once`) — RSRP, RSRQ, SINR, RSSI, CQI, primary/CA bands, cell-id, operator PLMN, IMEI, IMSI, and registration status.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "default": "lte1",
+            "description": "LTE interface name, e.g. 'lte1'",
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_lte_interface",
+      "title": "Update LTE / 5G Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Updates an LTE/5G interface (`/interface lte set [find name=...]`) — APN profile, network-mode (3g/lte/5g), band lock, PIN, allow-roaming, MTU, or disabled state. Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "apn_profiles": {
+            "description": "APN profile name",
+            "type": "string"
+          },
+          "network_mode": {
+            "description": "Comma-separated modes: gsm,3g,lte,5g",
+            "type": "string"
+          },
+          "band": {
+            "description": "Comma-separated LTE bands to lock, e.g. '3,7,20'",
+            "type": "string"
+          },
+          "pin": {
+            "type": "string"
+          },
+          "allow_roaming": {
+            "type": "boolean"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_lte_apn_profiles",
+      "title": "List LTE APN Profiles",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists cellular APN profiles (`/interface lte apn print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_lte_apn_profile",
+      "title": "Create LTE APN Profile",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates an LTE APN profile (`/interface lte apn add`) with APN name, authentication, IP type (ipv4/ipv6/ipv4-ipv6), default route, and passthrough options.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Profile name"
+          },
+          "apn": {
+            "type": "string",
+            "description": "Carrier APN string, e.g. 'internet'"
+          },
+          "authentication": {
+            "type": "string",
+            "enum": ["none", "pap", "chap"]
+          },
+          "user": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "ip_type": {
+            "type": "string",
+            "enum": ["auto", "ipv4", "ipv6", "ipv4-ipv6"]
+          },
+          "add_default_route": {
+            "default": true,
+            "type": "boolean"
+          },
+          "default_route_distance": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "use_peer_dns": {
+            "default": true,
+            "type": "boolean"
+          },
+          "passthrough_interface": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "apn", "add_default_route", "use_peer_dns"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_lte_apn_profile",
+      "title": "Remove LTE APN Profile",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Deletes an LTE APN profile (`/interface lte apn remove [find name=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_ipv6_tunnel",
+      "title": "Create IPv6 Tunnel Interface (GRE6 / IPIPv6 / EoIPv6 / 6to4)",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates an IPv6 encapsulation tunnel interface: `/interface gre6 add`, `/interface ipipv6 add`, `/interface eoipv6 add`, or `/interface 6to4 add`. For IPv4 tunnels use create_gre_tunnel / create_ipip_tunnel / create_eoip_tunnel.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["gre6", "ipipv6", "eoipv6", "6to4"],
+            "description": "Tunnel type: gre6, ipipv6, eoipv6, or 6to4"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Tunnel interface name, e.g. 'gre6-branch'"
+          },
+          "remote_address": {
+            "description": "Remote IPv6 (or IPv4 for 6to4) endpoint address",
+            "type": "string"
+          },
+          "local_address": {
+            "description": "Local endpoint address",
+            "type": "string"
+          },
+          "tunnel_id": {
+            "description": "Required for eoipv6 (0-65535)",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "keepalive": {
+            "type": "string"
+          },
+          "clamp_tcp_mss": {
+            "type": "boolean"
+          },
+          "ipsec_secret": {
+            "type": "string"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["type", "name", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_ipv6_tunnels",
+      "title": "List IPv6 Tunnel Interfaces",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists IPv6 tunnel interfaces (`/interface gre6|ipipv6|eoipv6|6to4 print detail`). Pass `type` to inspect a specific protocol or omit to inspect all four.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "Optional tunnel type; omit to list all four types",
+            "type": "string",
+            "enum": ["gre6", "ipipv6", "eoipv6", "6to4"]
+          },
+          "name_filter": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_ipv6_tunnel",
+      "title": "Update IPv6 Tunnel Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing `gre6`, `ipipv6`, `eoipv6`, or `6to4` tunnel (`/interface <type> set`). Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["gre6", "ipipv6", "eoipv6", "6to4"]
+          },
+          "name": {
+            "type": "string"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Optional new name"
+          },
+          "remote_address": {
+            "type": "string"
+          },
+          "local_address": {
+            "type": "string"
+          },
+          "tunnel_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "keepalive": {
+            "type": "string"
+          },
+          "clamp_tcp_mss": {
+            "type": "boolean"
+          },
+          "ipsec_secret": {
+            "type": "string"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["type", "name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_ipv6_tunnel",
+      "title": "Remove IPv6 Tunnel Interface",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Deletes a `gre6`, `ipipv6`, `eoipv6`, or `6to4` tunnel interface.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["gre6", "ipipv6", "eoipv6", "6to4"]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["type", "name"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "create_bridge",
       "title": "Create Bridge Interface",
       "risk": "write",
@@ -3875,6 +4920,411 @@
         "properties": {
           "bridge_filter": {
             "description": "Exact bridge name",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_bridge_filter_rule",
+      "title": "Create Bridge L2 Filter Rule",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates a Layer-2 bridge firewall filter rule (`/interface bridge filter add`) — filter Ethernet frames by MAC address, MAC protocol, VLAN ID, in/out bridge or port, or IP protocol.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "chain": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["input", "forward", "output"]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Bridge filter chain"
+          },
+          "action": {
+            "type": "string",
+            "description": "Action: 'accept', 'drop', 'jump', 'log', 'mark-packet', 'passthrough', 'return'"
+          },
+          "in_bridge": {
+            "type": "string"
+          },
+          "out_bridge": {
+            "type": "string"
+          },
+          "in_interface": {
+            "type": "string"
+          },
+          "out_interface": {
+            "type": "string"
+          },
+          "src_mac_address": {
+            "type": "string"
+          },
+          "dst_mac_address": {
+            "type": "string"
+          },
+          "mac_protocol": {
+            "description": "e.g. 'ip', 'ipv6', 'arp', 'vlan', '802.2'",
+            "type": "string"
+          },
+          "ip_protocol": {
+            "type": "string"
+          },
+          "src_address": {
+            "type": "string"
+          },
+          "dst_address": {
+            "type": "string"
+          },
+          "src_port": {
+            "type": "string"
+          },
+          "dst_port": {
+            "type": "string"
+          },
+          "vlan_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "packet_mark": {
+            "type": "string"
+          },
+          "new_packet_mark": {
+            "type": "string"
+          },
+          "jump_target": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          },
+          "log": {
+            "default": false,
+            "type": "boolean"
+          },
+          "log_prefix": {
+            "type": "string"
+          }
+        },
+        "required": ["chain", "action", "disabled", "log"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_bridge_filter_rules",
+      "title": "List Bridge L2 Filter Rules",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists Layer-2 bridge firewall filter rules (`/interface bridge filter print detail`). Supports `chain_filter`, `action_filter`, `comment_filter`, and `show_ids`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "chain_filter": {
+            "type": "string"
+          },
+          "action_filter": {
+            "type": "string"
+          },
+          "comment_filter": {
+            "type": "string"
+          },
+          "show_ids": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": ["show_ids"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_bridge_filter_rule",
+      "title": "Update Bridge L2 Filter Rule",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing bridge filter rule (`/interface bridge filter set`). Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "description": "Rule ID from list_bridge_filter_rules, e.g. '*1'"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "in_interface": {
+            "type": "string"
+          },
+          "out_interface": {
+            "type": "string"
+          },
+          "src_mac_address": {
+            "type": "string"
+          },
+          "dst_mac_address": {
+            "type": "string"
+          },
+          "mac_protocol": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["rule_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_bridge_filter_rule",
+      "title": "Remove Bridge L2 Filter Rule",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Deletes a bridge filter rule (`/interface bridge filter remove`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": ["rule_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_bridge_nat_rule",
+      "title": "Create Bridge L2 NAT Rule",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates a Layer-2 bridge NAT rule (`/interface bridge nat add`) — MAC src-nat/dst-nat, ARP reply-only, redirect to bridge CPU, or mark-packet.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "chain": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["srcnat", "dstnat"]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "Action: 'src-nat', 'dst-nat', 'redirect', 'accept', 'drop', 'arp-reply', 'mark-packet'"
+          },
+          "in_bridge": {
+            "type": "string"
+          },
+          "out_bridge": {
+            "type": "string"
+          },
+          "in_interface": {
+            "type": "string"
+          },
+          "out_interface": {
+            "type": "string"
+          },
+          "src_mac_address": {
+            "type": "string"
+          },
+          "dst_mac_address": {
+            "type": "string"
+          },
+          "mac_protocol": {
+            "type": "string"
+          },
+          "to_src_mac_address": {
+            "type": "string"
+          },
+          "to_dst_mac_address": {
+            "type": "string"
+          },
+          "to_arp_reply_mac_address": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["chain", "action", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_bridge_nat_rules",
+      "title": "List Bridge L2 NAT Rules",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists Layer-2 bridge NAT rules (`/interface bridge nat print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "chain_filter": {
+            "type": "string"
+          },
+          "comment_filter": {
+            "type": "string"
+          },
+          "show_ids": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": ["show_ids"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_bridge_nat_rule",
+      "title": "Update Bridge L2 NAT Rule",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing bridge NAT rule (`/interface bridge nat set`). Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "to_src_mac_address": {
+            "type": "string"
+          },
+          "to_dst_mac_address": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["rule_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_bridge_nat_rule",
+      "title": "Remove Bridge L2 NAT Rule",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Deletes a bridge NAT rule (`/interface bridge nat remove`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": ["rule_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_bridge_mdb",
+      "title": "List Bridge Multicast Database (IGMP/MLD Snooping)",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists Layer-2 multicast group memberships learned or statically configured on bridges (`/interface bridge mdb print detail`). Optional `bridge_filter` and `group_filter`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bridge_filter": {
+            "type": "string"
+          },
+          "group_filter": {
+            "description": "Partial multicast group IP/MAC match",
             "type": "string"
           }
         },
@@ -5060,6 +6510,787 @@
           }
         },
         "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_pppoe_client",
+      "title": "Create PPPoE Client Interface",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates a PPPoE client interface (`/interface pppoe-client add`) for ISP WAN uplinks (ADSL/VDSL/FTTH). Supports username/password, service-name, default route, peer DNS, MTU/MRU, dial-on-demand, keepalive-timeout, and profile.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "PPPoE client interface name, e.g. 'pppoe-out1'"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Underlying Ethernet/VLAN interface facing the ISP"
+          },
+          "user": {
+            "type": "string",
+            "description": "PPPoE account username"
+          },
+          "password": {
+            "description": "PPPoE account password",
+            "type": "string"
+          },
+          "service_name": {
+            "description": "ISP PPPoE service name",
+            "type": "string"
+          },
+          "ac_name": {
+            "description": "Access Concentrator name",
+            "type": "string"
+          },
+          "profile": {
+            "description": "PPP profile name (default: 'default')",
+            "type": "string"
+          },
+          "add_default_route": {
+            "default": true,
+            "description": "Install default route via PPPoE",
+            "type": "boolean"
+          },
+          "default_route_distance": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "use_peer_dns": {
+            "default": false,
+            "description": "Accept DNS servers from ISP",
+            "type": "boolean"
+          },
+          "dial_on_demand": {
+            "type": "boolean"
+          },
+          "max_mtu": {
+            "description": "Max MTU, e.g. 1480 or 1492",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "max_mru": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "mrru": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "keepalive_timeout": {
+            "description": "e.g. '10' or 'disabled'",
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "interface", "user", "add_default_route", "use_peer_dns", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_pppoe_clients",
+      "title": "List PPPoE Client Interfaces",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists configured PPPoE client interfaces (`/interface pppoe-client print detail`). Optional `name_filter` and `interface_filter`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "description": "Partial name match",
+            "type": "string"
+          },
+          "interface_filter": {
+            "description": "Exact underlying interface name",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "monitor_pppoe_client",
+      "title": "Monitor PPPoE Client Status",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads live PPPoE client session status (`/interface pppoe-client monitor ... once`) — status (connected/dialing/disconnected), uptime, AC name, AC MAC, local/remote IP, and MTU.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "PPPoE client interface name"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_pppoe_client",
+      "title": "Update PPPoE Client Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Updates an existing PPPoE client (`/interface pppoe-client set [find name=...]`). Supports `unset` to clear optional fields.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Current PPPoE client name"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Optional new name"
+          },
+          "interface": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "service_name": {
+            "type": "string"
+          },
+          "ac_name": {
+            "type": "string"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "add_default_route": {
+            "type": "boolean"
+          },
+          "default_route_distance": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "use_peer_dns": {
+            "type": "boolean"
+          },
+          "dial_on_demand": {
+            "type": "boolean"
+          },
+          "max_mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "max_mru": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "keepalive_timeout": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_pppoe_client",
+      "title": "Remove PPPoE Client Interface",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Permanently removes a PPPoE client interface (`/interface pppoe-client remove`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_pppoe_server",
+      "title": "Create PPPoE Server Instance",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates a PPPoE server listener on an interface (`/interface pppoe-server server add`) to accept PPPoE subscriber connections (ISP / access concentrator).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "service_name": {
+            "type": "string",
+            "description": "PPPoE service name"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Interface on which to listen for PPPoE discovery"
+          },
+          "default_profile": {
+            "description": "PPP profile for incoming sessions",
+            "type": "string"
+          },
+          "max_mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "max_mru": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "mrru": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "keepalive_timeout": {
+            "type": "string"
+          },
+          "max_sessions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "one_session_per_host": {
+            "type": "boolean"
+          },
+          "authentication": {
+            "description": "Comma-separated methods: pap,chap,mschap1,mschap2",
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["service_name", "interface", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_pppoe_servers",
+      "title": "List PPPoE Server Instances",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists configured PPPoE server listeners (`/interface pppoe-server server print detail`) and active bindings when `include_bindings=true`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "include_bindings": {
+            "default": false,
+            "description": "Also list `/interface pppoe-server print` bindings",
+            "type": "boolean"
+          }
+        },
+        "required": ["include_bindings"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_pppoe_server",
+      "title": "Update PPPoE Server Instance",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Updates a PPPoE server instance (`/interface pppoe-server server set [find service-name=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "service_name": {
+            "type": "string",
+            "description": "Current service-name"
+          },
+          "new_service_name": {
+            "type": "string"
+          },
+          "interface": {
+            "type": "string"
+          },
+          "default_profile": {
+            "type": "string"
+          },
+          "max_mtu": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "max_mru": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "keepalive_timeout": {
+            "type": "string"
+          },
+          "max_sessions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "one_session_per_host": {
+            "type": "boolean"
+          },
+          "authentication": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["service_name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_pppoe_server",
+      "title": "Remove PPPoE Server Instance",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Removes a PPPoE server listener (`/interface pppoe-server server remove [find service-name=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "service_name": {
+            "type": "string"
+          }
+        },
+        "required": ["service_name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_back_to_home_users",
+      "title": "List Back to Home VPN Users",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists Back to Home (BTH) WireGuard VPN users configured on RouterOS v7 (`/interface back-to-home-user print detail`) along with `/interface back-to-home-vpn` status.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "description": "Partial username match",
+            "type": "string"
+          },
+          "include_vpn_status": {
+            "default": true,
+            "description": "Also print `/interface back-to-home-vpn print detail`",
+            "type": "boolean"
+          }
+        },
+        "required": ["include_vpn_status"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_back_to_home_user",
+      "title": "Add Back to Home VPN User",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates a new Back to Home VPN user (`/interface back-to-home-user add`) on RouterOS v7 (requires `/ip cloud set back-to-home-vpn=enabled` on supported ARM/ARM64/Tile devices).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Username / device label"
+          },
+          "allow_lan": {
+            "default": true,
+            "description": "Allow access to LAN subnets",
+            "type": "boolean"
+          },
+          "expires": {
+            "description": "Optional expiry date/time",
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "allow_lan", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_back_to_home_user",
+      "title": "Update Back to Home VPN User",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing Back to Home VPN user (`/interface back-to-home-user set [find name=...]`). Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "new_name": {
+            "type": "string"
+          },
+          "allow_lan": {
+            "type": "boolean"
+          },
+          "expires": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_back_to_home_user",
+      "title": "Remove Back to Home VPN User",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Revokes and removes a Back to Home VPN user (`/interface back-to-home-user remove`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_zerotier",
+      "title": "List ZeroTier Instances, Interfaces & Peers",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspects ZeroTier SD-WAN configuration and runtime state on RouterOS v7 (`/zerotier print detail`, `/zerotier interface print detail`, and optionally `/zerotier peer print`). Requires the `zerotier` extra package (ARM/ARM64).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "include_peers": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": ["include_peers"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_zerotier_instance",
+      "title": "Update ZeroTier Instance",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. enable `zt1`, set `port`, `identity`, `route_distance`, or `interfaces`. Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "default": "zt1",
+            "description": "ZeroTier instance name (default: 'zt1')",
+            "type": "string"
+          },
+          "port": {
+            "description": "UDP port (default 9993)",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "interfaces": {
+            "description": "Interface list or 'all'",
+            "type": "string"
+          },
+          "route_distance": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_zerotier_interface",
+      "title": "Add ZeroTier Network Interface",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Joins a ZeroTier 16-hex-digit network (`/zerotier interface add`) on an existing ZeroTier instance.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Interface name, e.g. 'zerotier1'"
+          },
+          "instance": {
+            "default": "zt1",
+            "description": "ZeroTier instance name",
+            "type": "string"
+          },
+          "network": {
+            "type": "string",
+            "description": "16-character hex ZeroTier network ID"
+          },
+          "allow_default": {
+            "description": "Accept default route from ZeroTier",
+            "type": "boolean"
+          },
+          "allow_global": {
+            "description": "Accept global IP routes",
+            "type": "boolean"
+          },
+          "allow_managed": {
+            "default": true,
+            "description": "Accept managed IPs and routes",
+            "type": "boolean"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "instance", "network", "allow_managed", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_zerotier_interface",
+      "title": "Update ZeroTier Interface",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Updates a ZeroTier network interface (`/zerotier interface set [find name=...]`). Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Optional new name"
+          },
+          "allow_default": {
+            "type": "boolean"
+          },
+          "allow_global": {
+            "type": "boolean"
+          },
+          "allow_managed": {
+            "type": "boolean"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_zerotier_interface",
+      "title": "Remove ZeroTier Interface",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Leaves and deletes a ZeroTier network interface (`/zerotier interface remove`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_zerotier_controller",
+      "title": "List ZeroTier Self-Hosted Controller & Members",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists self-hosted ZeroTier controller networks and authorized members (`/zerotier controller print detail` and `/zerotier controller member print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "network_filter": {
+            "type": "string"
+          }
+        },
         "additionalProperties": false
       }
     },
@@ -6361,6 +8592,992 @@
           }
         },
         "required": ["fasttrack_only", "count_only", "limit"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_ip_vrf",
+      "title": "Create IP VRF",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates a Virtual Routing and Forwarding instance (`/ip vrf add`) to isolate interfaces into an independent routing table on RouterOS v7.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "VRF name (also becomes the routing-table name)"
+          },
+          "interfaces": {
+            "type": "string",
+            "description": "Comma-separated interfaces assigned to this VRF, e.g. 'ether2,vlan10'"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "interfaces", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_ip_vrfs",
+      "title": "List IP VRFs",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists configured IP VRF instances (`/ip vrf print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "description": "Partial VRF name match",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_ip_vrf",
+      "title": "Update IP VRF",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Updates an existing IP VRF (`/ip vrf set [find name=...]`). Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Current VRF name"
+          },
+          "new_name": {
+            "type": "string"
+          },
+          "interfaces": {
+            "description": "Updated comma-separated interface list",
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_ip_vrf",
+      "title": "Remove IP VRF",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Permanently removes an IP VRF (`/ip vrf remove [find name=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_ip_dhcp_relay",
+      "title": "Add IPv4 DHCP Relay",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates an IPv4 DHCP relay agent (`/ip dhcp-relay add`) that forwards DHCP requests from a local interface to one or more upstream DHCP servers. For IPv6 use add_ipv6_dhcp_relay.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Relay instance name"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Interface facing DHCP clients"
+          },
+          "dhcp_server": {
+            "type": "string",
+            "description": "Comma-separated upstream DHCP server IPv4 address(es)"
+          },
+          "local_address": {
+            "description": "Local source IPv4 address for relayed packets",
+            "type": "string"
+          },
+          "delay_threshold": {
+            "description": "Only relay packets older than this duration, e.g. '2s'",
+            "type": "string"
+          },
+          "add_relay_info": {
+            "description": "Insert DHCP Option 82 relay agent info",
+            "type": "boolean"
+          },
+          "relay_info_remote_id": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "interface", "dhcp_server", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_ip_dhcp_relays",
+      "title": "List IPv4 DHCP Relays",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists IPv4 DHCP relay agents (`/ip dhcp-relay print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "type": "string"
+          },
+          "interface_filter": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_ip_dhcp_relay",
+      "title": "Update IPv4 DHCP Relay",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Modifies an existing IPv4 DHCP relay (`/ip dhcp-relay set [find name=...]`). Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "new_name": {
+            "type": "string"
+          },
+          "interface": {
+            "type": "string"
+          },
+          "dhcp_server": {
+            "type": "string"
+          },
+          "local_address": {
+            "type": "string"
+          },
+          "delay_threshold": {
+            "type": "string"
+          },
+          "add_relay_info": {
+            "type": "boolean"
+          },
+          "relay_info_remote_id": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_ip_dhcp_relay",
+      "title": "Remove IPv4 DHCP Relay",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Removes an IPv4 DHCP relay agent (`/ip dhcp-relay remove [find name=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_smb_settings",
+      "title": "Get IP SMB Server Settings, Shares & Users",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads MikroTik SMB file-sharing configuration (`/ip smb print`, `/ip smb shares print detail`, `/ip smb users print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_smb_settings",
+      "title": "Update IP SMB Server Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Configures global SMB server settings (`/ip smb set`) — enable/disable, domain, interfaces, comment.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "string",
+            "enum": ["yes", "no", "auto"]
+          },
+          "domain": {
+            "description": "Workgroup / SMB domain name",
+            "type": "string"
+          },
+          "interfaces": {
+            "description": "Allowed interface list or 'all'",
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_smb_share",
+      "title": "Add SMB Share",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates an SMB network share (`/ip smb shares add`) exposing a router disk/directory.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Share name"
+          },
+          "directory": {
+            "type": "string",
+            "description": "Directory path on router/USB disk, e.g. 'usb1/share'"
+          },
+          "valid_users": {
+            "description": "Comma-separated allowed SMB users",
+            "type": "string"
+          },
+          "read_only": {
+            "default": false,
+            "type": "boolean"
+          },
+          "max_sessions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "directory", "read_only", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_smb_share",
+      "title": "Remove SMB Share",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Deletes an SMB share definition (`/ip smb shares remove [find name=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_tftp_rules",
+      "title": "List TFTP Server Rules",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists TFTP server access/mapping rules (`/ip tftp print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_tftp_rule",
+      "title": "Add TFTP Server Rule",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Adds a TFTP file-serving rule (`/ip tftp add`) for PXE boot or device provisioning.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "req_filename": {
+            "type": "string",
+            "description": "Requested filename regex, e.g. '.*' or 'pxelinux.0'"
+          },
+          "real_filename": {
+            "type": "string",
+            "description": "Actual path on router storage"
+          },
+          "ip_addresses": {
+            "description": "Allowed client IP/CIDR",
+            "type": "string"
+          },
+          "allow": {
+            "default": true,
+            "type": "boolean"
+          },
+          "read_only": {
+            "default": true,
+            "type": "boolean"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["req_filename", "real_filename", "allow", "read_only", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_tftp_rule",
+      "title": "Remove TFTP Server Rule",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Removes a TFTP rule by `.id` (`/ip tftp remove`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "description": "Rule ID from list_tftp_rules, e.g. '*1'"
+          }
+        },
+        "required": ["rule_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_media_settings",
+      "title": "Get DLNA Media Server Settings & Shares",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads DLNA media server settings and shared directories (`/ip media settings print` and `/ip media print`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_media_settings",
+      "title": "Update DLNA Media Server Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Configures DLNA media server settings (`/ip media settings set`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "interface": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_mpls_interfaces",
+      "title": "List MPLS Interfaces",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists MPLS-enabled interfaces and their MPLS MTU (`/mpls interface print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_mpls_interface",
+      "title": "Add MPLS Interface",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Enables MPLS on an interface (`/mpls interface add`) with a specified MPLS MTU.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Interface name or 'all'"
+          },
+          "mpls_mtu": {
+            "default": 1508,
+            "description": "MPLS MTU in bytes (default: 1508)",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["interface", "mpls_mtu", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_mpls_interface",
+      "title": "Remove MPLS Interface",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Removes an MPLS interface entry (`/mpls interface remove [find interface=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string"
+          }
+        },
+        "required": ["interface"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_mpls_ldp",
+      "title": "List MPLS LDP Instances, Interfaces & Neighbors",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspects MPLS LDP configuration and live neighbor state (`/mpls ldp print detail`, `/mpls ldp interface print`, `/mpls ldp neighbor print`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "include_neighbors": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": ["include_neighbors"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_mpls_ldp_instance",
+      "title": "Create MPLS LDP Instance",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates an MPLS LDP instance (`/mpls ldp add`) on RouterOS v7 with LSR ID and transport addresses.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "lsr_id": {
+            "type": "string",
+            "description": "LDP Router ID (typically loopback IPv4)"
+          },
+          "transport_addresses": {
+            "type": "string",
+            "description": "Transport IP address(es), e.g. loopback IP"
+          },
+          "af": {
+            "default": "ip",
+            "description": "Address family",
+            "type": "string",
+            "enum": ["ip", "ipv6"]
+          },
+          "vrf": {
+            "type": "string"
+          },
+          "preferred_path": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["lsr_id", "transport_addresses", "af", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_mpls_ldp_interface",
+      "title": "Add MPLS LDP Interface",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Adds an interface to LDP discovery (`/mpls ldp interface add`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Interface name"
+          },
+          "accept_dynamic_neighbors": {
+            "default": true,
+            "type": "boolean"
+          },
+          "hello_interval": {
+            "type": "string"
+          },
+          "hold_time": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["interface", "accept_dynamic_neighbors", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_mpls_forwarding_table",
+      "title": "Get MPLS Forwarding Table & Label Bindings",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspects the live MPLS label forwarding table (`/mpls forwarding-table print`), plus optional `/mpls local-bindings print` and `/mpls remote-bindings print`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dst_address_filter": {
+            "description": "Partial destination prefix match",
+            "type": "string"
+          },
+          "include_bindings": {
+            "default": false,
+            "description": "Also include local and remote LDP bindings",
+            "type": "boolean"
+          }
+        },
+        "required": ["include_bindings"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_mpls_traffic_eng",
+      "title": "List MPLS Traffic Engineering Tunnels & Paths",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists MPLS Traffic Engineering interfaces, tunnels, and explicit paths (`/mpls traffic-eng interface|tunnel|tunnel-path print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_mpls_settings",
+      "title": "Update MPLS Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Updates global MPLS settings (`/mpls settings set`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dynamic_label_range": {
+            "description": "e.g. '16-1048575'",
+            "type": "string"
+          },
+          "propagate_ttl": {
+            "type": "boolean"
+          },
+          "allow_fast_path": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_isis_instances",
+      "title": "List IS-IS Instances, Templates, Neighbors & LSPs",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspects RouterOS v7 IS-IS routing instances (`/routing isis instance print detail`), interface templates, neighbors, and optionally LSP database.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "include_lsp": {
+            "default": false,
+            "description": "Also print `/routing isis lsp print`",
+            "type": "boolean"
+          }
+        },
+        "required": ["include_lsp"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_isis_instance",
+      "title": "Create IS-IS Instance",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Creates a RouterOS v7 IS-IS routing instance (`/routing isis instance add`) with `system_id` and `areas` (NET/area IDs).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "system_id": {
+            "type": "string",
+            "description": "6-byte IS-IS system ID, e.g. '1921.6800.1001'"
+          },
+          "areas": {
+            "type": "string",
+            "description": "Comma-separated area IDs, e.g. '49.0001'"
+          },
+          "af": {
+            "description": "Address families, e.g. 'ip,ipv6'",
+            "type": "string"
+          },
+          "l1_l2_type": {
+            "description": "IS-IS level",
+            "type": "string",
+            "enum": ["l1", "l2", "l1-l2"]
+          },
+          "vrf": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "system_id", "areas", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_isis_instance",
+      "title": "Update IS-IS Instance",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Updates an IS-IS instance (`/routing isis instance set [find name=...]`). Supports `unset`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "new_name": {
+            "type": "string"
+          },
+          "system_id": {
+            "type": "string"
+          },
+          "areas": {
+            "type": "string"
+          },
+          "af": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_isis_instance",
+      "title": "Remove IS-IS Instance",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Deletes an IS-IS instance (`/routing isis instance remove [find name=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_isis_interface_template",
+      "title": "Add IS-IS Interface Template",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Adds an interface template to an IS-IS instance (`/routing isis interface-template add`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string",
+            "description": "IS-IS instance name"
+          },
+          "interfaces": {
+            "type": "string",
+            "description": "Comma-separated interface names"
+          },
+          "levels": {
+            "type": "string",
+            "enum": ["l1", "l2", "l1,l2"]
+          },
+          "passive": {
+            "default": false,
+            "type": "boolean"
+          },
+          "hello_interval": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["instance", "interfaces", "passive", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_routing_stats",
+      "title": "Get Routing Engine Statistics",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads RouterOS v7 routing engine statistics (`/routing stats origin print` and `/routing stats process print`) — route counts per protocol origin and routing process CPU/memory.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     },
@@ -30417,6 +33634,689 @@
       }
     },
     {
+      "name": "list_partitions",
+      "title": "List RouterOS Flash Partitions",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists RouterOS dual-boot flash partitions (`/partitions print detail`) — active/running partition, fallback-to, version, and size.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "activate_partition",
+      "title": "Activate RouterOS Boot Partition",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Marks a flash partition as active for the next reboot (`/partitions activate <name>`) or copies the active partition to another partition when `copy_from` is specified.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Target partition name, e.g. 'part1'"
+          },
+          "copy_from": {
+            "description": "If set, runs `/partitions copy-to <name> from=<copy_from>` before activating",
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "repartition_flash",
+      "title": "Repartition RouterOS Flash",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Splits or merges RouterOS flash into `partitions` count (`/partitions repartition partitions=<n>`). Destructive operation requiring a reboot — always back up configuration first.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "partitions": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Desired number of flash partitions (1-8)"
+          }
+        },
+        "required": ["partitions"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_system_hardware_resources",
+      "title": "Get USB, PCI & IRQ Hardware Resources",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads low-level hardware inventory and interrupt distribution: `/system resource usb print detail`, `/system resource pci print detail`, and `/system resource irq print`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "section": {
+            "default": "all",
+            "description": "Hardware section to inspect (default: all)",
+            "type": "string",
+            "enum": ["all", "usb", "pci", "irq"]
+          }
+        },
+        "required": ["section"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_iot_mqtt_brokers",
+      "title": "List IoT MQTT Brokers",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists configured MQTT brokers (`/iot mqtt brokers print detail`). Requires the `iot` extra package.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_iot_mqtt_broker",
+      "title": "Add IoT MQTT Broker",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Adds an MQTT broker connection (`/iot mqtt brokers add`) for IoT telemetry publishing.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "description": "Broker hostname or IP"
+          },
+          "port": {
+            "default": 1883,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "ssl": {
+            "default": false,
+            "type": "boolean"
+          },
+          "auto_connect": {
+            "default": true,
+            "type": "boolean"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "address", "port", "ssl", "auto_connect"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "publish_iot_mqtt",
+      "title": "Publish IoT MQTT Message",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Publishes a payload to an MQTT topic via a configured broker (`/iot mqtt publish`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "broker": {
+            "type": "string",
+            "description": "Configured broker name"
+          },
+          "topic": {
+            "type": "string",
+            "description": "MQTT topic path"
+          },
+          "message": {
+            "type": "string",
+            "description": "Payload string"
+          },
+          "qos": {
+            "default": "0",
+            "type": "string",
+            "enum": ["0", "1", "2"]
+          },
+          "retain": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["broker", "topic", "message", "qos", "retain"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_iot_status",
+      "title": "Get IoT Bluetooth, GPIO & Modbus Status",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspects `/iot bluetooth print detail`, `/iot gpio digital print`, `/iot gpio analog print`, and `/iot modbus print`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_lora",
+      "title": "List LoRaWAN Gateways, Servers & Traffic",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspects LoRaWAN gateway interfaces (`/lora print detail`), network servers (`/lora servers print`), and recent LoRa packets (`/lora traffic print`). Requires the `lora` extra package.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "include_traffic": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["include_traffic"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_system_gps",
+      "title": "Get System GPS Settings & Live Coordinates",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads GPS configuration (`/system gps print`) and live fix (`/system gps monitor once`) — latitude, longitude, altitude, speed, satellites, and validity.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_system_gps",
+      "title": "Update System GPS Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Configures `/system gps set` — enable/disable, port, channel, coordinate-format, set-system-time.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "coordinate_format": {
+            "type": "string",
+            "enum": ["dd", "dms", "ddm"]
+          },
+          "set_system_time": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_system_ups",
+      "title": "List & Monitor System UPS Units",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists APC/USB/serial UPS units (`/system ups print detail`) and optionally runs `/system ups monitor once`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "monitor_name": {
+            "description": "Optional UPS name to monitor live battery/load metrics",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_system_ups",
+      "title": "Add System UPS Monitor",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Registers a connected UPS unit (`/system ups add`) for battery monitoring and graceful hibernation.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "port": {
+            "type": "string",
+            "description": "Serial/USB port, e.g. 'usbhid1' or 'serial0'"
+          },
+          "min_runtime": {
+            "description": "Hibernate threshold runtime, e.g. '5m'",
+            "type": "string"
+          },
+          "offline_time": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "port", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_system_ups",
+      "title": "Remove System UPS",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Removes a UPS entry (`/system ups remove [find name=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_dude_status",
+      "title": "Get The Dude Server Status",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads The Dude network-monitoring server configuration and status (`/dude print`). Requires the `dude` extra package.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_dude_settings",
+      "title": "Update The Dude Server Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Enables/disables The Dude server or sets its data-directory (`/dude set`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "data_directory": {
+            "description": "Storage path for Dude DB, e.g. 'usb1/dude'",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_tr069_client",
+      "title": "Get TR-069 (CWMP) Client Settings",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads TR-069 ACS client configuration (`/tr069-client print`). Requires the `tr069-client` package.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_tr069_client",
+      "title": "Update TR-069 (CWMP) Client Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Configures `/tr069-client set` — ACS URL, credentials, periodic inform interval, and enabled state.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "acs_url": {
+            "description": "ACS server URL",
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "periodic_inform_enabled": {
+            "type": "boolean"
+          },
+          "periodic_inform_interval": {
+            "description": "e.g. '1h'",
+            "type": "string"
+          },
+          "connection_request_port": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_calea_rules",
+      "title": "List IP & Bridge CALEA Rules",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists CALEA lawful-intercept rules on both IP (`/ip calea print detail`) and Bridge (`/interface bridge calea print detail`). Requires the `calea` package.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_w60g_interfaces",
+      "title": "List 60 GHz (w60g) Wireless Interfaces & Stations",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists 60 GHz wireless interfaces (`/interface w60g print detail`), stations, and optional live alignment/signal monitor (`/interface w60g monitor ... once`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "monitor_name": {
+            "description": "Optional w60g interface name to read live RSSI/MCS/distance",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_mesh_interfaces",
+      "title": "List HWMP+ Mesh Interfaces, Ports & FDB",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists HWMP+ mesh interfaces (`/interface mesh print detail`), mesh ports, and forwarding database.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_serial_ppp",
+      "title": "List Serial/Modem PPP Clients & Servers",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists dial-up / USB-modem PPP client and server interfaces (`/interface ppp-client print detail`, `/interface ppp-server print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_system_lcd",
+      "title": "Get RouterBOARD LCD Settings & Pages",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads front-panel touchscreen LCD settings and pages (`/system lcd print`, `/system lcd page print`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_system_lcd",
+      "title": "Update RouterBOARD LCD Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Configures front-panel LCD settings (`/system lcd set`) — enabled, read-only-mode, backlight-timeout.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "read_only_mode": {
+            "type": "boolean"
+          },
+          "backlight_timeout": {
+            "description": "e.g. '30m' or 'never'",
+            "type": "string"
+          },
+          "pin": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_special_logins",
+      "title": "List Special Login (Serial Console) Bindings",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists `/special-login print detail` mappings that attach specific users directly to serial ports (for out-of-band console servers via `/system serial-terminal`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_special_login",
+      "title": "Add Special Login Serial Console Binding",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Binds a RouterOS user to a serial port (`/special-login add`) so logging in as that user opens `/system serial-terminal` directly on the target port.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "description": "Existing RouterOS username"
+          },
+          "port": {
+            "type": "string",
+            "description": "Serial port name, e.g. 'serial0' or 'usb1'"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["user", "port", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_special_login",
+      "title": "Remove Special Login Binding",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Removes a special-login entry by username (`/special-login remove [find user=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string"
+          }
+        },
+        "required": ["user"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_ip_packing",
+      "title": "List IP Packet Packing Rules",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists MikroTik IP packet aggregation/packing settings (`/ip packing print detail`) used on wireless links.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "firmware_check",
       "title": "Check Firmware Updates",
       "risk": "read",
@@ -31822,6 +35722,323 @@
             "type": "string"
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_email_settings",
+      "title": "Get E-mail (SMTP) Settings",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads global SMTP settings configured under `/tool e-mail print` (server, port, TLS mode, from address, username, VRF).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_email_settings",
+      "title": "Update E-mail (SMTP) Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Configures global SMTP settings (`/tool e-mail set`) for router alerts, backups, and script notifications.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "server": {
+            "description": "SMTP server hostname or IP",
+            "type": "string"
+          },
+          "port": {
+            "description": "SMTP port (e.g. 587, 465, 25)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "tls": {
+            "description": "TLS mode: no, yes, starttls",
+            "type": "string",
+            "enum": ["no", "yes", "starttls"]
+          },
+          "from": {
+            "description": "Default sender address",
+            "type": "string"
+          },
+          "user": {
+            "description": "SMTP username",
+            "type": "string"
+          },
+          "password": {
+            "description": "SMTP password",
+            "type": "string"
+          },
+          "vrf": {
+            "description": "Routing VRF name",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_router_email",
+      "title": "Send E-mail from Router",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Sends an e-mail directly from the MikroTik router (`/tool e-mail send`) using configured or overridden SMTP settings, optionally attaching a file from the router flash (e.g. backup/export).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "description": "Recipient e-mail address"
+          },
+          "subject": {
+            "type": "string",
+            "description": "E-mail subject"
+          },
+          "body": {
+            "description": "Message body",
+            "type": "string"
+          },
+          "cc": {
+            "type": "string"
+          },
+          "file": {
+            "description": "Comma-separated router filenames to attach",
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "server": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "tls": {
+            "type": "string",
+            "enum": ["no", "yes", "starttls"]
+          }
+        },
+        "required": ["to", "subject"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mac_scan",
+      "title": "Layer-2 MAC Scan",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Scans an Ethernet/bridge interface for active Layer-2 MAC addresses (`/tool mac-scan ... duration=`) and reports discovered MACs, optional IPv4 addresses, and hostnames.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Interface to scan, e.g. 'bridge' or 'ether2'"
+          },
+          "duration": {
+            "default": "5s",
+            "description": "Scan duration, e.g. '5s' (max 30s)",
+            "type": "string"
+          }
+        },
+        "required": ["interface", "duration"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ping_speed",
+      "title": "ICMP Ping-Speed Throughput Estimator",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Estimates round-trip throughput to a remote IP using ICMP echo bursts (`/tool ping-speed ... duration=`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Target IPv4/IPv6 address"
+          },
+          "duration": {
+            "default": "5s",
+            "description": "Test duration, e.g. '5s'",
+            "type": "string"
+          },
+          "size": {
+            "description": "ICMP packet size in bytes",
+            "type": "integer",
+            "minimum": 28,
+            "maximum": 65500
+          },
+          "interval": {
+            "type": "string"
+          },
+          "vrf": {
+            "type": "string"
+          }
+        },
+        "required": ["address", "duration"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "dns_update",
+      "title": "Send RFC 2136 Dynamic DNS Update",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Sends an RFC 2136 dynamic DNS update (`/tool dns-update`) to a DNS server (useful for ChangeIP, BIND nsupdate, or custom DDNS zones).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dns_server": {
+            "type": "string",
+            "description": "DNS server IP/hostname"
+          },
+          "zone": {
+            "type": "string",
+            "description": "DNS zone name, e.g. 'example.com'"
+          },
+          "name": {
+            "type": "string",
+            "description": "Host record name to update"
+          },
+          "address": {
+            "type": "string",
+            "description": "IPv4 address to register"
+          },
+          "ttl": {
+            "description": "Record TTL, e.g. '300'",
+            "type": "string"
+          },
+          "key_name": {
+            "description": "TSIG key name",
+            "type": "string"
+          },
+          "key": {
+            "description": "TSIG shared secret",
+            "type": "string"
+          }
+        },
+        "required": ["dns_server", "zone", "name", "address"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_sigwatch",
+      "title": "List Serial Signal Watch Entries",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists serial port signal watch triggers (`/tool sigwatch print detail`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_sigwatch",
+      "title": "Add Serial Signal Watch Entry",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Adds a serial-port signal watch trigger (`/tool sigwatch add`) that runs a script on pin state change.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "port": {
+            "type": "string",
+            "description": "Serial port name, e.g. 'serial0'"
+          },
+          "signal": {
+            "type": "string",
+            "enum": ["dtr", "rts", "cts", "dcd", "ri", "dsr"],
+            "description": "RS-232 signal pin"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["on", "off"],
+            "description": "Trigger state"
+          },
+          "script": {
+            "description": "Script name or body to run on trigger",
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "port", "signal", "state", "disabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_sigwatch",
+      "title": "Remove Serial Signal Watch Entry",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Deletes a sigwatch entry (`/tool sigwatch remove [find name=...]`).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
         "additionalProperties": false
       }
     },
@@ -34632,6 +38849,61 @@
           }
         },
         "required": ["key_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_user_aaa",
+      "title": "Get Router User AAA / RADIUS Settings",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reads global router login AAA/RADIUS settings (`/user aaa print`) — whether router administrators authenticate via RADIUS (`use-radius`), accounting, default group, and excluded groups. For PPP client AAA use get_ppp_aaa.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_user_aaa",
+      "title": "Update Router User AAA / RADIUS Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Updates router administrator AAA/RADIUS settings (`/user aaa set`) — toggle RADIUS authentication (`use_radius`), accounting, `default_group`, `exclude_groups`, and `interim_update`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "use_radius": {
+            "description": "Authenticate router admin logins via RADIUS",
+            "type": "boolean"
+          },
+          "accounting": {
+            "description": "Send RADIUS accounting for admin logins",
+            "type": "boolean"
+          },
+          "default_group": {
+            "description": "Fallback user group for RADIUS users (e.g. 'read', 'full')",
+            "type": "string"
+          },
+          "exclude_groups": {
+            "description": "Comma-separated local groups excluded from RADIUS",
+            "type": "string"
+          },
+          "interim_update": {
+            "description": "Accounting interim update interval, e.g. '5m'",
+            "type": "string"
+          }
+        },
         "additionalProperties": false
       }
     },

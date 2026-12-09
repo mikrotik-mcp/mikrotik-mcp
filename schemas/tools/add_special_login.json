@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_special_login",
+  "type": "object",
+  "properties": {
+    "user": {
+      "type": "string",
+      "description": "Existing RouterOS username"
+    },
+    "port": {
+      "type": "string",
+      "description": "Serial port name, e.g. 'serial0' or 'usb1'"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["user", "port", "disabled"],
+  "additionalProperties": false
+}

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_pppoe_client",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "PPPoE client interface name, e.g. 'pppoe-out1'"
+    },
+    "interface": {
+      "type": "string",
+      "description": "Underlying Ethernet/VLAN interface facing the ISP"
+    },
+    "user": {
+      "type": "string",
+      "description": "PPPoE account username"
+    },
+    "password": {
+      "description": "PPPoE account password",
+      "type": "string"
+    },
+    "service_name": {
+      "description": "ISP PPPoE service name",
+      "type": "string"
+    },
+    "ac_name": {
+      "description": "Access Concentrator name",
+      "type": "string"
+    },
+    "profile": {
+      "description": "PPP profile name (default: 'default')",
+      "type": "string"
+    },
+    "add_default_route": {
+      "default": true,
+      "description": "Install default route via PPPoE",
+      "type": "boolean"
+    },
+    "default_route_distance": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "use_peer_dns": {
+      "default": false,
+      "description": "Accept DNS servers from ISP",
+      "type": "boolean"
+    },
+    "dial_on_demand": {
+      "type": "boolean"
+    },
+    "max_mtu": {
+      "description": "Max MTU, e.g. 1480 or 1492",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "max_mru": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "mrru": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "keepalive_timeout": {
+      "description": "e.g. '10' or 'disabled'",
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "interface", "user", "add_default_route", "use_peer_dns", "disabled"],
+  "additionalProperties": false
+}

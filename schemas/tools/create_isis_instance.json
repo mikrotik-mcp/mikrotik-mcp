@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_isis_instance",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "system_id": {
+      "type": "string",
+      "description": "6-byte IS-IS system ID, e.g. '1921.6800.1001'"
+    },
+    "areas": {
+      "type": "string",
+      "description": "Comma-separated area IDs, e.g. '49.0001'"
+    },
+    "af": {
+      "description": "Address families, e.g. 'ip,ipv6'",
+      "type": "string"
+    },
+    "l1_l2_type": {
+      "description": "IS-IS level",
+      "type": "string",
+      "enum": ["l1", "l2", "l1-l2"]
+    },
+    "vrf": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "system_id", "areas", "disabled"],
+  "additionalProperties": false
+}

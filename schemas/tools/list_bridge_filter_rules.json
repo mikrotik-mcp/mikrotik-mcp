@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_bridge_filter_rules",
+  "type": "object",
+  "properties": {
+    "chain_filter": {
+      "type": "string"
+    },
+    "action_filter": {
+      "type": "string"
+    },
+    "comment_filter": {
+      "type": "string"
+    },
+    "show_ids": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": ["show_ids"],
+  "additionalProperties": false
+}

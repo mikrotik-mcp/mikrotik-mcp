@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_zerotier_interface",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Interface name, e.g. 'zerotier1'"
+    },
+    "instance": {
+      "default": "zt1",
+      "description": "ZeroTier instance name",
+      "type": "string"
+    },
+    "network": {
+      "type": "string",
+      "description": "16-character hex ZeroTier network ID"
+    },
+    "allow_default": {
+      "description": "Accept default route from ZeroTier",
+      "type": "boolean"
+    },
+    "allow_global": {
+      "description": "Accept global IP routes",
+      "type": "boolean"
+    },
+    "allow_managed": {
+      "default": true,
+      "description": "Accept managed IPs and routes",
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "instance", "network", "allow_managed", "disabled"],
+  "additionalProperties": false
+}

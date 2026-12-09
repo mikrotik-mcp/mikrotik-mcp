@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "monitor_lte_interface",
+  "type": "object",
+  "properties": {
+    "name": {
+      "default": "lte1",
+      "description": "LTE interface name, e.g. 'lte1'",
+      "type": "string"
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

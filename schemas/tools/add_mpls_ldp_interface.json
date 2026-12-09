@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_mpls_ldp_interface",
+  "type": "object",
+  "properties": {
+    "interface": {
+      "type": "string",
+      "description": "Interface name"
+    },
+    "accept_dynamic_neighbors": {
+      "default": true,
+      "type": "boolean"
+    },
+    "hello_interval": {
+      "type": "string"
+    },
+    "hold_time": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["interface", "accept_dynamic_neighbors", "disabled"],
+  "additionalProperties": false
+}

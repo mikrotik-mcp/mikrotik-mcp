@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_lte_interface",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "apn_profiles": {
+      "description": "APN profile name",
+      "type": "string"
+    },
+    "network_mode": {
+      "description": "Comma-separated modes: gsm,3g,lte,5g",
+      "type": "string"
+    },
+    "band": {
+      "description": "Comma-separated LTE bands to lock, e.g. '3,7,20'",
+      "type": "string"
+    },
+    "pin": {
+      "type": "string"
+    },
+    "allow_roaming": {
+      "type": "boolean"
+    },
+    "mtu": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "unset": {
+      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

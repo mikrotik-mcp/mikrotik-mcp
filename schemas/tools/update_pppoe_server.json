@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_pppoe_server",
+  "type": "object",
+  "properties": {
+    "service_name": {
+      "type": "string",
+      "description": "Current service-name"
+    },
+    "new_service_name": {
+      "type": "string"
+    },
+    "interface": {
+      "type": "string"
+    },
+    "default_profile": {
+      "type": "string"
+    },
+    "max_mtu": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "max_mru": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "keepalive_timeout": {
+      "type": "string"
+    },
+    "max_sessions": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "one_session_per_host": {
+      "type": "boolean"
+    },
+    "authentication": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "unset": {
+      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
+    }
+  },
+  "required": ["service_name"],
+  "additionalProperties": false
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_mpls_ldp_instance",
+  "type": "object",
+  "properties": {
+    "lsr_id": {
+      "type": "string",
+      "description": "LDP Router ID (typically loopback IPv4)"
+    },
+    "transport_addresses": {
+      "type": "string",
+      "description": "Transport IP address(es), e.g. loopback IP"
+    },
+    "af": {
+      "default": "ip",
+      "description": "Address family",
+      "type": "string",
+      "enum": ["ip", "ipv6"]
+    },
+    "vrf": {
+      "type": "string"
+    },
+    "preferred_path": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["lsr_id", "transport_addresses", "af", "disabled"],
+  "additionalProperties": false
+}

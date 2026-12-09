@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_bridge_mdb",
+  "type": "object",
+  "properties": {
+    "bridge_filter": {
+      "type": "string"
+    },
+    "group_filter": {
+      "description": "Partial multicast group IP/MAC match",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

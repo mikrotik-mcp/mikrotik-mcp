@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_tr069_client",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "acs_url": {
+      "description": "ACS server URL",
+      "type": "string"
+    },
+    "username": {
+      "type": "string"
+    },
+    "password": {
+      "type": "string"
+    },
+    "periodic_inform_enabled": {
+      "type": "boolean"
+    },
+    "periodic_inform_interval": {
+      "description": "e.g. '1h'",
+      "type": "string"
+    },
+    "connection_request_port": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    }
+  },
+  "additionalProperties": false
+}

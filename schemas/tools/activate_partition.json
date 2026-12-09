@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "activate_partition",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Target partition name, e.g. 'part1'"
+    },
+    "copy_from": {
+      "description": "If set, runs `/partitions copy-to <name> from=<copy_from>` before activating",
+      "type": "string"
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_detect_internet",
+  "type": "object",
+  "properties": {
+    "detect_interface_list": {
+      "description": "Interface list to probe, or 'none'",
+      "type": "string"
+    },
+    "lan_interface_list": {
+      "type": "string"
+    },
+    "wan_interface_list": {
+      "type": "string"
+    },
+    "internet_interface_list": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

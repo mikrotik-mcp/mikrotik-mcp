@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_system_gps",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "port": {
+      "type": "string"
+    },
+    "channel": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "coordinate_format": {
+      "type": "string",
+      "enum": ["dd", "dms", "ddm"]
+    },
+    "set_system_time": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

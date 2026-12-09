@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_macvlan_interface",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "MACVLAN interface name, e.g. 'macvlan1'"
+    },
+    "interface": {
+      "type": "string",
+      "description": "Parent physical or bridge interface"
+    },
+    "mode": {
+      "default": "private",
+      "description": "MACVLAN mode: private, vepa, or bridge",
+      "type": "string",
+      "enum": ["bridge", "private", "vepa"]
+    },
+    "mac_address": {
+      "description": "Explicit MAC address (auto-generated if omitted)",
+      "type": "string"
+    },
+    "mtu": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "interface", "mode", "disabled"],
+  "additionalProperties": false
+}

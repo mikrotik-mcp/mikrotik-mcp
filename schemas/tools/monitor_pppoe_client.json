@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "monitor_pppoe_client",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "PPPoE client interface name"
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

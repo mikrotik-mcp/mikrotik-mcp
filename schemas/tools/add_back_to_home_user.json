@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_back_to_home_user",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Username / device label"
+    },
+    "allow_lan": {
+      "default": true,
+      "description": "Allow access to LAN subnets",
+      "type": "boolean"
+    },
+    "expires": {
+      "description": "Optional expiry date/time",
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "allow_lan", "disabled"],
+  "additionalProperties": false
+}

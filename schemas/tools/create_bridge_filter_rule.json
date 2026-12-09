@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_bridge_filter_rule",
+  "type": "object",
+  "properties": {
+    "chain": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": ["input", "forward", "output"]
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "Bridge filter chain"
+    },
+    "action": {
+      "type": "string",
+      "description": "Action: 'accept', 'drop', 'jump', 'log', 'mark-packet', 'passthrough', 'return'"
+    },
+    "in_bridge": {
+      "type": "string"
+    },
+    "out_bridge": {
+      "type": "string"
+    },
+    "in_interface": {
+      "type": "string"
+    },
+    "out_interface": {
+      "type": "string"
+    },
+    "src_mac_address": {
+      "type": "string"
+    },
+    "dst_mac_address": {
+      "type": "string"
+    },
+    "mac_protocol": {
+      "description": "e.g. 'ip', 'ipv6', 'arp', 'vlan', '802.2'",
+      "type": "string"
+    },
+    "ip_protocol": {
+      "type": "string"
+    },
+    "src_address": {
+      "type": "string"
+    },
+    "dst_address": {
+      "type": "string"
+    },
+    "src_port": {
+      "type": "string"
+    },
+    "dst_port": {
+      "type": "string"
+    },
+    "vlan_id": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "packet_mark": {
+      "type": "string"
+    },
+    "new_packet_mark": {
+      "type": "string"
+    },
+    "jump_target": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    },
+    "log": {
+      "default": false,
+      "type": "boolean"
+    },
+    "log_prefix": {
+      "type": "string"
+    }
+  },
+  "required": ["chain", "action", "disabled", "log"],
+  "additionalProperties": false
+}

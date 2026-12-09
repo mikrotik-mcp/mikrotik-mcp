@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_back_to_home_users",
+  "type": "object",
+  "properties": {
+    "name_filter": {
+      "description": "Partial username match",
+      "type": "string"
+    },
+    "include_vpn_status": {
+      "default": true,
+      "description": "Also print `/interface back-to-home-vpn print detail`",
+      "type": "boolean"
+    }
+  },
+  "required": ["include_vpn_status"],
+  "additionalProperties": false
+}

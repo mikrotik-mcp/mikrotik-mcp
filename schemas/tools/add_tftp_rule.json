@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_tftp_rule",
+  "type": "object",
+  "properties": {
+    "req_filename": {
+      "type": "string",
+      "description": "Requested filename regex, e.g. '.*' or 'pxelinux.0'"
+    },
+    "real_filename": {
+      "type": "string",
+      "description": "Actual path on router storage"
+    },
+    "ip_addresses": {
+      "description": "Allowed client IP/CIDR",
+      "type": "string"
+    },
+    "allow": {
+      "default": true,
+      "type": "boolean"
+    },
+    "read_only": {
+      "default": true,
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["req_filename", "real_filename", "allow", "read_only", "disabled"],
+  "additionalProperties": false
+}

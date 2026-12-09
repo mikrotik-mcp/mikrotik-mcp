@@ -23,6 +23,8 @@ description: "Users, groups, active sessions and SSH keys (`/user`)."
 - [Import SSH Public Key for User](#set_user_ssh_keys)
 - [List User SSH Keys](#list_user_ssh_keys)
 - [Remove User SSH Key](#remove_user_ssh_key)
+- [Get Router User AAA / RADIUS Settings](#get_user_aaa)
+- [Update Router User AAA / RADIUS Settings](#update_user_aaa)
 
 ## add_user
 
@@ -224,3 +226,25 @@ Delete a specific SSH public key (`/user ssh-keys remove <key_id>`). `key_id` is
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `key_id`  | Yes      | `{"type":"string"}` |
+
+## get_user_aaa
+
+**Get Router User AAA / RADIUS Settings** · Risk: **read**
+
+Reads global router login AAA/RADIUS settings (`/user aaa print`) — whether router administrators authenticate via RADIUS (`use-radius`), accounting, default group, and excluded groups. For PPP client AAA use get_ppp_aaa.
+
+No tool-specific parameters.
+
+## update_user_aaa
+
+**Update Router User AAA / RADIUS Settings** · Risk: **write-idempotent**
+
+Updates router administrator AAA/RADIUS settings (`/user aaa set`) — toggle RADIUS authentication (`use_radius`), accounting, `default_group`, `exclude_groups`, and `interim_update`.
+
+| Parameter        | Required | Definition                                                                     |
+| ---------------- | -------- | ------------------------------------------------------------------------------ |
+| `use_radius`     | No       | Authenticate router admin logins via RADIUS `{"type":"boolean"}`               |
+| `accounting`     | No       | Send RADIUS accounting for admin logins `{"type":"boolean"}`                   |
+| `default_group`  | No       | Fallback user group for RADIUS users (e.g. 'read', 'full') `{"type":"string"}` |
+| `exclude_groups` | No       | Comma-separated local groups excluded from RADIUS `{"type":"string"}`          |
+| `interim_update` | No       | Accounting interim update interval, e.g. '5m' `{"type":"string"}`              |

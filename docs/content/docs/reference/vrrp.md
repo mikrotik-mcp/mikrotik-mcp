@@ -1,0 +1,86 @@
+---
+title: "VRRP (High Availability)"
+description: "Virtual Router Redundancy Protocol active/standby failover (`/interface vrrp`)."
+---
+
+## Tools
+
+- [Create VRRP Interface](#create_vrrp_interface)
+- [List VRRP Interfaces](#list_vrrp_interfaces)
+- [Update VRRP Interface](#update_vrrp_interface)
+- [Remove VRRP Interface](#remove_vrrp_interface)
+
+## create_vrrp_interface
+
+**Create VRRP Interface** · Risk: **write**
+
+Creates a Virtual Router Redundancy Protocol interface (`/interface vrrp add`) for active/standby gateway high availability between MikroTik routers. Assign a matching `vrid` (1-255) on both routers and higher `priority` on the primary.
+
+| Parameter                  | Required | Definition                                                                                    |
+| -------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `name`                     | Yes      | VRRP interface name, e.g. 'vrrp-lan' `{"type":"string","pattern":"^\\S+$"}`                   |
+| `interface`                | Yes      | Underlying parent interface, e.g. 'bridge' or 'ether1' `{"type":"string"}`                    |
+| `vrid`                     | Yes      | Virtual Router ID (1-255) `{"default":1,"type":"integer","minimum":1,"maximum":255}`          |
+| `priority`                 | Yes      | Priority (higher becomes master) `{"default":100,"type":"integer","minimum":1,"maximum":254}` |
+| `interval`                 | No       | Advertisement interval, e.g. '1s' `{"type":"string"}`                                         |
+| `preemption_mode`          | No       | Allow higher-priority router to preempt master `{"type":"boolean"}`                           |
+| `version`                  | No       | VRRP protocol version: '2' or '3' `{"type":"string","enum":["2","3"]}`                        |
+| `v3_protocol`              | No       | Address family for VRRP v3: 'ipv4' or 'ipv6' `{"type":"string","enum":["ipv4","ipv6"]}`       |
+| `authentication`           | No       | `{"type":"string","enum":["none","simple","ah"]}`                                             |
+| `password`                 | No       | `{"type":"string"}`                                                                           |
+| `sync_connection_tracking` | No       | Sync firewall conntrack state between VRRP peers (RouterOS v7) `{"type":"boolean"}`           |
+| `group_authority`          | No       | Group authority VRRP interface name `{"type":"string"}`                                       |
+| `on_master`                | No       | Script to run when transitioning to master `{"type":"string"}`                                |
+| `on_backup`                | No       | Script to run when transitioning to backup `{"type":"string"}`                                |
+| `on_fail`                  | No       | Script to run on VRRP failure `{"type":"string"}`                                             |
+| `comment`                  | No       | `{"type":"string"}`                                                                           |
+| `disabled`                 | Yes      | `{"default":false,"type":"boolean"}`                                                          |
+
+## list_vrrp_interfaces
+
+**List VRRP Interfaces** · Risk: **read**
+
+Lists configured VRRP HA interfaces (`/interface vrrp print detail`) with master/backup flags, VRID, priority, and parent interface.
+
+| Parameter          | Required | Definition                                      |
+| ------------------ | -------- | ----------------------------------------------- |
+| `name_filter`      | No       | Partial name match `{"type":"string"}`          |
+| `interface_filter` | No       | Exact parent interface name `{"type":"string"}` |
+
+## update_vrrp_interface
+
+**Update VRRP Interface** · Risk: **write-idempotent**
+
+Updates an existing VRRP interface (`/interface vrrp set [find name=...]`) — priority, preemption, scripts, conntrack sync, or disabled state. Supports `unset`.
+
+| Parameter                  | Required | Definition                                                                                                                                                                                                                                                   |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                     | Yes      | Current VRRP interface name `{"type":"string"}`                                                                                                                                                                                                              |
+| `new_name`                 | No       | Optional new name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                                     |
+| `interface`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `vrid`                     | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                                                                                                               |
+| `priority`                 | No       | `{"type":"integer","minimum":1,"maximum":254}`                                                                                                                                                                                                               |
+| `interval`                 | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `preemption_mode`          | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `version`                  | No       | `{"type":"string","enum":["2","3"]}`                                                                                                                                                                                                                         |
+| `v3_protocol`              | No       | `{"type":"string","enum":["ipv4","ipv6"]}`                                                                                                                                                                                                                   |
+| `authentication`           | No       | `{"type":"string","enum":["none","simple","ah"]}`                                                                                                                                                                                                            |
+| `password`                 | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `sync_connection_tracking` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `group_authority`          | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `on_master`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `on_backup`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `on_fail`                  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `comment`                  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`                 | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`                    | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+
+## remove_vrrp_interface
+
+**Remove VRRP Interface** · Risk: **destructive**
+
+Permanently deletes a VRRP interface (`/interface vrrp remove`).
+
+| Parameter | Required | Definition          |
+| --------- | -------- | ------------------- |
+| `name`    | Yes      | `{"type":"string"}` |

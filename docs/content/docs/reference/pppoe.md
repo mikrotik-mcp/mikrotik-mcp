@@ -1,0 +1,161 @@
+---
+title: "PPPoE"
+description: "PPPoE client WAN uplinks and PPPoE server instances (`/interface pppoe-client`, `/interface pppoe-server`)."
+---
+
+## Tools
+
+- [Create PPPoE Client Interface](#create_pppoe_client)
+- [List PPPoE Client Interfaces](#list_pppoe_clients)
+- [Monitor PPPoE Client Status](#monitor_pppoe_client)
+- [Update PPPoE Client Interface](#update_pppoe_client)
+- [Remove PPPoE Client Interface](#remove_pppoe_client)
+- [Create PPPoE Server Instance](#create_pppoe_server)
+- [List PPPoE Server Instances](#list_pppoe_servers)
+- [Update PPPoE Server Instance](#update_pppoe_server)
+- [Remove PPPoE Server Instance](#remove_pppoe_server)
+
+## create_pppoe_client
+
+**Create PPPoE Client Interface** · Risk: **write**
+
+Creates a PPPoE client interface (`/interface pppoe-client add`) for ISP WAN uplinks (ADSL/VDSL/FTTH). Supports username/password, service-name, default route, peer DNS, MTU/MRU, dial-on-demand, keepalive-timeout, and profile.
+
+| Parameter                | Required | Definition                                                                                             |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------ |
+| `name`                   | Yes      | PPPoE client interface name, e.g. 'pppoe-out1' `{"type":"string","pattern":"^\\S+$"}`                  |
+| `interface`              | Yes      | Underlying Ethernet/VLAN interface facing the ISP `{"type":"string"}`                                  |
+| `user`                   | Yes      | PPPoE account username `{"type":"string"}`                                                             |
+| `password`               | No       | PPPoE account password `{"type":"string"}`                                                             |
+| `service_name`           | No       | ISP PPPoE service name `{"type":"string"}`                                                             |
+| `ac_name`                | No       | Access Concentrator name `{"type":"string"}`                                                           |
+| `profile`                | No       | PPP profile name (default: 'default') `{"type":"string"}`                                              |
+| `add_default_route`      | Yes      | Install default route via PPPoE `{"default":true,"type":"boolean"}`                                    |
+| `default_route_distance` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                            |
+| `use_peer_dns`           | Yes      | Accept DNS servers from ISP `{"default":false,"type":"boolean"}`                                       |
+| `dial_on_demand`         | No       | `{"type":"boolean"}`                                                                                   |
+| `max_mtu`                | No       | Max MTU, e.g. 1480 or 1492 `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `max_mru`                | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                            |
+| `mrru`                   | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                            |
+| `keepalive_timeout`      | No       | e.g. '10' or 'disabled' `{"type":"string"}`                                                            |
+| `comment`                | No       | `{"type":"string"}`                                                                                    |
+| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                   |
+
+## list_pppoe_clients
+
+**List PPPoE Client Interfaces** · Risk: **read**
+
+Lists configured PPPoE client interfaces (`/interface pppoe-client print detail`). Optional `name_filter` and `interface_filter`.
+
+| Parameter          | Required | Definition                                          |
+| ------------------ | -------- | --------------------------------------------------- |
+| `name_filter`      | No       | Partial name match `{"type":"string"}`              |
+| `interface_filter` | No       | Exact underlying interface name `{"type":"string"}` |
+
+## monitor_pppoe_client
+
+**Monitor PPPoE Client Status** · Risk: **read**
+
+Reads live PPPoE client session status (`/interface pppoe-client monitor ... once`) — status (connected/dialing/disconnected), uptime, AC name, AC MAC, local/remote IP, and MTU.
+
+| Parameter | Required | Definition                                      |
+| --------- | -------- | ----------------------------------------------- |
+| `name`    | Yes      | PPPoE client interface name `{"type":"string"}` |
+
+## update_pppoe_client
+
+**Update PPPoE Client Interface** · Risk: **write-idempotent**
+
+Updates an existing PPPoE client (`/interface pppoe-client set [find name=...]`). Supports `unset` to clear optional fields.
+
+| Parameter                | Required | Definition                                                                                                                                                                                                                                                   |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                   | Yes      | Current PPPoE client name `{"type":"string"}`                                                                                                                                                                                                                |
+| `new_name`               | No       | Optional new name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                                     |
+| `interface`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `user`                   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `password`               | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `service_name`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `ac_name`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `profile`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `add_default_route`      | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `default_route_distance` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `use_peer_dns`           | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `dial_on_demand`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `max_mtu`                | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `max_mru`                | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `keepalive_timeout`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `comment`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`               | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`                  | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+
+## remove_pppoe_client
+
+**Remove PPPoE Client Interface** · Risk: **destructive**
+
+Permanently removes a PPPoE client interface (`/interface pppoe-client remove`).
+
+| Parameter | Required | Definition          |
+| --------- | -------- | ------------------- |
+| `name`    | Yes      | `{"type":"string"}` |
+
+## create_pppoe_server
+
+**Create PPPoE Server Instance** · Risk: **write**
+
+Creates a PPPoE server listener on an interface (`/interface pppoe-server server add`) to accept PPPoE subscriber connections (ISP / access concentrator).
+
+| Parameter              | Required | Definition                                                                  |
+| ---------------------- | -------- | --------------------------------------------------------------------------- |
+| `service_name`         | Yes      | PPPoE service name `{"type":"string"}`                                      |
+| `interface`            | Yes      | Interface on which to listen for PPPoE discovery `{"type":"string"}`        |
+| `default_profile`      | No       | PPP profile for incoming sessions `{"type":"string"}`                       |
+| `max_mtu`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `max_mru`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `mrru`                 | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `keepalive_timeout`    | No       | `{"type":"string"}`                                                         |
+| `max_sessions`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `one_session_per_host` | No       | `{"type":"boolean"}`                                                        |
+| `authentication`       | No       | Comma-separated methods: pap,chap,mschap1,mschap2 `{"type":"string"}`       |
+| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                        |
+
+## list_pppoe_servers
+
+**List PPPoE Server Instances** · Risk: **read**
+
+Lists configured PPPoE server listeners (`/interface pppoe-server server print detail`) and active bindings when `include_bindings=true`.
+
+| Parameter          | Required | Definition                                                                              |
+| ------------------ | -------- | --------------------------------------------------------------------------------------- |
+| `include_bindings` | Yes      | Also list `/interface pppoe-server print` bindings `{"default":false,"type":"boolean"}` |
+
+## update_pppoe_server
+
+**Update PPPoE Server Instance** · Risk: **write-idempotent**
+
+Updates a PPPoE server instance (`/interface pppoe-server server set [find service-name=...]`).
+
+| Parameter              | Required | Definition                                                                                                                                                                                                                                                   |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `service_name`         | Yes      | Current service-name `{"type":"string"}`                                                                                                                                                                                                                     |
+| `new_service_name`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `interface`            | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `default_profile`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `max_mtu`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `max_mru`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `keepalive_timeout`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `max_sessions`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `one_session_per_host` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `authentication`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`             | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`                | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+
+## remove_pppoe_server
+
+**Remove PPPoE Server Instance** · Risk: **destructive**
+
+Removes a PPPoE server listener (`/interface pppoe-server server remove [find service-name=...]`).
+
+| Parameter      | Required | Definition          |
+| -------------- | -------- | ------------------- |
+| `service_name` | Yes      | `{"type":"string"}` |

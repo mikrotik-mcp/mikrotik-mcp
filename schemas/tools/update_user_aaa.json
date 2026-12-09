@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_user_aaa",
+  "type": "object",
+  "properties": {
+    "use_radius": {
+      "description": "Authenticate router admin logins via RADIUS",
+      "type": "boolean"
+    },
+    "accounting": {
+      "description": "Send RADIUS accounting for admin logins",
+      "type": "boolean"
+    },
+    "default_group": {
+      "description": "Fallback user group for RADIUS users (e.g. 'read', 'full')",
+      "type": "string"
+    },
+    "exclude_groups": {
+      "description": "Comma-separated local groups excluded from RADIUS",
+      "type": "string"
+    },
+    "interim_update": {
+      "description": "Accounting interim update interval, e.g. '5m'",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

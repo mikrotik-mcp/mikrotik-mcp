@@ -1,0 +1,93 @@
+---
+title: "ZeroTier SD-WAN"
+description: "ZeroTier instances, network interfaces, peers, and self-hosted controller (`/zerotier`)."
+---
+
+## Tools
+
+- [List ZeroTier Instances, Interfaces & Peers](#list_zerotier)
+- [Update ZeroTier Instance](#update_zerotier_instance)
+- [Add ZeroTier Network Interface](#add_zerotier_interface)
+- [Update ZeroTier Interface](#update_zerotier_interface)
+- [Remove ZeroTier Interface](#remove_zerotier_interface)
+- [List ZeroTier Self-Hosted Controller & Members](#list_zerotier_controller)
+
+## list_zerotier
+
+**List ZeroTier Instances, Interfaces & Peers** · Risk: **read**
+
+Inspects ZeroTier SD-WAN configuration and runtime state on RouterOS v7 (`/zerotier print detail`, `/zerotier interface print detail`, and optionally `/zerotier peer print`). Requires the `zerotier` extra package (ARM/ARM64).
+
+| Parameter       | Required | Definition                          |
+| --------------- | -------- | ----------------------------------- |
+| `include_peers` | Yes      | `{"default":true,"type":"boolean"}` |
+
+## update_zerotier_instance
+
+**Update ZeroTier Instance** · Risk: **write-idempotent**
+
+Enables/disables or tunes a ZeroTier instance (`/zerotier set [find name=...]`) — e.g. enable `zt1`, set `port`, `identity`, `route_distance`, or `interfaces`. Supports `unset`.
+
+| Parameter        | Required | Definition                                                                                                                                                                                                                                                   |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`           | Yes      | ZeroTier instance name (default: 'zt1') `{"default":"zt1","type":"string"}`                                                                                                                                                                                  |
+| `port`           | No       | UDP port (default 9993) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                          |
+| `interfaces`     | No       | Interface list or 'all' `{"type":"string"}`                                                                                                                                                                                                                  |
+| `route_distance` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `comment`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`          | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+
+## add_zerotier_interface
+
+**Add ZeroTier Network Interface** · Risk: **write**
+
+Joins a ZeroTier 16-hex-digit network (`/zerotier interface add`) on an existing ZeroTier instance.
+
+| Parameter       | Required | Definition                                                              |
+| --------------- | -------- | ----------------------------------------------------------------------- |
+| `name`          | Yes      | Interface name, e.g. 'zerotier1' `{"type":"string","pattern":"^\\S+$"}` |
+| `instance`      | Yes      | ZeroTier instance name `{"default":"zt1","type":"string"}`              |
+| `network`       | Yes      | 16-character hex ZeroTier network ID `{"type":"string"}`                |
+| `allow_default` | No       | Accept default route from ZeroTier `{"type":"boolean"}`                 |
+| `allow_global`  | No       | Accept global IP routes `{"type":"boolean"}`                            |
+| `allow_managed` | Yes      | Accept managed IPs and routes `{"default":true,"type":"boolean"}`       |
+| `comment`       | No       | `{"type":"string"}`                                                     |
+| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                    |
+
+## update_zerotier_interface
+
+**Update ZeroTier Interface** · Risk: **write-idempotent**
+
+Updates a ZeroTier network interface (`/zerotier interface set [find name=...]`). Supports `unset`.
+
+| Parameter       | Required | Definition                                                                                                                                                                                                                                                   |
+| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`          | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `new_name`      | No       | Optional new name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                                     |
+| `allow_default` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `allow_global`  | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `allow_managed` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `comment`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`         | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+
+## remove_zerotier_interface
+
+**Remove ZeroTier Interface** · Risk: **destructive**
+
+Leaves and deletes a ZeroTier network interface (`/zerotier interface remove`).
+
+| Parameter | Required | Definition          |
+| --------- | -------- | ------------------- |
+| `name`    | Yes      | `{"type":"string"}` |
+
+## list_zerotier_controller
+
+**List ZeroTier Self-Hosted Controller & Members** · Risk: **read**
+
+Lists self-hosted ZeroTier controller networks and authorized members (`/zerotier controller print detail` and `/zerotier controller member print detail`).
+
+| Parameter        | Required | Definition          |
+| ---------------- | -------- | ------------------- |
+| `network_filter` | No       | `{"type":"string"}` |

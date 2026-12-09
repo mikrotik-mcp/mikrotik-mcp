@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_macvlan_interfaces",
+  "type": "object",
+  "properties": {
+    "name_filter": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_pppoe_servers",
+  "type": "object",
+  "properties": {
+    "include_bindings": {
+      "default": false,
+      "description": "Also list `/interface pppoe-server print` bindings",
+      "type": "boolean"
+    }
+  },
+  "required": ["include_bindings"],
+  "additionalProperties": false
+}

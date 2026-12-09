@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_mpls_interface",
+  "type": "object",
+  "properties": {
+    "interface": {
+      "type": "string",
+      "description": "Interface name or 'all'"
+    },
+    "mpls_mtu": {
+      "default": 1508,
+      "description": "MPLS MTU in bytes (default: 1508)",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["interface", "mpls_mtu", "disabled"],
+  "additionalProperties": false
+}

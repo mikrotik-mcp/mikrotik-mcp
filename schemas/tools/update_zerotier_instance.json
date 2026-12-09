@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_zerotier_instance",
+  "type": "object",
+  "properties": {
+    "name": {
+      "default": "zt1",
+      "description": "ZeroTier instance name (default: 'zt1')",
+      "type": "string"
+    },
+    "port": {
+      "description": "UDP port (default 9993)",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "interfaces": {
+      "description": "Interface list or 'all'",
+      "type": "string"
+    },
+    "route_distance": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "unset": {
+      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

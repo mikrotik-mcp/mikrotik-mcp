@@ -1,0 +1,88 @@
+---
+title: "MACVLAN & Detect Internet"
+description: "Virtual MACVLAN interfaces and automatic WAN/LAN internet detection (`/interface macvlan`, `/interface detect-internet`)."
+---
+
+## Tools
+
+- [Create MACVLAN Interface](#create_macvlan_interface)
+- [List MACVLAN Interfaces](#list_macvlan_interfaces)
+- [Update MACVLAN Interface](#update_macvlan_interface)
+- [Remove MACVLAN Interface](#remove_macvlan_interface)
+- [Get Detect-Internet Settings & State](#get_detect_internet)
+- [Update Detect-Internet Settings](#update_detect_internet)
+
+## create_macvlan_interface
+
+**Create MACVLAN Interface** · Risk: **write**
+
+Creates a virtual MACVLAN interface (`/interface macvlan add`) on RouterOS v7 — gives a parent Ethernet/bridge interface an additional independent MAC address (useful for multi-WAN DHCP clients on a single physical port or container isolation).
+
+| Parameter     | Required | Definition                                                                                                        |
+| ------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `name`        | Yes      | MACVLAN interface name, e.g. 'macvlan1' `{"type":"string","pattern":"^\\S+$"}`                                    |
+| `interface`   | Yes      | Parent physical or bridge interface `{"type":"string"}`                                                           |
+| `mode`        | Yes      | MACVLAN mode: private, vepa, or bridge `{"default":"private","type":"string","enum":["bridge","private","vepa"]}` |
+| `mac_address` | No       | Explicit MAC address (auto-generated if omitted) `{"type":"string"}`                                              |
+| `mtu`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                       |
+| `comment`     | No       | `{"type":"string"}`                                                                                               |
+| `disabled`    | Yes      | `{"default":false,"type":"boolean"}`                                                                              |
+
+## list_macvlan_interfaces
+
+**List MACVLAN Interfaces** · Risk: **read**
+
+Lists MACVLAN interfaces (`/interface macvlan print detail`).
+
+| Parameter     | Required | Definition          |
+| ------------- | -------- | ------------------- |
+| `name_filter` | No       | `{"type":"string"}` |
+
+## update_macvlan_interface
+
+**Update MACVLAN Interface** · Risk: **write-idempotent**
+
+Updates a MACVLAN interface (`/interface macvlan set [find name=...]`). Supports `unset`.
+
+| Parameter     | Required | Definition                                                                                                                                                                                                                                                   |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`        | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `new_name`    | No       | Optional new name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                                     |
+| `interface`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `mode`        | No       | `{"type":"string","enum":["bridge","private","vepa"]}`                                                                                                                                                                                                       |
+| `mac_address` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `mtu`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `comment`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`    | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`       | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+
+## remove_macvlan_interface
+
+**Remove MACVLAN Interface** · Risk: **destructive**
+
+Deletes a MACVLAN interface (`/interface macvlan remove`).
+
+| Parameter | Required | Definition          |
+| --------- | -------- | ------------------- |
+| `name`    | Yes      | `{"type":"string"}` |
+
+## get_detect_internet
+
+**Get Detect-Internet Settings & State** · Risk: **read**
+
+Reads `/interface detect-internet print` configuration (detect/lan/wan/internet interface lists) and live per-interface state (`/interface detect-internet state print`).
+
+No tool-specific parameters.
+
+## update_detect_internet
+
+**Update Detect-Internet Settings** · Risk: **write-idempotent**
+
+Configures `/interface detect-internet set` — set `detect_interface_list`, `lan_interface_list`, `wan_interface_list`, or `internet_interface_list` (pass 'none' to disable).
+
+| Parameter                 | Required | Definition                                             |
+| ------------------------- | -------- | ------------------------------------------------------ |
+| `detect_interface_list`   | No       | Interface list to probe, or 'none' `{"type":"string"}` |
+| `lan_interface_list`      | No       | `{"type":"string"}`                                    |
+| `wan_interface_list`      | No       | `{"type":"string"}`                                    |
+| `internet_interface_list` | No       | `{"type":"string"}`                                    |

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_smb_settings",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "string",
+      "enum": ["yes", "no", "auto"]
+    },
+    "domain": {
+      "description": "Workgroup / SMB domain name",
+      "type": "string"
+    },
+    "interfaces": {
+      "description": "Allowed interface list or 'all'",
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

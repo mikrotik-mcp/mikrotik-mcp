@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_bonding_interface",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Bonding interface name, e.g. 'bond-uplink'"
+    },
+    "slaves": {
+      "type": "string",
+      "description": "Comma-separated member interfaces, e.g. 'sfp1,sfp2'"
+    },
+    "mode": {
+      "default": "802.3ad",
+      "description": "Bonding mode (default: 802.3ad / LACP)",
+      "type": "string",
+      "enum": [
+        "802.3ad",
+        "active-backup",
+        "balance-alb",
+        "balance-rr",
+        "balance-tlb",
+        "balance-xor",
+        "broadcast"
+      ]
+    },
+    "transmit_hash_policy": {
+      "description": "Transmit hash policy for 802.3ad / balance-xor",
+      "type": "string",
+      "enum": ["layer-2", "layer-2-and-3", "layer-3-and-4"]
+    },
+    "lacp_rate": {
+      "description": "LACPDU rate for 802.3ad",
+      "type": "string",
+      "enum": ["1sec", "30secs"]
+    },
+    "link_monitoring": {
+      "description": "Link monitoring method: mii, arp, none",
+      "type": "string",
+      "enum": ["mii", "arp", "none"]
+    },
+    "mii_interval": {
+      "description": "MII polling interval, e.g. '100ms'",
+      "type": "string"
+    },
+    "arp_ip_targets": {
+      "description": "Comma-separated ARP monitor target IPs",
+      "type": "string"
+    },
+    "primary": {
+      "description": "Primary slave interface for active-backup mode",
+      "type": "string"
+    },
+    "mtu": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "slaves", "mode", "disabled"],
+  "additionalProperties": false
+}

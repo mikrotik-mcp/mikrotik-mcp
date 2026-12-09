@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_zerotier",
+  "type": "object",
+  "properties": {
+    "include_peers": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": ["include_peers"],
+  "additionalProperties": false
+}

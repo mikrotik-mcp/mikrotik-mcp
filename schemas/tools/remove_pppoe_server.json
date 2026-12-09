@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "remove_pppoe_server",
+  "type": "object",
+  "properties": {
+    "service_name": {
+      "type": "string"
+    }
+  },
+  "required": ["service_name"],
+  "additionalProperties": false
+}

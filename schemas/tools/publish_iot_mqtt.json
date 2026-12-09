@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "publish_iot_mqtt",
+  "type": "object",
+  "properties": {
+    "broker": {
+      "type": "string",
+      "description": "Configured broker name"
+    },
+    "topic": {
+      "type": "string",
+      "description": "MQTT topic path"
+    },
+    "message": {
+      "type": "string",
+      "description": "Payload string"
+    },
+    "qos": {
+      "default": "0",
+      "type": "string",
+      "enum": ["0", "1", "2"]
+    },
+    "retain": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["broker", "topic", "message", "qos", "retain"],
+  "additionalProperties": false
+}

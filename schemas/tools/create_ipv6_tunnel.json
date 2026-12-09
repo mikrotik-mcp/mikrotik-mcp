@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_ipv6_tunnel",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": ["gre6", "ipipv6", "eoipv6", "6to4"],
+      "description": "Tunnel type: gre6, ipipv6, eoipv6, or 6to4"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Tunnel interface name, e.g. 'gre6-branch'"
+    },
+    "remote_address": {
+      "description": "Remote IPv6 (or IPv4 for 6to4) endpoint address",
+      "type": "string"
+    },
+    "local_address": {
+      "description": "Local endpoint address",
+      "type": "string"
+    },
+    "tunnel_id": {
+      "description": "Required for eoipv6 (0-65535)",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "keepalive": {
+      "type": "string"
+    },
+    "clamp_tcp_mss": {
+      "type": "boolean"
+    },
+    "ipsec_secret": {
+      "type": "string"
+    },
+    "mtu": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["type", "name", "disabled"],
+  "additionalProperties": false
+}

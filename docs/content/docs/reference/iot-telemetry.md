@@ -1,0 +1,131 @@
+---
+title: "IoT, LoRa, GPS & UPS"
+description: "MQTT/Bluetooth/GPIO/Modbus IoT, LoRaWAN gateways, GPS coordinates, and UPS monitoring (`/iot`, `/lora`, `/system gps`, `/system ups`)."
+---
+
+## Tools
+
+- [List IoT MQTT Brokers](#list_iot_mqtt_brokers)
+- [Add IoT MQTT Broker](#add_iot_mqtt_broker)
+- [Publish IoT MQTT Message](#publish_iot_mqtt)
+- [Get IoT Bluetooth, GPIO & Modbus Status](#get_iot_status)
+- [List LoRaWAN Gateways, Servers & Traffic](#list_lora)
+- [Get System GPS Settings & Live Coordinates](#get_system_gps)
+- [Update System GPS Settings](#update_system_gps)
+- [List & Monitor System UPS Units](#list_system_ups)
+- [Add System UPS Monitor](#add_system_ups)
+- [Remove System UPS](#remove_system_ups)
+
+## list_iot_mqtt_brokers
+
+**List IoT MQTT Brokers** · Risk: **read**
+
+Lists configured MQTT brokers (`/iot mqtt brokers print detail`). Requires the `iot` extra package.
+
+No tool-specific parameters.
+
+## add_iot_mqtt_broker
+
+**Add IoT MQTT Broker** · Risk: **write**
+
+Adds an MQTT broker connection (`/iot mqtt brokers add`) for IoT telemetry publishing.
+
+| Parameter      | Required | Definition                                                                                 |
+| -------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `name`         | Yes      | `{"type":"string"}`                                                                        |
+| `address`      | Yes      | Broker hostname or IP `{"type":"string"}`                                                  |
+| `port`         | Yes      | `{"default":1883,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `username`     | No       | `{"type":"string"}`                                                                        |
+| `password`     | No       | `{"type":"string"}`                                                                        |
+| `ssl`          | Yes      | `{"default":false,"type":"boolean"}`                                                       |
+| `auto_connect` | Yes      | `{"default":true,"type":"boolean"}`                                                        |
+| `client_id`    | No       | `{"type":"string"}`                                                                        |
+| `comment`      | No       | `{"type":"string"}`                                                                        |
+
+## publish_iot_mqtt
+
+**Publish IoT MQTT Message** · Risk: **write**
+
+Publishes a payload to an MQTT topic via a configured broker (`/iot mqtt publish`).
+
+| Parameter | Required | Definition                                             |
+| --------- | -------- | ------------------------------------------------------ |
+| `broker`  | Yes      | Configured broker name `{"type":"string"}`             |
+| `topic`   | Yes      | MQTT topic path `{"type":"string"}`                    |
+| `message` | Yes      | Payload string `{"type":"string"}`                     |
+| `qos`     | Yes      | `{"default":"0","type":"string","enum":["0","1","2"]}` |
+| `retain`  | Yes      | `{"default":false,"type":"boolean"}`                   |
+
+## get_iot_status
+
+**Get IoT Bluetooth, GPIO & Modbus Status** · Risk: **read**
+
+Inspects `/iot bluetooth print detail`, `/iot gpio digital print`, `/iot gpio analog print`, and `/iot modbus print`.
+
+No tool-specific parameters.
+
+## list_lora
+
+**List LoRaWAN Gateways, Servers & Traffic** · Risk: **read**
+
+Inspects LoRaWAN gateway interfaces (`/lora print detail`), network servers (`/lora servers print`), and recent LoRa packets (`/lora traffic print`). Requires the `lora` extra package.
+
+| Parameter         | Required | Definition                           |
+| ----------------- | -------- | ------------------------------------ |
+| `include_traffic` | Yes      | `{"default":false,"type":"boolean"}` |
+
+## get_system_gps
+
+**Get System GPS Settings & Live Coordinates** · Risk: **read**
+
+Reads GPS configuration (`/system gps print`) and live fix (`/system gps monitor once`) — latitude, longitude, altitude, speed, satellites, and validity.
+
+No tool-specific parameters.
+
+## update_system_gps
+
+**Update System GPS Settings** · Risk: **write-idempotent**
+
+Configures `/system gps set` — enable/disable, port, channel, coordinate-format, set-system-time.
+
+| Parameter           | Required | Definition                                                                  |
+| ------------------- | -------- | --------------------------------------------------------------------------- |
+| `enabled`           | No       | `{"type":"boolean"}`                                                        |
+| `port`              | No       | `{"type":"string"}`                                                         |
+| `channel`           | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `coordinate_format` | No       | `{"type":"string","enum":["dd","dms","ddm"]}`                               |
+| `set_system_time`   | No       | `{"type":"boolean"}`                                                        |
+
+## list_system_ups
+
+**List & Monitor System UPS Units** · Risk: **read**
+
+Lists APC/USB/serial UPS units (`/system ups print detail`) and optionally runs `/system ups monitor once`.
+
+| Parameter      | Required | Definition                                                                 |
+| -------------- | -------- | -------------------------------------------------------------------------- |
+| `monitor_name` | No       | Optional UPS name to monitor live battery/load metrics `{"type":"string"}` |
+
+## add_system_ups
+
+**Add System UPS Monitor** · Risk: **write**
+
+Registers a connected UPS unit (`/system ups add`) for battery monitoring and graceful hibernation.
+
+| Parameter      | Required | Definition                                                       |
+| -------------- | -------- | ---------------------------------------------------------------- |
+| `name`         | Yes      | `{"type":"string"}`                                              |
+| `port`         | Yes      | Serial/USB port, e.g. 'usbhid1' or 'serial0' `{"type":"string"}` |
+| `min_runtime`  | No       | Hibernate threshold runtime, e.g. '5m' `{"type":"string"}`       |
+| `offline_time` | No       | `{"type":"string"}`                                              |
+| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                             |
+
+## remove_system_ups
+
+**Remove System UPS** · Risk: **destructive**
+
+Removes a UPS entry (`/system ups remove [find name=...]`).
+
+| Parameter | Required | Definition          |
+| --------- | -------- | ------------------- |
+| `name`    | Yes      | `{"type":"string"}` |

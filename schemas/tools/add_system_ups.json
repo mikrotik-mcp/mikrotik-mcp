@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_system_ups",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "port": {
+      "type": "string",
+      "description": "Serial/USB port, e.g. 'usbhid1' or 'serial0'"
+    },
+    "min_runtime": {
+      "description": "Hibernate threshold runtime, e.g. '5m'",
+      "type": "string"
+    },
+    "offline_time": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "port", "disabled"],
+  "additionalProperties": false
+}

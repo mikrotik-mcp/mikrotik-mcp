@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_ip_dhcp_relays",
+  "type": "object",
+  "properties": {
+    "name_filter": {
+      "type": "string"
+    },
+    "interface_filter": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

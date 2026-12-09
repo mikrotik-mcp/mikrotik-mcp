@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ping_speed",
+  "type": "object",
+  "properties": {
+    "address": {
+      "type": "string",
+      "description": "Target IPv4/IPv6 address"
+    },
+    "duration": {
+      "default": "5s",
+      "description": "Test duration, e.g. '5s'",
+      "type": "string"
+    },
+    "size": {
+      "description": "ICMP packet size in bytes",
+      "type": "integer",
+      "minimum": 28,
+      "maximum": 65500
+    },
+    "interval": {
+      "type": "string"
+    },
+    "vrf": {
+      "type": "string"
+    }
+  },
+  "required": ["address", "duration"],
+  "additionalProperties": false
+}

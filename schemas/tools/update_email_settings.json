@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_email_settings",
+  "type": "object",
+  "properties": {
+    "server": {
+      "description": "SMTP server hostname or IP",
+      "type": "string"
+    },
+    "port": {
+      "description": "SMTP port (e.g. 587, 465, 25)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "tls": {
+      "description": "TLS mode: no, yes, starttls",
+      "type": "string",
+      "enum": ["no", "yes", "starttls"]
+    },
+    "from": {
+      "description": "Default sender address",
+      "type": "string"
+    },
+    "user": {
+      "description": "SMTP username",
+      "type": "string"
+    },
+    "password": {
+      "description": "SMTP password",
+      "type": "string"
+    },
+    "vrf": {
+      "description": "Routing VRF name",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

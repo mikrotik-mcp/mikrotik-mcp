@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_mpls_settings",
+  "type": "object",
+  "properties": {
+    "dynamic_label_range": {
+      "description": "e.g. '16-1048575'",
+      "type": "string"
+    },
+    "propagate_ttl": {
+      "type": "boolean"
+    },
+    "allow_fast_path": {
+      "type": "boolean"
+    },
+    "unset": {
+      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
+    }
+  },
+  "additionalProperties": false
+}

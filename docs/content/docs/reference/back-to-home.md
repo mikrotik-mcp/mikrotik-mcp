@@ -1,0 +1,62 @@
+---
+title: "Back to Home VPN"
+description: "MikroTik RouterOS v7 Back to Home WireGuard VPN users and status (`/interface back-to-home-vpn`, `/interface back-to-home-user`)."
+---
+
+## Tools
+
+- [List Back to Home VPN Users](#list_back_to_home_users)
+- [Add Back to Home VPN User](#add_back_to_home_user)
+- [Update Back to Home VPN User](#update_back_to_home_user)
+- [Remove Back to Home VPN User](#remove_back_to_home_user)
+
+## list_back_to_home_users
+
+**List Back to Home VPN Users** · Risk: **read**
+
+Lists Back to Home (BTH) WireGuard VPN users configured on RouterOS v7 (`/interface back-to-home-user print detail`) along with `/interface back-to-home-vpn` status.
+
+| Parameter            | Required | Definition                                                                                |
+| -------------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `name_filter`        | No       | Partial username match `{"type":"string"}`                                                |
+| `include_vpn_status` | Yes      | Also print `/interface back-to-home-vpn print detail` `{"default":true,"type":"boolean"}` |
+
+## add_back_to_home_user
+
+**Add Back to Home VPN User** · Risk: **write**
+
+Creates a new Back to Home VPN user (`/interface back-to-home-user add`) on RouterOS v7 (requires `/ip cloud set back-to-home-vpn=enabled` on supported ARM/ARM64/Tile devices).
+
+| Parameter   | Required | Definition                                                      |
+| ----------- | -------- | --------------------------------------------------------------- |
+| `name`      | Yes      | Username / device label `{"type":"string"}`                     |
+| `allow_lan` | Yes      | Allow access to LAN subnets `{"default":true,"type":"boolean"}` |
+| `expires`   | No       | Optional expiry date/time `{"type":"string"}`                   |
+| `comment`   | No       | `{"type":"string"}`                                             |
+| `disabled`  | Yes      | `{"default":false,"type":"boolean"}`                            |
+
+## update_back_to_home_user
+
+**Update Back to Home VPN User** · Risk: **write-idempotent**
+
+Modifies an existing Back to Home VPN user (`/interface back-to-home-user set [find name=...]`). Supports `unset`.
+
+| Parameter   | Required | Definition                                                                                                                                                                                                                                                   |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`      | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `new_name`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `allow_lan` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `expires`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`     | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+
+## remove_back_to_home_user
+
+**Remove Back to Home VPN User** · Risk: **destructive**
+
+Revokes and removes a Back to Home VPN user (`/interface back-to-home-user remove`).
+
+| Parameter | Required | Definition          |
+| --------- | -------- | ------------------- |
+| `name`    | Yes      | `{"type":"string"}` |

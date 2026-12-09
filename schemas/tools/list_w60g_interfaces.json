@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_w60g_interfaces",
+  "type": "object",
+  "properties": {
+    "monitor_name": {
+      "description": "Optional w60g interface name to read live RSSI/MCS/distance",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_iot_mqtt_broker",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "address": {
+      "type": "string",
+      "description": "Broker hostname or IP"
+    },
+    "port": {
+      "default": 1883,
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "username": {
+      "type": "string"
+    },
+    "password": {
+      "type": "string"
+    },
+    "ssl": {
+      "default": false,
+      "type": "boolean"
+    },
+    "auto_connect": {
+      "default": true,
+      "type": "boolean"
+    },
+    "client_id": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    }
+  },
+  "required": ["name", "address", "port", "ssl", "auto_connect"],
+  "additionalProperties": false
+}

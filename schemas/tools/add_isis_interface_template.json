@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_isis_interface_template",
+  "type": "object",
+  "properties": {
+    "instance": {
+      "type": "string",
+      "description": "IS-IS instance name"
+    },
+    "interfaces": {
+      "type": "string",
+      "description": "Comma-separated interface names"
+    },
+    "levels": {
+      "type": "string",
+      "enum": ["l1", "l2", "l1,l2"]
+    },
+    "passive": {
+      "default": false,
+      "type": "boolean"
+    },
+    "hello_interval": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["instance", "interfaces", "passive", "disabled"],
+  "additionalProperties": false
+}

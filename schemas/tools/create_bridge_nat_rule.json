@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_bridge_nat_rule",
+  "type": "object",
+  "properties": {
+    "chain": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": ["srcnat", "dstnat"]
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "action": {
+      "type": "string",
+      "description": "Action: 'src-nat', 'dst-nat', 'redirect', 'accept', 'drop', 'arp-reply', 'mark-packet'"
+    },
+    "in_bridge": {
+      "type": "string"
+    },
+    "out_bridge": {
+      "type": "string"
+    },
+    "in_interface": {
+      "type": "string"
+    },
+    "out_interface": {
+      "type": "string"
+    },
+    "src_mac_address": {
+      "type": "string"
+    },
+    "dst_mac_address": {
+      "type": "string"
+    },
+    "mac_protocol": {
+      "type": "string"
+    },
+    "to_src_mac_address": {
+      "type": "string"
+    },
+    "to_dst_mac_address": {
+      "type": "string"
+    },
+    "to_arp_reply_mac_address": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["chain", "action", "disabled"],
+  "additionalProperties": false
+}

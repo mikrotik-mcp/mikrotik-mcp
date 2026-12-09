@@ -255,6 +255,76 @@
       "tools": ["get_vlan_segmentation_guide", "design_network_segment"]
     },
     {
+      "slug": "bonding",
+      "label": "Bonding (LAG / LACP)",
+      "group": "Interfaces",
+      "description": "Link aggregation and 802.3ad LACP bonding interfaces (`/interface bonding`).",
+      "alwaysOn": false,
+      "tools": [
+        "create_bonding_interface",
+        "list_bonding_interfaces",
+        "monitor_bonding_interface",
+        "update_bonding_interface",
+        "remove_bonding_interface"
+      ]
+    },
+    {
+      "slug": "vrrp",
+      "label": "VRRP (High Availability)",
+      "group": "Interfaces",
+      "description": "Virtual Router Redundancy Protocol active/standby failover (`/interface vrrp`).",
+      "alwaysOn": false,
+      "tools": [
+        "create_vrrp_interface",
+        "list_vrrp_interfaces",
+        "update_vrrp_interface",
+        "remove_vrrp_interface"
+      ]
+    },
+    {
+      "slug": "macvlan",
+      "label": "MACVLAN & Detect Internet",
+      "group": "Interfaces",
+      "description": "Virtual MACVLAN interfaces and automatic WAN/LAN internet detection (`/interface macvlan`, `/interface detect-internet`).",
+      "alwaysOn": false,
+      "tools": [
+        "create_macvlan_interface",
+        "list_macvlan_interfaces",
+        "update_macvlan_interface",
+        "remove_macvlan_interface",
+        "get_detect_internet",
+        "update_detect_internet"
+      ]
+    },
+    {
+      "slug": "lte",
+      "label": "LTE / 5G Cellular",
+      "group": "Interfaces",
+      "description": "Cellular LTE/5G modems, live signal monitoring, and APN profiles (`/interface lte`).",
+      "alwaysOn": false,
+      "tools": [
+        "list_lte_interfaces",
+        "monitor_lte_interface",
+        "update_lte_interface",
+        "list_lte_apn_profiles",
+        "create_lte_apn_profile",
+        "remove_lte_apn_profile"
+      ]
+    },
+    {
+      "slug": "ipv6-tunnels",
+      "label": "IPv6 Tunnels",
+      "group": "VPN",
+      "description": "GRE6, IPIPv6, EoIPv6, and 6to4 IPv6 encapsulation tunnels (`/interface gre6|ipipv6|eoipv6|6to4`).",
+      "alwaysOn": false,
+      "tools": [
+        "create_ipv6_tunnel",
+        "list_ipv6_tunnels",
+        "update_ipv6_tunnel",
+        "remove_ipv6_tunnel"
+      ]
+    },
+    {
       "slug": "bridge",
       "label": "Bridge",
       "group": "Interfaces",
@@ -272,6 +342,24 @@
         "list_bridge_hosts",
         "add_bridge_vlan",
         "list_bridge_vlans"
+      ]
+    },
+    {
+      "slug": "bridge-firewall",
+      "label": "Bridge Firewall & MDB",
+      "group": "Interfaces",
+      "description": "Layer-2 bridge filter rules, bridge NAT rules, and IGMP/MLD multicast database (`/interface bridge filter|nat|mdb`).",
+      "alwaysOn": false,
+      "tools": [
+        "create_bridge_filter_rule",
+        "list_bridge_filter_rules",
+        "update_bridge_filter_rule",
+        "remove_bridge_filter_rule",
+        "create_bridge_nat_rule",
+        "list_bridge_nat_rules",
+        "update_bridge_nat_rule",
+        "remove_bridge_nat_rule",
+        "list_bridge_mdb"
       ]
     },
     {
@@ -348,6 +436,52 @@
       "description": "Power-over-Ethernet status and configuration (`/interface ethernet poe`).",
       "alwaysOn": false,
       "tools": ["get_poe_monitor", "list_poe", "get_poe_settings"]
+    },
+    {
+      "slug": "pppoe",
+      "label": "PPPoE",
+      "group": "Interfaces",
+      "description": "PPPoE client WAN uplinks and PPPoE server instances (`/interface pppoe-client`, `/interface pppoe-server`).",
+      "alwaysOn": false,
+      "tools": [
+        "create_pppoe_client",
+        "list_pppoe_clients",
+        "monitor_pppoe_client",
+        "update_pppoe_client",
+        "remove_pppoe_client",
+        "create_pppoe_server",
+        "list_pppoe_servers",
+        "update_pppoe_server",
+        "remove_pppoe_server"
+      ]
+    },
+    {
+      "slug": "back-to-home",
+      "label": "Back to Home VPN",
+      "group": "VPN",
+      "description": "MikroTik RouterOS v7 Back to Home WireGuard VPN users and status (`/interface back-to-home-vpn`, `/interface back-to-home-user`).",
+      "alwaysOn": false,
+      "tools": [
+        "list_back_to_home_users",
+        "add_back_to_home_user",
+        "update_back_to_home_user",
+        "remove_back_to_home_user"
+      ]
+    },
+    {
+      "slug": "zerotier",
+      "label": "ZeroTier SD-WAN",
+      "group": "VPN",
+      "description": "ZeroTier instances, network interfaces, peers, and self-hosted controller (`/zerotier`).",
+      "alwaysOn": false,
+      "tools": [
+        "list_zerotier",
+        "update_zerotier_instance",
+        "add_zerotier_interface",
+        "update_zerotier_interface",
+        "remove_zerotier_interface",
+        "list_zerotier_controller"
+      ]
     },
     {
       "slug": "switch-settings",
@@ -437,6 +571,78 @@
         "get_connection_tracking_settings",
         "update_connection_tracking_settings",
         "list_firewall_connections"
+      ]
+    },
+    {
+      "slug": "ip-vrf",
+      "label": "IP VRF",
+      "group": "Addressing & Routing",
+      "description": "Virtual Routing and Forwarding instances (`/ip vrf`).",
+      "alwaysOn": false,
+      "tools": ["create_ip_vrf", "list_ip_vrfs", "update_ip_vrf", "remove_ip_vrf"]
+    },
+    {
+      "slug": "ip-dhcp-relay",
+      "label": "IPv4 DHCP Relay",
+      "group": "Addressing & Routing",
+      "description": "IPv4 DHCP relay agents with Option 82 support (`/ip dhcp-relay`).",
+      "alwaysOn": false,
+      "tools": [
+        "add_ip_dhcp_relay",
+        "list_ip_dhcp_relays",
+        "update_ip_dhcp_relay",
+        "remove_ip_dhcp_relay"
+      ]
+    },
+    {
+      "slug": "ip-storage-services",
+      "label": "SMB, TFTP & Media",
+      "group": "Services",
+      "description": "SMB file sharing, TFTP provisioning server, and DLNA media server (`/ip smb|tftp|media`).",
+      "alwaysOn": false,
+      "tools": [
+        "get_smb_settings",
+        "update_smb_settings",
+        "add_smb_share",
+        "remove_smb_share",
+        "list_tftp_rules",
+        "add_tftp_rule",
+        "remove_tftp_rule",
+        "get_media_settings",
+        "update_media_settings"
+      ]
+    },
+    {
+      "slug": "mpls",
+      "label": "MPLS & LDP",
+      "group": "Routing",
+      "description": "MPLS interfaces, LDP instances/neighbors, forwarding table, label bindings, and traffic engineering (`/mpls`).",
+      "alwaysOn": false,
+      "tools": [
+        "list_mpls_interfaces",
+        "add_mpls_interface",
+        "remove_mpls_interface",
+        "list_mpls_ldp",
+        "create_mpls_ldp_instance",
+        "add_mpls_ldp_interface",
+        "get_mpls_forwarding_table",
+        "list_mpls_traffic_eng",
+        "update_mpls_settings"
+      ]
+    },
+    {
+      "slug": "routing-isis",
+      "label": "Routing — IS-IS & Stats",
+      "group": "Routing",
+      "description": "IS-IS routing instances, interface templates, neighbors, LSPs, and routing engine stats (`/routing isis`, `/routing stats`).",
+      "alwaysOn": false,
+      "tools": [
+        "list_isis_instances",
+        "create_isis_instance",
+        "update_isis_instance",
+        "remove_isis_instance",
+        "add_isis_interface_template",
+        "get_routing_stats"
       ]
     },
     {
@@ -1772,6 +1978,70 @@
       ]
     },
     {
+      "slug": "hardware-partitions",
+      "label": "Partitions & Hardware Resources",
+      "group": "System & Ops",
+      "description": "Flash dual-boot partitions and USB/PCI/IRQ hardware inventory (`/partitions`, `/system resource usb|pci|irq`).",
+      "alwaysOn": false,
+      "tools": [
+        "list_partitions",
+        "activate_partition",
+        "repartition_flash",
+        "get_system_hardware_resources"
+      ]
+    },
+    {
+      "slug": "iot-telemetry",
+      "label": "IoT, LoRa, GPS & UPS",
+      "group": "System & Ops",
+      "description": "MQTT/Bluetooth/GPIO/Modbus IoT, LoRaWAN gateways, GPS coordinates, and UPS monitoring (`/iot`, `/lora`, `/system gps`, `/system ups`).",
+      "alwaysOn": false,
+      "tools": [
+        "list_iot_mqtt_brokers",
+        "add_iot_mqtt_broker",
+        "publish_iot_mqtt",
+        "get_iot_status",
+        "list_lora",
+        "get_system_gps",
+        "update_system_gps",
+        "list_system_ups",
+        "add_system_ups",
+        "remove_system_ups"
+      ]
+    },
+    {
+      "slug": "enterprise-packages",
+      "label": "Enterprise Packages (Dude, TR-069, CALEA)",
+      "group": "System & Ops",
+      "description": "The Dude server, TR-069 CWMP client, and IP/Bridge CALEA rules (`/dude`, `/tr069-client`, `/ip calea`, `/interface bridge calea`).",
+      "alwaysOn": false,
+      "tools": [
+        "get_dude_status",
+        "update_dude_settings",
+        "get_tr069_client",
+        "update_tr069_client",
+        "list_calea_rules"
+      ]
+    },
+    {
+      "slug": "specialty-hardware",
+      "label": "Specialty Hardware & Legacy Menus",
+      "group": "System & Ops",
+      "description": "60 GHz wireless (w60g), HWMP+ mesh, serial PPP, LCD, special-login console server, and IP packing (`/interface w60g|mesh|ppp-client|ppp-server`, `/system lcd`, `/special-login`, `/ip packing`).",
+      "alwaysOn": false,
+      "tools": [
+        "list_w60g_interfaces",
+        "list_mesh_interfaces",
+        "list_serial_ppp",
+        "get_system_lcd",
+        "update_system_lcd",
+        "list_special_logins",
+        "add_special_login",
+        "remove_special_login",
+        "list_ip_packing"
+      ]
+    },
+    {
       "slug": "firmware-lifecycle",
       "label": "Firmware Lifecycle",
       "group": "System & Ops",
@@ -1879,6 +2149,29 @@
       "description": "Bandwidth-test server settings and sessions (`/tool bandwidth-server`).",
       "alwaysOn": false,
       "tools": ["get_bandwidth_server", "update_bandwidth_server", "list_bandwidth_server_sessions"]
+    },
+    {
+      "slug": "tool-email",
+      "label": "E-mail (SMTP)",
+      "group": "Tools",
+      "description": "Router SMTP client settings and outbound e-mail delivery (`/tool e-mail`).",
+      "alwaysOn": false,
+      "tools": ["get_email_settings", "update_email_settings", "send_router_email"]
+    },
+    {
+      "slug": "tool-diagnostics-extra",
+      "label": "Diagnostics Extra",
+      "group": "Tools",
+      "description": "MAC scan, ICMP ping-speed, RFC 2136 DNS update, and serial sigwatch (`/tool mac-scan|ping-speed|dns-update|sigwatch`).",
+      "alwaysOn": false,
+      "tools": [
+        "mac_scan",
+        "ping_speed",
+        "dns_update",
+        "list_sigwatch",
+        "add_sigwatch",
+        "remove_sigwatch"
+      ]
     },
     {
       "slug": "tool-flood-ping",
@@ -2119,7 +2412,9 @@
         "export_user_config",
         "set_user_ssh_keys",
         "list_user_ssh_keys",
-        "remove_user_ssh_key"
+        "remove_user_ssh_key",
+        "get_user_aaa",
+        "update_user_aaa"
       ]
     },
     {
@@ -3331,6 +3626,234 @@
       "ui": null
     },
     {
+      "name": "create_bonding_interface",
+      "module": "bonding",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_bonding_interfaces",
+      "module": "bonding",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "monitor_bonding_interface",
+      "module": "bonding",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_bonding_interface",
+      "module": "bonding",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_bonding_interface",
+      "module": "bonding",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "create_vrrp_interface",
+      "module": "vrrp",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_vrrp_interfaces",
+      "module": "vrrp",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_vrrp_interface",
+      "module": "vrrp",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_vrrp_interface",
+      "module": "vrrp",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "create_macvlan_interface",
+      "module": "macvlan",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_macvlan_interfaces",
+      "module": "macvlan",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_macvlan_interface",
+      "module": "macvlan",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_macvlan_interface",
+      "module": "macvlan",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_detect_internet",
+      "module": "macvlan",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_detect_internet",
+      "module": "macvlan",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_lte_interfaces",
+      "module": "lte",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "monitor_lte_interface",
+      "module": "lte",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_lte_interface",
+      "module": "lte",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_lte_apn_profiles",
+      "module": "lte",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "create_lte_apn_profile",
+      "module": "lte",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_lte_apn_profile",
+      "module": "lte",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "create_ipv6_tunnel",
+      "module": "ipv6-tunnels",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_ipv6_tunnels",
+      "module": "ipv6-tunnels",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_ipv6_tunnel",
+      "module": "ipv6-tunnels",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_ipv6_tunnel",
+      "module": "ipv6-tunnels",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "create_bridge",
       "module": "bridge",
       "group": "Interfaces",
@@ -3429,6 +3952,90 @@
     {
       "name": "list_bridge_vlans",
       "module": "bridge",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "create_bridge_filter_rule",
+      "module": "bridge-firewall",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_bridge_filter_rules",
+      "module": "bridge-firewall",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_bridge_filter_rule",
+      "module": "bridge-firewall",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_bridge_filter_rule",
+      "module": "bridge-firewall",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "create_bridge_nat_rule",
+      "module": "bridge-firewall",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_bridge_nat_rules",
+      "module": "bridge-firewall",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_bridge_nat_rule",
+      "module": "bridge-firewall",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_bridge_nat_rule",
+      "module": "bridge-firewall",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_bridge_mdb",
+      "module": "bridge-firewall",
       "group": "Interfaces",
       "noDevice": false,
       "requires": null,
@@ -3825,6 +4432,178 @@
       }
     },
     {
+      "name": "create_pppoe_client",
+      "module": "pppoe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_pppoe_clients",
+      "module": "pppoe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "monitor_pppoe_client",
+      "module": "pppoe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_pppoe_client",
+      "module": "pppoe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_pppoe_client",
+      "module": "pppoe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "create_pppoe_server",
+      "module": "pppoe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_pppoe_servers",
+      "module": "pppoe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_pppoe_server",
+      "module": "pppoe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_pppoe_server",
+      "module": "pppoe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_back_to_home_users",
+      "module": "back-to-home",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "add_back_to_home_user",
+      "module": "back-to-home",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_back_to_home_user",
+      "module": "back-to-home",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_back_to_home_user",
+      "module": "back-to-home",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_zerotier",
+      "module": "zerotier",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_zerotier_instance",
+      "module": "zerotier",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_zerotier_interface",
+      "module": "zerotier",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_zerotier_interface",
+      "module": "zerotier",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_zerotier_interface",
+      "module": "zerotier",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_zerotier_controller",
+      "module": "zerotier",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
       "name": "list_switches",
       "module": "switch-settings",
       "group": "Switch",
@@ -4160,6 +4939,306 @@
       "name": "list_firewall_connections",
       "module": "ip-settings",
       "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "create_ip_vrf",
+      "module": "ip-vrf",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_ip_vrfs",
+      "module": "ip-vrf",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_ip_vrf",
+      "module": "ip-vrf",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_ip_vrf",
+      "module": "ip-vrf",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_ip_dhcp_relay",
+      "module": "ip-dhcp-relay",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_ip_dhcp_relays",
+      "module": "ip-dhcp-relay",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_ip_dhcp_relay",
+      "module": "ip-dhcp-relay",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_ip_dhcp_relay",
+      "module": "ip-dhcp-relay",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_smb_settings",
+      "module": "ip-storage-services",
+      "group": "Services",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_smb_settings",
+      "module": "ip-storage-services",
+      "group": "Services",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_smb_share",
+      "module": "ip-storage-services",
+      "group": "Services",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_smb_share",
+      "module": "ip-storage-services",
+      "group": "Services",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_tftp_rules",
+      "module": "ip-storage-services",
+      "group": "Services",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "add_tftp_rule",
+      "module": "ip-storage-services",
+      "group": "Services",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_tftp_rule",
+      "module": "ip-storage-services",
+      "group": "Services",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_media_settings",
+      "module": "ip-storage-services",
+      "group": "Services",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_media_settings",
+      "module": "ip-storage-services",
+      "group": "Services",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_mpls_interfaces",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "add_mpls_interface",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_mpls_interface",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_mpls_ldp",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "create_mpls_ldp_instance",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_mpls_ldp_interface",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_mpls_forwarding_table",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_mpls_traffic_eng",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_mpls_settings",
+      "module": "mpls",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_isis_instances",
+      "module": "routing-isis",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "create_isis_instance",
+      "module": "routing-isis",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_isis_instance",
+      "module": "routing-isis",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_isis_instance",
+      "module": "routing-isis",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_isis_interface_template",
+      "module": "routing-isis",
+      "group": "Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_routing_stats",
+      "module": "routing-isis",
+      "group": "Routing",
       "noDevice": false,
       "requires": null,
       "ui": {
@@ -10217,6 +11296,294 @@
       "ui": null
     },
     {
+      "name": "list_partitions",
+      "module": "hardware-partitions",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "activate_partition",
+      "module": "hardware-partitions",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "repartition_flash",
+      "module": "hardware-partitions",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_system_hardware_resources",
+      "module": "hardware-partitions",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_iot_mqtt_brokers",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "add_iot_mqtt_broker",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "publish_iot_mqtt",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_iot_status",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_lora",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "get_system_gps",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_system_gps",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_system_ups",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "add_system_ups",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_system_ups",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_dude_status",
+      "module": "enterprise-packages",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_dude_settings",
+      "module": "enterprise-packages",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_tr069_client",
+      "module": "enterprise-packages",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_tr069_client",
+      "module": "enterprise-packages",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_calea_rules",
+      "module": "enterprise-packages",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_w60g_interfaces",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_mesh_interfaces",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_serial_ppp",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "get_system_lcd",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_system_lcd",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_special_logins",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "add_special_login",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_special_login",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_ip_packing",
+      "module": "specialty-hardware",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
       "name": "firmware_check",
       "module": "firmware-lifecycle",
       "group": "System & Ops",
@@ -10587,6 +11954,86 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "get_email_settings",
+      "module": "tool-email",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_email_settings",
+      "module": "tool-email",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "send_router_email",
+      "module": "tool-email",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "mac_scan",
+      "module": "tool-diagnostics-extra",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "ping_speed",
+      "module": "tool-diagnostics-extra",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "dns_update",
+      "module": "tool-diagnostics-extra",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_sigwatch",
+      "module": "tool-diagnostics-extra",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "add_sigwatch",
+      "module": "tool-diagnostics-extra",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "remove_sigwatch",
+      "module": "tool-diagnostics-extra",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "flood_ping",
@@ -11526,6 +12973,26 @@
     },
     {
       "name": "remove_user_ssh_key",
+      "module": "users",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_user_aaa",
+      "module": "users",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_user_aaa",
       "module": "users",
       "group": "System & Ops",
       "noDevice": false,

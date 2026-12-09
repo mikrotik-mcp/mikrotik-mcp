@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mac_scan",
+  "type": "object",
+  "properties": {
+    "interface": {
+      "type": "string",
+      "description": "Interface to scan, e.g. 'bridge' or 'ether2'"
+    },
+    "duration": {
+      "default": "5s",
+      "description": "Scan duration, e.g. '5s' (max 30s)",
+      "type": "string"
+    }
+  },
+  "required": ["interface", "duration"],
+  "additionalProperties": false
+}

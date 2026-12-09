@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_system_ups",
+  "type": "object",
+  "properties": {
+    "monitor_name": {
+      "description": "Optional UPS name to monitor live battery/load metrics",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

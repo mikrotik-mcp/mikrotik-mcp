@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create_vrrp_interface",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "VRRP interface name, e.g. 'vrrp-lan'"
+    },
+    "interface": {
+      "type": "string",
+      "description": "Underlying parent interface, e.g. 'bridge' or 'ether1'"
+    },
+    "vrid": {
+      "default": 1,
+      "description": "Virtual Router ID (1-255)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255
+    },
+    "priority": {
+      "default": 100,
+      "description": "Priority (higher becomes master)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 254
+    },
+    "interval": {
+      "description": "Advertisement interval, e.g. '1s'",
+      "type": "string"
+    },
+    "preemption_mode": {
+      "description": "Allow higher-priority router to preempt master",
+      "type": "boolean"
+    },
+    "version": {
+      "description": "VRRP protocol version: '2' or '3'",
+      "type": "string",
+      "enum": ["2", "3"]
+    },
+    "v3_protocol": {
+      "description": "Address family for VRRP v3: 'ipv4' or 'ipv6'",
+      "type": "string",
+      "enum": ["ipv4", "ipv6"]
+    },
+    "authentication": {
+      "type": "string",
+      "enum": ["none", "simple", "ah"]
+    },
+    "password": {
+      "type": "string"
+    },
+    "sync_connection_tracking": {
+      "description": "Sync firewall conntrack state between VRRP peers (RouterOS v7)",
+      "type": "boolean"
+    },
+    "group_authority": {
+      "description": "Group authority VRRP interface name",
+      "type": "string"
+    },
+    "on_master": {
+      "description": "Script to run when transitioning to master",
+      "type": "string"
+    },
+    "on_backup": {
+      "description": "Script to run when transitioning to backup",
+      "type": "string"
+    },
+    "on_fail": {
+      "description": "Script to run on VRRP failure",
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "interface", "vrid", "priority", "disabled"],
+  "additionalProperties": false
+}

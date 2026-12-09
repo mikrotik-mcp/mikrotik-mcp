@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_pppoe_clients",
+  "type": "object",
+  "properties": {
+    "name_filter": {
+      "description": "Partial name match",
+      "type": "string"
+    },
+    "interface_filter": {
+      "description": "Exact underlying interface name",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

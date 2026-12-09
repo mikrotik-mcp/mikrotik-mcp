@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "remove_special_login",
+  "type": "object",
+  "properties": {
+    "user": {
+      "type": "string"
+    }
+  },
+  "required": ["user"],
+  "additionalProperties": false
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "monitor_bonding_interface",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Bonding interface name"
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

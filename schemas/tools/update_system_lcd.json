@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_system_lcd",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "read_only_mode": {
+      "type": "boolean"
+    },
+    "backlight_timeout": {
+      "description": "e.g. '30m' or 'never'",
+      "type": "string"
+    },
+    "pin": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

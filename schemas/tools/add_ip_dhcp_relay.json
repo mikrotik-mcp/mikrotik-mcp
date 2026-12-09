@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_ip_dhcp_relay",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Relay instance name"
+    },
+    "interface": {
+      "type": "string",
+      "description": "Interface facing DHCP clients"
+    },
+    "dhcp_server": {
+      "type": "string",
+      "description": "Comma-separated upstream DHCP server IPv4 address(es)"
+    },
+    "local_address": {
+      "description": "Local source IPv4 address for relayed packets",
+      "type": "string"
+    },
+    "delay_threshold": {
+      "description": "Only relay packets older than this duration, e.g. '2s'",
+      "type": "string"
+    },
+    "add_relay_info": {
+      "description": "Insert DHCP Option 82 relay agent info",
+      "type": "boolean"
+    },
+    "relay_info_remote_id": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "interface", "dhcp_server", "disabled"],
+  "additionalProperties": false
+}

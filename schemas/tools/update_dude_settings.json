@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_dude_settings",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "data_directory": {
+      "description": "Storage path for Dude DB, e.g. 'usb1/dude'",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}
