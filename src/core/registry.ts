@@ -22,6 +22,7 @@ import {
   unknownDeviceMessage,
 } from "./runtime";
 import { evaluateAccess, getAccessPolicy, recordDenial } from "./access";
+import { evaluateRbac } from "../transport/auth";
 import { checkApproval, needsApproval } from "./approvals";
 import type { ToolRequires } from "./capability";
 import { explainUnmet } from "./capability";
@@ -246,6 +247,12 @@ export interface RegisterOptions {
    * a ChatGPT Apps connector) until authentication is in place.
    */
   readOnly?: boolean;
+  /**
+   * Optional RBAC roles bound to this MCP server session (set by HTTP OAuth/JWT
+   * authentication). When present, every non-dispatcher tool call is checked
+   * against `evaluateRbac(roles, tool, risk)` before any device I/O.
+   */
+  rbacRoles?: Array<"viewer" | "vpn-operator" | "firewall-admin" | "operator" | "admin">;
 }
 
 /**
@@ -623,6 +630,16 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         const build = SAFE_MODE_CONTROL.has(def.name) ? null : buildStatus();
         if (build)
           return { content: [{ type: "text", text: buildWaitMessage(build) }], isError: true };
+
+        // ── RBAC guard (when the session carries authenticated HTTP roles).
+        if (opts.rbacRoles && opts.rbacRoles.length > 0 && !def.dispatcher) {
+          const rbac = evaluateRbac(opts.rbacRoles, def.name, risk);
+          if (!rbac.allowed) {
+            const text = `Access denied (RBAC): ${rbac.reason}`;
+            logger.warn(text);
+            return { content: [{ type: "text", text }], isError: true };
+          }
+        }
 
         // ── Access scope. First guard in the chain, before any device I/O and
         // before the capability probe: an out-of-scope call must not be able to

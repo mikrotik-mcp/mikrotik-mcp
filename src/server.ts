@@ -215,7 +215,12 @@ export interface CreatedServer {
   readOnly: boolean;
 }
 
-export function createServer(opts: { sendLog?: SendLog } = {}): CreatedServer {
+export function createServer(
+  opts: {
+    sendLog?: SendLog;
+    rbacRoles?: Array<"viewer" | "vpn-operator" | "firewall-admin" | "operator" | "admin">;
+  } = {},
+): CreatedServer {
   process.title = `Mikrotik MCP Server v${VERSION}`;
 
   const { names, default: defaultDevice } = listDevices();
@@ -339,6 +344,7 @@ export function createServer(opts: { sendLog?: SendLog } = {}): CreatedServer {
     // hide App-metadata tools still surface them (the recurring "reads don't load").
     appViews: getConfig().mcp.appViews,
     readOnly,
+    rbacRoles: opts.rbacRoles,
     surface: resolveSurface(
       getConfig().mcp.toolSurface,
       toolModules.reduce((sum, module) => sum + module.length, 0),

@@ -17,6 +17,8 @@ import type { McpServerSettings } from "../config";
 import { getConfig } from "../core/runtime";
 import { checkForUpdate } from "../core/update-check";
 import { corsHeaders } from "./cors";
+import { HttpRateLimiter, buildProtectedResourceMetadata, verifyBearerToken } from "./auth";
+import type { RbacRole } from "./auth";
 import { logger } from "../logger";
 import { createServer } from "../server";
 import { VERSION } from "../version";
@@ -116,6 +118,11 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     void session.transport.close().catch(() => {});
   }
 
+  const authCfg = mcp.auth;
+  const rateLimiter = new HttpRateLimiter(
+    authCfg?.rateLimitMax ?? 0,
+    authCfg?.rateLimitWindowMs ?? 60_000,
+  );
   const sweep = setInterval(
     () => {
       const now = Date.now();
@@ -123,14 +130,19 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
         const idle = now - session.lastSeen;
         if (idle >= mcp.sessionIdleTimeout) evict(id, `expired: idle ${Math.round(idle / 1000)}s`);
       }
+      rateLimiter.prune(now);
     },
     Math.min(mcp.sessionIdleTimeout, 60_000),
   );
   sweep.unref?.();
 
   /** Answer an `initialize` POST with a new session, or close what was built. */
-  async function openSession(req: Request, body: unknown): Promise<Response> {
-    const { server } = createServer();
+  async function openSession(
+    req: Request,
+    body: unknown,
+    rbacRoles?: RbacRole[],
+  ): Promise<Response> {
+    const { server } = createServer({ rbacRoles });
     const transport: WebStandardStreamableHTTPServerTransport =
       new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
@@ -159,7 +171,57 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     }
   }
 
-  async function handleMcp(req: Request, cors: Record<string, string>): Promise<Response> {
+  async function handleMcp(
+    req: Request,
+    cors: Record<string, string>,
+    origin: string,
+  ): Promise<Response> {
+    let rbacRoles: RbacRole[] | undefined;
+    let rateKey = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "client";
+
+    if (authCfg?.enabled) {
+      const auth = await verifyBearerToken(req.headers.get("authorization"), authCfg);
+      if (!auth.ok || !auth.principal) {
+        const resourceMetaUrl = `${origin}/.well-known/oauth-protected-resource`;
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            error: { code: -32001, message: auth.error ?? "Unauthorized" },
+            id: null,
+          }),
+          {
+            status: auth.status ?? 401,
+            headers: {
+              "content-type": "application/json",
+              "www-authenticate": `Bearer resource_metadata="${resourceMetaUrl}"`,
+              ...cors,
+            },
+          },
+        );
+      }
+      rbacRoles = auth.principal.roles;
+      rateKey = `sub:${auth.principal.subject}`;
+    }
+
+    const rate = rateLimiter.check(rateKey);
+    if (!rate.allowed) {
+      return new Response(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          error: { code: -32000, message: "Rate limit exceeded" },
+          id: null,
+        }),
+        {
+          status: 429,
+          headers: {
+            "content-type": "application/json",
+            "retry-after": String(rate.retryAfterSec),
+            ...cors,
+          },
+        },
+      );
+    }
+
     const sid = req.headers.get("mcp-session-id");
     if (sid) {
       const session = sessions.get(sid);
@@ -182,7 +244,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     );
     if (!isInitialize)
       return jsonError(400, -32000, "Bad Request: Mcp-Session-Id header is required", cors);
-    return openSession(req, body);
+    return openSession(req, body, rbacRoles);
   }
 
   const mcpPath = "/mcp";
@@ -203,8 +265,13 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
           headers: { "content-type": "text/plain", ...cors },
         });
       }
+      if (url.pathname === "/.well-known/oauth-protected-resource" && authCfg?.enabled) {
+        return Response.json(buildProtectedResourceMetadata(authCfg, url.origin), {
+          headers: cors,
+        });
+      }
       if (url.pathname === mcpPath || url.pathname === `${mcpPath}/`) {
-        const res = await handleMcp(req, cors);
+        const res = await handleMcp(req, cors, url.origin);
         if (Object.keys(cors).length === 0) return res;
         // Merge CORS onto the transport's response (its headers are preserved).
         const headers = new Headers(res.headers);

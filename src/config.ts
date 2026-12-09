@@ -144,6 +144,27 @@ export const McpServerSettingsSchema = z.object({
    * at call time — listing behaviour is UX, the guard is the safety net.
    */
   capabilityGating: z.enum(["off", "annotate", "filter"]).default("annotate"),
+  /**
+   * Optional HTTP transport authentication (OAuth 2.1 / OIDC Bearer JWT),
+   * role-based access control (RBAC), and per-client rate limiting.
+   */
+  auth: z
+    .object({
+      enabled: z.boolean().default(false),
+      issuer: z.string().optional(),
+      audience: z.string().optional(),
+      jwksUri: z.string().optional(),
+      hs256Secret: z.string().optional(),
+      authorizationServer: z.string().optional(),
+      resourceUrl: z.string().optional(),
+      roleClaim: z.string().default("roles"),
+      defaultRole: z
+        .enum(["viewer", "vpn-operator", "firewall-admin", "operator", "admin"])
+        .default("viewer"),
+      rateLimitMax: z.coerce.number().int().min(0).default(0),
+      rateLimitWindowMs: z.coerce.number().int().positive().default(60_000),
+    })
+    .optional(),
 });
 export type McpServerSettings = z.infer<typeof McpServerSettingsSchema>;
 
