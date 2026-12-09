@@ -34,3 +34,5 @@ assets/iplocation/
 .mcpb-cache
 .mcpb-build
 .playwright-mcp
+.vitest
+venv

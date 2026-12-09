@@ -38,3 +38,5 @@
 **/*.db-*
 **/.DS_Store
 assets/iplocation/
+.vitest
+venv

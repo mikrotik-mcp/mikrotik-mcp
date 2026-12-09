@@ -5,3 +5,8 @@ node_modules
 .github
 .claude
 .agents
+.vitest
+.cache
+.playwright-mcp
+.vite-hooks
+venv

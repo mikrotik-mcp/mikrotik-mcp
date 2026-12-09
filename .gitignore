@@ -205,3 +205,5 @@ docs/tasks
 dist-mcpb/
 *.mcpb
 .playwright-mcp/
+.vitest
+venv
