@@ -113,6 +113,7 @@ import { sshTestTools } from "./ssh-test";
 import { packetCaptureTools } from "./packet-capture";
 import { bandwidthServerTools } from "./tool-bandwidth-server";
 import { emailTools } from "./tool-email";
+import { diagnosticExtrasTools } from "./tool-diagnostics-extra";
 import { floodPingTools } from "./tool-flood-ping";
 import { graphingTools } from "./tool-graphing";
 import { ipScanTools } from "./tool-ip-scan";
@@ -1365,6 +1366,14 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Tools",
     description: "Router SMTP client settings and outbound e-mail delivery (`/tool e-mail`).",
     tools: emailTools,
+  },
+  {
+    label: "Diagnostics Extra",
+    slug: "tool-diagnostics-extra",
+    group: "Tools",
+    description:
+      "MAC scan, ICMP ping-speed, RFC 2136 DNS update, and serial sigwatch (`/tool mac-scan|ping-speed|dns-update|sigwatch`).",
+    tools: diagnosticExtrasTools,
   },
   {
     label: "Flood Ping",
