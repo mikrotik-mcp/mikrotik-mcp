@@ -452,4 +452,57 @@ export const schedulerTools: ToolModule = [
       return `Script '${a.name}' executed.\n\n${result}`;
     },
   }),
+
+  // ── SCRIPT ENVIRONMENT `/system script environment` ───────────────────────
+  defineTool({
+    name: "list_script_environment",
+    title: "List Global Script Environment Variables",
+    annotations: READ,
+    description:
+      "Lists live RouterOS global script variables (`/system script environment print detail`) — " +
+      "inspect runtime state, locks, counters, or cached alert text stored in `:global` variables " +
+      "by scripts and schedulers. Optional `name_filter` matches variable names by substring/regex.",
+    inputSchema: {
+      name_filter: z.string().optional().describe("Partial variable name match"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing script environment variables");
+      const filters: string[] = [];
+      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
+      const result = await executeMikrotikCommand(
+        `/system script environment print detail${whereClause(filters)}`,
+        ctx,
+      );
+      return isEmpty(result)
+        ? "No script environment variables found."
+        : `SCRIPT ENVIRONMENT:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "remove_script_environment",
+    title: "Remove Global Script Environment Variable",
+    annotations: DESTRUCTIVE,
+    description:
+      "Removes a live RouterOS `:global` script variable (`/system script environment remove [find name=...]`) — " +
+      "useful for clearing stale script locks or cached state without rebooting the router. " +
+      "Inspect existing variables first with list_script_environment.",
+    inputSchema: {
+      name: z.string().describe("Exact global variable name to remove"),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Removing script environment variable: name=${a.name}`);
+      const count = await executeMikrotikCommand(
+        `/system script environment print count-only where name=${quoted(a.name)}`,
+        ctx,
+      );
+      if (count.trim() === "0") return `Script environment variable '${a.name}' not found.`;
+      const result = await executeMikrotikCommand(
+        `/system script environment remove [find name=${quoted(a.name)}]`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to remove script environment variable: ${result}`;
+      return `Script environment variable '${a.name}' removed successfully.`;
+    },
+  }),
 ];
