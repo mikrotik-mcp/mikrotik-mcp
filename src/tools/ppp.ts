@@ -478,13 +478,13 @@ export const pppTools: ToolModule = [
     title: "Get PPP AAA Settings",
     annotations: READ,
     description:
-      "Read global PPP AAA / RADIUS settings (`/ppp aaa print detail`) — whether PPP services " +
+      "Read global PPP AAA / RADIUS settings (`/ppp aaa print`) — whether PPP services " +
       "(OpenVPN, L2TP, PPTP, SSTP, PPPoE) authenticate via RADIUS (`use-radius`), send accounting " +
       "updates (`accounting`), interim update interval, and circuit-id-in-nas-port-id. " +
       "Use to verify User Manager / RADIUS integration for PPP clients.",
     async handler(_a, ctx) {
       ctx.info("Getting PPP AAA settings");
-      const result = await executeMikrotikCommand("/ppp aaa print detail", ctx);
+      const result = await executeMikrotikCommand("/ppp aaa print", ctx);
       return isEmpty(result)
         ? "Unable to read PPP AAA settings."
         : `PPP AAA SETTINGS:\n\n${result}`;
@@ -528,7 +528,7 @@ export const pppTools: ToolModule = [
       if (cmd === "/ppp aaa set") return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update PPP AAA settings: ${result}`;
-      const details = await executeMikrotikCommand("/ppp aaa print detail", ctx);
+      const details = await executeMikrotikCommand("/ppp aaa print", ctx);
       return `PPP AAA settings updated successfully:\n\n${details}`;
     },
   }),

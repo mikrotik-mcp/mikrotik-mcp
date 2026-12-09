@@ -101,8 +101,17 @@ const DEDICATED_TOOL_HINTS: Array<{ pattern: RegExp; tools: string[] }> = [
     tools: ["list_raw_rules", "get_firewall_rule_counters"],
   },
   {
-    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)connection(?:\/|\s+)tracking(?:\/|\s+)print\b/i,
-    tools: ["get_connection_tracking_settings"],
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)raw(?:\/|\s+)(add|set|remove|move)\b/i,
+    tools: ["create_raw_rule", "update_raw_rule", "remove_raw_rule", "move_raw_rule"],
+  },
+  {
+    pattern:
+      /^\/ip(?:\/|\s+)firewall(?:\/|\s+)connection(?:\/|\s+)tracking(?:\/|\s+)(print|set)\b/i,
+    tools: ["get_connection_tracking_settings", "update_connection_tracking_settings"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)firewall(?:\/|\s+)connection(?:\/|\s+)print\b/i,
+    tools: ["list_firewall_connections"],
   },
   {
     pattern: /^\/ip(?:\/|\s+)settings(?:\/|\s+)(print|set)\b/i,

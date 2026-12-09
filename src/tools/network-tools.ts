@@ -116,7 +116,7 @@ export const networkToolTools: ToolModule = [
         .opt("interface", a.interface)
         .opt("src-address", a.src_address)
         .opt("size", a.size)
-        .flag("do-not-fragment", a.do_not_fragment)
+        .raw(a.do_not_fragment ? "do-not-fragment" : undefined)
         .build();
       // Cap the read so an unreachable host can't hang, and never wait past the host's own limit.
       const result = flattenLiveOutput(
