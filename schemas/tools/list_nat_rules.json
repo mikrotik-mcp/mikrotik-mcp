@@ -26,6 +26,10 @@
     "interface_filter": {
       "type": "string"
     },
+    "comment_filter": {
+      "description": "Partial comment match (regex/substring)",
+      "type": "string"
+    },
     "disabled_only": {
       "default": false,
       "type": "boolean"
@@ -33,8 +37,13 @@
     "invalid_only": {
       "default": false,
       "type": "boolean"
+    },
+    "show_ids": {
+      "default": false,
+      "description": "Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before",
+      "type": "boolean"
     }
   },
-  "required": ["disabled_only", "invalid_only"],
+  "required": ["disabled_only", "invalid_only", "show_ids"],
   "additionalProperties": false
 }

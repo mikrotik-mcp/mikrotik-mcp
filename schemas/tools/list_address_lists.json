@@ -11,12 +11,21 @@
       "description": "Partial address match",
       "type": "string"
     },
+    "comment_filter": {
+      "description": "Partial comment match (regex/substring)",
+      "type": "string"
+    },
     "dynamic_only": {
       "default": false,
       "description": "Only show dynamically-added entries",
       "type": "boolean"
+    },
+    "detail": {
+      "default": false,
+      "description": "Return full detail output including comments and timeouts",
+      "type": "boolean"
     }
   },
-  "required": ["dynamic_only"],
+  "required": ["dynamic_only", "detail"],
   "additionalProperties": false
 }

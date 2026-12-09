@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_ppp_aaa",
+  "type": "object",
+  "properties": {
+    "use_radius": {
+      "description": "Authenticate PPP users against RADIUS / User Manager",
+      "type": "boolean"
+    },
+    "accounting": {
+      "description": "Send RADIUS accounting start/stop/interim packets",
+      "type": "boolean"
+    },
+    "interim_update": {
+      "description": "RADIUS accounting interim-update interval, e.g. '5m' or '0s'",
+      "type": "string"
+    },
+    "use_circuit_id_in_nas_port_id": {
+      "description": "Include DHCP/PPPoE circuit-id in RADIUS NAS-Port-Id attribute",
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

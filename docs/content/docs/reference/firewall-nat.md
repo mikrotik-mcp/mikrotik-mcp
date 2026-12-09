@@ -99,17 +99,19 @@ Creates an IPv4 NAT rule (`/ip firewall nat add`) — the address-translation ta
 
 Lists IPv4 NAT rules (`/ip firewall nat print`) — returns all srcnat and dstnat rules, optionally filtered by chain, action, address, protocol, or interface. Use get_firewall_rule_counters for stable .ids, comment lookups and traffic counters. For IPv6 NAT rules use list_ipv6_nat_rules; for IPv4 filter rules use list_filter_rules.
 
-| Parameter            | Required | Definition                                                                                            |
-| -------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `chain_filter`       | No       | `{"type":"string"}`                                                                                   |
-| `action_filter`      | No       | `{"type":"string"}`                                                                                   |
-| `src_address_filter` | No       | `{"type":"string"}`                                                                                   |
-| `dst_address_filter` | No       | `{"type":"string"}`                                                                                   |
-| `dst_port_filter`    | No       | Substring of the configured dst-port expression, e.g. 1080 `{"type":"string","pattern":"^[0-9,-]+$"}` |
-| `protocol_filter`    | No       | `{"type":"string"}`                                                                                   |
-| `interface_filter`   | No       | `{"type":"string"}`                                                                                   |
-| `disabled_only`      | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
-| `invalid_only`       | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
+| Parameter            | Required | Definition                                                                                                          |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `chain_filter`       | No       | `{"type":"string"}`                                                                                                 |
+| `action_filter`      | No       | `{"type":"string"}`                                                                                                 |
+| `src_address_filter` | No       | `{"type":"string"}`                                                                                                 |
+| `dst_address_filter` | No       | `{"type":"string"}`                                                                                                 |
+| `dst_port_filter`    | No       | Substring of the configured dst-port expression, e.g. 1080 `{"type":"string","pattern":"^[0-9,-]+$"}`               |
+| `protocol_filter`    | No       | `{"type":"string"}`                                                                                                 |
+| `interface_filter`   | No       | `{"type":"string"}`                                                                                                 |
+| `comment_filter`     | No       | Partial comment match (regex/substring) `{"type":"string"}`                                                         |
+| `disabled_only`      | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
+| `invalid_only`       | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
+| `show_ids`           | Yes      | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
 
 ## get_nat_rule
 

@@ -16,6 +16,8 @@ description: "Shared PPP backend: profiles, secrets, active sessions (`/ppp`)."
 - [Update PPP Secret (VPN User Account)](#update_ppp_secret)
 - [Remove PPP Secret (VPN User Account)](#remove_ppp_secret)
 - [List Active PPP Sessions](#get_ppp_active)
+- [Get PPP AAA Settings](#get_ppp_aaa)
+- [Update PPP AAA Settings](#update_ppp_aaa)
 - [Disconnect Active PPP Session](#disconnect_ppp_active)
 
 ## create_ppp_profile
@@ -195,11 +197,34 @@ Deletes a named PPP secret — a VPN user credential (`/ppp secret remove [find 
 
 **List Active PPP Sessions** · Risk: **read**
 
-Lists currently connected PPP sessions (`/ppp active print`) — L2TP, PPTP, SSTP, OpenVPN, and PPPoE clients that are live on the router right now. Use this to monitor active VPN connections; supports optional partial-username filter. Active sessions are read-only runtime state — to force-disconnect one use disconnect_ppp_active; to manage the underlying user account use list_ppp_secrets. Returns session entries showing username, service type, assigned IP, uptime, and encoding.
+Lists currently connected PPP sessions (`/ppp active print`) — L2TP, PPTP, SSTP, OpenVPN, and PPPoE clients that are live on the router right now. Use this to monitor active VPN connections; supports optional partial-username filter (`name_filter`), exact service filter (`service_filter`), and `detail` output (includes session-id, caller-id, limit-bytes, uptime). Active sessions are read-only runtime state — to force-disconnect one use disconnect_ppp_active; to manage the underlying user account use list_ppp_secrets. Returns session entries showing username, service type, assigned IP, uptime, and encoding.
 
-| Parameter     | Required | Definition                                 |
-| ------------- | -------- | ------------------------------------------ |
-| `name_filter` | No       | Partial username match `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                                                      |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `name_filter`    | No       | Partial username match `{"type":"string"}`                                                                                      |
+| `service_filter` | No       | Filter by PPP service type, e.g. 'ovpn', 'l2tp', 'pppoe' `{"type":"string","enum":["any","l2tp","pptp","sstp","ovpn","pppoe"]}` |
+| `detail`         | Yes      | Include full detail fields (session-id, caller-id, encoding, etc.) `{"default":false,"type":"boolean"}`                         |
+
+## get_ppp_aaa
+
+**Get PPP AAA Settings** · Risk: **read**
+
+Read global PPP AAA / RADIUS settings (`/ppp aaa print detail`) — whether PPP services (OpenVPN, L2TP, PPTP, SSTP, PPPoE) authenticate via RADIUS (`use-radius`), send accounting updates (`accounting`), interim update interval, and circuit-id-in-nas-port-id. Use to verify User Manager / RADIUS integration for PPP clients.
+
+No tool-specific parameters.
+
+## update_ppp_aaa
+
+**Update PPP AAA Settings** · Risk: **write-idempotent**
+
+Update global PPP AAA / RADIUS settings (`/ppp aaa set`) — toggle RADIUS authentication (`use_radius`), accounting (`accounting`), `interim_update` interval, and `use_circuit_id_in_nas_port_id`. Read current state first with get_ppp_aaa.
+
+| Parameter                       | Required | Definition                                                                         |
+| ------------------------------- | -------- | ---------------------------------------------------------------------------------- |
+| `use_radius`                    | No       | Authenticate PPP users against RADIUS / User Manager `{"type":"boolean"}`          |
+| `accounting`                    | No       | Send RADIUS accounting start/stop/interim packets `{"type":"boolean"}`             |
+| `interim_update`                | No       | RADIUS accounting interim-update interval, e.g. '5m' or '0s' `{"type":"string"}`   |
+| `use_circuit_id_in_nas_port_id` | No       | Include DHCP/PPPoE circuit-id in RADIUS NAS-Port-Id attribute `{"type":"boolean"}` |
 
 ## disconnect_ppp_active
 

@@ -32,11 +32,13 @@ Adds an address or subnet to a named IPv4 firewall address-list (`/ip firewall a
 
 Lists all IPv4 firewall address-list entries (`/ip firewall address-list print`) with optional filters — partial list name (`list_filter`), partial address match (`address_filter`), or dynamic-only entries (`dynamic_only`). Use this to browse all lists and retrieve the `.id` values needed by get_address_list_entry, remove_address_list_entry, enable_address_list_entry, and disable_address_list_entry. Returns a formatted table of all matching entries.
 
-| Parameter        | Required | Definition                                                               |
-| ---------------- | -------- | ------------------------------------------------------------------------ |
-| `list_filter`    | No       | Partial list-name match `{"type":"string"}`                              |
-| `address_filter` | No       | Partial address match `{"type":"string"}`                                |
-| `dynamic_only`   | Yes      | Only show dynamically-added entries `{"default":false,"type":"boolean"}` |
+| Parameter        | Required | Definition                                                                                     |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `list_filter`    | No       | Partial list-name match `{"type":"string"}`                                                    |
+| `address_filter` | No       | Partial address match `{"type":"string"}`                                                      |
+| `comment_filter` | No       | Partial comment match (regex/substring) `{"type":"string"}`                                    |
+| `dynamic_only`   | Yes      | Only show dynamically-added entries `{"default":false,"type":"boolean"}`                       |
+| `detail`         | Yes      | Return full detail output including comments and timeouts `{"default":false,"type":"boolean"}` |
 
 ## get_address_list_entry
 

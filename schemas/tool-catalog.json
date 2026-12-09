@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.35.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1056,
+  "toolCount": 1060,
   "tools": [
     {
       "name": "create_client_check",
@@ -17086,6 +17086,10 @@
           "interface_filter": {
             "type": "string"
           },
+          "comment_filter": {
+            "description": "Partial comment match (regex/substring)",
+            "type": "string"
+          },
           "disabled_only": {
             "default": false,
             "type": "boolean"
@@ -17093,9 +17097,14 @@
           "invalid_only": {
             "default": false,
             "type": "boolean"
+          },
+          "show_ids": {
+            "default": false,
+            "description": "Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before",
+            "type": "boolean"
           }
         },
-        "required": ["disabled_only", "invalid_only"],
+        "required": ["disabled_only", "invalid_only", "show_ids"],
         "additionalProperties": false
       }
     },
@@ -18220,13 +18229,22 @@
             "description": "Partial address match",
             "type": "string"
           },
+          "comment_filter": {
+            "description": "Partial comment match (regex/substring)",
+            "type": "string"
+          },
           "dynamic_only": {
             "default": false,
             "description": "Only show dynamically-added entries",
             "type": "boolean"
+          },
+          "detail": {
+            "default": false,
+            "description": "Return full detail output including comments and timeouts",
+            "type": "boolean"
           }
         },
-        "required": ["dynamic_only"],
+        "required": ["dynamic_only", "detail"],
         "additionalProperties": false
       }
     },
@@ -23961,7 +23979,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists currently connected PPP sessions (`/ppp active print`) — L2TP, PPTP, SSTP, OpenVPN, and PPPoE clients that are live on the router right now. Use this to monitor active VPN connections; supports optional partial-username filter. Active sessions are read-only runtime state — to force-disconnect one use disconnect_ppp_active; to manage the underlying user account use list_ppp_secrets. Returns session entries showing username, service type, assigned IP, uptime, and encoding.",
+      "description": "Lists currently connected PPP sessions (`/ppp active print`) — L2TP, PPTP, SSTP, OpenVPN, and PPPoE clients that are live on the router right now. Use this to monitor active VPN connections; supports optional partial-username filter (`name_filter`), exact service filter (`service_filter`), and `detail` output (includes session-id, caller-id, limit-bytes, uptime). Active sessions are read-only runtime state — to force-disconnect one use disconnect_ppp_active; to manage the underlying user account use list_ppp_secrets. Returns session entries showing username, service type, assigned IP, uptime, and encoding.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23969,6 +23987,68 @@
           "name_filter": {
             "description": "Partial username match",
             "type": "string"
+          },
+          "service_filter": {
+            "description": "Filter by PPP service type, e.g. 'ovpn', 'l2tp', 'pppoe'",
+            "type": "string",
+            "enum": ["any", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
+          },
+          "detail": {
+            "default": false,
+            "description": "Include full detail fields (session-id, caller-id, encoding, etc.)",
+            "type": "boolean"
+          }
+        },
+        "required": ["detail"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_ppp_aaa",
+      "title": "Get PPP AAA Settings",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read global PPP AAA / RADIUS settings (`/ppp aaa print detail`) — whether PPP services (OpenVPN, L2TP, PPTP, SSTP, PPPoE) authenticate via RADIUS (`use-radius`), send accounting updates (`accounting`), interim update interval, and circuit-id-in-nas-port-id. Use to verify User Manager / RADIUS integration for PPP clients.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_ppp_aaa",
+      "title": "Update PPP AAA Settings",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Update global PPP AAA / RADIUS settings (`/ppp aaa set`) — toggle RADIUS authentication (`use_radius`), accounting (`accounting`), `interim_update` interval, and `use_circuit_id_in_nas_port_id`. Read current state first with get_ppp_aaa.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "use_radius": {
+            "description": "Authenticate PPP users against RADIUS / User Manager",
+            "type": "boolean"
+          },
+          "accounting": {
+            "description": "Send RADIUS accounting start/stop/interim packets",
+            "type": "boolean"
+          },
+          "interim_update": {
+            "description": "RADIUS accounting interim-update interval, e.g. '5m' or '0s'",
+            "type": "string"
+          },
+          "use_circuit_id_in_nas_port_id": {
+            "description": "Include DHCP/PPPoE circuit-id in RADIUS NAS-Port-Id attribute",
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -33177,6 +33257,51 @@
         "properties": {
           "name": {
             "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_script_environment",
+      "title": "List Global Script Environment Variables",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists live RouterOS global script variables (`/system script environment print detail`) — inspect runtime state, locks, counters, or cached alert text stored in `:global` variables by scripts and schedulers. Optional `name_filter` matches variable names by substring/regex.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "description": "Partial variable name match",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_script_environment",
+      "title": "Remove Global Script Environment Variable",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Removes a live RouterOS `:global` script variable (`/system script environment remove [find name=...]`) — useful for clearing stale script locks or cached state without rebooting the router. Inspect existing variables first with list_script_environment.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Exact global variable name to remove"
           }
         },
         "required": ["name"],

@@ -1466,6 +1466,8 @@
         "update_ppp_secret",
         "remove_ppp_secret",
         "get_ppp_active",
+        "get_ppp_aaa",
+        "update_ppp_aaa",
         "disconnect_ppp_active"
       ]
     },
@@ -2056,7 +2058,9 @@
         "get_script",
         "update_script",
         "remove_script",
-        "run_script"
+        "run_script",
+        "list_script_environment",
+        "remove_script_environment"
       ]
     },
     {
@@ -8513,6 +8517,26 @@
       }
     },
     {
+      "name": "get_ppp_aaa",
+      "module": "ppp",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_ppp_aaa",
+      "module": "ppp",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "disconnect_ppp_active",
       "module": "ppp",
       "group": "VPN & Tunneling",
@@ -11162,6 +11186,26 @@
     },
     {
       "name": "run_script",
+      "module": "scheduler",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_script_environment",
+      "module": "scheduler",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "remove_script_environment",
       "module": "scheduler",
       "group": "System & Ops",
       "noDevice": false,

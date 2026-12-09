@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "remove_script_environment",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Exact global variable name to remove"
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

@@ -18,6 +18,8 @@ description: "Scheduled jobs and scripts (`/system scheduler`, `/system script`)
 - [Update Script in Repository](#update_script)
 - [Remove Script from Repository](#remove_script)
 - [Run Script from Repository](#run_script)
+- [List Global Script Environment Variables](#list_script_environment)
+- [Remove Global Script Environment Variable](#remove_script_environment)
 
 ## create_scheduler
 
@@ -174,3 +176,23 @@ Executes a named script from the system script repository immediately (`/system 
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `name`    | Yes      | `{"type":"string"}` |
+
+## list_script_environment
+
+**List Global Script Environment Variables** · Risk: **read**
+
+Lists live RouterOS global script variables (`/system script environment print detail`) — inspect runtime state, locks, counters, or cached alert text stored in `:global` variables by scripts and schedulers. Optional `name_filter` matches variable names by substring/regex.
+
+| Parameter     | Required | Definition                                      |
+| ------------- | -------- | ----------------------------------------------- |
+| `name_filter` | No       | Partial variable name match `{"type":"string"}` |
+
+## remove_script_environment
+
+**Remove Global Script Environment Variable** · Risk: **destructive**
+
+Removes a live RouterOS `:global` script variable (`/system script environment remove [find name=...]`) — useful for clearing stale script locks or cached state without rebooting the router. Inspect existing variables first with list_script_environment.
+
+| Parameter | Required | Definition                                               |
+| --------- | -------- | -------------------------------------------------------- |
+| `name`    | Yes      | Exact global variable name to remove `{"type":"string"}` |

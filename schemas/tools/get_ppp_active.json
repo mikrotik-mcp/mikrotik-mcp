@@ -6,7 +6,18 @@
     "name_filter": {
       "description": "Partial username match",
       "type": "string"
+    },
+    "service_filter": {
+      "description": "Filter by PPP service type, e.g. 'ovpn', 'l2tp', 'pppoe'",
+      "type": "string",
+      "enum": ["any", "l2tp", "pptp", "sstp", "ovpn", "pppoe"]
+    },
+    "detail": {
+      "default": false,
+      "description": "Include full detail fields (session-id, caller-id, encoding, etc.)",
+      "type": "boolean"
     }
   },
+  "required": ["detail"],
   "additionalProperties": false
 }
