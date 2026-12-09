@@ -20,7 +20,11 @@ import {
   revokePortalResource,
   setPortalQuota,
 } from "../src/proxy-portal/resources";
-import { resourceDb, setPortalCapacity } from "../src/proxy-portal/resource-store";
+import {
+  portalLimitSummary,
+  resourceDb,
+  setPortalCapacity,
+} from "../src/proxy-portal/resource-store";
 import {
   ensureReplacement,
   assignedIdentity,
@@ -261,6 +265,35 @@ test("concurrent accounts share a router-wide capacity within independent person
   await issuePortalResource("home", owners[1 - winner]!, generate("Phone"));
   await setPortalCapacity("home", "whatsapp", null);
   expect((await portalOperations("home", "whatsapp")).capacity).toEqual({ limit: null, used: 1 });
+});
+
+test("portalLimitSummary returns router capacity, default limit, max limit, and overrides for mtproxy, socks5, and wireguard", async () => {
+  await setPortalCapacity("home", "mtproxy", 25);
+  await setPortalQuota("home", "mtproxy", null, 4);
+  await setPortalQuota("home", "mtproxy", "alice", 8);
+  await setPortalCapacity("home", "socks5", 10);
+  await setPortalQuota("home", "socks5", null, 1);
+  await setPortalCapacity("home", "wireguard", 15);
+  await setPortalQuota("home", "wireguard", null, 1);
+
+  expect(await portalLimitSummary("home", "mtproxy")).toEqual({
+    capacity: { limit: 25, used: 0 },
+    globalLimit: 4,
+    maxLimit: 32,
+    overrides: [{ username: "alice", limit: 8 }],
+  });
+  expect(await portalLimitSummary("home", "socks5")).toEqual({
+    capacity: { limit: 10, used: 0 },
+    globalLimit: 1,
+    maxLimit: 1,
+    overrides: [],
+  });
+  expect(await portalLimitSummary("home", "wireguard")).toEqual({
+    capacity: { limit: 15, used: 0 },
+    globalLimit: 1,
+    maxLimit: 1,
+    overrides: [],
+  });
 });
 
 test("upgrades intermediate on-disk portal resources once and preserves their IDs on reopen", async () => {
