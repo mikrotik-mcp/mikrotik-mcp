@@ -12,6 +12,12 @@ const InterfaceType = z.enum([
   "vlan",
   "pppoe-out",
   "pppoe-server",
+  "ovpn-in",
+  "ovpn-out",
+  "gre-tunnel",
+  "ipip-tunnel",
+  "eoip-tunnel",
+  "veth",
   "wifi",
   "wireless",
   "lte",
@@ -75,6 +81,74 @@ export const interfaceTools: ToolModule = [
       return isEmpty(result)
         ? `Interface '${a.name}' not found.`
         : `INTERFACE DETAILS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "get_interface_stats",
+    title: "Get Network Interface Traffic & Drop Counters",
+    annotations: READ,
+    description:
+      "Read per-interface traffic, drop, queue-drop, error, and FastPath counters " +
+      "(`/interface print stats-detail` or `stats`). Use to diagnose packet loss, " +
+      "`tx-queue-drop` saturation, link errors, or whether FastPath (`fp-rx`/`fp-tx`) is active " +
+      "on Ethernet, WireGuard, GRE, or OpenVPN interfaces. " +
+      "Filter by exact `name`, partial `name_filter`, `type_filter`, or `running_only`.",
+    inputSchema: {
+      name: z.string().optional().describe("Exact interface name, e.g. 'ether3' or 'gre-nl2'"),
+      name_filter: z.string().optional().describe("Partial interface name regex/substring match"),
+      type_filter: InterfaceType.optional().describe(
+        "RouterOS interface type, e.g. 'ether', 'wg', 'gre-tunnel', 'ovpn-in'",
+      ),
+      running_only: z.boolean().default(false),
+      detail: z
+        .boolean()
+        .default(true)
+        .describe(
+          "When true, uses `stats-detail` (includes tx-queue-drop, fp-rx/tx, errors); when false, compact `stats` table.",
+        ),
+    },
+    async handler(a, ctx) {
+      ctx.info("Getting interface statistics");
+      const filters: string[] = [];
+      if (a.name) filters.push(`name=${quoted(a.name)}`);
+      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
+      if (a.type_filter) filters.push(`type=${quoted(a.type_filter)}`);
+      if (a.running_only) filters.push("running=yes");
+
+      const mode = a.detail ? "stats-detail" : "stats";
+      const result = await executeMikrotikCommand(
+        `/interface print ${mode}${whereClause(filters)}`,
+        ctx,
+      );
+      return isEmpty(result)
+        ? "No interface statistics found matching the criteria."
+        : `INTERFACE STATS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "monitor_ethernet_interface",
+    title: "Monitor Ethernet Link Status",
+    annotations: READ,
+    description:
+      "Inspect live negotiated Ethernet link properties (`/interface ethernet monitor <name> once`) — " +
+      "link status, negotiated speed/rate (e.g. 1Gbps), full-duplex state, flow control, and " +
+      "advertised/link-partner capabilities. Bounded single snapshot (`once`).",
+    inputSchema: {
+      name: z.string().describe("Exact Ethernet interface name, e.g. 'ether1' or 'ether3'"),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Monitoring ethernet interface: name=${a.name}`);
+      const result = await executeMikrotikCommand(
+        `/interface ethernet monitor ${quoted(a.name)} once`,
+        ctx,
+      );
+      if (looksLikeError(result))
+        return `Failed to monitor ethernet interface '${a.name}': ${result}`;
+      return isEmpty(result)
+        ? `Ethernet interface '${a.name}' not found.`
+        : `ETHERNET MONITOR (${a.name}):\n\n${result}`;
     },
   }),
 

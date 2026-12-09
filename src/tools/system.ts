@@ -68,6 +68,22 @@ export const systemTools: ToolModule = [
   }),
 
   defineTool({
+    name: "get_system_cpu",
+    title: "Get Per-Core CPU Load",
+    annotations: READ,
+    description:
+      "Return per-core CPU utilization breakdown (`/system resource cpu print`) — load, IRQ, " +
+      "and disk percentage for each individual CPU core. " +
+      "Use to detect single-core bottlenecks (for example single-threaded OpenVPN or PPPoE " +
+      "processing) when aggregate CPU load in `get_system_resources` looks low.",
+    async handler(_a, ctx) {
+      ctx.info("Getting per-core CPU load");
+      const result = await executeMikrotikCommand("/system resource cpu print", ctx);
+      return isEmpty(result) ? "No per-core CPU information found." : `SYSTEM CPU:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
     name: "get_system_health",
     title: "Get System Health Sensors",
     annotations: READ,

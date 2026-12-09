@@ -6,9 +6,9 @@
  * lifecycle and follows the canonical tool-module pattern (see `vlan.ts`).
  */
 import { z } from "zod";
-import { interfaceName } from "../core/schema";
+import { interfaceName, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
+import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
@@ -126,6 +126,72 @@ export const tunnelTools: ToolModule = [
       return isEmpty(result)
         ? `GRE tunnel '${a.name}' not found.`
         : `GRE TUNNEL DETAILS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_gre_tunnel",
+    title: "Update GRE Tunnel Interface",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Modifies an existing IPv4 GRE tunnel interface (`/interface gre set [find name=...]`) — " +
+      "change MTU, allow-fast-path, keepalive, local/remote address, clamp-tcp-mss, dont-fragment, " +
+      "dscp, ipsec-secret, comment, or disabled state without recreating the tunnel. " +
+      "Only supplied fields are changed; omitted fields are left as-is. " +
+      "For creating a new GRE tunnel use create_gre_tunnel; to inspect one use get_gre_tunnel. " +
+      "Returns the updated GRE tunnel detail.",
+    inputSchema: {
+      name: z.string().describe("Current name of the GRE tunnel interface to update"),
+      new_name: interfaceName("Optional new name for the GRE tunnel interface").optional(),
+      remote_address: z.string().optional().describe("Remote endpoint IP address"),
+      local_address: z.string().optional().describe("Local endpoint IP address"),
+      keepalive: z.string().optional().describe("Keepalive interval/retries, e.g. '10s,10'"),
+      dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
+      clamp_tcp_mss: z.boolean().optional().describe("Clamp TCP MSS to the tunnel MTU"),
+      allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
+      ipsec_secret: z
+        .string()
+        .optional()
+        .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
+      dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
+      mtu: z.number().int().optional().describe("Tunnel MTU in bytes, e.g. 1476"),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating GRE tunnel: name=${a.name}`);
+      const cmd = new Cmd(`/interface gre set [find name=${quoted(a.name)}]`)
+        .opt("name", a.new_name)
+        .opt("remote-address", a.remote_address)
+        .opt("local-address", a.local_address)
+        .opt("keepalive", a.keepalive)
+        .opt("dont-fragment", a.dont_fragment)
+        .bool("clamp-tcp-mss", a.clamp_tcp_mss)
+        .bool("allow-fast-path", a.allow_fast_path)
+        .opt("ipsec-secret", a.ipsec_secret)
+        .opt("dscp", a.dscp)
+        .opt("mtu", a.mtu)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+
+      if (cmd === `/interface gre set [find name=${quoted(a.name)}]`) {
+        return "No updates specified.";
+      }
+
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update GRE tunnel: ${result}`;
+
+      const finalName = a.new_name ?? a.name;
+      const details = await executeMikrotikCommand(
+        `/interface gre print detail where name=${quoted(finalName)}`,
+        ctx,
+      );
+      return isEmpty(details)
+        ? `GRE tunnel '${a.name}' not found.`
+        : `GRE tunnel updated successfully:\n\n${details}`;
     },
   }),
 
