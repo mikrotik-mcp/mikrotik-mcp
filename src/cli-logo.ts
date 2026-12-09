@@ -12,8 +12,8 @@ import figlet from "figlet";
 import gradient from "gradient-string";
 import { PKG_META, VERSION, WEBSITE_URL } from "./version";
 
-/* ── Brand palette (matches observability dashboard accents) ─────────────── */
-const BRAND = gradient(["#9d7bff", "#3291ff", "#2dd4bf"]);
+/* ── Brand palette (matches assets/logo.svg: #F2653D vermilion, #FFFCF5 cream, #B9BDB7 muted) ── */
+const BRAND = gradient(["#F2653D", "#FF8F66", "#FFFCF5"]);
 
 /* ── ANSI helpers ────────────────────────────────────────────────────────── */
 const ESC = "\x1B[";
@@ -23,10 +23,10 @@ const BOLD = `${ESC}1m`;
 const ITALIC = `${ESC}3m`;
 const rgb = (r: number, g: number, b: number) => `${ESC}38;2;${r};${g};${b}m`;
 
-const CV = rgb(157, 123, 255); // violet
-const CS = rgb(50, 145, 255); // sky
-const CT = rgb(45, 212, 191); // teal
-const CA = rgb(245, 166, 35); // amber
+const CV = rgb(242, 101, 61); // #F2653D logo coral/vermilion
+const CS = rgb(255, 143, 102); // #FF8F66 warm coral highlight
+const CT = rgb(248, 247, 242); // #F8F7F2 logo cream white
+const CA = rgb(185, 189, 183); // #B9BDB7 logo muted caption
 
 /**
  * Print the startup banner to stderr.

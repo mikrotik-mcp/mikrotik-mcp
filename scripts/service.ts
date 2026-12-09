@@ -278,11 +278,11 @@ export const BANNER: readonly string[] = [
   " | |\\/| | | / / '_/ _ \\| | | | / / | |\\/| | (__|  _/",
   " |_|  |_|_|_\\_\\_| \\___/|_| |_|_\\_\\ |_|  |_|\\___|_|  ",
 ];
-/** Brand gradient: violet → sky → teal, as in the server banner and dashboard. */
+/** Brand gradient matching assets/logo.svg: #F2653D vermilion → #FF8F66 coral → #FFFCF5 cream. */
 const BRAND: readonly (readonly [number, number, number])[] = [
-  [157, 123, 255],
-  [50, 145, 255],
-  [45, 212, 191],
+  [242, 101, 61],
+  [255, 143, 102],
+  [255, 252, 245],
 ];
 const ESC = "\x1B[";
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
@@ -299,11 +299,11 @@ function palette(on: boolean) {
     on,
     bold: wrap("1"),
     dim: wrap("90"),
-    ok: wrap("38;2;45;212;191"),
-    bad: wrap("38;2;255;107;107"),
+    ok: wrap("38;2;52;211;153"),
+    bad: wrap("38;2;248;113;113"),
     warn: wrap("38;2;245;166;35"),
-    sky: wrap("38;2;50;145;255"),
-    violet: wrap("38;2;157;123;255"),
+    sky: wrap("38;2;255;143;102"),
+    violet: wrap("38;2;242;101;61"),
   };
 }
 

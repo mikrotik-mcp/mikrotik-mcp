@@ -4,12 +4,12 @@ const output = process.stderr;
 const interactive = Boolean(output.isTTY && !process.env.CI && process.env.TERM !== "dumb");
 const color = interactive && process.env.NO_COLOR === undefined;
 const palette = {
-  source: "38;5;110",
-  merge: "38;5;141",
-  check: "38;5;81",
-  done: "38;5;79",
-  retry: "38;5;215",
-  error: "38;5;203",
+  source: "38;2;242;101;61",
+  merge: "38;2;255;143;102",
+  check: "38;2;255;198;153",
+  done: "38;2;52;211;153",
+  retry: "38;2;245;166;35",
+  error: "38;2;248;113;113",
 };
 type Status = keyof typeof palette;
 const paint = (value: string, code: string) => (color ? `\x1B[${code}m${value}\x1B[0m` : value);
@@ -119,7 +119,13 @@ export function buildBanner(scope?: string) {
     try {
       const lines = figlet.textSync(title, { font: "Small" }).trimEnd().split("\n");
       if (lines.every((line) => line.length <= (output.columns || 80))) {
-        const tones = ["38;5;141", "38;5;111", "38;5;81", "38;5;79"];
+        // Matches assets/logo.svg (#F2653D vermilion → #FF8F66 coral → #FFC699 apricot → #FFFCF5 cream)
+        const tones = [
+          "38;2;242;101;61",
+          "38;2;255;143;102",
+          "38;2;255;198;153",
+          "38;2;255;252;245",
+        ];
         heading = lines
           .map((line, i) => paint(line, tones[Math.min(i, tones.length - 1)]))
           .join("\n");
@@ -133,7 +139,7 @@ export function buildBanner(scope?: string) {
 
 export function buildStage(step: number, title: string) {
   endProgress();
-  output.write(`\n${paint(`[${step}/4]`, "1;38;5;81")} ${paint(title, "1")}\n`);
+  output.write(`\n${paint(`[${step}/4]`, "1;38;2;242;101;61")} ${paint(title, "1")}\n`);
 }
 
 export function buildLog(status: Status, message: string) {

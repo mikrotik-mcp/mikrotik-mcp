@@ -36,7 +36,7 @@ import { REPORT_VIEW_TOOLS } from "../src/core/report-views";
 import { PROJECT_ROOT } from "../src/paths";
 import { VERSION } from "../src/version";
 
-/* ── Signal-inspired palette & ANSI helpers ──────────────────────────────── */
+/* ── Brand palette (matches assets/logo.svg: #F2653D vermilion, #FF8F66 coral, #F8F7F2 cream) ── */
 const ESC = "\x1B[";
 const R = `${ESC}0m`;
 const BOLD = `${ESC}1m`;
@@ -48,16 +48,16 @@ const CLEAR_LINE = `${ESC}2K\r`;
 
 const rgb = (r: number, g: number, b: number) => `${ESC}38;2;${r};${g};${b}m`;
 
-const CV = rgb(157, 123, 255); // violet
-const CS = rgb(50, 145, 255); // sky
-const CT = rgb(45, 212, 191); // teal
-const CG = rgb(52, 211, 153); // emerald
-const CA = rgb(245, 166, 35); // amber
-const CR = rgb(248, 113, 113); // rose
-const CW = rgb(236, 240, 248); // crisp white
+const CV = rgb(242, 101, 61); // #F2653D logo primary vermilion
+const CS = rgb(255, 143, 102); // #FF8F66 warm coral highlight
+const CT = rgb(185, 189, 183); // #B9BDB7 logo muted caption
+const CG = rgb(52, 211, 153); // emerald (success check)
+const CA = rgb(255, 198, 153); // warm apricot accent
+const CR = rgb(248, 113, 113); // rose (error)
+const CW = rgb(248, 247, 242); // #F8F7F2 logo cream white
 
-const BRAND_GRADIENT = gradient(["#9d7bff", "#3291ff", "#2dd4bf"]);
-const BAR_GRADIENT = gradient(["#9d7bff", "#3291ff", "#2dd4bf", "#34d399"]);
+const BRAND_GRADIENT = gradient(["#F2653D", "#FF8F66", "#FFFCF5"]);
+const BAR_GRADIENT = gradient(["#D94B26", "#F2653D", "#FF8F66", "#FFFCF5"]);
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
