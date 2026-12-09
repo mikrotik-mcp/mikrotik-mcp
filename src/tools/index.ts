@@ -26,6 +26,7 @@ import { s3BackupTools } from "./s3-backup";
 import { bondingTools } from "./bonding";
 import { vrrpTools } from "./vrrp";
 import { bridgeTools } from "./bridge";
+import { bridgeFirewallTools } from "./bridge-firewall";
 import { certificateTools } from "./certificate";
 import { certStewardTools } from "./cert-steward";
 import { changePlanTools } from "./change-plan";
@@ -383,6 +384,14 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Interfaces",
     description: "Bridges, ports, host table and bridge VLANs (`/interface bridge`).",
     tools: bridgeTools,
+  },
+  {
+    label: "Bridge Firewall & MDB",
+    slug: "bridge-firewall",
+    group: "Interfaces",
+    description:
+      "Layer-2 bridge filter rules, bridge NAT rules, and IGMP/MLD multicast database (`/interface bridge filter|nat|mdb`).",
+    tools: bridgeFirewallTools,
   },
   {
     label: "Wireless",
