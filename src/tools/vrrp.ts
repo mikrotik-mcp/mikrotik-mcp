@@ -1,0 +1,193 @@
+/** VRRP High Availability — `/interface vrrp`. */
+import { z } from "zod";
+import { executeMikrotikCommand } from "../core/connector";
+import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import type { ToolModule } from "../core/registry";
+import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
+import { interfaceName, unsetProperties } from "../core/schema";
+
+const VrrpAuth = z.enum(["none", "simple", "ah"]);
+const VrrpVersion = z.enum(["2", "3"]);
+const VrrpV3Proto = z.enum(["ipv4", "ipv6"]);
+
+export const vrrpTools: ToolModule = [
+  defineTool({
+    name: "create_vrrp_interface",
+    title: "Create VRRP Interface",
+    annotations: WRITE,
+    description:
+      "Creates a Virtual Router Redundancy Protocol interface (`/interface vrrp add`) for active/standby " +
+      "gateway high availability between MikroTik routers. Assign a matching `vrid` (1-255) on both routers " +
+      "and higher `priority` on the primary.",
+    inputSchema: {
+      name: interfaceName("VRRP interface name, e.g. 'vrrp-lan'"),
+      interface: z.string().describe("Underlying parent interface, e.g. 'bridge' or 'ether1'"),
+      vrid: z.number().int().min(1).max(255).default(1).describe("Virtual Router ID (1-255)"),
+      priority: z
+        .number()
+        .int()
+        .min(1)
+        .max(254)
+        .default(100)
+        .describe("Priority (higher becomes master)"),
+      interval: z.string().optional().describe("Advertisement interval, e.g. '1s'"),
+      preemption_mode: z
+        .boolean()
+        .optional()
+        .describe("Allow higher-priority router to preempt master"),
+      version: VrrpVersion.optional().describe("VRRP protocol version: '2' or '3'"),
+      v3_protocol: VrrpV3Proto.optional().describe("Address family for VRRP v3: 'ipv4' or 'ipv6'"),
+      authentication: VrrpAuth.optional(),
+      password: z.string().optional(),
+      sync_connection_tracking: z
+        .boolean()
+        .optional()
+        .describe("Sync firewall conntrack state between VRRP peers (RouterOS v7)"),
+      group_authority: z.string().optional().describe("Group authority VRRP interface name"),
+      on_master: z.string().optional().describe("Script to run when transitioning to master"),
+      on_backup: z.string().optional().describe("Script to run when transitioning to backup"),
+      on_fail: z.string().optional().describe("Script to run on VRRP failure"),
+      comment: z.string().optional(),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Creating VRRP interface: name=${a.name}, interface=${a.interface}, vrid=${a.vrid}`);
+      const cmd = new Cmd("/interface vrrp add")
+        .set("name", a.name)
+        .set("interface", a.interface)
+        .set("vrid", a.vrid)
+        .set("priority", a.priority)
+        .opt("interval", a.interval)
+        .bool("preemption-mode", a.preemption_mode)
+        .opt("version", a.version)
+        .opt("v3-protocol", a.v3_protocol)
+        .opt("authentication", a.authentication)
+        .opt("password", a.password)
+        .bool("sync-connection-tracking", a.sync_connection_tracking)
+        .opt("group-authority", a.group_authority)
+        .opt("on-master", a.on_master)
+        .opt("on-backup", a.on_backup)
+        .opt("on-fail", a.on_fail)
+        .opt("comment", a.comment)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to create VRRP interface: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/interface vrrp print detail where name=${quoted(a.name)}`,
+        ctx,
+      );
+      return `VRRP interface created successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "list_vrrp_interfaces",
+    title: "List VRRP Interfaces",
+    annotations: READ,
+    description:
+      "Lists configured VRRP HA interfaces (`/interface vrrp print detail`) with master/backup flags, " +
+      "VRID, priority, and parent interface.",
+    inputSchema: {
+      name_filter: z.string().optional().describe("Partial name match"),
+      interface_filter: z.string().optional().describe("Exact parent interface name"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing VRRP interfaces");
+      const filters: string[] = [];
+      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
+      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
+      const result = await executeMikrotikCommand(
+        `/interface vrrp print detail${whereClause(filters)}`,
+        ctx,
+      );
+      return isEmpty(result) ? "No VRRP interfaces found." : `VRRP INTERFACES:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_vrrp_interface",
+    title: "Update VRRP Interface",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Updates an existing VRRP interface (`/interface vrrp set [find name=...]`) — priority, " +
+      "preemption, scripts, conntrack sync, or disabled state. Supports `unset`.",
+    inputSchema: {
+      name: z.string().describe("Current VRRP interface name"),
+      new_name: interfaceName("Optional new name").optional(),
+      interface: z.string().optional(),
+      vrid: z.number().int().min(1).max(255).optional(),
+      priority: z.number().int().min(1).max(254).optional(),
+      interval: z.string().optional(),
+      preemption_mode: z.boolean().optional(),
+      version: VrrpVersion.optional(),
+      v3_protocol: VrrpV3Proto.optional(),
+      authentication: VrrpAuth.optional(),
+      password: z.string().optional(),
+      sync_connection_tracking: z.boolean().optional(),
+      group_authority: z.string().optional(),
+      on_master: z.string().optional(),
+      on_backup: z.string().optional(),
+      on_fail: z.string().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating VRRP interface: name=${a.name}`);
+      const base = `/interface vrrp set [find name=${quoted(a.name)}]`;
+      const cmd = new Cmd(base)
+        .opt("name", a.new_name)
+        .opt("interface", a.interface)
+        .opt("vrid", a.vrid)
+        .opt("priority", a.priority)
+        .opt("interval", a.interval)
+        .bool("preemption-mode", a.preemption_mode)
+        .opt("version", a.version)
+        .opt("v3-protocol", a.v3_protocol)
+        .opt("authentication", a.authentication)
+        .opt("password", a.password)
+        .bool("sync-connection-tracking", a.sync_connection_tracking)
+        .opt("group-authority", a.group_authority)
+        .opt("on-master", a.on_master)
+        .opt("on-backup", a.on_backup)
+        .opt("on-fail", a.on_fail)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+      if (cmd === base) return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update VRRP interface: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/interface vrrp print detail where name=${quoted(a.new_name ?? a.name)}`,
+        ctx,
+      );
+      return isEmpty(details)
+        ? `VRRP interface '${a.name}' not found.`
+        : `VRRP interface updated successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "remove_vrrp_interface",
+    title: "Remove VRRP Interface",
+    annotations: DESTRUCTIVE,
+    description: "Permanently deletes a VRRP interface (`/interface vrrp remove`).",
+    inputSchema: { name: z.string() },
+    async handler(a, ctx) {
+      ctx.info(`Removing VRRP interface: name=${a.name}`);
+      const count = await executeMikrotikCommand(
+        `/interface vrrp print count-only where name=${quoted(a.name)}`,
+        ctx,
+      );
+      if (count.trim() === "0") return `VRRP interface '${a.name}' not found.`;
+      const result = await executeMikrotikCommand(
+        `/interface vrrp remove [find name=${quoted(a.name)}]`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to remove VRRP interface: ${result}`;
+      return `VRRP interface '${a.name}' removed successfully.`;
+    },
+  }),
+];

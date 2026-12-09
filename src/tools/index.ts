@@ -24,6 +24,7 @@ import { backupTools } from "./backup";
 import { localBackupTools } from "./local-backup";
 import { s3BackupTools } from "./s3-backup";
 import { bondingTools } from "./bonding";
+import { vrrpTools } from "./vrrp";
 import { bridgeTools } from "./bridge";
 import { certificateTools } from "./certificate";
 import { certStewardTools } from "./cert-steward";
@@ -368,6 +369,13 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Interfaces",
     description: "Link aggregation and 802.3ad LACP bonding interfaces (`/interface bonding`).",
     tools: bondingTools,
+  },
+  {
+    label: "VRRP (High Availability)",
+    slug: "vrrp",
+    group: "Interfaces",
+    description: "Virtual Router Redundancy Protocol active/standby failover (`/interface vrrp`).",
+    tools: vrrpTools,
   },
   {
     label: "Bridge",
