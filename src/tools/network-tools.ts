@@ -83,6 +83,10 @@ export const networkToolTools: ToolModule = [
       interface: z.string().optional().describe("Outgoing interface"),
       src_address: z.string().optional().describe("Source address to ping from"),
       size: z.number().int().optional().describe("Packet size in bytes"),
+      do_not_fragment: z
+        .boolean()
+        .optional()
+        .describe("Set IPv4 Don't Fragment (DF) flag for Path MTU discovery (e.g. size=1472)"),
       interval: z
         .string()
         .regex(/^\d+(?:ms|s)$/, 'Use milliseconds or seconds, for example "200ms" or "1s".')
@@ -112,6 +116,7 @@ export const networkToolTools: ToolModule = [
         .opt("interface", a.interface)
         .opt("src-address", a.src_address)
         .opt("size", a.size)
+        .flag("do-not-fragment", a.do_not_fragment)
         .build();
       // Cap the read so an unreachable host can't hang, and never wait past the host's own limit.
       const result = flattenLiveOutput(

@@ -423,9 +423,14 @@ export const firewallMangleTools: ToolModule = [
       action_filter: z.string().optional(),
       connection_mark_filter: z.string().optional(),
       packet_mark_filter: z.string().optional(),
+      comment_filter: z.string().optional().describe("Partial comment match (regex/substring)"),
       disabled_only: z.boolean().default(false),
       invalid_only: z.boolean().default(false),
       dynamic_only: z.boolean().default(false),
+      show_ids: z
+        .boolean()
+        .default(false)
+        .describe("Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before"),
     },
     async handler(a, ctx) {
       ctx.info("Listing mangle rules");
@@ -436,12 +441,14 @@ export const firewallMangleTools: ToolModule = [
       if (a.connection_mark_filter)
         filters.push(`connection-mark=${quoted(a.connection_mark_filter)}`);
       if (a.packet_mark_filter) filters.push(`packet-mark=${quoted(a.packet_mark_filter)}`);
+      if (a.comment_filter) filters.push(`comment~${quoted(a.comment_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.invalid_only) filters.push("invalid=yes");
       if (a.dynamic_only) filters.push("dynamic=yes");
 
+      const showIds = a.show_ids ? " show-ids" : "";
       const result = await executeMikrotikCommand(
-        `/ip firewall mangle print${whereClause(filters)}`,
+        `/ip firewall mangle print${showIds}${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result)

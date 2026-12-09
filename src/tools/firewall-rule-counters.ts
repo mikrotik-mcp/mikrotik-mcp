@@ -9,12 +9,20 @@ export const firewallRuleCounters = defineTool({
   annotations: READ,
   description:
     "Find stable RouterOS rule IDs (.id), packets, bytes, chain, action and comment in IPv4 or IPv6 " +
-    "filter, NAT, mangle or raw. Use comment for an exact match, comment_contains for a literal substring, " +
-    "or rule_id for one stable ID. Returns all matches in rule order, including duplicate comments. " +
-    "Use the IDs as place_before anchors or to compare counters without resetting them.",
+    "filter, NAT, mangle or raw. Filter by chain, action, comment (exact), comment_contains " +
+    "(literal substring), or rule_id (one stable ID). Returns all matches in rule order, including " +
+    "duplicate comments. Use the IDs as place_before anchors or to compare rule stats/counters without resetting them.",
   inputSchema: {
     family: z.enum(["ipv4", "ipv6"]).default("ipv4"),
     table: z.enum(["filter", "nat", "mangle", "raw"]),
+    chain: z
+      .string()
+      .optional()
+      .describe("Exact chain filter, e.g. 'forward', 'input', 'prerouting', 'postrouting'"),
+    action: z
+      .string()
+      .optional()
+      .describe("Exact action filter, e.g. 'fasttrack-connection', 'mark-routing', 'drop'"),
     rule_id: z
       .string()
       .regex(/^\*[0-9a-f]+$/i)
@@ -26,6 +34,8 @@ export const firewallRuleCounters = defineTool({
   async handler(a, ctx) {
     const path = `${a.family === "ipv6" ? "/ipv6" : "/ip"} firewall ${a.table}`;
     const filters: string[] = [];
+    if (a.chain) filters.push(`chain=${quoted(a.chain)}`);
+    if (a.action) filters.push(`action=${quoted(a.action)}`);
     if (a.rule_id) filters.push(`.id=${quoted(a.rule_id)}`);
     if (a.comment !== undefined) filters.push(`comment=${quoted(a.comment)}`);
     if (a.comment_contains) {

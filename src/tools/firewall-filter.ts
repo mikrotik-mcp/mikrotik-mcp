@@ -445,9 +445,14 @@ export const firewallFilterTools: ToolModule = [
       dst_address_filter: z.string().optional(),
       protocol_filter: z.string().optional(),
       interface_filter: z.string().optional(),
+      comment_filter: z.string().optional().describe("Partial comment match (regex/substring)"),
       disabled_only: z.boolean().default(false),
       invalid_only: z.boolean().default(false),
       dynamic_only: z.boolean().default(false),
+      show_ids: z
+        .boolean()
+        .default(false)
+        .describe("Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before"),
     },
     async handler(a, ctx) {
       ctx.info(
@@ -465,13 +470,15 @@ export const firewallFilterTools: ToolModule = [
       if (a.action_filter) filters.push(`action=${quoteValue(a.action_filter)}`);
       if (a.src_address_filter) filters.push(`src-address~${quoted(a.src_address_filter)}`);
       if (a.dst_address_filter) filters.push(`dst-address~${quoted(a.dst_address_filter)}`);
+      if (a.comment_filter) filters.push(`comment~${quoted(a.comment_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.invalid_only) filters.push("invalid=yes");
       if (a.dynamic_only) filters.push("dynamic=yes");
 
       // Detail output carries the matchers used by the local filters below.
+      const showIds = a.show_ids ? " show-ids" : "";
       const raw = await executeMikrotikCommand(
-        `/ip firewall filter print detail${whereClause(filters)}`,
+        `/ip firewall filter print detail${showIds}${whereClause(filters)}`,
         ctx,
       );
 
