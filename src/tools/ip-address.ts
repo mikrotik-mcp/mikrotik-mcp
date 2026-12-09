@@ -1,7 +1,8 @@
 /** IP addresses — `/ip address`. */
+import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
+import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 import { findAddressConflicts } from "../utils/ip-overlap";
@@ -127,6 +128,57 @@ export const ipAddressTools: ToolModule = [
       return isEmpty(result)
         ? `IP address '${a.address_id}' not found.`
         : `IP ADDRESS DETAILS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_ip_address",
+    title: "Update IPv4 Address",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Modifies an existing IPv4 address assignment (`/ip address set`) without deleting and " +
+      "recreating it. Accepts either a RouterOS `.id` (e.g. '*1') or the current CIDR address " +
+      "(e.g. '192.168.1.1/24'). Change address, interface, network, comment, or disabled state.",
+    inputSchema: {
+      address_id: z.string().describe("RouterOS .id (e.g. '*1') or current CIDR address"),
+      address: z.string().optional().describe("New CIDR address, e.g. '192.168.1.2/24'"),
+      interface: z.string().optional().describe("New interface name"),
+      network: z.string().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating IP address: address_id=${a.address_id}`);
+      let byId = true;
+      let count = await executeMikrotikCommand(
+        `/ip address print count-only where .id=${quoted(a.address_id)}`,
+        ctx,
+      );
+      if (count.trim() === "0") {
+        byId = false;
+        count = await executeMikrotikCommand(
+          `/ip address print count-only where address=${quoted(a.address_id)}`,
+          ctx,
+        );
+        if (count.trim() === "0") return `IP address '${a.address_id}' not found.`;
+      }
+      const selector = byId ? `.id=${quoted(a.address_id)}` : `address=${quoted(a.address_id)}`;
+      const base = `/ip address set [find ${selector}]`;
+      const cmd = new Cmd(base)
+        .opt("address", a.address)
+        .opt("interface", a.interface)
+        .opt("network", a.network)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+      if (cmd === base) return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update IP address: ${result}`;
+      const lookup = a.address ? `address=${quoted(a.address)}` : selector;
+      const details = await executeMikrotikCommand(`/ip address print detail where ${lookup}`, ctx);
+      return `IP address updated successfully:\n\n${details}`;
     },
   }),
 

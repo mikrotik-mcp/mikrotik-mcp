@@ -3,7 +3,7 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError, isEmpty, Cmd } from "../core/routeros";
+import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
 const RpFilter = z.enum(["no", "loose", "strict"]);
 const TcpTimestamps = z.enum(["random-offset", "raw-ts", "disabled"]);
@@ -126,6 +126,111 @@ export const ipSettingsTools: ToolModule = [
       return isEmpty(result)
         ? "Unable to read connection tracking settings."
         : `CONNECTION TRACKING SETTINGS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_connection_tracking_settings",
+    title: "Update Firewall Connection Tracking Settings",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Modify IPv4 firewall connection-tracking settings (`/ip firewall connection tracking set`) — " +
+      "enable/disable/auto mode, `loose_tcp_tracking`, `max_entries`, and TCP/UDP/ICMP/generic timeouts. " +
+      "Read current settings first with get_connection_tracking_settings.",
+    inputSchema: {
+      enabled: z.enum(["auto", "yes", "no"]).optional().describe("Connection tracking mode"),
+      loose_tcp_tracking: z.boolean().optional().describe("Allow TCP connections without SYN"),
+      max_entries: z.number().int().optional().describe("Maximum tracked connections"),
+      tcp_established_timeout: z.string().optional().describe("e.g. '1d' or '1h'"),
+      tcp_syn_sent_timeout: z.string().optional().describe("e.g. '5s'"),
+      tcp_syn_received_timeout: z.string().optional().describe("e.g. '5s'"),
+      tcp_fin_wait_timeout: z.string().optional().describe("e.g. '10s'"),
+      tcp_time_wait_timeout: z.string().optional().describe("e.g. '10s'"),
+      tcp_close_timeout: z.string().optional().describe("e.g. '10s'"),
+      udp_timeout: z.string().optional().describe("e.g. '10s'"),
+      udp_stream_timeout: z.string().optional().describe("e.g. '3m'"),
+      icmp_timeout: z.string().optional().describe("e.g. '10s'"),
+      generic_timeout: z.string().optional().describe("e.g. '10m'"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Updating connection tracking settings");
+      const cmd = new Cmd("/ip firewall connection tracking set")
+        .opt("enabled", a.enabled)
+        .bool("loose-tcp-tracking", a.loose_tcp_tracking)
+        .opt("max-entries", a.max_entries)
+        .opt("tcp-established-timeout", a.tcp_established_timeout)
+        .opt("tcp-syn-sent-timeout", a.tcp_syn_sent_timeout)
+        .opt("tcp-syn-received-timeout", a.tcp_syn_received_timeout)
+        .opt("tcp-fin-wait-timeout", a.tcp_fin_wait_timeout)
+        .opt("tcp-time-wait-timeout", a.tcp_time_wait_timeout)
+        .opt("tcp-close-timeout", a.tcp_close_timeout)
+        .opt("udp-timeout", a.udp_timeout)
+        .opt("udp-stream-timeout", a.udp_stream_timeout)
+        .opt("icmp-timeout", a.icmp_timeout)
+        .opt("generic-timeout", a.generic_timeout)
+        .build();
+      if (cmd === "/ip firewall connection tracking set") return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update connection tracking settings: ${result}`;
+      const details = await executeMikrotikCommand("/ip firewall connection tracking print", ctx);
+      return `Connection tracking settings updated successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "list_firewall_connections",
+    title: "List Active Firewall Connections",
+    annotations: READ,
+    description:
+      "Inspect live IPv4 tracked connections (`/ip firewall connection print`) — see active " +
+      "src/dst addresses, protocol, connection-mark, fasttrack flag, and bytes/packets, or get " +
+      "a fast `count_only` total. Always filter (by protocol, src/dst address, connection_mark, " +
+      "or fasttrack_only) or set `count_only=true` on busy routers.",
+    inputSchema: {
+      protocol_filter: z.string().optional().describe("Exact protocol, e.g. 'tcp', 'udp', 'icmp'"),
+      src_address_filter: z.string().optional().describe("Partial src-address match"),
+      dst_address_filter: z.string().optional().describe("Partial dst-address match"),
+      connection_mark_filter: z.string().optional().describe("Exact connection-mark match"),
+      fasttrack_only: z.boolean().default(false).describe("Show only fasttracked connections"),
+      count_only: z.boolean().default(false).describe("Return only the matching connection count"),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(200)
+        .default(50)
+        .describe("Max lines to return (ignored if count_only)"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing active firewall connections");
+      const filters: string[] = [];
+      if (a.protocol_filter) filters.push(`protocol=${quoted(a.protocol_filter)}`);
+      if (a.src_address_filter) filters.push(`src-address~${quoted(a.src_address_filter)}`);
+      if (a.dst_address_filter) filters.push(`dst-address~${quoted(a.dst_address_filter)}`);
+      if (a.connection_mark_filter)
+        filters.push(`connection-mark=${quoted(a.connection_mark_filter)}`);
+      if (a.fasttrack_only) filters.push("fasttrack=yes");
+
+      const where = filters.length ? ` where ${filters.join(" ")}` : "";
+      if (a.count_only) {
+        const cnt = await executeMikrotikCommand(
+          `/ip firewall connection print count-only${where}`,
+          ctx,
+        );
+        return `FIREWALL CONNECTIONS COUNT: ${cnt.trim() || "0"}`;
+      }
+      const raw = await executeMikrotikCommand(`/ip firewall connection print terse${where}`, ctx);
+      if (isEmpty(raw)) return "No active firewall connections matching the criteria.";
+      const lines = raw
+        .replace(/\r/g, "")
+        .split("\n")
+        .filter((l) => l.trim() !== "");
+      const sliced = lines.slice(0, a.limit);
+      const suffix =
+        lines.length > a.limit
+          ? `\n\n(showing ${a.limit} of ${lines.length} matching connections)`
+          : "";
+      return `ACTIVE FIREWALL CONNECTIONS:\n\n${sliced.join("\n")}${suffix}`;
     },
   }),
 ];
