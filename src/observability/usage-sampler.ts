@@ -101,36 +101,202 @@ async function sampleClients(store: UsageStore, device: string, ts: number): Pro
  */
 const noUserManager = new Set<string>();
 
+/**
+ * Incremental session cursor per device. A full `/user-manager session print`
+ * scans every accounting row the router has ever kept (tens of thousands on a
+ * busy User Manager): ~15 MB and ~50 s per pass, which loads the router CPU and
+ * starves the shared SSH connection that portal sign-in also uses. After one
+ * full read we only fetch rows that can still change: sessions that were active
+ * on the last pass, plus a small window of IDs after the highest one seen
+ * (RouterOS allocates new row IDs in increasing order).
+ */
+interface SessionCursor {
+  highest: number;
+  active: Set<number>;
+  syncedAt: number;
+}
+const sessionCursors = new Map<string, SessionCursor>();
+/** New rows probed past the highest known ID on each incremental pass. */
+export const SESSION_PROBE_WINDOW = 64;
+/** Cap chained probe rounds per pass so a burst cannot monopolise SSH. */
+export const SESSION_MAX_PROBE_ROUNDS = 8;
+/** Redo the full read periodically as a safety net for ID reuse or gaps. */
+export const SESSION_FULL_RESYNC_MS = 6 * 60 * 60_000;
+
+const rowId = (value: unknown): number | null =>
+  typeof value === "string" && /^\*[0-9a-f]+$/i.test(value)
+    ? Number.parseInt(value.slice(1), 16)
+    : null;
+const toId = (n: number) => `*${n.toString(16).toUpperCase()}`;
+
+/** Field values from either the text `print detail` parser or `as-value` JSON. */
+type SessionRow = Record<string, unknown>;
+const text = (value: unknown): string | undefined =>
+  value === undefined || value === null ? undefined : String(value);
+const isEmptyObject = (value: unknown): boolean =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.keys(value).length === 0;
+
+function toVpnSession(row: SessionRow): VpnSession | null {
+  const user = text(row.user) ?? "";
+  const started = parseRouterosDate(text(row.started ?? row["start-time"]));
+  if (!user || started == null) return null;
+  // A stable identity for de-dup: prefer the RADIUS accounting id, else a
+  // composite of the fields that uniquely pin one connection.
+  const sessionId =
+    text(row["acct-session-id"]) ||
+    `${user}|${started}|${text(row["calling-station-id"] ?? row["nas-port-id"]) ?? ""}`;
+  return {
+    sessionId,
+    user,
+    service: text(row.service),
+    nas: text(row["nas-ip-address"] ?? row["nas-port-id"]),
+    started,
+    rx: bytesOf(text(row.download)),
+    tx: bytesOf(text(row.upload)),
+  };
+}
+
+/** One scan that returns the highest row ID and the active row IDs. */
+const SESSION_CURSOR_COMMAND =
+  ':local ids [/user-manager session find]; :local last ""; :if ([:len $ids] > 0) do={ :set last [:pick $ids ([:len $ids] - 1)] }; :put [:serialize to=json value={"last"=$last; "active"=[/user-manager session find where active=yes]} options=json.no-string-conversion]';
+
+function parseCursor(raw: string): { highest: number; active: Set<number> } {
+  const parsed: unknown = JSON.parse(raw.trim());
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    throw new Error("Invalid session cursor.");
+  const { last, active } = parsed as { last?: unknown; active?: unknown };
+  // RouterOS `:serialize to=json` can emit `{}` for an empty array on some 7.x builds.
+  const list = Array.isArray(active)
+    ? active
+    : active === undefined || active === null || active === "" || isEmptyObject(active)
+      ? []
+      : [active];
+  const ids = new Set<number>();
+  let maxActive = 0;
+  for (const id of list) {
+    const n = rowId(id);
+    if (n === null) throw new Error("Invalid active session ID.");
+    ids.add(n);
+    if (n > maxActive) maxActive = n;
+  }
+  const lastId = last === "" || last === undefined || last === null ? 0 : (rowId(last) ?? -1);
+  if (lastId < 0) throw new Error("Invalid highest session ID.");
+  return { highest: Math.max(lastId, maxActive), active: ids };
+}
+
+/** Full read: the cursor first, so rows created during the dump are probed next pass. */
+async function fullSessionSync(ctx: ReturnType<typeof createContext>) {
+  const rawCursor = await executeMikrotikCommand(SESSION_CURSOR_COMMAND, ctx);
+  if (commandUnsupported(rawCursor)) return null;
+  // Nothing readable (empty reply or a device error): ingest nothing, keep no cursor.
+  if (isEmpty(rawCursor) || looksLikeError(rawCursor)) return { cursor: null, rows: [] };
+  const cursor = parseCursor(rawCursor);
+  const out = await executeMikrotikCommand("/user-manager session print detail", ctx);
+  if (commandUnsupported(out)) return null;
+  if (isEmpty(out) || looksLikeError(out)) return { cursor, rows: [] as SessionRow[] };
+  return { cursor, rows: parseRecords(out).rows as SessionRow[] };
+}
+
+/** Read a specific set of session IDs via RouterOS `get`, skipping missing IDs. */
+async function fetchSessionIds(
+  wanted: Set<number>,
+  ctx: ReturnType<typeof createContext>,
+): Promise<SessionRow[]> {
+  // `print from=` returns nothing at all when any listed ID is missing, and the
+  // probe window is mostly IDs that do not exist yet. Read each ID with `get`
+  // and skip the missing ones. IDs are generated here, never user input.
+  const ids = [...wanted].map(toId).join(",");
+  const raw = await executeMikrotikCommand(
+    `:local out [:toarray ""]; :foreach id in=[:toarray "${ids}"] do={ :do { :local r [/user-manager session get $id]; :set ($r->".id") $id; :set out ($out, {$r}) } on-error={} }; :put [:serialize to=json value=$out options=json.no-string-conversion]`,
+    ctx,
+  );
+  if (commandUnsupported(raw)) throw new Error("User Manager command unsupported.");
+  if (looksLikeError(raw)) throw new Error("Router rejected the incremental session read.");
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  const parsed: unknown = JSON.parse(trimmed);
+  if (isEmptyObject(parsed)) return [];
+  const list = Array.isArray(parsed) ? parsed : [parsed];
+  const rows: SessionRow[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object" || Array.isArray(item))
+      throw new Error("Unexpected session row in incremental read.");
+    rows.push(item as SessionRow);
+  }
+  return rows;
+}
+
+/** Incremental read of rows that can still change. Returns the next cursor. */
+async function incrementalSessionSync(
+  cursor: SessionCursor,
+  ctx: ReturnType<typeof createContext>,
+): Promise<{ next: Omit<SessionCursor, "syncedAt">; rows: SessionRow[] }> {
+  const allRows: SessionRow[] = [];
+  const active = new Set<number>();
+  let highest = cursor.highest;
+  let probeStart = cursor.highest + 1;
+
+  for (let round = 0; round < SESSION_MAX_PROBE_ROUNDS; round++) {
+    const wanted = new Set<number>(round === 0 ? cursor.active : []);
+    const probeEnd = probeStart + SESSION_PROBE_WINDOW - 1;
+    for (let n = probeStart; n <= probeEnd; n++) wanted.add(n);
+
+    const rows = await fetchSessionIds(wanted, ctx);
+    let roundHighest = highest;
+    for (const row of rows) {
+      const n = rowId(row[".id"]);
+      if (n === null || !wanted.has(n))
+        throw new Error("Unexpected session row in incremental read.");
+      if (n > roundHighest) roundHighest = n;
+      if (row.active === true || row.active === "true" || row.active === "yes") active.add(n);
+      allRows.push(row);
+    }
+    highest = roundHighest;
+    // If the tail of the probe window existed, more sessions may have arrived
+    // since the last pass — keep advancing up to SESSION_MAX_PROBE_ROUNDS.
+    if (roundHighest < probeEnd) break;
+    probeStart = probeEnd + 1;
+  }
+
+  return { next: { highest, active }, rows: allRows };
+}
+
 /** Ingest User Manager accounting sessions for one device (deduped by acct id). */
 async function ingestSessions(store: UsageStore, device: string): Promise<void> {
   if (noUserManager.has(device)) return; // no user-manager package here — don't spam its log
   const ctx = createContext(undefined, device);
-  const out = await executeMikrotikCommand("/user-manager session print detail", ctx);
-  // Package not installed → remember and never probe this device again this run.
-  if (commandUnsupported(out)) {
-    noUserManager.add(device);
-    return;
+  const now = Date.now();
+  const cursor = sessionCursors.get(device);
+  let rows: SessionRow[];
+  if (cursor && now - cursor.syncedAt < SESSION_FULL_RESYNC_MS) {
+    try {
+      const result = await incrementalSessionSync(cursor, ctx);
+      sessionCursors.set(device, { ...result.next, syncedAt: cursor.syncedAt });
+      rows = result.rows;
+    } catch (error) {
+      // Lose the cursor so the next pass re-establishes it with a full read.
+      sessionCursors.delete(device);
+      throw error;
+    }
+  } else {
+    const full = await fullSessionSync(ctx);
+    // Package not installed → remember and never probe this device again this run.
+    if (!full) {
+      noUserManager.add(device);
+      sessionCursors.delete(device);
+      return;
+    }
+    if (full.cursor) sessionCursors.set(device, { ...full.cursor, syncedAt: now });
+    else sessionCursors.delete(device);
+    rows = full.rows;
   }
-  if (isEmpty(out) || looksLikeError(out)) return;
   const sessions: VpnSession[] = [];
-  for (const row of parseRecords(out).rows) {
-    const user = row.user ?? "";
-    const started = parseRouterosDate(row.started ?? row["start-time"]);
-    if (!user || started == null) continue;
-    // A stable identity for de-dup: prefer the RADIUS accounting id, else a
-    // composite of the fields that uniquely pin one connection.
-    const sessionId =
-      row["acct-session-id"] ||
-      `${user}|${started}|${row["calling-station-id"] ?? row["nas-port-id"] ?? ""}`;
-    sessions.push({
-      sessionId,
-      user,
-      service: row.service,
-      nas: row["nas-ip-address"] ?? row["nas-port-id"],
-      started,
-      rx: bytesOf(row.download),
-      tx: bytesOf(row.upload),
-    });
+  for (const row of rows) {
+    const session = toVpnSession(row);
+    if (session) sessions.push(session);
   }
   store.upsertSessions(device, sessions);
 }
@@ -208,6 +374,7 @@ onConfigChanged(() => {
     if (!(name in devices)) {
       knownDisabled.delete(name);
       noUserManager.delete(name);
+      sessionCursors.delete(name);
     }
   }
   let reenabled = false;
@@ -217,6 +384,7 @@ onConfigChanged(() => {
     knownDisabled.set(name, isDisabled);
     if (!isDisabled && wasDisabled === true) {
       noUserManager.delete(name);
+      sessionCursors.delete(name);
       if (!dc.mac) reenabled = true;
     }
   }

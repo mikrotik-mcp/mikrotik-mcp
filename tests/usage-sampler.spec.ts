@@ -6,6 +6,8 @@ import {
   startUsageSampler,
   stopUsageSampler,
   MIN_USAGE_INTERVAL_MS,
+  SESSION_FULL_RESYNC_MS,
+  SESSION_PROBE_WINDOW,
 } from "../src/observability/usage-sampler";
 import type { UsageStore } from "../src/observability/usage-store";
 import { logger } from "../src/logger";
@@ -98,7 +100,170 @@ test("records Kid Control counters even without queues, once per IPv4 client", a
   expect(db.recordClientSamples).toHaveBeenCalledWith("edge", expect.any(Number), [
     { ip: "10.10.10.191", rx: 1048576, tx: 65536, source: "kid-control" },
   ]);
-  expect(read.mock.calls.every(([command]) => command.includes("print"))).toBe(true);
+  // Sampling is read-only: print/find/get only, never a write verb. Script
+  // variables use `:set`, so only menu-level `set` counts as a write.
+  for (const [command] of read.mock.calls) {
+    expect(command).toMatch(/\b(print|find|get)\b/);
+    expect(command).not.toMatch(/\b(add|remove|enable|disable|reset-counters)\b/);
+    expect(command).not.toMatch(/\/[a-z-]+(?: [a-z-]+)* set\b/);
+  }
+});
+
+const sessionRow = (id: string, user: string, active: boolean, download: number) => ({
+  ".id": id,
+  "acct-session-id": `acct-${id}`,
+  active,
+  user,
+  started: "2026-12-08 20:54:02",
+  download,
+  upload: 1,
+});
+
+test("User Manager sessions: one full read, then only active rows and new IDs", async () => {
+  const full = `0 user=alice acct-session-id="a1" started=2026-12-01 10:00:00 download=100 upload=10
+1 A user=bob acct-session-id="b1" started=2026-12-08 20:00:00 download=200 upload=20`;
+  const incremental = vi.fn(() =>
+    JSON.stringify([sessionRow("*B", "bob", true, 900), sessionRow("*C", "carol", true, 5)]),
+  );
+  read.mockImplementation(async (command: string) => {
+    if (command.includes("session find]; :local last")) return '{"active":["*B"],"last":"*B"}';
+    if (command === "/user-manager session print detail") return full;
+    if (command.includes("/user-manager session get")) return incremental();
+    return "";
+  });
+  const db = store();
+  await sampleUsageOnce(db);
+  expect(db.upsertSessions).toHaveBeenLastCalledWith("edge", [
+    expect.objectContaining({ sessionId: "a1", user: "alice", rx: 100 }),
+    expect.objectContaining({ sessionId: "b1", user: "bob", rx: 200 }),
+  ]);
+
+  read.mockClear();
+  await sampleUsageOnce(db);
+  const commands = read.mock.calls.map(([command]) => command);
+  expect(commands).not.toContain("/user-manager session print detail");
+  const probe = commands.find((command) => command.includes("/user-manager session get"))!;
+  // The active row plus the probe window after the highest known ID.
+  expect(probe).toContain('in=[:toarray "*B,*C,*D,');
+  expect(probe.match(/\*[0-9A-F]+/g)).toHaveLength(1 + SESSION_PROBE_WINDOW);
+  expect(db.upsertSessions).toHaveBeenLastCalledWith("edge", [
+    expect.objectContaining({ sessionId: "acct-*B", user: "bob", rx: 900 }),
+    expect.objectContaining({ sessionId: "acct-*C", user: "carol", rx: 5 }),
+  ]);
+
+  // The cursor advanced: *C is now the highest ID; *B and *C were both active.
+  read.mockClear();
+  incremental.mockReturnValue(JSON.stringify([sessionRow("*C", "carol", false, 7)]));
+  await sampleUsageOnce(db);
+  const third = read.mock.calls.map(([command]) => command).find((c) => c.includes("session get"))!;
+  expect(third).toContain('in=[:toarray "*B,*C,*D,');
+  // *C ended and *B was not returned: neither is re-read, only new IDs are probed.
+  read.mockClear();
+  incremental.mockReturnValue("[]");
+  await sampleUsageOnce(db);
+  const fourth = read.mock.calls
+    .map(([command]) => command)
+    .find((c) => c.includes("session get"))!;
+  expect(fourth).toContain('in=[:toarray "*D,*E,');
+  expect(logger.warn).not.toHaveBeenCalled();
+});
+
+test("a failed incremental read falls back to a full read on the next pass", async () => {
+  let failIncremental = false;
+  read.mockImplementation(async (command: string) => {
+    if (command.includes("session find]; :local last")) return '{"active":[],"last":"*A"}';
+    if (command === "/user-manager session print detail")
+      return `0 user=alice acct-session-id="a1" started=2026-12-01 10:00:00 download=1 upload=1`;
+    if (command.includes("/user-manager session get")) {
+      if (failIncremental) throw new Error("SSH connection lost");
+      return "[]";
+    }
+    return "";
+  });
+  const db = store();
+  await sampleUsageOnce(db);
+  failIncremental = true;
+  await sampleUsageOnce(db);
+  expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("SSH connection lost"));
+  read.mockClear();
+  await sampleUsageOnce(db);
+  expect(read.mock.calls.map(([command]) => command)).toContain(
+    "/user-manager session print detail",
+  );
+});
+
+test("handles RouterOS {} empty-array serialization in cursor and incremental reads", async () => {
+  read.mockImplementation(async (command: string) => {
+    if (command.includes("session find]; :local last")) return '{"active":{},"last":"*A"}';
+    if (command === "/user-manager session print detail")
+      return `0 user=alice acct-session-id="a1" started=2026-12-01 10:00:00 download=1 upload=1`;
+    if (command.includes("/user-manager session get")) return "{}";
+    return "";
+  });
+  const db = store();
+  await sampleUsageOnce(db);
+  read.mockClear();
+  await sampleUsageOnce(db);
+  expect(read.mock.calls.map(([command]) => command)).not.toContain(
+    "/user-manager session print detail",
+  );
+  expect(logger.warn).not.toHaveBeenCalled();
+});
+
+test("chains another probe window when sessions reach the end of the current window", async () => {
+  const startId = 0x10;
+  const boundaryId = `*${(startId + SESSION_PROBE_WINDOW).toString(16).toUpperCase()}`;
+  const overflowId = `*${(startId + SESSION_PROBE_WINDOW + 1).toString(16).toUpperCase()}`;
+  let probeCalls = 0;
+  read.mockImplementation(async (command: string) => {
+    if (command.includes("session find]; :local last")) return '{"active":[],"last":"*10"}';
+    if (command === "/user-manager session print detail")
+      return `0 user=alice acct-session-id="a1" started=2026-12-01 10:00:00 download=1 upload=1`;
+    if (command.includes("/user-manager session get")) {
+      probeCalls++;
+      return probeCalls === 1
+        ? JSON.stringify([sessionRow(boundaryId, "bob", false, 50)])
+        : JSON.stringify([sessionRow(overflowId, "carol", true, 75)]);
+    }
+    return "";
+  });
+  const db = store();
+  await sampleUsageOnce(db);
+  read.mockClear();
+  await sampleUsageOnce(db);
+  expect(probeCalls).toBe(2);
+  expect(db.upsertSessions).toHaveBeenLastCalledWith("edge", [
+    expect.objectContaining({ sessionId: `acct-${boundaryId}`, user: "bob", rx: 50 }),
+    expect.objectContaining({ sessionId: `acct-${overflowId}`, user: "carol", rx: 75 }),
+  ]);
+});
+
+test("forces a periodic full session resync after SESSION_FULL_RESYNC_MS", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
+  read.mockImplementation(async (command: string) => {
+    if (command.includes("session find]; :local last")) return '{"active":[],"last":"*A"}';
+    if (command === "/user-manager session print detail")
+      return `0 user=alice acct-session-id="a1" started=2026-12-01 10:00:00 download=1 upload=1`;
+    if (command.includes("/user-manager session get")) return "[]";
+    return "";
+  });
+  const db = store();
+  await sampleUsageOnce(db);
+
+  vi.advanceTimersByTime(SESSION_FULL_RESYNC_MS - 1_000);
+  read.mockClear();
+  await sampleUsageOnce(db);
+  expect(read.mock.calls.map(([command]) => command)).not.toContain(
+    "/user-manager session print detail",
+  );
+
+  vi.advanceTimersByTime(2_000);
+  read.mockClear();
+  await sampleUsageOnce(db);
+  expect(read.mock.calls.map(([command]) => command)).toContain(
+    "/user-manager session print detail",
+  );
 });
 
 test("persists unrounded byte counters from the shared stats reader", async () => {
