@@ -94,6 +94,7 @@ import { ipv6NeighborTools } from "./ipv6-neighbor";
 import { ipv6PoolTools } from "./ipv6-pool";
 import { ipv6RouteTools } from "./ipv6-route";
 import { ipv6SettingsTools } from "./ipv6-settings";
+import { ipv6TunnelTools } from "./ipv6-tunnels";
 import { ipsecTools } from "./ipsec";
 import { l2tpTools } from "./l2tp";
 import { lteTools } from "./lte";
@@ -401,6 +402,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Cellular LTE/5G modems, live signal monitoring, and APN profiles (`/interface lte`).",
     tools: lteTools,
+  },
+  {
+    label: "IPv6 Tunnels",
+    slug: "ipv6-tunnels",
+    group: "VPN",
+    description:
+      "GRE6, IPIPv6, EoIPv6, and 6to4 IPv6 encapsulation tunnels (`/interface gre6|ipipv6|eoipv6|6to4`).",
+    tools: ipv6TunnelTools,
   },
   {
     label: "Bridge",
