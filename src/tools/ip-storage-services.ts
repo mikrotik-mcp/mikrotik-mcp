@@ -1,0 +1,213 @@
+/** IP Storage & Media Services — `/ip smb`, `/ip tftp`, and `/ip media`. */
+import { z } from "zod";
+import { executeMikrotikCommand } from "../core/connector";
+import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import type { ToolModule } from "../core/registry";
+import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
+
+export const ipStorageServicesTools: ToolModule = [
+  // ── SMB — `/ip smb` ──────────────────────────────────────────────────────
+  defineTool({
+    name: "get_smb_settings",
+    title: "Get IP SMB Server Settings, Shares & Users",
+    annotations: READ,
+    description:
+      "Reads MikroTik SMB file-sharing configuration (`/ip smb print`, `/ip smb shares print detail`, " +
+      "`/ip smb users print detail`).",
+    async handler(_a, ctx) {
+      ctx.info("Getting /ip smb settings, shares, and users");
+      const settings = await executeMikrotikCommand("/ip smb print", ctx);
+      const shares = await executeMikrotikCommand("/ip smb shares print detail", ctx);
+      const users = await executeMikrotikCommand("/ip smb users print detail", ctx);
+      return [
+        `SMB SETTINGS:\n\n${isEmpty(settings) ? "(none)" : settings}`,
+        `SMB SHARES:\n\n${isEmpty(shares) ? "(none)" : shares}`,
+        `SMB USERS:\n\n${isEmpty(users) ? "(none)" : users}`,
+      ].join("\n\n");
+    },
+  }),
+
+  defineTool({
+    name: "update_smb_settings",
+    title: "Update IP SMB Server Settings",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Configures global SMB server settings (`/ip smb set`) — enable/disable, domain, interfaces, comment.",
+    inputSchema: {
+      enabled: z.enum(["yes", "no", "auto"]).optional(),
+      domain: z.string().optional().describe("Workgroup / SMB domain name"),
+      interfaces: z.string().optional().describe("Allowed interface list or 'all'"),
+      comment: z.string().optional(),
+    },
+    async handler(a, ctx) {
+      ctx.info("Updating /ip smb settings");
+      const cmd = new Cmd("/ip smb set")
+        .opt("enabled", a.enabled)
+        .opt("domain", a.domain)
+        .opt("interfaces", a.interfaces)
+        .opt("comment", a.comment)
+        .build();
+      if (cmd === "/ip smb set") return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update SMB settings: ${result}`;
+      const details = await executeMikrotikCommand("/ip smb print", ctx);
+      return `SMB settings updated successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "add_smb_share",
+    title: "Add SMB Share",
+    annotations: WRITE,
+    description:
+      "Creates an SMB network share (`/ip smb shares add`) exposing a router disk/directory.",
+    inputSchema: {
+      name: z.string().describe("Share name"),
+      directory: z.string().describe("Directory path on router/USB disk, e.g. 'usb1/share'"),
+      valid_users: z.string().optional().describe("Comma-separated allowed SMB users"),
+      read_only: z.boolean().default(false),
+      max_sessions: z.number().int().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Adding SMB share: name=${a.name}, dir=${a.directory}`);
+      const cmd = new Cmd("/ip smb shares add")
+        .set("name", a.name)
+        .set("directory", a.directory)
+        .opt("valid-users", a.valid_users)
+        .bool("read-only", a.read_only)
+        .opt("max-sessions", a.max_sessions)
+        .opt("comment", a.comment)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to add SMB share: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/ip smb shares print detail where name=${quoted(a.name)}`,
+        ctx,
+      );
+      return `SMB share added successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "remove_smb_share",
+    title: "Remove SMB Share",
+    annotations: DESTRUCTIVE,
+    description: "Deletes an SMB share definition (`/ip smb shares remove [find name=...]`).",
+    inputSchema: { name: z.string() },
+    async handler(a, ctx) {
+      ctx.info(`Removing SMB share: name=${a.name}`);
+      const count = await executeMikrotikCommand(
+        `/ip smb shares print count-only where name=${quoted(a.name)}`,
+        ctx,
+      );
+      if (count.trim() === "0") return `SMB share '${a.name}' not found.`;
+      const result = await executeMikrotikCommand(
+        `/ip smb shares remove [find name=${quoted(a.name)}]`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to remove SMB share: ${result}`;
+      return `SMB share '${a.name}' removed successfully.`;
+    },
+  }),
+
+  // ── TFTP — `/ip tftp` ────────────────────────────────────────────────────
+  defineTool({
+    name: "list_tftp_rules",
+    title: "List TFTP Server Rules",
+    annotations: READ,
+    description: "Lists TFTP server access/mapping rules (`/ip tftp print detail`).",
+    async handler(_a, ctx) {
+      ctx.info("Listing /ip tftp rules");
+      const result = await executeMikrotikCommand("/ip tftp print detail", ctx);
+      return isEmpty(result) ? "No TFTP rules configured." : `TFTP RULES:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "add_tftp_rule",
+    title: "Add TFTP Server Rule",
+    annotations: WRITE,
+    description:
+      "Adds a TFTP file-serving rule (`/ip tftp add`) for PXE boot or device provisioning.",
+    inputSchema: {
+      req_filename: z.string().describe("Requested filename regex, e.g. '.*' or 'pxelinux.0'"),
+      real_filename: z.string().describe("Actual path on router storage"),
+      ip_addresses: z.string().optional().describe("Allowed client IP/CIDR"),
+      allow: z.boolean().default(true),
+      read_only: z.boolean().default(true),
+      comment: z.string().optional(),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Adding TFTP rule: req=${a.req_filename} -> ${a.real_filename}`);
+      const cmd = new Cmd("/ip tftp add")
+        .set("req-filename", a.req_filename)
+        .set("real-filename", a.real_filename)
+        .opt("ip-addresses", a.ip_addresses)
+        .bool("allow", a.allow)
+        .bool("read-only", a.read_only)
+        .opt("comment", a.comment)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to add TFTP rule: ${result}`;
+      const details = await executeMikrotikCommand("/ip tftp print detail", ctx);
+      return `TFTP rule added successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "remove_tftp_rule",
+    title: "Remove TFTP Server Rule",
+    annotations: DESTRUCTIVE,
+    description: "Removes a TFTP rule by `.id` (`/ip tftp remove`).",
+    inputSchema: { rule_id: z.string().describe("Rule ID from list_tftp_rules, e.g. '*1'") },
+    async handler(a, ctx) {
+      ctx.info(`Removing TFTP rule: id=${a.rule_id}`);
+      const result = await executeMikrotikCommand(`/ip tftp remove ${quoted(a.rule_id)}`, ctx);
+      if (looksLikeError(result)) return `Failed to remove TFTP rule: ${result}`;
+      return `TFTP rule '${a.rule_id}' removed successfully.`;
+    },
+  }),
+
+  // ── Media (DLNA) — `/ip media` ───────────────────────────────────────────
+  defineTool({
+    name: "get_media_settings",
+    title: "Get DLNA Media Server Settings & Shares",
+    annotations: READ,
+    description:
+      "Reads DLNA media server settings and shared directories (`/ip media settings print` and `/ip media print`).",
+    async handler(_a, ctx) {
+      ctx.info("Getting /ip media settings");
+      const settings = await executeMikrotikCommand("/ip media settings print", ctx);
+      const shares = await executeMikrotikCommand("/ip media print detail", ctx);
+      return `MEDIA SETTINGS:\n\n${isEmpty(settings) ? "(none)" : settings}\n\nMEDIA SHARES:\n\n${isEmpty(shares) ? "(none)" : shares}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_media_settings",
+    title: "Update DLNA Media Server Settings",
+    annotations: WRITE_IDEMPOTENT,
+    description: "Configures DLNA media server settings (`/ip media settings set`).",
+    inputSchema: {
+      enabled: z.boolean().optional(),
+      interface: z.string().optional(),
+    },
+    async handler(a, ctx) {
+      ctx.info("Updating /ip media settings");
+      const cmd = new Cmd("/ip media settings set")
+        .bool("enabled", a.enabled)
+        .opt("interface", a.interface)
+        .build();
+      if (cmd === "/ip media settings set") return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update media settings: ${result}`;
+      const details = await executeMikrotikCommand("/ip media settings print", ctx);
+      return `Media settings updated successfully:\n\n${details}`;
+    },
+  }),
+];

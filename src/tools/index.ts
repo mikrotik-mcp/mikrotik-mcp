@@ -75,6 +75,7 @@ import { socksTools } from "./socks";
 import { whatsAppTools } from "./whatsapp";
 import { mtproxyTools } from "./mtproxy";
 import { ipSshTools } from "./ip-ssh";
+import { ipStorageServicesTools } from "./ip-storage-services";
 import { ipCloudTools } from "./ip-cloud";
 import { ipDhcpClientTools } from "./ip-dhcp-client";
 import { ipDhcpRelayTools } from "./ip-dhcp-relay";
@@ -563,6 +564,14 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Addressing & Routing",
     description: "IPv4 DHCP relay agents with Option 82 support (`/ip dhcp-relay`).",
     tools: ipDhcpRelayTools,
+  },
+  {
+    label: "SMB, TFTP & Media",
+    slug: "ip-storage-services",
+    group: "Services",
+    description:
+      "SMB file sharing, TFTP provisioning server, and DLNA media server (`/ip smb|tftp|media`).",
+    tools: ipStorageServicesTools,
   },
   {
     label: "MPLS & LDP",

@@ -90,6 +90,8 @@ describe("update_* tools", () => {
       "update_email_settings",
       "update_user_aaa",
       "update_detect_internet",
+      "update_smb_settings",
+      "update_media_settings",
       "update_ipv6_settings",
       "update_routing_settings",
       "update_igmp_proxy_settings",
