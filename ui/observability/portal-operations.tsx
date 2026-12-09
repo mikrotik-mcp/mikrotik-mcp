@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import "./portal-report.css";
 import { z } from "zod";
-import { NumberInput, RowDrawer, RowMenu, RowMore, DetailList } from "./kit";
+import { RowDrawer, RowMenu, RowMore, DetailList } from "./kit";
 import type { ReactNode } from "react";
 import {
   Activity,
@@ -40,8 +40,8 @@ import {
   MonitorSelect,
   StatusBadge,
 } from "./monitoring-ui";
-import { matrixProtocolResourceNouns as resourceNouns } from "./portal-matrix-model";
 import { useProxyRead } from "./proxy-board";
+import { PolicyLimits } from "./portal-policy-editors";
 import { ProxyHistoryBars } from "./proxy-usage";
 
 const count = z.number().int().nonnegative();
@@ -221,99 +221,6 @@ function Table({ label, head, children }: { label: string; head: string[]; child
   );
 }
 
-function QuotaEditor({
-  protocol,
-  view,
-  username,
-  shared = false,
-  canEdit,
-  busy,
-  mutate,
-}: {
-  protocol: PortalProtocol;
-  view: Operations;
-  username: string | null;
-  shared?: boolean;
-  canEdit: boolean;
-  busy: boolean;
-  mutate: Mutation;
-}) {
-  const noun = resourceNouns[protocol];
-  const local = view.overrides.find((r) => r.username === username)?.limit;
-  const initial = shared
-    ? view.capacity?.limit == null
-      ? ""
-      : String(view.capacity.limit)
-    : username === null
-      ? String(view.globalLimit)
-      : local === undefined
-        ? ""
-        : String(local);
-  const [value, setValue] = useState(initial);
-  const n = Number(value);
-  const valid =
-    value === ""
-      ? shared || username !== null
-      : Number.isSafeInteger(n) && n >= 0 && (shared || n <= view.maxLimit);
-  const fieldId = shared ? "portal-pool-limit" : "portal-issue-limit";
-  return (
-    <form
-      className="portal-limit-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (valid && value !== initial && !busy && canEdit)
-          await mutate(shared ? "capacity" : "quota", {
-            ...(shared ? {} : { username }),
-            limit: value === "" ? null : n,
-          });
-      }}
-    >
-      <label htmlFor={fieldId}>
-        <strong>
-          {shared
-            ? `All accounts combined (${noun.plural})`
-            : username === null
-              ? `Default ${noun.plural} per account`
-              : `Account ${noun.plural} limit`}
-        </strong>
-        <span>
-          {shared
-            ? `${view.capacity?.used ?? 0} ${noun.plural} are in use on this router. Leave blank for unlimited capacity.`
-            : username === null
-              ? "Applies to accounts that inherit the default. Zero pauses issuance for everyone."
-              : `Router default: ${view.globalLimit}. Leave blank to inherit it.`}
-        </span>
-      </label>
-      <NumberInput
-        id={fieldId}
-        label={shared ? `All accounts combined (${noun.plural})` : `Account ${noun.plural} limit`}
-        allowEmpty={shared || username !== null}
-        step={1}
-        min={0}
-        max={shared ? undefined : view.maxLimit}
-        value={value === "" ? null : n}
-        placeholder={
-          shared ? "Unlimited" : username === null ? undefined : `Inherit (${view.globalLimit})`
-        }
-        disabled={!canEdit || busy}
-        onChange={(next) => setValue(next === null ? "" : String(next))}
-      />
-      <MonitorButton
-        type="submit"
-        size="sm"
-        disabled={!canEdit || busy || !valid || value === initial}
-      >
-        Save limit
-      </MonitorButton>
-      <small>
-        {shared
-          ? `New ${noun.plural} must fit both the router-wide capacity and the account limit.`
-          : `Maximum ${view.maxLimit} per account. Lowering a limit preserves existing ${noun.plural}.`}
-      </small>
-    </form>
-  );
-}
-
 function CredentialList({
   protocol,
   view,
@@ -332,28 +239,25 @@ function CredentialList({
   const [revoke, setRevoke] = useState<string | null>(null);
   return (
     <>
-      <div className="portal-report-quota-fields">
-        {username === null && (
-          <QuotaEditor
-            key={`capacity-${view.capacity?.limit}`}
-            protocol={protocol}
-            shared
-            view={view}
-            username={null}
-            canEdit={canEdit}
-            busy={busy}
-            mutate={mutate}
-          />
-        )}
-        <QuotaEditor
-          key={JSON.stringify([
-            username,
-            view.globalLimit,
-            view.overrides.find((o) => o.username === username)?.limit,
-          ])}
-          {...{ protocol, view, username, canEdit, busy, mutate }}
-        />
-      </div>
+      <PolicyLimits
+        compact
+        protocol={protocol}
+        limits={{
+          capacity: view.capacity ?? { limit: null, used: view.counts.inUse },
+          globalLimit: view.globalLimit,
+          maxLimit: view.maxLimit,
+          overrides: view.overrides,
+        }}
+        username={username}
+        canEdit={canEdit}
+        busy={busy}
+        save={async (action, body) => {
+          if (action === "capacity" || action === "quota") {
+            return mutate(action, body);
+          }
+          return false;
+        }}
+      />
       {view.items.length ? (
         <Table
           label="Issued portal connections"

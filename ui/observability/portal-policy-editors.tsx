@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import {
   ArrowDownRight,
+  ArrowRight,
   ArrowUpRight,
   Check,
   CircleSlash,
@@ -21,7 +22,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import type { PortalProtocol, PortalUserRule } from "../../src/observability/portal-access";
-import { NumberInput, RadioCards, Switch } from "./kit";
+import { NumberInput, RadioCards, Slider, Switch } from "./kit";
 import { MonitorButton } from "./monitoring-ui";
 import {
   matrixProtocolLabels as labels,
@@ -190,14 +191,56 @@ function PoolGaugeRing({
   );
 }
 
-function SlotStrip({ count, max, paused }: { count: number; max: number; paused: boolean }) {
+const SHORT_UNITS: Record<PortalProtocol, string> = {
+  mtproxy: "links",
+  whatsapp: "links",
+  socks5: "conns",
+  wireguard: "peers",
+  openvpn: "certs",
+};
+
+function formatCapShort(value: string, shared: boolean, globalLimit: number) {
+  if (value === "") return shared ? "∞" : `Inherit (${globalLimit})`;
+  return value === "0" ? "0 (paused)" : value;
+}
+
+function SlotStrip({
+  count,
+  max,
+  paused,
+  disabled,
+  onPick,
+}: {
+  count: number;
+  max: number;
+  paused: boolean;
+  disabled: boolean;
+  onPick: (next: number) => void;
+}) {
   const slots = Math.min(max, 12);
   const filled = paused ? 0 : Math.min(slots, Math.max(0, count));
   return (
-    <div className="cap-slots" data-paused={paused} aria-hidden="true">
-      {Array.from({ length: slots }, (_, idx) => (
-        <i key={idx} data-filled={idx < filled} />
-      ))}
+    <div
+      className="cap-slots"
+      data-paused={paused}
+      role="group"
+      aria-label="Interactive slot meter"
+    >
+      {Array.from({ length: slots }, (_, idx) => {
+        const target = idx + 1;
+        return (
+          <button
+            key={idx}
+            type="button"
+            className="cap-slot"
+            data-filled={idx < filled}
+            disabled={disabled}
+            title={`Set limit to ${target}`}
+            aria-label={`Set limit to ${target}`}
+            onClick={() => onPick(target)}
+          />
+        );
+      })}
       {max > 12 && count > 12 && <span className="cap-slots-more">+{count - 12}</span>}
     </div>
   );
@@ -222,6 +265,7 @@ function PolicyLimitField({
 }) {
   const fieldId = useId();
   const noun = resourceNouns[protocol];
+  const unit = SHORT_UNITS[protocol];
   const local = limits.overrides.find((row) => row.username === username)?.limit;
   const initial = shared
     ? limits.capacity.limit == null
@@ -234,10 +278,12 @@ function PolicyLimitField({
         : String(local);
   const [value, setValue] = useState(initial);
   const n = Number(value);
+  const allowEmpty = shared || username !== null;
+  const max = shared ? undefined : limits.maxLimit;
   const valid =
     value === ""
-      ? shared || username !== null
-      : Number.isSafeInteger(n) && n >= 0 && (shared || n <= limits.maxLimit);
+      ? allowEmpty
+      : Number.isSafeInteger(n) && n >= 0 && (max === undefined || n <= max);
   const dirty = value !== initial;
   const previewLimit = value === "" ? null : valid ? n : null;
   const effectiveAccountLimit = shared
@@ -253,6 +299,7 @@ function PolicyLimitField({
       : username !== null && previewLimit !== null
         ? "ok"
         : "idle";
+  const disabled = !canEdit || busy;
 
   const title = shared
     ? `Router-wide ${noun.plural} cap`
@@ -270,15 +317,22 @@ function PolicyLimitField({
     ? POOL_PRESETS
     : accountPresets(limits.maxLimit, limits.globalLimit, username !== null);
 
+  const poolFillPct =
+    shared && previewLimit !== null && previewLimit > 0
+      ? Math.min(100, Math.round((limits.capacity.used / previewLimit) * 100))
+      : shared && previewLimit === 0
+        ? 100
+        : 0;
+
   return (
     <form
-      className="portal-limit-form policy-limit-card cap-card"
+      className="cap-card"
       data-kind={shared ? "pool" : username === null ? "default" : "override"}
       data-tone={tone}
       data-dirty={dirty}
       onSubmit={async (e) => {
         e.preventDefault();
-        if (valid && dirty && !busy && canEdit)
+        if (valid && dirty && !disabled)
           await save(shared ? "capacity" : "quota", {
             ...(shared ? {} : { username }),
             limit: value === "" ? null : n,
@@ -327,46 +381,60 @@ function PolicyLimitField({
       </div>
 
       {shared ? (
-        <div className="cap-telemetry">
-          <span>
-            <b>{limits.capacity.used}</b> active
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            {previewLimit === null ? (
-              "Unlimited ceiling"
-            ) : (
-              <>
-                <b>{Math.max(0, previewLimit - limits.capacity.used)}</b> remaining
-              </>
+        <div className="cap-telemetry-stack">
+          <div className="cap-bar-track" data-tone={tone} aria-hidden="true">
+            <span
+              className="cap-bar-fill"
+              data-unlimited={previewLimit === null}
+              style={{ width: `${previewLimit === null ? 100 : poolFillPct}%` }}
+            />
+          </div>
+          <div className="cap-telemetry">
+            <span>
+              <b>{limits.capacity.used}</b> active
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {previewLimit === null ? (
+                "Unlimited ceiling"
+              ) : (
+                <>
+                  <b>{Math.max(0, previewLimit - limits.capacity.used)}</b> remaining
+                </>
+              )}
+            </span>
+            {previewLimit !== null && limits.capacity.used > previewLimit && (
+              <span className="cap-over-badge">
+                +{limits.capacity.used - previewLimit} over cap
+              </span>
             )}
-          </span>
-          {previewLimit !== null && limits.capacity.used > previewLimit && (
-            <span className="cap-over-badge">+{limits.capacity.used - previewLimit} over cap</span>
-          )}
+          </div>
         </div>
       ) : (
-        <SlotStrip count={effectiveAccountLimit ?? 0} max={limits.maxLimit} paused={paused} />
+        <SlotStrip
+          count={effectiveAccountLimit ?? 0}
+          max={limits.maxLimit}
+          paused={paused}
+          disabled={disabled}
+          onPick={(target) => setValue(String(target))}
+        />
       )}
 
       {!shared && limits.maxLimit > 1 && (
         <div className="cap-slider-wrap">
-          <input
-            type="range"
-            className="cap-slider"
+          <Slider
+            label={title}
+            showLabel={false}
             min={0}
             max={limits.maxLimit}
             step={1}
             value={effectiveAccountLimit ?? 0}
-            disabled={!canEdit || busy}
-            aria-label={`${title} slider`}
-            onChange={(e) => setValue(e.target.value)}
+            marks={["0", String(Math.round(limits.maxLimit / 2)), String(limits.maxLimit)]}
+            disabled={disabled}
+            onChange={(next) => {
+              if (typeof next === "number") setValue(String(next));
+            }}
           />
-          <div className="cap-slider-ticks" aria-hidden="true">
-            <span>0</span>
-            <span>{Math.round(limits.maxLimit / 2)}</span>
-            <span>{limits.maxLimit}</span>
-          </div>
         </div>
       )}
 
@@ -380,7 +448,7 @@ function PolicyLimitField({
               className="cap-chip"
               data-active={active}
               title={preset.title}
-              disabled={!canEdit || busy}
+              disabled={disabled}
               onClick={() => setValue(preset.value)}
             >
               {preset.label}
@@ -389,27 +457,62 @@ function PolicyLimitField({
         })}
       </div>
 
-      <div className="cap-controls">
+      <div className="cap-deck-row" data-has-clear={allowEmpty && value !== ""}>
         <NumberInput
           id={fieldId}
+          className="cap-step"
           label={title}
-          allowEmpty={shared || username !== null}
+          allowEmpty={allowEmpty}
           step={1}
           min={0}
-          max={shared ? undefined : limits.maxLimit}
-          value={value === "" ? null : n}
-          placeholder={
-            shared ? "Unlimited" : username === null ? undefined : `Inherit (${limits.globalLimit})`
-          }
-          disabled={!canEdit || busy}
+          max={max}
+          unit={value === "" ? (shared ? "unlimited" : "inherited") : unit}
+          invalid={!valid}
+          value={value === "" ? null : valid ? n : null}
+          placeholder={shared ? "∞" : username === null ? "0" : `${limits.globalLimit}`}
+          disabled={disabled}
           onChange={(next) => setValue(next === null ? "" : String(next))}
         />
+        {allowEmpty && value !== "" && (
+          <button
+            type="button"
+            className="cap-deck-clear"
+            disabled={disabled}
+            title={shared ? "Set unlimited" : `Inherit router default (${limits.globalLimit})`}
+            aria-label={shared ? "Set unlimited" : "Inherit router default"}
+            onClick={() => setValue("")}
+          >
+            {shared ? <InfinityIcon size={15} /> : <GitMerge size={14} />}
+          </button>
+        )}
+      </div>
+
+      <div className="cap-footer">
+        <div className="cap-footer-status">
+          {!valid ? (
+            <span className="cap-err">
+              {max !== undefined ? `Enter 0–${max}` : "Enter a whole number"}
+            </span>
+          ) : dirty ? (
+            <span className="cap-delta">
+              <span>{formatCapShort(initial, shared, limits.globalLimit)}</span>
+              <ArrowRight size={11} aria-hidden="true" />
+              <b>{formatCapShort(value, shared, limits.globalLimit)}</b>
+            </span>
+          ) : (
+            <small className="cap-footnote">
+              {shared
+                ? `Caps total ${noun.plural} across all accounts.`
+                : `Max ${limits.maxLimit} per account · keeps existing ${noun.plural}.`}
+            </small>
+          )}
+        </div>
         <div className="cap-actions">
           {dirty && (
             <MonitorButton
               type="button"
               size="sm"
-              disabled={!canEdit || busy}
+              disabled={disabled}
               onClick={() => setValue(initial)}
               title="Reset unsaved value"
             >
@@ -421,18 +524,12 @@ function PolicyLimitField({
             type="submit"
             variant={dirty ? "primary" : undefined}
             size="sm"
-            disabled={!canEdit || busy || !valid || !dirty}
+            disabled={disabled || !valid || !dirty}
           >
             Save cap
           </MonitorButton>
         </div>
       </div>
-
-      <small className="cap-footnote">
-        {shared
-          ? `Caps total portal-issued ${noun.plural} across all RADIUS accounts on this router.`
-          : `Max ${limits.maxLimit} per account. Lowering a limit keeps existing ${noun.plural}.`}
-      </small>
     </form>
   );
 }
@@ -444,6 +541,7 @@ export function PolicyLimits({
   canEdit,
   busy,
   save,
+  compact = false,
 }: {
   protocol: PortalProtocol;
   limits: MatrixPolicyLimits;
@@ -451,45 +549,51 @@ export function PolicyLimits({
   canEdit: boolean;
   busy: boolean;
   save: Save;
+  compact?: boolean;
 }) {
   const noun = resourceNouns[protocol];
   const Icon = username === null ? Gauge : SlidersHorizontal;
   const overrideCount = limits.overrides.length;
   return (
-    <div className="policy-limits" aria-label={`${labels[protocol]} issuance limits`}>
-      <div className="policy-limits-head">
-        <div className="policy-file-head">
-          <span className="policy-limits-badge" aria-hidden="true">
-            <Icon size={17} />
-          </span>
-          <div>
-            <strong>
-              {username === null
-                ? `Portal issuance caps (${noun.plural})`
-                : `Account issuance cap (${noun.plural})`}
-            </strong>
-            <p>
-              {username === null
-                ? `Set the maximum ${noun.plural} users can create on this router and per RADIUS account.`
-                : `Override how many active ${noun.plural} ${username} can hold at once.`}
-            </p>
+    <div
+      className={compact ? "policy-limits policy-limits-compact" : "policy-limits"}
+      aria-label={`${labels[protocol]} issuance limits`}
+    >
+      {!compact && (
+        <div className="policy-limits-head">
+          <div className="policy-file-head">
+            <span className="policy-limits-badge" aria-hidden="true">
+              <Icon size={17} />
+            </span>
+            <div>
+              <strong>
+                {username === null
+                  ? `Portal issuance caps (${noun.plural})`
+                  : `Account issuance cap (${noun.plural})`}
+              </strong>
+              <p>
+                {username === null
+                  ? `Set the maximum ${noun.plural} users can create on this router and per RADIUS account.`
+                  : `Override how many active ${noun.plural} ${username} can hold at once.`}
+              </p>
+            </div>
+          </div>
+          <div className="policy-limits-summary">
+            <span className="cap-stat-pill">
+              <Sparkles size={12} aria-hidden="true" />
+              {limits.capacity.limit === null
+                ? `${limits.capacity.used} active · ∞ pool`
+                : `${limits.capacity.used}/${limits.capacity.limit} pool`}
+            </span>
+            {overrideCount > 0 && username === null && (
+              <span className="cap-stat-pill" data-tone="accent">
+                {overrideCount} {overrideCount === 1 ? "custom account" : "custom accounts"}
+              </span>
+            )}
           </div>
         </div>
-        <div className="policy-limits-summary">
-          <span className="cap-stat-pill">
-            <Sparkles size={12} aria-hidden="true" />
-            {limits.capacity.limit === null
-              ? `${limits.capacity.used} active · ∞ pool`
-              : `${limits.capacity.used}/${limits.capacity.limit} pool`}
-          </span>
-          {overrideCount > 0 && username === null && (
-            <span className="cap-stat-pill" data-tone="accent">
-              {overrideCount} {overrideCount === 1 ? "custom account" : "custom accounts"}
-            </span>
-          )}
-        </div>
-      </div>
-      <div className="portal-report-quota-fields cap-grid">
+      )}
+      <div className="cap-grid">
         {username === null && (
           <PolicyLimitField
             key={`capacity-${protocol}-${limits.capacity.limit}`}

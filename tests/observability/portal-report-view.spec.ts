@@ -140,19 +140,27 @@ test("GlobalRule and UserRule surface protocol-specific issuance cap editors for
   expect(host.textContent).toContain("1 custom account");
   expect(host.querySelector(".cap-ring")).not.toBeNull();
   expect(host.querySelector(".cap-slots")).not.toBeNull();
-  expect(host.querySelector('input[type="range"]')).not.toBeNull();
+  expect(host.querySelector('[role="slider"]')).not.toBeNull();
 
-  // Clicking a quick preset chip marks the card dirty and allows saving the new cap.
+  // Clicking a quick preset chip marks the card dirty, shows the delta pill, and allows saving.
   const preset50 = [...host.querySelectorAll<HTMLButtonElement>(".cap-chip")].find(
     (btn) => btn.textContent?.trim() === "50",
   )!;
   await act(async () => preset50.click());
   const poolForm = host.querySelector<HTMLFormElement>('form[data-kind="pool"]')!;
   expect(poolForm.dataset.dirty).toBe("true");
+  expect(poolForm.querySelector(".cap-delta")?.textContent).toContain("20");
+  expect(poolForm.querySelector(".cap-delta")?.textContent).toContain("50");
+  expect(poolForm.querySelector(".cap-step")).not.toBeNull();
   await act(async () => {
     poolForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
   expect(save).toHaveBeenCalledWith("capacity", { limit: 50 });
+
+  // Clicking the deck + button increments the value cleanly.
+  const incBtn = poolForm.querySelector<HTMLButtonElement>('button[aria-label^="Increase "]')!;
+  await act(async () => incBtn.click());
+  expect(poolForm.querySelector<HTMLInputElement>('input[role="spinbutton"]')?.value).toBe("51");
 
   await act(async () =>
     root.render(

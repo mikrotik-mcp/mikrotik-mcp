@@ -724,6 +724,10 @@
   padding-top: 18px;
   border-top: 1px dashed var(--border);
 }
+.policy-limits-compact {
+  padding-top: 6px;
+  border-top: 0;
+}
 .policy-limits-head {
   display: flex;
   align-items: flex-start;
@@ -772,37 +776,45 @@
 }
 .cap-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
   gap: 12px;
   min-width: 0;
 }
-.policy-limit-card.cap-card {
+.cap-card {
   display: grid;
   gap: 12px;
   align-content: start;
+  min-width: 0;
+  margin: 0;
   padding: 15px 16px;
   border: 1px solid var(--border);
-  border-radius: 13px;
-  background: linear-gradient(
-    155deg,
-    color-mix(in srgb, var(--surface-3) 55%, var(--background)),
-    var(--background) 68%
-  );
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      140% 90% at 100% 0%,
+      color-mix(in srgb, var(--policy-ink, var(--success)) 7%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--surface-3) 50%, var(--background)),
+      var(--background) 70%
+    );
   box-shadow: inset 0 1px 0 var(--overlay-03);
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
-.policy-limit-card.cap-card[data-dirty="true"] {
-  border-color: color-mix(in srgb, var(--policy-ink, var(--success)) 55%, var(--border));
+.cap-card[data-dirty="true"] {
+  border-color: color-mix(in srgb, var(--policy-ink, var(--success)) 58%, var(--border));
   box-shadow:
     inset 0 1px 0 var(--overlay-03),
     0 0 0 1px color-mix(in srgb, var(--policy-ink, var(--success)) 22%, transparent);
 }
-.policy-limit-card.cap-card[data-tone="warn"] {
-  border-color: color-mix(in srgb, var(--warning) 42%, var(--border));
+.cap-card[data-tone="warn"] {
+  border-color: color-mix(in srgb, var(--warning) 44%, var(--border));
 }
-.policy-limit-card.cap-card[data-tone="full"] {
+.cap-card[data-tone="full"] {
   border-color: color-mix(in srgb, var(--destructive) 48%, var(--border));
 }
 .cap-card-top {
@@ -823,20 +835,25 @@
   gap: 5px;
   font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted-foreground);
 }
 .cap-card-label {
   display: grid;
   gap: 3px;
-  flex: initial;
+  min-width: 0;
 }
 .cap-card-label strong {
   font-size: 13.5px;
   font-weight: 620;
   color: var(--foreground);
   line-height: 1.25;
+}
+.cap-card-label span {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
 }
 .cap-ring {
   position: relative;
@@ -915,12 +932,46 @@
   color: var(--muted-foreground);
   white-space: nowrap;
 }
+.cap-telemetry-stack {
+  display: grid;
+  gap: 7px;
+}
+.cap-bar-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.cap-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--policy-ink, var(--success)),
+    color-mix(in srgb, var(--policy-ink, var(--success)) 70%, var(--foreground))
+  );
+  transition: width 200ms ease;
+}
+.cap-bar-fill[data-unlimited="true"] {
+  background: repeating-linear-gradient(
+    -55deg,
+    color-mix(in srgb, var(--muted-foreground) 32%, transparent) 0 6px,
+    transparent 6px 12px
+  );
+}
+.cap-bar-track[data-tone="warn"] .cap-bar-fill {
+  background: var(--warning);
+}
+.cap-bar-track[data-tone="full"] .cap-bar-fill {
+  background: var(--destructive);
+}
 .cap-telemetry {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 7px 10px;
+  padding: 6px 10px;
   border-radius: 8px;
   background: var(--surface-2);
   border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
@@ -946,25 +997,35 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 10px;
+  min-height: 12px;
 }
-.cap-slots i {
+.cap-slot {
   flex: 1 1 0;
-  height: 7px;
+  height: 8px;
+  padding: 0;
+  border: 0;
   border-radius: 3px;
   background: var(--border);
+  cursor: pointer;
   transition:
-    background-color 150ms ease,
-    transform 150ms ease;
+    background-color 140ms ease,
+    transform 140ms ease;
 }
-.cap-slots i[data-filled="true"] {
+.cap-slot:hover:not(:disabled) {
+  transform: scaleY(1.35);
+  background: color-mix(in srgb, var(--policy-ink, var(--success)) 45%, var(--border));
+}
+.cap-slot[data-filled="true"] {
   background: linear-gradient(
     90deg,
     var(--policy-ink, var(--success)),
     color-mix(in srgb, var(--policy-ink, var(--success)) 72%, var(--foreground))
   );
 }
-.cap-slots[data-paused="true"] i {
+.cap-slot:disabled {
+  cursor: default;
+}
+.cap-slots[data-paused="true"] .cap-slot {
   background: repeating-linear-gradient(
     -45deg,
     color-mix(in srgb, var(--warning) 35%, transparent) 0 3px,
@@ -978,27 +1039,9 @@
   color: var(--policy-ink, var(--success));
   padding-inline-start: 4px;
 }
+/* Styled kit Slider & NumberInput deck — completely isolated from legacy .portal-limit-form */
 .cap-slider-wrap {
-  display: grid;
-  gap: 3px;
-}
-.cap-slider {
-  width: 100%;
-  height: 6px;
-  margin: 0;
-  accent-color: var(--policy-ink, var(--success));
-  cursor: pointer;
-}
-.cap-slider:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-.cap-slider-ticks {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  font-family: var(--font-mono, monospace);
-  color: var(--muted-foreground);
+  padding-inline: 2px;
 }
 .cap-presets {
   display: flex;
@@ -1040,23 +1083,126 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
-.cap-controls {
+.cap-deck-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-items: stretch;
+}
+.cap-deck-row[data-has-clear="true"] {
+  grid-template-columns: minmax(0, 1fr) 42px;
+}
+.cap-step.kit-step {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-2, var(--border));
+}
+.cap-step.kit-step:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--policy-ink, var(--success)),
+    0 0 0 3px color-mix(in srgb, var(--policy-ink, var(--success)) 18%, transparent);
+}
+.cap-step.kit-step > button {
+  width: 40px;
+  font-size: 17px;
+  font-weight: 600;
+  background: transparent;
+}
+.cap-step.kit-step > button:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--foreground);
+}
+.cap-step.kit-step .v {
+  gap: 6px;
+  padding-inline: 10px;
+  background: color-mix(in srgb, var(--background) 68%, var(--surface-2));
+}
+.cap-step.kit-step input {
+  font-family: var(--font-mono, monospace);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+.cap-step.kit-step .v small {
+  padding-right: 0;
+  font-size: 10.5px;
+  font-weight: 550;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+}
+.cap-deck-clear {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--line-2, var(--border));
+  background: var(--surface-2);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+.cap-deck-clear:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: color-mix(in srgb, var(--policy-ink, var(--success)) 45%, var(--border));
+  color: var(--foreground);
+}
+.cap-deck-clear:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.cap-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
+  padding-top: 9px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+.cap-footer-status {
+  min-width: 0;
+  flex: 1 1 9rem;
+}
+.cap-footnote {
+  display: block;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+.cap-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--policy-ink, var(--success)) 13%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--policy-ink, var(--success)) 32%, var(--border));
+  font-size: 11px;
+  font-family: var(--font-mono, monospace);
+  color: var(--muted-foreground);
+}
+.cap-delta b {
+  color: var(--foreground);
+  font-weight: 700;
+}
+.cap-err {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--destructive);
 }
 .cap-actions {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-.cap-footnote {
-  margin: 0;
-  padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-  line-height: 1.45;
+  flex: none;
 }
 .policy-file-head {
   align-items: flex-start;
