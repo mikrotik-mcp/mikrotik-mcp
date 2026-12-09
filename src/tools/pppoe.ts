@@ -1,0 +1,346 @@
+/** PPPoE client and server — `/interface pppoe-client` & `/interface pppoe-server`. */
+import { z } from "zod";
+import { executeMikrotikCommand } from "../core/connector";
+import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import type { ToolModule } from "../core/registry";
+import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
+import { interfaceName, unsetProperties } from "../core/schema";
+
+export const pppoeTools: ToolModule = [
+  // ── PPPoE Client — `/interface pppoe-client` ─────────────────────────────
+  defineTool({
+    name: "create_pppoe_client",
+    title: "Create PPPoE Client Interface",
+    annotations: WRITE,
+    description:
+      "Creates a PPPoE client interface (`/interface pppoe-client add`) for ISP WAN uplinks " +
+      "(ADSL/VDSL/FTTH). Supports username/password, service-name, default route, peer DNS, " +
+      "MTU/MRU, dial-on-demand, keepalive-timeout, and profile.",
+    inputSchema: {
+      name: interfaceName("PPPoE client interface name, e.g. 'pppoe-out1'"),
+      interface: z.string().describe("Underlying Ethernet/VLAN interface facing the ISP"),
+      user: z.string().describe("PPPoE account username"),
+      password: z.string().optional().describe("PPPoE account password"),
+      service_name: z.string().optional().describe("ISP PPPoE service name"),
+      ac_name: z.string().optional().describe("Access Concentrator name"),
+      profile: z.string().optional().describe("PPP profile name (default: 'default')"),
+      add_default_route: z.boolean().default(true).describe("Install default route via PPPoE"),
+      default_route_distance: z.number().int().optional(),
+      use_peer_dns: z.boolean().default(false).describe("Accept DNS servers from ISP"),
+      dial_on_demand: z.boolean().optional(),
+      max_mtu: z.number().int().optional().describe("Max MTU, e.g. 1480 or 1492"),
+      max_mru: z.number().int().optional(),
+      mrru: z.number().int().optional(),
+      keepalive_timeout: z.string().optional().describe("e.g. '10' or 'disabled'"),
+      comment: z.string().optional(),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Creating PPPoE client: name=${a.name}, interface=${a.interface}`);
+      const cmd = new Cmd("/interface pppoe-client add")
+        .set("name", a.name)
+        .set("interface", a.interface)
+        .set("user", a.user)
+        .opt("password", a.password)
+        .opt("service-name", a.service_name)
+        .opt("ac-name", a.ac_name)
+        .opt("profile", a.profile)
+        .bool("add-default-route", a.add_default_route)
+        .opt("default-route-distance", a.default_route_distance)
+        .bool("use-peer-dns", a.use_peer_dns)
+        .bool("dial-on-demand", a.dial_on_demand)
+        .opt("max-mtu", a.max_mtu)
+        .opt("max-mru", a.max_mru)
+        .opt("mrru", a.mrru)
+        .opt("keepalive-timeout", a.keepalive_timeout)
+        .opt("comment", a.comment)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to create PPPoE client: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/interface pppoe-client print detail where name=${quoted(a.name)}`,
+        ctx,
+      );
+      return `PPPoE client created successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "list_pppoe_clients",
+    title: "List PPPoE Client Interfaces",
+    annotations: READ,
+    description:
+      "Lists configured PPPoE client interfaces (`/interface pppoe-client print detail`). " +
+      "Optional `name_filter` and `interface_filter`.",
+    inputSchema: {
+      name_filter: z.string().optional().describe("Partial name match"),
+      interface_filter: z.string().optional().describe("Exact underlying interface name"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing PPPoE clients");
+      const filters: string[] = [];
+      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
+      if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
+      const result = await executeMikrotikCommand(
+        `/interface pppoe-client print detail${whereClause(filters)}`,
+        ctx,
+      );
+      return isEmpty(result) ? "No PPPoE clients found." : `PPPOE CLIENTS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "monitor_pppoe_client",
+    title: "Monitor PPPoE Client Status",
+    annotations: READ,
+    description:
+      "Reads live PPPoE client session status (`/interface pppoe-client monitor ... once`) — " +
+      "status (connected/dialing/disconnected), uptime, AC name, AC MAC, local/remote IP, and MTU.",
+    inputSchema: {
+      name: z.string().describe("PPPoE client interface name"),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Monitoring PPPoE client: name=${a.name}`);
+      const result = await executeMikrotikCommand(
+        `/interface pppoe-client monitor [find name=${quoted(a.name)}] once`,
+        ctx,
+      );
+      return isEmpty(result)
+        ? `PPPoE client '${a.name}' not found or no status returned.`
+        : `PPPOE CLIENT STATUS (${a.name}):\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_pppoe_client",
+    title: "Update PPPoE Client Interface",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Updates an existing PPPoE client (`/interface pppoe-client set [find name=...]`). " +
+      "Supports `unset` to clear optional fields.",
+    inputSchema: {
+      name: z.string().describe("Current PPPoE client name"),
+      new_name: interfaceName("Optional new name").optional(),
+      interface: z.string().optional(),
+      user: z.string().optional(),
+      password: z.string().optional(),
+      service_name: z.string().optional(),
+      ac_name: z.string().optional(),
+      profile: z.string().optional(),
+      add_default_route: z.boolean().optional(),
+      default_route_distance: z.number().int().optional(),
+      use_peer_dns: z.boolean().optional(),
+      dial_on_demand: z.boolean().optional(),
+      max_mtu: z.number().int().optional(),
+      max_mru: z.number().int().optional(),
+      keepalive_timeout: z.string().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating PPPoE client: name=${a.name}`);
+      const base = `/interface pppoe-client set [find name=${quoted(a.name)}]`;
+      const cmd = new Cmd(base)
+        .opt("name", a.new_name)
+        .opt("interface", a.interface)
+        .opt("user", a.user)
+        .opt("password", a.password)
+        .opt("service-name", a.service_name)
+        .opt("ac-name", a.ac_name)
+        .opt("profile", a.profile)
+        .bool("add-default-route", a.add_default_route)
+        .opt("default-route-distance", a.default_route_distance)
+        .bool("use-peer-dns", a.use_peer_dns)
+        .bool("dial-on-demand", a.dial_on_demand)
+        .opt("max-mtu", a.max_mtu)
+        .opt("max-mru", a.max_mru)
+        .opt("keepalive-timeout", a.keepalive_timeout)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+      if (cmd === base) return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update PPPoE client: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/interface pppoe-client print detail where name=${quoted(a.new_name ?? a.name)}`,
+        ctx,
+      );
+      return isEmpty(details)
+        ? `PPPoE client '${a.name}' not found.`
+        : `PPPoE client updated successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "remove_pppoe_client",
+    title: "Remove PPPoE Client Interface",
+    annotations: DESTRUCTIVE,
+    description: "Permanently removes a PPPoE client interface (`/interface pppoe-client remove`).",
+    inputSchema: { name: z.string() },
+    async handler(a, ctx) {
+      ctx.info(`Removing PPPoE client: name=${a.name}`);
+      const count = await executeMikrotikCommand(
+        `/interface pppoe-client print count-only where name=${quoted(a.name)}`,
+        ctx,
+      );
+      if (count.trim() === "0") return `PPPoE client '${a.name}' not found.`;
+      const result = await executeMikrotikCommand(
+        `/interface pppoe-client remove [find name=${quoted(a.name)}]`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to remove PPPoE client: ${result}`;
+      return `PPPoE client '${a.name}' removed successfully.`;
+    },
+  }),
+
+  // ── PPPoE Server — `/interface pppoe-server server` ──────────────────────
+  defineTool({
+    name: "create_pppoe_server",
+    title: "Create PPPoE Server Instance",
+    annotations: WRITE,
+    description:
+      "Creates a PPPoE server listener on an interface (`/interface pppoe-server server add`) " +
+      "to accept PPPoE subscriber connections (ISP / access concentrator).",
+    inputSchema: {
+      service_name: z.string().describe("PPPoE service name"),
+      interface: z.string().describe("Interface on which to listen for PPPoE discovery"),
+      default_profile: z.string().optional().describe("PPP profile for incoming sessions"),
+      max_mtu: z.number().int().optional(),
+      max_mru: z.number().int().optional(),
+      mrru: z.number().int().optional(),
+      keepalive_timeout: z.string().optional(),
+      max_sessions: z.number().int().optional(),
+      one_session_per_host: z.boolean().optional(),
+      authentication: z
+        .string()
+        .optional()
+        .describe("Comma-separated methods: pap,chap,mschap1,mschap2"),
+      disabled: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      ctx.info(`Creating PPPoE server: service=${a.service_name}, interface=${a.interface}`);
+      const cmd = new Cmd("/interface pppoe-server server add")
+        .set("service-name", a.service_name)
+        .set("interface", a.interface)
+        .opt("default-profile", a.default_profile)
+        .opt("max-mtu", a.max_mtu)
+        .opt("max-mru", a.max_mru)
+        .opt("mrru", a.mrru)
+        .opt("keepalive-timeout", a.keepalive_timeout)
+        .opt("max-sessions", a.max_sessions)
+        .bool("one-session-per-host", a.one_session_per_host)
+        .opt("authentication", a.authentication)
+        .flag("disabled", a.disabled)
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to create PPPoE server: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/interface pppoe-server server print detail where service-name=${quoted(a.service_name)}`,
+        ctx,
+      );
+      return `PPPoE server created successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "list_pppoe_servers",
+    title: "List PPPoE Server Instances",
+    annotations: READ,
+    description:
+      "Lists configured PPPoE server listeners (`/interface pppoe-server server print detail`) " +
+      "and active bindings when `include_bindings=true`.",
+    inputSchema: {
+      include_bindings: z
+        .boolean()
+        .default(false)
+        .describe("Also list `/interface pppoe-server print` bindings"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing PPPoE servers");
+      const servers = await executeMikrotikCommand(
+        "/interface pppoe-server server print detail",
+        ctx,
+      );
+      if (!a.include_bindings) {
+        return isEmpty(servers) ? "No PPPoE servers configured." : `PPPOE SERVERS:\n\n${servers}`;
+      }
+      const bindings = await executeMikrotikCommand("/interface pppoe-server print detail", ctx);
+      return `PPPOE SERVERS:\n\n${isEmpty(servers) ? "(none)" : servers}\n\nPPPOE SERVER BINDINGS:\n\n${isEmpty(bindings) ? "(none)" : bindings}`;
+    },
+  }),
+
+  defineTool({
+    name: "update_pppoe_server",
+    title: "Update PPPoE Server Instance",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Updates a PPPoE server instance (`/interface pppoe-server server set [find service-name=...]`).",
+    inputSchema: {
+      service_name: z.string().describe("Current service-name"),
+      new_service_name: z.string().optional(),
+      interface: z.string().optional(),
+      default_profile: z.string().optional(),
+      max_mtu: z.number().int().optional(),
+      max_mru: z.number().int().optional(),
+      keepalive_timeout: z.string().optional(),
+      max_sessions: z.number().int().optional(),
+      one_session_per_host: z.boolean().optional(),
+      authentication: z.string().optional(),
+      disabled: z.boolean().optional(),
+      unset: unsetProperties,
+    },
+    async handler(a, ctx) {
+      ctx.info(`Updating PPPoE server: service=${a.service_name}`);
+      const base = `/interface pppoe-server server set [find service-name=${quoted(a.service_name)}]`;
+      const cmd = new Cmd(base)
+        .opt("service-name", a.new_service_name)
+        .opt("interface", a.interface)
+        .opt("default-profile", a.default_profile)
+        .opt("max-mtu", a.max_mtu)
+        .opt("max-mru", a.max_mru)
+        .opt("keepalive-timeout", a.keepalive_timeout)
+        .opt("max-sessions", a.max_sessions)
+        .bool("one-session-per-host", a.one_session_per_host)
+        .opt("authentication", a.authentication)
+        .bool("disabled", a.disabled)
+        .unset(a.unset)
+        .build();
+      if (cmd === base) return "No updates specified.";
+      const result = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(result)) return `Failed to update PPPoE server: ${result}`;
+      const details = await executeMikrotikCommand(
+        `/interface pppoe-server server print detail where service-name=${quoted(a.new_service_name ?? a.service_name)}`,
+        ctx,
+      );
+      return isEmpty(details)
+        ? `PPPoE server '${a.service_name}' not found.`
+        : `PPPoE server updated successfully:\n\n${details}`;
+    },
+  }),
+
+  defineTool({
+    name: "remove_pppoe_server",
+    title: "Remove PPPoE Server Instance",
+    annotations: DESTRUCTIVE,
+    description:
+      "Removes a PPPoE server listener (`/interface pppoe-server server remove [find service-name=...]`).",
+    inputSchema: { service_name: z.string() },
+    async handler(a, ctx) {
+      ctx.info(`Removing PPPoE server: service=${a.service_name}`);
+      const count = await executeMikrotikCommand(
+        `/interface pppoe-server server print count-only where service-name=${quoted(a.service_name)}`,
+        ctx,
+      );
+      if (count.trim() === "0") return `PPPoE server '${a.service_name}' not found.`;
+      const result = await executeMikrotikCommand(
+        `/interface pppoe-server server remove [find service-name=${quoted(a.service_name)}]`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to remove PPPoE server: ${result}`;
+      return `PPPoE server '${a.service_name}' removed successfully.`;
+    },
+  }),
+];

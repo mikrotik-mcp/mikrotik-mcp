@@ -117,6 +117,7 @@ import { bandwidthForecastTools } from "./bandwidth-forecast";
 import { wolTools } from "./tool-wol";
 import { openvpnTools } from "./openvpn";
 import { poeTools } from "./poe";
+import { pppoeTools } from "./pppoe";
 import { pppTools } from "./ppp";
 import { pptpTools } from "./pptp";
 import { qosArchitectTools } from "./qos-architect";
@@ -410,6 +411,14 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "Interfaces",
     description: "Power-over-Ethernet status and configuration (`/interface ethernet poe`).",
     tools: poeTools,
+  },
+  {
+    label: "PPPoE",
+    slug: "pppoe",
+    group: "Interfaces",
+    description:
+      "PPPoE client WAN uplinks and PPPoE server instances (`/interface pppoe-client`, `/interface pppoe-server`).",
+    tools: pppoeTools,
   },
   // ── Switch chip (`/interface ethernet switch`) ───────────────────────────
   {
