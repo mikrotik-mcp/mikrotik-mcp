@@ -32,6 +32,178 @@
   transition: stroke 200ms ease;
 }
 
+/* ── Router locations (Globe map) ─────────────────────────────────────────── */
+.dv-globe-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(260px, 0.9fr);
+  align-items: center;
+  gap: 20px;
+}
+.dv-globe-stage {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.dv-globe-canvas {
+  max-width: 380px;
+}
+.dv-globe-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 16px;
+}
+.dv-globe-drag-hint {
+  color: var(--text-faint);
+}
+.dv-globe-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line-2);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  padding: 3px 8px;
+  color: var(--foreground);
+  font-family: var(--font-mt);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--background) 55%, transparent);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+.dv-globe-pin:hover,
+.dv-globe-pin[data-selected] {
+  border-color: var(--sig);
+  transform: translateY(-1px);
+}
+.dv-globe-pin-place {
+  font-weight: 500;
+}
+.dv-globe-pin-cc {
+  color: var(--muted-foreground);
+  font-size: 9px;
+}
+.dv-globe-pin-count {
+  border-radius: 9999px;
+  background: var(--sig-soft);
+  padding: 0 5px;
+  color: var(--sig);
+  font-size: 9px;
+  font-weight: 600;
+}
+.dv-globe-list {
+  display: flex;
+  min-width: 0;
+  max-height: 360px;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.dv-globe-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 12px;
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 10px 12px;
+  transition: box-shadow 150ms ease;
+}
+.dv-globe-group[data-selected] {
+  box-shadow: inset 0 0 0 1px var(--sig);
+}
+.dv-globe-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.dv-globe-place {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.dv-globe-country {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 15px;
+}
+.dv-globe-coords {
+  flex: none;
+  color: var(--text-faint);
+  font-family: var(--font-mt);
+  font-size: 11px;
+}
+.dv-globe-routers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dv-globe-router {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  background: var(--glass-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 4px 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    box-shadow 150ms ease,
+    color 150ms ease,
+    background 150ms ease;
+}
+.dv-globe-router:hover {
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.dv-globe-router[data-active] {
+  background: var(--sig-soft);
+  box-shadow: inset 0 0 0 1px var(--sig);
+  color: var(--foreground);
+}
+.dv-globe-asn {
+  max-width: 130px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.dv-globe-unlocated {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  background: var(--overlay-02);
+  padding: 8px 10px;
+}
+.dv-globe-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 2px;
+}
+@media (max-width: 960px) {
+  .dv-globe-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dv-globe-list {
+    max-height: none;
+  }
+}
+
 /* ── Routers ──────────────────────────────────────────────────────────────── */
 .dv-toolbar {
   display: flex;

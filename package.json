@@ -109,6 +109,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@ternlight/base": "^0.1.1",
     "@tikoci/centrs": "^0.1.10",
+    "cobe": "^2.2.0",
     "figlet": "^1.13.0",
     "gradient-string": "^3.0.0",
     "ipaddr.js": "^2.5.0",

@@ -13,6 +13,10 @@ export interface DeviceGeo {
   country: string;
   /** City, when the provider reports one. */
   city?: string;
+  /** WGS-84 latitude from the local City MMDB, when available. */
+  latitude?: number;
+  /** WGS-84 longitude from the local City MMDB, when available. */
+  longitude?: number;
   /** Source-IP autonomous system number, normalized as AS<number>. */
   asn?: string;
   /** Compact network label (local ASN directory when known), not the user's identity. */
@@ -81,12 +85,20 @@ async function publicIpOf(host: string): Promise<string | null> {
   return isPublicIpLiteral(ip) ? ip : null;
 }
 
+function finiteCoordinate(value: unknown, min: number, max: number): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max
+    ? value
+    : undefined;
+}
+
 function toGeo(
   country: string | undefined,
   code: string | undefined,
   city: string | undefined,
   asn?: unknown,
   organization?: unknown,
+  latitude?: unknown,
+  longitude?: unknown,
 ): DeviceGeo | null {
   if (!code || !/^[a-z]{2}$/i.test(code)) return null;
   const geo: DeviceGeo = {
@@ -94,6 +106,12 @@ function toGeo(
     country: country ?? code,
     city: city || undefined,
   };
+  const lat = finiteCoordinate(latitude, -90, 90);
+  const lng = finiteCoordinate(longitude, -180, 180);
+  if (lat !== undefined && lng !== undefined) {
+    geo.latitude = lat;
+    geo.longitude = lng;
+  }
   const asnMatch =
     typeof asn === "string" || typeof asn === "number"
       ? /^(?:AS)?(\d+)$/i.exec(String(asn).trim())
@@ -109,7 +127,15 @@ function toGeo(
 async function fetchGeo(ip: string): Promise<DeviceGeo | null> {
   try {
     const d = await lookupIpLocation(ip);
-    return toGeo(d.country, d.country_code, d.cityName, d.asnNumber, d.asn_organization);
+    return toGeo(
+      d.country,
+      d.country_code,
+      d.cityName,
+      d.asnNumber,
+      d.asn_organization,
+      d.latitude,
+      d.longitude,
+    );
   } catch (error) {
     logger.warn(`Local IP lookup failed: ${String(error)}`);
     return null;

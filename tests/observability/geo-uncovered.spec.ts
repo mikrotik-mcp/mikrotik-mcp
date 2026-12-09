@@ -40,7 +40,13 @@ describe("geo uncovered paths", () => {
   });
 
   test("refresh skips MAC and private hosts, resolves public hostnames, and uses cache", async () => {
-    mocks.geo.mockResolvedValue({ country: "Germany", country_code: "DE", cityName: "Berlin" });
+    mocks.geo.mockResolvedValue({
+      country: "Germany",
+      country_code: "DE",
+      cityName: "Berlin",
+      latitude: 52.52,
+      longitude: 13.405,
+    });
     mocks.getConfig.mockReturnValue({
       devices: {
         "mac-only": { mac: "00:11:22:33:44:55" },
@@ -52,7 +58,12 @@ describe("geo uncovered paths", () => {
     await refreshGeo();
     expect(getDeviceGeo("mac-only")).toBeNull();
     expect(getDeviceGeo("private")).toBeNull();
-    expect(getDeviceGeo("public")).toMatchObject({ countryCode: "de", city: "Berlin" });
+    expect(getDeviceGeo("public")).toMatchObject({
+      countryCode: "de",
+      city: "Berlin",
+      latitude: 52.52,
+      longitude: 13.405,
+    });
     expect(mocks.geo).toHaveBeenCalledTimes(1);
     await refreshGeo();
     expect(mocks.geo).toHaveBeenCalledTimes(1);

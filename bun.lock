@@ -11,6 +11,7 @@
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@ternlight/base": "^0.1.1",
         "@tikoci/centrs": "^0.1.10",
+        "cobe": "^2.2.0",
         "figlet": "^1.13.0",
         "gradient-string": "^3.0.0",
         "ipaddr.js": "^2.5.0",
@@ -1059,6 +1060,8 @@
     "clsx": ["clsx@2.1.1", "", {}, "sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA=="],
 
     "cn": ["cn@0.2.6", "", { "bin": { "cn": "bin/cn.mjs" } }, "sha512-+i4L0zUGgRcEnhsxueVrP7iBGxBx5iD0WOTYg1MwFEu2ZyCmH5Ov2V1cul2Ht5UchRQQgftCf4be/RxspuW6QQ=="],
+
+    "cobe": ["cobe@2.2.0", "", {}, "sha512-iPjl9oGj+ZE1zYp6trRoqK01Tr8d7xLDFnG0dGYFxmnodOzM/Yblmb0pFqnSoYvc507Q30i+mnNCD6uXqjF2QQ=="],
 
     "code-block-writer": ["code-block-writer@13.0.3", "", {}, "sha512-Oofo0pq3IKnsFtuHqSF7TqBfr71aeyZDVJ0HpmqB7FBM2qEigL0iPONSCZSO9pE9dZTAxANe5XHG9Uy0YMv8cg=="],
 

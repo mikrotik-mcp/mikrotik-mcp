@@ -17,5 +17,8 @@
     "utils": "@/lib/utils",
     "lib": "@/lib",
     "hooks": "@/hooks"
+  },
+  "registries": {
+    "@cult-ui": "https://cult-ui.com/r/{name}.json"
   }
 }

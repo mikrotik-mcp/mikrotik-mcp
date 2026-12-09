@@ -161,7 +161,15 @@ export interface DeviceInfo {
   jumpHost?: { host: string; port: number };
   status: DeviceStatus;
   /** Country geolocated from the device's public IP; null when private/MAC/unresolved. */
-  geo?: { countryCode: string; country: string; city?: string } | null;
+  geo?: {
+    countryCode: string;
+    country: string;
+    city?: string;
+    latitude?: number;
+    longitude?: number;
+    asn?: string;
+    asnOrganization?: string;
+  } | null;
   history?: MetricSample[];
   activity: { calls: number; errors: number; lastSeen: number; avgMs: number };
   /** Whether this device is excluded from the MCP tool surface. */

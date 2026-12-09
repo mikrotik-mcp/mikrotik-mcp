@@ -15,6 +15,7 @@ import { DetailList, RowDrawer, RowMenu, RowMore } from "./kit";
 import type { RowAction, Tone as KitTone } from "./kit";
 import { LoadingState } from "./loading-state";
 import { ManagementPaths, PathLegend } from "./connectivity";
+import { DevicesGlobe } from "./device-globe";
 import {
   addressOf,
   PhoneRouterRow,
@@ -460,6 +461,18 @@ export function DevicesView({
           extra={<PathLegend />}
         >
           <ManagementPaths devices={list} pulses={pulses} />
+        </MonitorPanel>
+
+        <MonitorPanel
+          className="dv-globe-panel"
+          title="Router locations"
+          description="Configured MikroTik routers plotted by country and city from their public IP geolocation."
+        >
+          <DevicesGlobe
+            devices={list}
+            selectedName={selected?.name ?? null}
+            onSelectDevice={(name) => setPicked(name)}
+          />
         </MonitorPanel>
 
         <MonitorPanel
