@@ -52,7 +52,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "bun run --bun scripts/build.ts",
+    "build": "bun --no-env-file run --bun scripts/build.ts",
     "build:ip-db": "bun scripts/build-ip-db.ts",
     "build:ui": "bun run --bun scripts/build-ui.ts",
     "build:mcp": "bun run --bun scripts/build-mcpb.ts",
@@ -64,9 +64,9 @@
     "docker:publish": "bun --no-env-file scripts/publish-docker.ts",
     "prepack": "bun run build && bun run gen",
     "auth-check": "bun run --bun src/cli.ts auth-check",
-    "gen:schemas": "bun run --bun scripts/gen-schemas.ts && vp fmt --write schemas",
-    "gen:docs": "bun run --bun scripts/gen-tool-docs.ts && vp fmt --write docs/content/docs/reference docs/content/docs/guides/config-schema.md docs/content/docs/guides/prompt-catalog.md",
-    "gen": "bun run --bun gen:schemas && bun run --bun gen:docs",
+    "gen:schemas": "bun --no-env-file run --bun scripts/gen.ts --schemas",
+    "gen:docs": "bun --no-env-file run --bun scripts/gen.ts --docs",
+    "gen": "bun --no-env-file run --bun scripts/gen.ts",
     "start": "bun run --bun src/cli.ts serve",
     "start:dev": "bun run --bun scripts/start-dev.ts",
     "discover": "bun run --bun scripts/discover-macs.ts",
