@@ -96,6 +96,7 @@ import { ipv6RouteTools } from "./ipv6-route";
 import { ipv6SettingsTools } from "./ipv6-settings";
 import { ipsecTools } from "./ipsec";
 import { l2tpTools } from "./l2tp";
+import { lteTools } from "./lte";
 import { macvlanTools } from "./macvlan";
 import { logTools } from "./logs";
 import { systemLoggingTools } from "./logging";
@@ -390,6 +391,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Virtual MACVLAN interfaces and automatic WAN/LAN internet detection (`/interface macvlan`, `/interface detect-internet`).",
     tools: macvlanTools,
+  },
+  {
+    label: "LTE / 5G Cellular",
+    slug: "lte",
+    group: "Interfaces",
+    description:
+      "Cellular LTE/5G modems, live signal monitoring, and APN profiles (`/interface lte`).",
+    tools: lteTools,
   },
   {
     label: "Bridge",
