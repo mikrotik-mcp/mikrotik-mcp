@@ -1,0 +1,5 @@
+[mcp_servers.webstorm]
+url = "http://127.0.0.1:64542/stream"
+
+[mcp_servers.webstorm.env_http_headers]
+IJ_MCP_LAUNCH_ORIGIN = "IJ_MCP_LAUNCH_ORIGIN"
