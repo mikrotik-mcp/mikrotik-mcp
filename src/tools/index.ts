@@ -43,6 +43,7 @@ import { containerTools } from "./container";
 import { containerStackTools } from "./container-stack";
 import { diskTools } from "./disk";
 import { hardwarePartitionsTools } from "./hardware-partitions";
+import { iotTelemetryTools } from "./iot-telemetry";
 import { rawCommandTools } from "./raw-command";
 import { toolGatewayTools } from "./tool-gateway";
 import { dnsTools } from "./dns";
@@ -1286,6 +1287,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Flash dual-boot partitions and USB/PCI/IRQ hardware inventory (`/partitions`, `/system resource usb|pci|irq`).",
     tools: hardwarePartitionsTools,
+  },
+  {
+    label: "IoT, LoRa, GPS & UPS",
+    slug: "iot-telemetry",
+    group: "System & Ops",
+    description:
+      "MQTT/Bluetooth/GPIO/Modbus IoT, LoRaWAN gateways, GPS coordinates, and UPS monitoring (`/iot`, `/lora`, `/system gps`, `/system ups`).",
+    tools: iotTelemetryTools,
   },
   {
     label: "Firmware Lifecycle",

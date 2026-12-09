@@ -92,6 +92,7 @@ describe("update_* tools", () => {
       "update_detect_internet",
       "update_smb_settings",
       "update_media_settings",
+      "update_system_gps",
       "update_ipv6_settings",
       "update_routing_settings",
       "update_igmp_proxy_settings",
