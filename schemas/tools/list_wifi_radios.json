@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_wifi_radios",
+  "type": "object",
+  "properties": {
+    "interface": {
+      "description": "Optional Wi-Fi interface name to filter radios (e.g. 'wifi 5GHz' or 'wifi1').",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

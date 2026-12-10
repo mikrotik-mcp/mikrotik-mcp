@@ -5,7 +5,13 @@
   "properties": {
     "interface": {
       "type": "string"
+    },
+    "stats": {
+      "default": false,
+      "description": "When true, prints live per-client TX/RX rates, packet/byte counters, and throughput (`print stats`); when false, prints `print detail`.",
+      "type": "boolean"
     }
   },
+  "required": ["stats"],
   "additionalProperties": false
 }

@@ -154,7 +154,7 @@ export function auditArguments(tool: string, args: unknown, broad: boolean): unk
 export function auditOutput(tool: string, args: unknown, output: string, isError: boolean) {
   if (!output) return output;
   const name = nestedTool(tool, args);
-  if (name === "get_tool_call" && !isError)
+  if ((name === "get_tool_call" || name === "list_tool_calls") && !isError)
     return "History retrieved. Evidence is not duplicated in lookup history; inspect the requested call_id with get_tool_call to apply current access checks.";
   if (name === "create_client_check")
     return "Client check created. Private invitation omitted from activity history.";

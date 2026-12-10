@@ -6,6 +6,7 @@ description: "Always-discoverable meta-tools that make the whole catalog reachab
 ## Tools
 
 - [Inspect a Tool Call](#get_tool_call)
+- [List Recent Tool Calls (Audit History)](#list_tool_calls)
 - [Find Tools (catalog search)](#find_tools)
 - [Describe a Tool (exact schema)](#describe_tool)
 - [Invoke a Tool by Name](#invoke_tool)
@@ -19,6 +20,23 @@ Retrieve a saved MCP invocation by its exact Tool call ID from a result or Dashb
 | Parameter | Required | Definition                                                                                                                                                    |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `call_id` | Yes      | Full Tool call ID (UUID for new calls; legacy activity IDs are also accepted). `{"type":"string","minLength":1,"maxLength":128,"pattern":"^[A-Za-z0-9_-]+$"}` |
+
+## list_tool_calls
+
+**List Recent Tool Calls (Audit History)** · Risk: **read**
+
+Lists recent saved MCP tool calls from this server's local observability database (`events.db`), with optional filters for `tool` (e.g. `run_routeros_command`), `device`, `status` (`ok` or `error`), `since` / `until` (ISO-8601 timestamp or epoch ms), `q` (free-text search across tool/input/output/error), and `limit` (default 50, max 200). Returns compact redacted call summaries plus per-tool counts so agents and operators can audit tool usage, raw-CLI fallbacks, and errors without touching any router or reading SQLite directly. Use `get_tool_call` with a specific `call_id` to inspect full input/output.
+
+| Parameter | Required | Definition                                                                                                                                                                                  |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tool`    | No       | Exact tool name filter, e.g. 'run_routeros_command'. `{"type":"string","minLength":1}`                                                                                                      |
+| `device`  | No       | Filter by target device name or alias. `{"type":"string","minLength":1}`                                                                                                                    |
+| `status`  | No       | Filter by outcome: 'ok' or 'error'. `{"type":"string","enum":["ok","error"]}`                                                                                                               |
+| `since`   | No       | Lower bound timestamp (ISO-8601 string such as '2026-12-10T00:00:00Z' or epoch ms). `{"anyOf":[{"type":"string","minLength":1},{"type":"integer","minimum":0,"maximum":9007199254740991}]}` |
+| `until`   | No       | Upper bound timestamp (ISO-8601 string or epoch ms). `{"anyOf":[{"type":"string","minLength":1},{"type":"integer","minimum":0,"maximum":9007199254740991}]}`                                |
+| `q`       | No       | Free-text filter across tool, title, input, output, and error. `{"type":"string","minLength":1}`                                                                                            |
+| `limit`   | Yes      | Max rows to return (default 50, max 200). `{"default":50,"type":"integer","minimum":1,"maximum":200}`                                                                                       |
+| `offset`  | Yes      | Pagination offset (default 0). `{"default":0,"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                      |
 
 ## find_tools
 

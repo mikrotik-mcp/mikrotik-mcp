@@ -40,7 +40,7 @@
       "enum": ["disabled", "enabled", "proxy-arp", "reply-only", "local-proxy-arp"]
     },
     "hide_ssid": {
-      "description": "Legacy: do not broadcast the SSID in beacons (AP modes)",
+      "description": "Do not broadcast the SSID in beacons (AP modes; maps to configuration.hide-ssid on v7 wifi)",
       "type": "boolean"
     },
     "wireless_protocol": {
@@ -52,17 +52,32 @@
       "type": "string"
     },
     "frequency": {
-      "description": "Legacy: operating frequency in MHz",
+      "description": "Operating frequency in MHz (e.g. '2437', '5745', or v7 range/list; maps to channel.frequency on v7 wifi)",
       "type": "string"
     },
     "band": {
-      "description": "Legacy: band, e.g. '2ghz-b/g/n' or '5ghz-a/n/ac'",
+      "description": "Band, e.g. '2ghz-ax', '5ghz-ax' (v7 wifi) or '2ghz-b/g/n', '5ghz-a/n/ac' (legacy)",
       "type": "string"
     },
     "channel_width": {
-      "description": "Legacy: channel width",
+      "description": "Channel width (maps to channel.width on v7 wifi, channel-width on legacy)",
       "type": "string",
-      "enum": ["20mhz", "40mhz", "80mhz", "160mhz", "20/40mhz-eC", "20/40mhz-Ce"]
+      "enum": [
+        "20mhz",
+        "40mhz",
+        "80mhz",
+        "160mhz",
+        "20/40mhz",
+        "20/40mhz-eC",
+        "20/40mhz-Ce",
+        "20/40/80mhz",
+        "20/40/80/160mhz"
+      ]
+    },
+    "skip_dfs_channels": {
+      "description": "Modern v7 wifi: channel.skip-dfs-channels setting",
+      "type": "string",
+      "enum": ["disabled", "10min-cac", "all"]
     },
     "frequency_mode": {
       "description": "Legacy: regulatory frequency mode",
@@ -70,11 +85,54 @@
       "enum": ["manual-txpower", "regulatory-domain", "superchannel"]
     },
     "country": {
-      "description": "Legacy: regulatory country setting (e.g. 'united states')",
+      "description": "Regulatory country setting (e.g. 'Taiwan', 'United States'; maps to configuration.country on v7 wifi)",
+      "type": "string"
+    },
+    "chains": {
+      "description": "Modern v7 wifi: TX/RX chain list, e.g. '0,1' (maps to configuration.chains)",
+      "type": "string"
+    },
+    "multicast_enhance": {
+      "description": "Modern v7 wifi: configuration.multicast-enhance (converts multicast to unicast for clients)",
+      "type": "string",
+      "enum": ["disabled", "enabled"]
+    },
+    "qos_classifier": {
+      "description": "Modern v7 wifi: configuration.qos-classifier (WMM QoS mapping)",
+      "type": "string",
+      "enum": ["priority", "dscp-high-3-bits", "dscp-low-3-bits"]
+    },
+    "authentication_types": {
+      "description": "Modern v7 wifi: security.authentication-types, e.g. 'wpa2-psk,wpa3-psk' or 'wpa3-psk'",
+      "type": "string"
+    },
+    "ft": {
+      "description": "Modern v7 wifi: security.ft (802.11r Fast BSS Transition roaming)",
+      "type": "boolean"
+    },
+    "ft_over_ds": {
+      "description": "Modern v7 wifi: security.ft-over-ds (802.11r Fast Transition over DS)",
+      "type": "boolean"
+    },
+    "wps": {
+      "description": "Modern v7 wifi: security.wps mode",
+      "type": "string",
+      "enum": ["disable", "push-button", "push-button-5s", "virtual-push-button-only"]
+    },
+    "rrm": {
+      "description": "Modern v7 wifi: steering.rrm (802.11k Radio Resource Management)",
+      "type": "boolean"
+    },
+    "wnm": {
+      "description": "Modern v7 wifi: steering.wnm (802.11v Wireless Network Management)",
+      "type": "boolean"
+    },
+    "steering_profile": {
+      "description": "Modern v7 wifi: named steering profile to assign (`steering=<name>`)",
       "type": "string"
     },
     "antenna_gain": {
-      "description": "Legacy: antenna gain in dBi used for tx-power calculations",
+      "description": "Antenna gain in dBi (maps to configuration.antenna-gain on v7 wifi, antenna-gain on legacy)",
       "type": "integer",
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
@@ -97,7 +155,7 @@
       "type": "boolean"
     },
     "tx_power": {
-      "description": "Legacy: manual transmit power in dBm",
+      "description": "Manual transmit power in dBm (maps to configuration.tx-power on v7 wifi, tx-power on legacy)",
       "type": "integer",
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
@@ -116,7 +174,7 @@
       "type": "string"
     },
     "security_profile": {
-      "description": "Legacy: name of the security profile to apply",
+      "description": "Security profile name (maps to security=<name> on v7 wifi, security-profile=<name> on legacy)",
       "type": "string"
     }
   },

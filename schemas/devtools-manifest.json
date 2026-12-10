@@ -149,7 +149,7 @@
       "group": "Discovery & Meta",
       "description": "Always-discoverable meta-tools that make the whole catalog reachable when the host can't surface a specific tool: search by intent (`find_tools`), inspect a schema (`describe_tool`), run any tool by name with full validation (`invoke_tool`), and inspect a saved invocation by ID (`get_tool_call`).",
       "alwaysOn": true,
-      "tools": ["get_tool_call", "find_tools", "describe_tool", "invoke_tool"]
+      "tools": ["get_tool_call", "list_tool_calls", "find_tools", "describe_tool", "invoke_tool"]
     },
     {
       "slug": "explain",
@@ -379,6 +379,7 @@
         "scan_wireless_networks",
         "scan_wifi_channels",
         "get_wireless_registration_table",
+        "list_wifi_radios",
         "check_wireless_support",
         "create_wireless_security_profile",
         "list_wireless_security_profiles",
@@ -3251,6 +3252,18 @@
       }
     },
     {
+      "name": "list_tool_calls",
+      "module": "tool-gateway",
+      "group": "Discovery & Meta",
+      "noDevice": true,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
       "name": "find_tools",
       "module": "tool-gateway",
       "group": "Discovery & Meta",
@@ -4136,6 +4149,18 @@
     },
     {
       "name": "get_wireless_registration_table",
+      "module": "wireless",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_wifi_radios",
       "module": "wireless",
       "group": "Interfaces",
       "noDevice": false,

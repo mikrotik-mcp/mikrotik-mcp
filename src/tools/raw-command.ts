@@ -122,6 +122,35 @@ const DEDICATED_TOOL_HINTS: Array<{ pattern: RegExp; tools: string[] }> = [
     tools: ["list_routes"],
   },
   {
+    pattern: /^\/interface(?:\/|\s+)(?:wifi|wifiwave2)(?:\/|\s+)radio(?:\/|\s+)print\b/i,
+    tools: ["list_wifi_radios"],
+  },
+  {
+    pattern:
+      /^\/interface(?:\/|\s+)(?:wifi|wifiwave2|wireless|wlan)(?:\/|\s+)registration-table(?:\/|\s+)print\b/i,
+    tools: ["get_wireless_registration_table"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)(?:wifi|wifiwave2|wireless|wlan)(?:\/|\s+)monitor\b/i,
+    tools: ["get_wireless_interface_status"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)(?:wifi|wifiwave2|wireless|wlan)(?:\/|\s+)scan\b/i,
+    tools: ["scan_wireless_networks", "scan_wifi_channels"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)(?:wifi|wifiwave2|wireless|wlan)(?:\/|\s+)set\b/i,
+    tools: ["update_wireless_interface"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)(?:wifi|wifiwave2|wireless|wlan)(?:\/|\s+)(?:print|export)\b/i,
+    tools: ["list_wireless_interfaces", "get_wireless_interface"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)bridge(?:\/|\s+)port(?:\/|\s+)(?:print|add|remove)\b/i,
+    tools: ["list_bridge_ports", "add_bridge_port", "remove_bridge_port"],
+  },
+  {
     pattern: /^\/interface(?:\/|\s+)print\b/i,
     tools: ["list_interfaces", "get_interface_stats"],
   },
