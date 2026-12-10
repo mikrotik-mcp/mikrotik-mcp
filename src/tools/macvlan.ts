@@ -4,7 +4,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 
 const MacvlanMode = z.enum(["bridge", "private", "vepa"]);
 
@@ -26,7 +26,7 @@ export const macvlanTools: ToolModule = [
         .string()
         .optional()
         .describe("Explicit MAC address (auto-generated if omitted)"),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -82,7 +82,7 @@ export const macvlanTools: ToolModule = [
       interface: z.string().optional(),
       mode: MacvlanMode.optional(),
       mac_address: z.string().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,

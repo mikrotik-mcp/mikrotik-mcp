@@ -4,7 +4,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, portNumber, routeDistance, unsetProperties } from "../core/schema";
 
 export const zerotierTools: ToolModule = [
   defineTool({
@@ -43,9 +43,9 @@ export const zerotierTools: ToolModule = [
       "enable `zt1`, set `port`, `identity`, `route_distance`, or `interfaces`. Supports `unset`.",
     inputSchema: {
       name: z.string().default("zt1").describe("ZeroTier instance name (default: 'zt1')"),
-      port: z.number().int().optional().describe("UDP port (default 9993)"),
+      port: portNumber().optional().describe("UDP port (default 9993)"),
       interfaces: z.string().optional().describe("Interface list or 'all'"),
-      route_distance: z.number().int().optional(),
+      route_distance: routeDistance().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,

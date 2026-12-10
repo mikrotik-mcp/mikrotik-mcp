@@ -39,8 +39,8 @@
     },
     "default_route_distance": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 255
     },
     "use_peer_dns": {
       "default": false,
@@ -53,13 +53,13 @@
     "max_mtu": {
       "description": "Max MTU, e.g. 1480 or 1492",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "max_mru": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "mrru": {
       "type": "integer",

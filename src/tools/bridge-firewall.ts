@@ -4,7 +4,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoteValue, quoted, whereClause } from "../core/routeros";
-import { unsetProperties } from "../core/schema";
+import { unsetProperties, vlanId } from "../core/schema";
 import { ruleResolver } from "./_resolve-rule-id";
 
 const resolveFilterId = ruleResolver("/interface bridge filter");
@@ -38,7 +38,7 @@ export const bridgeFirewallTools: ToolModule = [
       dst_address: z.string().optional(),
       src_port: z.string().optional(),
       dst_port: z.string().optional(),
-      vlan_id: z.number().int().optional(),
+      vlan_id: vlanId("IEEE 802.1Q VLAN ID (1–4094)").optional(),
       packet_mark: z.string().optional(),
       new_packet_mark: z.string().optional(),
       jump_target: z.string().optional(),
@@ -123,13 +123,26 @@ export const bridgeFirewallTools: ToolModule = [
       rule_id: z.string().describe("Rule ID from list_bridge_filter_rules, e.g. '*1'"),
       chain: z.string().optional(),
       action: z.string().optional(),
+      in_bridge: z.string().optional(),
+      out_bridge: z.string().optional(),
       in_interface: z.string().optional(),
       out_interface: z.string().optional(),
       src_mac_address: z.string().optional(),
       dst_mac_address: z.string().optional(),
       mac_protocol: z.string().optional(),
+      ip_protocol: z.string().optional(),
+      src_address: z.string().optional(),
+      dst_address: z.string().optional(),
+      src_port: z.string().optional(),
+      dst_port: z.string().optional(),
+      vlan_id: vlanId("IEEE 802.1Q VLAN ID (1–4094)").optional(),
+      packet_mark: z.string().optional(),
+      new_packet_mark: z.string().optional(),
+      jump_target: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
+      log: z.boolean().optional(),
+      log_prefix: z.string().optional(),
       unset: unsetProperties,
     },
     async handler(a, ctx) {
@@ -140,13 +153,26 @@ export const bridgeFirewallTools: ToolModule = [
       const cmd = new Cmd(base)
         .opt("chain", a.chain)
         .opt("action", a.action)
+        .opt("in-bridge", a.in_bridge)
+        .opt("out-bridge", a.out_bridge)
         .opt("in-interface", a.in_interface)
         .opt("out-interface", a.out_interface)
         .opt("src-mac-address", a.src_mac_address)
         .opt("dst-mac-address", a.dst_mac_address)
         .opt("mac-protocol", a.mac_protocol)
+        .opt("ip-protocol", a.ip_protocol)
+        .opt("src-address", a.src_address)
+        .opt("dst-address", a.dst_address)
+        .opt("src-port", a.src_port)
+        .opt("dst-port", a.dst_port)
+        .opt("vlan-id", a.vlan_id)
+        .opt("packet-mark", a.packet_mark)
+        .opt("new-packet-mark", a.new_packet_mark)
+        .opt("jump-target", a.jump_target)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
+        .bool("log", a.log)
+        .opt("log-prefix", a.log_prefix)
         .unset(a.unset)
         .build();
       if (cmd === base) return "No updates specified.";
@@ -263,8 +289,16 @@ export const bridgeFirewallTools: ToolModule = [
       rule_id: z.string(),
       chain: z.string().optional(),
       action: z.string().optional(),
+      in_bridge: z.string().optional(),
+      out_bridge: z.string().optional(),
+      in_interface: z.string().optional(),
+      out_interface: z.string().optional(),
+      src_mac_address: z.string().optional(),
+      dst_mac_address: z.string().optional(),
+      mac_protocol: z.string().optional(),
       to_src_mac_address: z.string().optional(),
       to_dst_mac_address: z.string().optional(),
+      to_arp_reply_mac_address: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -277,8 +311,16 @@ export const bridgeFirewallTools: ToolModule = [
       const cmd = new Cmd(base)
         .opt("chain", a.chain)
         .opt("action", a.action)
+        .opt("in-bridge", a.in_bridge)
+        .opt("out-bridge", a.out_bridge)
+        .opt("in-interface", a.in_interface)
+        .opt("out-interface", a.out_interface)
+        .opt("src-mac-address", a.src_mac_address)
+        .opt("dst-mac-address", a.dst_mac_address)
+        .opt("mac-protocol", a.mac_protocol)
         .opt("to-src-mac-address", a.to_src_mac_address)
         .opt("to-dst-mac-address", a.to_dst_mac_address)
+        .opt("to-arp-reply-mac-address", a.to_arp_reply_mac_address)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .unset(a.unset)

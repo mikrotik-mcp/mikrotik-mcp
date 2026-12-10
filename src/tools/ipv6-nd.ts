@@ -1,5 +1,5 @@
 /** IPv6 Neighbor Discovery / Router Advertisements — `/ipv6 nd` and `/ipv6 nd prefix`. */
-import { unsetProperties } from "../core/schema";
+import { mtuBytes, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -41,7 +41,7 @@ export const ipv6NdTools: ToolModule = [
       ra_lifetime: z.string().optional().describe("e.g. '30m' or 'none'"),
       ra_preference: RaPreference.optional(),
       hop_limit: z.string().optional().describe("Advertised hop limit (0-255 or 'unspecified')"),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       reachable_time: z.string().optional(),
       retransmit_interval: z.string().optional(),
       managed_address_configuration: z.boolean().optional(),
@@ -168,7 +168,7 @@ export const ipv6NdTools: ToolModule = [
       ra_lifetime: z.string().optional(),
       ra_preference: RaPreference.optional(),
       hop_limit: z.string().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       reachable_time: z.string().optional(),
       retransmit_interval: z.string().optional(),
       managed_address_configuration: z.boolean().optional(),

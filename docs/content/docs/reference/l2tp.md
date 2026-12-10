@@ -35,8 +35,8 @@ Applies global L2TP server settings (`/interface l2tp-server server set`). Use t
 | `authentication`       | No       | Comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                                                                     |
 | `use_ipsec`            | No       | `{"type":"string","enum":["yes","no","required"]}`                                                                              |
 | `ipsec_secret`         | No       | Pre-shared key for L2TP/IPsec `{"type":"string"}`                                                                               |
-| `max_mtu`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `max_mru`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
+| `max_mtu`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                               |
+| `max_mru`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                               |
 | `mrru`                 | No       | Max receive reconstructed unit for MRRU (multilink) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
 | `keepalive_timeout`    | No       | Seconds before an idle tunnel is considered down `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`    |
 | `max_sessions`         | No       | Maximum simultaneous client sessions `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                |
@@ -57,15 +57,15 @@ Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that co
 | `password`               | Yes      | Password for authentication `{"type":"string"}`                                                                                 |
 | `profile`                | Yes      | `{"default":"default-encryption","type":"string"}`                                                                              |
 | `add_default_route`      | No       | `{"type":"boolean"}`                                                                                                            |
-| `default_route_distance` | No       | Distance of the auto-added default route `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`            |
+| `default_route_distance` | No       | Distance of the auto-added default route `{"type":"integer","minimum":1,"maximum":255}`                                         |
 | `use_ipsec`              | No       | `{"type":"string","enum":["yes","no"]}`                                                                                         |
 | `ipsec_secret`           | No       | Pre-shared key for L2TP/IPsec `{"type":"string"}`                                                                               |
 | `allow`                  | No       | Allowed auth protocols, comma-separated (pap,chap,mschap1,mschap2) `{"type":"string"}`                                          |
 | `use_peer_dns`           | No       | Use DNS servers offered by the remote peer `{"type":"boolean"}`                                                                 |
 | `dial_on_demand`         | No       | Connect only when traffic is present `{"type":"boolean"}`                                                                       |
 | `keepalive_timeout`      | No       | Seconds before an idle tunnel is considered down `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`    |
-| `max_mtu`                | No       | Maximum transmission unit `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                           |
-| `max_mru`                | No       | Maximum receive unit `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                |
+| `max_mtu`                | No       | Maximum transmission unit `{"type":"integer","minimum":68,"maximum":65535}`                                                     |
+| `max_mru`                | No       | Maximum receive unit `{"type":"integer","minimum":68,"maximum":65535}`                                                          |
 | `mrru`                   | No       | Max receive reconstructed unit for MRRU (multilink) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
 | `comment`                | No       | `{"type":"string"}`                                                                                                             |
 | `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                                            |

@@ -58,8 +58,9 @@
     },
     "vlan_id": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 4094,
+      "description": "IEEE 802.1Q VLAN ID (1–4094)"
     },
     "packet_mark": {
       "type": "string"

@@ -105,18 +105,18 @@ Removes an IPsec phase-1 profile (`/ip ipsec profile remove`) by exact name. Exi
 
 Creates an IPsec peer (`/ip ipsec peer add`) — the named remote-gateway entry that controls IKE exchange mode, remote address, and local source address. Use to define the far-end of a site-to-site VPN or a road-warrior responder (set address='0.0.0.0/0' and passive=true for responder-only). A peer defines WHO and HOW to reach; for the authentication credentials use create_ipsec_identity, for the IKE algorithm set use create_ipsec_profile, and for the traffic selector use create_ipsec_policy. exchange_mode accepts 'main', 'aggressive', or 'ike2' (default 'ike2'). Returns the newly created peer's full detail.
 
-| Parameter              | Required | Definition                                                                                                             |
-| ---------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `name`                 | Yes      | Name for the new IPsec peer `{"type":"string"}`                                                                        |
-| `address`              | No       | Remote address, e.g. '203.0.113.1' or '0.0.0.0/0' for responder `{"type":"string"}`                                    |
-| `profile`              | No       | Phase-1 profile name `{"type":"string"}`                                                                               |
-| `exchange_mode`        | Yes      | IKE exchange mode `{"default":"ike2","type":"string","enum":["main","aggressive","ike2"]}`                             |
-| `local_address`        | No       | `{"type":"string"}`                                                                                                    |
-| `port`                 | No       | UDP port for IKE negotiation (default 500) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `passive`              | No       | Passive (responder only) `{"type":"boolean"}`                                                                          |
-| `send_initial_contact` | No       | `{"type":"boolean"}`                                                                                                   |
-| `comment`              | No       | `{"type":"string"}`                                                                                                    |
-| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                                                                   |
+| Parameter              | Required | Definition                                                                                  |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `name`                 | Yes      | Name for the new IPsec peer `{"type":"string"}`                                             |
+| `address`              | No       | Remote address, e.g. '203.0.113.1' or '0.0.0.0/0' for responder `{"type":"string"}`         |
+| `profile`              | No       | Phase-1 profile name `{"type":"string"}`                                                    |
+| `exchange_mode`        | Yes      | IKE exchange mode `{"default":"ike2","type":"string","enum":["main","aggressive","ike2"]}`  |
+| `local_address`        | No       | `{"type":"string"}`                                                                         |
+| `port`                 | No       | UDP port for IKE negotiation (default 500) `{"type":"integer","minimum":1,"maximum":65535}` |
+| `passive`              | No       | Passive (responder only) `{"type":"boolean"}`                                               |
+| `send_initial_contact` | No       | `{"type":"boolean"}`                                                                        |
+| `comment`              | No       | `{"type":"string"}`                                                                         |
+| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                                        |
 
 ## list_ipsec_peers
 
@@ -144,19 +144,20 @@ Fetches full detail for a single configured IPsec peer (`/ip ipsec peer print de
 
 Updates an existing IPsec peer entry (`/ip ipsec peer set`) by name — changes remote address, exchange mode, profile, local address, or passive flag without removing and recreating the peer. For IKE algorithm changes use update_ipsec_profile; for auth credential changes use create_ipsec_identity or remove_ipsec_identity (identities have no update tool). Supply only the fields to change; unchanged fields are left as-is. Returns the updated peer detail on success.
 
-| Parameter       | Required | Definition                                                                                                                                                                                                                                                   |
-| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unset`         | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `name`          | Yes      | Current name of the IPsec peer to update `{"type":"string"}`                                                                                                                                                                                                 |
-| `new_name`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `address`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `profile`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `exchange_mode` | No       | `{"type":"string","enum":["main","aggressive","ike2"]}`                                                                                                                                                                                                      |
-| `local_address` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `port`          | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
-| `passive`       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `comment`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| Parameter              | Required | Definition                                                                                                                                                                                                                                                   |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unset`                | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `name`                 | Yes      | Current name of the IPsec peer to update `{"type":"string"}`                                                                                                                                                                                                 |
+| `new_name`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `address`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `profile`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `exchange_mode`        | No       | `{"type":"string","enum":["main","aggressive","ike2"]}`                                                                                                                                                                                                      |
+| `local_address`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `port`                 | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
+| `passive`              | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `send_initial_contact` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `comment`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`             | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 
 ## remove_ipsec_peer
 
@@ -280,25 +281,25 @@ Removes an IPsec phase-2 proposal (`/ip ipsec proposal remove`) by exact name. E
 
 Creates an IPsec policy (`/ip ipsec policy add`) — the traffic selector that decides which source/destination subnet pairs are encrypted, discarded, or passed through, and how (tunnel vs transport mode, which peer and proposal to use). A policy is the glue between traffic and a configured peer+proposal; for the peer endpoint use create_ipsec_peer, for ESP/AH algorithms use create_ipsec_proposal. action accepts 'encrypt' (default), 'discard', or 'none'; tunnel=true enables tunnel mode (site-to-site VPN); set template=true for a policy template used with generate_policy on the identity (road-warrior / dynamic-IP clients). src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'. Returns the full policy table detail after creation.
 
-| Parameter        | Required | Definition                                                                                                      |
-| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `peer`           | No       | Peer name this policy applies to `{"type":"string"}`                                                            |
-| `src_address`    | No       | Source subnet, e.g. '10.0.0.0/24' `{"type":"string"}`                                                           |
-| `src_port`       | No       | Source port to match (0 = any) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`      |
-| `dst_address`    | No       | Destination subnet, e.g. '10.0.1.0/24' `{"type":"string"}`                                                      |
-| `dst_port`       | No       | Destination port to match (0 = any) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `protocol`       | No       | `{"type":"string"}`                                                                                             |
-| `action`         | Yes      | `{"default":"encrypt","type":"string","enum":["encrypt","discard","none"]}`                                     |
-| `level`          | No       | `{"type":"string","enum":["require","unique","use"]}`                                                           |
-| `proposal`       | No       | Phase-2 proposal name `{"type":"string"}`                                                                       |
-| `tunnel`         | Yes      | Tunnel mode (vs transport) `{"default":true,"type":"boolean"}`                                                  |
-| `sa_src_address` | No       | `{"type":"string"}`                                                                                             |
-| `sa_dst_address` | No       | `{"type":"string"}`                                                                                             |
-| `priority`       | No       | Policy ordering priority `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`            |
-| `template`       | No       | Policy template (for dynamic policies) `{"type":"boolean"}`                                                     |
-| `group`          | No       | Policy template group (when template=true) `{"type":"string"}`                                                  |
-| `comment`        | No       | `{"type":"string"}`                                                                                             |
-| `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                                                                            |
+| Parameter        | Required | Definition                                                                                           |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `peer`           | No       | Peer name this policy applies to `{"type":"string"}`                                                 |
+| `src_address`    | No       | Source subnet, e.g. '10.0.0.0/24' `{"type":"string"}`                                                |
+| `src_port`       | No       | Source port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}`                      |
+| `dst_address`    | No       | Destination subnet, e.g. '10.0.1.0/24' `{"type":"string"}`                                           |
+| `dst_port`       | No       | Destination port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}`                 |
+| `protocol`       | No       | `{"type":"string"}`                                                                                  |
+| `action`         | Yes      | `{"default":"encrypt","type":"string","enum":["encrypt","discard","none"]}`                          |
+| `level`          | No       | `{"type":"string","enum":["require","unique","use"]}`                                                |
+| `proposal`       | No       | Phase-2 proposal name `{"type":"string"}`                                                            |
+| `tunnel`         | Yes      | Tunnel mode (vs transport) `{"default":true,"type":"boolean"}`                                       |
+| `sa_src_address` | No       | `{"type":"string"}`                                                                                  |
+| `sa_dst_address` | No       | `{"type":"string"}`                                                                                  |
+| `priority`       | No       | Policy ordering priority `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `template`       | No       | Policy template (for dynamic policies) `{"type":"boolean"}`                                          |
+| `group`          | No       | Policy template group (when template=true) `{"type":"string"}`                                       |
+| `comment`        | No       | `{"type":"string"}`                                                                                  |
+| `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                                                                 |
 
 ## list_ipsec_policies
 

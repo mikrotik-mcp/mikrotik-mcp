@@ -5,7 +5,7 @@
  * (auth), proposals (phase 2), and policies, each with CRUD, plus monitoring
  * (active-peers, installed-sa, flush, statistics).
  */
-import { unsetProperties } from "../core/schema";
+import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -221,7 +221,7 @@ export const ipsecTools: ToolModule = [
         .default("ike2")
         .describe("IKE exchange mode"),
       local_address: z.string().optional(),
-      port: z.number().int().optional().describe("UDP port for IKE negotiation (default 500)"),
+      port: portNumber().optional().describe("UDP port for IKE negotiation (default 500)"),
       passive: z.boolean().optional().describe("Passive (responder only)"),
       send_initial_contact: z.boolean().optional(),
       comment: z.string().optional(),
@@ -325,8 +325,9 @@ export const ipsecTools: ToolModule = [
       profile: z.string().optional(),
       exchange_mode: z.enum(["main", "aggressive", "ike2"]).optional(),
       local_address: z.string().optional(),
-      port: z.number().int().optional(),
+      port: portNumber().optional(),
       passive: z.boolean().optional(),
+      send_initial_contact: z.boolean().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -341,6 +342,7 @@ export const ipsecTools: ToolModule = [
         .opt("local-address", a.local_address)
         .opt("port", a.port)
         .bool("passive", a.passive)
+        .bool("send-initial-contact", a.send_initial_contact)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .unset(a.unset)
@@ -723,9 +725,9 @@ export const ipsecTools: ToolModule = [
     inputSchema: {
       peer: z.string().optional().describe("Peer name this policy applies to"),
       src_address: z.string().optional().describe("Source subnet, e.g. '10.0.0.0/24'"),
-      src_port: z.number().int().optional().describe("Source port to match (0 = any)"),
+      src_port: portNumber().optional().describe("Source port to match (0 = any)"),
       dst_address: z.string().optional().describe("Destination subnet, e.g. '10.0.1.0/24'"),
-      dst_port: z.number().int().optional().describe("Destination port to match (0 = any)"),
+      dst_port: portNumber().optional().describe("Destination port to match (0 = any)"),
       protocol: z.string().optional(),
       action: z.enum(["encrypt", "discard", "none"]).default("encrypt"),
       level: z.enum(["require", "unique", "use"]).optional(),

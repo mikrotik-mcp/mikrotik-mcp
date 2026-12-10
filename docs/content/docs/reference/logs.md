@@ -22,16 +22,16 @@ description: "Log retrieval, search, statistics and export (`/log`)."
 
 Fetch RouterOS log entries (`/log print`) with any combination of topic, severity, message, prefix, time, and action filters — the general-purpose log reader for arbitrary filter combinations. For a single severity level use `get_logs_by_severity`; for a single named facility use `get_logs_by_topic`; for full-text message search use `search_logs`; for security-keyword presets spanning multiple topics use `get_security_logs`; for login/reboot/config events use `get_system_events`. `print_as`: `value` (default) and `terse` give one line for each entry (time, topics, message); `detail` gives each entry as key=value lines. `limit` keeps the N most recent ENTRIES. `time_filter` is a RouterOS duration string (e.g. `1h`, `30m`, `2d`); `topics` accepts comma-separated RouterOS topic names (e.g. `system,firewall`).
 
-| Parameter        | Required | Definition                                                                  |
-| ---------------- | -------- | --------------------------------------------------------------------------- |
-| `topics`         | No       | `{"type":"string"}`                                                         |
-| `action`         | No       | `{"type":"string"}`                                                         |
-| `time_filter`    | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}`          |
-| `message_filter` | No       | `{"type":"string"}`                                                         |
-| `prefix_filter`  | No       | `{"type":"string"}`                                                         |
-| `limit`          | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `follow`         | Yes      | `{"default":false,"type":"boolean"}`                                        |
-| `print_as`       | Yes      | `{"default":"value","type":"string","enum":["value","detail","terse"]}`     |
+| Parameter        | Required | Definition                                                              |
+| ---------------- | -------- | ----------------------------------------------------------------------- |
+| `topics`         | No       | `{"type":"string"}`                                                     |
+| `action`         | No       | `{"type":"string"}`                                                     |
+| `time_filter`    | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}`      |
+| `message_filter` | No       | `{"type":"string"}`                                                     |
+| `prefix_filter`  | No       | `{"type":"string"}`                                                     |
+| `limit`          | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`             |
+| `follow`         | Yes      | `{"default":false,"type":"boolean"}`                                    |
+| `print_as`       | Yes      | `{"default":"value","type":"string","enum":["value","detail","terse"]}` |
 
 ## get_logs_by_severity
 
@@ -39,11 +39,11 @@ Fetch RouterOS log entries (`/log print`) with any combination of topic, severit
 
 Fetch RouterOS log entries (`/log print where topics~"<level>"`) filtered by severity level — maps each choice to the corresponding RouterOS topic(s): debug→debug, info→info, warning→warning, error→error,critical, critical→critical. Use when you know the severity but not a specific topic or message keyword. For combined topic+message filtering use `get_logs`; for a named facility use `get_logs_by_topic`; for security keywords across multiple topics use `get_security_logs`. Returns matching log lines; `limit` caps to the N most recent lines; `time_filter` is a RouterOS duration string (e.g. `1h`, `30m`).
 
-| Parameter     | Required | Definition                                                                  |
-| ------------- | -------- | --------------------------------------------------------------------------- |
-| `severity`    | Yes      | `{"type":"string","enum":["debug","info","warning","error","critical"]}`    |
-| `time_filter` | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}`          |
-| `limit`       | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                               |
+| ------------- | -------- | ------------------------------------------------------------------------ |
+| `severity`    | Yes      | `{"type":"string","enum":["debug","info","warning","error","critical"]}` |
+| `time_filter` | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}`       |
+| `limit`       | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`              |
 
 ## get_logs_by_topic
 
@@ -51,11 +51,11 @@ Fetch RouterOS log entries (`/log print where topics~"<level>"`) filtered by sev
 
 Fetch RouterOS log entries (`/log print where topics~"<topic>"`) for a single named RouterOS topic/facility (e.g. `system`, `dhcp`, `firewall`, `interface`, `wireless`). Use when you need all entries for one facility regardless of severity or message content. For multiple topics or message filtering use `get_logs`; for severity-level filtering use `get_logs_by_severity`; for security-keyword presets use `get_security_logs`. Returns matching log lines; `limit` caps to the N most recent lines; `time_filter` is a RouterOS duration string (e.g. `1h`).
 
-| Parameter     | Required | Definition                                                                  |
-| ------------- | -------- | --------------------------------------------------------------------------- |
-| `topic`       | Yes      | `{"type":"string"}`                                                         |
-| `time_filter` | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}`          |
-| `limit`       | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                         |
+| ------------- | -------- | ------------------------------------------------------------------ |
+| `topic`       | Yes      | `{"type":"string"}`                                                |
+| `time_filter` | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}` |
+| `limit`       | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`        |
 
 ## search_logs
 
@@ -63,12 +63,12 @@ Fetch RouterOS log entries (`/log print where topics~"<topic>"`) for a single na
 
 Search RouterOS log entries (`/log print where message~"<term>"`) for lines containing a keyword or substring — case-insensitive full-text search across all log message bodies. Use when you have a string to match in the log body (e.g. an IP address, MAC address, username, or error text). For topic-scoped reads use `get_logs_by_topic`; for severity-scoped reads use `get_logs_by_severity`; for security-keyword presets use `get_security_logs`. Returns matching log lines; `limit` caps to the N most recent matches; `time_filter` is a RouterOS duration string (e.g. `1h`).
 
-| Parameter        | Required | Definition                                                                  |
-| ---------------- | -------- | --------------------------------------------------------------------------- |
-| `search_term`    | Yes      | `{"type":"string"}`                                                         |
-| `time_filter`    | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}`          |
-| `case_sensitive` | Yes      | `{"default":false,"type":"boolean"}`                                        |
-| `limit`          | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter        | Required | Definition                                                         |
+| ---------------- | -------- | ------------------------------------------------------------------ |
+| `search_term`    | Yes      | `{"type":"string"}`                                                |
+| `time_filter`    | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}` |
+| `case_sensitive` | Yes      | `{"default":false,"type":"boolean"}`                               |
+| `limit`          | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`        |
 
 ## get_system_events
 
@@ -76,11 +76,11 @@ Search RouterOS log entries (`/log print where message~"<term>"`) for lines cont
 
 Fetch RouterOS log entries (`/log print where topics~"system"`) for system-level events, optionally narrowed by `event_type` (login, logout, reboot, config-change, backup, restore, upgrade) which maps to a `message~` keyword filter. Use for auditing administrative actions such as logins and configuration changes. For security events spanning multiple topics (firewall, error, warning) use `get_security_logs`; for arbitrary message keyword searches use `search_logs`; for full filter control use `get_logs`. Returns matching system-topic log lines; `limit` caps to the N most recent lines; `time_filter` is a RouterOS duration string (e.g. `1h`).
 
-| Parameter     | Required | Definition                                                                  |
-| ------------- | -------- | --------------------------------------------------------------------------- |
-| `event_type`  | No       | `{"type":"string"}`                                                         |
-| `time_filter` | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}`          |
-| `limit`       | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                         |
+| ------------- | -------- | ------------------------------------------------------------------ |
+| `event_type`  | No       | `{"type":"string"}`                                                |
+| `time_filter` | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}` |
+| `limit`       | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`        |
 
 ## get_security_logs
 
@@ -88,10 +88,10 @@ Fetch RouterOS log entries (`/log print where topics~"system"`) for system-level
 
 Fetch RouterOS log entries (`/log print where (topics~"system" or topics~"firewall" or topics~"warning" or topics~"error") and message~"(login|logout|failed|denied|blocked|attack|invalid|unauthorized)"`) — a preset multi-topic security keyword search. Use to investigate login failures, blocked connections, and potential attacks without manually specifying individual filters. For single-topic reads use `get_logs_by_topic`; for system admin events only use `get_system_events`; for arbitrary keyword searches use `search_logs`; for full filter control use `get_logs`. Returns matching entries; `limit` caps to the N most recent lines; `time_filter` is a RouterOS duration string (e.g. `1h`).
 
-| Parameter     | Required | Definition                                                                  |
-| ------------- | -------- | --------------------------------------------------------------------------- |
-| `time_filter` | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}`          |
-| `limit`       | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                         |
+| ------------- | -------- | ------------------------------------------------------------------ |
+| `time_filter` | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}` |
+| `limit`       | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`        |
 
 ## clear_logs
 

@@ -44,15 +44,15 @@ No tool-specific parameters.
 
 Configures `/tr069-client set` — ACS URL, credentials, periodic inform interval, and enabled state.
 
-| Parameter                  | Required | Definition                                                                  |
-| -------------------------- | -------- | --------------------------------------------------------------------------- |
-| `enabled`                  | No       | `{"type":"boolean"}`                                                        |
-| `acs_url`                  | No       | ACS server URL `{"type":"string"}`                                          |
-| `username`                 | No       | `{"type":"string"}`                                                         |
-| `password`                 | No       | `{"type":"string"}`                                                         |
-| `periodic_inform_enabled`  | No       | `{"type":"boolean"}`                                                        |
-| `periodic_inform_interval` | No       | e.g. '1h' `{"type":"string"}`                                               |
-| `connection_request_port`  | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter                  | Required | Definition                                       |
+| -------------------------- | -------- | ------------------------------------------------ |
+| `enabled`                  | No       | `{"type":"boolean"}`                             |
+| `acs_url`                  | No       | ACS server URL `{"type":"string"}`               |
+| `username`                 | No       | `{"type":"string"}`                              |
+| `password`                 | No       | `{"type":"string"}`                              |
+| `periodic_inform_enabled`  | No       | `{"type":"boolean"}`                             |
+| `periodic_inform_interval` | No       | e.g. '1h' `{"type":"string"}`                    |
+| `connection_request_port`  | No       | `{"type":"integer","minimum":1,"maximum":65535}` |
 
 ## list_calea_rules
 

@@ -30,7 +30,7 @@ Adds an IPv4 static route (`/ip route add`) to the routing table — use this to
 | --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dst_address`         | Yes      | CIDR e.g. "0.0.0.0/0", "192.168.1.0/24" `{"type":"string"}`                                                                                                     |
 | `gateway`             | Yes      | `{"type":"string"}`                                                                                                                                             |
-| `distance`            | No       | 1-255 (lower = higher priority) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
+| `distance`            | No       | 1-255 (lower = higher priority) `{"type":"integer","minimum":1,"maximum":255}`                                                                                  |
 | `scope`               | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                     |
 | `target_scope`        | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                     |
 | `routing_table`       | No       | Policy-routing table name, e.g. "main" or a custom table (RouterOS v7) `{"type":"string"}`                                                                      |
@@ -83,7 +83,7 @@ Modifies an existing IPv4 static route (`/ip route set`) — change its gateway,
 | `route_id`            | Yes      | "*N" or "N" from list output e.g. "*3" `{"type":"string"}`                                                                                                                                                                                                   |
 | `dst_address`         | No       | CIDR e.g. "192.168.1.0/24" `{"type":"string"}`                                                                                                                                                                                                               |
 | `gateway`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `distance`            | No       | 1-255 `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                            |
+| `distance`            | No       | 1-255 `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                                                                                                         |
 | `scope`               | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
 | `target_scope`        | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
 | `routing_table`       | No       | Policy-routing table name (RouterOS v7); "" clears it `{"type":"string"}`                                                                                                                                                                                    |
@@ -171,12 +171,12 @@ No tool-specific parameters.
 
 Adds an IPv4 default route (`/ip route add dst-address=0.0.0.0/0`) with gateway health monitoring — a convenience wrapper around add_route fixed to the 0.0.0.0/0 prefix. `check_gateway` defaults to "ping" (active gateway probing); set `distance` to control failover priority when multiple default routes exist. For any other prefix use add_route; for null/drop routes use add_blackhole_route; for IPv6 use add_ipv6_route. Returns the created route detail including its `.id`.
 
-| Parameter       | Required | Definition                                                                              |
-| --------------- | -------- | --------------------------------------------------------------------------------------- |
-| `gateway`       | Yes      | `{"type":"string"}`                                                                     |
-| `distance`      | Yes      | `{"default":1,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `comment`       | No       | `{"type":"string"}`                                                                     |
-| `check_gateway` | Yes      | `{"default":"ping","type":"string"}`                                                    |
+| Parameter       | Required | Definition                                                 |
+| --------------- | -------- | ---------------------------------------------------------- |
+| `gateway`       | Yes      | `{"type":"string"}`                                        |
+| `distance`      | Yes      | `{"default":1,"type":"integer","minimum":1,"maximum":255}` |
+| `comment`       | No       | `{"type":"string"}`                                        |
+| `check_gateway` | Yes      | `{"default":"ping","type":"string"}`                       |
 
 ## add_blackhole_route
 
@@ -184,11 +184,11 @@ Adds an IPv4 default route (`/ip route add dst-address=0.0.0.0/0`) with gateway 
 
 Adds an IPv4 null/blackhole route (`/ip route add … blackhole`) — traffic to `dst_address` is silently dropped at the routing layer without generating an ICMP unreachable. Used for traffic engineering, bogon suppression, or null-routing abusive prefixes. For a normal next-hop route use add_route; for a default gateway use add_default_route. Returns the created route's `.id` on success.
 
-| Parameter     | Required | Definition                                                                                    |
-| ------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `dst_address` | Yes      | CIDR e.g. "10.0.0.0/8" `{"type":"string"}`                                                    |
-| `distance`    | Yes      | 1-255 `{"default":1,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `comment`     | No       | `{"type":"string"}`                                                                           |
+| Parameter     | Required | Definition                                                       |
+| ------------- | -------- | ---------------------------------------------------------------- |
+| `dst_address` | Yes      | CIDR e.g. "10.0.0.0/8" `{"type":"string"}`                       |
+| `distance`    | Yes      | 1-255 `{"default":1,"type":"integer","minimum":1,"maximum":255}` |
+| `comment`     | No       | `{"type":"string"}`                                              |
 
 ## get_route_statistics
 

@@ -84,6 +84,18 @@
     "limit": {
       "type": "string"
     },
+    "jump_target": {
+      "description": "Target chain when action=jump",
+      "type": "string"
+    },
+    "address_list": {
+      "description": "Address list name for add-src-to-address-list / add-dst-to-address-list",
+      "type": "string"
+    },
+    "address_list_timeout": {
+      "description": "Timeout for entries added to address_list (e.g. '1d', '00:10:00')",
+      "type": "string"
+    },
     "comment": {
       "type": "string"
     },

@@ -52,11 +52,11 @@ Sends ICMP echo requests to a target host (`/ping`) from the RouterOS device —
 
 Traces the network path to a target host hop by hop (`/tool traceroute`) — use to diagnose routing problems or identify where packets are dropped between the router and a destination. Output is a bounded run of `count` probes per hop (default 3; keep small to prevent long runtimes). Set `use_dns=true` to resolve hop addresses to hostnames. Returns a hop-by-hop list with RTTs, or an error if the command fails. For simple reachability checks use `ping`; for throughput measurement use `bandwidth_test`.
 
-| Parameter | Required | Definition                                                                                                                                     |
-| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `address` | Yes      | Target host or IP to trace `{"type":"string"}`                                                                                                 |
-| `count`   | Yes      | Number of probes per hop (keep small to bound the run) `{"default":3,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `use_dns` | No       | Resolve hop addresses to names `{"type":"boolean"}`                                                                                            |
+| Parameter | Required | Definition                                                                                                             |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `address` | Yes      | Target host or IP to trace `{"type":"string"}`                                                                         |
+| `count`   | Yes      | Number of probes per hop (1–20; keep small to bound the run) `{"default":3,"type":"integer","minimum":1,"maximum":20}` |
+| `use_dns` | No       | Resolve hop addresses to names `{"type":"boolean"}`                                                                    |
 
 ## bandwidth_test
 
@@ -94,7 +94,7 @@ Creates a host-monitoring entry (`/tool netwatch add`) that probes a host at a s
 | ------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
 | `host`        | Yes      | Host to monitor `{"type":"string"}`                                                                                |
 | `type`        | No       | Probe type: simple, icmp, tcp-conn, or http-get `{"type":"string","enum":["simple","icmp","tcp-conn","http-get"]}` |
-| `port`        | No       | Target port (tcp-conn/http-get types) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`  |
+| `port`        | No       | Target port (tcp-conn/http-get types) `{"type":"integer","minimum":1,"maximum":65535}`                             |
 | `src_address` | No       | Source address for the probe `{"type":"string"}`                                                                   |
 | `interval`    | No       | Probe interval, e.g. '00:00:10' `{"type":"string"}`                                                                |
 | `timeout`     | No       | Probe timeout, e.g. '00:00:01' `{"type":"string"}`                                                                 |

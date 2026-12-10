@@ -111,7 +111,7 @@ export const logTools: ToolModule = [
       time_filter: TIME_FILTER.optional(),
       message_filter: z.string().optional(),
       prefix_filter: z.string().optional(),
-      limit: z.number().int().optional(),
+      limit: z.number().int().min(1).optional(),
       follow: z.boolean().default(false),
       print_as: z.enum(["value", "detail", "terse"]).default("value"),
     },
@@ -148,7 +148,7 @@ export const logTools: ToolModule = [
     inputSchema: {
       severity: z.enum(["debug", "info", "warning", "error", "critical"]),
       time_filter: TIME_FILTER.optional(),
-      limit: z.number().int().optional(),
+      limit: z.number().int().min(1).optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Getting logs by severity: severity=${a.severity}`);
@@ -183,7 +183,7 @@ export const logTools: ToolModule = [
     inputSchema: {
       topic: z.string(),
       time_filter: TIME_FILTER.optional(),
-      limit: z.number().int().optional(),
+      limit: z.number().int().min(1).optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Getting logs by topic: topic=${a.topic}`);
@@ -207,7 +207,7 @@ export const logTools: ToolModule = [
       search_term: z.string(),
       time_filter: TIME_FILTER.optional(),
       case_sensitive: z.boolean().default(false),
-      limit: z.number().int().optional(),
+      limit: z.number().int().min(1).optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Searching logs for: term=${a.search_term}`);
@@ -237,7 +237,7 @@ export const logTools: ToolModule = [
     inputSchema: {
       event_type: z.string().optional(),
       time_filter: TIME_FILTER.optional(),
-      limit: z.number().int().optional(),
+      limit: z.number().int().min(1).optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Getting system events: type=${a.event_type}`);
@@ -284,7 +284,7 @@ export const logTools: ToolModule = [
       " (e.g. `1h`).",
     inputSchema: {
       time_filter: TIME_FILTER.optional(),
-      limit: z.number().int().optional(),
+      limit: z.number().int().min(1).optional(),
     },
     async handler(a, ctx) {
       ctx.info("Getting security logs");

@@ -27,8 +27,8 @@ Adds a RADIUS server entry (`/radius add`) — configures the router as a RADIUS
 | `address`             | Yes      | RADIUS server IP address or hostname `{"type":"string"}`                                              |
 | `secret`              | Yes      | Shared secret used with the RADIUS server `{"type":"string"}`                                         |
 | `service`             | Yes      | Comma-separated services, e.g. "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x" `{"type":"string"}`      |
-| `authentication_port` | Yes      | `{"default":1812,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`            |
-| `accounting_port`     | Yes      | `{"default":1813,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`            |
+| `authentication_port` | Yes      | `{"default":1812,"type":"integer","minimum":1,"maximum":65535}`                                       |
+| `accounting_port`     | Yes      | `{"default":1813,"type":"integer","minimum":1,"maximum":65535}`                                       |
 | `timeout`             | No       | Request timeout, e.g. "300ms" `{"type":"string"}`                                                     |
 | `src_address`         | No       | `{"type":"string"}`                                                                                   |
 | `realm`               | No       | `{"type":"string"}`                                                                                   |
@@ -74,8 +74,8 @@ Updates one or more fields on an existing RADIUS server entry (`/radius set <id>
 | `address`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `secret`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `service`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `authentication_port` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
-| `accounting_port`     | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `authentication_port` | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
+| `accounting_port`     | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
 | `timeout`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `src_address`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `realm`               | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
@@ -131,10 +131,10 @@ No tool-specific parameters.
 
 Configures the global RADIUS Change of Authorization (CoA) listener (`/radius incoming set`) — controls whether the router accepts unsolicited CoA or Disconnect-Request packets pushed by the RADIUS server to forcibly terminate or update active sessions. `accept` enables/disables the listener; `port` sets the UDP listen port (default 3799). This is a router-wide singleton; no `radius_id` is needed. To read current CoA settings use `get_radius_incoming`.
 
-| Parameter | Required | Definition                                                                                                         |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
-| `accept`  | No       | Whether to accept incoming CoA requests `{"type":"boolean"}`                                                       |
-| `port`    | No       | UDP port to listen on for CoA requests `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter | Required | Definition                                                                              |
+| --------- | -------- | --------------------------------------------------------------------------------------- |
+| `accept`  | No       | Whether to accept incoming CoA requests `{"type":"boolean"}`                            |
+| `port`    | No       | UDP port to listen on for CoA requests `{"type":"integer","minimum":1,"maximum":65535}` |
 
 ## reset_radius_counters
 

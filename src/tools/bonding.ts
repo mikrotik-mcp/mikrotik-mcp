@@ -4,7 +4,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 
 const BondingMode = z.enum([
   "802.3ad",
@@ -39,7 +39,7 @@ export const bondingTools: ToolModule = [
       mii_interval: z.string().optional().describe("MII polling interval, e.g. '100ms'"),
       arp_ip_targets: z.string().optional().describe("Comma-separated ARP monitor target IPs"),
       primary: z.string().optional().describe("Primary slave interface for active-backup mode"),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -128,7 +128,7 @@ export const bondingTools: ToolModule = [
       mii_interval: z.string().optional(),
       arp_ip_targets: z.string().optional(),
       primary: z.string().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,

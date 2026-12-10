@@ -18,8 +18,8 @@
     "server_port": {
       "default": 51820,
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "allowed_ips": {
       "default": "0.0.0.0/0",

@@ -1,5 +1,5 @@
 /** RPKI — `/routing rpki` (BGP origin-validation sessions) — RouterOS v7. */
-import { unsetProperties } from "../core/schema";
+import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -59,7 +59,7 @@ export const routingRpkiTools: ToolModule = [
     inputSchema: {
       group: z.string().describe("RPKI group name referenced by BGP route filters"),
       address: z.string().describe("Validator (RTR cache) IP address or hostname"),
-      port: z.number().int().default(8282).describe("RTR port, e.g. 8282 or 323"),
+      port: portNumber().default(8282).describe("RTR port, e.g. 8282 or 323"),
       refresh_interval: z.string().optional().describe('e.g. "10m"'),
       expire_interval: z.string().optional().describe('e.g. "2h"'),
       retry_interval: z.string().optional().describe('e.g. "30s"'),
@@ -105,7 +105,7 @@ export const routingRpkiTools: ToolModule = [
       unset: unsetProperties,
       session_id: z.string().describe('Session id, e.g. "*1"'),
       address: z.string().optional(),
-      port: z.number().int().optional(),
+      port: portNumber().optional(),
       refresh_interval: z.string().optional(),
       expire_interval: z.string().optional(),
       retry_interval: z.string().optional(),

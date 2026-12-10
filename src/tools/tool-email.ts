@@ -1,5 +1,6 @@
 /** E-mail SMTP client — `/tool e-mail`. */
 import { z } from "zod";
+import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -69,7 +70,7 @@ export const emailTools: ToolModule = [
       file: z.string().optional().describe("Comma-separated router filenames to attach"),
       from: z.string().optional(),
       server: z.string().optional(),
-      port: z.number().int().optional(),
+      port: portNumber().optional(),
       tls: z.enum(["no", "yes", "starttls"]).optional(),
     },
     async handler(a, ctx) {

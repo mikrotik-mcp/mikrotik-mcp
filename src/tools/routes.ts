@@ -1,5 +1,5 @@
 /** IP routing table — `/ip route`. */
-import { unsetProperties } from "../core/schema";
+import { routeDistance, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { getCapabilities } from "../core/capability-cache";
 import { executeMikrotikCommand } from "../core/connector";
@@ -153,7 +153,7 @@ export const routeTools: ToolModule = [
     inputSchema: {
       dst_address: z.string().describe('CIDR e.g. "0.0.0.0/0", "192.168.1.0/24"'),
       gateway: z.string(),
-      distance: z.number().int().optional().describe("1-255 (lower = higher priority)"),
+      distance: routeDistance().optional().describe("1-255 (lower = higher priority)"),
       scope: z.number().int().optional(),
       target_scope: z.number().int().optional(),
       routing_table: z
@@ -269,7 +269,7 @@ export const routeTools: ToolModule = [
       route_id: z.string().describe('"*N" or "N" from list output e.g. "*3"'),
       dst_address: z.string().optional().describe('CIDR e.g. "192.168.1.0/24"'),
       gateway: z.string().optional(),
-      distance: z.number().int().optional().describe("1-255"),
+      distance: routeDistance().optional().describe("1-255"),
       scope: z.number().int().optional(),
       target_scope: z.number().int().optional(),
       routing_table: z
@@ -559,7 +559,7 @@ export const routeTools: ToolModule = [
       "for IPv6 use add_ipv6_route. Returns the created route detail including its `.id`.",
     inputSchema: {
       gateway: z.string(),
-      distance: z.number().int().default(1),
+      distance: routeDistance().default(1),
       comment: z.string().optional(),
       check_gateway: z.string().default("ping"),
     },
@@ -589,7 +589,7 @@ export const routeTools: ToolModule = [
       "Returns the created route's `.id` on success.",
     inputSchema: {
       dst_address: z.string().describe('CIDR e.g. "10.0.0.0/8"'),
-      distance: z.number().int().default(1).describe("1-255"),
+      distance: routeDistance().default(1).describe("1-255"),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {

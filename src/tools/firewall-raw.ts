@@ -47,6 +47,9 @@ async function updateRawRule(
     dscp?: string;
     ipsec_policy?: string;
     limit?: string;
+    jump_target?: string;
+    address_list?: string;
+    address_list_timeout?: string;
     comment?: string;
     disabled?: boolean;
     log?: boolean;
@@ -85,6 +88,9 @@ async function updateRawRule(
   put("dscp", a.dscp);
   put("ipsec-policy", a.ipsec_policy);
   put("limit", a.limit);
+  put("jump-target", a.jump_target);
+  put("address-list", a.address_list);
+  put("address-list-timeout", a.address_list_timeout);
   if (a.comment !== undefined) updates.push(`comment=${quoteValue(a.comment)}`);
   if (a.disabled !== undefined) updates.push(`disabled=${a.disabled ? "yes" : "no"}`);
   if (a.log !== undefined) {
@@ -300,6 +306,15 @@ export const firewallRawTools: ToolModule = [
       dscp: z.string().optional(),
       ipsec_policy: z.string().optional(),
       limit: z.string().optional(),
+      jump_target: z.string().optional().describe("Target chain when action=jump"),
+      address_list: z
+        .string()
+        .optional()
+        .describe("Address list name for add-src-to-address-list / add-dst-to-address-list"),
+      address_list_timeout: z
+        .string()
+        .optional()
+        .describe("Timeout for entries added to address_list (e.g. '1d', '00:10:00')"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       log: z.boolean().optional(),

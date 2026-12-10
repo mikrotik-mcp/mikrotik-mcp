@@ -26,15 +26,15 @@ No tool-specific parameters.
 
 Configures the PPTP server singleton (`/interface pptp-server server set`) — toggle the server on/off, change the default PPP profile, allowed authentication methods, and MTU/MRU limits. Use get_pptp_server first to inspect current values. For managing dial-out tunnels use create_pptp_client. `authentication` accepts a comma-separated list, e.g. 'mschap2,mschap1'. NOTE: PPTP is cryptographically weak (MS-CHAPv2/MPPE); prefer L2TP/IPsec, SSTP, or WireGuard for new deployments. Returns the updated server configuration.
 
-| Parameter           | Required | Definition                                                                  |
-| ------------------- | -------- | --------------------------------------------------------------------------- |
-| `enabled`           | No       | Enable or disable the PPTP server `{"type":"boolean"}`                      |
-| `default_profile`   | No       | `{"type":"string"}`                                                         |
-| `authentication`    | No       | Comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                 |
-| `max_mtu`           | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `max_mru`           | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `mrru`              | No       | Max packet size for MP reassembly, or 'disabled' `{"type":"string"}`        |
-| `keepalive_timeout` | No       | Keepalive timeout in seconds, or 'disabled' `{"type":"string"}`             |
+| Parameter           | Required | Definition                                                           |
+| ------------------- | -------- | -------------------------------------------------------------------- |
+| `enabled`           | No       | Enable or disable the PPTP server `{"type":"boolean"}`               |
+| `default_profile`   | No       | `{"type":"string"}`                                                  |
+| `authentication`    | No       | Comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`          |
+| `max_mtu`           | No       | `{"type":"integer","minimum":68,"maximum":65535}`                    |
+| `max_mru`           | No       | `{"type":"integer","minimum":68,"maximum":65535}`                    |
+| `mrru`              | No       | Max packet size for MP reassembly, or 'disabled' `{"type":"string"}` |
+| `keepalive_timeout` | No       | Keepalive timeout in seconds, or 'disabled' `{"type":"string"}`      |
 
 ## create_pptp_client
 
@@ -42,23 +42,23 @@ Configures the PPTP server singleton (`/interface pptp-server server set`) — t
 
 Creates a PPTP dial-out client interface (`/interface pptp-client add`) — adds a new named tunnel that connects outward to a remote PPTP server. For L2TP dial-out use create_l2tp_client; for SSTP dial-out use create_sstp_client; for OpenVPN dial-out use create_ovpn_client. `name` sets the interface name; `connect_to` is the remote server address; `password` is redacted in returned output. `add_default_route` installs a default route via this tunnel when set to true. NOTE: PPTP is cryptographically weak (MS-CHAPv2/MPPE); prefer L2TP/IPsec, SSTP, or WireGuard for new deployments. Returns the created client's detail including its `.id`.
 
-| Parameter                | Required | Definition                                                                                                                           |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`                   | Yes      | Name for the new PPTP client interface `{"type":"string","pattern":"^\\S+$"}`                                                        |
-| `connect_to`             | Yes      | Remote PPTP server address `{"type":"string"}`                                                                                       |
-| `user`                   | Yes      | Username for authentication `{"type":"string"}`                                                                                      |
-| `password`               | Yes      | Password for authentication `{"type":"string"}`                                                                                      |
-| `profile`                | No       | `{"type":"string"}`                                                                                                                  |
-| `add_default_route`      | No       | `{"type":"boolean"}`                                                                                                                 |
-| `default_route_distance` | No       | Distance for the default route installed via this tunnel `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `allow`                  | No       | Allowed auth protocols, comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                                                  |
-| `dial_on_demand`         | No       | Connect only when outbound traffic is generated `{"type":"boolean"}`                                                                 |
-| `max_mtu`                | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                          |
-| `max_mru`                | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                          |
-| `mrru`                   | No       | Max packet size for MP reassembly, or 'disabled' `{"type":"string"}`                                                                 |
-| `keepalive_timeout`      | No       | Keepalive timeout in seconds, or 'disabled' `{"type":"string"}`                                                                      |
-| `comment`                | No       | `{"type":"string"}`                                                                                                                  |
-| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                                                 |
+| Parameter                | Required | Definition                                                                                              |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------- |
+| `name`                   | Yes      | Name for the new PPTP client interface `{"type":"string","pattern":"^\\S+$"}`                           |
+| `connect_to`             | Yes      | Remote PPTP server address `{"type":"string"}`                                                          |
+| `user`                   | Yes      | Username for authentication `{"type":"string"}`                                                         |
+| `password`               | Yes      | Password for authentication `{"type":"string"}`                                                         |
+| `profile`                | No       | `{"type":"string"}`                                                                                     |
+| `add_default_route`      | No       | `{"type":"boolean"}`                                                                                    |
+| `default_route_distance` | No       | Distance for the default route installed via this tunnel `{"type":"integer","minimum":1,"maximum":255}` |
+| `allow`                  | No       | Allowed auth protocols, comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                     |
+| `dial_on_demand`         | No       | Connect only when outbound traffic is generated `{"type":"boolean"}`                                    |
+| `max_mtu`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                       |
+| `max_mru`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                       |
+| `mrru`                   | No       | Max packet size for MP reassembly, or 'disabled' `{"type":"string"}`                                    |
+| `keepalive_timeout`      | No       | Keepalive timeout in seconds, or 'disabled' `{"type":"string"}`                                         |
+| `comment`                | No       | `{"type":"string"}`                                                                                     |
+| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                    |
 
 ## list_pptp_clients
 

@@ -15,8 +15,8 @@
     "port": {
       "description": "Target port (tcp-conn/http-get types)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "src_address": {
       "description": "Source address for the probe",

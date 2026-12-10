@@ -1,5 +1,6 @@
 /** IoT, LoRa, GPS & UPS — `/iot`, `/lora`, `/system gps`, `/system ups`. */
 import { z } from "zod";
+import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -29,7 +30,7 @@ export const iotTelemetryTools: ToolModule = [
     inputSchema: {
       name: z.string(),
       address: z.string().describe("Broker hostname or IP"),
-      port: z.number().int().default(1883),
+      port: portNumber().default(1883),
       username: z.string().optional(),
       password: z.string().optional(),
       ssl: z.boolean().default(false),

@@ -4,7 +4,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 
 const TunnelType = z.enum(["gre6", "ipipv6", "eoipv6", "6to4"]);
 
@@ -29,7 +29,7 @@ export const ipv6TunnelTools: ToolModule = [
       keepalive: z.string().optional(),
       clamp_tcp_mss: z.boolean().optional(),
       ipsec_secret: z.string().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -102,7 +102,7 @@ export const ipv6TunnelTools: ToolModule = [
       keepalive: z.string().optional(),
       clamp_tcp_mss: z.boolean().optional(),
       ipsec_secret: z.string().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,

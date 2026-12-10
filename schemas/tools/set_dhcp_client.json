@@ -12,8 +12,8 @@
     "default_route_distance": {
       "description": "Administrative distance of the installed default route",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 255
     },
     "use_peer_dns": {
       "type": "boolean"
@@ -35,6 +35,9 @@
     },
     "script": {
       "description": "Script run on lease bound/released",
+      "type": "string"
+    },
+    "comment": {
       "type": "string"
     },
     "disabled": {

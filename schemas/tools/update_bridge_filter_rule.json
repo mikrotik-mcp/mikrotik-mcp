@@ -13,6 +13,12 @@
     "action": {
       "type": "string"
     },
+    "in_bridge": {
+      "type": "string"
+    },
+    "out_bridge": {
+      "type": "string"
+    },
     "in_interface": {
       "type": "string"
     },
@@ -28,11 +34,47 @@
     "mac_protocol": {
       "type": "string"
     },
+    "ip_protocol": {
+      "type": "string"
+    },
+    "src_address": {
+      "type": "string"
+    },
+    "dst_address": {
+      "type": "string"
+    },
+    "src_port": {
+      "type": "string"
+    },
+    "dst_port": {
+      "type": "string"
+    },
+    "vlan_id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4094,
+      "description": "IEEE 802.1Q VLAN ID (1–4094)"
+    },
+    "packet_mark": {
+      "type": "string"
+    },
+    "new_packet_mark": {
+      "type": "string"
+    },
+    "jump_target": {
+      "type": "string"
+    },
     "comment": {
       "type": "string"
     },
     "disabled": {
       "type": "boolean"
+    },
+    "log": {
+      "type": "boolean"
+    },
+    "log_prefix": {
+      "type": "string"
     },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",

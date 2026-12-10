@@ -11,8 +11,8 @@
       "default": 1508,
       "description": "MPLS MTU in bytes (default: 1508)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "comment": {
       "type": "string"

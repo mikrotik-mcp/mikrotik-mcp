@@ -1,5 +1,6 @@
 /** Enterprise Packages — `/dude`, `/tr069-client`, `/ip calea`, `/interface bridge calea`. */
 import { z } from "zod";
+import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -71,7 +72,7 @@ export const enterprisePackagesTools: ToolModule = [
       password: z.string().optional(),
       periodic_inform_enabled: z.boolean().optional(),
       periodic_inform_interval: z.string().optional().describe("e.g. '1h'"),
-      connection_request_port: z.number().int().optional(),
+      connection_request_port: portNumber().optional(),
     },
     async handler(a, ctx) {
       ctx.info("Updating /tr069-client settings");

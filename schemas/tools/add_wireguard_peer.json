@@ -19,8 +19,8 @@
     },
     "endpoint_port": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "preshared_key": {
       "type": "string"
@@ -60,8 +60,8 @@
     "client_listen_port": {
       "description": "listen-port written into the generated client config",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "client_mtu": {
       "description": "RouterOS 7.25+ MTU in generated client configuration",

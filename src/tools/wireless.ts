@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 import { runWifiSurvey } from "../core/wifi-survey";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -111,7 +111,7 @@ export const wirelessTools: ToolModule = [
         .enum(["20mhz", "40mhz", "80mhz", "160mhz", "20/40mhz-eC", "20/40mhz-Ce"])
         .optional(),
       security_profile: z.string().optional(),
-      mtu: z.number().int().optional().describe("Interface MTU in bytes"),
+      mtu: mtuBytes().optional().describe("Interface MTU in bytes"),
       arp: z
         .enum(["disabled", "enabled", "proxy-arp", "reply-only", "local-proxy-arp"])
         .optional()
@@ -821,7 +821,7 @@ For legacy systems:
       ssid: z.string().optional(),
       disabled: z.boolean().optional(),
       comment: z.string().optional(),
-      mtu: z.number().int().optional().describe("Interface MTU in bytes"),
+      mtu: mtuBytes().optional().describe("Interface MTU in bytes"),
       arp: z
         .enum(["disabled", "enabled", "proxy-arp", "reply-only", "local-proxy-arp"])
         .optional()

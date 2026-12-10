@@ -27,8 +27,8 @@
     "port": {
       "description": "UDP port for IKE negotiation (default 500)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "passive": {
       "description": "Passive (responder only)",

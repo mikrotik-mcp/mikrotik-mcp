@@ -1,6 +1,6 @@
 /** L2TP VPN server and clients — `/interface l2tp-server` and `/interface l2tp-client`. Users come from `/ppp secret`. */
 import { z } from "zod";
-import { interfaceName } from "../core/schema";
+import { interfaceName, mtuBytes, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -48,8 +48,8 @@ export const l2tpTools: ToolModule = [
       authentication: z.string().optional().describe("Comma-separated, e.g. 'mschap2,mschap1'"),
       use_ipsec: UseIpsecServer.optional(),
       ipsec_secret: z.string().optional().describe("Pre-shared key for L2TP/IPsec"),
-      max_mtu: z.number().int().optional(),
-      max_mru: z.number().int().optional(),
+      max_mtu: mtuBytes().optional(),
+      max_mru: mtuBytes().optional(),
       mrru: z
         .number()
         .int()
@@ -112,9 +112,7 @@ export const l2tpTools: ToolModule = [
       password: z.string().describe("Password for authentication"),
       profile: z.string().default("default-encryption"),
       add_default_route: z.boolean().optional(),
-      default_route_distance: z
-        .number()
-        .int()
+      default_route_distance: routeDistance()
         .optional()
         .describe("Distance of the auto-added default route"),
       use_ipsec: UseIpsecClient.optional(),
@@ -130,8 +128,8 @@ export const l2tpTools: ToolModule = [
         .int()
         .optional()
         .describe("Seconds before an idle tunnel is considered down"),
-      max_mtu: z.number().int().optional().describe("Maximum transmission unit"),
-      max_mru: z.number().int().optional().describe("Maximum receive unit"),
+      max_mtu: mtuBytes().optional().describe("Maximum transmission unit"),
+      max_mru: mtuBytes().optional().describe("Maximum receive unit"),
       mrru: z
         .number()
         .int()

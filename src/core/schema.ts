@@ -27,6 +27,41 @@ export function interfaceName(description?: string): z.ZodString {
 }
 
 /**
+ * TCP/UDP port number (1–65535). Rejects 0, negative numbers, floats, and
+ * values above 65535 at the MCP input boundary instead of failing device-side.
+ */
+export function portNumber(description?: string): z.ZodNumber {
+  const n = z.number().int().min(1).max(65535);
+  return description ? n.describe(description) : n;
+}
+
+/**
+ * IEEE 802.1Q VLAN ID (1–4094). VLAN 0 and 4095 are reserved by the standard
+ * and rejected by RouterOS.
+ */
+export function vlanId(description?: string): z.ZodNumber {
+  const n = z.number().int().min(1).max(4094);
+  return description ? n.describe(description) : n;
+}
+
+/**
+ * Interface / tunnel MTU or MRU in bytes (68–65535 — RFC 791 IPv4 minimum is
+ * 68 bytes and RouterOS caps L2/L3 MTU/MRU at 65535).
+ */
+export function mtuBytes(description?: string): z.ZodNumber {
+  const n = z.number().int().min(68).max(65535);
+  return description ? n.describe(description) : n;
+}
+
+/**
+ * RouterOS route administrative distance (1–255).
+ */
+export function routeDistance(description?: string): z.ZodNumber {
+  const n = z.number().int().min(1).max(255);
+  return description ? n.describe(description) : n;
+}
+
+/**
  * `unset` input for `update_*` tools: properties to clear (RouterOS `!prop`),
  * as opposed to setting them to a value. Names are validated here and again by
  * `unsetFragments`, which builds the command fragment.

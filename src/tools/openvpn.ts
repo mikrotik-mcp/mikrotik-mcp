@@ -1,6 +1,6 @@
 /** OpenVPN (OVPN) — `/interface ovpn-server` + `/interface ovpn-client`. RouterOS 7 supports UDP + TCP. */
 import { z } from "zod";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -98,12 +98,12 @@ export const openvpnTools: ToolModule = [
       cipher: z.string().optional().describe("Comma-separated, e.g. 'aes256-cbc,aes256-gcm'"),
       netmask: z.number().int().optional(),
       mode: z.enum(["ip", "ethernet"]).optional(),
-      port: z.number().int().optional(),
+      port: portNumber().optional(),
       protocol: z.enum(["tcp", "udp"]).optional(),
       tls_version: z.enum(["any", "only-1.2"]).optional().describe("Accepted TLS version"),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
-      max_mtu: z.number().int().optional(),
+      max_mtu: mtuBytes().optional(),
     },
     async handler(a, ctx) {
       ctx.info("Configuring OpenVPN server");
@@ -167,7 +167,7 @@ export const openvpnTools: ToolModule = [
       " use create_ovpn_client. Returns the created server's detail including its name.",
     inputSchema: {
       name: interfaceName("Unique name for the new OpenVPN server instance"),
-      port: z.number().int().default(1194),
+      port: portNumber().default(1194),
       protocol: z.enum(["tcp", "udp"]).optional(),
       mode: z.enum(["ip", "ethernet"]).optional(),
       netmask: z.number().int().optional(),
@@ -176,7 +176,7 @@ export const openvpnTools: ToolModule = [
       auth: z.string().optional().describe("Comma-separated, e.g. 'sha256,sha1'"),
       cipher: z.string().optional().describe("Comma-separated, e.g. 'aes256-cbc,aes256-gcm'"),
       tls_version: z.enum(["any", "only-1.2"]).optional().describe("Accepted TLS version"),
-      max_mtu: z.number().int().optional(),
+      max_mtu: mtuBytes().optional(),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
       comment: z.string().optional(),
@@ -267,7 +267,7 @@ export const openvpnTools: ToolModule = [
     inputSchema: {
       unset: unsetProperties,
       name: z.string().describe("Existing OpenVPN server instance name"),
-      port: z.number().int().optional(),
+      port: portNumber().optional(),
       protocol: z.enum(["tcp", "udp"]).optional(),
       mode: z.enum(["ip", "ethernet"]).optional(),
       netmask: z.number().int().optional(),
@@ -276,9 +276,10 @@ export const openvpnTools: ToolModule = [
       auth: z.string().optional(),
       cipher: z.string().optional(),
       tls_version: z.enum(["any", "only-1.2"]).optional().describe("Accepted TLS version"),
-      max_mtu: z.number().int().optional(),
+      max_mtu: mtuBytes().optional(),
       default_profile: z.string().optional(),
       require_client_certificate: z.boolean().optional(),
+      disabled: z.boolean().optional(),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
@@ -297,6 +298,7 @@ export const openvpnTools: ToolModule = [
         .opt("max-mtu", a.max_mtu)
         .opt("default-profile", a.default_profile)
         .bool("require-client-certificate", a.require_client_certificate)
+        .bool("disabled", a.disabled)
         .opt("comment", a.comment)
         .unset(a.unset)
         .build();
@@ -421,7 +423,7 @@ export const openvpnTools: ToolModule = [
     inputSchema: {
       name: interfaceName("Name for the new OpenVPN client interface"),
       connect_to: z.string().describe("Remote OpenVPN server address"),
-      port: z.number().int().default(1194),
+      port: portNumber().default(1194),
       user: z.string().optional(),
       password: z.string().optional(),
       certificate: z.string().optional(),
@@ -431,7 +433,7 @@ export const openvpnTools: ToolModule = [
       mode: z.enum(["ip", "ethernet"]).optional(),
       protocol: z.enum(["tcp", "udp"]).optional(),
       mac_address: z.string().optional().describe("Client MAC for ethernet mode"),
-      max_mtu: z.number().int().optional(),
+      max_mtu: mtuBytes().optional(),
       profile: z.string().optional(),
       add_default_route: z.boolean().optional(),
       route_nopull: z.boolean().optional().describe("Ignore routes pushed by the server"),

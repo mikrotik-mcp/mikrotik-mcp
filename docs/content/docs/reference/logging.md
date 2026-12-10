@@ -57,7 +57,7 @@ Creates a system logging action (`/system logging action add`) defining a physic
 | `name`                | Yes      | Name for the new logging action `{"type":"string"}`                                                                         |
 | `target`              | Yes      | Where log messages are written `{"type":"string","enum":["memory","disk","echo","remote","email"]}`                         |
 | `remote`              | No       | Remote syslog server address (target=remote) `{"type":"string"}`                                                            |
-| `remote_port`         | No       | Remote syslog UDP port `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                          |
+| `remote_port`         | No       | Remote syslog UDP port `{"type":"integer","minimum":1,"maximum":65535}`                                                     |
 | `src_address`         | No       | Source address used when sending to remote syslog (target=remote) `{"type":"string"}`                                       |
 | `bsd_syslog`          | No       | Use BSD-style syslog format `{"type":"boolean"}`                                                                            |
 | `syslog_facility`     | No       | `{"type":"string"}`                                                                                                         |

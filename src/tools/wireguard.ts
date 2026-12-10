@@ -6,7 +6,7 @@
  * touches the device.
  */
 import { z } from "zod";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -56,9 +56,9 @@ export const wireguardTools: ToolModule = [
       name: interfaceName(
         "WireGuard interface name to create, e.g. 'wireguard-internal' (no spaces).",
       ),
-      listen_port: z.number().int().optional(),
+      listen_port: portNumber().optional(),
       private_key: z.string().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -192,9 +192,9 @@ export const wireguardTools: ToolModule = [
       unset: unsetProperties,
       name: z.string(),
       new_name: interfaceName().optional().describe("Rename the interface to this (no spaces)."),
-      listen_port: z.number().int().optional(),
+      listen_port: portNumber().optional(),
       private_key: z.string().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -348,7 +348,7 @@ export const wireguardTools: ToolModule = [
         .string()
         .optional()
         .describe('remote host IP or hostname e.g. "203.0.113.1"'),
-      endpoint_port: z.number().int().optional(),
+      endpoint_port: portNumber().optional(),
       preshared_key: z.string().optional(),
       persistent_keepalive: z.string().optional().describe('seconds as string e.g. "25"'),
       name: z.string().optional().describe("optional peer name label"),
@@ -376,9 +376,7 @@ export const wireguardTools: ToolModule = [
         .string()
         .optional()
         .describe('client persistent-keepalive for the generated config e.g. "25s"'),
-      client_listen_port: z
-        .number()
-        .int()
+      client_listen_port: portNumber()
         .optional()
         .describe("listen-port written into the generated client config"),
       client_mtu: z
@@ -522,7 +520,7 @@ export const wireguardTools: ToolModule = [
         ),
       allowed_address: z.string().optional(),
       endpoint_address: z.string().optional(),
-      endpoint_port: z.number().int().optional(),
+      endpoint_port: portNumber().optional(),
       preshared_key: z.string().optional(),
       persistent_keepalive: z.string().optional(),
       name: z.string().optional().describe("optional peer name label"),
@@ -738,7 +736,7 @@ export const wireguardTools: ToolModule = [
       client_address: z.string(),
       server_public_key: z.string(),
       server_endpoint: z.string(),
-      server_port: z.number().int().default(51820),
+      server_port: portNumber().default(51820),
       allowed_ips: z.string().default("0.0.0.0/0"),
       dns: z.string().optional(),
       persistent_keepalive: z.number().int().default(25),

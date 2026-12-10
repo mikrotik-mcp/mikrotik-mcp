@@ -1,5 +1,6 @@
 /** IPv4 DHCP client — `/ip dhcp-client` (get an address/gateway/DNS on an interface). */
 import { z } from "zod";
+import { routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -63,9 +64,7 @@ export const ipDhcpClientTools: ToolModule = [
     inputSchema: {
       interface: z.string().describe("Interface to run the DHCP client on, e.g. 'ether1'"),
       add_default_route: z.boolean().default(true).describe("Install the received default gateway"),
-      default_route_distance: z
-        .number()
-        .int()
+      default_route_distance: routeDistance()
         .optional()
         .describe("Administrative distance of the installed default route"),
       use_peer_dns: z.boolean().default(true),
@@ -119,9 +118,7 @@ export const ipDhcpClientTools: ToolModule = [
     inputSchema: {
       interface: z.string(),
       add_default_route: z.boolean().optional(),
-      default_route_distance: z
-        .number()
-        .int()
+      default_route_distance: routeDistance()
         .optional()
         .describe("Administrative distance of the installed default route"),
       use_peer_dns: z.boolean().optional(),
@@ -136,6 +133,7 @@ export const ipDhcpClientTools: ToolModule = [
         .describe("Override the DHCP client identifier sent to the server"),
       host_name: z.string().optional().describe("Host name sent to the DHCP server"),
       script: z.string().optional().describe("Script run on lease bound/released"),
+      comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
@@ -150,6 +148,7 @@ export const ipDhcpClientTools: ToolModule = [
         .opt("client-id", a.client_id)
         .opt("host-name", a.host_name)
         .opt("script", a.script)
+        .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .build();
       if (cmd === base) return "No updates specified.";

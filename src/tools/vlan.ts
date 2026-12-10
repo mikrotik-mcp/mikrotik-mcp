@@ -7,7 +7,7 @@
  * `Cmd` and runs it through `executeMikrotikCommand`.
  */
 import { z } from "zod";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -33,7 +33,7 @@ export const vlanTools: ToolModule = [
       interface: z.string().describe("Parent interface, e.g. 'ether1' or 'bridge'"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       forced_mac_address: z
         .string()
         .optional()
@@ -157,7 +157,7 @@ export const vlanTools: ToolModule = [
       interface: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       forced_mac_address: z
         .string()
         .optional()

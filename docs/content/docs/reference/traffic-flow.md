@@ -63,7 +63,7 @@ Points the device at a flow collector (`/ip traffic-flow target add`) — normal
 | Parameter             | Required | Definition                                                                                                       |
 | --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
 | `dst_address`         | Yes      | Collector IP — the address of this MCP host as the router sees it `{"type":"string"}`                            |
-| `port`                | Yes      | Collector UDP port `{"default":2055,"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`           |
+| `port`                | Yes      | Collector UDP port `{"default":2055,"type":"integer","minimum":1,"maximum":65535}`                               |
 | `version`             | Yes      | Export version; prefer 9 or ipfix `{"default":"9","type":"string","enum":["1","5","9","ipfix"]}`                 |
 | `v9_template_refresh` | No       | Packets between template resends (v9/IPFIX) `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}` |
 | `v9_template_timeout` | No       | Time between template resends, e.g. "30s" — lower means faster first decode `{"type":"string"}`                  |
@@ -84,9 +84,9 @@ Removes a flow collector target (`/ip traffic-flow target remove`), stopping exp
 
 Starts the MCP host's UDP collector so exported NetFlow/IPFIX packets are decoded and stored locally. Nothing on the router changes — this is the receiving half. Point the device at this host with add_traffic_flow_target (same port). Records are kept per the `flows` config (24 h raw, 30 d of 1-minute rollups by default) and contain no payload. Reports the listening port and current health counters; stop with stop_flow_collector.
 
-| Parameter | Required | Definition                                                                                                                               |
-| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `port`    | No       | UDP port to listen on (defaults to the configured flows.port, 2055) `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}` |
+| Parameter | Required | Definition                                                                                                           |
+| --------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `port`    | No       | UDP port to listen on (defaults to the configured flows.port, 2055) `{"type":"integer","minimum":1,"maximum":65535}` |
 
 ## stop_flow_collector
 

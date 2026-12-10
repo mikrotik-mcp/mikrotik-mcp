@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { Cmd, quoteValue } from "../core/routeros";
+import { interfaceName } from "../core/schema";
 import {
   READ,
   WRITE,
@@ -154,7 +155,7 @@ const deviceTools: ToolModule = [
     description:
       "Create a standalone virtual Ethernet interface (/interface veth add) with static container-side IP addresses and optional default gateways. Use add_bridge_port to attach it to an existing bridge.",
     inputSchema: {
-      name: textValue,
+      name: interfaceName("VETH interface name (no whitespace, e.g. 'veth1')"),
       address: z
         .union([vethAddress, z.array(vethAddress).min(1)])
         .describe("Container IP with prefix, or a list of IPv4/IPv6 addresses with prefixes"),

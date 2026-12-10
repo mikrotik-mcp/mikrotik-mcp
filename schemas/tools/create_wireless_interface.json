@@ -63,8 +63,8 @@
     "mtu": {
       "description": "Interface MTU in bytes",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "arp": {
       "description": "ARP mode for the interface",

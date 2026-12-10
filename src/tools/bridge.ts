@@ -7,7 +7,7 @@
  * tool-module pattern from `vlan.ts`.
  */
 import { z } from "zod";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -46,7 +46,7 @@ export const bridgeTools: ToolModule = [
         .describe("Enable 802.1Q VLAN filtering on the bridge"),
       protocol_mode: ProtocolMode.optional().describe("Spanning-tree protocol mode"),
       disabled: z.boolean().default(false),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       ageing_time: z.string().optional().describe("Host table entry timeout, e.g. '5m'"),
       arp: ArpMode.optional().describe("ARP resolution mode"),
       arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or 'auto'"),
@@ -217,7 +217,7 @@ export const bridgeTools: ToolModule = [
       vlan_filtering: z.boolean().optional(),
       protocol_mode: ProtocolMode.optional(),
       disabled: z.boolean().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       ageing_time: z.string().optional().describe("Host table entry timeout, e.g. '5m'"),
       arp: ArpMode.optional().describe("ARP resolution mode"),
       arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or 'auto'"),

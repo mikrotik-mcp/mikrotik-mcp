@@ -46,7 +46,7 @@ Updates an LTE/5G interface (`/interface lte set [find name=...]`) — APN profi
 | `band`          | No       | Comma-separated LTE bands to lock, e.g. '3,7,20' `{"type":"string"}`                                                                                                                                                                                         |
 | `pin`           | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `allow_roaming` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `mtu`           | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `mtu`           | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
 | `comment`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`      | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `unset`         | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
@@ -65,19 +65,19 @@ No tool-specific parameters.
 
 Creates an LTE APN profile (`/interface lte apn add`) with APN name, authentication, IP type (ipv4/ipv6/ipv4-ipv6), default route, and passthrough options.
 
-| Parameter                | Required | Definition                                                                  |
-| ------------------------ | -------- | --------------------------------------------------------------------------- |
-| `name`                   | Yes      | Profile name `{"type":"string"}`                                            |
-| `apn`                    | Yes      | Carrier APN string, e.g. 'internet' `{"type":"string"}`                     |
-| `authentication`         | No       | `{"type":"string","enum":["none","pap","chap"]}`                            |
-| `user`                   | No       | `{"type":"string"}`                                                         |
-| `password`               | No       | `{"type":"string"}`                                                         |
-| `ip_type`                | No       | `{"type":"string","enum":["auto","ipv4","ipv6","ipv4-ipv6"]}`               |
-| `add_default_route`      | Yes      | `{"default":true,"type":"boolean"}`                                         |
-| `default_route_distance` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `use_peer_dns`           | Yes      | `{"default":true,"type":"boolean"}`                                         |
-| `passthrough_interface`  | No       | `{"type":"string"}`                                                         |
-| `comment`                | No       | `{"type":"string"}`                                                         |
+| Parameter                | Required | Definition                                                    |
+| ------------------------ | -------- | ------------------------------------------------------------- |
+| `name`                   | Yes      | Profile name `{"type":"string"}`                              |
+| `apn`                    | Yes      | Carrier APN string, e.g. 'internet' `{"type":"string"}`       |
+| `authentication`         | No       | `{"type":"string","enum":["none","pap","chap"]}`              |
+| `user`                   | No       | `{"type":"string"}`                                           |
+| `password`               | No       | `{"type":"string"}`                                           |
+| `ip_type`                | No       | `{"type":"string","enum":["auto","ipv4","ipv6","ipv4-ipv6"]}` |
+| `add_default_route`      | Yes      | `{"default":true,"type":"boolean"}`                           |
+| `default_route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                |
+| `use_peer_dns`           | Yes      | `{"default":true,"type":"boolean"}`                           |
+| `passthrough_interface`  | No       | `{"type":"string"}`                                           |
+| `comment`                | No       | `{"type":"string"}`                                           |
 
 ## remove_lte_apn_profile
 

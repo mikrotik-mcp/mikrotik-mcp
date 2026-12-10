@@ -114,12 +114,12 @@ Apply settings to the OpenVPN server singleton (`/interface ovpn-server server s
 | `cipher`                     | No       | Comma-separated, e.g. 'aes256-cbc,aes256-gcm' `{"type":"string"}`           |
 | `netmask`                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
 | `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                |
-| `port`                       | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `port`                       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                            |
 | `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                    |
 | `tls_version`                | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}`          |
 | `default_profile`            | No       | `{"type":"string"}`                                                         |
 | `require_client_certificate` | No       | `{"type":"boolean"}`                                                        |
-| `max_mtu`                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `max_mtu`                    | No       | `{"type":"integer","minimum":68,"maximum":65535}`                           |
 
 ## add_ovpn_server
 
@@ -127,23 +127,23 @@ Apply settings to the OpenVPN server singleton (`/interface ovpn-server server s
 
 Add a named inbound OpenVPN server instance (`/interface ovpn-server server add`) — the RouterOS 7.17+ multi-server model, where several OVPN servers can run side by side, each on its own port/certificate/profile. Provide a unique name; port defaults to 1194. Supports protocol (tcp/udp), ip or ethernet mode, certificate, auth/cipher algorithm lists, netmask, max_mtu, default_profile, mac_address (ethernet mode) and require_client_certificate. For the legacy single-server (selector-less) menu on older RouterOS use set_ovpn_server. To remove a named server use remove_ovpn_server; to list them use list_ovpn_servers. For outbound tunnels use create_ovpn_client. Returns the created server's detail including its name.
 
-| Parameter                    | Required | Definition                                                                                 |
-| ---------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `name`                       | Yes      | Unique name for the new OpenVPN server instance `{"type":"string","pattern":"^\\S+$"}`     |
-| `port`                       | Yes      | `{"default":1194,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                                   |
-| `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                               |
-| `netmask`                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                |
-| `mac_address`                | No       | Server MAC for ethernet mode `{"type":"string"}`                                           |
-| `certificate`                | No       | `{"type":"string"}`                                                                        |
-| `auth`                       | No       | Comma-separated, e.g. 'sha256,sha1' `{"type":"string"}`                                    |
-| `cipher`                     | No       | Comma-separated, e.g. 'aes256-cbc,aes256-gcm' `{"type":"string"}`                          |
-| `tls_version`                | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}`                         |
-| `max_mtu`                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                |
-| `default_profile`            | No       | `{"type":"string"}`                                                                        |
-| `require_client_certificate` | No       | `{"type":"boolean"}`                                                                       |
-| `comment`                    | No       | `{"type":"string"}`                                                                        |
-| `disabled`                   | Yes      | `{"default":false,"type":"boolean"}`                                                       |
+| Parameter                    | Required | Definition                                                                             |
+| ---------------------------- | -------- | -------------------------------------------------------------------------------------- |
+| `name`                       | Yes      | Unique name for the new OpenVPN server instance `{"type":"string","pattern":"^\\S+$"}` |
+| `port`                       | Yes      | `{"default":1194,"type":"integer","minimum":1,"maximum":65535}`                        |
+| `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                               |
+| `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                           |
+| `netmask`                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`            |
+| `mac_address`                | No       | Server MAC for ethernet mode `{"type":"string"}`                                       |
+| `certificate`                | No       | `{"type":"string"}`                                                                    |
+| `auth`                       | No       | Comma-separated, e.g. 'sha256,sha1' `{"type":"string"}`                                |
+| `cipher`                     | No       | Comma-separated, e.g. 'aes256-cbc,aes256-gcm' `{"type":"string"}`                      |
+| `tls_version`                | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}`                     |
+| `max_mtu`                    | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                      |
+| `default_profile`            | No       | `{"type":"string"}`                                                                    |
+| `require_client_certificate` | No       | `{"type":"boolean"}`                                                                   |
+| `comment`                    | No       | `{"type":"string"}`                                                                    |
+| `disabled`                   | Yes      | `{"default":false,"type":"boolean"}`                                                   |
 
 ## list_ovpn_servers
 
@@ -165,7 +165,7 @@ Modify a named OpenVPN server instance (`/interface ovpn-server server set [find
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `unset`                      | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`                       | Yes      | Existing OpenVPN server instance name `{"type":"string"}`                                                                                                                                                                                                    |
-| `port`                       | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `port`                       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
 | `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                                                                                                                                                                                                     |
 | `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                                                                                                                                                                                                 |
 | `netmask`                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
@@ -174,9 +174,10 @@ Modify a named OpenVPN server instance (`/interface ovpn-server server set [find
 | `auth`                       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `cipher`                     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `tls_version`                | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}`                                                                                                                                                                                           |
-| `max_mtu`                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `max_mtu`                    | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
 | `default_profile`            | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `require_client_certificate` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `disabled`                   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `comment`                    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 
 ## remove_ovpn_server
@@ -215,28 +216,28 @@ Disable an active named OpenVPN server instance (`/interface ovpn-server server 
 
 Create an outbound OpenVPN client tunnel (`/interface ovpn-client add`) that connects this router to a remote OpenVPN server — use this to bring up a VPN uplink on a new interface. Provide a unique interface name and the remote server address (connect_to); port defaults to 1194. Supports username/password and/or certificate auth, cipher/auth algorithm overrides, ip or ethernet mode, tcp or udp protocol, and optional add_default_route. For other outbound VPN tunnel types use create_l2tp_client, create_pptp_client, or create_sstp_client. For inbound OVPN server configuration use set_ovpn_server. Returns the created interface detail including its name.
 
-| Parameter                   | Required | Definition                                                                                 |
-| --------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `name`                      | Yes      | Name for the new OpenVPN client interface `{"type":"string","pattern":"^\\S+$"}`           |
-| `connect_to`                | Yes      | Remote OpenVPN server address `{"type":"string"}`                                          |
-| `port`                      | Yes      | `{"default":1194,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `user`                      | No       | `{"type":"string"}`                                                                        |
-| `password`                  | No       | `{"type":"string"}`                                                                        |
-| `certificate`               | No       | `{"type":"string"}`                                                                        |
-| `cipher`                    | No       | `{"type":"string"}`                                                                        |
-| `auth`                      | No       | `{"type":"string"}`                                                                        |
-| `tls_version`               | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}`                         |
-| `mode`                      | No       | `{"type":"string","enum":["ip","ethernet"]}`                                               |
-| `protocol`                  | No       | `{"type":"string","enum":["tcp","udp"]}`                                                   |
-| `mac_address`               | No       | Client MAC for ethernet mode `{"type":"string"}`                                           |
-| `max_mtu`                   | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                |
-| `profile`                   | No       | `{"type":"string"}`                                                                        |
-| `add_default_route`         | No       | `{"type":"boolean"}`                                                                       |
-| `route_nopull`              | No       | Ignore routes pushed by the server `{"type":"boolean"}`                                    |
-| `use_peer_dns`              | No       | Use DNS servers pushed by the server `{"type":"boolean"}`                                  |
-| `verify_server_certificate` | No       | `{"type":"boolean"}`                                                                       |
-| `comment`                   | No       | `{"type":"string"}`                                                                        |
-| `disabled`                  | Yes      | `{"default":false,"type":"boolean"}`                                                       |
+| Parameter                   | Required | Definition                                                                       |
+| --------------------------- | -------- | -------------------------------------------------------------------------------- |
+| `name`                      | Yes      | Name for the new OpenVPN client interface `{"type":"string","pattern":"^\\S+$"}` |
+| `connect_to`                | Yes      | Remote OpenVPN server address `{"type":"string"}`                                |
+| `port`                      | Yes      | `{"default":1194,"type":"integer","minimum":1,"maximum":65535}`                  |
+| `user`                      | No       | `{"type":"string"}`                                                              |
+| `password`                  | No       | `{"type":"string"}`                                                              |
+| `certificate`               | No       | `{"type":"string"}`                                                              |
+| `cipher`                    | No       | `{"type":"string"}`                                                              |
+| `auth`                      | No       | `{"type":"string"}`                                                              |
+| `tls_version`               | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}`               |
+| `mode`                      | No       | `{"type":"string","enum":["ip","ethernet"]}`                                     |
+| `protocol`                  | No       | `{"type":"string","enum":["tcp","udp"]}`                                         |
+| `mac_address`               | No       | Client MAC for ethernet mode `{"type":"string"}`                                 |
+| `max_mtu`                   | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                |
+| `profile`                   | No       | `{"type":"string"}`                                                              |
+| `add_default_route`         | No       | `{"type":"boolean"}`                                                             |
+| `route_nopull`              | No       | Ignore routes pushed by the server `{"type":"boolean"}`                          |
+| `use_peer_dns`              | No       | Use DNS servers pushed by the server `{"type":"boolean"}`                        |
+| `verify_server_certificate` | No       | `{"type":"boolean"}`                                                             |
+| `comment`                   | No       | `{"type":"string"}`                                                              |
+| `disabled`                  | Yes      | `{"default":false,"type":"boolean"}`                                             |
 
 ## list_ovpn_clients
 

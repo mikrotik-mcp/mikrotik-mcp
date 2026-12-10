@@ -13,8 +13,8 @@
     "distance": {
       "description": "1-255 (lower = higher priority)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 255
     },
     "scope": {
       "type": "integer",

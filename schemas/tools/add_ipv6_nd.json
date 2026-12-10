@@ -27,8 +27,8 @@
     },
     "mtu": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "reachable_time": {
       "type": "string"

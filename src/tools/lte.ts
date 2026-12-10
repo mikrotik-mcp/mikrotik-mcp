@@ -4,7 +4,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { unsetProperties } from "../core/schema";
+import { mtuBytes, routeDistance, unsetProperties } from "../core/schema";
 
 export const lteTools: ToolModule = [
   defineTool({
@@ -64,7 +64,7 @@ export const lteTools: ToolModule = [
       band: z.string().optional().describe("Comma-separated LTE bands to lock, e.g. '3,7,20'"),
       pin: z.string().optional(),
       allow_roaming: z.boolean().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -121,7 +121,7 @@ export const lteTools: ToolModule = [
       password: z.string().optional(),
       ip_type: z.enum(["auto", "ipv4", "ipv6", "ipv4-ipv6"]).optional(),
       add_default_route: z.boolean().default(true),
-      default_route_distance: z.number().int().optional(),
+      default_route_distance: routeDistance().optional(),
       use_peer_dns: z.boolean().default(true),
       passthrough_interface: z.string().optional(),
       comment: z.string().optional(),

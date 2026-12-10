@@ -19,8 +19,8 @@
     "remote_port": {
       "description": "Remote syslog UDP port",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "src_address": {
       "description": "Source address used when sending to remote syslog (target=remote)",

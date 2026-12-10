@@ -15,8 +15,8 @@
       "default": 8282,
       "description": "RTR port, e.g. 8282 or 323",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "refresh_interval": {
       "description": "e.g. \"10m\"",

@@ -6,6 +6,7 @@
  * disable the insecure services (telnet/ftp/www).
  */
 import { z } from "zod";
+import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -154,7 +155,7 @@ export const ipServiceTools: ToolModule = [
       "Updates one or more attributes of a router management service (`/ip service set`) — port number, allowed source subnets (`address`, comma-separated CIDRs), TLS certificate name, or enabled/disabled state (`disabled: true/false`). Accepts a service name such as `ssh`, `winbox`, `api`, or `api-ssl`. Note: two services cannot share a port — if the chosen port is already used by another service the device rejects it (list_ip_services shows current ports). To toggle only the enabled state use `enable_ip_service` or `disable_ip_service` instead. Returns updated service detail on success.",
     inputSchema: {
       name: z.string().describe("Service name to update, e.g. 'ssh'"),
-      port: z.number().int().optional().describe("Listening port"),
+      port: portNumber().optional().describe("Listening port"),
       address: z.string().optional().describe("Allowed source subnets, comma-separated"),
       disabled: z.boolean().optional().describe("Disable (true) or enable (false) the service"),
       certificate: z.string().optional().describe("Certificate name (for TLS services)"),

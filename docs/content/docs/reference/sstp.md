@@ -34,13 +34,13 @@ Configure the global SSTP server listener (`/interface sstp-server server set`) 
 | `default_profile`           | No       | `{"type":"string"}`                                                                                                              |
 | `authentication`            | No       | Comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                                                                      |
 | `certificate`               | No       | TLS certificate name `{"type":"string"}`                                                                                         |
-| `port`                      | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                      |
+| `port`                      | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                 |
 | `tls_version`               | No       | `{"type":"string","enum":["any","only-1.2"]}`                                                                                    |
 | `verify_client_certificate` | No       | `{"type":"boolean"}`                                                                                                             |
 | `pfs`                       | No       | Enable Perfect Forward Secrecy `{"type":"boolean"}`                                                                              |
 | `force_aes`                 | No       | Require clients to use AES ciphers `{"type":"boolean"}`                                                                          |
-| `max_mtu`                   | No       | Maximum transmission unit `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                            |
-| `max_mru`                   | No       | Maximum receive unit `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                 |
+| `max_mtu`                   | No       | Maximum transmission unit `{"type":"integer","minimum":68,"maximum":65535}`                                                      |
+| `max_mru`                   | No       | Maximum receive unit `{"type":"integer","minimum":68,"maximum":65535}`                                                           |
 | `mrru`                      | No       | Max receive reconstructed unit for MP `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                |
 | `keepalive_timeout`         | No       | Seconds before an idle connection is considered down `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
 
@@ -54,7 +54,7 @@ Create an outbound SSTP client tunnel interface (`/interface sstp-client add`) s
 | --------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                      | Yes      | Name for the new SSTP client interface `{"type":"string","pattern":"^\\S+$"}`                                                    |
 | `connect_to`                | Yes      | Remote SSTP server address (IP or DNS name; host:port also accepted) `{"type":"string"}`                                         |
-| `port`                      | No       | TCP port (default 443 if omitted) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                    |
+| `port`                      | No       | TCP port (default 443 if omitted) `{"type":"integer","minimum":1,"maximum":65535}`                                               |
 | `user`                      | Yes      | `{"type":"string"}`                                                                                                              |
 | `password`                  | Yes      | `{"type":"string"}`                                                                                                              |
 | `profile`                   | No       | `{"type":"string"}`                                                                                                              |
@@ -64,10 +64,10 @@ Create an outbound SSTP client tunnel interface (`/interface sstp-client add`) s
 | `tls_version`               | No       | `{"type":"string","enum":["any","only-1.2"]}`                                                                                    |
 | `pfs`                       | No       | Enable Perfect Forward Secrecy `{"type":"boolean"}`                                                                              |
 | `add_default_route`         | No       | `{"type":"boolean"}`                                                                                                             |
-| `default_route_distance`    | No       | Distance of the auto-added default route `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`             |
+| `default_route_distance`    | No       | Distance of the auto-added default route `{"type":"integer","minimum":1,"maximum":255}`                                          |
 | `dial_on_demand`            | No       | Connect only when traffic is sent over the tunnel `{"type":"boolean"}`                                                           |
-| `max_mtu`                   | No       | Maximum transmission unit `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                            |
-| `max_mru`                   | No       | Maximum receive unit `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                 |
+| `max_mtu`                   | No       | Maximum transmission unit `{"type":"integer","minimum":68,"maximum":65535}`                                                      |
+| `max_mru`                   | No       | Maximum receive unit `{"type":"integer","minimum":68,"maximum":65535}`                                                           |
 | `mrru`                      | No       | Max receive reconstructed unit for MP `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                |
 | `keepalive_timeout`         | No       | Seconds before an idle connection is considered down `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
 | `http_proxy`                | No       | `{"type":"string"}`                                                                                                              |

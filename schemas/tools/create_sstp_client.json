@@ -15,8 +15,8 @@
     "port": {
       "description": "TCP port (default 443 if omitted)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "user": {
       "type": "string"
@@ -52,8 +52,8 @@
     "default_route_distance": {
       "description": "Distance of the auto-added default route",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 255
     },
     "dial_on_demand": {
       "description": "Connect only when traffic is sent over the tunnel",
@@ -62,14 +62,14 @@
     "max_mtu": {
       "description": "Maximum transmission unit",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "max_mru": {
       "description": "Maximum receive unit",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "mrru": {
       "description": "Max receive reconstructed unit for MP",

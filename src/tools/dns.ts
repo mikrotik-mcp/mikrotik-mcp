@@ -1,6 +1,6 @@
 /** DNS server, static records, cache, and regexp — `/ip dns`. */
 import { parseItemId } from "./_resolve-rule-id";
-import { unsetProperties } from "../core/schema";
+import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { dnsResolveCommand } from "../core/dns-resolve";
@@ -335,7 +335,7 @@ export const dnsTools: ToolModule = [
       text: z.string().optional(),
       srv_priority: z.number().int().optional(),
       srv_weight: z.number().int().optional(),
-      srv_port: z.number().int().optional(),
+      srv_port: portNumber().optional(),
       srv_target: z.string().optional(),
       ttl: z.string().optional(),
       comment: z.string().optional(),
@@ -441,7 +441,7 @@ export const dnsTools: ToolModule = [
       text: z.string().optional(),
       srv_priority: z.number().int().optional(),
       srv_weight: z.number().int().optional(),
-      srv_port: z.number().int().optional(),
+      srv_port: portNumber().optional(),
       srv_target: z.string().optional(),
       ttl: z.string().optional(),
       comment: z.string().optional(),

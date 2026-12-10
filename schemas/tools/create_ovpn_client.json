@@ -15,8 +15,8 @@
     "port": {
       "default": 1194,
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "user": {
       "type": "string"
@@ -52,8 +52,8 @@
     },
     "max_mtu": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "profile": {
       "type": "string"

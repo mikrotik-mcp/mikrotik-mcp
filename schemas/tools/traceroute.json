@@ -9,10 +9,10 @@
     },
     "count": {
       "default": 3,
-      "description": "Number of probes per hop (keep small to bound the run)",
+      "description": "Number of probes per hop (1–20; keep small to bound the run)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 20
     },
     "use_dns": {
       "description": "Resolve hop addresses to names",

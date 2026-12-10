@@ -1,5 +1,5 @@
 /** RADIUS client — `/radius`. The router authenticates against external RADIUS servers. */
-import { unsetProperties } from "../core/schema";
+import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -27,8 +27,8 @@ export const radiusTools: ToolModule = [
       service: z
         .string()
         .describe('Comma-separated services, e.g. "login,ppp,hotspot,wireless,dhcp,ipsec,dot1x"'),
-      authentication_port: z.number().int().default(1812),
-      accounting_port: z.number().int().default(1813),
+      authentication_port: portNumber().default(1812),
+      accounting_port: portNumber().default(1813),
       timeout: z.string().optional().describe('Request timeout, e.g. "300ms"'),
       src_address: z.string().optional(),
       realm: z.string().optional(),
@@ -151,8 +151,8 @@ export const radiusTools: ToolModule = [
       address: z.string().optional(),
       secret: z.string().optional(),
       service: z.string().optional(),
-      authentication_port: z.number().int().optional(),
-      accounting_port: z.number().int().optional(),
+      authentication_port: portNumber().optional(),
+      accounting_port: portNumber().optional(),
       timeout: z.string().optional(),
       src_address: z.string().optional(),
       realm: z.string().optional(),
@@ -318,7 +318,7 @@ export const radiusTools: ToolModule = [
       " To read current CoA settings use `get_radius_incoming`.",
     inputSchema: {
       accept: z.boolean().optional().describe("Whether to accept incoming CoA requests"),
-      port: z.number().int().optional().describe("UDP port to listen on for CoA requests"),
+      port: portNumber().optional().describe("UDP port to listen on for CoA requests"),
     },
     async handler(a, ctx) {
       ctx.info("Setting RADIUS incoming (CoA) settings");

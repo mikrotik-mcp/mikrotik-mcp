@@ -13,8 +13,8 @@
     "port": {
       "default": 1883,
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "username": {
       "type": "string"

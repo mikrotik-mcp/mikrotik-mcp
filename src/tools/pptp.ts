@@ -5,7 +5,7 @@
  * L2TP/IPsec, SSTP, or WireGuard for new deployments.
  */
 import { z } from "zod";
-import { interfaceName } from "../core/schema";
+import { interfaceName, mtuBytes, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -49,8 +49,8 @@ export const pptpTools: ToolModule = [
       enabled: z.boolean().optional().describe("Enable or disable the PPTP server"),
       default_profile: z.string().optional(),
       authentication: z.string().optional().describe("Comma-separated, e.g. 'mschap2,mschap1'"),
-      max_mtu: z.number().int().optional(),
-      max_mru: z.number().int().optional(),
+      max_mtu: mtuBytes().optional(),
+      max_mru: mtuBytes().optional(),
       mrru: z.string().optional().describe("Max packet size for MP reassembly, or 'disabled'"),
       keepalive_timeout: z
         .string()
@@ -99,9 +99,7 @@ export const pptpTools: ToolModule = [
       password: z.string().describe("Password for authentication"),
       profile: z.string().optional(),
       add_default_route: z.boolean().optional(),
-      default_route_distance: z
-        .number()
-        .int()
+      default_route_distance: routeDistance()
         .optional()
         .describe("Distance for the default route installed via this tunnel"),
       allow: z
@@ -112,8 +110,8 @@ export const pptpTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Connect only when outbound traffic is generated"),
-      max_mtu: z.number().int().optional(),
-      max_mru: z.number().int().optional(),
+      max_mtu: mtuBytes().optional(),
+      max_mru: mtuBytes().optional(),
       mrru: z.string().optional().describe("Max packet size for MP reassembly, or 'disabled'"),
       keepalive_timeout: z
         .string()

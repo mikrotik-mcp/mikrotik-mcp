@@ -6,6 +6,7 @@
  * `count`/`duration` so they terminate instead of streaming indefinitely.
  */
 import { z } from "zod";
+import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { dnsResolveCommand } from "../core/dns-resolve";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -149,8 +150,10 @@ export const networkToolTools: ToolModule = [
       count: z
         .number()
         .int()
+        .min(1)
+        .max(20)
         .default(3)
-        .describe("Number of probes per hop (keep small to bound the run)"),
+        .describe("Number of probes per hop (1–20; keep small to bound the run)"),
       use_dns: z.boolean().optional().describe("Resolve hop addresses to names"),
     },
     async handler(a, ctx) {
@@ -258,7 +261,7 @@ export const networkToolTools: ToolModule = [
         .enum(["simple", "icmp", "tcp-conn", "http-get"])
         .optional()
         .describe("Probe type: simple, icmp, tcp-conn, or http-get"),
-      port: z.number().int().optional().describe("Target port (tcp-conn/http-get types)"),
+      port: portNumber().optional().describe("Target port (tcp-conn/http-get types)"),
       src_address: z.string().optional().describe("Source address for the probe"),
       interval: z.string().optional().describe("Probe interval, e.g. '00:00:10'"),
       timeout: z.string().optional().describe("Probe timeout, e.g. '00:00:01'"),

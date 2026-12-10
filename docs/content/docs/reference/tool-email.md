@@ -39,14 +39,14 @@ Configures global SMTP settings (`/tool e-mail set`) for router alerts, backups,
 
 Sends an e-mail directly from the MikroTik router (`/tool e-mail send`) using configured or overridden SMTP settings, optionally attaching a file from the router flash (e.g. backup/export).
 
-| Parameter | Required | Definition                                                                  |
-| --------- | -------- | --------------------------------------------------------------------------- |
-| `to`      | Yes      | Recipient e-mail address `{"type":"string"}`                                |
-| `subject` | Yes      | E-mail subject `{"type":"string"}`                                          |
-| `body`    | No       | Message body `{"type":"string"}`                                            |
-| `cc`      | No       | `{"type":"string"}`                                                         |
-| `file`    | No       | Comma-separated router filenames to attach `{"type":"string"}`              |
-| `from`    | No       | `{"type":"string"}`                                                         |
-| `server`  | No       | `{"type":"string"}`                                                         |
-| `port`    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `tls`     | No       | `{"type":"string","enum":["no","yes","starttls"]}`                          |
+| Parameter | Required | Definition                                                     |
+| --------- | -------- | -------------------------------------------------------------- |
+| `to`      | Yes      | Recipient e-mail address `{"type":"string"}`                   |
+| `subject` | Yes      | E-mail subject `{"type":"string"}`                             |
+| `body`    | No       | Message body `{"type":"string"}`                               |
+| `cc`      | No       | `{"type":"string"}`                                            |
+| `file`    | No       | Comma-separated router filenames to attach `{"type":"string"}` |
+| `from`    | No       | `{"type":"string"}`                                            |
+| `server`  | No       | `{"type":"string"}`                                            |
+| `port`    | No       | `{"type":"integer","minimum":1,"maximum":65535}`               |
+| `tls`     | No       | `{"type":"string","enum":["no","yes","starttls"]}`             |

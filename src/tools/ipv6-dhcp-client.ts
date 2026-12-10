@@ -1,5 +1,6 @@
 /** DHCPv6 client — `/ipv6 dhcp-client`. */
 import { z } from "zod";
+import { routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -43,7 +44,7 @@ export const ipv6DhcpClientTools: ToolModule = [
         .optional()
         .describe("Hint the desired delegated prefix, e.g. '::/56'"),
       add_default_route: AddDefaultRoute.optional(),
-      default_route_distance: z.number().int().optional(),
+      default_route_distance: routeDistance().optional(),
       use_peer_dns: z.boolean().optional(),
       rapid_commit: z.boolean().optional(),
       dhcp_options: z.string().optional().describe("Comma-separated custom DHCP option names"),

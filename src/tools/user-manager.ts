@@ -6,7 +6,7 @@
  * `user-manager` package may not be installed; read tools detect that via
  * `commandUnsupported` and return a friendly message instead of a raw error.
  */
-import { unsetProperties } from "../core/schema";
+import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import {
@@ -70,12 +70,8 @@ const userManagerToolsDefs: ToolModule = [
         .string()
         .optional()
         .describe("Certificate name for RadSec (RADIUS over TLS)"),
-      accounting_port: z.number().int().optional().describe("UDP port for RADIUS accounting"),
-      authentication_port: z
-        .number()
-        .int()
-        .optional()
-        .describe("UDP port for RADIUS authentication"),
+      accounting_port: portNumber().optional().describe("UDP port for RADIUS accounting"),
+      authentication_port: portNumber().optional().describe("UDP port for RADIUS authentication"),
       use_profiles: z.boolean().optional().describe("Enable the profile/payment subsystem"),
     },
     async handler(a, ctx) {
@@ -493,7 +489,7 @@ const userManagerToolsDefs: ToolModule = [
       name: z.string().describe("Friendly name for the RADIUS client"),
       address: z.string().describe("IP address of the RADIUS client"),
       shared_secret: z.string().describe("Shared secret for the RADIUS client"),
-      coa_port: z.number().int().optional().describe("Change-of-Authorization port"),
+      coa_port: portNumber().optional().describe("Change-of-Authorization port"),
       protocol: z
         .string()
         .optional()

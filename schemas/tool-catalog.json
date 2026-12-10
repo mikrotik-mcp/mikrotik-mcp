@@ -2998,8 +2998,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "forced_mac_address": {
             "description": "RouterOS 7.25+ forced VLAN interface MAC address",
@@ -3141,8 +3141,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "forced_mac_address": {
             "description": "RouterOS 7.25+ forced VLAN interface MAC address",
@@ -3386,8 +3386,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -3507,8 +3507,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -3817,8 +3817,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -3887,8 +3887,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -4061,8 +4061,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -4141,8 +4141,8 @@
           },
           "default_route_distance": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "use_peer_dns": {
             "default": true,
@@ -4229,8 +4229,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -4318,8 +4318,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -4403,8 +4403,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "ageing_time": {
             "description": "Host table entry timeout, e.g. '5m'",
@@ -4601,8 +4601,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "ageing_time": {
             "description": "Host table entry timeout, e.g. '5m'",
@@ -5075,8 +5075,9 @@
           },
           "vlan_id": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 4094,
+            "description": "IEEE 802.1Q VLAN ID (1–4094)"
           },
           "packet_mark": {
             "type": "string"
@@ -5162,6 +5163,12 @@
           "action": {
             "type": "string"
           },
+          "in_bridge": {
+            "type": "string"
+          },
+          "out_bridge": {
+            "type": "string"
+          },
           "in_interface": {
             "type": "string"
           },
@@ -5177,11 +5184,47 @@
           "mac_protocol": {
             "type": "string"
           },
+          "ip_protocol": {
+            "type": "string"
+          },
+          "src_address": {
+            "type": "string"
+          },
+          "dst_address": {
+            "type": "string"
+          },
+          "src_port": {
+            "type": "string"
+          },
+          "dst_port": {
+            "type": "string"
+          },
+          "vlan_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094,
+            "description": "IEEE 802.1Q VLAN ID (1–4094)"
+          },
+          "packet_mark": {
+            "type": "string"
+          },
+          "new_packet_mark": {
+            "type": "string"
+          },
+          "jump_target": {
+            "type": "string"
+          },
           "comment": {
             "type": "string"
           },
           "disabled": {
             "type": "boolean"
+          },
+          "log": {
+            "type": "boolean"
+          },
+          "log_prefix": {
+            "type": "string"
           },
           "unset": {
             "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
@@ -5340,10 +5383,34 @@
           "action": {
             "type": "string"
           },
+          "in_bridge": {
+            "type": "string"
+          },
+          "out_bridge": {
+            "type": "string"
+          },
+          "in_interface": {
+            "type": "string"
+          },
+          "out_interface": {
+            "type": "string"
+          },
+          "src_mac_address": {
+            "type": "string"
+          },
+          "dst_mac_address": {
+            "type": "string"
+          },
+          "mac_protocol": {
+            "type": "string"
+          },
           "to_src_mac_address": {
             "type": "string"
           },
           "to_dst_mac_address": {
+            "type": "string"
+          },
+          "to_arp_reply_mac_address": {
             "type": "string"
           },
           "comment": {
@@ -5485,8 +5552,8 @@
           "mtu": {
             "description": "Interface MTU in bytes",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "arp": {
             "description": "ARP mode for the interface",
@@ -6040,8 +6107,8 @@
           "mtu": {
             "description": "Interface MTU in bytes",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "arp": {
             "description": "ARP mode for the interface",
@@ -6730,8 +6797,8 @@
           },
           "default_route_distance": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "use_peer_dns": {
             "default": false,
@@ -6744,13 +6811,13 @@
           "max_mtu": {
             "description": "Max MTU, e.g. 1480 or 1492",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "max_mru": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "mrru": {
             "type": "integer",
@@ -6868,8 +6935,8 @@
           },
           "default_route_distance": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "use_peer_dns": {
             "type": "boolean"
@@ -6879,13 +6946,17 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "max_mru": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
+          },
+          "mrru": {
+            "description": "Multilink MRRU (e.g. 'disabled' or '1600')",
+            "type": "string"
           },
           "keepalive_timeout": {
             "type": "string"
@@ -6958,13 +7029,13 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "max_mru": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "mrru": {
             "type": "integer",
@@ -7048,13 +7119,17 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "max_mru": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
+          },
+          "mrru": {
+            "description": "Multilink MRRU (e.g. 'disabled' or '1600')",
+            "type": "string"
           },
           "keepalive_timeout": {
             "type": "string"
@@ -7286,8 +7361,8 @@
           "port": {
             "description": "UDP port (default 9993)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "interfaces": {
             "description": "Interface list or 'all'",
@@ -7295,8 +7370,8 @@
           },
           "route_distance": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "comment": {
             "type": "string"
@@ -9315,8 +9390,8 @@
             "default": 1508,
             "description": "MPLS MTU in bytes (default: 1508)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -9766,8 +9841,8 @@
           "distance": {
             "description": "1-255 (lower = higher priority)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "scope": {
             "type": "integer",
@@ -9931,8 +10006,8 @@
           "distance": {
             "description": "1-255",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "scope": {
             "type": "integer",
@@ -10160,8 +10235,8 @@
           "distance": {
             "default": 1,
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "comment": {
             "type": "string"
@@ -10196,8 +10271,8 @@
             "default": 1,
             "description": "1-255",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "comment": {
             "type": "string"
@@ -10653,8 +10728,8 @@
           "default_route_distance": {
             "description": "Administrative distance of the installed default route",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "use_peer_dns": {
             "default": true,
@@ -10715,8 +10790,8 @@
           "default_route_distance": {
             "description": "Administrative distance of the installed default route",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "use_peer_dns": {
             "type": "boolean"
@@ -10738,6 +10813,9 @@
           },
           "script": {
             "description": "Script run on lease bound/released",
+            "type": "string"
+          },
+          "comment": {
             "type": "string"
           },
           "disabled": {
@@ -11214,8 +11292,8 @@
           },
           "srv_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "srv_target": {
             "type": "string"
@@ -11373,8 +11451,8 @@
           },
           "srv_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "srv_target": {
             "type": "string"
@@ -11857,8 +11935,8 @@
           },
           "default_route_distance": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "use_peer_dns": {
             "type": "boolean"
@@ -12310,8 +12388,8 @@
           },
           "route_distance": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "use_radius": {
             "description": "Authenticate clients via RADIUS",
@@ -14941,8 +15019,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "reachable_time": {
             "type": "string"
@@ -15071,8 +15149,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "reachable_time": {
             "type": "string"
@@ -17023,8 +17101,8 @@
           "remote_port": {
             "description": "Peer TCP port (remote.port)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "as": {
             "description": "Local AS number",
@@ -17043,8 +17121,8 @@
           "local_port": {
             "description": "Local TCP port (local.port)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "router_id": {
             "description": "Override router-id for this connection",
@@ -17194,8 +17272,8 @@
           },
           "remote_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "as": {
             "type": "integer",
@@ -17210,8 +17288,8 @@
           },
           "local_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "router_id": {
             "type": "string"
@@ -19033,8 +19111,8 @@
             "default": 8282,
             "description": "RTR port, e.g. 8282 or 323",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "refresh_interval": {
             "description": "e.g. \"10m\"",
@@ -19094,8 +19172,8 @@
           },
           "port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "refresh_interval": {
             "type": "string"
@@ -20085,6 +20163,18 @@
             "type": "string"
           },
           "limit": {
+            "type": "string"
+          },
+          "jump_target": {
+            "description": "Target chain when action=jump",
+            "type": "string"
+          },
+          "address_list": {
+            "description": "Address list name for add-src-to-address-list / add-dst-to-address-list",
+            "type": "string"
+          },
+          "address_list_timeout": {
+            "description": "Timeout for entries added to address_list (e.g. '1d', '00:10:00')",
             "type": "string"
           },
           "comment": {
@@ -25013,8 +25103,8 @@
           "port": {
             "description": "Listening port",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "address": {
             "description": "Allowed source subnets, comma-separated",
@@ -25693,16 +25783,16 @@
           },
           "listen_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "private_key": {
             "type": "string"
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -25822,16 +25912,16 @@
           },
           "listen_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "private_key": {
             "type": "string"
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -25939,8 +26029,8 @@
           },
           "endpoint_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "preshared_key": {
             "type": "string"
@@ -25980,8 +26070,8 @@
           "client_listen_port": {
             "description": "listen-port written into the generated client config",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "client_mtu": {
             "description": "RouterOS 7.25+ MTU in generated client configuration",
@@ -26088,8 +26178,8 @@
           },
           "endpoint_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "preshared_key": {
             "type": "string"
@@ -26254,8 +26344,8 @@
           "server_port": {
             "default": 51820,
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "allowed_ips": {
             "default": "0.0.0.0/0",
@@ -26318,8 +26408,8 @@
           "listen_port": {
             "default": 13231,
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "topology": {
             "default": "full-mesh",
@@ -26731,8 +26821,8 @@
           "port": {
             "description": "UDP port for IKE negotiation (default 500)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "passive": {
             "description": "Passive (responder only)",
@@ -26841,10 +26931,13 @@
           },
           "port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "passive": {
+            "type": "boolean"
+          },
+          "send_initial_contact": {
             "type": "boolean"
           },
           "comment": {
@@ -27184,8 +27277,8 @@
           "src_port": {
             "description": "Source port to match (0 = any)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "dst_address": {
             "description": "Destination subnet, e.g. '10.0.1.0/24'",
@@ -27194,8 +27287,8 @@
           "dst_port": {
             "description": "Destination port to match (0 = any)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "protocol": {
             "type": "string"
@@ -28044,13 +28137,13 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "max_mru": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "mrru": {
             "description": "Max receive reconstructed unit for MRRU (multilink)",
@@ -28123,8 +28216,8 @@
           "default_route_distance": {
             "description": "Distance of the auto-added default route",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "use_ipsec": {
             "type": "string",
@@ -28155,14 +28248,14 @@
           "max_mtu": {
             "description": "Maximum transmission unit",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "max_mru": {
             "description": "Maximum receive unit",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "mrru": {
             "description": "Max receive reconstructed unit for MRRU (multilink)",
@@ -28336,13 +28429,13 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "max_mru": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "mrru": {
             "description": "Max packet size for MP reassembly, or 'disabled'",
@@ -28395,8 +28488,8 @@
           "default_route_distance": {
             "description": "Distance for the default route installed via this tunnel",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "allow": {
             "description": "Allowed auth protocols, comma-separated, e.g. 'mschap2,mschap1'",
@@ -28408,13 +28501,13 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "max_mru": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "mrru": {
             "description": "Max packet size for MP reassembly, or 'disabled'",
@@ -28549,8 +28642,8 @@
           },
           "port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "tls_version": {
             "type": "string",
@@ -28570,14 +28663,14 @@
           "max_mtu": {
             "description": "Maximum transmission unit",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "max_mru": {
             "description": "Maximum receive unit",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "mrru": {
             "description": "Max receive reconstructed unit for MP",
@@ -28620,8 +28713,8 @@
           "port": {
             "description": "TCP port (default 443 if omitted)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "user": {
             "type": "string"
@@ -28657,8 +28750,8 @@
           "default_route_distance": {
             "description": "Distance of the auto-added default route",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "dial_on_demand": {
             "description": "Connect only when traffic is sent over the tunnel",
@@ -28667,14 +28760,14 @@
           "max_mtu": {
             "description": "Maximum transmission unit",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "max_mru": {
             "description": "Maximum receive unit",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "mrru": {
             "description": "Max receive reconstructed unit for MP",
@@ -29160,8 +29253,8 @@
           },
           "port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "protocol": {
             "type": "string",
@@ -29180,8 +29273,8 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           }
         },
         "additionalProperties": false
@@ -29208,8 +29301,8 @@
           "port": {
             "default": 1194,
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "protocol": {
             "type": "string",
@@ -29246,8 +29339,8 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "default_profile": {
             "type": "string"
@@ -29317,8 +29410,8 @@
           },
           "port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "protocol": {
             "type": "string",
@@ -29352,13 +29445,16 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "default_profile": {
             "type": "string"
           },
           "require_client_certificate": {
+            "type": "boolean"
+          },
+          "disabled": {
             "type": "boolean"
           },
           "comment": {
@@ -29460,8 +29556,8 @@
           "port": {
             "default": 1194,
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "user": {
             "type": "string"
@@ -29497,8 +29593,8 @@
           },
           "max_mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "profile": {
             "type": "string"
@@ -29692,8 +29788,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -29810,8 +29906,8 @@
           "mtu": {
             "description": "Tunnel MTU in bytes, e.g. 1476",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -29907,8 +30003,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -30025,8 +30121,8 @@
           "mtu": {
             "description": "Tunnel MTU in bytes",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -30141,8 +30237,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -30265,8 +30361,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -30337,8 +30433,8 @@
             "default": 8472,
             "description": "UDP port (default 8472)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "local_address": {
             "description": "Local source IP address",
@@ -30382,8 +30478,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -30471,8 +30567,8 @@
           },
           "port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "local_address": {
             "type": "string"
@@ -30507,8 +30603,8 @@
           },
           "mtu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -30579,14 +30675,14 @@
           "authentication_port": {
             "default": 1812,
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "accounting_port": {
             "default": 1813,
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "timeout": {
             "description": "Request timeout, e.g. \"300ms\"",
@@ -30724,13 +30820,13 @@
           },
           "authentication_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "accounting_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "timeout": {
             "type": "string"
@@ -30878,8 +30974,8 @@
           "port": {
             "description": "UDP port to listen on for CoA requests",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           }
         },
         "additionalProperties": false
@@ -30948,14 +31044,14 @@
           "accounting_port": {
             "description": "UDP port for RADIUS accounting",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "authentication_port": {
             "description": "UDP port for RADIUS authentication",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "use_profiles": {
             "description": "Enable the profile/payment subsystem",
@@ -31384,8 +31480,8 @@
           "coa_port": {
             "description": "Change-of-Authorization port",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "protocol": {
             "description": "RADIUS transport protocol for this client (e.g. radius, radsec)",
@@ -33929,8 +34025,8 @@
           "port": {
             "default": 1883,
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "username": {
             "type": "string"
@@ -34264,8 +34360,8 @@
           },
           "connection_request_port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           }
         },
         "additionalProperties": false
@@ -34860,10 +34956,10 @@
           },
           "count": {
             "default": 3,
-            "description": "Number of probes per hop (keep small to bound the run)",
+            "description": "Number of probes per hop (1–20; keep small to bound the run)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 20
           },
           "use_dns": {
             "description": "Resolve hop addresses to names",
@@ -34976,8 +35072,8 @@
           "port": {
             "description": "Target port (tcp-conn/http-get types)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "src_address": {
             "description": "Source address for the probe",
@@ -35993,8 +36089,8 @@
           },
           "port": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "tls": {
             "type": "string",
@@ -37817,8 +37913,8 @@
             "default": 2055,
             "description": "Collector UDP port",
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "version": {
             "default": "9",
@@ -37880,8 +37976,8 @@
           "port": {
             "description": "UDP port to listen on (defaults to the configured flows.port, 2055)",
             "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           }
         },
         "additionalProperties": false
@@ -39101,7 +39197,7 @@
           },
           "limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "follow": {
@@ -39142,7 +39238,7 @@
           },
           "limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           }
         },
@@ -39173,7 +39269,7 @@
           },
           "limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           }
         },
@@ -39208,7 +39304,7 @@
           },
           "limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           }
         },
@@ -39239,7 +39335,7 @@
           },
           "limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           }
         },
@@ -39266,7 +39362,7 @@
           },
           "limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           }
         },
@@ -39483,8 +39579,8 @@
           "remote_port": {
             "description": "Remote syslog UDP port",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "src_address": {
             "description": "Source address used when sending to remote syslog (target=remote)",
@@ -40927,7 +41023,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^\\S+$",
+            "description": "VETH interface name (no whitespace, e.g. 'veth1')"
           },
           "address": {
             "anyOf": [

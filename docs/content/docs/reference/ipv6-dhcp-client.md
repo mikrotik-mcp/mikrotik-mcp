@@ -34,7 +34,7 @@ prefix_hint: hint the desired delegated prefix, e.g. '::/56'.
 | `pool_prefix_length`     | No       | Prefix length carved from the delegated pool, e.g. 64 `{"type":"integer","minimum":1,"maximum":128}` |
 | `prefix_hint`            | No       | Hint the desired delegated prefix, e.g. '::/56' `{"type":"string"}`                                  |
 | `add_default_route`      | No       | `{"type":"string","enum":["yes","no","special-classless"]}`                                          |
-| `default_route_distance` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                          |
+| `default_route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                       |
 | `use_peer_dns`           | No       | `{"type":"boolean"}`                                                                                 |
 | `rapid_commit`           | No       | `{"type":"boolean"}`                                                                                 |
 | `dhcp_options`           | No       | Comma-separated custom DHCP option names `{"type":"string"}`                                         |

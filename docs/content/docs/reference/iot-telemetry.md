@@ -30,17 +30,17 @@ No tool-specific parameters.
 
 Adds an MQTT broker connection (`/iot mqtt brokers add`) for IoT telemetry publishing.
 
-| Parameter      | Required | Definition                                                                                 |
-| -------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `name`         | Yes      | `{"type":"string"}`                                                                        |
-| `address`      | Yes      | Broker hostname or IP `{"type":"string"}`                                                  |
-| `port`         | Yes      | `{"default":1883,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `username`     | No       | `{"type":"string"}`                                                                        |
-| `password`     | No       | `{"type":"string"}`                                                                        |
-| `ssl`          | Yes      | `{"default":false,"type":"boolean"}`                                                       |
-| `auto_connect` | Yes      | `{"default":true,"type":"boolean"}`                                                        |
-| `client_id`    | No       | `{"type":"string"}`                                                                        |
-| `comment`      | No       | `{"type":"string"}`                                                                        |
+| Parameter      | Required | Definition                                                      |
+| -------------- | -------- | --------------------------------------------------------------- |
+| `name`         | Yes      | `{"type":"string"}`                                             |
+| `address`      | Yes      | Broker hostname or IP `{"type":"string"}`                       |
+| `port`         | Yes      | `{"default":1883,"type":"integer","minimum":1,"maximum":65535}` |
+| `username`     | No       | `{"type":"string"}`                                             |
+| `password`     | No       | `{"type":"string"}`                                             |
+| `ssl`          | Yes      | `{"default":false,"type":"boolean"}`                            |
+| `auto_connect` | Yes      | `{"default":true,"type":"boolean"}`                             |
+| `client_id`    | No       | `{"type":"string"}`                                             |
+| `comment`      | No       | `{"type":"string"}`                                             |
 
 ## publish_iot_mqtt
 

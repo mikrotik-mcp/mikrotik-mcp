@@ -40,7 +40,7 @@ dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option
 | `add_dns_entries`        | No       | RouterOS 7.25+ create AAAA DNS entries for client FQDNs `{"type":"boolean"}` |
 | `add_dns_entries_suffix` | No       | Suffix for dynamically created DHCPv6 DNS entries `{"type":"string"}`        |
 | `preference`             | No       | `{"type":"integer","minimum":0,"maximum":255}`                               |
-| `route_distance`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`  |
+| `route_distance`         | No       | `{"type":"integer","minimum":1,"maximum":255}`                               |
 | `use_radius`             | No       | Authenticate clients via RADIUS `{"type":"boolean"}`                         |
 | `allow_dual_stack_queue` | No       | Share a simple queue with the client's IPv4 DHCP lease `{"type":"boolean"}`  |
 | `parent_queue`           | No       | Parent queue for dynamically created simple queues `{"type":"string"}`       |

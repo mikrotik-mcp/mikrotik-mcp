@@ -1,5 +1,6 @@
 /** System logging rules and actions — `/system logging`. */
 import { z } from "zod";
+import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -120,7 +121,7 @@ export const systemLoggingTools: ToolModule = [
         .enum(["memory", "disk", "echo", "remote", "email"])
         .describe("Where log messages are written"),
       remote: z.string().optional().describe("Remote syslog server address (target=remote)"),
-      remote_port: z.number().int().optional().describe("Remote syslog UDP port"),
+      remote_port: portNumber().optional().describe("Remote syslog UDP port"),
       src_address: z
         .string()
         .optional()

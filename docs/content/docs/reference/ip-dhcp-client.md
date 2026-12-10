@@ -38,19 +38,19 @@ Full detail for the DHCP client on an interface (`/ip dhcp-client print detail w
 
 Adds an IPv4 DHCP client on an interface (`/ip dhcp-client add`) so it obtains an address from an upstream DHCP server — the usual way to configure a WAN port. `add_default_route` installs the received gateway; `use_peer_dns`/`use_peer_ntp` adopt the server's DNS/NTP. Returns the created client's detail.
 
-| Parameter                | Required | Definition                                                                                                                         |
-| ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `interface`              | Yes      | Interface to run the DHCP client on, e.g. 'ether1' `{"type":"string"}`                                                             |
-| `add_default_route`      | Yes      | Install the received default gateway `{"default":true,"type":"boolean"}`                                                           |
-| `default_route_distance` | No       | Administrative distance of the installed default route `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `use_peer_dns`           | Yes      | `{"default":true,"type":"boolean"}`                                                                                                |
-| `use_peer_ntp`           | Yes      | `{"default":true,"type":"boolean"}`                                                                                                |
-| `dhcp_options`           | No       | Comma-separated DHCP options to send, e.g. 'hostname,clientid' `{"type":"string"}`                                                 |
-| `client_id`              | No       | Override the DHCP client identifier sent to the server `{"type":"string"}`                                                         |
-| `host_name`              | No       | Host name sent to the DHCP server `{"type":"string"}`                                                                              |
-| `script`                 | No       | Script run on lease bound/released `{"type":"string"}`                                                                             |
-| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                                               |
-| `comment`                | No       | `{"type":"string"}`                                                                                                                |
+| Parameter                | Required | Definition                                                                                            |
+| ------------------------ | -------- | ----------------------------------------------------------------------------------------------------- |
+| `interface`              | Yes      | Interface to run the DHCP client on, e.g. 'ether1' `{"type":"string"}`                                |
+| `add_default_route`      | Yes      | Install the received default gateway `{"default":true,"type":"boolean"}`                              |
+| `default_route_distance` | No       | Administrative distance of the installed default route `{"type":"integer","minimum":1,"maximum":255}` |
+| `use_peer_dns`           | Yes      | `{"default":true,"type":"boolean"}`                                                                   |
+| `use_peer_ntp`           | Yes      | `{"default":true,"type":"boolean"}`                                                                   |
+| `dhcp_options`           | No       | Comma-separated DHCP options to send, e.g. 'hostname,clientid' `{"type":"string"}`                    |
+| `client_id`              | No       | Override the DHCP client identifier sent to the server `{"type":"string"}`                            |
+| `host_name`              | No       | Host name sent to the DHCP server `{"type":"string"}`                                                 |
+| `script`                 | No       | Script run on lease bound/released `{"type":"string"}`                                                |
+| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
+| `comment`                | No       | `{"type":"string"}`                                                                                   |
 
 ## set_dhcp_client
 
@@ -58,18 +58,19 @@ Adds an IPv4 DHCP client on an interface (`/ip dhcp-client add`) so it obtains a
 
 Updates the DHCP client on an interface (`/ip dhcp-client set [find interface=...]`) — toggle `add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is supplied. Returns the updated detail.
 
-| Parameter                | Required | Definition                                                                                                                         |
-| ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `interface`              | Yes      | `{"type":"string"}`                                                                                                                |
-| `add_default_route`      | No       | `{"type":"boolean"}`                                                                                                               |
-| `default_route_distance` | No       | Administrative distance of the installed default route `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `use_peer_dns`           | No       | `{"type":"boolean"}`                                                                                                               |
-| `use_peer_ntp`           | No       | `{"type":"boolean"}`                                                                                                               |
-| `dhcp_options`           | No       | Comma-separated DHCP options to send, e.g. 'hostname,clientid' `{"type":"string"}`                                                 |
-| `client_id`              | No       | Override the DHCP client identifier sent to the server `{"type":"string"}`                                                         |
-| `host_name`              | No       | Host name sent to the DHCP server `{"type":"string"}`                                                                              |
-| `script`                 | No       | Script run on lease bound/released `{"type":"string"}`                                                                             |
-| `disabled`               | No       | `{"type":"boolean"}`                                                                                                               |
+| Parameter                | Required | Definition                                                                                            |
+| ------------------------ | -------- | ----------------------------------------------------------------------------------------------------- |
+| `interface`              | Yes      | `{"type":"string"}`                                                                                   |
+| `add_default_route`      | No       | `{"type":"boolean"}`                                                                                  |
+| `default_route_distance` | No       | Administrative distance of the installed default route `{"type":"integer","minimum":1,"maximum":255}` |
+| `use_peer_dns`           | No       | `{"type":"boolean"}`                                                                                  |
+| `use_peer_ntp`           | No       | `{"type":"boolean"}`                                                                                  |
+| `dhcp_options`           | No       | Comma-separated DHCP options to send, e.g. 'hostname,clientid' `{"type":"string"}`                    |
+| `client_id`              | No       | Override the DHCP client identifier sent to the server `{"type":"string"}`                            |
+| `host_name`              | No       | Host name sent to the DHCP server `{"type":"string"}`                                                 |
+| `script`                 | No       | Script run on lease bound/released `{"type":"string"}`                                                |
+| `comment`                | No       | `{"type":"string"}`                                                                                   |
+| `disabled`               | No       | `{"type":"boolean"}`                                                                                  |
 
 ## renew_dhcp_client
 

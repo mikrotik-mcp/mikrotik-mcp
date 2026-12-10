@@ -26,7 +26,7 @@ Creates an IPv6 encapsulation tunnel interface: `/interface gre6 add`, `/interfa
 | `keepalive`      | No       | `{"type":"string"}`                                                                                       |
 | `clamp_tcp_mss`  | No       | `{"type":"boolean"}`                                                                                      |
 | `ipsec_secret`   | No       | `{"type":"string"}`                                                                                       |
-| `mtu`            | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                               |
+| `mtu`            | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                         |
 | `comment`        | No       | `{"type":"string"}`                                                                                       |
 | `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                                                                      |
 
@@ -58,7 +58,7 @@ Modifies an existing `gre6`, `ipipv6`, `eoipv6`, or `6to4` tunnel (`/interface <
 | `keepalive`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `clamp_tcp_mss`  | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `ipsec_secret`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `mtu`            | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `mtu`            | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
 | `comment`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `unset`          | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |

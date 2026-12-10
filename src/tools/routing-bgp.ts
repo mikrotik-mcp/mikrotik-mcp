@@ -1,5 +1,5 @@
 /** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
-import { unsetProperties } from "../core/schema";
+import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -134,7 +134,7 @@ export const routingBgpTools: ToolModule = [
       name: z.string().describe("Unique connection name"),
       remote_address: z.string().describe("Peer IP address (remote.address)"),
       remote_as: z.number().int().optional().describe("Peer AS number (remote.as)"),
-      remote_port: z.number().int().optional().describe("Peer TCP port (remote.port)"),
+      remote_port: portNumber().optional().describe("Peer TCP port (remote.port)"),
       as: z.number().int().optional().describe("Local AS number"),
       local_role: z
         .string()
@@ -143,7 +143,7 @@ export const routingBgpTools: ToolModule = [
           "local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ibgp-rr-client, …",
         ),
       local_address: z.string().optional().describe("Local source address (local.address)"),
-      local_port: z.number().int().optional().describe("Local TCP port (local.port)"),
+      local_port: portNumber().optional().describe("Local TCP port (local.port)"),
       router_id: z.string().optional().describe("Override router-id for this connection"),
       cluster_id: z.string().optional().describe("Route-reflector cluster ID (cluster-id)"),
       templates: z.string().optional().describe("Template name(s) to inherit settings from"),
@@ -277,11 +277,11 @@ export const routingBgpTools: ToolModule = [
       name: z.string().describe("Existing BGP connection name"),
       remote_address: z.string().optional(),
       remote_as: z.number().int().optional(),
-      remote_port: z.number().int().optional(),
+      remote_port: portNumber().optional(),
       as: z.number().int().optional(),
       local_role: z.string().optional(),
       local_address: z.string().optional(),
-      local_port: z.number().int().optional(),
+      local_port: portNumber().optional(),
       router_id: z.string().optional(),
       cluster_id: z.string().optional(),
       address_families: z.string().optional(),

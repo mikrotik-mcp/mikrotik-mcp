@@ -4,7 +4,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { unsetProperties } from "../core/schema";
+import { mtuBytes, unsetProperties } from "../core/schema";
 
 export const mplsTools: ToolModule = [
   // ── MPLS Interfaces — `/mpls interface` ──────────────────────────────────
@@ -28,7 +28,7 @@ export const mplsTools: ToolModule = [
     description: "Enables MPLS on an interface (`/mpls interface add`) with a specified MPLS MTU.",
     inputSchema: {
       interface: z.string().describe("Interface name or 'all'"),
-      mpls_mtu: z.number().int().default(1508).describe("MPLS MTU in bytes (default: 1508)"),
+      mpls_mtu: mtuBytes().default(1508).describe("MPLS MTU in bytes (default: 1508)"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },

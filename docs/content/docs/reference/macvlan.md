@@ -24,7 +24,7 @@ Creates a virtual MACVLAN interface (`/interface macvlan add`) on RouterOS v7 â€
 | `interface`   | Yes      | Parent physical or bridge interface `{"type":"string"}`                                                           |
 | `mode`        | Yes      | MACVLAN mode: private, vepa, or bridge `{"default":"private","type":"string","enum":["bridge","private","vepa"]}` |
 | `mac_address` | No       | Explicit MAC address (auto-generated if omitted) `{"type":"string"}`                                              |
-| `mtu`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                       |
+| `mtu`         | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                 |
 | `comment`     | No       | `{"type":"string"}`                                                                                               |
 | `disabled`    | Yes      | `{"default":false,"type":"boolean"}`                                                                              |
 
@@ -51,7 +51,7 @@ Updates a MACVLAN interface (`/interface macvlan set [find name=...]`). Supports
 | `interface`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `mode`        | No       | `{"type":"string","enum":["bridge","private","vepa"]}`                                                                                                                                                                                                       |
 | `mac_address` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `mtu`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `mtu`         | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
 | `comment`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`    | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `unset`       | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply â€” e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |

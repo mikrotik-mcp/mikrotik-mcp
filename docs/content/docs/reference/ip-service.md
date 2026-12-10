@@ -48,14 +48,14 @@ Retrieves full detail for a single router management service (`/ip service print
 
 Updates one or more attributes of a router management service (`/ip service set`) — port number, allowed source subnets (`address`, comma-separated CIDRs), TLS certificate name, or enabled/disabled state (`disabled: true/false`). Accepts a service name such as `ssh`, `winbox`, `api`, or `api-ssl`. Note: two services cannot share a port — if the chosen port is already used by another service the device rejects it (list_ip_services shows current ports). To toggle only the enabled state use `enable_ip_service` or `disable_ip_service` instead. Returns updated service detail on success.
 
-| Parameter     | Required | Definition                                                                                 |
-| ------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `name`        | Yes      | Service name to update, e.g. 'ssh' `{"type":"string"}`                                     |
-| `port`        | No       | Listening port `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `address`     | No       | Allowed source subnets, comma-separated `{"type":"string"}`                                |
-| `disabled`    | No       | Disable (true) or enable (false) the service `{"type":"boolean"}`                          |
-| `certificate` | No       | Certificate name (for TLS services) `{"type":"string"}`                                    |
-| `vrf`         | No       | VRF the service is bound to (default 'main') `{"type":"string"}`                           |
+| Parameter     | Required | Definition                                                        |
+| ------------- | -------- | ----------------------------------------------------------------- |
+| `name`        | Yes      | Service name to update, e.g. 'ssh' `{"type":"string"}`            |
+| `port`        | No       | Listening port `{"type":"integer","minimum":1,"maximum":65535}`   |
+| `address`     | No       | Allowed source subnets, comma-separated `{"type":"string"}`       |
+| `disabled`    | No       | Disable (true) or enable (false) the service `{"type":"boolean"}` |
+| `certificate` | No       | Certificate name (for TLS services) `{"type":"string"}`           |
+| `vrf`         | No       | VRF the service is bound to (default 'main') `{"type":"string"}`  |
 
 ## enable_ip_service
 

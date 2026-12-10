@@ -31,9 +31,9 @@ Creates a WireGuard tunnel interface (`/interface wireguard`) — the local VPN 
 | Parameter     | Required | Definition                                                                                                        |
 | ------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
 | `name`        | Yes      | WireGuard interface name to create, e.g. 'wireguard-internal' (no spaces). `{"type":"string","pattern":"^\\S+$"}` |
-| `listen_port` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                       |
+| `listen_port` | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                  |
 | `private_key` | No       | `{"type":"string"}`                                                                                               |
-| `mtu`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                       |
+| `mtu`         | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                 |
 | `comment`     | No       | `{"type":"string"}`                                                                                               |
 | `disabled`    | Yes      | `{"default":false,"type":"boolean"}`                                                                              |
 
@@ -80,9 +80,9 @@ Modifies settings on an existing WireGuard tunnel interface (`/interface wiregua
 | `unset`       | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`        | Yes      | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `new_name`    | No       | Rename the interface to this (no spaces). `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                             |
-| `listen_port` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `listen_port` | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
 | `private_key` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `mtu`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `mtu`         | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
 | `comment`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`    | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 
@@ -127,26 +127,26 @@ allowed_address: CIDR, comma-separated for multiple e.g. "10.0.0.2/32" or "10.0.
 endpoint_address: remote host IP or hostname e.g. "203.0.113.1" (omit for road-warrior clients that dial in)
 persistent_keepalive: seconds as string e.g. "25"
 
-| Parameter              | Required | Definition                                                                                                                       |
-| ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `interface`            | Yes      | `{"type":"string"}`                                                                                                              |
-| `public_key`           | Yes      | `{"type":"string"}`                                                                                                              |
-| `allowed_address`      | Yes      | CIDR, comma-separated for multiple e.g. "10.0.0.2/32" or "10.0.0.0/24,192.168.0.0/24" `{"type":"string"}`                        |
-| `endpoint_address`     | No       | remote host IP or hostname e.g. "203.0.113.1" `{"type":"string"}`                                                                |
-| `endpoint_port`        | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                      |
-| `preshared_key`        | No       | `{"type":"string"}`                                                                                                              |
-| `persistent_keepalive` | No       | seconds as string e.g. "25" `{"type":"string"}`                                                                                  |
-| `name`                 | No       | optional peer name label `{"type":"string"}`                                                                                     |
-| `private_key`          | No       | peer's private key (lets the router generate this peer's client config) `{"type":"string"}`                                      |
-| `responder`            | No       | only respond to handshakes, never initiate (for road-warrior clients) `{"type":"boolean"}`                                       |
-| `client_address`       | No       | client tunnel address(es) for the generated client config `{"type":"string"}`                                                    |
-| `client_dns`           | No       | DNS server(s) written into the generated client config `{"type":"string"}`                                                       |
-| `client_endpoint`      | No       | server endpoint host[:port] written into the generated client config `{"type":"string"}`                                         |
-| `client_keepalive`     | No       | client persistent-keepalive for the generated config e.g. "25s" `{"type":"string"}`                                              |
-| `client_listen_port`   | No       | listen-port written into the generated client config `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `client_mtu`           | No       | RouterOS 7.25+ MTU in generated client configuration `{"type":"integer","minimum":576,"maximum":65535}`                          |
-| `comment`              | No       | `{"type":"string"}`                                                                                                              |
-| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                                                                             |
+| Parameter              | Required | Definition                                                                                                |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `interface`            | Yes      | `{"type":"string"}`                                                                                       |
+| `public_key`           | Yes      | `{"type":"string"}`                                                                                       |
+| `allowed_address`      | Yes      | CIDR, comma-separated for multiple e.g. "10.0.0.2/32" or "10.0.0.0/24,192.168.0.0/24" `{"type":"string"}` |
+| `endpoint_address`     | No       | remote host IP or hostname e.g. "203.0.113.1" `{"type":"string"}`                                         |
+| `endpoint_port`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                          |
+| `preshared_key`        | No       | `{"type":"string"}`                                                                                       |
+| `persistent_keepalive` | No       | seconds as string e.g. "25" `{"type":"string"}`                                                           |
+| `name`                 | No       | optional peer name label `{"type":"string"}`                                                              |
+| `private_key`          | No       | peer's private key (lets the router generate this peer's client config) `{"type":"string"}`               |
+| `responder`            | No       | only respond to handshakes, never initiate (for road-warrior clients) `{"type":"boolean"}`                |
+| `client_address`       | No       | client tunnel address(es) for the generated client config `{"type":"string"}`                             |
+| `client_dns`           | No       | DNS server(s) written into the generated client config `{"type":"string"}`                                |
+| `client_endpoint`      | No       | server endpoint host[:port] written into the generated client config `{"type":"string"}`                  |
+| `client_keepalive`     | No       | client persistent-keepalive for the generated config e.g. "25s" `{"type":"string"}`                       |
+| `client_listen_port`   | No       | listen-port written into the generated client config `{"type":"integer","minimum":1,"maximum":65535}`     |
+| `client_mtu`           | No       | RouterOS 7.25+ MTU in generated client configuration `{"type":"integer","minimum":576,"maximum":65535}`   |
+| `comment`              | No       | `{"type":"string"}`                                                                                       |
+| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                                                      |
 
 ## list_wireguard_peers
 
@@ -191,7 +191,7 @@ Pass "" for endpoint_address or preshared_key to clear them.
 | `public_key`           | No       | The peer's base64 public key — re-key a peer in place instead of removing and re-adding it (which would lose the rest of its configuration). `{"type":"string"}`                                                                                             |
 | `allowed_address`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `endpoint_address`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `endpoint_port`        | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `endpoint_port`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
 | `preshared_key`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `persistent_keepalive` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `name`                 | No       | optional peer name label `{"type":"string"}`                                                                                                                                                                                                                 |
@@ -255,13 +255,13 @@ Notes:
 allowed_ips: CIDRs routed through the tunnel by the client, default "0.0.0.0/0" (all IPv4 traffic; add ::/0 to also route IPv6)
 persistent_keepalive: seconds integer, default 25
 
-| Parameter              | Required | Definition                                                                                  |
-| ---------------------- | -------- | ------------------------------------------------------------------------------------------- |
-| `client_private_key`   | Yes      | `{"type":"string"}`                                                                         |
-| `client_address`       | Yes      | `{"type":"string"}`                                                                         |
-| `server_public_key`    | Yes      | `{"type":"string"}`                                                                         |
-| `server_endpoint`      | Yes      | `{"type":"string"}`                                                                         |
-| `server_port`          | Yes      | `{"default":51820,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `allowed_ips`          | Yes      | `{"default":"0.0.0.0/0","type":"string"}`                                                   |
-| `dns`                  | No       | `{"type":"string"}`                                                                         |
-| `persistent_keepalive` | Yes      | `{"default":25,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`    |
+| Parameter              | Required | Definition                                                                               |
+| ---------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `client_private_key`   | Yes      | `{"type":"string"}`                                                                      |
+| `client_address`       | Yes      | `{"type":"string"}`                                                                      |
+| `server_public_key`    | Yes      | `{"type":"string"}`                                                                      |
+| `server_endpoint`      | Yes      | `{"type":"string"}`                                                                      |
+| `server_port`          | Yes      | `{"default":51820,"type":"integer","minimum":1,"maximum":65535}`                         |
+| `allowed_ips`          | Yes      | `{"default":"0.0.0.0/0","type":"string"}`                                                |
+| `dns`                  | No       | `{"type":"string"}`                                                                      |
+| `persistent_keepalive` | Yes      | `{"default":25,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |

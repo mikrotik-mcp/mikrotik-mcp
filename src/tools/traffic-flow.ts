@@ -232,7 +232,7 @@ export const trafficFlowTools: ToolModule = [
       dst_address: z
         .string()
         .describe("Collector IP — the address of this MCP host as the router sees it"),
-      port: z.coerce.number().int().positive().default(2055).describe("Collector UDP port"),
+      port: z.coerce.number().int().min(1).max(65535).default(2055).describe("Collector UDP port"),
       version: z
         .enum(["1", "5", "9", "ipfix"])
         .default("9")
@@ -316,7 +316,8 @@ export const trafficFlowTools: ToolModule = [
       port: z.coerce
         .number()
         .int()
-        .positive()
+        .min(1)
+        .max(65535)
         .optional()
         .describe("UDP port to listen on (defaults to the configured flows.port, 2055)"),
     },

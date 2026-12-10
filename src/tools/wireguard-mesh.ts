@@ -14,7 +14,7 @@
  * `executeMikrotikCommand` choke point.
  */
 import { z } from "zod";
-import { interfaceName } from "../core/schema";
+import { interfaceName, portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
 import { DANGEROUS, defineTool } from "../core/registry";
@@ -61,7 +61,7 @@ export const wireguardMeshTools: ToolModule = [
       interface: interfaceName()
         .default("wg-mesh")
         .describe("WireGuard interface name to create/use (no spaces)"),
-      listen_port: z.number().int().default(13231),
+      listen_port: portNumber().default(13231),
       topology: z.enum(["full-mesh", "hub-spoke"]).default("full-mesh"),
       hub: z.string().optional().describe("Hub device name (required when topology=hub-spoke)"),
       endpoints: z

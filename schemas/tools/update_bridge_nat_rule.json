@@ -12,10 +12,34 @@
     "action": {
       "type": "string"
     },
+    "in_bridge": {
+      "type": "string"
+    },
+    "out_bridge": {
+      "type": "string"
+    },
+    "in_interface": {
+      "type": "string"
+    },
+    "out_interface": {
+      "type": "string"
+    },
+    "src_mac_address": {
+      "type": "string"
+    },
+    "dst_mac_address": {
+      "type": "string"
+    },
+    "mac_protocol": {
+      "type": "string"
+    },
     "to_src_mac_address": {
       "type": "string"
     },
     "to_dst_mac_address": {
+      "type": "string"
+    },
+    "to_arp_reply_mac_address": {
       "type": "string"
     },
     "comment": {

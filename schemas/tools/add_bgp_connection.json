@@ -20,8 +20,8 @@
     "remote_port": {
       "description": "Peer TCP port (remote.port)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "as": {
       "description": "Local AS number",
@@ -40,8 +40,8 @@
     "local_port": {
       "description": "Local TCP port (local.port)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "router_id": {
       "description": "Override router-id for this connection",

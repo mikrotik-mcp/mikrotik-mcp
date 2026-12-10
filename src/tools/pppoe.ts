@@ -4,7 +4,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, routeDistance, unsetProperties } from "../core/schema";
 
 export const pppoeTools: ToolModule = [
   // ── PPPoE Client — `/interface pppoe-client` ─────────────────────────────
@@ -25,11 +25,11 @@ export const pppoeTools: ToolModule = [
       ac_name: z.string().optional().describe("Access Concentrator name"),
       profile: z.string().optional().describe("PPP profile name (default: 'default')"),
       add_default_route: z.boolean().default(true).describe("Install default route via PPPoE"),
-      default_route_distance: z.number().int().optional(),
+      default_route_distance: routeDistance().optional(),
       use_peer_dns: z.boolean().default(false).describe("Accept DNS servers from ISP"),
       dial_on_demand: z.boolean().optional(),
-      max_mtu: z.number().int().optional().describe("Max MTU, e.g. 1480 or 1492"),
-      max_mru: z.number().int().optional(),
+      max_mtu: mtuBytes().optional().describe("Max MTU, e.g. 1480 or 1492"),
+      max_mru: mtuBytes().optional(),
       mrru: z.number().int().optional(),
       keepalive_timeout: z.string().optional().describe("e.g. '10' or 'disabled'"),
       comment: z.string().optional(),
@@ -129,11 +129,12 @@ export const pppoeTools: ToolModule = [
       ac_name: z.string().optional(),
       profile: z.string().optional(),
       add_default_route: z.boolean().optional(),
-      default_route_distance: z.number().int().optional(),
+      default_route_distance: routeDistance().optional(),
       use_peer_dns: z.boolean().optional(),
       dial_on_demand: z.boolean().optional(),
-      max_mtu: z.number().int().optional(),
-      max_mru: z.number().int().optional(),
+      max_mtu: mtuBytes().optional(),
+      max_mru: mtuBytes().optional(),
+      mrru: z.string().optional().describe("Multilink MRRU (e.g. 'disabled' or '1600')"),
       keepalive_timeout: z.string().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -156,6 +157,7 @@ export const pppoeTools: ToolModule = [
         .bool("dial-on-demand", a.dial_on_demand)
         .opt("max-mtu", a.max_mtu)
         .opt("max-mru", a.max_mru)
+        .opt("mrru", a.mrru)
         .opt("keepalive-timeout", a.keepalive_timeout)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
@@ -208,8 +210,8 @@ export const pppoeTools: ToolModule = [
       service_name: z.string().describe("PPPoE service name"),
       interface: z.string().describe("Interface on which to listen for PPPoE discovery"),
       default_profile: z.string().optional().describe("PPP profile for incoming sessions"),
-      max_mtu: z.number().int().optional(),
-      max_mru: z.number().int().optional(),
+      max_mtu: mtuBytes().optional(),
+      max_mru: mtuBytes().optional(),
       mrru: z.number().int().optional(),
       keepalive_timeout: z.string().optional(),
       max_sessions: z.number().int().optional(),
@@ -283,8 +285,9 @@ export const pppoeTools: ToolModule = [
       new_service_name: z.string().optional(),
       interface: z.string().optional(),
       default_profile: z.string().optional(),
-      max_mtu: z.number().int().optional(),
-      max_mru: z.number().int().optional(),
+      max_mtu: mtuBytes().optional(),
+      max_mru: mtuBytes().optional(),
+      mrru: z.string().optional().describe("Multilink MRRU (e.g. 'disabled' or '1600')"),
       keepalive_timeout: z.string().optional(),
       max_sessions: z.number().int().optional(),
       one_session_per_host: z.boolean().optional(),
@@ -301,6 +304,7 @@ export const pppoeTools: ToolModule = [
         .opt("default-profile", a.default_profile)
         .opt("max-mtu", a.max_mtu)
         .opt("max-mru", a.max_mru)
+        .opt("mrru", a.mrru)
         .opt("keepalive-timeout", a.keepalive_timeout)
         .opt("max-sessions", a.max_sessions)
         .bool("one-session-per-host", a.one_session_per_host)

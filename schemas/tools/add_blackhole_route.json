@@ -11,8 +11,8 @@
       "default": 1,
       "description": "1-255",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 255
     },
     "comment": {
       "type": "string"

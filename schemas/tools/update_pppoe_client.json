@@ -35,8 +35,8 @@
     },
     "default_route_distance": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 255
     },
     "use_peer_dns": {
       "type": "boolean"
@@ -46,13 +46,17 @@
     },
     "max_mtu": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "max_mru": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
+    },
+    "mrru": {
+      "description": "Multilink MRRU (e.g. 'disabled' or '1600')",
+      "type": "string"
     },
     "keepalive_timeout": {
       "type": "string"

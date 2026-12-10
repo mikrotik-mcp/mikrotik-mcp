@@ -1,6 +1,6 @@
 /** SSTP VPN (TLS) — `/interface sstp-server` + `/interface sstp-client`. */
 import { z } from "zod";
-import { interfaceName } from "../core/schema";
+import { interfaceName, mtuBytes, portNumber, routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -41,13 +41,13 @@ export const sstpTools: ToolModule = [
       default_profile: z.string().optional(),
       authentication: z.string().optional().describe("Comma-separated, e.g. 'mschap2,mschap1'"),
       certificate: z.string().optional().describe("TLS certificate name"),
-      port: z.number().int().optional(),
+      port: portNumber().optional(),
       tls_version: z.enum(["any", "only-1.2"]).optional(),
       verify_client_certificate: z.boolean().optional(),
       pfs: z.boolean().optional().describe("Enable Perfect Forward Secrecy"),
       force_aes: z.boolean().optional().describe("Require clients to use AES ciphers"),
-      max_mtu: z.number().int().optional().describe("Maximum transmission unit"),
-      max_mru: z.number().int().optional().describe("Maximum receive unit"),
+      max_mtu: mtuBytes().optional().describe("Maximum transmission unit"),
+      max_mru: mtuBytes().optional().describe("Maximum receive unit"),
       mrru: z.number().int().optional().describe("Max receive reconstructed unit for MP"),
       keepalive_timeout: z
         .number()
@@ -101,7 +101,7 @@ export const sstpTools: ToolModule = [
       connect_to: z
         .string()
         .describe("Remote SSTP server address (IP or DNS name; host:port also accepted)"),
-      port: z.number().int().optional().describe("TCP port (default 443 if omitted)"),
+      port: portNumber().optional().describe("TCP port (default 443 if omitted)"),
       user: z.string(),
       password: z.string(),
       profile: z.string().optional(),
@@ -111,17 +111,15 @@ export const sstpTools: ToolModule = [
       tls_version: z.enum(["any", "only-1.2"]).optional(),
       pfs: z.boolean().optional().describe("Enable Perfect Forward Secrecy"),
       add_default_route: z.boolean().optional(),
-      default_route_distance: z
-        .number()
-        .int()
+      default_route_distance: routeDistance()
         .optional()
         .describe("Distance of the auto-added default route"),
       dial_on_demand: z
         .boolean()
         .optional()
         .describe("Connect only when traffic is sent over the tunnel"),
-      max_mtu: z.number().int().optional().describe("Maximum transmission unit"),
-      max_mru: z.number().int().optional().describe("Maximum receive unit"),
+      max_mtu: mtuBytes().optional().describe("Maximum transmission unit"),
+      max_mru: mtuBytes().optional().describe("Maximum receive unit"),
       mrru: z.number().int().optional().describe("Max receive reconstructed unit for MP"),
       keepalive_timeout: z
         .number()

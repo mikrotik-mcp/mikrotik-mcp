@@ -1,5 +1,6 @@
 /** DHCPv6 server, bindings and options — `/ipv6 dhcp-server`. */
 import { z } from "zod";
+import { routeDistance } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -39,7 +40,7 @@ export const ipv6DhcpServerTools: ToolModule = [
         .optional()
         .describe("Suffix for dynamically created DHCPv6 DNS entries"),
       preference: z.number().int().min(0).max(255).optional(),
-      route_distance: z.number().int().optional(),
+      route_distance: routeDistance().optional(),
       use_radius: z.boolean().optional().describe("Authenticate clients via RADIUS"),
       allow_dual_stack_queue: z
         .boolean()

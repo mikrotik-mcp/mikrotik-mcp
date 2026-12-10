@@ -21,25 +21,25 @@ description: "PPPoE client WAN uplinks and PPPoE server instances (`/interface p
 
 Creates a PPPoE client interface (`/interface pppoe-client add`) for ISP WAN uplinks (ADSL/VDSL/FTTH). Supports username/password, service-name, default route, peer DNS, MTU/MRU, dial-on-demand, keepalive-timeout, and profile.
 
-| Parameter                | Required | Definition                                                                                             |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------ |
-| `name`                   | Yes      | PPPoE client interface name, e.g. 'pppoe-out1' `{"type":"string","pattern":"^\\S+$"}`                  |
-| `interface`              | Yes      | Underlying Ethernet/VLAN interface facing the ISP `{"type":"string"}`                                  |
-| `user`                   | Yes      | PPPoE account username `{"type":"string"}`                                                             |
-| `password`               | No       | PPPoE account password `{"type":"string"}`                                                             |
-| `service_name`           | No       | ISP PPPoE service name `{"type":"string"}`                                                             |
-| `ac_name`                | No       | Access Concentrator name `{"type":"string"}`                                                           |
-| `profile`                | No       | PPP profile name (default: 'default') `{"type":"string"}`                                              |
-| `add_default_route`      | Yes      | Install default route via PPPoE `{"default":true,"type":"boolean"}`                                    |
-| `default_route_distance` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                            |
-| `use_peer_dns`           | Yes      | Accept DNS servers from ISP `{"default":false,"type":"boolean"}`                                       |
-| `dial_on_demand`         | No       | `{"type":"boolean"}`                                                                                   |
-| `max_mtu`                | No       | Max MTU, e.g. 1480 or 1492 `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `max_mru`                | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                            |
-| `mrru`                   | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                            |
-| `keepalive_timeout`      | No       | e.g. '10' or 'disabled' `{"type":"string"}`                                                            |
-| `comment`                | No       | `{"type":"string"}`                                                                                    |
-| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                   |
+| Parameter                | Required | Definition                                                                            |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------- |
+| `name`                   | Yes      | PPPoE client interface name, e.g. 'pppoe-out1' `{"type":"string","pattern":"^\\S+$"}` |
+| `interface`              | Yes      | Underlying Ethernet/VLAN interface facing the ISP `{"type":"string"}`                 |
+| `user`                   | Yes      | PPPoE account username `{"type":"string"}`                                            |
+| `password`               | No       | PPPoE account password `{"type":"string"}`                                            |
+| `service_name`           | No       | ISP PPPoE service name `{"type":"string"}`                                            |
+| `ac_name`                | No       | Access Concentrator name `{"type":"string"}`                                          |
+| `profile`                | No       | PPP profile name (default: 'default') `{"type":"string"}`                             |
+| `add_default_route`      | Yes      | Install default route via PPPoE `{"default":true,"type":"boolean"}`                   |
+| `default_route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                                        |
+| `use_peer_dns`           | Yes      | Accept DNS servers from ISP `{"default":false,"type":"boolean"}`                      |
+| `dial_on_demand`         | No       | `{"type":"boolean"}`                                                                  |
+| `max_mtu`                | No       | Max MTU, e.g. 1480 or 1492 `{"type":"integer","minimum":68,"maximum":65535}`          |
+| `max_mru`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                     |
+| `mrru`                   | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`           |
+| `keepalive_timeout`      | No       | e.g. '10' or 'disabled' `{"type":"string"}`                                           |
+| `comment`                | No       | `{"type":"string"}`                                                                   |
+| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                  |
 
 ## list_pppoe_clients
 
@@ -79,11 +79,12 @@ Updates an existing PPPoE client (`/interface pppoe-client set [find name=...]`)
 | `ac_name`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `profile`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `add_default_route`      | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `default_route_distance` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `default_route_distance` | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                                                                                                               |
 | `use_peer_dns`           | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `dial_on_demand`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `max_mtu`                | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
-| `max_mru`                | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `max_mtu`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
+| `max_mru`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
+| `mrru`                   | No       | Multilink MRRU (e.g. 'disabled' or '1600') `{"type":"string"}`                                                                                                                                                                                               |
 | `keepalive_timeout`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `comment`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`               | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
@@ -110,8 +111,8 @@ Creates a PPPoE server listener on an interface (`/interface pppoe-server server
 | `service_name`         | Yes      | PPPoE service name `{"type":"string"}`                                      |
 | `interface`            | Yes      | Interface on which to listen for PPPoE discovery `{"type":"string"}`        |
 | `default_profile`      | No       | PPP profile for incoming sessions `{"type":"string"}`                       |
-| `max_mtu`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `max_mru`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| `max_mtu`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                           |
+| `max_mru`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                           |
 | `mrru`                 | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
 | `keepalive_timeout`    | No       | `{"type":"string"}`                                                         |
 | `max_sessions`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
@@ -141,8 +142,9 @@ Updates a PPPoE server instance (`/interface pppoe-server server set [find servi
 | `new_service_name`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `interface`            | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `default_profile`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `max_mtu`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
-| `max_mru`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `max_mtu`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
+| `max_mru`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
+| `mrru`                 | No       | Multilink MRRU (e.g. 'disabled' or '1600') `{"type":"string"}`                                                                                                                                                                                               |
 | `keepalive_timeout`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `max_sessions`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
 | `one_session_per_host` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |

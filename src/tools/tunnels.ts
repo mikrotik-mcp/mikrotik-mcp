@@ -6,7 +6,7 @@
  * lifecycle and follows the canonical tool-module pattern (see `vlan.ts`).
  */
 import { z } from "zod";
-import { interfaceName, unsetProperties } from "../core/schema";
+import { interfaceName, mtuBytes, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -43,7 +43,7 @@ export const tunnelTools: ToolModule = [
         .optional()
         .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
       dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -154,7 +154,7 @@ export const tunnelTools: ToolModule = [
         .optional()
         .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
       dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
-      mtu: z.number().int().optional().describe("Tunnel MTU in bytes, e.g. 1476"),
+      mtu: mtuBytes().optional().describe("Tunnel MTU in bytes, e.g. 1476"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -247,7 +247,7 @@ export const tunnelTools: ToolModule = [
         .optional()
         .describe("Pre-shared key to auto-create an IPsec policy securing the tunnel"),
       dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -352,7 +352,7 @@ export const tunnelTools: ToolModule = [
       allow_fast_path: z.boolean().optional().describe("Allow FastPath processing for this tunnel"),
       ipsec_secret: z.string().optional().describe("Pre-shared key for IPsec policy"),
       dscp: z.string().optional().describe("DSCP for encapsulated packets: 'inherit' or 0-63"),
-      mtu: z.number().int().optional().describe("Tunnel MTU in bytes"),
+      mtu: mtuBytes().optional().describe("Tunnel MTU in bytes"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -450,7 +450,7 @@ export const tunnelTools: ToolModule = [
       mac_address: z.string().optional().describe("MAC address of the EoIP interface"),
       arp: Arp.optional().describe("Address Resolution Protocol mode for the interface"),
       arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or 'auto'"),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -565,7 +565,7 @@ export const tunnelTools: ToolModule = [
       mac_address: z.string().optional(),
       arp: Arp.optional(),
       arp_timeout: z.string().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -652,7 +652,7 @@ export const tunnelTools: ToolModule = [
     inputSchema: {
       name: interfaceName("Name for the new VXLAN interface, e.g. 'vxlan1'"),
       vni: z.number().int().describe("VXLAN Network Identifier (VNI)"),
-      port: z.number().int().default(8472).describe("UDP port (default 8472)"),
+      port: portNumber().default(8472).describe("UDP port (default 8472)"),
       local_address: z.string().optional().describe("Local source IP address"),
       interface: z.string().optional().describe("Source interface"),
       group: z
@@ -668,7 +668,7 @@ export const tunnelTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Allow FastPath processing for this interface"),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -769,7 +769,7 @@ export const tunnelTools: ToolModule = [
       name: z.string().describe("Current name of the VXLAN interface to update"),
       new_name: interfaceName("Optional new name for the VXLAN interface").optional(),
       vni: z.number().int().optional(),
-      port: z.number().int().optional(),
+      port: portNumber().optional(),
       local_address: z.string().optional(),
       interface: z.string().optional(),
       group: z.string().optional(),
@@ -779,7 +779,7 @@ export const tunnelTools: ToolModule = [
       arp_timeout: z.string().optional(),
       max_fdb_size: z.number().int().optional(),
       allow_fast_path: z.boolean().optional(),
-      mtu: z.number().int().optional(),
+      mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,

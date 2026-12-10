@@ -42,14 +42,14 @@ No tool-specific parameters.
 
 Updates the global User Manager daemon configuration (`/user-manager set`) — toggle the built-in RADIUS server on/off (`enabled`), set the TLS certificate, or enable the profile/payment subsystem (`use_profiles`). Applies changes idempotently to the single global settings entry; returns the full updated settings after applying. For per-user changes use update_user_manager_user; for profile creation use add_user_manager_profile.
 
-| Parameter             | Required | Definition                                                                                                     |
-| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `enabled`             | No       | Enable or disable the User Manager server `{"type":"boolean"}`                                                 |
-| `certificate`         | No       | TLS certificate name for RADIUS over TLS `{"type":"string"}`                                                   |
-| `radsec_certificate`  | No       | Certificate name for RadSec (RADIUS over TLS) `{"type":"string"}`                                              |
-| `accounting_port`     | No       | UDP port for RADIUS accounting `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`     |
-| `authentication_port` | No       | UDP port for RADIUS authentication `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `use_profiles`        | No       | Enable the profile/payment subsystem `{"type":"boolean"}`                                                      |
+| Parameter             | Required | Definition                                                                          |
+| --------------------- | -------- | ----------------------------------------------------------------------------------- |
+| `enabled`             | No       | Enable or disable the User Manager server `{"type":"boolean"}`                      |
+| `certificate`         | No       | TLS certificate name for RADIUS over TLS `{"type":"string"}`                        |
+| `radsec_certificate`  | No       | Certificate name for RadSec (RADIUS over TLS) `{"type":"string"}`                   |
+| `accounting_port`     | No       | UDP port for RADIUS accounting `{"type":"integer","minimum":1,"maximum":65535}`     |
+| `authentication_port` | No       | UDP port for RADIUS authentication `{"type":"integer","minimum":1,"maximum":65535}` |
+| `use_profiles`        | No       | Enable the profile/payment subsystem `{"type":"boolean"}`                           |
 
 ## list_user_manager_user_groups
 
@@ -206,15 +206,15 @@ Register a UDP RADIUS client in User Manager and generate a 64-character shared 
 
 Registers a new RADIUS client (router or NAS device) in User Manager (`/user-manager router add`) — the network device that forwards authentication requests to this built-in RADIUS server. Requires a friendly `name`, the client's IP `address`, and a `shared_secret`; optionally set the CoA port. Not related to IP routing; for routing table entries use add_route. Returns the created entry with secrets redacted.
 
-| Parameter       | Required | Definition                                                                                               |
-| --------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `name`          | Yes      | Friendly name for the RADIUS client `{"type":"string"}`                                                  |
-| `address`       | Yes      | IP address of the RADIUS client `{"type":"string"}`                                                      |
-| `shared_secret` | Yes      | Shared secret for the RADIUS client `{"type":"string"}`                                                  |
-| `coa_port`      | No       | Change-of-Authorization port `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `protocol`      | No       | RADIUS transport protocol for this client (e.g. radius, radsec) `{"type":"string"}`                      |
-| `comment`       | No       | `{"type":"string"}`                                                                                      |
-| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                                                     |
+| Parameter       | Required | Definition                                                                          |
+| --------------- | -------- | ----------------------------------------------------------------------------------- |
+| `name`          | Yes      | Friendly name for the RADIUS client `{"type":"string"}`                             |
+| `address`       | Yes      | IP address of the RADIUS client `{"type":"string"}`                                 |
+| `shared_secret` | Yes      | Shared secret for the RADIUS client `{"type":"string"}`                             |
+| `coa_port`      | No       | Change-of-Authorization port `{"type":"integer","minimum":1,"maximum":65535}`       |
+| `protocol`      | No       | RADIUS transport protocol for this client (e.g. radius, radsec) `{"type":"string"}` |
+| `comment`       | No       | `{"type":"string"}`                                                                 |
+| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                                |
 
 ## list_user_manager_routers
 

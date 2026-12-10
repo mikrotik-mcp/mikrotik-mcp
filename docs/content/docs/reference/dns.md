@@ -75,7 +75,7 @@ Creates a static DNS record in `/ip dns static` — the local override table tha
 | `text`            | No       | `{"type":"string"}`                                                                         |
 | `srv_priority`    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                 |
 | `srv_weight`      | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                 |
-| `srv_port`        | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                 |
+| `srv_port`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                            |
 | `srv_target`      | No       | `{"type":"string"}`                                                                         |
 | `ttl`             | No       | `{"type":"string"}`                                                                         |
 | `comment`         | No       | `{"type":"string"}`                                                                         |
@@ -129,7 +129,7 @@ Modifies fields on an existing static DNS record (`/ip dns static set`) — can 
 | `text`            | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `srv_priority`    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
 | `srv_weight`      | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
-| `srv_port`        | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `srv_port`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
 | `srv_target`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `ttl`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `comment`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
