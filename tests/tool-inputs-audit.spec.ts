@@ -133,4 +133,30 @@ describe("fleet-wide tool input invariants across all 1204 tools", () => {
     expect(findSchemaKeys("pppoe", "update_pppoe_client").has("mrru")).toBe(true);
     expect(findSchemaKeys("pppoe", "update_pppoe_server").has("mrru")).toBe(true);
   });
+
+  test("no handler references an unknown inputSchema property or uses underscores in RouterOS CLI keys", () => {
+    const violations: string[] = [];
+    for (const mod of moduleCatalog) {
+      for (const tool of mod.tools) {
+        const schemaKeys = new Set(Object.keys(tool.inputSchema ?? {}));
+        const src = tool.handler.toString();
+        const pm = src.match(/handler\s*\(\s*([a-zA-Z_$][a-zA-Z0-9_$]*)/);
+        if (pm && pm[1] !== "_a" && pm[1] !== "_") {
+          const propRe = new RegExp(`\\b${pm[1]}\\.([a-zA-Z0-9_]+)\\b`, "g");
+          for (const m of src.matchAll(propRe)) {
+            if (m[1] && !schemaKeys.has(m[1]) && m[1] !== "device") {
+              violations.push(`missing-schema ${mod.slug}:${tool.name}.${m[1]}`);
+            }
+          }
+        }
+        const cmdRe = /\.(opt|set|bool|flag)\(\s*["']([^"']+)["']/g;
+        for (const cm of src.matchAll(cmdRe)) {
+          if (cm[2] && cm[2].includes("_") && !cm[2].startsWith(".")) {
+            violations.push(`underscore-cli-key ${mod.slug}:${tool.name}:${cm[2]}`);
+          }
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
 });

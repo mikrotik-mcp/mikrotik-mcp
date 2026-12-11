@@ -3,7 +3,15 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoteValue, quoted, whereClause } from "../core/routeros";
+import {
+  Cmd,
+  isEmpty,
+  looksLikeError,
+  parseItemId,
+  quoteValue,
+  quoted,
+  whereClause,
+} from "../core/routeros";
 import { unsetProperties, vlanId } from "../core/schema";
 import { ruleResolver } from "./_resolve-rule-id";
 
@@ -73,8 +81,16 @@ export const bridgeFirewallTools: ToolModule = [
         .flag("log", a.log)
         .opt("log-prefix", a.log ? a.log_prefix : undefined)
         .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(`:put [${cmd}]`, ctx);
       if (looksLikeError(result)) return `Failed to create bridge filter rule: ${result}`;
+      const newId = parseItemId(result.trim());
+      if (newId) {
+        const detail = await executeMikrotikCommand(
+          `/interface bridge filter print detail where .id=${newId}`,
+          ctx,
+        );
+        return `Bridge filter rule created successfully (ID: ${newId}):\n\n${detail}`;
+      }
       const list = await executeMikrotikCommand(
         "/interface bridge filter print detail show-ids",
         ctx,
@@ -248,8 +264,16 @@ export const bridgeFirewallTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const result = await executeMikrotikCommand(`:put [${cmd}]`, ctx);
       if (looksLikeError(result)) return `Failed to create bridge NAT rule: ${result}`;
+      const newId = parseItemId(result.trim());
+      if (newId) {
+        const detail = await executeMikrotikCommand(
+          `/interface bridge nat print detail where .id=${newId}`,
+          ctx,
+        );
+        return `Bridge NAT rule created successfully (ID: ${newId}):\n\n${detail}`;
+      }
       const list = await executeMikrotikCommand("/interface bridge nat print detail show-ids", ctx);
       return `Bridge NAT rule created successfully:\n\n${list}`;
     },

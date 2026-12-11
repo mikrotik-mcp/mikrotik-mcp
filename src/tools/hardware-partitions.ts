@@ -98,18 +98,24 @@ export const hardwarePartitionsTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Getting system hardware resources: section=${a.section}`);
+      const formatSection = (label: string, out: string): string => {
+        if (looksLikeError(out)) {
+          return `${label}:\n\n(not available on this hardware/RouterOS model)`;
+        }
+        return `${label}:\n\n${isEmpty(out) ? "(none)" : out}`;
+      };
       const sections: string[] = [];
       if (a.section === "all" || a.section === "usb") {
         const usb = await executeMikrotikCommand("/system resource usb print detail", ctx);
-        sections.push(`USB DEVICES:\n\n${isEmpty(usb) ? "(none)" : usb}`);
+        sections.push(formatSection("USB DEVICES", usb));
       }
       if (a.section === "all" || a.section === "pci") {
         const pci = await executeMikrotikCommand("/system resource pci print detail", ctx);
-        sections.push(`PCI DEVICES:\n\n${isEmpty(pci) ? "(none)" : pci}`);
+        sections.push(formatSection("PCI DEVICES", pci));
       }
       if (a.section === "all" || a.section === "irq") {
         const irq = await executeMikrotikCommand("/system resource irq print", ctx);
-        sections.push(`IRQ COUNTERS:\n\n${isEmpty(irq) ? "(none)" : irq}`);
+        sections.push(formatSection("IRQ COUNTERS", irq));
       }
       return sections.join("\n\n");
     },
