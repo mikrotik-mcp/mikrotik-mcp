@@ -39,24 +39,24 @@ file_name: file name for continuous on-disk packet output during capture (Router
 packets to this file while the sniffer runs); save_sniffer takes its own independent
 file_name parameter and does not use this value.
 
-| Parameter                         | Required | Definition                                                                                               |
-| --------------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `filter_interface`                | No       | `{"type":"string"}`                                                                                      |
-| `filter_ip_address`               | No       | Match IP/CIDR, e.g. '10.0.0.0/24' `{"type":"string"}`                                                    |
-| `filter_ipv6_address`             | No       | Match IPv6/prefix, e.g. '2001:db8::/64' `{"type":"string"}`                                              |
-| `filter_mac_address`              | No       | Match MAC address `{"type":"string"}`                                                                    |
-| `filter_port`                     | No       | `{"type":"string"}`                                                                                      |
-| `filter_mac_protocol`             | No       | `{"type":"string"}`                                                                                      |
-| `filter_direction`                | No       | Capture direction: any, rx, or tx `{"type":"string","enum":["any","rx","tx"]}`                           |
-| `filter_operator_between_entries` | No       | How filter entries combine: and / or `{"type":"string","enum":["and","or"]}`                             |
-| `filter_stream`                   | No       | Capture only TZSP-streamed packets `{"type":"boolean"}`                                                  |
-| `streaming_enabled`               | No       | `{"type":"boolean"}`                                                                                     |
-| `streaming_server`                | No       | TZSP target, e.g. '192.168.88.2' `{"type":"string"}`                                                     |
-| `memory_limit`                    | No       | Buffer size, e.g. '10M' `{"type":"string"}`                                                              |
-| `memory_scroll`                   | No       | Overwrite oldest packets when buffer is full `{"type":"boolean"}`                                        |
-| `file_name`                       | No       | Capture file name (.pcap) `{"type":"string"}`                                                            |
-| `file_limit`                      | No       | Max capture file size in KiB `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `only_headers`                    | No       | `{"type":"boolean"}`                                                                                     |
+| Parameter                         | Required | Definition                                                                               |
+| --------------------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `filter_interface`                | No       | `{"type":"string"}`                                                                      |
+| `filter_ip_address`               | No       | Match IP/CIDR, e.g. '10.0.0.0/24' `{"type":"string"}`                                    |
+| `filter_ipv6_address`             | No       | Match IPv6/prefix, e.g. '2001:db8::/64' `{"type":"string"}`                              |
+| `filter_mac_address`              | No       | Match MAC address `{"type":"string"}`                                                    |
+| `filter_port`                     | No       | `{"type":"string"}`                                                                      |
+| `filter_mac_protocol`             | No       | `{"type":"string"}`                                                                      |
+| `filter_direction`                | No       | Capture direction: any, rx, or tx `{"type":"string","enum":["any","rx","tx"]}`           |
+| `filter_operator_between_entries` | No       | How filter entries combine: and / or `{"type":"string","enum":["and","or"]}`             |
+| `filter_stream`                   | No       | Capture only TZSP-streamed packets `{"type":"boolean"}`                                  |
+| `streaming_enabled`               | No       | `{"type":"boolean"}`                                                                     |
+| `streaming_server`                | No       | TZSP target, e.g. '192.168.88.2' `{"type":"string"}`                                     |
+| `memory_limit`                    | No       | Buffer size, e.g. '10M' `{"type":"string"}`                                              |
+| `memory_scroll`                   | No       | Overwrite oldest packets when buffer is full `{"type":"boolean"}`                        |
+| `file_name`                       | No       | Capture file name (.pcap) `{"type":"string"}`                                            |
+| `file_limit`                      | No       | Max capture file size in KiB `{"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `only_headers`                    | No       | `{"type":"boolean"}`                                                                     |
 
 ## start_sniffer
 

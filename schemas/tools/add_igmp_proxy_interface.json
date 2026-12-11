@@ -19,7 +19,7 @@
     "threshold": {
       "description": "Minimum TTL to forward",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 0,
       "maximum": 9007199254740991
     },
     "comment": {

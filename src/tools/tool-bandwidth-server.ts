@@ -46,7 +46,7 @@ export const bandwidthServerTools: ToolModule = [
       enabled: z.boolean().optional(),
       authenticate: z.boolean().optional(),
       max_sessions: z.number().int().min(1).optional(),
-      allocate_udp_ports_from: z.number().int().optional(),
+      allocate_udp_ports_from: z.number().int().min(1).max(65535).optional(),
       allowed_addresses4: z.array(z.union([z.ipv4(), z.cidrv4()])).optional(),
       allowed_addresses6: z.array(z.union([z.ipv6(), z.cidrv6()])).optional(),
     },

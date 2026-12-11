@@ -31,13 +31,13 @@
     "pps": {
       "description": "Target throughput in packets per second",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 0,
       "maximum": 9007199254740991
     },
     "mbps": {
       "description": "Target throughput in megabits per second",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 0,
       "maximum": 9007199254740991
     },
     "comment": {

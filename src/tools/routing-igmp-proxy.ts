@@ -109,7 +109,7 @@ export const routingIgmpProxyTools: ToolModule = [
         .string()
         .optional()
         .describe('Comma list of source subnets, e.g. "10.0.0.0/8"'),
-      threshold: z.number().int().optional().describe("Minimum TTL to forward"),
+      threshold: z.number().int().min(0).optional().describe("Minimum TTL to forward"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -146,7 +146,7 @@ export const routingIgmpProxyTools: ToolModule = [
       interface: z.string().describe("Existing IGMP-proxy interface name"),
       upstream: z.boolean().optional(),
       alternative_subnets: z.string().optional(),
-      threshold: z.number().int().optional(),
+      threshold: z.number().int().min(0).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },

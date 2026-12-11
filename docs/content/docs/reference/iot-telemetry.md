@@ -88,13 +88,13 @@ No tool-specific parameters.
 
 Configures `/system gps set` — enable/disable, port, channel, coordinate-format, set-system-time.
 
-| Parameter           | Required | Definition                                                                  |
-| ------------------- | -------- | --------------------------------------------------------------------------- |
-| `enabled`           | No       | `{"type":"boolean"}`                                                        |
-| `port`              | No       | `{"type":"string"}`                                                         |
-| `channel`           | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `coordinate_format` | No       | `{"type":"string","enum":["dd","dms","ddm"]}`                               |
-| `set_system_time`   | No       | `{"type":"boolean"}`                                                        |
+| Parameter           | Required | Definition                                                  |
+| ------------------- | -------- | ----------------------------------------------------------- |
+| `enabled`           | No       | `{"type":"boolean"}`                                        |
+| `port`              | No       | `{"type":"string"}`                                         |
+| `channel`           | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `coordinate_format` | No       | `{"type":"string","enum":["dd","dms","ddm"]}`               |
+| `set_system_time`   | No       | `{"type":"boolean"}`                                        |
 
 ## list_system_ups
 

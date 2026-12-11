@@ -18,14 +18,14 @@
     "cost": {
       "description": "Output cost / metric",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 0,
       "maximum": 9007199254740991
     },
     "priority": {
       "description": "DR election priority (0 = never DR)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 255
     },
     "type": {
       "type": "string",
@@ -61,8 +61,8 @@
     "instance_id": {
       "description": "OSPF instance-id carried in hello packets",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 255
     },
     "prefix_list": {
       "description": "Prefix-list name filtering which connected networks are advertised",
@@ -83,8 +83,8 @@
     "auth_id": {
       "description": "Key id for keyed authentication",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 255
     },
     "auth_key": {
       "description": "Authentication key/password",

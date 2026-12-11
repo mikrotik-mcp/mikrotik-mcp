@@ -19,8 +19,8 @@
     },
     "netmask": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 32
     },
     "mode": {
       "type": "string",

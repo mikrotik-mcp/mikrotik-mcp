@@ -63,8 +63,8 @@
     },
     "mrru": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "keepalive_timeout": {
       "description": "e.g. '10' or 'disabled'",

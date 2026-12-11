@@ -34,7 +34,12 @@ export const ipsecTools: ToolModule = [
       lifetime: z.string().optional().describe("Phase-1 lifetime, e.g. '1d'"),
       nat_traversal: z.boolean().optional().describe("Enable NAT-T"),
       dpd_interval: z.string().optional().describe("Dead peer detection interval, e.g. '2m'"),
-      dpd_maximum_failures: z.number().int().optional().describe("DPD max failures before drop"),
+      dpd_maximum_failures: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe("DPD max failures before drop"),
     },
     async handler(a, ctx) {
       ctx.info(`Creating IPsec profile: name=${a.name}`);
@@ -134,7 +139,7 @@ export const ipsecTools: ToolModule = [
       lifetime: z.string().optional(),
       nat_traversal: z.boolean().optional(),
       dpd_interval: z.string().optional(),
-      dpd_maximum_failures: z.number().int().optional(),
+      dpd_maximum_failures: z.number().int().min(1).optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Updating IPsec profile: name=${a.name}`);
@@ -735,7 +740,7 @@ export const ipsecTools: ToolModule = [
       tunnel: z.boolean().default(true).describe("Tunnel mode (vs transport)"),
       sa_src_address: z.string().optional(),
       sa_dst_address: z.string().optional(),
-      priority: z.number().int().optional().describe("Policy ordering priority"),
+      priority: z.number().int().min(0).optional().describe("Policy ordering priority"),
       template: z.boolean().optional().describe("Policy template (for dynamic policies)"),
       group: z.string().optional().describe("Policy template group (when template=true)"),
       comment: z.string().optional(),

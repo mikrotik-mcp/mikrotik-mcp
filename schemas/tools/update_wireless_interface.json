@@ -134,8 +134,8 @@
     "antenna_gain": {
       "description": "Antenna gain in dBi (maps to configuration.antenna-gain on v7 wifi, antenna-gain on legacy)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 50
     },
     "wds_mode": {
       "description": "Legacy: WDS mode",
@@ -157,8 +157,8 @@
     "tx_power": {
       "description": "Manual transmit power in dBm (maps to configuration.tx-power on v7 wifi, tx-power on legacy)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": -30,
+      "maximum": 40
     },
     "tx_power_mode": {
       "description": "Legacy: how tx-power is determined",

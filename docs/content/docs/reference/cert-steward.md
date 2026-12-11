@@ -14,9 +14,9 @@ description: "Certificate lifecycle helpers: a one-call expiry audit and Let's E
 
 Scans every certificate in the device store (`/certificate print detail`) and reports how long until each one expires — sorted by urgency, with anything ALREADY EXPIRED or expiring within `warn_within_days` (default 30) flagged first. Use this to catch a TLS cert (SSTP, API-SSL, hotspot, REST/www-ssl) before it lapses and silently breaks a service. For the full detail of one certificate use get_certificate; to obtain/renew a Let's Encrypt cert use request_letsencrypt_certificate. Returns a grouped report (expired · expiring soon · ok), plus any certs with no parseable expiry (e.g. unsigned templates).
 
-| Parameter          | Required | Definition                                                                                                                                                   |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `warn_within_days` | Yes      | Flag certificates expiring within this many days as 'expiring soon' `{"default":30,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter          | Required | Definition                                                                                                                                   |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `warn_within_days` | Yes      | Flag certificates expiring within this many days as 'expiring soon' `{"default":30,"type":"integer","minimum":1,"maximum":9007199254740991}` |
 
 ## request_letsencrypt_certificate
 

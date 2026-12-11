@@ -53,7 +53,13 @@ export const routingBfdTools: ToolModule = [
       vrf: z.string().optional().describe("VRF (default 'main')"),
       min_rx: z.string().optional().describe('Desired min RX interval, e.g. "200ms"'),
       min_tx: z.string().optional().describe('Desired min TX interval, e.g. "200ms"'),
-      multiplier: z.number().int().optional().describe("Detection multiplier, e.g. 5"),
+      multiplier: z
+        .number()
+        .int()
+        .min(1)
+        .max(255)
+        .optional()
+        .describe("Detection multiplier, e.g. 5"),
       forbid_bfd: z.boolean().optional().describe("Forbid BFD on the matched interfaces"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
@@ -95,7 +101,7 @@ export const routingBfdTools: ToolModule = [
       vrf: z.string().optional(),
       min_rx: z.string().optional(),
       min_tx: z.string().optional(),
-      multiplier: z.number().int().optional(),
+      multiplier: z.number().int().min(1).max(255).optional(),
       forbid_bfd: z.boolean().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),

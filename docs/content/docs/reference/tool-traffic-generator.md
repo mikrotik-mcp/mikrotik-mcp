@@ -52,18 +52,18 @@ Removes a traffic-generator port (`/tool traffic-generator port remove`) — des
 
 Adds a traffic-generator stream (`/tool traffic-generator stream add`) — defines what to transmit on a named port: packet template (name of an existing packet-template to send), packet size or range, and transmit rate in bits/second. The referenced port must already exist (use add_traffic_generator_port). For listing streams use list_traffic_generator_streams; to begin transmission use start_traffic_generator. Returns the created stream's detail.
 
-| Parameter     | Required | Definition                                                                                                           |
-| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
-| `name`        | Yes      | `{"type":"string"}`                                                                                                  |
-| `port`        | Yes      | Traffic-generator port name `{"type":"string"}`                                                                      |
-| `tx_template` | No       | Packet-template name to transmit `{"type":"string"}`                                                                 |
-| `packet_size` | No       | Packet size or range `{"type":"string"}`                                                                             |
-| `tx_rate`     | No       | Transmit rate in bits/second `{"type":"string"}`                                                                     |
-| `num`         | No       | Stream number (0-15) `{"type":"integer","minimum":0,"maximum":15}`                                                   |
-| `pps`         | No       | Target throughput in packets per second `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`  |
-| `mbps`        | No       | Target throughput in megabits per second `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `comment`     | No       | `{"type":"string"}`                                                                                                  |
-| `disabled`    | Yes      | `{"default":false,"type":"boolean"}`                                                                                 |
+| Parameter     | Required | Definition                                                                                           |
+| ------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `name`        | Yes      | `{"type":"string"}`                                                                                  |
+| `port`        | Yes      | Traffic-generator port name `{"type":"string"}`                                                      |
+| `tx_template` | No       | Packet-template name to transmit `{"type":"string"}`                                                 |
+| `packet_size` | No       | Packet size or range `{"type":"string"}`                                                             |
+| `tx_rate`     | No       | Transmit rate in bits/second `{"type":"string"}`                                                     |
+| `num`         | No       | Stream number (0-15) `{"type":"integer","minimum":0,"maximum":15}`                                   |
+| `pps`         | No       | Target throughput in packets per second `{"type":"integer","minimum":0,"maximum":9007199254740991}`  |
+| `mbps`        | No       | Target throughput in megabits per second `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `comment`     | No       | `{"type":"string"}`                                                                                  |
+| `disabled`    | Yes      | `{"default":false,"type":"boolean"}`                                                                 |
 
 ## list_traffic_generator_streams
 

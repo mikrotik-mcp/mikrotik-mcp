@@ -27,15 +27,15 @@
     },
     "mrru": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 68,
+      "maximum": 65535
     },
     "keepalive_timeout": {
       "type": "string"
     },
     "max_sessions": {
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 0,
       "maximum": 9007199254740991
     },
     "one_session_per_host": {

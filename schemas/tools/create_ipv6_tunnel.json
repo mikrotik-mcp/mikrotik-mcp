@@ -24,8 +24,8 @@
     "tunnel_id": {
       "description": "Required for eoipv6 (0-65535)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 65535
     },
     "keepalive": {
       "type": "string"

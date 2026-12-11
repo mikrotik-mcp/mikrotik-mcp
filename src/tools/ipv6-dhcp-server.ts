@@ -305,7 +305,7 @@ export const ipv6DhcpServerTools: ToolModule = [
       "    value: option value; use '0x...' prefix for raw hex encoding.",
     inputSchema: {
       name: z.string(),
-      code: z.number().int().describe("Numeric DHCPv6 option code"),
+      code: z.number().int().min(1).max(65535).describe("Numeric DHCPv6 option code"),
       value: z.string().describe("Option value (use '0x...' for raw hex)"),
       comment: z.string().optional(),
     },

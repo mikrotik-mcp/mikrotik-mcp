@@ -26,16 +26,16 @@ No tool-specific parameters.
 
 Creates a BFD timer-profile entry (`/routing bfd configuration add`) that binds sub-second failure-detection parameters to an interface or interface-list in a VRF. `interfaces` names the interface or interface-list where BFD runs; `min_rx`/`min_tx` set the desired minimum receive/transmit intervals (e.g. "200ms"); `multiplier` sets how many missed packets declare a session down (detection time ≈ interval × multiplier). To view existing configurations use `list_bfd_configurations`; to see live session state use `list_bfd_sessions`. Returns the new entry's `.id`.
 
-| Parameter    | Required | Definition                                                                                               |
-| ------------ | -------- | -------------------------------------------------------------------------------------------------------- |
-| `interfaces` | Yes      | Interface or interface-list name BFD runs on `{"type":"string"}`                                         |
-| `vrf`        | No       | VRF (default 'main') `{"type":"string"}`                                                                 |
-| `min_rx`     | No       | Desired min RX interval, e.g. "200ms" `{"type":"string"}`                                                |
-| `min_tx`     | No       | Desired min TX interval, e.g. "200ms" `{"type":"string"}`                                                |
-| `multiplier` | No       | Detection multiplier, e.g. 5 `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `forbid_bfd` | No       | Forbid BFD on the matched interfaces `{"type":"boolean"}`                                                |
-| `comment`    | No       | `{"type":"string"}`                                                                                      |
-| `disabled`   | Yes      | `{"default":false,"type":"boolean"}`                                                                     |
+| Parameter    | Required | Definition                                                                  |
+| ------------ | -------- | --------------------------------------------------------------------------- |
+| `interfaces` | Yes      | Interface or interface-list name BFD runs on `{"type":"string"}`            |
+| `vrf`        | No       | VRF (default 'main') `{"type":"string"}`                                    |
+| `min_rx`     | No       | Desired min RX interval, e.g. "200ms" `{"type":"string"}`                   |
+| `min_tx`     | No       | Desired min TX interval, e.g. "200ms" `{"type":"string"}`                   |
+| `multiplier` | No       | Detection multiplier, e.g. 5 `{"type":"integer","minimum":1,"maximum":255}` |
+| `forbid_bfd` | No       | Forbid BFD on the matched interfaces `{"type":"boolean"}`                   |
+| `comment`    | No       | `{"type":"string"}`                                                         |
+| `disabled`   | Yes      | `{"default":false,"type":"boolean"}`                                        |
 
 ## update_bfd_configuration
 
@@ -51,7 +51,7 @@ Updates an existing BFD timer-profile entry (`/routing bfd configuration set`) b
 | `vrf`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `min_rx`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `min_tx`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `multiplier` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `multiplier` | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                                                                                                                                                               |
 | `forbid_bfd` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `comment`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`   | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |

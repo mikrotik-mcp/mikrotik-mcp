@@ -66,7 +66,7 @@ export const ipStorageServicesTools: ToolModule = [
       directory: z.string().describe("Directory path on router/USB disk, e.g. 'usb1/share'"),
       valid_users: z.string().optional().describe("Comma-separated allowed SMB users"),
       read_only: z.boolean().default(false),
-      max_sessions: z.number().int().optional(),
+      max_sessions: z.number().int().min(0).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },

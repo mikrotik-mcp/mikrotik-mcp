@@ -94,7 +94,7 @@ export const routingRuleTools: ToolModule = [
       dst_address: z.string().optional().describe("Destination prefix"),
       routing_mark: z.string().optional().describe("Match packets carrying this routing-mark"),
       interface: z.string().optional().describe("Match this incoming interface"),
-      min_prefix: z.number().int().optional(),
+      min_prefix: z.number().int().min(0).max(128).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
       place_before: z
@@ -143,7 +143,7 @@ export const routingRuleTools: ToolModule = [
       dst_address: z.string().optional(),
       routing_mark: z.string().optional(),
       interface: z.string().optional(),
-      min_prefix: z.number().int().optional(),
+      min_prefix: z.number().int().min(0).max(128).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },

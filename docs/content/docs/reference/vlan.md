@@ -39,12 +39,12 @@ Creates an 802.1Q VLAN sub-interface (`/interface vlan`) on a specified parent p
 
 Lists all 802.1Q VLAN sub-interfaces (`/interface vlan print`) with optional filters by name substring, VLAN ID, parent interface, or disabled state. Use to discover existing VLANs and obtain interface names for `get_vlan_interface`, `update_vlan_interface`, or `remove_vlan_interface`. For a single interface's full property detail use `get_vlan_interface`. Returns a table of matching VLAN interfaces, or a not-found message when no entries match the filters.
 
-| Parameter          | Required | Definition                                                                  |
-| ------------------ | -------- | --------------------------------------------------------------------------- |
-| `name_filter`      | No       | Partial name match `{"type":"string"}`                                      |
-| `vlan_id_filter`   | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `interface_filter` | No       | Exact parent interface name `{"type":"string"}`                             |
-| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}`                                        |
+| Parameter          | Required | Definition                                      |
+| ------------------ | -------- | ----------------------------------------------- |
+| `name_filter`      | No       | Partial name match `{"type":"string"}`          |
+| `vlan_id_filter`   | No       | `{"type":"integer","minimum":1,"maximum":4094}` |
+| `interface_filter` | No       | Exact parent interface name `{"type":"string"}` |
+| `disabled_only`    | Yes      | `{"default":false,"type":"boolean"}`            |
 
 ## get_vlan_interface
 

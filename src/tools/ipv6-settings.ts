@@ -57,10 +57,11 @@ export const ipv6SettingsTools: ToolModule = [
         .string()
         .optional()
         .describe("Interface list on which to accept router advertisements (e.g. 'all')."),
-      max_neighbor_entries: z.number().int().optional(),
+      max_neighbor_entries: z.number().int().min(1).optional(),
       min_neighbor_entries: z
         .number()
         .int()
+        .min(1)
         .optional()
         .describe(
           "Lower threshold for the IPv6 neighbor cache below which entries are not reclaimed.",
@@ -68,6 +69,7 @@ export const ipv6SettingsTools: ToolModule = [
       soft_max_neighbor_entries: z
         .number()
         .int()
+        .min(1)
         .optional()
         .describe("Soft ceiling for the IPv6 neighbor cache before aggressive garbage collection."),
       stale_neighbor_timeout: z

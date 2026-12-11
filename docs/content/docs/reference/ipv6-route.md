@@ -25,22 +25,22 @@ type: 'unicast' (default) routes via gateway; 'blackhole' discards
 traffic (no gateway needed). RouterOS v7 has no 'unreachable'/'prohibit'.
 routing_table: target a named routing table/FIB.
 
-| Parameter             | Required | Definition                                                                                                            |
-| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `dst_address`         | Yes      | Destination prefix, e.g. '2001:db8:1::/64' `{"type":"string"}`                                                        |
-| `gateway`             | No       | Next-hop IPv6 address or interface (required for unicast) `{"type":"string"}`                                         |
-| `type`                | No       | `{"type":"string","enum":["unicast","blackhole"]}`                                                                    |
-| `distance`            | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                        |
-| `scope`               | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                        |
-| `target_scope`        | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                        |
-| `routing_table`       | No       | `{"type":"string"}`                                                                                                   |
-| `pref_src`            | No       | `{"type":"string"}`                                                                                                   |
-| `check_gateway`       | No       | 'ping', 'arp', 'bfd' or 'none' `{"type":"string"}`                                                                    |
-| `vrf_interface`       | No       | `{"type":"string"}`                                                                                                   |
-| `route_tag`           | No       | Route tag for matching in routing filters `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `suppress_hw_offload` | No       | Disable hardware offloading for this route `{"type":"boolean"}`                                                       |
-| `comment`             | No       | `{"type":"string"}`                                                                                                   |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                                                  |
+| Parameter             | Required | Definition                                                                                            |
+| --------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `dst_address`         | Yes      | Destination prefix, e.g. '2001:db8:1::/64' `{"type":"string"}`                                        |
+| `gateway`             | No       | Next-hop IPv6 address or interface (required for unicast) `{"type":"string"}`                         |
+| `type`                | No       | `{"type":"string","enum":["unicast","blackhole"]}`                                                    |
+| `distance`            | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                        |
+| `scope`               | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                        |
+| `target_scope`        | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                        |
+| `routing_table`       | No       | `{"type":"string"}`                                                                                   |
+| `pref_src`            | No       | `{"type":"string"}`                                                                                   |
+| `check_gateway`       | No       | 'ping', 'arp', 'bfd' or 'none' `{"type":"string"}`                                                    |
+| `vrf_interface`       | No       | `{"type":"string"}`                                                                                   |
+| `route_tag`           | No       | Route tag for matching in routing filters `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `suppress_hw_offload` | No       | Disable hardware offloading for this route `{"type":"boolean"}`                                       |
+| `comment`             | No       | `{"type":"string"}`                                                                                   |
+| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
 
 ## add_ipv6_default_route
 

@@ -3056,8 +3056,8 @@
           },
           "vlan_id_filter": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 4094
           },
           "interface_filter": {
             "description": "Exact parent interface name",
@@ -4215,8 +4215,8 @@
           "tunnel_id": {
             "description": "Required for eoipv6 (0-65535)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 65535
           },
           "keepalive": {
             "type": "string"
@@ -4304,8 +4304,8 @@
           },
           "tunnel_id": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 65535
           },
           "keepalive": {
             "type": "string"
@@ -4503,8 +4503,8 @@
           "transmit_hold_count": {
             "description": "STP transmit hold count",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 10
           }
         },
         "required": ["name", "vlan_filtering", "disabled"],
@@ -4701,8 +4701,8 @@
           "transmit_hold_count": {
             "description": "STP transmit hold count",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 10
           }
         },
         "required": ["name"],
@@ -4793,19 +4793,19 @@
           "path_cost": {
             "description": "STP path cost for this port",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "internal_path_cost": {
             "description": "MSTP internal path cost",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "horizon": {
             "description": "Split-horizon group number for forwarding isolation",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "learn": {
@@ -5584,8 +5584,8 @@
           "antenna_gain": {
             "description": "Legacy: antenna gain in dBi used for tx-power calculations",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 50
           },
           "wds_mode": {
             "description": "Legacy: WDS mode",
@@ -5607,8 +5607,8 @@
           "tx_power": {
             "description": "Legacy: manual transmit power in dBm",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": -30,
+            "maximum": 40
           },
           "tx_power_mode": {
             "description": "Legacy: how tx-power is determined",
@@ -6210,8 +6210,8 @@
           "antenna_gain": {
             "description": "Antenna gain in dBi (maps to configuration.antenna-gain on v7 wifi, antenna-gain on legacy)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 50
           },
           "wds_mode": {
             "description": "Legacy: WDS mode",
@@ -6233,8 +6233,8 @@
           "tx_power": {
             "description": "Manual transmit power in dBm (maps to configuration.tx-power on v7 wifi, tx-power on legacy)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": -30,
+            "maximum": 40
           },
           "tx_power_mode": {
             "description": "Legacy: how tx-power is determined",
@@ -6821,8 +6821,8 @@
           },
           "mrru": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "keepalive_timeout": {
             "description": "e.g. '10' or 'disabled'",
@@ -7039,15 +7039,15 @@
           },
           "mrru": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "keepalive_timeout": {
             "type": "string"
           },
           "max_sessions": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "one_session_per_host": {
@@ -7136,7 +7136,7 @@
           },
           "max_sessions": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "one_session_per_host": {
@@ -8663,7 +8663,7 @@
           "max_neighbor_entries": {
             "description": "Hard ceiling on the IPv4 ARP/neighbor table.",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "arp_timeout": {
@@ -8673,7 +8673,7 @@
           "icmp_rate_limit": {
             "description": "ICMP error rate limit.",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "icmp_rate_mask": {
@@ -8739,7 +8739,7 @@
           "max_entries": {
             "description": "Maximum tracked connections",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "tcp_established_timeout": {
@@ -9189,7 +9189,7 @@
           },
           "max_sessions": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "comment": {
@@ -9846,13 +9846,13 @@
           },
           "scope": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 255
           },
           "target_scope": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 255
           },
           "routing_table": {
             "description": "Policy-routing table name, e.g. \"main\" or a custom table (RouterOS v7)",
@@ -9923,8 +9923,8 @@
           },
           "distance_filter": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "active_only": {
             "default": false,
@@ -10011,13 +10011,13 @@
           },
           "scope": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 255
           },
           "target_scope": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 255
           },
           "routing_table": {
             "description": "Policy-routing table name (RouterOS v7); \"\" clears it",
@@ -11144,18 +11144,18 @@
           },
           "max_udp_packet_size": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 512,
+            "maximum": 65535
           },
           "max_concurrent_queries": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "max_concurrent_tcp_sessions": {
             "description": "Maximum number of simultaneous TCP DNS sessions",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "query_server_timeout": {
@@ -11168,7 +11168,7 @@
           },
           "cache_size": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 64,
             "maximum": 9007199254740991
           },
           "cache_max_ttl": {
@@ -11189,13 +11189,13 @@
           "doh_max_server_connections": {
             "description": "Maximum concurrent connections to the DoH server",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "doh_max_concurrent_queries": {
             "description": "Maximum concurrent queries over DoH",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "doh_timeout": {
@@ -11271,8 +11271,8 @@
           },
           "mx_preference": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 65535
           },
           "mx_exchange": {
             "type": "string"
@@ -11282,13 +11282,13 @@
           },
           "srv_priority": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 65535
           },
           "srv_weight": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 65535
           },
           "srv_port": {
             "type": "integer",
@@ -11430,8 +11430,8 @@
           },
           "mx_preference": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 65535
           },
           "mx_exchange": {
             "type": "string"
@@ -11441,13 +11441,13 @@
           },
           "srv_priority": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 65535
           },
           "srv_weight": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 65535
           },
           "srv_port": {
             "type": "integer",
@@ -12617,8 +12617,8 @@
           },
           "code": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
+            "minimum": 1,
+            "maximum": 65535,
             "description": "Numeric DHCPv6 option code"
           },
           "value": {
@@ -13197,7 +13197,7 @@
           },
           "destination": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991,
             "description": "0-based target position index"
           }
@@ -13760,7 +13760,7 @@
           },
           "destination": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991,
             "description": "0-based target position index"
           }
@@ -14371,7 +14371,7 @@
           },
           "destination": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991,
             "description": "0-based target position index"
           }
@@ -14768,7 +14768,7 @@
           },
           "destination": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991,
             "description": "0-based target position index"
           }
@@ -15608,7 +15608,7 @@
           "route_tag": {
             "description": "Route tag for matching in routing filters",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "suppress_hw_offload": {
@@ -15848,19 +15848,19 @@
           },
           "max_neighbor_entries": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "min_neighbor_entries": {
             "description": "Lower threshold for the IPv6 neighbor cache below which entries are not reclaimed.",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "soft_max_neighbor_entries": {
             "description": "Soft ceiling for the IPv6 neighbor cache before aggressive garbage collection.",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "stale_neighbor_timeout": {
@@ -16363,8 +16363,8 @@
           },
           "min_prefix": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 128
           },
           "comment": {
             "type": "string"
@@ -16429,8 +16429,8 @@
           },
           "min_prefix": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 128
           },
           "comment": {
             "type": "string"
@@ -16828,8 +16828,8 @@
           "multiplier": {
             "description": "Detection multiplier, e.g. 5",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "forbid_bfd": {
             "description": "Forbid BFD on the matched interfaces",
@@ -16887,8 +16887,8 @@
           },
           "multiplier": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 255
           },
           "forbid_bfd": {
             "type": "boolean"
@@ -17095,8 +17095,8 @@
           "remote_as": {
             "description": "Peer AS number (remote.as)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 4294967295
           },
           "remote_port": {
             "description": "Peer TCP port (remote.port)",
@@ -17107,8 +17107,8 @@
           "as": {
             "description": "Local AS number",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 4294967295
           },
           "local_role": {
             "description": "local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ibgp-rr-client, …",
@@ -17182,8 +17182,8 @@
           "input_allow_as": {
             "description": "Number of times own AS may appear in AS-path (input.allow-as)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 255
           },
           "input_ignore_as_path_len": {
             "description": "Ignore AS-path length in best-path selection (input.ignore-as-path-len)",
@@ -17267,8 +17267,8 @@
           },
           "remote_as": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 4294967295
           },
           "remote_port": {
             "type": "integer",
@@ -17277,8 +17277,8 @@
           },
           "as": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 4294967295
           },
           "local_role": {
             "type": "string"
@@ -17332,8 +17332,8 @@
           },
           "input_allow_as": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 255
           },
           "input_ignore_as_path_len": {
             "type": "boolean"
@@ -17459,8 +17459,8 @@
           "as": {
             "description": "Local AS number",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 4294967295
           },
           "router_id": {
             "type": "string"
@@ -17665,7 +17665,7 @@
           "domain_tag": {
             "description": "OSPF domain tag (MPLS VPN PE-CE OSPF)",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "use_dn": {
@@ -17740,7 +17740,7 @@
           "domain_tag": {
             "description": "OSPF domain tag (MPLS VPN PE-CE OSPF)",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "use_dn": {
@@ -17842,7 +17842,7 @@
           "default_cost": {
             "description": "Cost of the default route an ABR injects into a stub/NSSA area",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "comment": {
@@ -17925,7 +17925,7 @@
           },
           "cost": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "comment": {
@@ -18007,14 +18007,14 @@
           "cost": {
             "description": "Output cost / metric",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "priority": {
             "description": "DR election priority (0 = never DR)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 255
           },
           "type": {
             "type": "string",
@@ -18050,8 +18050,8 @@
           "instance_id": {
             "description": "OSPF instance-id carried in hello packets",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 255
           },
           "prefix_list": {
             "description": "Prefix-list name filtering which connected networks are advertised",
@@ -18072,8 +18072,8 @@
           "auth_id": {
             "description": "Key id for keyed authentication",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 255
           },
           "auth_key": {
             "description": "Authentication key/password",
@@ -18535,8 +18535,8 @@
           "rp_hash_mask_length": {
             "description": "RP hash mask length for group-to-RP mapping",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 128
           },
           "rp_static_override": {
             "description": "Static RP entries override dynamically learned (BSR) RPs",
@@ -18549,7 +18549,7 @@
           "switch_to_spt_bytes": {
             "description": "Traffic threshold in bytes before switching to the SPT",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "switch_to_spt_interval": {
@@ -18640,8 +18640,8 @@
           "priority": {
             "description": "DR election priority",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "hello_period": {
             "description": "Hello interval, e.g. \"30s\"",
@@ -18892,7 +18892,7 @@
           "threshold": {
             "description": "Minimum TTL to forward",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "comment": {
@@ -18941,7 +18941,7 @@
           },
           "threshold": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "comment": {
@@ -19822,7 +19822,7 @@
           },
           "destination": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991,
             "description": "0-based target position index"
           }
@@ -21380,7 +21380,7 @@
           },
           "destination": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991,
             "description": "0-based target position index"
           }
@@ -22068,7 +22068,7 @@
           },
           "destination": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991,
             "description": "0-based target position index"
           }
@@ -23274,7 +23274,7 @@
             "default": 100,
             "description": "Per-source TCP connection cap",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "syn_rate": {
@@ -24168,14 +24168,14 @@
             "default": 2048,
             "description": "RSA key size in bits",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1024,
+            "maximum": 8192
           },
           "days_valid": {
             "default": 365,
             "description": "Validity period in days",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "key_usage": {
@@ -24311,7 +24311,7 @@
             "default": 30,
             "description": "Flag certificates expiring within this many days as 'expiring soon'",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           }
         },
@@ -26357,8 +26357,8 @@
           "persistent_keepalive": {
             "default": 25,
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 65535
           }
         },
         "required": [
@@ -26650,7 +26650,7 @@
           "dpd_maximum_failures": {
             "description": "DPD max failures before drop",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           }
         },
@@ -26754,7 +26754,7 @@
           },
           "dpd_maximum_failures": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           }
         },
@@ -27320,7 +27320,7 @@
           "priority": {
             "description": "Policy ordering priority",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "template": {
@@ -27536,20 +27536,20 @@
           "bridge_horizon": {
             "description": "Bridge split-horizon group",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "bridge_path_cost": {
             "description": "Bridge port path cost",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "bridge_port_priority": {
             "description": "Bridge port priority",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 240
           },
           "dhcpv6_pd_pool": {
             "description": "IPv6 prefix delegation pool name",
@@ -27708,20 +27708,20 @@
           "bridge_horizon": {
             "description": "Bridge split-horizon group",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "bridge_path_cost": {
             "description": "Bridge port path cost",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "bridge_port_priority": {
             "description": "Bridge port priority",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 240
           },
           "dhcpv6_pd_pool": {
             "description": "IPv6 prefix delegation pool name",
@@ -27811,13 +27811,13 @@
           "limit_bytes_in": {
             "description": "Max bytes the client may upload",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "limit_bytes_out": {
             "description": "Max bytes the client may download",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "comment": {
@@ -27936,13 +27936,13 @@
           "limit_bytes_in": {
             "description": "Max bytes the client may upload",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "limit_bytes_out": {
             "description": "Max bytes the client may download",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "comment": {
@@ -28148,19 +28148,19 @@
           "mrru": {
             "description": "Max receive reconstructed unit for MRRU (multilink)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "keepalive_timeout": {
             "description": "Seconds before an idle tunnel is considered down",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "max_sessions": {
             "description": "Maximum simultaneous client sessions",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "one_session_per_host": {
@@ -28242,7 +28242,7 @@
           "keepalive_timeout": {
             "description": "Seconds before an idle tunnel is considered down",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "max_mtu": {
@@ -28260,8 +28260,8 @@
           "mrru": {
             "description": "Max receive reconstructed unit for MRRU (multilink)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "comment": {
             "type": "string"
@@ -28675,13 +28675,13 @@
           "mrru": {
             "description": "Max receive reconstructed unit for MP",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "keepalive_timeout": {
             "description": "Seconds before an idle connection is considered down",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           }
         },
@@ -28772,13 +28772,13 @@
           "mrru": {
             "description": "Max receive reconstructed unit for MP",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 68,
+            "maximum": 65535
           },
           "keepalive_timeout": {
             "description": "Seconds before an idle connection is considered down",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "http_proxy": {
@@ -29244,8 +29244,8 @@
           },
           "netmask": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 32
           },
           "mode": {
             "type": "string",
@@ -29314,8 +29314,8 @@
           },
           "netmask": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 32
           },
           "mac_address": {
             "description": "Server MAC for ethernet mode",
@@ -29423,8 +29423,8 @@
           },
           "netmask": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 32
           },
           "mac_address": {
             "type": "string"
@@ -30189,8 +30189,8 @@
           },
           "tunnel_id": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
+            "minimum": 0,
+            "maximum": 65535,
             "description": "Unique tunnel ID, must match on both peers"
           },
           "local_address": {
@@ -30324,8 +30324,8 @@
           },
           "tunnel_id": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 65535
           },
           "local_address": {
             "type": "string"
@@ -30425,8 +30425,8 @@
           },
           "vni": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
+            "minimum": 1,
+            "maximum": 16777215,
             "description": "VXLAN Network Identifier (VNI)"
           },
           "port": {
@@ -30469,7 +30469,7 @@
           "max_fdb_size": {
             "description": "Maximum forwarding database (FDB) size",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "allow_fast_path": {
@@ -30562,8 +30562,8 @@
           },
           "vni": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 16777215
           },
           "port": {
             "type": "integer",
@@ -30595,7 +30595,7 @@
           },
           "max_fdb_size": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "allow_fast_path": {
@@ -31110,7 +31110,7 @@
           "shared_users": {
             "description": "Max simultaneous sessions",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "attributes": {
@@ -31222,7 +31222,7 @@
           },
           "shared_users": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "attributes": {
@@ -31295,7 +31295,8 @@
             "type": "string"
           },
           "price": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "starts_when": {
             "type": "string",
@@ -31646,8 +31647,8 @@
           "rate_limit_priority": {
             "description": "Queue priority (1-8)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 8
           },
           "download_limit": {
             "description": "Download transfer cap in bytes, e.g. '5G'",
@@ -31956,13 +31957,13 @@
           },
           "cake_overhead": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": -64,
+            "maximum": 256
           },
           "cake_mpu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 256
           },
           "cake_diffserv": {
             "type": "string",
@@ -32005,7 +32006,7 @@
           },
           "pcq_limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "pcq_classifier": {
@@ -32015,7 +32016,7 @@
           "pcq_total_limit": {
             "description": "Total packet limit across all PCQ sub-queues",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "pcq_burst_rate": {
@@ -32033,55 +32034,55 @@
           "pcq_src_address_mask": {
             "description": "IPv4 src classifier mask bits (0-32)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 32
           },
           "pcq_dst_address_mask": {
             "description": "IPv4 dst classifier mask bits (0-32)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 32
           },
           "pcq_src_address6_mask": {
             "description": "IPv6 src classifier mask bits (0-128)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 128
           },
           "pcq_dst_address6_mask": {
             "description": "IPv6 dst classifier mask bits (0-128)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 128
           },
           "pfifo_limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "bfifo_limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "sfq_perturb": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "sfq_allot": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 64,
             "maximum": 9007199254740991
           },
           "fq_codel_limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "fq_codel_quantum": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 64,
             "maximum": 9007199254740991
           },
           "fq_codel_target": {
@@ -32094,27 +32095,27 @@
           },
           "red_limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "red_min_threshold": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "red_max_threshold": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "red_burst": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "red_avg_packet": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 64,
             "maximum": 9007199254740991
           }
         },
@@ -32204,13 +32205,13 @@
           },
           "cake_overhead": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": -64,
+            "maximum": 256
           },
           "cake_mpu": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 256
           },
           "cake_diffserv": {
             "type": "string"
@@ -32244,7 +32245,7 @@
           },
           "pcq_limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "pcq_classifier": {
@@ -32252,7 +32253,7 @@
           },
           "pcq_total_limit": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "pcq_burst_rate": {
@@ -32266,23 +32267,23 @@
           },
           "pcq_src_address_mask": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 32
           },
           "pcq_dst_address_mask": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 32
           },
           "pcq_src_address6_mask": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 128
           },
           "pcq_dst_address6_mask": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 128
           }
         },
         "required": ["name"],
@@ -32363,8 +32364,8 @@
           "priority": {
             "description": "1 (highest) – 8 (lowest)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 8
           },
           "comment": {
             "type": "string"
@@ -32496,8 +32497,8 @@
           "priority": {
             "description": "1 (highest) – 8 (lowest)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 8
           },
           "comment": {
             "type": "string"
@@ -33633,8 +33634,8 @@
           "local_clock_stratum": {
             "description": "Stratum advertised when using the local clock (1-15)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 16
           }
         },
         "additionalProperties": false
@@ -33735,8 +33736,8 @@
           },
           "data_bits": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 5,
+            "maximum": 8
           },
           "parity": {
             "type": "string",
@@ -33744,8 +33745,8 @@
           },
           "stop_bits": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 2
           },
           "flow_control": {
             "type": "string",
@@ -34171,7 +34172,7 @@
           },
           "channel": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "coordinate_format": {
@@ -34919,8 +34920,8 @@
           "size": {
             "description": "Packet size in bytes",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 28,
+            "maximum": 65535
           },
           "do_not_fragment": {
             "description": "Set IPv4 Don't Fragment (DF) flag for Path MTU discovery (e.g. size=1472)",
@@ -34992,7 +34993,7 @@
             "default": 5,
             "description": "Test duration in seconds",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "direction": {
@@ -35920,8 +35921,8 @@
           },
           "allocate_udp_ports_from": {
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 65535
           },
           "allowed_addresses4": {
             "type": "array",
@@ -36328,8 +36329,8 @@
           "size": {
             "description": "Packet size in bytes",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 28,
+            "maximum": 65535
           },
           "interface": {
             "description": "Outgoing interface",
@@ -36764,7 +36765,7 @@
           "file_limit": {
             "description": "Max capture file size in KiB",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "only_headers": {
@@ -37133,7 +37134,7 @@
           "cost": {
             "description": "Path cost for the overlay",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "secrets": {
@@ -37247,7 +37248,7 @@
           },
           "channel": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "sim_pin": {
@@ -37288,7 +37289,7 @@
           },
           "channel": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           }
         },
@@ -37475,13 +37476,13 @@
           "pps": {
             "description": "Target throughput in packets per second",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "mbps": {
             "description": "Target throughput in megabits per second",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "comment": {
@@ -37611,7 +37612,7 @@
           },
           "threshold": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991,
             "description": "Rate threshold in bits/second"
           },
@@ -37720,7 +37721,7 @@
           },
           "threshold": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "on_event": {
@@ -38096,12 +38097,15 @@
           "capacity_mbps": {
             "default": 1000,
             "description": "Link rated speed in Mbit/s (e.g. 1000 for gig)",
-            "type": "number"
+            "type": "number",
+            "exclusiveMinimum": 0
           },
           "monthly_growth_pct": {
             "default": 10,
             "description": "Assumed month-over-month traffic growth %",
-            "type": "number"
+            "type": "number",
+            "minimum": -99,
+            "maximum": 1000
           }
         },
         "required": ["interface", "capacity_mbps", "monthly_growth_pct"],
@@ -39459,7 +39463,7 @@
           "duration": {
             "default": 10,
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           }
         },
@@ -39606,13 +39610,13 @@
           },
           "disk_lines_per_file": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "disk_file_count": {
             "description": "Number of files used to store log (target=disk)",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "disk_stop_on_full": {
@@ -39622,7 +39626,7 @@
           "memory_lines": {
             "description": "Lines kept for target=memory",
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991
           },
           "memory_stop_on_full": {

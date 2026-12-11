@@ -161,7 +161,7 @@ export const iotTelemetryTools: ToolModule = [
     inputSchema: {
       enabled: z.boolean().optional(),
       port: z.string().optional(),
-      channel: z.number().int().optional(),
+      channel: z.number().int().min(0).optional(),
       coordinate_format: z.enum(["dd", "dms", "ddm"]).optional(),
       set_system_time: z.boolean().optional(),
     },

@@ -95,7 +95,7 @@ export const vlanTools: ToolModule = [
       " Returns a table of matching VLAN interfaces, or a not-found message when no entries match the filters.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial name match"),
-      vlan_id_filter: z.number().int().optional(),
+      vlan_id_filter: z.number().int().min(1).max(4094).optional(),
       interface_filter: z.string().optional().describe("Exact parent interface name"),
       disabled_only: z.boolean().default(false),
     },

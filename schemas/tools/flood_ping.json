@@ -17,8 +17,8 @@
     "size": {
       "description": "Packet size in bytes",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 28,
+      "maximum": 65535
     },
     "interface": {
       "description": "Outgoing interface",

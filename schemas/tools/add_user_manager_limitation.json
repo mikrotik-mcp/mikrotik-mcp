@@ -50,8 +50,8 @@
     "rate_limit_priority": {
       "description": "Queue priority (1-8)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 8
     },
     "download_limit": {
       "description": "Download transfer cap in bytes, e.g. '5G'",

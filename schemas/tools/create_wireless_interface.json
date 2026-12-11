@@ -95,8 +95,8 @@
     "antenna_gain": {
       "description": "Legacy: antenna gain in dBi used for tx-power calculations",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 50
     },
     "wds_mode": {
       "description": "Legacy: WDS mode",
@@ -118,8 +118,8 @@
     "tx_power": {
       "description": "Legacy: manual transmit power in dBm",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": -30,
+      "maximum": 40
     },
     "tx_power_mode": {
       "description": "Legacy: how tx-power is determined",

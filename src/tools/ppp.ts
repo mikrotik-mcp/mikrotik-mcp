@@ -43,9 +43,15 @@ export const pppTools: ToolModule = [
       change_tcp_mss: ChangeTcpMss.optional(),
       only_one: OnlyOne.optional().describe("Allow only one session per user"),
       bridge: z.string().optional(),
-      bridge_horizon: z.number().int().optional().describe("Bridge split-horizon group"),
-      bridge_path_cost: z.number().int().optional().describe("Bridge port path cost"),
-      bridge_port_priority: z.number().int().optional().describe("Bridge port priority"),
+      bridge_horizon: z.number().int().min(0).optional().describe("Bridge split-horizon group"),
+      bridge_path_cost: z.number().int().min(1).optional().describe("Bridge port path cost"),
+      bridge_port_priority: z
+        .number()
+        .int()
+        .min(0)
+        .max(240)
+        .optional()
+        .describe("Bridge port priority"),
       dhcpv6_pd_pool: z.string().optional().describe("IPv6 prefix delegation pool name"),
       on_up: z.string().optional().describe("Script to run when the session connects"),
       on_down: z.string().optional().describe("Script to run when the session disconnects"),
@@ -168,9 +174,15 @@ export const pppTools: ToolModule = [
       change_tcp_mss: ChangeTcpMss.optional(),
       only_one: OnlyOne.optional(),
       bridge: z.string().optional(),
-      bridge_horizon: z.number().int().optional().describe("Bridge split-horizon group"),
-      bridge_path_cost: z.number().int().optional().describe("Bridge port path cost"),
-      bridge_port_priority: z.number().int().optional().describe("Bridge port priority"),
+      bridge_horizon: z.number().int().min(0).optional().describe("Bridge split-horizon group"),
+      bridge_path_cost: z.number().int().min(1).optional().describe("Bridge port path cost"),
+      bridge_port_priority: z
+        .number()
+        .int()
+        .min(0)
+        .max(240)
+        .optional()
+        .describe("Bridge port priority"),
       dhcpv6_pd_pool: z.string().optional().describe("IPv6 prefix delegation pool name"),
       on_up: z.string().optional().describe("Script to run when the session connects"),
       on_down: z.string().optional().describe("Script to run when the session disconnects"),
@@ -267,8 +279,18 @@ export const pppTools: ToolModule = [
       remote_address: z.string().optional(),
       routes: z.string().optional().describe("Routes added while this client is connected"),
       caller_id: z.string().optional(),
-      limit_bytes_in: z.number().int().optional().describe("Max bytes the client may upload"),
-      limit_bytes_out: z.number().int().optional().describe("Max bytes the client may download"),
+      limit_bytes_in: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("Max bytes the client may upload"),
+      limit_bytes_out: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("Max bytes the client may download"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -371,8 +393,18 @@ export const pppTools: ToolModule = [
       remote_address: z.string().optional(),
       routes: z.string().optional().describe("Routes added while this client is connected"),
       caller_id: z.string().optional(),
-      limit_bytes_in: z.number().int().optional().describe("Max bytes the client may upload"),
-      limit_bytes_out: z.number().int().optional().describe("Max bytes the client may download"),
+      limit_bytes_in: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("Max bytes the client may upload"),
+      limit_bytes_out: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("Max bytes the client may download"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },

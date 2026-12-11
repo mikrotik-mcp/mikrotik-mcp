@@ -52,7 +52,7 @@ Creates a bridge interface (`/interface bridge`) — combines multiple interface
 | `mvrp`                        | No       | Enable Multiple VLAN Registration Protocol `{"type":"boolean"}`                                                                                    |
 | `forward_delay`               | No       | STP forward delay timer, e.g. '15s' `{"type":"string"}`                                                                                            |
 | `max_message_age`             | No       | STP maximum message age, e.g. '20s' `{"type":"string"}`                                                                                            |
-| `transmit_hold_count`         | No       | STP transmit hold count `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                |
+| `transmit_hold_count`         | No       | STP transmit hold count `{"type":"integer","minimum":1,"maximum":10}`                                                                              |
 
 ## list_bridges
 
@@ -111,7 +111,7 @@ Modifies settings on an existing bridge interface (`/interface bridge set`). Use
 | `mvrp`                        | No       | Enable Multiple VLAN Registration Protocol `{"type":"boolean"}`                                                                                                                                                                                              |
 | `forward_delay`               | No       | STP forward delay timer, e.g. '15s' `{"type":"string"}`                                                                                                                                                                                                      |
 | `max_message_age`             | No       | STP maximum message age, e.g. '20s' `{"type":"string"}`                                                                                                                                                                                                      |
-| `transmit_hold_count`         | No       | STP transmit hold count `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                          |
+| `transmit_hold_count`         | No       | STP transmit hold count `{"type":"integer","minimum":1,"maximum":10}`                                                                                                                                                                                        |
 
 ## remove_bridge
 
@@ -141,9 +141,9 @@ Enslaves an interface as a member port of a bridge (`/interface bridge port add`
 | `ingress_filtering`       | No       | Drop ingress frames tagged with a VLAN the port isn't a member of `{"type":"boolean"}`                                                      |
 | `tag_stacking`            | No       | Force an extra VLAN tag (Q-in-Q) on ingress `{"type":"boolean"}`                                                                            |
 | `priority`                | No       | STP port priority, e.g. '0x80' `{"type":"string"}`                                                                                          |
-| `path_cost`               | No       | STP path cost for this port `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                     |
-| `internal_path_cost`      | No       | MSTP internal path cost `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                         |
-| `horizon`                 | No       | Split-horizon group number for forwarding isolation `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`             |
+| `path_cost`               | No       | STP path cost for this port `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                     |
+| `internal_path_cost`      | No       | MSTP internal path cost `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                         |
+| `horizon`                 | No       | Split-horizon group number for forwarding isolation `{"type":"integer","minimum":0,"maximum":9007199254740991}`                             |
 | `learn`                   | No       | MAC address learning mode `{"type":"string","enum":["auto","yes","no"]}`                                                                    |
 | `edge`                    | No       | STP edge-port setting `{"type":"string","enum":["auto","no","yes","no-discover","yes-discover"]}`                                           |
 | `point_to_point`          | No       | STP point-to-point link setting `{"type":"string","enum":["auto","yes","no"]}`                                                              |

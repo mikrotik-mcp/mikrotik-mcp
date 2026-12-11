@@ -16,19 +16,19 @@ description: "GRE6, IPIPv6, EoIPv6, and 6to4 IPv6 encapsulation tunnels (`/inter
 
 Creates an IPv6 encapsulation tunnel interface: `/interface gre6 add`, `/interface ipipv6 add`, `/interface eoipv6 add`, or `/interface 6to4 add`. For IPv4 tunnels use create_gre_tunnel / create_ipip_tunnel / create_eoip_tunnel.
 
-| Parameter        | Required | Definition                                                                                                |
-| ---------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `type`           | Yes      | Tunnel type: gre6, ipipv6, eoipv6, or 6to4 `{"type":"string","enum":["gre6","ipipv6","eoipv6","6to4"]}`   |
-| `name`           | Yes      | Tunnel interface name, e.g. 'gre6-branch' `{"type":"string","pattern":"^\\S+$"}`                          |
-| `remote_address` | No       | Remote IPv6 (or IPv4 for 6to4) endpoint address `{"type":"string"}`                                       |
-| `local_address`  | No       | Local endpoint address `{"type":"string"}`                                                                |
-| `tunnel_id`      | No       | Required for eoipv6 (0-65535) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `keepalive`      | No       | `{"type":"string"}`                                                                                       |
-| `clamp_tcp_mss`  | No       | `{"type":"boolean"}`                                                                                      |
-| `ipsec_secret`   | No       | `{"type":"string"}`                                                                                       |
-| `mtu`            | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                         |
-| `comment`        | No       | `{"type":"string"}`                                                                                       |
-| `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                                                                      |
+| Parameter        | Required | Definition                                                                                              |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `type`           | Yes      | Tunnel type: gre6, ipipv6, eoipv6, or 6to4 `{"type":"string","enum":["gre6","ipipv6","eoipv6","6to4"]}` |
+| `name`           | Yes      | Tunnel interface name, e.g. 'gre6-branch' `{"type":"string","pattern":"^\\S+$"}`                        |
+| `remote_address` | No       | Remote IPv6 (or IPv4 for 6to4) endpoint address `{"type":"string"}`                                     |
+| `local_address`  | No       | Local endpoint address `{"type":"string"}`                                                              |
+| `tunnel_id`      | No       | Required for eoipv6 (0-65535) `{"type":"integer","minimum":0,"maximum":65535}`                          |
+| `keepalive`      | No       | `{"type":"string"}`                                                                                     |
+| `clamp_tcp_mss`  | No       | `{"type":"boolean"}`                                                                                    |
+| `ipsec_secret`   | No       | `{"type":"string"}`                                                                                     |
+| `mtu`            | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                       |
+| `comment`        | No       | `{"type":"string"}`                                                                                     |
+| `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                                                                    |
 
 ## list_ipv6_tunnels
 
@@ -54,7 +54,7 @@ Modifies an existing `gre6`, `ipipv6`, `eoipv6`, or `6to4` tunnel (`/interface <
 | `new_name`       | No       | Optional new name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                                     |
 | `remote_address` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `local_address`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `tunnel_id`      | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `tunnel_id`      | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                                                                                                                             |
 | `keepalive`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `clamp_tcp_mss`  | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `ipsec_secret`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |

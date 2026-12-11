@@ -16,7 +16,8 @@
       "type": "string"
     },
     "price": {
-      "type": "number"
+      "type": "number",
+      "minimum": 0
     },
     "starts_when": {
       "type": "string",

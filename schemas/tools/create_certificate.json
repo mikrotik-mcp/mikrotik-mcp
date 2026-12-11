@@ -15,14 +15,14 @@
       "default": 2048,
       "description": "RSA key size in bits",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1024,
+      "maximum": 8192
     },
     "days_valid": {
       "default": 365,
       "description": "Validity period in days",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "key_usage": {

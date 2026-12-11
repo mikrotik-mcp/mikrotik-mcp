@@ -30,22 +30,22 @@ No tool-specific parameters.
 
 Create a PIM-SM protocol instance (`/routing pimsm instance`). An instance is required before any interface templates or static RPs can be added — it anchors the address family (ipv4/ipv6) and VRF that multicast routing runs in. Once created, bind interfaces with add_pimsm_interface_template and add RPs with add_pimsm_rp. Returns the detail of the newly created instance including its name and settings.
 
-| Parameter                 | Required | Definition                                                                                                                         |
-| ------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                    | Yes      | Unique instance name `{"type":"string"}`                                                                                           |
-| `afi`                     | Yes      | Address family `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                                                         |
-| `vrf`                     | No       | `{"type":"string"}`                                                                                                                |
-| `rp_set`                  | No       | Static RP-set name, if used `{"type":"string"}`                                                                                    |
-| `ssm_range`               | No       | Source-Specific Multicast group range(s) for this instance `{"type":"string"}`                                                     |
-| `rp_hash_mask_length`     | No       | RP hash mask length for group-to-RP mapping `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`            |
-| `rp_static_override`      | No       | Static RP entries override dynamically learned (BSR) RPs `{"type":"boolean"}`                                                      |
-| `switch_to_spt`           | No       | Switch from the shared (RP) tree to the shortest-path tree `{"type":"boolean"}`                                                    |
-| `switch_to_spt_bytes`     | No       | Traffic threshold in bytes before switching to the SPT `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `switch_to_spt_interval`  | No       | SPT switchover measurement interval, e.g. "1m" `{"type":"string"}`                                                                 |
-| `bsm_forward_back`        | No       | Forward bootstrap (BSM) messages back out the receiving interface `{"type":"boolean"}`                                             |
-| `crp_advertise_contained` | No       | Candidate-RP advertises only contained group ranges `{"type":"boolean"}`                                                           |
-| `comment`                 | No       | `{"type":"string"}`                                                                                                                |
-| `disabled`                | Yes      | `{"default":false,"type":"boolean"}`                                                                                               |
+| Parameter                 | Required | Definition                                                                                                         |
+| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `name`                    | Yes      | Unique instance name `{"type":"string"}`                                                                           |
+| `afi`                     | Yes      | Address family `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                                         |
+| `vrf`                     | No       | `{"type":"string"}`                                                                                                |
+| `rp_set`                  | No       | Static RP-set name, if used `{"type":"string"}`                                                                    |
+| `ssm_range`               | No       | Source-Specific Multicast group range(s) for this instance `{"type":"string"}`                                     |
+| `rp_hash_mask_length`     | No       | RP hash mask length for group-to-RP mapping `{"type":"integer","minimum":0,"maximum":128}`                         |
+| `rp_static_override`      | No       | Static RP entries override dynamically learned (BSR) RPs `{"type":"boolean"}`                                      |
+| `switch_to_spt`           | No       | Switch from the shared (RP) tree to the shortest-path tree `{"type":"boolean"}`                                    |
+| `switch_to_spt_bytes`     | No       | Traffic threshold in bytes before switching to the SPT `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `switch_to_spt_interval`  | No       | SPT switchover measurement interval, e.g. "1m" `{"type":"string"}`                                                 |
+| `bsm_forward_back`        | No       | Forward bootstrap (BSM) messages back out the receiving interface `{"type":"boolean"}`                             |
+| `crp_advertise_contained` | No       | Candidate-RP advertises only contained group ranges `{"type":"boolean"}`                                           |
+| `comment`                 | No       | `{"type":"string"}`                                                                                                |
+| `disabled`                | Yes      | `{"default":false,"type":"boolean"}`                                                                               |
 
 ## remove_pimsm_instance
 
@@ -71,20 +71,20 @@ No tool-specific parameters.
 
 Activate PIM-SM on one or more interfaces by creating an interface template (`/routing pimsm interface-template`). Binds a physical or logical interface (or interface-list) to an existing PIM-SM instance and sets DR election priority and hello interval (e.g. hello_period="30s"). Requires the parent instance to exist first — use add_pimsm_instance. To configure static RPs for that instance use add_pimsm_rp instead. Returns the new template's `.id` (e.g. '*1') if RouterOS echoes it back from the add command, or a plain success message; use list_pimsm_interface_templates to look it up afterwards.
 
-| Parameter               | Required | Definition                                                                                       |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `instance`              | Yes      | PIM-SM instance name `{"type":"string"}`                                                         |
-| `interfaces`            | Yes      | Interface or interface-list name `{"type":"string"}`                                             |
-| `priority`              | No       | DR election priority `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `hello_period`          | No       | Hello interval, e.g. "30s" `{"type":"string"}`                                                   |
-| `hello_delay`           | No       | Max random delay before the first Hello, e.g. "5s" `{"type":"string"}`                           |
-| `join_prune_period`     | No       | Interval between periodic Join/Prune messages, e.g. "1m" `{"type":"string"}`                     |
-| `join_tracking_support` | No       | Enable explicit Join/Prune tracking support `{"type":"boolean"}`                                 |
-| `override_interval`     | No       | Randomized Join override interval, e.g. "2s500ms" `{"type":"string"}`                            |
-| `propagation_delay`     | No       | Expected link propagation delay, e.g. "500ms" `{"type":"string"}`                                |
-| `source_addresses`      | No       | Source IP address(es) used for PIM messages on these interfaces `{"type":"string"}`              |
-| `comment`               | No       | `{"type":"string"}`                                                                              |
-| `disabled`              | Yes      | `{"default":false,"type":"boolean"}`                                                             |
+| Parameter               | Required | Definition                                                                          |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------- |
+| `instance`              | Yes      | PIM-SM instance name `{"type":"string"}`                                            |
+| `interfaces`            | Yes      | Interface or interface-list name `{"type":"string"}`                                |
+| `priority`              | No       | DR election priority `{"type":"integer","minimum":0,"maximum":4294967295}`          |
+| `hello_period`          | No       | Hello interval, e.g. "30s" `{"type":"string"}`                                      |
+| `hello_delay`           | No       | Max random delay before the first Hello, e.g. "5s" `{"type":"string"}`              |
+| `join_prune_period`     | No       | Interval between periodic Join/Prune messages, e.g. "1m" `{"type":"string"}`        |
+| `join_tracking_support` | No       | Enable explicit Join/Prune tracking support `{"type":"boolean"}`                    |
+| `override_interval`     | No       | Randomized Join override interval, e.g. "2s500ms" `{"type":"string"}`               |
+| `propagation_delay`     | No       | Expected link propagation delay, e.g. "500ms" `{"type":"string"}`                   |
+| `source_addresses`      | No       | Source IP address(es) used for PIM messages on these interfaces `{"type":"string"}` |
+| `comment`               | No       | `{"type":"string"}`                                                                 |
+| `disabled`              | Yes      | `{"default":false,"type":"boolean"}`                                                |
 
 ## remove_pimsm_interface_template
 

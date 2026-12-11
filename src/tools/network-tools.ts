@@ -83,7 +83,7 @@ export const networkToolTools: ToolModule = [
         .describe("Number of echo requests (1-100)"),
       interface: z.string().optional().describe("Outgoing interface"),
       src_address: z.string().optional().describe("Source address to ping from"),
-      size: z.number().int().optional().describe("Packet size in bytes"),
+      size: z.number().int().min(28).max(65535).optional().describe("Packet size in bytes"),
       do_not_fragment: z
         .boolean()
         .optional()
@@ -187,7 +187,7 @@ export const networkToolTools: ToolModule = [
       "For reachability checks use `ping`; for path diagnostics use `traceroute`.",
     inputSchema: {
       address: z.string().describe("Target running a bandwidth-test server"),
-      duration: z.number().int().default(5).describe("Test duration in seconds"),
+      duration: z.number().int().min(1).default(5).describe("Test duration in seconds"),
       direction: z.enum(["receive", "transmit", "both"]).default("receive"),
       user: z.string().optional().describe("Username for the bandwidth-test server"),
       password: z.string().optional().describe("Password for the bandwidth-test server"),

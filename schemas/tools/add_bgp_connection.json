@@ -14,8 +14,8 @@
     "remote_as": {
       "description": "Peer AS number (remote.as)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 4294967295
     },
     "remote_port": {
       "description": "Peer TCP port (remote.port)",
@@ -26,8 +26,8 @@
     "as": {
       "description": "Local AS number",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 4294967295
     },
     "local_role": {
       "description": "local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ibgp-rr-client, …",
@@ -101,8 +101,8 @@
     "input_allow_as": {
       "description": "Number of times own AS may appear in AS-path (input.allow-as)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 255
     },
     "input_ignore_as_path_len": {
       "description": "Ignore AS-path length in best-path selection (input.ignore-as-path-len)",

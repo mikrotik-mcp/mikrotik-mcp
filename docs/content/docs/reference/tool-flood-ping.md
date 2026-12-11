@@ -17,6 +17,6 @@ Sends a burst of ICMP echo requests as fast as possible to a target host or IP (
 | ------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
 | `address`     | Yes      | Target host or IP `{"type":"string"}`                                                                        |
 | `count`       | Yes      | Number of packets to send (bounds the run) `{"default":1000,"type":"integer","minimum":1,"maximum":1000000}` |
-| `size`        | No       | Packet size in bytes `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`             |
+| `size`        | No       | Packet size in bytes `{"type":"integer","minimum":28,"maximum":65535}`                                       |
 | `interface`   | No       | Outgoing interface `{"type":"string"}`                                                                       |
 | `src_address` | No       | Source address `{"type":"string"}`                                                                           |

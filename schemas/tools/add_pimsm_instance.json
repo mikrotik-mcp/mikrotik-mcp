@@ -27,8 +27,8 @@
     "rp_hash_mask_length": {
       "description": "RP hash mask length for group-to-RP mapping",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 128
     },
     "rp_static_override": {
       "description": "Static RP entries override dynamically learned (BSR) RPs",
@@ -41,7 +41,7 @@
     "switch_to_spt_bytes": {
       "description": "Traffic threshold in bytes before switching to the SPT",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 0,
       "maximum": 9007199254740991
     },
     "switch_to_spt_interval": {

@@ -13,8 +13,8 @@
     },
     "data_bits": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 5,
+      "maximum": 8
     },
     "parity": {
       "type": "string",
@@ -22,8 +22,8 @@
     },
     "stop_bits": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 2
     },
     "flow_control": {
       "type": "string",

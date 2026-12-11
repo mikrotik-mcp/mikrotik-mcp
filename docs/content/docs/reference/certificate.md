@@ -38,20 +38,20 @@ Retrieves full detail for a single named certificate (`/certificate print detail
 
 Creates an unsigned certificate template in the device store (`/certificate add`). Use as the first step in generating a local PKI certificate — sets subject fields (common-name, country, organization), RSA key size, validity period in days, and key-usage flags (e.g. 'tls-server', 'key-cert-sign'). The resulting certificate is NOT yet signed; call `sign_certificate` next to self-sign it or sign it with a named CA certificate. To register an externally generated cert/key file already on the device filesystem use `import_certificate`. Returns the created certificate's full detail including its name.
 
-| Parameter          | Required | Definition                                                                                                        |
-| ------------------ | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `name`             | Yes      | Name for the certificate `{"type":"string"}`                                                                      |
-| `common_name`      | Yes      | Common name (CN), e.g. a hostname or domain `{"type":"string"}`                                                   |
-| `key_size`         | Yes      | RSA key size in bits `{"default":2048,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`   |
-| `days_valid`       | Yes      | Validity period in days `{"default":365,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `key_usage`        | No       | Comma-separated key usages, e.g. 'tls-server' `{"type":"string"}`                                                 |
-| `country`          | No       | Country code (C), e.g. 'US' `{"type":"string"}`                                                                   |
-| `state`            | No       | State or province (ST) `{"type":"string"}`                                                                        |
-| `locality`         | No       | Locality / city (L) `{"type":"string"}`                                                                           |
-| `organization`     | No       | Organization (O) `{"type":"string"}`                                                                              |
-| `unit`             | No       | Organizational unit (OU) `{"type":"string"}`                                                                      |
-| `subject_alt_name` | No       | Subject Alternative Name(s), e.g. 'DNS:example.com,IP:1.2.3.4' `{"type":"string"}`                                |
-| `trusted`          | No       | Whether the certificate is trusted for chain verification `{"type":"boolean"}`                                    |
+| Parameter          | Required | Definition                                                                                        |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------- |
+| `name`             | Yes      | Name for the certificate `{"type":"string"}`                                                      |
+| `common_name`      | Yes      | Common name (CN), e.g. a hostname or domain `{"type":"string"}`                                   |
+| `key_size`         | Yes      | RSA key size in bits `{"default":2048,"type":"integer","minimum":1024,"maximum":8192}`            |
+| `days_valid`       | Yes      | Validity period in days `{"default":365,"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `key_usage`        | No       | Comma-separated key usages, e.g. 'tls-server' `{"type":"string"}`                                 |
+| `country`          | No       | Country code (C), e.g. 'US' `{"type":"string"}`                                                   |
+| `state`            | No       | State or province (ST) `{"type":"string"}`                                                        |
+| `locality`         | No       | Locality / city (L) `{"type":"string"}`                                                           |
+| `organization`     | No       | Organization (O) `{"type":"string"}`                                                              |
+| `unit`             | No       | Organizational unit (OU) `{"type":"string"}`                                                      |
+| `subject_alt_name` | No       | Subject Alternative Name(s), e.g. 'DNS:example.com,IP:1.2.3.4' `{"type":"string"}`                |
+| `trusted`          | No       | Whether the certificate is trusted for chain verification `{"type":"boolean"}`                    |
 
 ## sign_certificate
 

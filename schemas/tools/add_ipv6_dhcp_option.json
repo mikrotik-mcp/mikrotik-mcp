@@ -8,8 +8,8 @@
     },
     "code": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991,
+      "minimum": 1,
+      "maximum": 65535,
       "description": "Numeric DHCPv6 option code"
     },
     "value": {

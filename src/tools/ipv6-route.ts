@@ -122,7 +122,12 @@ export const ipv6RouteTools: ToolModule = [
       pref_src: z.string().optional(),
       check_gateway: z.string().optional().describe("'ping', 'arp', 'bfd' or 'none'"),
       vrf_interface: z.string().optional(),
-      route_tag: z.number().int().optional().describe("Route tag for matching in routing filters"),
+      route_tag: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("Route tag for matching in routing filters"),
       suppress_hw_offload: z
         .boolean()
         .optional()

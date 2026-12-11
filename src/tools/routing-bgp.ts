@@ -133,9 +133,15 @@ export const routingBgpTools: ToolModule = [
     inputSchema: {
       name: z.string().describe("Unique connection name"),
       remote_address: z.string().describe("Peer IP address (remote.address)"),
-      remote_as: z.number().int().optional().describe("Peer AS number (remote.as)"),
+      remote_as: z
+        .number()
+        .int()
+        .min(1)
+        .max(4294967295)
+        .optional()
+        .describe("Peer AS number (remote.as)"),
       remote_port: portNumber().optional().describe("Peer TCP port (remote.port)"),
-      as: z.number().int().optional().describe("Local AS number"),
+      as: z.number().int().min(1).max(4294967295).optional().describe("Local AS number"),
       local_role: z
         .string()
         .optional()
@@ -167,6 +173,8 @@ export const routingBgpTools: ToolModule = [
       input_allow_as: z
         .number()
         .int()
+        .min(0)
+        .max(255)
         .optional()
         .describe("Number of times own AS may appear in AS-path (input.allow-as)"),
       input_ignore_as_path_len: z
@@ -276,9 +284,9 @@ export const routingBgpTools: ToolModule = [
       unset: unsetProperties,
       name: z.string().describe("Existing BGP connection name"),
       remote_address: z.string().optional(),
-      remote_as: z.number().int().optional(),
+      remote_as: z.number().int().min(1).max(4294967295).optional(),
       remote_port: portNumber().optional(),
-      as: z.number().int().optional(),
+      as: z.number().int().min(1).max(4294967295).optional(),
       local_role: z.string().optional(),
       local_address: z.string().optional(),
       local_port: portNumber().optional(),
@@ -295,7 +303,7 @@ export const routingBgpTools: ToolModule = [
       listen: z.boolean().optional(),
       input_filter: z.string().optional(),
       input_accept_nlri: z.string().optional(),
-      input_allow_as: z.number().int().optional(),
+      input_allow_as: z.number().int().min(0).max(255).optional(),
       input_ignore_as_path_len: z.boolean().optional(),
       output_filter: z.string().optional(),
       output_network: z.string().optional(),
@@ -441,7 +449,7 @@ export const routingBgpTools: ToolModule = [
       "confirmation; verify with `list_bgp_templates`. Requires RouterOS v7 with the routing package.",
     inputSchema: {
       name: z.string().describe("Template name"),
-      as: z.number().int().optional().describe("Local AS number"),
+      as: z.number().int().min(1).max(4294967295).optional().describe("Local AS number"),
       router_id: z.string().optional(),
       cluster_id: z.string().optional().describe("Route-reflector cluster ID (cluster-id)"),
       address_families: z.string().optional().describe('e.g. "ip,ipv6"'),

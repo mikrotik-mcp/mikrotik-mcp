@@ -494,7 +494,7 @@ export const ipv6FirewallNatTools: ToolModule = [
       "Confirms success or returns the error message from the device.",
     inputSchema: {
       rule_id: z.string(),
-      destination: z.number().int().describe("0-based target position index"),
+      destination: z.number().int().min(0).describe("0-based target position index"),
     },
     async handler(a, ctx) {
       ctx.info(`Moving IPv6 firewall NAT rule: rule_id=${a.rule_id} to position ${a.destination}`);

@@ -27,7 +27,7 @@ export const floodPingTools: ToolModule = [
         .max(1000000)
         .default(1000)
         .describe("Number of packets to send (bounds the run)"),
-      size: z.number().int().optional().describe("Packet size in bytes"),
+      size: z.number().int().min(28).max(65535).optional().describe("Packet size in bytes"),
       interface: z.string().optional().describe("Outgoing interface"),
       src_address: z.string().optional().describe("Source address"),
     },

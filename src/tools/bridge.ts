@@ -102,7 +102,13 @@ export const bridgeTools: ToolModule = [
       mvrp: z.boolean().optional().describe("Enable Multiple VLAN Registration Protocol"),
       forward_delay: z.string().optional().describe("STP forward delay timer, e.g. '15s'"),
       max_message_age: z.string().optional().describe("STP maximum message age, e.g. '20s'"),
-      transmit_hold_count: z.number().int().optional().describe("STP transmit hold count"),
+      transmit_hold_count: z
+        .number()
+        .int()
+        .min(1)
+        .max(10)
+        .optional()
+        .describe("STP transmit hold count"),
     },
     async handler(a, ctx) {
       if ((a.arp_inspection || a.ip_source_guard) && !a.confirm_security_disruption)
@@ -273,7 +279,13 @@ export const bridgeTools: ToolModule = [
       mvrp: z.boolean().optional().describe("Enable Multiple VLAN Registration Protocol"),
       forward_delay: z.string().optional().describe("STP forward delay timer, e.g. '15s'"),
       max_message_age: z.string().optional().describe("STP maximum message age, e.g. '20s'"),
-      transmit_hold_count: z.number().int().optional().describe("STP transmit hold count"),
+      transmit_hold_count: z
+        .number()
+        .int()
+        .min(1)
+        .max(10)
+        .optional()
+        .describe("STP transmit hold count"),
     },
     async handler(a, ctx) {
       if ((a.arp_inspection || a.ip_source_guard) && !a.confirm_security_disruption)
@@ -385,11 +397,12 @@ export const bridgeTools: ToolModule = [
         .describe("Drop ingress frames tagged with a VLAN the port isn't a member of"),
       tag_stacking: z.boolean().optional().describe("Force an extra VLAN tag (Q-in-Q) on ingress"),
       priority: z.string().optional().describe("STP port priority, e.g. '0x80'"),
-      path_cost: z.number().int().optional().describe("STP path cost for this port"),
-      internal_path_cost: z.number().int().optional().describe("MSTP internal path cost"),
+      path_cost: z.number().int().min(1).optional().describe("STP path cost for this port"),
+      internal_path_cost: z.number().int().min(1).optional().describe("MSTP internal path cost"),
       horizon: z
         .number()
         .int()
+        .min(0)
         .optional()
         .describe("Split-horizon group number for forwarding isolation"),
       learn: PortLearn.optional().describe("MAC address learning mode"),

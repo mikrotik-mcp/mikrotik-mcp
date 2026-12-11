@@ -30,8 +30,8 @@
     },
     "min_prefix": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 128
     },
     "comment": {
       "type": "string"

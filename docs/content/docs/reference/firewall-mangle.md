@@ -211,10 +211,10 @@ Permanently deletes an IPv4 mangle rule (`/ip firewall mangle remove`) — verif
 
 Reorders an IPv4 mangle rule to a specific position (`/ip firewall mangle move`) — mangle rules are evaluated top-down, so position controls which rules fire first. For IPv4 filter reordering use move_filter_rule; for IPv6 mangle use move_ipv6_mangle_rule. rule_id takes the `.id` from list_mangle_rules; destination is the 0-based target index. Verifies the rule exists before moving.
 
-| Parameter     | Required | Definition                                                                                                |
-| ------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `rule_id`     | Yes      | `{"type":"string"}`                                                                                       |
-| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                                                |
+| ------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `rule_id`     | Yes      | `{"type":"string"}`                                                                       |
+| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 
 ## enable_mangle_rule
 

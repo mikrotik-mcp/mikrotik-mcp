@@ -37,17 +37,17 @@ description: "IPsec IKEv1/IKEv2: profiles, peers, identities, proposals, policie
 
 Creates an IPsec phase-1 profile (`/ip ipsec profile add`) — the IKE algorithm set (DH group, encryption, hash, lifetime, NAT-T, DPD) shared by one or more peers. A profile governs IKE negotiation only; for the ESP/AH parameters negotiated inside the tunnel use create_ipsec_proposal, for the remote endpoint use create_ipsec_peer, and for the authentication credentials use create_ipsec_identity. Returns the newly created profile's detail print including its name.
 
-| Parameter              | Required | Definition                                                                                               |
-| ---------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `name`                 | Yes      | Name for the new IPsec profile `{"type":"string"}`                                                       |
-| `dh_group`             | Yes      | Diffie-Hellman group, e.g. 'modp2048' `{"default":"modp2048","type":"string"}`                           |
-| `enc_algorithm`        | No       | Encryption algorithm, e.g. 'aes-256' `{"type":"string"}`                                                 |
-| `hash_algorithm`       | Yes      | Hash algorithm, e.g. 'sha256' `{"default":"sha256","type":"string"}`                                     |
-| `prf_algorithm`        | No       | PRF algorithm, e.g. 'auto' or 'sha256' `{"type":"string"}`                                               |
-| `lifetime`             | No       | Phase-1 lifetime, e.g. '1d' `{"type":"string"}`                                                          |
-| `nat_traversal`        | No       | Enable NAT-T `{"type":"boolean"}`                                                                        |
-| `dpd_interval`         | No       | Dead peer detection interval, e.g. '2m' `{"type":"string"}`                                              |
-| `dpd_maximum_failures` | No       | DPD max failures before drop `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter              | Required | Definition                                                                               |
+| ---------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `name`                 | Yes      | Name for the new IPsec profile `{"type":"string"}`                                       |
+| `dh_group`             | Yes      | Diffie-Hellman group, e.g. 'modp2048' `{"default":"modp2048","type":"string"}`           |
+| `enc_algorithm`        | No       | Encryption algorithm, e.g. 'aes-256' `{"type":"string"}`                                 |
+| `hash_algorithm`       | Yes      | Hash algorithm, e.g. 'sha256' `{"default":"sha256","type":"string"}`                     |
+| `prf_algorithm`        | No       | PRF algorithm, e.g. 'auto' or 'sha256' `{"type":"string"}`                               |
+| `lifetime`             | No       | Phase-1 lifetime, e.g. '1d' `{"type":"string"}`                                          |
+| `nat_traversal`        | No       | Enable NAT-T `{"type":"boolean"}`                                                        |
+| `dpd_interval`         | No       | Dead peer detection interval, e.g. '2m' `{"type":"string"}`                              |
+| `dpd_maximum_failures` | No       | DPD max failures before drop `{"type":"integer","minimum":1,"maximum":9007199254740991}` |
 
 ## list_ipsec_profiles
 
@@ -87,7 +87,7 @@ Updates an existing IPsec phase-1 profile (`/ip ipsec profile set`) by name — 
 | `lifetime`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `nat_traversal`        | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `dpd_interval`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `dpd_maximum_failures` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `dpd_maximum_failures` | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                                                                                                                                  |
 
 ## remove_ipsec_profile
 
@@ -281,25 +281,25 @@ Removes an IPsec phase-2 proposal (`/ip ipsec proposal remove`) by exact name. E
 
 Creates an IPsec policy (`/ip ipsec policy add`) — the traffic selector that decides which source/destination subnet pairs are encrypted, discarded, or passed through, and how (tunnel vs transport mode, which peer and proposal to use). A policy is the glue between traffic and a configured peer+proposal; for the peer endpoint use create_ipsec_peer, for ESP/AH algorithms use create_ipsec_proposal. action accepts 'encrypt' (default), 'discard', or 'none'; tunnel=true enables tunnel mode (site-to-site VPN); set template=true for a policy template used with generate_policy on the identity (road-warrior / dynamic-IP clients). src_address and dst_address are CIDR subnets, e.g. '10.0.0.0/24'. Returns the full policy table detail after creation.
 
-| Parameter        | Required | Definition                                                                                           |
-| ---------------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `peer`           | No       | Peer name this policy applies to `{"type":"string"}`                                                 |
-| `src_address`    | No       | Source subnet, e.g. '10.0.0.0/24' `{"type":"string"}`                                                |
-| `src_port`       | No       | Source port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}`                      |
-| `dst_address`    | No       | Destination subnet, e.g. '10.0.1.0/24' `{"type":"string"}`                                           |
-| `dst_port`       | No       | Destination port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}`                 |
-| `protocol`       | No       | `{"type":"string"}`                                                                                  |
-| `action`         | Yes      | `{"default":"encrypt","type":"string","enum":["encrypt","discard","none"]}`                          |
-| `level`          | No       | `{"type":"string","enum":["require","unique","use"]}`                                                |
-| `proposal`       | No       | Phase-2 proposal name `{"type":"string"}`                                                            |
-| `tunnel`         | Yes      | Tunnel mode (vs transport) `{"default":true,"type":"boolean"}`                                       |
-| `sa_src_address` | No       | `{"type":"string"}`                                                                                  |
-| `sa_dst_address` | No       | `{"type":"string"}`                                                                                  |
-| `priority`       | No       | Policy ordering priority `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `template`       | No       | Policy template (for dynamic policies) `{"type":"boolean"}`                                          |
-| `group`          | No       | Policy template group (when template=true) `{"type":"string"}`                                       |
-| `comment`        | No       | `{"type":"string"}`                                                                                  |
-| `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                                                                 |
+| Parameter        | Required | Definition                                                                           |
+| ---------------- | -------- | ------------------------------------------------------------------------------------ |
+| `peer`           | No       | Peer name this policy applies to `{"type":"string"}`                                 |
+| `src_address`    | No       | Source subnet, e.g. '10.0.0.0/24' `{"type":"string"}`                                |
+| `src_port`       | No       | Source port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}`      |
+| `dst_address`    | No       | Destination subnet, e.g. '10.0.1.0/24' `{"type":"string"}`                           |
+| `dst_port`       | No       | Destination port to match (0 = any) `{"type":"integer","minimum":1,"maximum":65535}` |
+| `protocol`       | No       | `{"type":"string"}`                                                                  |
+| `action`         | Yes      | `{"default":"encrypt","type":"string","enum":["encrypt","discard","none"]}`          |
+| `level`          | No       | `{"type":"string","enum":["require","unique","use"]}`                                |
+| `proposal`       | No       | Phase-2 proposal name `{"type":"string"}`                                            |
+| `tunnel`         | Yes      | Tunnel mode (vs transport) `{"default":true,"type":"boolean"}`                       |
+| `sa_src_address` | No       | `{"type":"string"}`                                                                  |
+| `sa_dst_address` | No       | `{"type":"string"}`                                                                  |
+| `priority`       | No       | Policy ordering priority `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `template`       | No       | Policy template (for dynamic policies) `{"type":"boolean"}`                          |
+| `group`          | No       | Policy template group (when template=true) `{"type":"string"}`                       |
+| `comment`        | No       | `{"type":"string"}`                                                                  |
+| `disabled`       | Yes      | `{"default":false,"type":"boolean"}`                                                 |
 
 ## list_ipsec_policies
 

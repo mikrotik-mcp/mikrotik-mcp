@@ -65,10 +65,11 @@ export const ipSettingsTools: ToolModule = [
       max_neighbor_entries: z
         .number()
         .int()
+        .min(1)
         .optional()
         .describe("Hard ceiling on the IPv4 ARP/neighbor table."),
       arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or '1m'."),
-      icmp_rate_limit: z.number().int().optional().describe("ICMP error rate limit."),
+      icmp_rate_limit: z.number().int().min(0).optional().describe("ICMP error rate limit."),
       icmp_rate_mask: z
         .string()
         .optional()
@@ -140,7 +141,7 @@ export const ipSettingsTools: ToolModule = [
     inputSchema: {
       enabled: z.enum(["auto", "yes", "no"]).optional().describe("Connection tracking mode"),
       loose_tcp_tracking: z.boolean().optional().describe("Allow TCP connections without SYN"),
-      max_entries: z.number().int().optional().describe("Maximum tracked connections"),
+      max_entries: z.number().int().min(1).optional().describe("Maximum tracked connections"),
       tcp_established_timeout: z.string().optional().describe("e.g. '1d' or '1h'"),
       tcp_syn_sent_timeout: z.string().optional().describe("e.g. '5s'"),
       tcp_syn_received_timeout: z.string().optional().describe("e.g. '5s'"),

@@ -11,7 +11,7 @@
       "default": 5,
       "description": "Test duration in seconds",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "direction": {

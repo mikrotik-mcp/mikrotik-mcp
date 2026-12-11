@@ -27,6 +27,7 @@ export const certStewardTools: ToolModule = [
       warn_within_days: z
         .number()
         .int()
+        .min(1)
         .default(30)
         .describe("Flag certificates expiring within this many days as 'expiring soon'"),
     },

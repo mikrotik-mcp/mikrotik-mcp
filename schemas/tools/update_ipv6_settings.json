@@ -23,19 +23,19 @@
     },
     "max_neighbor_entries": {
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "min_neighbor_entries": {
       "description": "Lower threshold for the IPv6 neighbor cache below which entries are not reclaimed.",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "soft_max_neighbor_entries": {
       "description": "Soft ceiling for the IPv6 neighbor cache before aggressive garbage collection.",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "stale_neighbor_timeout": {

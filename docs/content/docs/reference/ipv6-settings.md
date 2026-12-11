@@ -37,16 +37,16 @@ max_neighbor_entries: integer cap on the IPv6 neighbor cache.
 
 Returns the updated `/ipv6 settings print` output on success.
 
-| Parameter                         | Required | Definition                                                                                                                                                     |
-| --------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `disable_ipv6`                    | No       | `{"type":"boolean"}`                                                                                                                                           |
-| `forward`                         | No       | `{"type":"boolean"}`                                                                                                                                           |
-| `accept_redirects`                | No       | `{"type":"string","enum":["yes","no","yes-if-forwarding-disabled"]}`                                                                                           |
-| `accept_router_advertisements`    | No       | `{"type":"string","enum":["yes","no","yes-if-forwarding-disabled"]}`                                                                                           |
-| `accept_router_advertisements_on` | No       | Interface list on which to accept router advertisements (e.g. 'all'). `{"type":"string"}`                                                                      |
-| `max_neighbor_entries`            | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                    |
-| `min_neighbor_entries`            | No       | Lower threshold for the IPv6 neighbor cache below which entries are not reclaimed. `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `soft_max_neighbor_entries`       | No       | Soft ceiling for the IPv6 neighbor cache before aggressive garbage collection. `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`     |
-| `stale_neighbor_timeout`          | No       | Time a stale IPv6 neighbor entry is kept before revalidation (e.g. '60'). `{"type":"string"}`                                                                  |
-| `multipath_hash_policy`           | No       | Hashing fields for ECMP multipath route selection: l3, l4, or l3-inner. `{"type":"string","enum":["l3","l4","l3-inner"]}`                                      |
-| `allow_fast_path`                 | No       | Allow IPv6 FastPath processing. `{"type":"boolean"}`                                                                                                           |
+| Parameter                         | Required | Definition                                                                                                                                     |
+| --------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `disable_ipv6`                    | No       | `{"type":"boolean"}`                                                                                                                           |
+| `forward`                         | No       | `{"type":"boolean"}`                                                                                                                           |
+| `accept_redirects`                | No       | `{"type":"string","enum":["yes","no","yes-if-forwarding-disabled"]}`                                                                           |
+| `accept_router_advertisements`    | No       | `{"type":"string","enum":["yes","no","yes-if-forwarding-disabled"]}`                                                                           |
+| `accept_router_advertisements_on` | No       | Interface list on which to accept router advertisements (e.g. 'all'). `{"type":"string"}`                                                      |
+| `max_neighbor_entries`            | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                    |
+| `min_neighbor_entries`            | No       | Lower threshold for the IPv6 neighbor cache below which entries are not reclaimed. `{"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `soft_max_neighbor_entries`       | No       | Soft ceiling for the IPv6 neighbor cache before aggressive garbage collection. `{"type":"integer","minimum":1,"maximum":9007199254740991}`     |
+| `stale_neighbor_timeout`          | No       | Time a stale IPv6 neighbor entry is kept before revalidation (e.g. '60'). `{"type":"string"}`                                                  |
+| `multipath_hash_policy`           | No       | Hashing fields for ECMP multipath route selection: l3, l4, or l3-inner. `{"type":"string","enum":["l3","l4","l3-inner"]}`                      |
+| `allow_fast_path`                 | No       | Allow IPv6 FastPath processing. `{"type":"boolean"}`                                                                                           |

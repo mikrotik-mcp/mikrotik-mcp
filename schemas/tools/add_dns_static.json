@@ -34,8 +34,8 @@
     },
     "mx_preference": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 65535
     },
     "mx_exchange": {
       "type": "string"
@@ -45,13 +45,13 @@
     },
     "srv_priority": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 65535
     },
     "srv_weight": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 65535
     },
     "srv_port": {
       "type": "integer",

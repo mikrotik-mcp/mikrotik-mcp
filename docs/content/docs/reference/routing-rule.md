@@ -47,7 +47,7 @@ Add a policy routing rule (`/routing rule add`) to steer matched packets into a 
 | `dst_address`  | No       | Destination prefix `{"type":"string"}`                                                               |
 | `routing_mark` | No       | Match packets carrying this routing-mark `{"type":"string"}`                                         |
 | `interface`    | No       | Match this incoming interface `{"type":"string"}`                                                    |
-| `min_prefix`   | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                          |
+| `min_prefix`   | No       | `{"type":"integer","minimum":0,"maximum":128}`                                                       |
 | `comment`      | No       | `{"type":"string"}`                                                                                  |
 | `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                                                                 |
 | `place_before` | No       | Insert before this rule id to control ordering `{"type":"string"}`                                   |
@@ -68,7 +68,7 @@ Modify an existing policy routing rule (`/routing rule set`) by its `.id` (obtai
 | `dst_address`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `routing_mark` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `interface`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `min_prefix`   | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `min_prefix`   | No       | `{"type":"integer","minimum":0,"maximum":128}`                                                                                                                                                                                                               |
 | `comment`      | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 

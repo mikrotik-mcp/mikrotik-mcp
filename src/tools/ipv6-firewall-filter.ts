@@ -528,7 +528,7 @@ export const ipv6FirewallFilterTools: ToolModule = [
       "rule_id takes the `.id` from list_ipv6_filter_rules; destination is the 0-based target position index.",
     inputSchema: {
       rule_id: z.string(),
-      destination: z.number().int().describe("0-based target position index"),
+      destination: z.number().int().min(0).describe("0-based target position index"),
     },
     async handler(a, ctx) {
       ctx.info(

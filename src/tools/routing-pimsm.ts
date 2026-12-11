@@ -57,6 +57,8 @@ export const routingPimsmTools: ToolModule = [
       rp_hash_mask_length: z
         .number()
         .int()
+        .min(0)
+        .max(128)
         .optional()
         .describe("RP hash mask length for group-to-RP mapping"),
       rp_static_override: z
@@ -70,6 +72,7 @@ export const routingPimsmTools: ToolModule = [
       switch_to_spt_bytes: z
         .number()
         .int()
+        .min(0)
         .optional()
         .describe("Traffic threshold in bytes before switching to the SPT"),
       switch_to_spt_interval: z
@@ -183,7 +186,7 @@ export const routingPimsmTools: ToolModule = [
     inputSchema: {
       instance: z.string().describe("PIM-SM instance name"),
       interfaces: z.string().describe("Interface or interface-list name"),
-      priority: z.number().int().optional().describe("DR election priority"),
+      priority: z.number().int().min(0).max(4294967295).optional().describe("DR election priority"),
       hello_period: z.string().optional().describe('Hello interval, e.g. "30s"'),
       hello_delay: z
         .string()

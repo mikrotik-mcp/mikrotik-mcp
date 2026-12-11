@@ -16,8 +16,8 @@
     },
     "allocate_udp_ports_from": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 65535
     },
     "allowed_addresses4": {
       "type": "array",

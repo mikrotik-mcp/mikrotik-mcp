@@ -78,8 +78,8 @@ export const queueTools: ToolModule = [
       kind: QueueKind.default("cake"),
       cake_flowmode: CakeFlowmode.optional(),
       cake_nat: z.boolean().optional(),
-      cake_overhead: z.number().int().optional(),
-      cake_mpu: z.number().int().optional(),
+      cake_overhead: z.number().int().min(-64).max(256).optional(),
+      cake_mpu: z.number().int().min(0).max(256).optional(),
       cake_diffserv: CakeDiffserv.optional(),
       cake_ack_filter: CakeAckFilter.optional(),
       cake_rtt: z.string().optional().describe('Round-trip time e.g. "50ms", "100ms"'),
@@ -96,7 +96,7 @@ export const queueTools: ToolModule = [
       cake_autorate_ingress: z.boolean().optional().describe("Automatic ingress rate estimation"),
       cake_memlimit: z.string().optional().describe("Override CAKE buffer memory limit"),
       pcq_rate: z.string().optional().describe('Bandwidth per flow e.g. "1M", "512k"'),
-      pcq_limit: z.number().int().optional(),
+      pcq_limit: z.number().int().min(1).optional(),
       pcq_classifier: z
         .string()
         .optional()
@@ -104,6 +104,7 @@ export const queueTools: ToolModule = [
       pcq_total_limit: z
         .number()
         .int()
+        .min(1)
         .optional()
         .describe("Total packet limit across all PCQ sub-queues"),
       pcq_burst_rate: z.string().optional().describe('PCQ burst rate e.g. "1M"'),
@@ -112,36 +113,44 @@ export const queueTools: ToolModule = [
       pcq_src_address_mask: z
         .number()
         .int()
+        .min(0)
+        .max(32)
         .optional()
         .describe("IPv4 src classifier mask bits (0-32)"),
       pcq_dst_address_mask: z
         .number()
         .int()
+        .min(0)
+        .max(32)
         .optional()
         .describe("IPv4 dst classifier mask bits (0-32)"),
       pcq_src_address6_mask: z
         .number()
         .int()
+        .min(0)
+        .max(128)
         .optional()
         .describe("IPv6 src classifier mask bits (0-128)"),
       pcq_dst_address6_mask: z
         .number()
         .int()
+        .min(0)
+        .max(128)
         .optional()
         .describe("IPv6 dst classifier mask bits (0-128)"),
-      pfifo_limit: z.number().int().optional(),
-      bfifo_limit: z.number().int().optional(),
-      sfq_perturb: z.number().int().optional(),
-      sfq_allot: z.number().int().optional(),
-      fq_codel_limit: z.number().int().optional(),
-      fq_codel_quantum: z.number().int().optional(),
+      pfifo_limit: z.number().int().min(1).optional(),
+      bfifo_limit: z.number().int().min(1).optional(),
+      sfq_perturb: z.number().int().min(1).optional(),
+      sfq_allot: z.number().int().min(64).optional(),
+      fq_codel_limit: z.number().int().min(1).optional(),
+      fq_codel_quantum: z.number().int().min(64).optional(),
       fq_codel_target: z.string().optional().describe('Time e.g. "5ms", "100ms"'),
       fq_codel_interval: z.string().optional().describe('Time e.g. "5ms", "100ms"'),
-      red_limit: z.number().int().optional(),
-      red_min_threshold: z.number().int().optional(),
-      red_max_threshold: z.number().int().optional(),
-      red_burst: z.number().int().optional(),
-      red_avg_packet: z.number().int().optional(),
+      red_limit: z.number().int().min(1).optional(),
+      red_min_threshold: z.number().int().min(0).optional(),
+      red_max_threshold: z.number().int().min(0).optional(),
+      red_burst: z.number().int().min(1).optional(),
+      red_avg_packet: z.number().int().min(64).optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Creating queue type: name=${a.name}, kind=${a.kind}`);
@@ -255,8 +264,8 @@ export const queueTools: ToolModule = [
       new_name: z.string().optional(),
       cake_flowmode: z.string().optional(),
       cake_nat: z.boolean().optional(),
-      cake_overhead: z.number().int().optional(),
-      cake_mpu: z.number().int().optional(),
+      cake_overhead: z.number().int().min(-64).max(256).optional(),
+      cake_mpu: z.number().int().min(0).max(256).optional(),
       cake_diffserv: z.string().optional(),
       cake_ack_filter: z.string().optional(),
       cake_rtt: z.string().optional(),
@@ -267,16 +276,16 @@ export const queueTools: ToolModule = [
       cake_autorate_ingress: z.boolean().optional(),
       cake_memlimit: z.string().optional(),
       pcq_rate: z.string().optional(),
-      pcq_limit: z.number().int().optional(),
+      pcq_limit: z.number().int().min(1).optional(),
       pcq_classifier: z.string().optional(),
-      pcq_total_limit: z.number().int().optional(),
+      pcq_total_limit: z.number().int().min(1).optional(),
       pcq_burst_rate: z.string().optional(),
       pcq_burst_threshold: z.string().optional(),
       pcq_burst_time: z.string().optional(),
-      pcq_src_address_mask: z.number().int().optional(),
-      pcq_dst_address_mask: z.number().int().optional(),
-      pcq_src_address6_mask: z.number().int().optional(),
-      pcq_dst_address6_mask: z.number().int().optional(),
+      pcq_src_address_mask: z.number().int().min(0).max(32).optional(),
+      pcq_dst_address_mask: z.number().int().min(0).max(32).optional(),
+      pcq_src_address6_mask: z.number().int().min(0).max(128).optional(),
+      pcq_dst_address6_mask: z.number().int().min(0).max(128).optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Updating queue type: name=${a.name}`);
@@ -359,7 +368,7 @@ export const queueTools: ToolModule = [
       burst_threshold: z.string().optional().describe('Bandwidth e.g. "10M", "512k", "1G"'),
       burst_time: z.string().optional().describe('Duration e.g. "8s"'),
       bucket_size: z.string().optional(),
-      priority: z.number().int().optional().describe("1 (highest) – 8 (lowest)"),
+      priority: z.number().int().min(1).max(8).optional().describe("1 (highest) – 8 (lowest)"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),
     },
@@ -454,7 +463,7 @@ export const queueTools: ToolModule = [
       burst_threshold: z.string().optional().describe('Bandwidth e.g. "10M", "512k"'),
       burst_time: z.string().optional().describe('Duration e.g. "8s"'),
       bucket_size: z.string().optional(),
-      priority: z.number().int().optional().describe("1 (highest) – 8 (lowest)"),
+      priority: z.number().int().min(1).max(8).optional().describe("1 (highest) – 8 (lowest)"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },

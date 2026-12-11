@@ -52,8 +52,8 @@
     "priority": {
       "description": "1 (highest) – 8 (lowest)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 8
     },
     "comment": {
       "type": "string"

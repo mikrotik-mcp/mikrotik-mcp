@@ -65,43 +65,43 @@ Fetches full configuration detail for a single BGP connection by name (`/routing
 
 Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer configuration that initiates or accepts a BGP session. At minimum supply `name`, `remote_address`, and `as`/`local_role` for the local side. `local_role` values: `ebgp`, `ibgp`, `ebgp-customer`, `ebgp-provider`, `ibgp-rr`, `ibgp-rr-client`. For `address_families` pass a comma-separated list, e.g. `"ip"` or `"ip,ipv6,l2vpn"`. For `hold_time`/`keepalive_time` use RouterOS duration strings, e.g. `"3m"` or `"180s"`. `input_filter`/`output_filter` reference `/routing filter` chain names. Common settings (AS, filters, timers) can be factored into a template referenced via `templates`; to create templates use `add_bgp_template`. To modify an existing connection use `update_bgp_connection`. Returns the created connection's full detail. Requires RouterOS v7 with the routing package.
 
-| Parameter                               | Required | Definition                                                                                                                                |
-| --------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                                  | Yes      | Unique connection name `{"type":"string"}`                                                                                                |
-| `remote_address`                        | Yes      | Peer IP address (remote.address) `{"type":"string"}`                                                                                      |
-| `remote_as`                             | No       | Peer AS number (remote.as) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                    |
-| `remote_port`                           | No       | Peer TCP port (remote.port) `{"type":"integer","minimum":1,"maximum":65535}`                                                              |
-| `as`                                    | No       | Local AS number `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                               |
-| `local_role`                            | No       | local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ibgp-rr-client, … `{"type":"string"}`                                      |
-| `local_address`                         | No       | Local source address (local.address) `{"type":"string"}`                                                                                  |
-| `local_port`                            | No       | Local TCP port (local.port) `{"type":"integer","minimum":1,"maximum":65535}`                                                              |
-| `router_id`                             | No       | Override router-id for this connection `{"type":"string"}`                                                                                |
-| `cluster_id`                            | No       | Route-reflector cluster ID (cluster-id) `{"type":"string"}`                                                                               |
-| `templates`                             | No       | Template name(s) to inherit settings from `{"type":"string"}`                                                                             |
-| `address_families`                      | No       | Comma list, e.g. "ip" or "ip,ipv6,l2vpn" `{"type":"string"}`                                                                              |
-| `hold_time`                             | No       | e.g. "3m" or "180s" `{"type":"string"}`                                                                                                   |
-| `keepalive_time`                        | No       | `{"type":"string"}`                                                                                                                       |
-| `multihop`                              | No       | Allow non-directly-connected peers `{"type":"boolean"}`                                                                                   |
-| `nexthop_choice`                        | No       | default, force-self, or propagate `{"type":"string"}`                                                                                     |
-| `use_bfd`                               | No       | Use BFD for fast failure detection (use-bfd) `{"type":"boolean"}`                                                                         |
-| `tcp_md5_key`                           | No       | TCP MD5 authentication key (tcp-md5-key) `{"type":"string"}`                                                                              |
-| `connect`                               | No       | Actively initiate the TCP session (connect) `{"type":"boolean"}`                                                                          |
-| `listen`                                | No       | Accept incoming TCP session (listen) `{"type":"boolean"}`                                                                                 |
-| `input_filter`                          | No       | Routing filter chain for inbound routes (input.filter) `{"type":"string"}`                                                                |
-| `input_accept_nlri`                     | No       | Address list of accepted NLRI prefixes (input.accept-nlri) `{"type":"string"}`                                                            |
-| `input_allow_as`                        | No       | Number of times own AS may appear in AS-path (input.allow-as) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `input_ignore_as_path_len`              | No       | Ignore AS-path length in best-path selection (input.ignore-as-path-len) `{"type":"boolean"}`                                              |
-| `output_filter`                         | No       | Routing filter chain for outbound routes (output.filter) `{"type":"string"}`                                                              |
-| `output_network`                        | No       | Address list of networks to originate/advertise (output.network) `{"type":"string"}`                                                      |
-| `output_default_originate`              | No       | Advertise a default route: never, if-installed, or always (output.default-originate) `{"type":"string"}`                                  |
-| `output_redistribute`                   | No       | Comma list of route sources to redistribute, e.g. connected,static (output.redistribute) `{"type":"string"}`                              |
-| `output_as_override`                    | No       | Replace peer AS in AS-path with local AS (output.as-override) `{"type":"boolean"}`                                                        |
-| `output_keep_sent_attributes`           | No       | Retain sent path attributes for inspection (output.keep-sent-attributes) `{"type":"boolean"}`                                             |
-| `output_no_client_to_client_reflection` | No       | Disable route-reflector client-to-client reflection (output.no-client-to-client-reflection) `{"type":"boolean"}`                          |
-| `routing_table`                         | No       | RIB to install learned routes into `{"type":"string"}`                                                                                    |
-| `vrf`                                   | No       | `{"type":"string"}`                                                                                                                       |
-| `comment`                               | No       | `{"type":"string"}`                                                                                                                       |
-| `disabled`                              | Yes      | `{"default":false,"type":"boolean"}`                                                                                                      |
+| Parameter                               | Required | Definition                                                                                                       |
+| --------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `name`                                  | Yes      | Unique connection name `{"type":"string"}`                                                                       |
+| `remote_address`                        | Yes      | Peer IP address (remote.address) `{"type":"string"}`                                                             |
+| `remote_as`                             | No       | Peer AS number (remote.as) `{"type":"integer","minimum":1,"maximum":4294967295}`                                 |
+| `remote_port`                           | No       | Peer TCP port (remote.port) `{"type":"integer","minimum":1,"maximum":65535}`                                     |
+| `as`                                    | No       | Local AS number `{"type":"integer","minimum":1,"maximum":4294967295}`                                            |
+| `local_role`                            | No       | local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ibgp-rr-client, … `{"type":"string"}`             |
+| `local_address`                         | No       | Local source address (local.address) `{"type":"string"}`                                                         |
+| `local_port`                            | No       | Local TCP port (local.port) `{"type":"integer","minimum":1,"maximum":65535}`                                     |
+| `router_id`                             | No       | Override router-id for this connection `{"type":"string"}`                                                       |
+| `cluster_id`                            | No       | Route-reflector cluster ID (cluster-id) `{"type":"string"}`                                                      |
+| `templates`                             | No       | Template name(s) to inherit settings from `{"type":"string"}`                                                    |
+| `address_families`                      | No       | Comma list, e.g. "ip" or "ip,ipv6,l2vpn" `{"type":"string"}`                                                     |
+| `hold_time`                             | No       | e.g. "3m" or "180s" `{"type":"string"}`                                                                          |
+| `keepalive_time`                        | No       | `{"type":"string"}`                                                                                              |
+| `multihop`                              | No       | Allow non-directly-connected peers `{"type":"boolean"}`                                                          |
+| `nexthop_choice`                        | No       | default, force-self, or propagate `{"type":"string"}`                                                            |
+| `use_bfd`                               | No       | Use BFD for fast failure detection (use-bfd) `{"type":"boolean"}`                                                |
+| `tcp_md5_key`                           | No       | TCP MD5 authentication key (tcp-md5-key) `{"type":"string"}`                                                     |
+| `connect`                               | No       | Actively initiate the TCP session (connect) `{"type":"boolean"}`                                                 |
+| `listen`                                | No       | Accept incoming TCP session (listen) `{"type":"boolean"}`                                                        |
+| `input_filter`                          | No       | Routing filter chain for inbound routes (input.filter) `{"type":"string"}`                                       |
+| `input_accept_nlri`                     | No       | Address list of accepted NLRI prefixes (input.accept-nlri) `{"type":"string"}`                                   |
+| `input_allow_as`                        | No       | Number of times own AS may appear in AS-path (input.allow-as) `{"type":"integer","minimum":0,"maximum":255}`     |
+| `input_ignore_as_path_len`              | No       | Ignore AS-path length in best-path selection (input.ignore-as-path-len) `{"type":"boolean"}`                     |
+| `output_filter`                         | No       | Routing filter chain for outbound routes (output.filter) `{"type":"string"}`                                     |
+| `output_network`                        | No       | Address list of networks to originate/advertise (output.network) `{"type":"string"}`                             |
+| `output_default_originate`              | No       | Advertise a default route: never, if-installed, or always (output.default-originate) `{"type":"string"}`         |
+| `output_redistribute`                   | No       | Comma list of route sources to redistribute, e.g. connected,static (output.redistribute) `{"type":"string"}`     |
+| `output_as_override`                    | No       | Replace peer AS in AS-path with local AS (output.as-override) `{"type":"boolean"}`                               |
+| `output_keep_sent_attributes`           | No       | Retain sent path attributes for inspection (output.keep-sent-attributes) `{"type":"boolean"}`                    |
+| `output_no_client_to_client_reflection` | No       | Disable route-reflector client-to-client reflection (output.no-client-to-client-reflection) `{"type":"boolean"}` |
+| `routing_table`                         | No       | RIB to install learned routes into `{"type":"string"}`                                                           |
+| `vrf`                                   | No       | `{"type":"string"}`                                                                                              |
+| `comment`                               | No       | `{"type":"string"}`                                                                                              |
+| `disabled`                              | Yes      | `{"default":false,"type":"boolean"}`                                                                             |
 
 ## update_bgp_connection
 
@@ -114,9 +114,9 @@ Modifies settings of an existing BGP connection by name (`/routing bgp connectio
 | `unset`                                 | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`                                  | Yes      | Existing BGP connection name `{"type":"string"}`                                                                                                                                                                                                             |
 | `remote_address`                        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `remote_as`                             | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `remote_as`                             | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                                                                                                                                                        |
 | `remote_port`                           | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
-| `as`                                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `as`                                    | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                                                                                                                                                                                        |
 | `local_role`                            | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `local_address`                         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `local_port`                            | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
@@ -133,7 +133,7 @@ Modifies settings of an existing BGP connection by name (`/routing bgp connectio
 | `listen`                                | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `input_filter`                          | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `input_accept_nlri`                     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `input_allow_as`                        | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `input_allow_as`                        | No       | `{"type":"integer","minimum":0,"maximum":255}`                                                                                                                                                                                                               |
 | `input_ignore_as_path_len`              | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `output_filter`                         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `output_network`                        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
@@ -184,7 +184,7 @@ Creates a BGP template (`/routing bgp template add`) to hold shared peer setting
 | Parameter                  | Required | Definition                                                                                                   |
 | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
 | `name`                     | Yes      | Template name `{"type":"string"}`                                                                            |
-| `as`                       | No       | Local AS number `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                  |
+| `as`                       | No       | Local AS number `{"type":"integer","minimum":1,"maximum":4294967295}`                                        |
 | `router_id`                | No       | `{"type":"string"}`                                                                                          |
 | `cluster_id`               | No       | Route-reflector cluster ID (cluster-id) `{"type":"string"}`                                                  |
 | `address_families`         | No       | e.g. "ip,ipv6" `{"type":"string"}`                                                                           |

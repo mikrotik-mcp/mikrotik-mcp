@@ -207,10 +207,10 @@ Permanently deletes an IPv4 NAT rule (`/ip firewall nat remove`). Verifies exist
 
 Reorders an IPv4 NAT rule within the NAT chain (`/ip firewall nat move`). NAT rules are evaluated top to bottom and the first match wins, so position matters. rule_id takes the `.id` from list_nat_rules e.g. "*1" or "0"; destination is the 0-based target position index. For filter rule reordering use move_filter_rule; for IPv6 NAT reordering use move_ipv6_nat_rule.
 
-| Parameter     | Required | Definition                                                                                                |
-| ------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `rule_id`     | Yes      | `{"type":"string"}`                                                                                       |
-| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                                                |
+| ------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `rule_id`     | Yes      | `{"type":"string"}`                                                                       |
+| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 
 ## enable_nat_rule
 

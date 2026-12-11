@@ -52,10 +52,13 @@ export const bandwidthForecastTools: ToolModule = [
       interface: z.string().describe("Interface to sample, e.g. 'ether1-wan'"),
       capacity_mbps: z
         .number()
+        .positive()
         .default(1000)
         .describe("Link rated speed in Mbit/s (e.g. 1000 for gig)"),
       monthly_growth_pct: z
         .number()
+        .min(-99)
+        .max(1000)
         .default(10)
         .describe("Assumed month-over-month traffic growth %"),
     },

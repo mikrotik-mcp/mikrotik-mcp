@@ -128,7 +128,7 @@ const userManagerToolsDefs: ToolModule = [
       name: z.string().describe("Login name for the user"),
       password: z.string().describe("Login password for the user"),
       group: z.string().optional(),
-      shared_users: z.number().int().optional().describe("Max simultaneous sessions"),
+      shared_users: z.number().int().min(1).optional().describe("Max simultaneous sessions"),
       attributes: z.string().optional().describe("Custom RADIUS attributes"),
       caller_id: z.string().optional().describe("Caller ID the user is restricted to (e.g. MAC)"),
       otp_secret: z.string().optional().describe("Base32 OTP shared secret for two-factor auth"),
@@ -247,7 +247,7 @@ const userManagerToolsDefs: ToolModule = [
       new_name: z.string().optional(),
       password: z.string().optional(),
       group: z.string().optional(),
-      shared_users: z.number().int().optional(),
+      shared_users: z.number().int().min(1).optional(),
       attributes: z.string().optional(),
       caller_id: z.string().optional().describe("Caller ID the user is restricted to (e.g. MAC)"),
       otp_secret: z.string().optional().describe("Base32 OTP shared secret for two-factor auth"),
@@ -327,7 +327,7 @@ const userManagerToolsDefs: ToolModule = [
       name: z.string().describe("Profile name"),
       name_for_users: z.string().optional().describe("Display name shown to users"),
       validity: z.string().optional().describe("Validity period, e.g. '30d'"),
-      price: z.number().optional(),
+      price: z.number().min(0).optional(),
       starts_when: z.enum(["assigned", "first-auth"]).optional(),
       override_shared_users: z.string().optional(),
       comment: z.string().optional(),
@@ -640,7 +640,13 @@ const userManagerToolsDefs: ToolModule = [
       rate_limit_burst_threshold_tx: z.string().optional().describe("Upload burst threshold rate"),
       rate_limit_burst_time_rx: z.string().optional().describe("Download burst time, e.g. '10s'"),
       rate_limit_burst_time_tx: z.string().optional().describe("Upload burst time, e.g. '10s'"),
-      rate_limit_priority: z.number().int().optional().describe("Queue priority (1-8)"),
+      rate_limit_priority: z
+        .number()
+        .int()
+        .min(1)
+        .max(8)
+        .optional()
+        .describe("Queue priority (1-8)"),
       download_limit: z.string().optional().describe("Download transfer cap in bytes, e.g. '5G'"),
       upload_limit: z.string().optional().describe("Upload transfer cap in bytes, e.g. '5G'"),
       transfer_limit: z.string().optional().describe("Total transfer cap, e.g. '10G'"),

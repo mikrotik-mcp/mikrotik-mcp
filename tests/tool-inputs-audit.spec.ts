@@ -64,7 +64,7 @@ describe("shared schema helpers — worst-case & corner-case validation", () => 
 });
 
 describe("fleet-wide tool input invariants across all 1204 tools", () => {
-  test("every numeric port, vlan_id, mtu/mru, and route distance parameter has min & max bounds", () => {
+  test("every numeric parameter across all 1204 tools has explicit bounds (zero unbounded numbers)", () => {
     const violations: string[] = [];
     for (const mod of moduleCatalog) {
       for (const tool of mod.tools) {
@@ -77,6 +77,9 @@ describe("fleet-wide tool input invariants across all 1204 tools", () => {
           });
           const hasMin = checks.includes("greater_than");
           const hasMax = checks.includes("less_than");
+          if (!hasMin && !hasMax) {
+            violations.push(`unbounded ${mod.slug}:${tool.name}.${key}`);
+          }
           if (/(^|_)port$/.test(key) && (!hasMin || !hasMax)) {
             violations.push(`port ${mod.slug}:${tool.name}.${key}`);
           }

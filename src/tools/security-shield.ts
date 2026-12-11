@@ -362,7 +362,7 @@ export const securityShieldTools: ToolModule = [
       wan_interface: z.string().optional().describe("WAN interface (required for anti_spoof)"),
       mgmt_ports: z.string().default("22,8291,8728").describe("Management TCP ports"),
       ssh_ports: z.string().default("22").describe("Ports watched by the brute-force ladder"),
-      conn_limit: z.number().int().default(100).describe("Per-source TCP connection cap"),
+      conn_limit: z.number().int().min(1).default(100).describe("Per-source TCP connection cap"),
       syn_rate: z.string().default("200,50:packet"),
       icmp_rate: z.string().default("50,10:packet"),
       apply: z.boolean().default(false).describe("false = preview only (default); true = apply"),

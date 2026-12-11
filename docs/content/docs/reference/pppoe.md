@@ -36,7 +36,7 @@ Creates a PPPoE client interface (`/interface pppoe-client add`) for ISP WAN upl
 | `dial_on_demand`         | No       | `{"type":"boolean"}`                                                                  |
 | `max_mtu`                | No       | Max MTU, e.g. 1480 or 1492 `{"type":"integer","minimum":68,"maximum":65535}`          |
 | `max_mru`                | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                     |
-| `mrru`                   | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`           |
+| `mrru`                   | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                     |
 | `keepalive_timeout`      | No       | e.g. '10' or 'disabled' `{"type":"string"}`                                           |
 | `comment`                | No       | `{"type":"string"}`                                                                   |
 | `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                  |
@@ -106,19 +106,19 @@ Permanently removes a PPPoE client interface (`/interface pppoe-client remove`).
 
 Creates a PPPoE server listener on an interface (`/interface pppoe-server server add`) to accept PPPoE subscriber connections (ISP / access concentrator).
 
-| Parameter              | Required | Definition                                                                  |
-| ---------------------- | -------- | --------------------------------------------------------------------------- |
-| `service_name`         | Yes      | PPPoE service name `{"type":"string"}`                                      |
-| `interface`            | Yes      | Interface on which to listen for PPPoE discovery `{"type":"string"}`        |
-| `default_profile`      | No       | PPP profile for incoming sessions `{"type":"string"}`                       |
-| `max_mtu`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                           |
-| `max_mru`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                           |
-| `mrru`                 | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `keepalive_timeout`    | No       | `{"type":"string"}`                                                         |
-| `max_sessions`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `one_session_per_host` | No       | `{"type":"boolean"}`                                                        |
-| `authentication`       | No       | Comma-separated methods: pap,chap,mschap1,mschap2 `{"type":"string"}`       |
-| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                        |
+| Parameter              | Required | Definition                                                            |
+| ---------------------- | -------- | --------------------------------------------------------------------- |
+| `service_name`         | Yes      | PPPoE service name `{"type":"string"}`                                |
+| `interface`            | Yes      | Interface on which to listen for PPPoE discovery `{"type":"string"}`  |
+| `default_profile`      | No       | PPP profile for incoming sessions `{"type":"string"}`                 |
+| `max_mtu`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                     |
+| `max_mru`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                     |
+| `mrru`                 | No       | `{"type":"integer","minimum":68,"maximum":65535}`                     |
+| `keepalive_timeout`    | No       | `{"type":"string"}`                                                   |
+| `max_sessions`         | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`           |
+| `one_session_per_host` | No       | `{"type":"boolean"}`                                                  |
+| `authentication`       | No       | Comma-separated methods: pap,chap,mschap1,mschap2 `{"type":"string"}` |
+| `disabled`             | Yes      | `{"default":false,"type":"boolean"}`                                  |
 
 ## list_pppoe_servers
 
@@ -146,7 +146,7 @@ Updates a PPPoE server instance (`/interface pppoe-server server set [find servi
 | `max_mru`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
 | `mrru`                 | No       | Multilink MRRU (e.g. 'disabled' or '1600') `{"type":"string"}`                                                                                                                                                                                               |
 | `keepalive_timeout`    | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `max_sessions`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `max_sessions`         | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                  |
 | `one_session_per_host` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `authentication`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`             | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |

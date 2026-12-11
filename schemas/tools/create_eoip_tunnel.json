@@ -14,8 +14,8 @@
     },
     "tunnel_id": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991,
+      "minimum": 0,
+      "maximum": 65535,
       "description": "Unique tunnel ID, must match on both peers"
     },
     "local_address": {

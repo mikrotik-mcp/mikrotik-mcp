@@ -28,20 +28,20 @@ No tool-specific parameters.
 
 Applies global L2TP server settings (`/interface l2tp-server server set`). Use to enable or disable the inbound L2TP server, change accepted authentication methods (comma-separated, e.g. `mschap2,mschap1`), or configure L2TP/IPsec road-warrior mode by setting `use_ipsec='required'` and supplying `ipsec_secret`. For creating outbound dial-out tunnels use `create_l2tp_client`; for managing PPP user accounts use `create_ppp_secret`. Returns the updated server configuration after applying changes.
 
-| Parameter              | Required | Definition                                                                                                                      |
-| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`              | No       | Enable or disable the L2TP server `{"type":"boolean"}`                                                                          |
-| `default_profile`      | No       | `{"type":"string"}`                                                                                                             |
-| `authentication`       | No       | Comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                                                                     |
-| `use_ipsec`            | No       | `{"type":"string","enum":["yes","no","required"]}`                                                                              |
-| `ipsec_secret`         | No       | Pre-shared key for L2TP/IPsec `{"type":"string"}`                                                                               |
-| `max_mtu`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                               |
-| `max_mru`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                               |
-| `mrru`                 | No       | Max receive reconstructed unit for MRRU (multilink) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `keepalive_timeout`    | No       | Seconds before an idle tunnel is considered down `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`    |
-| `max_sessions`         | No       | Maximum simultaneous client sessions `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                |
-| `one_session_per_host` | No       | Allow only one active session per host `{"type":"boolean"}`                                                                     |
-| `caller_id_type`       | No       | Caller ID format: ip-address or number `{"type":"string","enum":["ip-address","number"]}`                                       |
+| Parameter              | Required | Definition                                                                                                   |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `enabled`              | No       | Enable or disable the L2TP server `{"type":"boolean"}`                                                       |
+| `default_profile`      | No       | `{"type":"string"}`                                                                                          |
+| `authentication`       | No       | Comma-separated, e.g. 'mschap2,mschap1' `{"type":"string"}`                                                  |
+| `use_ipsec`            | No       | `{"type":"string","enum":["yes","no","required"]}`                                                           |
+| `ipsec_secret`         | No       | Pre-shared key for L2TP/IPsec `{"type":"string"}`                                                            |
+| `max_mtu`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                            |
+| `max_mru`              | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                            |
+| `mrru`                 | No       | Max receive reconstructed unit for MRRU (multilink) `{"type":"integer","minimum":68,"maximum":65535}`        |
+| `keepalive_timeout`    | No       | Seconds before an idle tunnel is considered down `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `max_sessions`         | No       | Maximum simultaneous client sessions `{"type":"integer","minimum":0,"maximum":9007199254740991}`             |
+| `one_session_per_host` | No       | Allow only one active session per host `{"type":"boolean"}`                                                  |
+| `caller_id_type`       | No       | Caller ID format: ip-address or number `{"type":"string","enum":["ip-address","number"]}`                    |
 
 ## create_l2tp_client
 
@@ -49,26 +49,26 @@ Applies global L2TP server settings (`/interface l2tp-server server set`). Use t
 
 Creates an L2TP dial-out client interface (`/interface l2tp-client add`) that connects this router to a remote L2TP server. Use when this router is the tunnel initiator (client side). For PPTP tunnels use `create_pptp_client`, for SSTP use `create_sstp_client`, for OpenVPN use `create_ovpn_client`. `connect_to` takes the remote server address; set `use_ipsec='yes'` and `ipsec_secret` to layer IPsec on top. Returns the created interface details with passwords redacted.
 
-| Parameter                | Required | Definition                                                                                                                      |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                   | Yes      | Name for the new L2TP client interface `{"type":"string","pattern":"^\\S+$"}`                                                   |
-| `connect_to`             | Yes      | Remote L2TP server address `{"type":"string"}`                                                                                  |
-| `user`                   | Yes      | Username for authentication `{"type":"string"}`                                                                                 |
-| `password`               | Yes      | Password for authentication `{"type":"string"}`                                                                                 |
-| `profile`                | Yes      | `{"default":"default-encryption","type":"string"}`                                                                              |
-| `add_default_route`      | No       | `{"type":"boolean"}`                                                                                                            |
-| `default_route_distance` | No       | Distance of the auto-added default route `{"type":"integer","minimum":1,"maximum":255}`                                         |
-| `use_ipsec`              | No       | `{"type":"string","enum":["yes","no"]}`                                                                                         |
-| `ipsec_secret`           | No       | Pre-shared key for L2TP/IPsec `{"type":"string"}`                                                                               |
-| `allow`                  | No       | Allowed auth protocols, comma-separated (pap,chap,mschap1,mschap2) `{"type":"string"}`                                          |
-| `use_peer_dns`           | No       | Use DNS servers offered by the remote peer `{"type":"boolean"}`                                                                 |
-| `dial_on_demand`         | No       | Connect only when traffic is present `{"type":"boolean"}`                                                                       |
-| `keepalive_timeout`      | No       | Seconds before an idle tunnel is considered down `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`    |
-| `max_mtu`                | No       | Maximum transmission unit `{"type":"integer","minimum":68,"maximum":65535}`                                                     |
-| `max_mru`                | No       | Maximum receive unit `{"type":"integer","minimum":68,"maximum":65535}`                                                          |
-| `mrru`                   | No       | Max receive reconstructed unit for MRRU (multilink) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `comment`                | No       | `{"type":"string"}`                                                                                                             |
-| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                                            |
+| Parameter                | Required | Definition                                                                                                   |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `name`                   | Yes      | Name for the new L2TP client interface `{"type":"string","pattern":"^\\S+$"}`                                |
+| `connect_to`             | Yes      | Remote L2TP server address `{"type":"string"}`                                                               |
+| `user`                   | Yes      | Username for authentication `{"type":"string"}`                                                              |
+| `password`               | Yes      | Password for authentication `{"type":"string"}`                                                              |
+| `profile`                | Yes      | `{"default":"default-encryption","type":"string"}`                                                           |
+| `add_default_route`      | No       | `{"type":"boolean"}`                                                                                         |
+| `default_route_distance` | No       | Distance of the auto-added default route `{"type":"integer","minimum":1,"maximum":255}`                      |
+| `use_ipsec`              | No       | `{"type":"string","enum":["yes","no"]}`                                                                      |
+| `ipsec_secret`           | No       | Pre-shared key for L2TP/IPsec `{"type":"string"}`                                                            |
+| `allow`                  | No       | Allowed auth protocols, comma-separated (pap,chap,mschap1,mschap2) `{"type":"string"}`                       |
+| `use_peer_dns`           | No       | Use DNS servers offered by the remote peer `{"type":"boolean"}`                                              |
+| `dial_on_demand`         | No       | Connect only when traffic is present `{"type":"boolean"}`                                                    |
+| `keepalive_timeout`      | No       | Seconds before an idle tunnel is considered down `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `max_mtu`                | No       | Maximum transmission unit `{"type":"integer","minimum":68,"maximum":65535}`                                  |
+| `max_mru`                | No       | Maximum receive unit `{"type":"integer","minimum":68,"maximum":65535}`                                       |
+| `mrru`                   | No       | Max receive reconstructed unit for MRRU (multilink) `{"type":"integer","minimum":68,"maximum":65535}`        |
+| `comment`                | No       | `{"type":"string"}`                                                                                          |
+| `disabled`               | Yes      | `{"default":false,"type":"boolean"}`                                                                         |
 
 ## list_l2tp_clients
 

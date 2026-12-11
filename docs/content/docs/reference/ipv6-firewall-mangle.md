@@ -191,10 +191,10 @@ Permanently deletes an IPv6 mangle rule (`/ipv6 firewall mangle remove`) — ver
 
 Reorders an IPv6 mangle rule to a specific position (`/ipv6 firewall mangle move`) — mangle rules are evaluated top-down, so position controls which rules fire first. For IPv6 filter reordering use move_ipv6_filter_rule. rule_id takes the `.id` from list_ipv6_mangle_rules; destination is the 0-based target index. Verifies the rule exists before moving.
 
-| Parameter     | Required | Definition                                                                                                |
-| ------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `rule_id`     | Yes      | `{"type":"string"}`                                                                                       |
-| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                                                |
+| ------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `rule_id`     | Yes      | `{"type":"string"}`                                                                       |
+| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 
 ## enable_ipv6_mangle_rule
 

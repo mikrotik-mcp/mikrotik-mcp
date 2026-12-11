@@ -133,10 +133,10 @@ Permanently deletes an IPv6 raw rule (`/ipv6 firewall raw remove`). Use to disca
 
 Reorders an IPv6 raw rule to a specific position (`/ipv6 firewall raw move`). Use to change evaluation order — rules are matched top-to-bottom within a chain, so position matters. To reorder IPv6 filter rules use move_ipv6_filter_rule. rule_id takes the .id from list_ipv6_raw_rules; destination is the 0-based integer target position. Returns a confirmation message with the new position.
 
-| Parameter     | Required | Definition                                                                                                |
-| ------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `rule_id`     | Yes      | `{"type":"string"}`                                                                                       |
-| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                                                |
+| ------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `rule_id`     | Yes      | `{"type":"string"}`                                                                       |
+| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 
 ## enable_ipv6_raw_rule
 

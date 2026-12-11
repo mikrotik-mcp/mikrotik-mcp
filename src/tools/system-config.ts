@@ -213,6 +213,8 @@ export const systemConfigTools: ToolModule = [
       local_clock_stratum: z
         .number()
         .int()
+        .min(1)
+        .max(16)
         .optional()
         .describe("Stratum advertised when using the local clock (1-15)"),
     },
@@ -343,9 +345,9 @@ export const systemConfigTools: ToolModule = [
     inputSchema: {
       name: z.string().describe("Serial port name to update"),
       baud_rate: z.string().optional().describe("e.g. '115200' or 'auto'"),
-      data_bits: z.number().int().optional(),
+      data_bits: z.number().int().min(5).max(8).optional(),
       parity: z.enum(["none", "odd", "even"]).optional(),
-      stop_bits: z.number().int().optional(),
+      stop_bits: z.number().int().min(1).max(2).optional(),
       flow_control: z.enum(["none", "hardware", "xon-xoff"]).optional(),
     },
     async handler(a, ctx) {

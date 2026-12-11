@@ -14,8 +14,8 @@
     "priority": {
       "description": "DR election priority",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "hello_period": {
       "description": "Hello interval, e.g. \"30s\"",

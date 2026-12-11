@@ -139,6 +139,8 @@ export const wirelessTools: ToolModule = [
       antenna_gain: z
         .number()
         .int()
+        .min(0)
+        .max(50)
         .optional()
         .describe("Legacy: antenna gain in dBi used for tx-power calculations"),
       wds_mode: z
@@ -157,7 +159,13 @@ export const wirelessTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Legacy: allow client-to-client forwarding by default"),
-      tx_power: z.number().int().optional().describe("Legacy: manual transmit power in dBm"),
+      tx_power: z
+        .number()
+        .int()
+        .min(-30)
+        .max(40)
+        .optional()
+        .describe("Legacy: manual transmit power in dBm"),
       tx_power_mode: z
         .enum(["default", "card-rates", "all-rates-fixed", "manual-table"])
         .optional()
@@ -927,6 +935,8 @@ For legacy systems:
       antenna_gain: z
         .number()
         .int()
+        .min(0)
+        .max(50)
         .optional()
         .describe(
           "Antenna gain in dBi (maps to configuration.antenna-gain on v7 wifi, antenna-gain on legacy)",
@@ -950,6 +960,8 @@ For legacy systems:
       tx_power: z
         .number()
         .int()
+        .min(-30)
+        .max(40)
         .optional()
         .describe(
           "Manual transmit power in dBm (maps to configuration.tx-power on v7 wifi, tx-power on legacy)",

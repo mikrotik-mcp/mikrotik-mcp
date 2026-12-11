@@ -48,10 +48,17 @@ export const sstpTools: ToolModule = [
       force_aes: z.boolean().optional().describe("Require clients to use AES ciphers"),
       max_mtu: mtuBytes().optional().describe("Maximum transmission unit"),
       max_mru: mtuBytes().optional().describe("Maximum receive unit"),
-      mrru: z.number().int().optional().describe("Max receive reconstructed unit for MP"),
+      mrru: z
+        .number()
+        .int()
+        .min(68)
+        .max(65535)
+        .optional()
+        .describe("Max receive reconstructed unit for MP"),
       keepalive_timeout: z
         .number()
         .int()
+        .min(0)
         .optional()
         .describe("Seconds before an idle connection is considered down"),
     },
@@ -120,10 +127,17 @@ export const sstpTools: ToolModule = [
         .describe("Connect only when traffic is sent over the tunnel"),
       max_mtu: mtuBytes().optional().describe("Maximum transmission unit"),
       max_mru: mtuBytes().optional().describe("Maximum receive unit"),
-      mrru: z.number().int().optional().describe("Max receive reconstructed unit for MP"),
+      mrru: z
+        .number()
+        .int()
+        .min(68)
+        .max(65535)
+        .optional()
+        .describe("Max receive reconstructed unit for MP"),
       keepalive_timeout: z
         .number()
         .int()
+        .min(0)
         .optional()
         .describe("Seconds before an idle connection is considered down"),
       http_proxy: z.string().optional(),

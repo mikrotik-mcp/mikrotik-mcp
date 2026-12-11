@@ -7,7 +7,7 @@
       "default": 30,
       "description": "Flag certificates expiring within this many days as 'expiring soon'",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     }
   },

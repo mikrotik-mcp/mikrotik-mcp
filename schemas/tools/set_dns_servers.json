@@ -16,18 +16,18 @@
     },
     "max_udp_packet_size": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 512,
+      "maximum": 65535
     },
     "max_concurrent_queries": {
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "max_concurrent_tcp_sessions": {
       "description": "Maximum number of simultaneous TCP DNS sessions",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "query_server_timeout": {
@@ -40,7 +40,7 @@
     },
     "cache_size": {
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 64,
       "maximum": 9007199254740991
     },
     "cache_max_ttl": {
@@ -61,13 +61,13 @@
     "doh_max_server_connections": {
       "description": "Maximum concurrent connections to the DoH server",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "doh_max_concurrent_queries": {
       "description": "Maximum concurrent queries over DoH",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "doh_timeout": {

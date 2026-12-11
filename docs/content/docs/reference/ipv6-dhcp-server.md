@@ -138,12 +138,12 @@ Argument notes:
 code: numeric DHCPv6 option code (e.g. 23 for DNS recursive name server).
 value: option value; use '0x...' prefix for raw hex encoding.
 
-| Parameter | Required | Definition                                                                                             |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------ |
-| `name`    | Yes      | `{"type":"string"}`                                                                                    |
-| `code`    | Yes      | Numeric DHCPv6 option code `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `value`   | Yes      | Option value (use '0x...' for raw hex) `{"type":"string"}`                                             |
-| `comment` | No       | `{"type":"string"}`                                                                                    |
+| Parameter | Required | Definition                                                                  |
+| --------- | -------- | --------------------------------------------------------------------------- |
+| `name`    | Yes      | `{"type":"string"}`                                                         |
+| `code`    | Yes      | Numeric DHCPv6 option code `{"type":"integer","minimum":1,"maximum":65535}` |
+| `value`   | Yes      | Option value (use '0x...' for raw hex) `{"type":"string"}`                  |
+| `comment` | No       | `{"type":"string"}`                                                         |
 
 ## list_ipv6_dhcp_options
 

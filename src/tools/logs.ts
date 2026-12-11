@@ -432,7 +432,7 @@ export const logTools: ToolModule = [
     inputSchema: {
       topics: z.string().optional(),
       action: z.string().optional(),
-      duration: z.number().int().default(10),
+      duration: z.number().int().min(1).default(10),
     },
     async handler(a, ctx) {
       ctx.info(`Monitoring logs for ${a.duration} seconds`);

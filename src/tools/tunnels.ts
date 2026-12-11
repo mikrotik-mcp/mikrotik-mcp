@@ -436,7 +436,12 @@ export const tunnelTools: ToolModule = [
     inputSchema: {
       name: interfaceName("Name for the new EoIP tunnel interface, e.g. 'eoip-to-hq'"),
       remote_address: z.string().describe("Remote endpoint IP address"),
-      tunnel_id: z.number().int().describe("Unique tunnel ID, must match on both peers"),
+      tunnel_id: z
+        .number()
+        .int()
+        .min(0)
+        .max(65535)
+        .describe("Unique tunnel ID, must match on both peers"),
       local_address: z.string().optional().describe("Local endpoint IP address"),
       keepalive: z.string().optional().describe("Keepalive interval/retries, e.g. '10s,3'"),
       dont_fragment: DontFragment.optional().describe("Don't-fragment behavior"),
@@ -554,7 +559,7 @@ export const tunnelTools: ToolModule = [
       name: z.string().describe("Current name of the EoIP tunnel interface to update"),
       new_name: interfaceName("Optional new name for the EoIP tunnel interface").optional(),
       remote_address: z.string().optional(),
-      tunnel_id: z.number().int().optional(),
+      tunnel_id: z.number().int().min(0).max(65535).optional(),
       local_address: z.string().optional(),
       keepalive: z.string().optional(),
       dont_fragment: DontFragment.optional(),
@@ -651,7 +656,7 @@ export const tunnelTools: ToolModule = [
       " Returns the created interface detail including name, VNI, port, and run-time status.",
     inputSchema: {
       name: interfaceName("Name for the new VXLAN interface, e.g. 'vxlan1'"),
-      vni: z.number().int().describe("VXLAN Network Identifier (VNI)"),
+      vni: z.number().int().min(1).max(16777215).describe("VXLAN Network Identifier (VNI)"),
       port: portNumber().default(8472).describe("UDP port (default 8472)"),
       local_address: z.string().optional().describe("Local source IP address"),
       interface: z.string().optional().describe("Source interface"),
@@ -663,7 +668,12 @@ export const tunnelTools: ToolModule = [
       mac_address: z.string().optional().describe("MAC address of the VXLAN interface"),
       arp: Arp.optional().describe("Address Resolution Protocol mode for the interface"),
       arp_timeout: z.string().optional().describe("ARP entry timeout, e.g. '30s' or 'auto'"),
-      max_fdb_size: z.number().int().optional().describe("Maximum forwarding database (FDB) size"),
+      max_fdb_size: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe("Maximum forwarding database (FDB) size"),
       allow_fast_path: z
         .boolean()
         .optional()
@@ -768,7 +778,7 @@ export const tunnelTools: ToolModule = [
     inputSchema: {
       name: z.string().describe("Current name of the VXLAN interface to update"),
       new_name: interfaceName("Optional new name for the VXLAN interface").optional(),
-      vni: z.number().int().optional(),
+      vni: z.number().int().min(1).max(16777215).optional(),
       port: portNumber().optional(),
       local_address: z.string().optional(),
       interface: z.string().optional(),
@@ -777,7 +787,7 @@ export const tunnelTools: ToolModule = [
       mac_address: z.string().optional(),
       arp: Arp.optional(),
       arp_timeout: z.string().optional(),
-      max_fdb_size: z.number().int().optional(),
+      max_fdb_size: z.number().int().min(1).optional(),
       allow_fast_path: z.boolean().optional(),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),

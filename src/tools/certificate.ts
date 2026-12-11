@@ -69,8 +69,8 @@ export const certificateTools: ToolModule = [
     inputSchema: {
       name: z.string().describe("Name for the certificate"),
       common_name: z.string().describe("Common name (CN), e.g. a hostname or domain"),
-      key_size: z.number().int().default(2048).describe("RSA key size in bits"),
-      days_valid: z.number().int().default(365).describe("Validity period in days"),
+      key_size: z.number().int().min(1024).max(8192).default(2048).describe("RSA key size in bits"),
+      days_valid: z.number().int().min(1).default(365).describe("Validity period in days"),
       key_usage: z.string().optional().describe("Comma-separated key usages, e.g. 'tls-server'"),
       country: z.string().optional().describe("Country code (C), e.g. 'US'"),
       state: z.string().optional().describe("State or province (ST)"),

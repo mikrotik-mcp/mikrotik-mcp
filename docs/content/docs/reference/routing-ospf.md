@@ -35,23 +35,23 @@ No tool-specific parameters.
 
 Create an OSPF instance (`/routing ospf instance add`) — the top-level OSPF process. `version` 2 = OSPFv2 (IPv4 routing), 3 = OSPFv3 (IPv6 routing); each address family needs its own instance. `router_id` may be an IPv4 address, 'main', or the name of a `/routing id`. `redistribute` is a comma-separated list (connected,static,rip,bgp,…). Requires RouterOS v7 with the routing package. After creating an instance, add areas with add_ospf_area and bind interfaces with add_ospf_interface_template. Returns the created instance's full detail.
 
-| Parameter           | Required | Definition                                                                                                        |
-| ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `name`              | Yes      | Unique instance name `{"type":"string"}`                                                                          |
-| `version`           | Yes      | 2 = OSPFv2, 3 = OSPFv3 `{"default":2,"type":"integer","minimum":2,"maximum":3}`                                   |
-| `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}`                                                   |
-| `vrf`               | No       | `{"type":"string"}`                                                                                               |
-| `redistribute`      | No       | Comma list, e.g. "connected,static" `{"type":"string"}`                                                           |
-| `in_filter_chain`   | No       | Routing filter chain for received routes `{"type":"string"}`                                                      |
-| `out_filter_chain`  | No       | Routing filter chain for redistributed routes `{"type":"string"}`                                                 |
-| `originate_default` | No       | never, if-installed, or always `{"type":"string"}`                                                                |
-| `domain_id`         | No       | OSPF domain ID (MPLS VPN PE-CE OSPF) `{"type":"string"}`                                                          |
-| `domain_tag`        | No       | OSPF domain tag (MPLS VPN PE-CE OSPF) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `use_dn`            | No       | Use/ignore DN bit on OSPF routes (MPLS VPN) `{"type":"boolean"}`                                                  |
-| `mpls_te_area`      | No       | Area used for MPLS traffic engineering `{"type":"string"}`                                                        |
-| `mpls_te_address`   | No       | Router address advertised for MPLS TE `{"type":"string"}`                                                         |
-| `comment`           | No       | `{"type":"string"}`                                                                                               |
-| `disabled`          | Yes      | `{"default":false,"type":"boolean"}`                                                                              |
+| Parameter           | Required | Definition                                                                                        |
+| ------------------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `name`              | Yes      | Unique instance name `{"type":"string"}`                                                          |
+| `version`           | Yes      | 2 = OSPFv2, 3 = OSPFv3 `{"default":2,"type":"integer","minimum":2,"maximum":3}`                   |
+| `router_id`         | No       | IPv4 address, 'main', or a /routing id name `{"type":"string"}`                                   |
+| `vrf`               | No       | `{"type":"string"}`                                                                               |
+| `redistribute`      | No       | Comma list, e.g. "connected,static" `{"type":"string"}`                                           |
+| `in_filter_chain`   | No       | Routing filter chain for received routes `{"type":"string"}`                                      |
+| `out_filter_chain`  | No       | Routing filter chain for redistributed routes `{"type":"string"}`                                 |
+| `originate_default` | No       | never, if-installed, or always `{"type":"string"}`                                                |
+| `domain_id`         | No       | OSPF domain ID (MPLS VPN PE-CE OSPF) `{"type":"string"}`                                          |
+| `domain_tag`        | No       | OSPF domain tag (MPLS VPN PE-CE OSPF) `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `use_dn`            | No       | Use/ignore DN bit on OSPF routes (MPLS VPN) `{"type":"boolean"}`                                  |
+| `mpls_te_area`      | No       | Area used for MPLS traffic engineering `{"type":"string"}`                                        |
+| `mpls_te_address`   | No       | Router address advertised for MPLS TE `{"type":"string"}`                                         |
+| `comment`           | No       | `{"type":"string"}`                                                                               |
+| `disabled`          | Yes      | `{"default":false,"type":"boolean"}`                                                              |
 
 ## update_ospf_instance
 
@@ -69,7 +69,7 @@ Update an existing OSPF instance (`/routing ospf instance set`) by name — chan
 | `out_filter_chain`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `originate_default` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `domain_id`         | No       | OSPF domain ID (MPLS VPN PE-CE OSPF) `{"type":"string"}`                                                                                                                                                                                                     |
-| `domain_tag`        | No       | OSPF domain tag (MPLS VPN PE-CE OSPF) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                            |
+| `domain_tag`        | No       | OSPF domain tag (MPLS VPN PE-CE OSPF) `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                            |
 | `use_dn`            | No       | Use/ignore DN bit on OSPF routes (MPLS VPN) `{"type":"boolean"}`                                                                                                                                                                                             |
 | `mpls_te_area`      | No       | Area used for MPLS traffic engineering `{"type":"string"}`                                                                                                                                                                                                   |
 | `mpls_te_address`   | No       | Router address advertised for MPLS TE `{"type":"string"}`                                                                                                                                                                                                    |
@@ -100,16 +100,16 @@ No tool-specific parameters.
 
 Create an OSPF area (`/routing ospf area add`) within a named instance — area-id must be in IPv4 dotted notation (backbone = '0.0.0.0'). `type` controls LSA flooding: default (normal), stub (no external LSAs), or nssa (allow external redistribution via NSSA LSAs). `no_summaries=true` makes a totally-stubby or totally-NSSA area by blocking summary LSAs. Requires the instance to already exist (add_ospf_instance). After adding an area, bind interfaces to it with add_ospf_interface_template. Returns a success confirmation.
 
-| Parameter      | Required | Definition                                                                                                                                 |
-| -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`         | Yes      | Unique area name `{"type":"string"}`                                                                                                       |
-| `area_id`      | Yes      | Area id in IPv4 notation, e.g. "0.0.0.0" for backbone `{"type":"string"}`                                                                  |
-| `instance`     | Yes      | OSPF instance name this area belongs to `{"type":"string"}`                                                                                |
-| `type`         | No       | `{"type":"string","enum":["default","stub","nssa"]}`                                                                                       |
-| `no_summaries` | No       | Make a totally-stubby/NSSA area (block summary LSAs) `{"type":"boolean"}`                                                                  |
-| `default_cost` | No       | Cost of the default route an ABR injects into a stub/NSSA area `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `comment`      | No       | `{"type":"string"}`                                                                                                                        |
-| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                                                                                                       |
+| Parameter      | Required | Definition                                                                                                                 |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `name`         | Yes      | Unique area name `{"type":"string"}`                                                                                       |
+| `area_id`      | Yes      | Area id in IPv4 notation, e.g. "0.0.0.0" for backbone `{"type":"string"}`                                                  |
+| `instance`     | Yes      | OSPF instance name this area belongs to `{"type":"string"}`                                                                |
+| `type`         | No       | `{"type":"string","enum":["default","stub","nssa"]}`                                                                       |
+| `no_summaries` | No       | Make a totally-stubby/NSSA area (block summary LSAs) `{"type":"boolean"}`                                                  |
+| `default_cost` | No       | Cost of the default route an ABR injects into a stub/NSSA area `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `comment`      | No       | `{"type":"string"}`                                                                                                        |
+| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                                                                                       |
 
 ## remove_ospf_area
 
@@ -140,7 +140,7 @@ Add an OSPF area summarisation range (`/routing ospf area range add`) to a named
 | `area`      | Yes      | OSPF area name `{"type":"string"}`                                              |
 | `prefix`    | Yes      | Aggregate prefix, e.g. "10.10.0.0/16" `{"type":"string"}`                       |
 | `advertise` | Yes      | Advertise the summary (false suppresses it) `{"default":true,"type":"boolean"}` |
-| `cost`      | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`     |
+| `cost`      | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                     |
 | `comment`   | No       | `{"type":"string"}`                                                             |
 | `disabled`  | No       | `{"type":"boolean"}`                                                            |
 
@@ -168,28 +168,28 @@ No tool-specific parameters.
 
 Bind interfaces or network prefixes to an OSPF area (`/routing ospf interface-template add`). Match links via `interfaces` (interface or interface-list name) and/or `networks` (prefix, e.g. '10.0.0.0/24'). `type` sets the link model: broadcast (LAN), ptp (point-to-point), ptp-unnumbered (point-to-point over an unnumbered link), ptmp, ptmp-broadcast, nbma, or virtual-link. `passive=true` advertises the subnet without forming OSPF adjacencies (for stub networks). `auth`/`auth_id`/`auth_key` enable per-interface authentication; `hello_interval` e.g. '10s', `dead_interval` e.g. '40s'. Requires the area to already exist (add_ospf_area). Returns the new template id (e.g. '*2') if RouterOS echoes one; use list_ospf_interface_templates to verify.
 
-| Parameter             | Required | Definition                                                                                                            |
-| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `area`                | Yes      | OSPF area name to attach matched interfaces to `{"type":"string"}`                                                    |
-| `interfaces`          | No       | Interface or interface-list name `{"type":"string"}`                                                                  |
-| `networks`            | No       | Network prefix(es) to enable OSPF on, e.g. "10.0.0.0/24" `{"type":"string"}`                                          |
-| `cost`                | No       | Output cost / metric `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                      |
-| `priority`            | No       | DR election priority (0 = never DR) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`       |
-| `type`                | No       | `{"type":"string","enum":["broadcast","ptp","ptp-unnumbered","ptmp","ptmp-broadcast","nbma","virtual-link"]}`         |
-| `passive`             | No       | `{"type":"boolean"}`                                                                                                  |
-| `hello_interval`      | No       | e.g. "10s" `{"type":"string"}`                                                                                        |
-| `dead_interval`       | No       | e.g. "40s" `{"type":"string"}`                                                                                        |
-| `retransmit_interval` | No       | Interval between LSA retransmissions, e.g. "5s" `{"type":"string"}`                                                   |
-| `transmit_delay`      | No       | Estimated LSA transmit delay, e.g. "1s" `{"type":"string"}`                                                           |
-| `instance_id`         | No       | OSPF instance-id carried in hello packets `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `prefix_list`         | No       | Prefix-list name filtering which connected networks are advertised `{"type":"string"}`                                |
-| `vlink_neighbor_id`   | No       | Virtual-link remote router-id (type=virtual-link) `{"type":"string"}`                                                 |
-| `vlink_transit_area`  | No       | Transit area the virtual-link traverses (type=virtual-link) `{"type":"string"}`                                       |
-| `auth`                | No       | `{"type":"string","enum":["simple","md5","sha1","sha256","sha384","sha512"]}`                                         |
-| `auth_id`             | No       | Key id for keyed authentication `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`           |
-| `auth_key`            | No       | Authentication key/password `{"type":"string"}`                                                                       |
-| `comment`             | No       | `{"type":"string"}`                                                                                                   |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                                                  |
+| Parameter             | Required | Definition                                                                                                    |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| `area`                | Yes      | OSPF area name to attach matched interfaces to `{"type":"string"}`                                            |
+| `interfaces`          | No       | Interface or interface-list name `{"type":"string"}`                                                          |
+| `networks`            | No       | Network prefix(es) to enable OSPF on, e.g. "10.0.0.0/24" `{"type":"string"}`                                  |
+| `cost`                | No       | Output cost / metric `{"type":"integer","minimum":0,"maximum":9007199254740991}`                              |
+| `priority`            | No       | DR election priority (0 = never DR) `{"type":"integer","minimum":0,"maximum":255}`                            |
+| `type`                | No       | `{"type":"string","enum":["broadcast","ptp","ptp-unnumbered","ptmp","ptmp-broadcast","nbma","virtual-link"]}` |
+| `passive`             | No       | `{"type":"boolean"}`                                                                                          |
+| `hello_interval`      | No       | e.g. "10s" `{"type":"string"}`                                                                                |
+| `dead_interval`       | No       | e.g. "40s" `{"type":"string"}`                                                                                |
+| `retransmit_interval` | No       | Interval between LSA retransmissions, e.g. "5s" `{"type":"string"}`                                           |
+| `transmit_delay`      | No       | Estimated LSA transmit delay, e.g. "1s" `{"type":"string"}`                                                   |
+| `instance_id`         | No       | OSPF instance-id carried in hello packets `{"type":"integer","minimum":0,"maximum":255}`                      |
+| `prefix_list`         | No       | Prefix-list name filtering which connected networks are advertised `{"type":"string"}`                        |
+| `vlink_neighbor_id`   | No       | Virtual-link remote router-id (type=virtual-link) `{"type":"string"}`                                         |
+| `vlink_transit_area`  | No       | Transit area the virtual-link traverses (type=virtual-link) `{"type":"string"}`                               |
+| `auth`                | No       | `{"type":"string","enum":["simple","md5","sha1","sha256","sha384","sha512"]}`                                 |
+| `auth_id`             | No       | Key id for keyed authentication `{"type":"integer","minimum":0,"maximum":255}`                                |
+| `auth_key`            | No       | Authentication key/password `{"type":"string"}`                                                               |
+| `comment`             | No       | `{"type":"string"}`                                                                                           |
+| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                                          |
 
 ## remove_ospf_interface_template
 

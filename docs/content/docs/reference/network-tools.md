@@ -42,7 +42,7 @@ Sends ICMP echo requests to a target host (`/ping`) from the RouterOS device —
 | `count`           | Yes      | Number of echo requests (1-100) `{"default":4,"type":"integer","minimum":1,"maximum":100}`                         |
 | `interface`       | No       | Outgoing interface `{"type":"string"}`                                                                             |
 | `src_address`     | No       | Source address to ping from `{"type":"string"}`                                                                    |
-| `size`            | No       | Packet size in bytes `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                   |
+| `size`            | No       | Packet size in bytes `{"type":"integer","minimum":28,"maximum":65535}`                                             |
 | `do_not_fragment` | No       | Set IPv4 Don't Fragment (DF) flag for Path MTU discovery (e.g. size=1472) `{"type":"boolean"}`                     |
 | `interval`        | No       | Time between packets, e.g. "200ms" or "1s" (RouterOS default: 1s). `{"type":"string","pattern":"^\\d+(?:ms\|s)$"}` |
 
@@ -64,14 +64,14 @@ Traces the network path to a target host hop by hop (`/tool traceroute`) — use
 
 Runs a RouterOS throughput test to a remote host (`/tool bandwidth-test`) — use to measure available bandwidth between the router and a target that must be running the RouterOS bandwidth-test server. `direction` controls traffic flow: `receive` (download from server), `transmit` (upload to server), or `both`. `duration` (default 5 s) bounds the run so it terminates; it does not run indefinitely. `protocol` is `tcp` (default) or `udp`. Supply `user`/`password` if the remote server requires authentication. Returns throughput results or a failure message if the remote end is unreachable or not running the bandwidth-test server. For reachability checks use `ping`; for path diagnostics use `traceroute`.
 
-| Parameter   | Required | Definition                                                                                                       |
-| ----------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `address`   | Yes      | Target running a bandwidth-test server `{"type":"string"}`                                                       |
-| `duration`  | Yes      | Test duration in seconds `{"default":5,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `direction` | Yes      | `{"default":"receive","type":"string","enum":["receive","transmit","both"]}`                                     |
-| `user`      | No       | Username for the bandwidth-test server `{"type":"string"}`                                                       |
-| `password`  | No       | Password for the bandwidth-test server `{"type":"string"}`                                                       |
-| `protocol`  | Yes      | `{"default":"tcp","type":"string","enum":["tcp","udp"]}`                                                         |
+| Parameter   | Required | Definition                                                                                       |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `address`   | Yes      | Target running a bandwidth-test server `{"type":"string"}`                                       |
+| `duration`  | Yes      | Test duration in seconds `{"default":5,"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `direction` | Yes      | `{"default":"receive","type":"string","enum":["receive","transmit","both"]}`                     |
+| `user`      | No       | Username for the bandwidth-test server `{"type":"string"}`                                       |
+| `password`  | No       | Password for the bandwidth-test server `{"type":"string"}`                                       |
+| `protocol`  | Yes      | `{"default":"tcp","type":"string","enum":["tcp","udp"]}`                                         |
 
 ## resolve_dns
 

@@ -48,14 +48,14 @@ No tool-specific parameters.
 
 Add an interface to the IGMP proxy configuration (`/routing igmp-proxy interface add`). Registers a network interface as either upstream (`upstream=true`, toward the IPv4 multicast source) or downstream (toward receivers). Only one upstream interface is permitted per proxy instance. `alternative_subnets` whitelists extra source subnets reachable through this interface (e.g. "10.0.0.0/8"); `threshold` sets the minimum TTL required to forward. For updating an existing entry use `update_igmp_proxy_interface`; to view current entries use `list_igmp_proxy_interfaces`.
 
-| Parameter             | Required | Definition                                                                                         |
-| --------------------- | -------- | -------------------------------------------------------------------------------------------------- |
-| `interface`           | Yes      | Interface name `{"type":"string"}`                                                                 |
-| `upstream`            | Yes      | true = upstream (toward source), false = downstream `{"default":false,"type":"boolean"}`           |
-| `alternative_subnets` | No       | Comma list of source subnets, e.g. "10.0.0.0/8" `{"type":"string"}`                                |
-| `threshold`           | No       | Minimum TTL to forward `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `comment`             | No       | `{"type":"string"}`                                                                                |
-| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                               |
+| Parameter             | Required | Definition                                                                               |
+| --------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `interface`           | Yes      | Interface name `{"type":"string"}`                                                       |
+| `upstream`            | Yes      | true = upstream (toward source), false = downstream `{"default":false,"type":"boolean"}` |
+| `alternative_subnets` | No       | Comma list of source subnets, e.g. "10.0.0.0/8" `{"type":"string"}`                      |
+| `threshold`           | No       | Minimum TTL to forward `{"type":"integer","minimum":0,"maximum":9007199254740991}`       |
+| `comment`             | No       | `{"type":"string"}`                                                                      |
+| `disabled`            | Yes      | `{"default":false,"type":"boolean"}`                                                     |
 
 ## update_igmp_proxy_interface
 
@@ -69,7 +69,7 @@ Update an existing IGMP proxy interface entry by name (`/routing igmp-proxy inte
 | `interface`           | Yes      | Existing IGMP-proxy interface name `{"type":"string"}`                                                                                                                                                                                                       |
 | `upstream`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `alternative_subnets` | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `threshold`           | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `threshold`           | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                                                                                                                                                  |
 | `comment`             | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`            | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 

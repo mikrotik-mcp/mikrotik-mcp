@@ -10,8 +10,8 @@
     },
     "vni": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991,
+      "minimum": 1,
+      "maximum": 16777215,
       "description": "VXLAN Network Identifier (VNI)"
     },
     "port": {
@@ -54,7 +54,7 @@
     "max_fdb_size": {
       "description": "Maximum forwarding database (FDB) size",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "allow_fast_path": {

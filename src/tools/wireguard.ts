@@ -739,7 +739,7 @@ export const wireguardTools: ToolModule = [
       server_port: portNumber().default(51820),
       allowed_ips: z.string().default("0.0.0.0/0"),
       dns: z.string().optional(),
-      persistent_keepalive: z.number().int().default(25),
+      persistent_keepalive: z.number().int().min(0).max(65535).default(25),
     },
     async handler(a, ctx) {
       ctx.info("Generating WireGuard client configuration");

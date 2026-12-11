@@ -72,7 +72,7 @@ export const snifferTools: ToolModule = [
         .optional()
         .describe("Overwrite oldest packets when buffer is full"),
       file_name: z.string().optional().describe("Capture file name (.pcap)"),
-      file_limit: z.number().int().optional().describe("Max capture file size in KiB"),
+      file_limit: z.number().int().min(1).optional().describe("Max capture file size in KiB"),
       only_headers: z.boolean().optional(),
     },
     async handler(a, ctx) {

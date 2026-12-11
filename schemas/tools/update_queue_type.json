@@ -25,13 +25,13 @@
     },
     "cake_overhead": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": -64,
+      "maximum": 256
     },
     "cake_mpu": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 256
     },
     "cake_diffserv": {
       "type": "string"
@@ -65,7 +65,7 @@
     },
     "pcq_limit": {
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "pcq_classifier": {
@@ -73,7 +73,7 @@
     },
     "pcq_total_limit": {
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "pcq_burst_rate": {
@@ -87,23 +87,23 @@
     },
     "pcq_src_address_mask": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 32
     },
     "pcq_dst_address_mask": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 32
     },
     "pcq_src_address6_mask": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 128
     },
     "pcq_dst_address6_mask": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 128
     }
   },
   "required": ["name"],

@@ -154,8 +154,8 @@ export const routeTools: ToolModule = [
       dst_address: z.string().describe('CIDR e.g. "0.0.0.0/0", "192.168.1.0/24"'),
       gateway: z.string(),
       distance: routeDistance().optional().describe("1-255 (lower = higher priority)"),
-      scope: z.number().int().optional(),
-      target_scope: z.number().int().optional(),
+      scope: z.number().int().min(0).max(255).optional(),
+      target_scope: z.number().int().min(0).max(255).optional(),
       routing_table: z
         .string()
         .optional()
@@ -206,7 +206,7 @@ export const routeTools: ToolModule = [
         .string()
         .optional()
         .describe("Deprecated alias for routing_table_filter"),
-      distance_filter: z.number().int().optional(),
+      distance_filter: z.number().int().min(1).max(255).optional(),
       active_only: z.boolean().default(false),
       disabled_only: z.boolean().default(false),
       dynamic_only: z.boolean().default(false),
@@ -270,8 +270,8 @@ export const routeTools: ToolModule = [
       dst_address: z.string().optional().describe('CIDR e.g. "192.168.1.0/24"'),
       gateway: z.string().optional(),
       distance: routeDistance().optional().describe("1-255"),
-      scope: z.number().int().optional(),
-      target_scope: z.number().int().optional(),
+      scope: z.number().int().min(0).max(255).optional(),
+      target_scope: z.number().int().min(0).max(255).optional(),
       routing_table: z
         .string()
         .optional()

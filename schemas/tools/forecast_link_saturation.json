@@ -10,12 +10,15 @@
     "capacity_mbps": {
       "default": 1000,
       "description": "Link rated speed in Mbit/s (e.g. 1000 for gig)",
-      "type": "number"
+      "type": "number",
+      "exclusiveMinimum": 0
     },
     "monthly_growth_pct": {
       "default": 10,
       "description": "Assumed month-over-month traffic growth %",
-      "type": "number"
+      "type": "number",
+      "minimum": -99,
+      "maximum": 1000
     }
   },
   "required": ["interface", "capacity_mbps", "monthly_growth_pct"],

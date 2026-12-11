@@ -181,10 +181,10 @@ Permanently deletes an IPv6 firewall FILTER rule (`/ipv6 firewall filter remove`
 
 Reorders an IPv6 firewall FILTER rule to a target position within its chain (`/ipv6 firewall filter move`). Evaluation order is top-to-bottom; use this to ensure a rule fires before or after others. For the IPv4 equivalent use move_filter_rule; for IPv6 NAT reordering use move_ipv6_nat_rule. rule_id takes the `.id` from list_ipv6_filter_rules; destination is the 0-based target position index.
 
-| Parameter     | Required | Definition                                                                                                |
-| ------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `rule_id`     | Yes      | `{"type":"string"}`                                                                                       |
-| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                                                |
+| ------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `rule_id`     | Yes      | `{"type":"string"}`                                                                       |
+| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 
 ## enable_ipv6_filter_rule
 

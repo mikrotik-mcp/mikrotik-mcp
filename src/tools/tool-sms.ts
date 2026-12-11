@@ -40,7 +40,7 @@ export const smsTools: ToolModule = [
       receive_enabled: z.boolean().optional(),
       secret: z.string().optional().describe("Secret for remote SMS commands"),
       allowed_number: z.string().optional(),
-      channel: z.number().int().optional(),
+      channel: z.number().int().min(0).optional(),
       sim_pin: z.string().optional(),
     },
     async handler(a, ctx) {
@@ -80,7 +80,7 @@ export const smsTools: ToolModule = [
       phone_number: z.string().describe("Destination phone number"),
       message: z.string().describe("Message text"),
       smsc: z.string().optional().describe("SMS service center number"),
-      channel: z.number().int().optional(),
+      channel: z.number().int().min(0).optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Sending SMS via ${a.port} to ${a.phone_number}`);

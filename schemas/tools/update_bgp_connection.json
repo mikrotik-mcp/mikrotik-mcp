@@ -20,8 +20,8 @@
     },
     "remote_as": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 4294967295
     },
     "remote_port": {
       "type": "integer",
@@ -30,8 +30,8 @@
     },
     "as": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 4294967295
     },
     "local_role": {
       "type": "string"
@@ -85,8 +85,8 @@
     },
     "input_allow_as": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 255
     },
     "input_ignore_as_path_len": {
       "type": "boolean"

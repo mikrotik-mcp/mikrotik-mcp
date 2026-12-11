@@ -177,10 +177,10 @@ Permanently deletes an IPv6 NAT rule (`/ipv6 firewall nat remove`) — use to re
 
 Repositions an IPv6 NAT rule to a different ordinal slot (`/ipv6 firewall nat move ... destination=N`) — NAT rules are evaluated top-to-bottom so position controls which rule matches first. destination is a 0-based integer index. rule_id takes the `.id` from list_ipv6_nat_rules. For IPv4 use move_nat_rule; for the IPv6 filter table use move_ipv6_filter_rule. Confirms success or returns the error message from the device.
 
-| Parameter     | Required | Definition                                                                                                |
-| ------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `rule_id`     | Yes      | `{"type":"string"}`                                                                                       |
-| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter     | Required | Definition                                                                                |
+| ------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `rule_id`     | Yes      | `{"type":"string"}`                                                                       |
+| `destination` | Yes      | 0-based target position index `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
 
 ## enable_ipv6_nat_rule
 

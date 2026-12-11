@@ -134,17 +134,18 @@ export const systemLoggingTools: ToolModule = [
         .optional()
         .describe("Syslog timestamp format, e.g. 'bsd' or 'iso8601'"),
       disk_file_name: z.string().optional().describe("File name for target=disk"),
-      disk_lines_per_file: z.number().int().optional(),
+      disk_lines_per_file: z.number().int().min(1).optional(),
       disk_file_count: z
         .number()
         .int()
+        .min(1)
         .optional()
         .describe("Number of files used to store log (target=disk)"),
       disk_stop_on_full: z
         .boolean()
         .optional()
         .describe("Stop saving once disk-lines-per-file is reached (target=disk)"),
-      memory_lines: z.number().int().optional().describe("Lines kept for target=memory"),
+      memory_lines: z.number().int().min(1).optional().describe("Lines kept for target=memory"),
       memory_stop_on_full: z
         .boolean()
         .optional()

@@ -67,17 +67,17 @@ Read User Manager group names and the permitted outer and inner RADIUS authentic
 
 Creates a new user in the User Manager RADIUS database (`/user-manager user add`) — for hotspot, PPP, or 802.1X authentication managed by the built-in RADIUS server. Not for local router login accounts; for those use add_user. Supply `name` and `password`; optionally set `group`, `shared_users` (max simultaneous sessions), and custom RADIUS `attributes`. Returns the created user's detail with secrets redacted.
 
-| Parameter      | Required | Definition                                                                                            |
-| -------------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `name`         | Yes      | Login name for the user `{"type":"string"}`                                                           |
-| `password`     | Yes      | Login password for the user `{"type":"string"}`                                                       |
-| `group`        | No       | `{"type":"string"}`                                                                                   |
-| `shared_users` | No       | Max simultaneous sessions `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `attributes`   | No       | Custom RADIUS attributes `{"type":"string"}`                                                          |
-| `caller_id`    | No       | Caller ID the user is restricted to (e.g. MAC) `{"type":"string"}`                                    |
-| `otp_secret`   | No       | Base32 OTP shared secret for two-factor auth `{"type":"string"}`                                      |
-| `comment`      | No       | `{"type":"string"}`                                                                                   |
-| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
+| Parameter      | Required | Definition                                                                            |
+| -------------- | -------- | ------------------------------------------------------------------------------------- |
+| `name`         | Yes      | Login name for the user `{"type":"string"}`                                           |
+| `password`     | Yes      | Login password for the user `{"type":"string"}`                                       |
+| `group`        | No       | `{"type":"string"}`                                                                   |
+| `shared_users` | No       | Max simultaneous sessions `{"type":"integer","minimum":1,"maximum":9007199254740991}` |
+| `attributes`   | No       | Custom RADIUS attributes `{"type":"string"}`                                          |
+| `caller_id`    | No       | Caller ID the user is restricted to (e.g. MAC) `{"type":"string"}`                    |
+| `otp_secret`   | No       | Base32 OTP shared secret for two-factor auth `{"type":"string"}`                      |
+| `comment`      | No       | `{"type":"string"}`                                                                   |
+| `disabled`     | Yes      | `{"default":false,"type":"boolean"}`                                                  |
 
 ## list_user_manager_users
 
@@ -113,7 +113,7 @@ Modifies an existing User Manager RADIUS user (`/user-manager user set [find nam
 | `new_name`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `password`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `group`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `shared_users` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `shared_users` | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                                                                                                                                  |
 | `attributes`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `caller_id`    | No       | Caller ID the user is restricted to (e.g. MAC) `{"type":"string"}`                                                                                                                                                                                           |
 | `otp_secret`   | No       | Base32 OTP shared secret for two-factor auth `{"type":"string"}`                                                                                                                                                                                             |
@@ -141,7 +141,7 @@ Creates a new User Manager service/billing profile (`/user-manager profile add`)
 | `name`                  | Yes      | Profile name `{"type":"string"}`                     |
 | `name_for_users`        | No       | Display name shown to users `{"type":"string"}`      |
 | `validity`              | No       | Validity period, e.g. '30d' `{"type":"string"}`      |
-| `price`                 | No       | `{"type":"number"}`                                  |
+| `price`                 | No       | `{"type":"number","minimum":0}`                      |
 | `starts_when`           | No       | `{"type":"string","enum":["assigned","first-auth"]}` |
 | `override_shared_users` | No       | `{"type":"string"}`                                  |
 | `comment`               | No       | `{"type":"string"}`                                  |
@@ -254,27 +254,27 @@ Permanently removes a RADIUS client (router/NAS) from User Manager (`/user-manag
 
 Creates a new User Manager limitation template (`/user-manager limitation add`) — a reusable named set of rate and quota constraints: download rate (`rate_limit_rx`, e.g. '10M'), upload rate (`rate_limit_tx`), total transfer cap (`transfer_limit`, e.g. '10G'), and uptime cap (`uptime_limit`, e.g. '1d'). Limitations are templates attached to profiles, not users directly; for service plan templates use add_user_manager_profile. Returns the created limitation's detail.
 
-| Parameter                       | Required | Definition                                                                                       |
-| ------------------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `name`                          | Yes      | Limitation name `{"type":"string"}`                                                              |
-| `rate_limit_rx`                 | No       | Download rate limit, e.g. '10M' `{"type":"string"}`                                              |
-| `rate_limit_tx`                 | No       | Upload rate limit, e.g. '10M' `{"type":"string"}`                                                |
-| `rate_limit_min_rx`             | No       | Guaranteed (CIR) download rate, e.g. '2M' `{"type":"string"}`                                    |
-| `rate_limit_min_tx`             | No       | Guaranteed (CIR) upload rate, e.g. '2M' `{"type":"string"}`                                      |
-| `rate_limit_burst_rx`           | No       | Download burst rate, e.g. '20M' `{"type":"string"}`                                              |
-| `rate_limit_burst_tx`           | No       | Upload burst rate, e.g. '20M' `{"type":"string"}`                                                |
-| `rate_limit_burst_threshold_rx` | No       | Download burst threshold rate `{"type":"string"}`                                                |
-| `rate_limit_burst_threshold_tx` | No       | Upload burst threshold rate `{"type":"string"}`                                                  |
-| `rate_limit_burst_time_rx`      | No       | Download burst time, e.g. '10s' `{"type":"string"}`                                              |
-| `rate_limit_burst_time_tx`      | No       | Upload burst time, e.g. '10s' `{"type":"string"}`                                                |
-| `rate_limit_priority`           | No       | Queue priority (1-8) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `download_limit`                | No       | Download transfer cap in bytes, e.g. '5G' `{"type":"string"}`                                    |
-| `upload_limit`                  | No       | Upload transfer cap in bytes, e.g. '5G' `{"type":"string"}`                                      |
-| `transfer_limit`                | No       | Total transfer cap, e.g. '10G' `{"type":"string"}`                                               |
-| `uptime_limit`                  | No       | Uptime cap, e.g. '1d' `{"type":"string"}`                                                        |
-| `reset_counters_interval`       | No       | Interval to auto-reset usage counters `{"type":"string"}`                                        |
-| `reset_counters_start_time`     | No       | Start time for counter reset interval `{"type":"string"}`                                        |
-| `comment`                       | No       | `{"type":"string"}`                                                                              |
+| Parameter                       | Required | Definition                                                        |
+| ------------------------------- | -------- | ----------------------------------------------------------------- |
+| `name`                          | Yes      | Limitation name `{"type":"string"}`                               |
+| `rate_limit_rx`                 | No       | Download rate limit, e.g. '10M' `{"type":"string"}`               |
+| `rate_limit_tx`                 | No       | Upload rate limit, e.g. '10M' `{"type":"string"}`                 |
+| `rate_limit_min_rx`             | No       | Guaranteed (CIR) download rate, e.g. '2M' `{"type":"string"}`     |
+| `rate_limit_min_tx`             | No       | Guaranteed (CIR) upload rate, e.g. '2M' `{"type":"string"}`       |
+| `rate_limit_burst_rx`           | No       | Download burst rate, e.g. '20M' `{"type":"string"}`               |
+| `rate_limit_burst_tx`           | No       | Upload burst rate, e.g. '20M' `{"type":"string"}`                 |
+| `rate_limit_burst_threshold_rx` | No       | Download burst threshold rate `{"type":"string"}`                 |
+| `rate_limit_burst_threshold_tx` | No       | Upload burst threshold rate `{"type":"string"}`                   |
+| `rate_limit_burst_time_rx`      | No       | Download burst time, e.g. '10s' `{"type":"string"}`               |
+| `rate_limit_burst_time_tx`      | No       | Upload burst time, e.g. '10s' `{"type":"string"}`                 |
+| `rate_limit_priority`           | No       | Queue priority (1-8) `{"type":"integer","minimum":1,"maximum":8}` |
+| `download_limit`                | No       | Download transfer cap in bytes, e.g. '5G' `{"type":"string"}`     |
+| `upload_limit`                  | No       | Upload transfer cap in bytes, e.g. '5G' `{"type":"string"}`       |
+| `transfer_limit`                | No       | Total transfer cap, e.g. '10G' `{"type":"string"}`                |
+| `uptime_limit`                  | No       | Uptime cap, e.g. '1d' `{"type":"string"}`                         |
+| `reset_counters_interval`       | No       | Interval to auto-reset usage counters `{"type":"string"}`         |
+| `reset_counters_start_time`     | No       | Start time for counter reset interval `{"type":"string"}`         |
+| `comment`                       | No       | `{"type":"string"}`                                               |
 
 ## list_user_manager_limitations
 

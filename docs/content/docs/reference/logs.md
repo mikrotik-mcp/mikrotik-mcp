@@ -128,8 +128,8 @@ Export RouterOS log entries to a file on the device filesystem (`/log print file
 
 Fetch RouterOS log entries (`/log print where <entry is newer than duration>`) recorded within the last N seconds (1–60, capped at 60) — a snapshot of recent activity rather than a true streaming tail (non-interactive SSH exec cannot block on `follow`). Use to observe what was logged during a short recent window without a full `get_logs` query. For persistent reads with broader filter options use `get_logs`; for full-text message search use `search_logs`. Optional `topics` and `action` filters narrow results. Returns up to 100 of the most recent matching log lines.
 
-| Parameter  | Required | Definition                                                                               |
-| ---------- | -------- | ---------------------------------------------------------------------------------------- |
-| `topics`   | No       | `{"type":"string"}`                                                                      |
-| `action`   | No       | `{"type":"string"}`                                                                      |
-| `duration` | Yes      | `{"default":10,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter  | Required | Definition                                                               |
+| ---------- | -------- | ------------------------------------------------------------------------ |
+| `topics`   | No       | `{"type":"string"}`                                                      |
+| `action`   | No       | `{"type":"string"}`                                                      |
+| `duration` | Yes      | `{"default":10,"type":"integer","minimum":1,"maximum":9007199254740991}` |

@@ -31,8 +31,8 @@
     "persistent_keepalive": {
       "default": 25,
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 65535
     }
   },
   "required": [

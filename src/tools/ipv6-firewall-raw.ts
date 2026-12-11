@@ -371,7 +371,7 @@ export const ipv6FirewallRawTools: ToolModule = [
       "Returns a confirmation message with the new position.",
     inputSchema: {
       rule_id: z.string(),
-      destination: z.number().int().describe("0-based target position index"),
+      destination: z.number().int().min(0).describe("0-based target position index"),
     },
     async handler(a, ctx) {
       ctx.info(`Moving IPv6 firewall raw rule: rule_id=${a.rule_id} to position ${a.destination}`);

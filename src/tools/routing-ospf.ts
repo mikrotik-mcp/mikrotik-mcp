@@ -62,7 +62,12 @@ export const routingOspfTools: ToolModule = [
         .describe("Routing filter chain for redistributed routes"),
       originate_default: z.string().optional().describe("never, if-installed, or always"),
       domain_id: z.string().optional().describe("OSPF domain ID (MPLS VPN PE-CE OSPF)"),
-      domain_tag: z.number().int().optional().describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
+      domain_tag: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
       use_dn: z.boolean().optional().describe("Use/ignore DN bit on OSPF routes (MPLS VPN)"),
       mpls_te_area: z.string().optional().describe("Area used for MPLS traffic engineering"),
       mpls_te_address: z.string().optional().describe("Router address advertised for MPLS TE"),
@@ -117,7 +122,12 @@ export const routingOspfTools: ToolModule = [
       out_filter_chain: z.string().optional(),
       originate_default: z.string().optional(),
       domain_id: z.string().optional().describe("OSPF domain ID (MPLS VPN PE-CE OSPF)"),
-      domain_tag: z.number().int().optional().describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
+      domain_tag: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
       use_dn: z.boolean().optional().describe("Use/ignore DN bit on OSPF routes (MPLS VPN)"),
       mpls_te_area: z.string().optional().describe("Area used for MPLS traffic engineering"),
       mpls_te_address: z.string().optional().describe("Router address advertised for MPLS TE"),
@@ -222,6 +232,7 @@ export const routingOspfTools: ToolModule = [
       default_cost: z
         .number()
         .int()
+        .min(0)
         .optional()
         .describe("Cost of the default route an ABR injects into a stub/NSSA area"),
       comment: z.string().optional(),
@@ -301,7 +312,7 @@ export const routingOspfTools: ToolModule = [
       area: z.string().describe("OSPF area name"),
       prefix: z.string().describe('Aggregate prefix, e.g. "10.10.0.0/16"'),
       advertise: z.boolean().default(true).describe("Advertise the summary (false suppresses it)"),
-      cost: z.number().int().optional(),
+      cost: z.number().int().min(0).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -389,8 +400,14 @@ export const routingOspfTools: ToolModule = [
         .string()
         .optional()
         .describe('Network prefix(es) to enable OSPF on, e.g. "10.0.0.0/24"'),
-      cost: z.number().int().optional().describe("Output cost / metric"),
-      priority: z.number().int().optional().describe("DR election priority (0 = never DR)"),
+      cost: z.number().int().min(0).optional().describe("Output cost / metric"),
+      priority: z
+        .number()
+        .int()
+        .min(0)
+        .max(255)
+        .optional()
+        .describe("DR election priority (0 = never DR)"),
       type: z
         .enum([
           "broadcast",
@@ -413,6 +430,8 @@ export const routingOspfTools: ToolModule = [
       instance_id: z
         .number()
         .int()
+        .min(0)
+        .max(255)
         .optional()
         .describe("OSPF instance-id carried in hello packets"),
       prefix_list: z
@@ -428,7 +447,13 @@ export const routingOspfTools: ToolModule = [
         .optional()
         .describe("Transit area the virtual-link traverses (type=virtual-link)"),
       auth: z.enum(["simple", "md5", "sha1", "sha256", "sha384", "sha512"]).optional(),
-      auth_id: z.number().int().optional().describe("Key id for keyed authentication"),
+      auth_id: z
+        .number()
+        .int()
+        .min(0)
+        .max(255)
+        .optional()
+        .describe("Key id for keyed authentication"),
       auth_key: z.string().optional().describe("Authentication key/password"),
       comment: z.string().optional(),
       disabled: z.boolean().default(false),

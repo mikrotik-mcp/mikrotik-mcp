@@ -53,14 +53,22 @@ export const l2tpTools: ToolModule = [
       mrru: z
         .number()
         .int()
+        .min(68)
+        .max(65535)
         .optional()
         .describe("Max receive reconstructed unit for MRRU (multilink)"),
       keepalive_timeout: z
         .number()
         .int()
+        .min(0)
         .optional()
         .describe("Seconds before an idle tunnel is considered down"),
-      max_sessions: z.number().int().optional().describe("Maximum simultaneous client sessions"),
+      max_sessions: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("Maximum simultaneous client sessions"),
       one_session_per_host: z
         .boolean()
         .optional()
@@ -126,6 +134,7 @@ export const l2tpTools: ToolModule = [
       keepalive_timeout: z
         .number()
         .int()
+        .min(0)
         .optional()
         .describe("Seconds before an idle tunnel is considered down"),
       max_mtu: mtuBytes().optional().describe("Maximum transmission unit"),
@@ -133,6 +142,8 @@ export const l2tpTools: ToolModule = [
       mrru: z
         .number()
         .int()
+        .min(68)
+        .max(65535)
         .optional()
         .describe("Max receive reconstructed unit for MRRU (multilink)"),
       comment: z.string().optional(),

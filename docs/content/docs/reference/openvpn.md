@@ -106,20 +106,20 @@ No tool-specific parameters.
 
 Apply settings to the OpenVPN server singleton (`/interface ovpn-server server set`) — enables or disables the inbound server, sets the TLS certificate, auth algorithms (comma-separated, e.g. 'sha256,sha1'), cipher suites (e.g. 'aes256-cbc,aes256-gcm'), TCP/UDP port, protocol (RouterOS 7 supports both tcp and udp), ip or ethernet mode, netmask, max_mtu, default_profile, and client certificate requirements. To read current settings use get_ovpn_server. For managing outbound OVPN client tunnels use create_ovpn_client. Returns the updated server parameter block on success.
 
-| Parameter                    | Required | Definition                                                                  |
-| ---------------------------- | -------- | --------------------------------------------------------------------------- |
-| `enabled`                    | No       | `{"type":"boolean"}`                                                        |
-| `certificate`                | No       | `{"type":"string"}`                                                         |
-| `auth`                       | No       | Comma-separated, e.g. 'sha256,sha1' `{"type":"string"}`                     |
-| `cipher`                     | No       | Comma-separated, e.g. 'aes256-cbc,aes256-gcm' `{"type":"string"}`           |
-| `netmask`                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                |
-| `port`                       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                            |
-| `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                    |
-| `tls_version`                | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}`          |
-| `default_profile`            | No       | `{"type":"string"}`                                                         |
-| `require_client_certificate` | No       | `{"type":"boolean"}`                                                        |
-| `max_mtu`                    | No       | `{"type":"integer","minimum":68,"maximum":65535}`                           |
+| Parameter                    | Required | Definition                                                         |
+| ---------------------------- | -------- | ------------------------------------------------------------------ |
+| `enabled`                    | No       | `{"type":"boolean"}`                                               |
+| `certificate`                | No       | `{"type":"string"}`                                                |
+| `auth`                       | No       | Comma-separated, e.g. 'sha256,sha1' `{"type":"string"}`            |
+| `cipher`                     | No       | Comma-separated, e.g. 'aes256-cbc,aes256-gcm' `{"type":"string"}`  |
+| `netmask`                    | No       | `{"type":"integer","minimum":0,"maximum":32}`                      |
+| `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                       |
+| `port`                       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                   |
+| `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                           |
+| `tls_version`                | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}` |
+| `default_profile`            | No       | `{"type":"string"}`                                                |
+| `require_client_certificate` | No       | `{"type":"boolean"}`                                               |
+| `max_mtu`                    | No       | `{"type":"integer","minimum":68,"maximum":65535}`                  |
 
 ## add_ovpn_server
 
@@ -133,7 +133,7 @@ Add a named inbound OpenVPN server instance (`/interface ovpn-server server add`
 | `port`                       | Yes      | `{"default":1194,"type":"integer","minimum":1,"maximum":65535}`                        |
 | `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                               |
 | `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                           |
-| `netmask`                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`            |
+| `netmask`                    | No       | `{"type":"integer","minimum":0,"maximum":32}`                                          |
 | `mac_address`                | No       | Server MAC for ethernet mode `{"type":"string"}`                                       |
 | `certificate`                | No       | `{"type":"string"}`                                                                    |
 | `auth`                       | No       | Comma-separated, e.g. 'sha256,sha1' `{"type":"string"}`                                |
@@ -168,7 +168,7 @@ Modify a named OpenVPN server instance (`/interface ovpn-server server set [find
 | `port`                       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
 | `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                                                                                                                                                                                                     |
 | `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                                                                                                                                                                                                 |
-| `netmask`                    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `netmask`                    | No       | `{"type":"integer","minimum":0,"maximum":32}`                                                                                                                                                                                                                |
 | `mac_address`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `certificate`                | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `auth`                       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |

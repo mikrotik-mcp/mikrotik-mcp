@@ -46,13 +46,13 @@
     },
     "disk_lines_per_file": {
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "disk_file_count": {
       "description": "Number of files used to store log (target=disk)",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "disk_stop_on_full": {
@@ -62,7 +62,7 @@
     "memory_lines": {
       "description": "Lines kept for target=memory",
       "type": "integer",
-      "minimum": -9007199254740991,
+      "minimum": 1,
       "maximum": 9007199254740991
     },
     "memory_stop_on_full": {

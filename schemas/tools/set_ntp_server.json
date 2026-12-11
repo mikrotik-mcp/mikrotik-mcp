@@ -27,8 +27,8 @@
     "local_clock_stratum": {
       "description": "Stratum advertised when using the local clock (1-15)",
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 1,
+      "maximum": 16
     }
   },
   "additionalProperties": false

@@ -255,13 +255,13 @@ Notes:
 allowed_ips: CIDRs routed through the tunnel by the client, default "0.0.0.0/0" (all IPv4 traffic; add ::/0 to also route IPv6)
 persistent_keepalive: seconds integer, default 25
 
-| Parameter              | Required | Definition                                                                               |
-| ---------------------- | -------- | ---------------------------------------------------------------------------------------- |
-| `client_private_key`   | Yes      | `{"type":"string"}`                                                                      |
-| `client_address`       | Yes      | `{"type":"string"}`                                                                      |
-| `server_public_key`    | Yes      | `{"type":"string"}`                                                                      |
-| `server_endpoint`      | Yes      | `{"type":"string"}`                                                                      |
-| `server_port`          | Yes      | `{"default":51820,"type":"integer","minimum":1,"maximum":65535}`                         |
-| `allowed_ips`          | Yes      | `{"default":"0.0.0.0/0","type":"string"}`                                                |
-| `dns`                  | No       | `{"type":"string"}`                                                                      |
-| `persistent_keepalive` | Yes      | `{"default":25,"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter              | Required | Definition                                                       |
+| ---------------------- | -------- | ---------------------------------------------------------------- |
+| `client_private_key`   | Yes      | `{"type":"string"}`                                              |
+| `client_address`       | Yes      | `{"type":"string"}`                                              |
+| `server_public_key`    | Yes      | `{"type":"string"}`                                              |
+| `server_endpoint`      | Yes      | `{"type":"string"}`                                              |
+| `server_port`          | Yes      | `{"default":51820,"type":"integer","minimum":1,"maximum":65535}` |
+| `allowed_ips`          | Yes      | `{"default":"0.0.0.0/0","type":"string"}`                        |
+| `dns`                  | No       | `{"type":"string"}`                                              |
+| `persistent_keepalive` | Yes      | `{"default":25,"type":"integer","minimum":0,"maximum":65535}`    |

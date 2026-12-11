@@ -30,13 +30,13 @@
     },
     "scope": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 255
     },
     "target_scope": {
       "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
+      "minimum": 0,
+      "maximum": 255
     },
     "routing_table": {
       "description": "Policy-routing table name (RouterOS v7); \"\" clears it",

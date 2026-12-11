@@ -72,7 +72,7 @@ export const romonTools: ToolModule = [
       "`disabled` (bool).",
     inputSchema: {
       interface: z.string().default("all").describe("Interface, or 'all' for the default entry"),
-      cost: z.number().int().optional().describe("Path cost for the overlay"),
+      cost: z.number().int().min(0).optional().describe("Path cost for the overlay"),
       secrets: z.string().optional(),
       forbid: z.boolean().optional().describe("Forbid RoMON on this interface"),
       disabled: z.boolean().default(false),

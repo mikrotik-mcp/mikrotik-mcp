@@ -37,8 +37,8 @@ Creates a named queue discipline (`/queue type`) — the algorithm (cake, fq-cod
 | `kind`                  | Yes      | `{"default":"cake","type":"string","enum":["cake","fq-codel","sfq","red","pcq","pfifo","bfifo","pfifo-bpf","mq-pfifo","none"]}` |
 | `cake_flowmode`         | No       | `{"type":"string","enum":["triple-isolate","dual-srchost","dual-dsthost","host","flow","none"]}`                                |
 | `cake_nat`              | No       | `{"type":"boolean"}`                                                                                                            |
-| `cake_overhead`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `cake_mpu`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
+| `cake_overhead`         | No       | `{"type":"integer","minimum":-64,"maximum":256}`                                                                                |
+| `cake_mpu`              | No       | `{"type":"integer","minimum":0,"maximum":256}`                                                                                  |
 | `cake_diffserv`         | No       | `{"type":"string","enum":["besteffort","diffserv3","diffserv4","diffserv8"]}`                                                   |
 | `cake_ack_filter`       | No       | `{"type":"string","enum":["filter","aggressive","none"]}`                                                                       |
 | `cake_rtt`              | No       | Round-trip time e.g. "50ms", "100ms" `{"type":"string"}`                                                                        |
@@ -49,29 +49,29 @@ Creates a named queue discipline (`/queue type`) — the algorithm (cake, fq-cod
 | `cake_autorate_ingress` | No       | Automatic ingress rate estimation `{"type":"boolean"}`                                                                          |
 | `cake_memlimit`         | No       | Override CAKE buffer memory limit `{"type":"string"}`                                                                           |
 | `pcq_rate`              | No       | Bandwidth per flow e.g. "1M", "512k" `{"type":"string"}`                                                                        |
-| `pcq_limit`             | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
+| `pcq_limit`             | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
 | `pcq_classifier`        | No       | Comma-separated classifiers e.g. "src-address,dst-address" `{"type":"string"}`                                                  |
-| `pcq_total_limit`       | No       | Total packet limit across all PCQ sub-queues `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`        |
+| `pcq_total_limit`       | No       | Total packet limit across all PCQ sub-queues `{"type":"integer","minimum":1,"maximum":9007199254740991}`                        |
 | `pcq_burst_rate`        | No       | PCQ burst rate e.g. "1M" `{"type":"string"}`                                                                                    |
 | `pcq_burst_threshold`   | No       | PCQ burst threshold e.g. "512k" `{"type":"string"}`                                                                             |
 | `pcq_burst_time`        | No       | PCQ burst time e.g. "10s" `{"type":"string"}`                                                                                   |
-| `pcq_src_address_mask`  | No       | IPv4 src classifier mask bits (0-32) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                |
-| `pcq_dst_address_mask`  | No       | IPv4 dst classifier mask bits (0-32) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                |
-| `pcq_src_address6_mask` | No       | IPv6 src classifier mask bits (0-128) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`               |
-| `pcq_dst_address6_mask` | No       | IPv6 dst classifier mask bits (0-128) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`               |
-| `pfifo_limit`           | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `bfifo_limit`           | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `sfq_perturb`           | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `sfq_allot`             | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `fq_codel_limit`        | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `fq_codel_quantum`      | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
+| `pcq_src_address_mask`  | No       | IPv4 src classifier mask bits (0-32) `{"type":"integer","minimum":0,"maximum":32}`                                              |
+| `pcq_dst_address_mask`  | No       | IPv4 dst classifier mask bits (0-32) `{"type":"integer","minimum":0,"maximum":32}`                                              |
+| `pcq_src_address6_mask` | No       | IPv6 src classifier mask bits (0-128) `{"type":"integer","minimum":0,"maximum":128}`                                            |
+| `pcq_dst_address6_mask` | No       | IPv6 dst classifier mask bits (0-128) `{"type":"integer","minimum":0,"maximum":128}`                                            |
+| `pfifo_limit`           | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
+| `bfifo_limit`           | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
+| `sfq_perturb`           | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
+| `sfq_allot`             | No       | `{"type":"integer","minimum":64,"maximum":9007199254740991}`                                                                    |
+| `fq_codel_limit`        | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
+| `fq_codel_quantum`      | No       | `{"type":"integer","minimum":64,"maximum":9007199254740991}`                                                                    |
 | `fq_codel_target`       | No       | Time e.g. "5ms", "100ms" `{"type":"string"}`                                                                                    |
 | `fq_codel_interval`     | No       | Time e.g. "5ms", "100ms" `{"type":"string"}`                                                                                    |
-| `red_limit`             | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `red_min_threshold`     | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `red_max_threshold`     | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `red_burst`             | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
-| `red_avg_packet`        | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                     |
+| `red_limit`             | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
+| `red_min_threshold`     | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                     |
+| `red_max_threshold`     | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                                                                     |
+| `red_burst`             | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                     |
+| `red_avg_packet`        | No       | `{"type":"integer","minimum":64,"maximum":9007199254740991}`                                                                    |
 
 ## list_queue_types
 
@@ -107,8 +107,8 @@ Modifies an existing queue discipline (`/queue type set [find name=...]`). Suppo
 | `new_name`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `cake_flowmode`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `cake_nat`              | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `cake_overhead`         | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
-| `cake_mpu`              | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `cake_overhead`         | No       | `{"type":"integer","minimum":-64,"maximum":256}`                                                                                                                                                                                                             |
+| `cake_mpu`              | No       | `{"type":"integer","minimum":0,"maximum":256}`                                                                                                                                                                                                               |
 | `cake_diffserv`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `cake_ack_filter`       | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `cake_rtt`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
@@ -119,16 +119,16 @@ Modifies an existing queue discipline (`/queue type set [find name=...]`). Suppo
 | `cake_autorate_ingress` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 | `cake_memlimit`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `pcq_rate`              | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `pcq_limit`             | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `pcq_limit`             | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                                                                                                                                  |
 | `pcq_classifier`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `pcq_total_limit`       | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `pcq_total_limit`       | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                                                                                                                                                                                  |
 | `pcq_burst_rate`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `pcq_burst_threshold`   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `pcq_burst_time`        | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `pcq_src_address_mask`  | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
-| `pcq_dst_address_mask`  | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
-| `pcq_src_address6_mask` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
-| `pcq_dst_address6_mask` | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                                                  |
+| `pcq_src_address_mask`  | No       | `{"type":"integer","minimum":0,"maximum":32}`                                                                                                                                                                                                                |
+| `pcq_dst_address_mask`  | No       | `{"type":"integer","minimum":0,"maximum":32}`                                                                                                                                                                                                                |
+| `pcq_src_address6_mask` | No       | `{"type":"integer","minimum":0,"maximum":128}`                                                                                                                                                                                                               |
+| `pcq_dst_address6_mask` | No       | `{"type":"integer","minimum":0,"maximum":128}`                                                                                                                                                                                                               |
 
 ## remove_queue_type
 
@@ -146,21 +146,21 @@ Permanently deletes a named queue discipline (`/queue type remove [find name=...
 
 Creates a hierarchical bandwidth-shaping node (`/queue tree add`) attached to a `parent` interface or another queue tree entry — the HTB-style tree for multi-level QoS. Use this when you need nested queues with shared bandwidth pools and packet-mark-based classification (marks produced by mangle tools). `max_limit` caps peak throughput (e.g. '10M', '512k', '1G'); `limit_at` guarantees minimum bandwidth; `priority` sets preemption order (1 highest, 8 lowest); `queue` names the qdisc from `create_queue_type`. For flat per-IP/CIDR rate limiting without a hierarchy use `create_simple_queue` instead. Returns the created entry's detail.
 
-| Parameter         | Required | Definition                                                                                           |
-| ----------------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `name`            | Yes      | `{"type":"string"}`                                                                                  |
-| `parent`          | Yes      | Interface name e.g. "ether1" or parent queue name `{"type":"string"}`                                |
-| `queue`           | No       | `{"type":"string"}`                                                                                  |
-| `packet_mark`     | No       | `{"type":"string"}`                                                                                  |
-| `max_limit`       | No       | Bandwidth e.g. "10M", "512k", "1G" `{"type":"string"}`                                               |
-| `limit_at`        | No       | Bandwidth e.g. "10M", "512k", "1G" `{"type":"string"}`                                               |
-| `burst_limit`     | No       | Bandwidth e.g. "10M", "512k", "1G" `{"type":"string"}`                                               |
-| `burst_threshold` | No       | Bandwidth e.g. "10M", "512k", "1G" `{"type":"string"}`                                               |
-| `burst_time`      | No       | Duration e.g. "8s" `{"type":"string"}`                                                               |
-| `bucket_size`     | No       | `{"type":"string"}`                                                                                  |
-| `priority`        | No       | 1 (highest) – 8 (lowest) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `comment`         | No       | `{"type":"string"}`                                                                                  |
-| `disabled`        | Yes      | `{"default":false,"type":"boolean"}`                                                                 |
+| Parameter         | Required | Definition                                                            |
+| ----------------- | -------- | --------------------------------------------------------------------- |
+| `name`            | Yes      | `{"type":"string"}`                                                   |
+| `parent`          | Yes      | Interface name e.g. "ether1" or parent queue name `{"type":"string"}` |
+| `queue`           | No       | `{"type":"string"}`                                                   |
+| `packet_mark`     | No       | `{"type":"string"}`                                                   |
+| `max_limit`       | No       | Bandwidth e.g. "10M", "512k", "1G" `{"type":"string"}`                |
+| `limit_at`        | No       | Bandwidth e.g. "10M", "512k", "1G" `{"type":"string"}`                |
+| `burst_limit`     | No       | Bandwidth e.g. "10M", "512k", "1G" `{"type":"string"}`                |
+| `burst_threshold` | No       | Bandwidth e.g. "10M", "512k", "1G" `{"type":"string"}`                |
+| `burst_time`      | No       | Duration e.g. "8s" `{"type":"string"}`                                |
+| `bucket_size`     | No       | `{"type":"string"}`                                                   |
+| `priority`        | No       | 1 (highest) – 8 (lowest) `{"type":"integer","minimum":1,"maximum":8}` |
+| `comment`         | No       | `{"type":"string"}`                                                   |
+| `disabled`        | Yes      | `{"default":false,"type":"boolean"}`                                  |
 
 ## list_queue_trees
 
@@ -205,7 +205,7 @@ Modifies an existing queue tree node (`/queue tree set [find name=...]`). Accept
 | `burst_threshold` | No       | Bandwidth e.g. "10M", "512k" `{"type":"string"}`                                                                                                                                                                                                             |
 | `burst_time`      | No       | Duration e.g. "8s" `{"type":"string"}`                                                                                                                                                                                                                       |
 | `bucket_size`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
-| `priority`        | No       | 1 (highest) – 8 (lowest) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}`                                                                                                                                                         |
+| `priority`        | No       | 1 (highest) – 8 (lowest) `{"type":"integer","minimum":1,"maximum":8}`                                                                                                                                                                                        |
 | `comment`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
 | `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
 

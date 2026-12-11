@@ -99,15 +99,15 @@ No tool-specific parameters.
 
 Writes the device's built-in NTP _server_ settings (`/system ntp server set`, RouterOS 7+). Use to enable the router as a time server for LAN clients via broadcast, multicast, or manycast. This tool configures the local NTP _server_ role; to set upstream NTP _client_ sources use the NTP client tools in the system module. Accepts `enabled`, `broadcast`, `multicast`, `manycast` (booleans) and `broadcast_address` (string). Returns the updated server configuration on success.
 
-| Parameter             | Required | Definition                                                                                                                       |
-| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`             | No       | Enable or disable the NTP server `{"type":"boolean"}`                                                                            |
-| `broadcast`           | No       | `{"type":"boolean"}`                                                                                                             |
-| `multicast`           | No       | `{"type":"boolean"}`                                                                                                             |
-| `manycast`            | No       | `{"type":"boolean"}`                                                                                                             |
-| `broadcast_address`   | No       | Broadcast address for NTP broadcasts `{"type":"string"}`                                                                         |
-| `use_local_clock`     | No       | Serve time from the device's local clock as reference `{"type":"boolean"}`                                                       |
-| `local_clock_stratum` | No       | Stratum advertised when using the local clock (1-15) `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
+| Parameter             | Required | Definition                                                                                         |
+| --------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `enabled`             | No       | Enable or disable the NTP server `{"type":"boolean"}`                                              |
+| `broadcast`           | No       | `{"type":"boolean"}`                                                                               |
+| `multicast`           | No       | `{"type":"boolean"}`                                                                               |
+| `manycast`            | No       | `{"type":"boolean"}`                                                                               |
+| `broadcast_address`   | No       | Broadcast address for NTP broadcasts `{"type":"string"}`                                           |
+| `use_local_clock`     | No       | Serve time from the device's local clock as reference `{"type":"boolean"}`                         |
+| `local_clock_stratum` | No       | Stratum advertised when using the local clock (1-15) `{"type":"integer","minimum":1,"maximum":16}` |
 
 ## change_password
 
@@ -146,14 +146,14 @@ Reads detailed settings for a named serial port (`/port print detail where name=
 
 Writes line settings for a named serial port (`/port set [find name=...]`). Use to change baud rate, data bits, parity, stop bits, or flow control on a serial port. To read current settings first use `get_port`; for a list of all ports use `list_ports`. Requires `name` (e.g. `serial0`), plus optional `baud_rate` (e.g. `115200` or `auto`), `data_bits`, `parity` (`none`|`odd`|`even`), `stop_bits`, `flow_control` (`none`|`hardware`|`xon-xoff`). Returns the updated port detail on success.
 
-| Parameter      | Required | Definition                                                                  |
-| -------------- | -------- | --------------------------------------------------------------------------- |
-| `name`         | Yes      | Serial port name to update `{"type":"string"}`                              |
-| `baud_rate`    | No       | e.g. '115200' or 'auto' `{"type":"string"}`                                 |
-| `data_bits`    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `parity`       | No       | `{"type":"string","enum":["none","odd","even"]}`                            |
-| `stop_bits`    | No       | `{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}` |
-| `flow_control` | No       | `{"type":"string","enum":["none","hardware","xon-xoff"]}`                   |
+| Parameter      | Required | Definition                                                |
+| -------------- | -------- | --------------------------------------------------------- |
+| `name`         | Yes      | Serial port name to update `{"type":"string"}`            |
+| `baud_rate`    | No       | e.g. '115200' or 'auto' `{"type":"string"}`               |
+| `data_bits`    | No       | `{"type":"integer","minimum":5,"maximum":8}`              |
+| `parity`       | No       | `{"type":"string","enum":["none","odd","even"]}`          |
+| `stop_bits`    | No       | `{"type":"integer","minimum":1,"maximum":2}`              |
+| `flow_control` | No       | `{"type":"string","enum":["none","hardware","xon-xoff"]}` |
 
 ## get_regulatory
 

@@ -25,7 +25,13 @@ export const ipv6TunnelTools: ToolModule = [
         .optional()
         .describe("Remote IPv6 (or IPv4 for 6to4) endpoint address"),
       local_address: z.string().optional().describe("Local endpoint address"),
-      tunnel_id: z.number().int().optional().describe("Required for eoipv6 (0-65535)"),
+      tunnel_id: z
+        .number()
+        .int()
+        .min(0)
+        .max(65535)
+        .optional()
+        .describe("Required for eoipv6 (0-65535)"),
       keepalive: z.string().optional(),
       clamp_tcp_mss: z.boolean().optional(),
       ipsec_secret: z.string().optional(),
@@ -98,7 +104,7 @@ export const ipv6TunnelTools: ToolModule = [
       new_name: interfaceName("Optional new name").optional(),
       remote_address: z.string().optional(),
       local_address: z.string().optional(),
-      tunnel_id: z.number().int().optional(),
+      tunnel_id: z.number().int().min(0).max(65535).optional(),
       keepalive: z.string().optional(),
       clamp_tcp_mss: z.boolean().optional(),
       ipsec_secret: z.string().optional(),

@@ -198,11 +198,12 @@ export const dnsTools: ToolModule = [
         .describe(
           "Whether the router answers DNS queries from clients. Leave out to keep the current value: turning it off stops DNS for every client that uses the router as its resolver.",
         ),
-      max_udp_packet_size: z.number().int().optional(),
-      max_concurrent_queries: z.number().int().optional(),
+      max_udp_packet_size: z.number().int().min(512).max(65535).optional(),
+      max_concurrent_queries: z.number().int().min(1).optional(),
       max_concurrent_tcp_sessions: z
         .number()
         .int()
+        .min(1)
         .optional()
         .describe("Maximum number of simultaneous TCP DNS sessions"),
       query_server_timeout: z
@@ -213,7 +214,7 @@ export const dnsTools: ToolModule = [
         .string()
         .optional()
         .describe('Total query timeout across all servers, e.g. "10s"'),
-      cache_size: z.number().int().optional(),
+      cache_size: z.number().int().min(64).optional(),
       cache_max_ttl: z.string().optional(),
       use_doh: z
         .boolean()
@@ -232,11 +233,13 @@ export const dnsTools: ToolModule = [
       doh_max_server_connections: z
         .number()
         .int()
+        .min(1)
         .optional()
         .describe("Maximum concurrent connections to the DoH server"),
       doh_max_concurrent_queries: z
         .number()
         .int()
+        .min(1)
         .optional()
         .describe("Maximum concurrent queries over DoH"),
       doh_timeout: z.string().optional().describe('DoH request timeout, e.g. "5s"'),
@@ -330,11 +333,11 @@ export const dnsTools: ToolModule = [
         .string()
         .optional()
         .describe("Add resolved addresses to this firewall address-list"),
-      mx_preference: z.number().int().optional(),
+      mx_preference: z.number().int().min(0).max(65535).optional(),
       mx_exchange: z.string().optional(),
       text: z.string().optional(),
-      srv_priority: z.number().int().optional(),
-      srv_weight: z.number().int().optional(),
+      srv_priority: z.number().int().min(0).max(65535).optional(),
+      srv_weight: z.number().int().min(0).max(65535).optional(),
       srv_port: portNumber().optional(),
       srv_target: z.string().optional(),
       ttl: z.string().optional(),
@@ -436,11 +439,11 @@ export const dnsTools: ToolModule = [
         .string()
         .optional()
         .describe("Add resolved addresses to this firewall address-list"),
-      mx_preference: z.number().int().optional(),
+      mx_preference: z.number().int().min(0).max(65535).optional(),
       mx_exchange: z.string().optional(),
       text: z.string().optional(),
-      srv_priority: z.number().int().optional(),
-      srv_weight: z.number().int().optional(),
+      srv_priority: z.number().int().min(0).max(65535).optional(),
+      srv_weight: z.number().int().min(0).max(65535).optional(),
       srv_port: portNumber().optional(),
       srv_target: z.string().optional(),
       ttl: z.string().optional(),

@@ -609,7 +609,7 @@ export const firewallNatTools: ToolModule = [
       "For filter rule reordering use move_filter_rule; for IPv6 NAT reordering use move_ipv6_nat_rule.",
     inputSchema: {
       rule_id: z.string(),
-      destination: z.number().int().describe("0-based target position index"),
+      destination: z.number().int().min(0).describe("0-based target position index"),
     },
     async handler(a, ctx) {
       ctx.info(`Moving NAT rule: rule_id=${a.rule_id} to position ${a.destination}`);
