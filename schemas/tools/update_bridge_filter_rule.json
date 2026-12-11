@@ -25,6 +25,12 @@
     "out_interface": {
       "type": "string"
     },
+    "in_interface_list": {
+      "type": "string"
+    },
+    "out_interface_list": {
+      "type": "string"
+    },
     "src_mac_address": {
       "type": "string"
     },

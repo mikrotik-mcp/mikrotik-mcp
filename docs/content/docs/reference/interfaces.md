@@ -9,6 +9,10 @@ description: "Generic interface listing and enable/disable (`/interface`)."
 - [Get Network Interface Details](#get_interface)
 - [Get Network Interface Traffic & Drop Counters](#get_interface_stats)
 - [Monitor Ethernet Link Status](#monitor_ethernet_interface)
+- [Get Ethernet Hardware MAC & PHY Counters](#get_ethernet_stats)
+- [Monitor Live Interface Traffic Rates](#monitor_interface_traffic)
+- [List Interface Lists](#list_interface_lists)
+- [List Interface List Members](#list_interface_list_members)
 - [Enable a Network Interface](#enable_interface)
 - [Disable a Network Interface](#disable_interface)
 
@@ -58,6 +62,49 @@ Inspect live negotiated Ethernet link properties (`/interface ethernet monitor <
 | Parameter | Required | Definition                                                                   |
 | --------- | -------- | ---------------------------------------------------------------------------- |
 | `name`    | Yes      | Exact Ethernet interface name, e.g. 'ether1' or 'ether3' `{"type":"string"}` |
+
+## get_ethernet_stats
+
+**Get Ethernet Hardware MAC & PHY Counters** · Risk: **read**
+
+Read Ethernet hardware NIC/switch-chip counters (`/interface ethernet print stats`) — rx/tx bytes, packets, FCS/CRC errors, alignment errors, pause frames, and drops. Filter by exact `name` or partial `name_filter`.
+
+| Parameter     | Required | Definition                                                       |
+| ------------- | -------- | ---------------------------------------------------------------- |
+| `name`        | No       | Exact Ethernet interface name, e.g. 'ether3' `{"type":"string"}` |
+| `name_filter` | No       | Partial interface name regex/substring match `{"type":"string"}` |
+
+## monitor_interface_traffic
+
+**Monitor Live Interface Traffic Rates** · Risk: **read**
+
+Sample live rx/tx bits-per-second, packets-per-second, FastPath rx/tx rates, and drops-per-second for one or more interfaces (`/interface monitor-traffic <ifaces> once`). Bounded single snapshot (`once`) — never hangs the SSH channel.
+
+| Parameter    | Required | Definition                                                                                                                                             |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `interfaces` | Yes      | One or more exact interface names, e.g. ['ether3', 'wg-gre-nl2'] `{"minItems":1,"maxItems":10,"type":"array","items":{"type":"string","minLength":1}}` |
+
+## list_interface_lists
+
+**List Interface Lists** · Risk: **read**
+
+Lists named interface lists (`/interface list print`) such as WAN, LAN, MGMT-VPN, and custom firewall/routing groups. To see which interfaces belong to each list use `list_interface_list_members`.
+
+| Parameter     | Required | Definition                                            |
+| ------------- | -------- | ----------------------------------------------------- |
+| `name_filter` | No       | Partial interface-list name match `{"type":"string"}` |
+
+## list_interface_list_members
+
+**List Interface List Members** · Risk: **read**
+
+Lists interface-list membership entries (`/interface list member print`), including dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). Filter by `list_filter`, `interface_filter`, or `dynamic_only`.
+
+| Parameter          | Required | Definition                                                                 |
+| ------------------ | -------- | -------------------------------------------------------------------------- |
+| `list_filter`      | No       | Exact or partial list name, e.g. 'WAN' or 'FIBER_OVPN' `{"type":"string"}` |
+| `interface_filter` | No       | Partial interface name match `{"type":"string"}`                           |
+| `dynamic_only`     | Yes      | Only show dynamic members `{"default":false,"type":"boolean"}`             |
 
 ## enable_interface
 

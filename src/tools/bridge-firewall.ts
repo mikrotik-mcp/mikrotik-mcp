@@ -38,6 +38,8 @@ export const bridgeFirewallTools: ToolModule = [
       out_bridge: z.string().optional(),
       in_interface: z.string().optional(),
       out_interface: z.string().optional(),
+      in_interface_list: z.string().optional(),
+      out_interface_list: z.string().optional(),
       src_mac_address: z.string().optional(),
       dst_mac_address: z.string().optional(),
       mac_protocol: z.string().optional().describe("e.g. 'ip', 'ipv6', 'arp', 'vlan', '802.2'"),
@@ -54,6 +56,7 @@ export const bridgeFirewallTools: ToolModule = [
       disabled: z.boolean().default(false),
       log: z.boolean().default(false),
       log_prefix: z.string().optional(),
+      place_before: z.string().optional().describe("Rule ID (*N) or position to insert before"),
     },
     async handler(a, ctx) {
       ctx.info(`Creating bridge filter rule: chain=${a.chain}, action=${a.action}`);
@@ -64,6 +67,8 @@ export const bridgeFirewallTools: ToolModule = [
         .opt("out-bridge", a.out_bridge)
         .opt("in-interface", a.in_interface)
         .opt("out-interface", a.out_interface)
+        .opt("in-interface-list", a.in_interface_list)
+        .opt("out-interface-list", a.out_interface_list)
         .opt("src-mac-address", a.src_mac_address)
         .opt("dst-mac-address", a.dst_mac_address)
         .opt("mac-protocol", a.mac_protocol)
@@ -80,6 +85,7 @@ export const bridgeFirewallTools: ToolModule = [
         .flag("disabled", a.disabled)
         .flag("log", a.log)
         .opt("log-prefix", a.log ? a.log_prefix : undefined)
+        .opt("place-before", a.place_before)
         .build();
       const result = await executeMikrotikCommand(`:put [${cmd}]`, ctx);
       if (looksLikeError(result)) return `Failed to create bridge filter rule: ${result}`;
@@ -143,6 +149,8 @@ export const bridgeFirewallTools: ToolModule = [
       out_bridge: z.string().optional(),
       in_interface: z.string().optional(),
       out_interface: z.string().optional(),
+      in_interface_list: z.string().optional(),
+      out_interface_list: z.string().optional(),
       src_mac_address: z.string().optional(),
       dst_mac_address: z.string().optional(),
       mac_protocol: z.string().optional(),
@@ -173,6 +181,8 @@ export const bridgeFirewallTools: ToolModule = [
         .opt("out-bridge", a.out_bridge)
         .opt("in-interface", a.in_interface)
         .opt("out-interface", a.out_interface)
+        .opt("in-interface-list", a.in_interface_list)
+        .opt("out-interface-list", a.out_interface_list)
         .opt("src-mac-address", a.src_mac_address)
         .opt("dst-mac-address", a.dst_mac_address)
         .opt("mac-protocol", a.mac_protocol)
@@ -237,6 +247,8 @@ export const bridgeFirewallTools: ToolModule = [
       out_bridge: z.string().optional(),
       in_interface: z.string().optional(),
       out_interface: z.string().optional(),
+      in_interface_list: z.string().optional(),
+      out_interface_list: z.string().optional(),
       src_mac_address: z.string().optional(),
       dst_mac_address: z.string().optional(),
       mac_protocol: z.string().optional(),
@@ -255,6 +267,8 @@ export const bridgeFirewallTools: ToolModule = [
         .opt("out-bridge", a.out_bridge)
         .opt("in-interface", a.in_interface)
         .opt("out-interface", a.out_interface)
+        .opt("in-interface-list", a.in_interface_list)
+        .opt("out-interface-list", a.out_interface_list)
         .opt("src-mac-address", a.src_mac_address)
         .opt("dst-mac-address", a.dst_mac_address)
         .opt("mac-protocol", a.mac_protocol)
@@ -317,6 +331,8 @@ export const bridgeFirewallTools: ToolModule = [
       out_bridge: z.string().optional(),
       in_interface: z.string().optional(),
       out_interface: z.string().optional(),
+      in_interface_list: z.string().optional(),
+      out_interface_list: z.string().optional(),
       src_mac_address: z.string().optional(),
       dst_mac_address: z.string().optional(),
       mac_protocol: z.string().optional(),
@@ -339,6 +355,8 @@ export const bridgeFirewallTools: ToolModule = [
         .opt("out-bridge", a.out_bridge)
         .opt("in-interface", a.in_interface)
         .opt("out-interface", a.out_interface)
+        .opt("in-interface-list", a.in_interface_list)
+        .opt("out-interface-list", a.out_interface_list)
         .opt("src-mac-address", a.src_mac_address)
         .opt("dst-mac-address", a.dst_mac_address)
         .opt("mac-protocol", a.mac_protocol)

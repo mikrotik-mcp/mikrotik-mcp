@@ -228,6 +228,10 @@
         "get_interface",
         "get_interface_stats",
         "monitor_ethernet_interface",
+        "get_ethernet_stats",
+        "monitor_interface_traffic",
+        "list_interface_lists",
+        "list_interface_list_members",
         "enable_interface",
         "disable_interface"
       ]
@@ -3558,6 +3562,50 @@
       "noDevice": false,
       "requires": null,
       "ui": null
+    },
+    {
+      "name": "get_ethernet_stats",
+      "module": "interfaces",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "monitor_interface_traffic",
+      "module": "interfaces",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "list_interface_lists",
+      "module": "interfaces",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_interface_list_members",
+      "module": "interfaces",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
     },
     {
       "name": "enable_interface",

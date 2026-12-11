@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.39.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1204,
+  "toolCount": 1208,
   "tools": [
     {
       "name": "create_client_check",
@@ -2918,6 +2918,115 @@
       }
     },
     {
+      "name": "get_ethernet_stats",
+      "title": "Get Ethernet Hardware MAC & PHY Counters",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read Ethernet hardware NIC/switch-chip counters (`/interface ethernet print stats`) — rx/tx bytes, packets, FCS/CRC errors, alignment errors, pause frames, and drops. Filter by exact `name` or partial `name_filter`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Exact Ethernet interface name, e.g. 'ether3'",
+            "type": "string"
+          },
+          "name_filter": {
+            "description": "Partial interface name regex/substring match",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "monitor_interface_traffic",
+      "title": "Monitor Live Interface Traffic Rates",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Sample live rx/tx bits-per-second, packets-per-second, FastPath rx/tx rates, and drops-per-second for one or more interfaces (`/interface monitor-traffic <ifaces> once`). Bounded single snapshot (`once`) — never hangs the SSH channel.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "interfaces": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "One or more exact interface names, e.g. ['ether3', 'wg-gre-nl2']"
+          }
+        },
+        "required": ["interfaces"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_interface_lists",
+      "title": "List Interface Lists",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists named interface lists (`/interface list print`) such as WAN, LAN, MGMT-VPN, and custom firewall/routing groups. To see which interfaces belong to each list use `list_interface_list_members`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name_filter": {
+            "description": "Partial interface-list name match",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_interface_list_members",
+      "title": "List Interface List Members",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Lists interface-list membership entries (`/interface list member print`), including dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). Filter by `list_filter`, `interface_filter`, or `dynamic_only`.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "list_filter": {
+            "description": "Exact or partial list name, e.g. 'WAN' or 'FIBER_OVPN'",
+            "type": "string"
+          },
+          "interface_filter": {
+            "description": "Partial interface name match",
+            "type": "string"
+          },
+          "dynamic_only": {
+            "default": false,
+            "description": "Only show dynamic members",
+            "type": "boolean"
+          }
+        },
+        "required": ["dynamic_only"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "enable_interface",
       "title": "Enable a Network Interface",
       "risk": "write-idempotent",
@@ -5048,6 +5157,12 @@
           "out_interface": {
             "type": "string"
           },
+          "in_interface_list": {
+            "type": "string"
+          },
+          "out_interface_list": {
+            "type": "string"
+          },
           "src_mac_address": {
             "type": "string"
           },
@@ -5100,6 +5215,10 @@
             "type": "boolean"
           },
           "log_prefix": {
+            "type": "string"
+          },
+          "place_before": {
+            "description": "Rule ID (*N) or position to insert before",
             "type": "string"
           }
         },
@@ -5173,6 +5292,12 @@
             "type": "string"
           },
           "out_interface": {
+            "type": "string"
+          },
+          "in_interface_list": {
+            "type": "string"
+          },
+          "out_interface_list": {
             "type": "string"
           },
           "src_mac_address": {
@@ -5301,6 +5426,12 @@
           "out_interface": {
             "type": "string"
           },
+          "in_interface_list": {
+            "type": "string"
+          },
+          "out_interface_list": {
+            "type": "string"
+          },
           "src_mac_address": {
             "type": "string"
           },
@@ -5393,6 +5524,12 @@
             "type": "string"
           },
           "out_interface": {
+            "type": "string"
+          },
+          "in_interface_list": {
+            "type": "string"
+          },
+          "out_interface_list": {
             "type": "string"
           },
           "src_mac_address": {
@@ -8811,6 +8948,18 @@
           "dst_address_filter": {
             "description": "Partial dst-address match",
             "type": "string"
+          },
+          "src_port_filter": {
+            "description": "Exact source port",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "dst_port_filter": {
+            "description": "Exact destination port, e.g. 1194 or 443",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
           },
           "connection_mark_filter": {
             "description": "Exact connection-mark match",
@@ -22247,9 +22396,14 @@
             "default": false,
             "description": "Return full detail output including comments and timeouts",
             "type": "boolean"
+          },
+          "count_only": {
+            "default": false,
+            "description": "Return only the matching entry count (`count-only`) — fast for large lists",
+            "type": "boolean"
           }
         },
-        "required": ["dynamic_only", "detail"],
+        "required": ["dynamic_only", "detail", "count_only"],
         "additionalProperties": false
       }
     },

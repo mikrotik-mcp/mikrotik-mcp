@@ -151,12 +151,28 @@ const DEDICATED_TOOL_HINTS: Array<{ pattern: RegExp; tools: string[] }> = [
     tools: ["list_bridge_ports", "add_bridge_port", "remove_bridge_port"],
   },
   {
-    pattern: /^\/interface(?:\/|\s+)print\b/i,
-    tools: ["list_interfaces", "get_interface_stats"],
+    pattern: /^\/interface(?:\/|\s+)monitor-traffic\b/i,
+    tools: ["monitor_interface_traffic"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)list(?:\/|\s+)member(?:\/|\s+)print\b/i,
+    tools: ["list_interface_list_members"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)list(?:\/|\s+)print\b/i,
+    tools: ["list_interface_lists"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)ethernet(?:\/|\s+)print\b/i,
+    tools: ["get_ethernet_stats", "list_interfaces"],
   },
   {
     pattern: /^\/interface(?:\/|\s+)ethernet(?:\/|\s+)monitor\b/i,
     tools: ["monitor_ethernet_interface"],
+  },
+  {
+    pattern: /^\/interface(?:\/|\s+)print\b/i,
+    tools: ["list_interfaces", "get_interface_stats"],
   },
   {
     pattern: /^\/interface(?:\/|\s+)gre(?:\/|\s+)(print|set|add|remove)\b/i,
@@ -168,15 +184,40 @@ const DEDICATED_TOOL_HINTS: Array<{ pattern: RegExp; tools: string[] }> = [
   },
   {
     pattern: /^\/interface(?:\/|\s+)ovpn-server\b/i,
-    tools: ["get_ovpn_server", "configure_ovpn_server", "list_ovpn_server_bindings"],
+    tools: ["list_ovpn_servers", "list_ovpn_sessions", "get_ovpn_server", "update_ovpn_server"],
   },
   {
     pattern: /^\/queue(?:\/|\s+)interface(?:\/|\s+)(print|set)\b/i,
-    tools: ["list_queue_interfaces", "set_interface_queue"],
+    tools: ["list_queue_interfaces", "get_queue_interface", "update_queue_interface"],
+  },
+  {
+    pattern: /^\/queue(?:\/|\s+)simple(?:\/|\s+)(print|add|set|remove)\b/i,
+    tools: [
+      "list_simple_queues",
+      "create_simple_queue",
+      "update_simple_queue",
+      "remove_simple_queue",
+    ],
   },
   {
     pattern: /^\/queue(?:\/|\s+)tree(?:\/|\s+)(print|add|set|remove)\b/i,
     tools: ["list_queue_trees", "create_queue_tree", "update_queue_tree", "remove_queue_tree"],
+  },
+  {
+    pattern: /^\/tool(?:\/|\s+)profile\b/i,
+    tools: ["profile_cpu"],
+  },
+  {
+    pattern: /^\/system(?:\/|\s+)routerboard(?:\/|\s+)print\b/i,
+    tools: ["get_routerboard"],
+  },
+  {
+    pattern: /^\/ip(?:\/|\s+)dns(?:\/|\s+)print\b/i,
+    tools: ["get_dns_settings"],
+  },
+  {
+    pattern: /^\/ipv6(?:\/|\s+)firewall(?:\/|\s+)mangle(?:\/|\s+)print\b/i,
+    tools: ["list_ipv6_mangle_rules", "get_firewall_rule_counters"],
   },
   {
     pattern: /^\/queue(?:\/|\s+)type(?:\/|\s+)(print|add|set|remove)\b/i,

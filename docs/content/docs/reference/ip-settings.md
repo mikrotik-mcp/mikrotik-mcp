@@ -93,6 +93,8 @@ Inspect live IPv4 tracked connections (`/ip firewall connection print`) — see 
 | `protocol_filter`        | No       | Exact protocol, e.g. 'tcp', 'udp', 'icmp' `{"type":"string"}`                                           |
 | `src_address_filter`     | No       | Partial src-address match `{"type":"string"}`                                                           |
 | `dst_address_filter`     | No       | Partial dst-address match `{"type":"string"}`                                                           |
+| `src_port_filter`        | No       | Exact source port `{"type":"integer","minimum":1,"maximum":65535}`                                      |
+| `dst_port_filter`        | No       | Exact destination port, e.g. 1194 or 443 `{"type":"integer","minimum":1,"maximum":65535}`               |
 | `connection_mark_filter` | No       | Exact connection-mark match `{"type":"string"}`                                                         |
 | `fasttrack_only`         | Yes      | Show only fasttracked connections `{"default":false,"type":"boolean"}`                                  |
 | `count_only`             | Yes      | Return only the matching connection count `{"default":false,"type":"boolean"}`                          |

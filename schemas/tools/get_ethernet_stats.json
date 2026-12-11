@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "get_ethernet_stats",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "Exact Ethernet interface name, e.g. 'ether3'",
+      "type": "string"
+    },
+    "name_filter": {
+      "description": "Partial interface name regex/substring match",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

@@ -69,6 +69,10 @@ export const addressListTools: ToolModule = [
         .boolean()
         .default(false)
         .describe("Return full detail output including comments and timeouts"),
+      count_only: z
+        .boolean()
+        .default(false)
+        .describe("Return only the matching entry count (`count-only`) — fast for large lists"),
     },
     async handler(a, ctx) {
       ctx.info("Listing address-list entries");
@@ -77,6 +81,13 @@ export const addressListTools: ToolModule = [
       if (a.address_filter) filters.push(`address~${quoted(a.address_filter)}`);
       if (a.comment_filter) filters.push(`comment~${quoted(a.comment_filter)}`);
       if (a.dynamic_only) filters.push("dynamic=yes");
+      if (a.count_only) {
+        const cnt = await executeMikrotikCommand(
+          `/ip firewall address-list print count-only${whereClause(filters)}`,
+          ctx,
+        );
+        return `FIREWALL ADDRESS-LISTS COUNT: ${cnt.trim() || "0"}`;
+      }
       const detail = a.detail ? " detail" : "";
       const result = await executeMikrotikCommand(
         `/ip firewall address-list print${detail}${whereClause(filters)}`,

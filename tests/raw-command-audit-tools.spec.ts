@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { z } from "zod";
+import type { ToolContext } from "../src/core/context";
+import { addressListTools } from "../src/tools/address-list";
+import { bridgeFirewallTools } from "../src/tools/bridge-firewall";
+import { interfaceTools } from "../src/tools/interfaces";
+import { ipSettingsTools } from "../src/tools/ip-settings";
+import { dedicatedToolHintForCommand } from "../src/tools/raw-command";
+
+const { run } = vi.hoisted(() => ({ run: vi.fn() }));
+vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: run }));
+
+const ctx: ToolContext = { device: "home-ax3", info: vi.fn(), error: vi.fn() };
+
+function invokeFrom(mod: typeof interfaceTools, name: string, args: Record<string, unknown> = {}) {
+  const entry = mod.find((t) => t.name === name)!;
+  const parsed = z.object(entry.inputSchema ?? {}).parse(args);
+  return entry.handler(parsed, ctx);
+}
+
+beforeEach(() => {
+  run.mockReset();
+});
+
+describe("new dedicated interface tools (worst-case & corner-case first)", () => {
+  test("monitor_interface_traffic rejects empty array, trims whitespace, quotes special names, and surfaces RouterOS errors", async () => {
+    const entry = interfaceTools.find((t) => t.name === "monitor_interface_traffic")!;
+    const schema = z.object(entry.inputSchema ?? {});
+    expect(schema.safeParse({ interfaces: [] }).success).toBe(false);
+    expect(schema.safeParse({ interfaces: [""] }).success).toBe(false);
+
+    // Whitespace-only entries
+    expect(
+      await invokeFrom(interfaceTools, "monitor_interface_traffic", { interfaces: ["   "] }),
+    ).toContain("Provide at least one interface name");
+    expect(run).not.toHaveBeenCalled();
+
+    // RouterOS error
+    run.mockResolvedValueOnce("input does not match any value of interface");
+    const errRes = await invokeFrom(interfaceTools, "monitor_interface_traffic", {
+      interfaces: ["nonexistent"],
+    });
+    expect(errRes).toContain("Failed to monitor interface traffic");
+
+    // Empty output
+    run.mockResolvedValueOnce("");
+    const emptyRes = await invokeFrom(interfaceTools, "monitor_interface_traffic", {
+      interfaces: ["ether3"],
+    });
+    expect(emptyRes).toContain("No traffic data returned");
+
+    // Happy path with special characters (<ovpn-ali>)
+    run.mockResolvedValueOnce("rx-bits-per-second: 1.2Mbps");
+    const okRes = await invokeFrom(interfaceTools, "monitor_interface_traffic", {
+      interfaces: ["ether3", "<ovpn-ali>"],
+    });
+    expect(run).toHaveBeenLastCalledWith(
+      '/interface monitor-traffic "ether3","<ovpn-ali>" once',
+      ctx,
+    );
+    expect(okRes).toContain("INTERFACE TRAFFIC (ether3, <ovpn-ali>)");
+  });
+
+  test("get_ethernet_stats handles errors, empty output, and exact/partial quoting", async () => {
+    run.mockResolvedValueOnce("bad command name ethernet");
+    expect(await invokeFrom(interfaceTools, "get_ethernet_stats", { name: "ether3" })).toContain(
+      "Failed to get ethernet stats",
+    );
+
+    run.mockResolvedValueOnce("");
+    expect(await invokeFrom(interfaceTools, "get_ethernet_stats", { name: "ether99" })).toContain(
+      "No Ethernet interface stats found",
+    );
+
+    run.mockResolvedValueOnce("rx-bytes: 1000");
+    const res = await invokeFrom(interfaceTools, "get_ethernet_stats", {
+      name: 'ether "3"',
+      name_filter: "ether",
+    });
+    expect(run).toHaveBeenLastCalledWith(
+      '/interface ethernet print stats where name="ether \\"3\\"" name~"ether"',
+      ctx,
+    );
+    expect(res).toContain("ETHERNET STATS:");
+  });
+
+  test("list_interface_lists and list_interface_list_members handle empty output and filters", async () => {
+    run.mockResolvedValueOnce("");
+    expect(
+      await invokeFrom(interfaceTools, "list_interface_lists", { name_filter: "MISSING" }),
+    ).toContain("No interface lists found");
+
+    run.mockResolvedValueOnce("0 name=WAN");
+    const lists = await invokeFrom(interfaceTools, "list_interface_lists", { name_filter: "WAN" });
+    expect(run).toHaveBeenLastCalledWith('/interface list print where name~"WAN"', ctx);
+    expect(lists).toContain("INTERFACE LISTS:");
+
+    run.mockResolvedValueOnce("");
+    expect(
+      await invokeFrom(interfaceTools, "list_interface_list_members", {
+        list_filter: "FIBER_OVPN",
+        dynamic_only: true,
+      }),
+    ).toContain("No interface list members found");
+    expect(run).toHaveBeenLastCalledWith(
+      '/interface list member print where list~"FIBER_OVPN" dynamic=yes',
+      ctx,
+    );
+  });
+});
+
+describe("enhanced filters & parity fixes from raw-command audit", () => {
+  test("list_address_lists supports count_only for large lists without dumping entries", async () => {
+    run.mockResolvedValueOnce("1758\r\n");
+    const res = await invokeFrom(addressListTools, "list_address_lists", {
+      list_filter: "IR",
+      count_only: true,
+    });
+    expect(run).toHaveBeenCalledWith(
+      '/ip firewall address-list print count-only where list~"IR"',
+      ctx,
+    );
+    expect(res).toBe("FIREWALL ADDRESS-LISTS COUNT: 1758");
+  });
+
+  test("list_firewall_connections validates port bounds and filters by dst_port_filter & src_port_filter", async () => {
+    const entry = ipSettingsTools.find((t) => t.name === "list_firewall_connections")!;
+    const schema = z.object(entry.inputSchema ?? {});
+    expect(schema.safeParse({ dst_port_filter: 0 }).success).toBe(false);
+    expect(schema.safeParse({ dst_port_filter: 70000 }).success).toBe(false);
+
+    run.mockResolvedValueOnce("9\r\n");
+    const cnt = await invokeFrom(ipSettingsTools, "list_firewall_connections", {
+      protocol_filter: "udp",
+      dst_port_filter: 1194,
+      count_only: true,
+    });
+    expect(run).toHaveBeenCalledWith(
+      '/ip firewall connection print count-only where protocol="udp" dst-port=1194',
+      ctx,
+    );
+    expect(cnt).toBe("FIREWALL CONNECTIONS COUNT: 9");
+  });
+
+  test("create_bridge_filter_rule forwards in_interface_list and place_before and returns exact :put .id", async () => {
+    run
+      .mockResolvedValueOnce("*A\r\n")
+      .mockResolvedValueOnce("0 chain=input action=mark-packet in-interface-list=FIBER_WIFI");
+    const res = await invokeFrom(bridgeFirewallTools, "create_bridge_filter_rule", {
+      chain: "input",
+      action: "mark-packet",
+      in_bridge: "bridge",
+      in_interface_list: "FIBER_WIFI",
+      mac_protocol: "ip",
+      new_packet_mark: "wifi-fiber-ingress",
+      place_before: "*2",
+    });
+    expect(run).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("in-interface-list=FIBER_WIFI"),
+      ctx,
+    );
+    expect(run).toHaveBeenNthCalledWith(1, expect.stringContaining("place-before=*2"), ctx);
+    expect(res).toContain("ID: *A");
+  });
+
+  test("dedicatedToolHintForCommand maps every audited raw command to real existing tools", () => {
+    expect(dedicatedToolHintForCommand("/interface/monitor-traffic ether3 once")).toContain(
+      "monitor_interface_traffic",
+    );
+    expect(dedicatedToolHintForCommand("/interface/list/member/print")).toContain(
+      "list_interface_list_members",
+    );
+    expect(dedicatedToolHintForCommand("/interface/ethernet/print stats")).toContain(
+      "get_ethernet_stats",
+    );
+    expect(
+      dedicatedToolHintForCommand(
+        "/queue/interface/set [find interface=ether3] queue=only-hardware-queue",
+      ),
+    ).toContain("update_queue_interface");
+    expect(dedicatedToolHintForCommand("/tool/profile duration=2")).toContain("profile_cpu");
+    expect(dedicatedToolHintForCommand("/system/routerboard/print")).toContain("get_routerboard");
+  });
+});

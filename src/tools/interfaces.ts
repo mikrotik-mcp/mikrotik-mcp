@@ -153,6 +153,120 @@ export const interfaceTools: ToolModule = [
   }),
 
   defineTool({
+    name: "get_ethernet_stats",
+    title: "Get Ethernet Hardware MAC & PHY Counters",
+    annotations: READ,
+    description:
+      "Read Ethernet hardware NIC/switch-chip counters (`/interface ethernet print stats`) — " +
+      "rx/tx bytes, packets, FCS/CRC errors, alignment errors, pause frames, and drops. " +
+      "Filter by exact `name` or partial `name_filter`.",
+    inputSchema: {
+      name: z.string().optional().describe("Exact Ethernet interface name, e.g. 'ether3'"),
+      name_filter: z.string().optional().describe("Partial interface name regex/substring match"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Getting ethernet hardware stats");
+      const filters: string[] = [];
+      if (a.name) filters.push(`name=${quoted(a.name)}`);
+      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
+      const result = await executeMikrotikCommand(
+        `/interface ethernet print stats${whereClause(filters)}`,
+        ctx,
+      );
+      if (looksLikeError(result)) return `Failed to get ethernet stats: ${result}`;
+      return isEmpty(result)
+        ? "No Ethernet interface stats found matching the criteria."
+        : `ETHERNET STATS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "monitor_interface_traffic",
+    title: "Monitor Live Interface Traffic Rates",
+    annotations: READ,
+    description:
+      "Sample live rx/tx bits-per-second, packets-per-second, FastPath rx/tx rates, and " +
+      "drops-per-second for one or more interfaces (`/interface monitor-traffic <ifaces> once`). " +
+      "Bounded single snapshot (`once`) — never hangs the SSH channel.",
+    inputSchema: {
+      interfaces: z
+        .array(z.string().min(1))
+        .min(1)
+        .max(10)
+        .describe("One or more exact interface names, e.g. ['ether3', 'wg-gre-nl2']"),
+    },
+    async handler(a, ctx) {
+      const cleaned = a.interfaces.map((n: string) => n.trim()).filter(Boolean);
+      if (cleaned.length === 0) return "Provide at least one interface name to monitor.";
+      ctx.info(`Monitoring live traffic on: ${cleaned.join(", ")}`);
+      const list = cleaned.map((n: string) => quoted(n)).join(",");
+      const result = await executeMikrotikCommand(`/interface monitor-traffic ${list} once`, ctx);
+      if (looksLikeError(result))
+        return `Failed to monitor interface traffic for ${cleaned.join(", ")}: ${result}`;
+      return isEmpty(result)
+        ? `No traffic data returned for ${cleaned.join(", ")}.`
+        : `INTERFACE TRAFFIC (${cleaned.join(", ")}):\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "list_interface_lists",
+    title: "List Interface Lists",
+    annotations: READ,
+    description:
+      "Lists named interface lists (`/interface list print`) such as WAN, LAN, MGMT-VPN, " +
+      "and custom firewall/routing groups. To see which interfaces belong to each list use " +
+      "`list_interface_list_members`.",
+    inputSchema: {
+      name_filter: z.string().optional().describe("Partial interface-list name match"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing interface lists");
+      const filters: string[] = [];
+      if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
+      const result = await executeMikrotikCommand(
+        `/interface list print${whereClause(filters)}`,
+        ctx,
+      );
+      return isEmpty(result)
+        ? "No interface lists found matching the criteria."
+        : `INTERFACE LISTS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
+    name: "list_interface_list_members",
+    title: "List Interface List Members",
+    annotations: READ,
+    description:
+      "Lists interface-list membership entries (`/interface list member print`), including " +
+      "dynamic members (e.g. active OpenVPN/PPP interfaces added by a PPP profile). " +
+      "Filter by `list_filter`, `interface_filter`, or `dynamic_only`.",
+    inputSchema: {
+      list_filter: z
+        .string()
+        .optional()
+        .describe("Exact or partial list name, e.g. 'WAN' or 'FIBER_OVPN'"),
+      interface_filter: z.string().optional().describe("Partial interface name match"),
+      dynamic_only: z.boolean().default(false).describe("Only show dynamic members"),
+    },
+    async handler(a, ctx) {
+      ctx.info("Listing interface list members");
+      const filters: string[] = [];
+      if (a.list_filter) filters.push(`list~${quoted(a.list_filter)}`);
+      if (a.interface_filter) filters.push(`interface~${quoted(a.interface_filter)}`);
+      if (a.dynamic_only) filters.push("dynamic=yes");
+      const result = await executeMikrotikCommand(
+        `/interface list member print${whereClause(filters)}`,
+        ctx,
+      );
+      return isEmpty(result)
+        ? "No interface list members found matching the criteria."
+        : `INTERFACE LIST MEMBERS:\n\n${result}`;
+    },
+  }),
+
+  defineTool({
     name: "enable_interface",
     title: "Enable a Network Interface",
     annotations: WRITE_IDEMPOTENT,

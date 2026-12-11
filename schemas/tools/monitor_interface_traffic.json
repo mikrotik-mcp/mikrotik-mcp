@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "monitor_interface_traffic",
+  "type": "object",
+  "properties": {
+    "interfaces": {
+      "minItems": 1,
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "One or more exact interface names, e.g. ['ether3', 'wg-gre-nl2']"
+    }
+  },
+  "required": ["interfaces"],
+  "additionalProperties": false
+}

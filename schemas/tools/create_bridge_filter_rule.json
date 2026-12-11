@@ -31,6 +31,12 @@
     "out_interface": {
       "type": "string"
     },
+    "in_interface_list": {
+      "type": "string"
+    },
+    "out_interface_list": {
+      "type": "string"
+    },
     "src_mac_address": {
       "type": "string"
     },
@@ -83,6 +89,10 @@
       "type": "boolean"
     },
     "log_prefix": {
+      "type": "string"
+    },
+    "place_before": {
+      "description": "Rule ID (*N) or position to insert before",
       "type": "string"
     }
   },

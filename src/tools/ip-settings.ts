@@ -191,6 +191,14 @@ export const ipSettingsTools: ToolModule = [
       protocol_filter: z.string().optional().describe("Exact protocol, e.g. 'tcp', 'udp', 'icmp'"),
       src_address_filter: z.string().optional().describe("Partial src-address match"),
       dst_address_filter: z.string().optional().describe("Partial dst-address match"),
+      src_port_filter: z.number().int().min(1).max(65535).optional().describe("Exact source port"),
+      dst_port_filter: z
+        .number()
+        .int()
+        .min(1)
+        .max(65535)
+        .optional()
+        .describe("Exact destination port, e.g. 1194 or 443"),
       connection_mark_filter: z.string().optional().describe("Exact connection-mark match"),
       fasttrack_only: z.boolean().default(false).describe("Show only fasttracked connections"),
       count_only: z.boolean().default(false).describe("Return only the matching connection count"),
@@ -208,6 +216,8 @@ export const ipSettingsTools: ToolModule = [
       if (a.protocol_filter) filters.push(`protocol=${quoted(a.protocol_filter)}`);
       if (a.src_address_filter) filters.push(`src-address~${quoted(a.src_address_filter)}`);
       if (a.dst_address_filter) filters.push(`dst-address~${quoted(a.dst_address_filter)}`);
+      if (a.src_port_filter !== undefined) filters.push(`src-port=${a.src_port_filter}`);
+      if (a.dst_port_filter !== undefined) filters.push(`dst-port=${a.dst_port_filter}`);
       if (a.connection_mark_filter)
         filters.push(`connection-mark=${quoted(a.connection_mark_filter)}`);
       if (a.fasttrack_only) filters.push("fasttrack=yes");

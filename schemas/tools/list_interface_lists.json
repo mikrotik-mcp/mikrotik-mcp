@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_interface_lists",
+  "type": "object",
+  "properties": {
+    "name_filter": {
+      "description": "Partial interface-list name match",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

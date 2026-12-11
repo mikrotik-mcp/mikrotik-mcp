@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_interface_list_members",
+  "type": "object",
+  "properties": {
+    "list_filter": {
+      "description": "Exact or partial list name, e.g. 'WAN' or 'FIBER_OVPN'",
+      "type": "string"
+    },
+    "interface_filter": {
+      "description": "Partial interface name match",
+      "type": "string"
+    },
+    "dynamic_only": {
+      "default": false,
+      "description": "Only show dynamic members",
+      "type": "boolean"
+    }
+  },
+  "required": ["dynamic_only"],
+  "additionalProperties": false
+}
