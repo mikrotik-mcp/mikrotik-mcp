@@ -25,6 +25,7 @@ test("an account creates, opens and revokes a named connection using its own rem
     });
     Object.defineProperty(win.URL, "revokeObjectURL", { value: () => {}, configurable: true });
     const fetch = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === "/healthz") return Response.json({ publicWhatsApp: null });
       const body = JSON.parse(typeof init?.body === "string" ? init.body : "{}");
       if (path.startsWith("/api/me?"))
         return Response.json({

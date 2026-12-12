@@ -120,7 +120,14 @@ async fn main() -> Result<()> {
     let policy = PathBuf::from("/run/whatsapp-access");
     let mut control = SessionControl::new(dir)?;
     let epoch = control.generation().to_owned();
-    let leases = Arc::new(Mutex::new(Leases::new(&policy)));
+    let public_relay = match env_or("WA_PUBLIC_RELAY", "false").as_str() {
+        "false" => false,
+        "true" if bridge.is_some() => true,
+        _ => anyhow::bail!("WA_PUBLIC_RELAY must be false or true with a central portal"),
+    };
+    let leases = Arc::new(Mutex::new(
+        Leases::new(&policy).with_public_relay(public_relay),
+    ));
     let relay = Arc::new(Relay::new(
         leases.clone(),
         Some(Audit::open(dir, epoch.clone())?),

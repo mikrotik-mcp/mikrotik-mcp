@@ -43,6 +43,12 @@ Telegram issues a separate expiring secret per connection. Each WhatsApp connect
 
 OpenVPN and WireGuard use a client identity previously assigned by the administrator. Replacing a revoked VPN connection requires a fresh key or certificate. SOCKS5 authenticates the RADIUS account directly. Its issued settings and reconnection permission apply to that account.
 
+## Public WhatsApp access
+
+Portal Atlas requires sign-in for WhatsApp by default. To offer a public WhatsApp link on the sign-in page, keep `WA_ACCESS_MODE=radius`, configure the private bridge, set `WA_PUBLIC_RELAY=true` on the portal container and restart it. Anyone who knows the address can then use the WhatsApp chat and media listeners. RADIUS grants, IP approvals and individual revocations no longer restrict these listeners. Traffic counts as shared usage. Other services and account data still require authentication.
+
+Check the hostname and both ports in the `publicWhatsApp` field of `/healthz`. Remove `WA_PUBLIC_RELAY` and restart to restore account-based access. Setting `WA_ACCESS_MODE=public` instead disables the central portal process.
+
 ## Monitor portal operations in RADIUS
 
 Select the status text in a matrix cell and choose **View report** to see that account’s traffic, activity and issued connections for the selected protocol. Selecting a column heading shows the protocol across all accounts.
@@ -59,7 +65,7 @@ MikroTik MCP publishes Portal Atlas as `alimaster/mikrotik-portal-atlas` on Dock
 **Docker.** To deploy a specific release and use the same version during recovery, pull the versioned tag:
 
 ```sh
-docker pull alimaster/mikrotik-portal-atlas:1.7.0
+docker pull alimaster/mikrotik-portal-atlas:1.7.1
 ```
 
 To follow the current release, pull the `latest` tag instead:
@@ -70,7 +76,7 @@ docker pull alimaster/mikrotik-portal-atlas:latest
 
 Docker selects the matching architecture automatically. A pull downloads the image. An existing container continues to use its previous image until you recreate it with the new image and its existing mounts.
 
-**RouterOS.** In **Containers**, use `https://registry-1.docker.io` as the registry and enter `alimaster/mikrotik-portal-atlas:1.7.0` in **Remote Image**. RouterOS pulls the image directly from Docker Hub.
+**RouterOS.** In **Containers**, use `https://registry-1.docker.io` as the registry and enter `alimaster/mikrotik-portal-atlas:1.7.1` in **Remote Image**. RouterOS pulls the image directly from Docker Hub.
 
 ## Configure the gateway
 

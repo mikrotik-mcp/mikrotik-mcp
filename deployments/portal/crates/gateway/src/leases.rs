@@ -35,6 +35,7 @@ pub enum Attribution {
 
 #[derive(Clone)]
 pub struct Leases {
+    public_relay: bool,
     dir: PathBuf,
     peers: HashMap<IpAddr, HashMap<String, Grant>>,
 }
@@ -42,8 +43,16 @@ impl Leases {
     pub fn new(policy: &Path) -> Self {
         Self {
             dir: policy.into(),
+            public_relay: false,
             peers: HashMap::new(),
         }
+    }
+    pub fn with_public_relay(mut self, enabled: bool) -> Self {
+        self.public_relay = enabled;
+        self
+    }
+    pub fn is_public(&self) -> bool {
+        self.public_relay
     }
     fn remove_owner(&mut self, ip: IpAddr, key: &str, owner: &str) {
         if let Some(users) = self.peers.get_mut(&ip) {
@@ -77,6 +86,9 @@ impl Leases {
         });
     }
     pub fn retains(&self, ip: IpAddr, attribution: &Attribution) -> bool {
+        if self.public_relay {
+            return matches!(attribution, Attribution::Shared);
+        }
         self.peers
             .get(&ip.to_canonical())
             .is_some_and(|users| match attribution {
@@ -115,6 +127,9 @@ impl Leases {
             .map(|lease| lease.end)
     }
     pub fn attribution(&mut self, ip: IpAddr, now: SystemTime) -> Option<Attribution> {
+        if self.public_relay {
+            return Some(Attribution::Shared);
+        }
         let users = self.peers.get_mut(&ip.to_canonical())?;
         users.retain(|key, g| {
             g.owners.retain(|_, owner| owner.valid(&self.dir, key, now));
@@ -227,6 +242,21 @@ impl Leases {
 mod tests {
     use super::*;
     use std::{fs, time::Duration};
+    #[test]
+    fn public_relay_accepts_roaming_without_account_attribution() {
+        let mut leases = Leases::new(Path::new("."));
+        let now = SystemTime::now();
+        let ip = "192.0.2.1".parse().unwrap();
+        assert_eq!(leases.attribution(ip, now), None);
+        let mut public = leases.with_public_relay(true);
+        for peer in [ip, "198.51.100.2".parse().unwrap()] {
+            assert_eq!(public.attribution(peer, now), Some(Attribution::Shared));
+            public.sweep(now);
+            assert!(public.retains(peer, &Attribution::Shared));
+            assert!(!public.retains(peer, &Attribution::Account("alice".into())));
+        }
+    }
+
     #[test]
     fn individual_resources_authorize_one_network_and_revoke_independently() {
         let dir = std::env::temp_dir().join(crate::sessions::random_token::<16>().unwrap());

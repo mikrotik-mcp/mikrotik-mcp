@@ -14,6 +14,23 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+// HAProxy can reject an incomplete PROXY v1 line on its first read.
+// Format first so the loopback socket never sees separate formatting fragments.
+fn send_proxy_header(
+    upstream: &mut impl Write,
+    src: std::net::SocketAddr,
+    dst: std::net::SocketAddr,
+) -> io::Result<()> {
+    let line = format!(
+        "PROXY TCP4 {} {} {} {}\r\n",
+        src.ip().to_canonical(),
+        dst.ip().to_canonical(),
+        src.port(),
+        dst.port()
+    );
+    upstream.write_all(line.as_bytes())
+}
+
 #[derive(Default)]
 struct Account {
     bytes: Arc<Counters>,
@@ -157,14 +174,7 @@ impl Relay {
                 row.upstream = Some(upstream.try_clone()?);
             }
             upstream.set_write_timeout(Some(Duration::from_secs(3)))?;
-            write!(
-                upstream,
-                "PROXY TCP4 {} {} {} {}\r\n",
-                ip,
-                dst.ip().to_canonical(),
-                src.port(),
-                dst.port()
-            )?;
+            send_proxy_header(&mut upstream, src, dst)?;
             upstream.set_write_timeout(None)?;
             let name = match &who {
                 Attribution::Shared => "",
@@ -223,6 +233,27 @@ impl Relay {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn haproxy_receives_complete_preface_on_first_write() {
+        struct FirstRead;
+        impl Write for FirstRead {
+            fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+                assert_eq!(data, b"PROXY TCP4 192.0.2.1 192.0.2.2 49000 5222\r\n");
+                Ok(data.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        send_proxy_header(
+            &mut FirstRead,
+            "192.0.2.1:49000".parse().unwrap(),
+            "192.0.2.2:5222".parse().unwrap(),
+        )
+        .unwrap();
+    }
+
     use crate::sessions::{digest, policy_stamp};
     use std::{
         fs,
