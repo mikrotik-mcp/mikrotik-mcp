@@ -14,7 +14,7 @@ Choose one chat mapping and one media mapping. The upstream client guidance asso
 
 ## Central Proxy Portal
 
-Use `alimaster/mikrotik-portal-atlas:1.7.1` for the account portal, five service cards, VPN profile downloads, usage reports and browser management at your portal hostname. The dashboard supplies account policy and settings over a dedicated private bridge. [Central portal deployment and gateway settings](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal)
+Use `alimaster/mikrotik-portal-atlas:1.7.2` for the account portal, five service cards, VPN profile downloads, usage reports and browser management at your portal hostname. The dashboard supplies account policy and settings over a dedicated private bridge. [Central portal deployment and gateway settings](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal)
 
 ## Run the standalone WhatsApp RADIUS portal and proxy
 
@@ -43,7 +43,7 @@ docker run -d --name whatsapp-proxy --restart unless-stopped \
   --mount "type=bind,src=${PWD}/wa-access,dst=/run/whatsapp-access,readonly" \
   --mount "type=bind,src=${PWD}/wa-private,dst=/run/whatsapp-private,readonly" \
   --mount type=volume,source=whatsapp-usage,target=/run/whatsapp-usage \
-  docker.io/alimaster/mikrotik-portal-atlas:1.7.1
+  docker.io/alimaster/mikrotik-portal-atlas:1.7.2
 ```
 
 To serve the sign-in page at `https://wa.example.net/` when phones use chat port 5222, replace `-p 443:443/tcp` with `-p 443:8443/tcp -p 5222:5222/tcp` and add `-e WA_PORTAL_PORT=443 -e WA_CHAT_PORT=5222`. Keep the existing 8443 mapping for previously shared links and installed portal apps. In the MCP device configuration, set `whatsapp.portalPort` to `443` and `whatsapp.chatPort` to `5222` so the dashboard generates the matching QR codes.
@@ -102,7 +102,7 @@ The portal checks when you return to it or reconnect. Browsers that support Back
 
 ## Use on RouterOS
 
-1. Set the Docker Hub remote image to `alimaster/mikrotik-portal-atlas:1.7.1`. Attach the container to a dedicated VETH and select a root directory on storage with adequate space. The image supports Linux ARM64 and AMD64.
+1. Set the Docker Hub remote image to `alimaster/mikrotik-portal-atlas:1.7.2`. Attach the container to a dedicated VETH and select a root directory on storage with adequate space. The image supports Linux ARM64 and AMD64.
 2. Create dedicated router directories for policy, NAS secret/portal TLS, and usage. Configure their container mounts exactly as in the table and Docker command above. Mount the ACME cache read-write if you enable automatic certificates. Use the same environment variables as for Docker.
 3. Forward the public portal, chat and media TCP ports to the VETH according to the chart above. For ACME include the HTTP-01 port. If a separate modem handles NAT, forward the same public ports there to the router's WAN address. Limit forwarding to the selected service ports and preserve the original source address. Permit the container to resolve DNS and reach RADIUS, the WhatsApp upstreams, and the CA when using ACME.
 4. Configure the device's WhatsApp service in the MCP server with the exact container name, public hostname, chat/media ports and router directories. In **RADIUS & UM → Protocol access**, grant the desired accounts eligibility to sign in. Disabling WhatsApp access affects that proxy grant independently of the rest of the account.

@@ -65,7 +65,7 @@ MikroTik MCP publishes Portal Atlas as `alimaster/mikrotik-portal-atlas` on Dock
 **Docker.** To deploy a specific release and use the same version during recovery, pull the versioned tag:
 
 ```sh
-docker pull alimaster/mikrotik-portal-atlas:1.7.1
+docker pull alimaster/mikrotik-portal-atlas:1.7.2
 ```
 
 To follow the current release, pull the `latest` tag instead:
@@ -76,7 +76,7 @@ docker pull alimaster/mikrotik-portal-atlas:latest
 
 Docker selects the matching architecture automatically. A pull downloads the image. An existing container continues to use its previous image until you recreate it with the new image and its existing mounts.
 
-**RouterOS.** In **Containers**, use `https://registry-1.docker.io` as the registry and enter `alimaster/mikrotik-portal-atlas:1.7.1` in **Remote Image**. RouterOS pulls the image directly from Docker Hub.
+**RouterOS.** In **Containers**, use `https://registry-1.docker.io` as the registry and enter `alimaster/mikrotik-portal-atlas:1.7.2` in **Remote Image**. RouterOS pulls the image directly from Docker Hub.
 
 ## Configure the gateway
 
