@@ -781,6 +781,47 @@ async function adoptMac(): Promise<ServiceState | undefined> {
   };
 }
 
+/** launchd may still be unloading the old registration after bootout returns. */
+async function bootstrapMacAgent(run: typeof command = command): Promise<void> {
+  const domain = `gui/${process.getuid!()}`;
+  const file = nativeFile("darwin");
+  const args = ["/bin/launchctl", "bootstrap", domain, file];
+  // Keep the last attempt visible so persistent errors retain launchctl's diagnostics.
+  for (const delay of [200, 400, 800, 1600, 2000, 3000]) {
+    try {
+      await run(args, process.env, false, true);
+      return;
+    } catch {
+      await sleep(delay);
+    }
+  }
+  await run(args);
+}
+
+/** Restore an unloaded agent without replacing its custom arguments or environment. */
+export async function restartMacAgent(
+  state: ServiceState,
+  run: typeof command = command,
+): Promise<void> {
+  if (await syncMacLaunchAgentCli(state, run)) return;
+  const target = `gui/${process.getuid!()}/${LABEL}`;
+  const registered = () =>
+    run(["/bin/launchctl", "print", target], process.env, false, true).then(
+      () => true,
+      () => false,
+    );
+  if (await registered()) {
+    try {
+      await run(["/bin/launchctl", "kickstart", "-k", target]);
+      return;
+    } catch (error) {
+      // Only bootstrap if the registration disappeared during the restart.
+      if (await registered()) throw error;
+    }
+  }
+  await bootstrapMacAgent(run);
+}
+
 /**
  * On macOS, make sure the registered LaunchAgent executes `state.cli` (preserving
  * all custom EnvironmentVariables, logs, and flags). If the plist drifted to a
@@ -822,7 +863,7 @@ export async function syncMacLaunchAgentCli(
     false,
     true,
   ).catch(() => {});
-  await runCommand(["/bin/launchctl", "bootstrap", domain, file]);
+  await bootstrapMacAgent(runCommand);
   return true;
 }
 
@@ -833,17 +874,9 @@ async function control(
 ): Promise<void> {
   if (state.platform === "darwin") {
     const target = `gui/${process.getuid!()}/${LABEL}`;
-    if (action === "restart") {
-      // If the plist drifted to an older CLI path, sync + reload it (which already
-      // starts the new binary) instead of kickstarting the stale registration.
-      if (await syncMacLaunchAgentCli(state)) return;
-    }
+    if (action === "restart") return restartMacAgent(state);
     await command(
-      action === "restart"
-        ? ["/bin/launchctl", "kickstart", "-k", target]
-        : action === "status"
-          ? ["/bin/launchctl", "print", target]
-          : ["/bin/launchctl", "bootout", target],
+      ["/bin/launchctl", action === "status" ? "print" : "bootout", target],
       process.env,
       action === "status",
     );
@@ -894,7 +927,7 @@ async function register(state: ServiceState): Promise<void> {
       }),
     );
     await command(["/usr/bin/plutil", "-convert", "xml1", file]);
-    await command(["/bin/launchctl", "bootstrap", `gui/${process.getuid!()}`, file]);
+    await bootstrapMacAgent();
   } else if (state.platform === "linux") {
     await save(nativeFile(state.platform), linuxUnit(state));
     await command(["systemctl", "--user", "daemon-reload"]);
@@ -909,12 +942,7 @@ async function ensureStarted(state: ServiceState): Promise<void> {
     try {
       await command(["/bin/launchctl", "print", `gui/${process.getuid!()}/${LABEL}`]);
     } catch {
-      await command([
-        "/bin/launchctl",
-        "bootstrap",
-        `gui/${process.getuid!()}`,
-        nativeFile("darwin"),
-      ]);
+      await bootstrapMacAgent();
     }
   } else if (state.platform === "linux") {
     if (!(await optionalFile(nativeFile("linux")))) return register(state);

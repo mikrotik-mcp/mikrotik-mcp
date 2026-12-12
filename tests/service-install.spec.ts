@@ -3,6 +3,7 @@ import {
   linuxUnit,
   main,
   removeCommandWrappers,
+  restartMacAgent,
   psQuote,
   serviceOptions,
   syncMacLaunchAgentCli,
@@ -537,6 +538,8 @@ describe("LaunchAgent CLI drift & version mismatch diagnostics", () => {
       async (args) => {
         ran.push(args);
         if (args.includes("-convert") && args.includes("json")) return JSON.stringify(drifted);
+        if (args.includes("bootstrap") && ran.filter((a) => a.includes("bootstrap")).length === 1)
+          throw new Error("Bootstrap failed: 5");
         return "";
       },
     );
@@ -547,7 +550,55 @@ describe("LaunchAgent CLI drift & version mismatch diagnostics", () => {
     );
     expect(written.EnvironmentVariables).toEqual(drifted.EnvironmentVariables);
     expect(ran.some((args) => args.includes("bootout"))).toBe(true);
-    expect(ran.some((args) => args.includes("bootstrap"))).toBe(true);
+    expect(ran.filter((args) => args.includes("bootstrap"))).toHaveLength(2);
+  });
+
+  it("recovers a matching plist that launchd no longer has registered", async () => {
+    await setup();
+    const plist = join(mock.home, "Library/LaunchAgents/dev.usestrict.mikrotik-mcp.plist");
+    await mkdir(join(plist, ".."), { recursive: true });
+    const data = JSON.stringify({
+      Label: "dev.usestrict.mikrotik-mcp",
+      ProgramArguments: [state.bun, state.cli, "serve"],
+    });
+    await writeFile(plist, data);
+    const calls: string[] = [];
+    let attempts = 0;
+    await restartMacAgent({ ...state, platform: "darwin" }, async (args) => {
+      if (args[0] === "/usr/bin/plutil") return data;
+      calls.push(args[1]!);
+      if (args[1] === "print") throw new Error("not registered");
+      expect(args[3]).toBe(plist);
+      if (++attempts < 3) throw new Error("Bootstrap failed: 5");
+      return "";
+    });
+    expect(calls).toEqual(["print", "bootstrap", "bootstrap", "bootstrap"]);
+    expect(await readFile(plist, "utf8")).toBe(data);
+  });
+
+  it("preserves a kickstart error when launchd still has the service", async () => {
+    await setup();
+    const calls: string[] = [];
+    await expect(
+      restartMacAgent({ ...state, platform: "darwin" }, async (args) => {
+        calls.push(args[1]!);
+        if (args[1] === "kickstart") throw new Error("denied");
+        return "";
+      }),
+    ).rejects.toThrow("denied");
+    expect(calls).toEqual(["print", "kickstart", "print"]);
+  });
+
+  it("limits unsuccessful retries and exposes the final bootstrap error", async () => {
+    await setup();
+    let attempts = 0;
+    await expect(
+      restartMacAgent({ ...state, platform: "darwin" }, async (args, _env, _visible, quiet) => {
+        if (args[1] === "bootstrap") attempts++;
+        throw new Error(quiet ? "pending" : "persistent bootstrap error");
+      }),
+    ).rejects.toThrow("persistent bootstrap error");
+    expect(attempts).toBe(7);
   });
 
   it("reports the stale answering version when another process holds the port after restart", async () => {
