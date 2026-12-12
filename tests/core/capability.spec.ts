@@ -197,6 +197,33 @@ describe("probe parsing", () => {
     expect(pickWirelessStack({ wifi: false, wireless: false, capsmanLegacy: false })).toBe("none");
   });
 
+  test.each([
+    ["7.25.2", "  allowed-versions: 7.13+,6.49.8+"],
+    ["7.25.3", "  allowed-versions: 7.13+, 6.49.8+"],
+    ["7.25.3", "  install-any-version: yes"],
+  ])("keeps device restrictions on %s with %s", (version, policy) => {
+    const c = normalizeProbe({
+      resource: `  version: ${version} (stable)\r\n  board-name: hAP ax^3`,
+      packages: ` 0 routeros ${version}\r\n 1 container ${version}`,
+      routerboard: "  routerboard: yes",
+      deviceMode: [
+        "  mode: home",
+        "  scheduler: no",
+        policy,
+        "  container: no",
+        "  fetch: yes",
+      ].join("\r\n"),
+      wifi: true,
+      wireless: false,
+      capsmanLegacy: false,
+      now: 42,
+    });
+    expect(c.version?.raw).toBe(version);
+    expect(c.deviceMode).toEqual({ scheduler: false, container: false, fetch: true });
+    expect(c.packages.has("container")).toBe(true);
+    expect(satisfies(c, { minVersion: "7.25" })).toBe(true);
+  });
+
   test("normalizeProbe builds the model from raw text", () => {
     const c = normalizeProbe({
       resource: "  version: 7.16.2 (stable)\n  board-name: RB5009UG+S+\n  architecture-name: arm64",
