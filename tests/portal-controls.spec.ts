@@ -7,14 +7,22 @@ const assets = new URL("../deployments/portal/crates/gateway/central/", import.m
 const html = readFileSync(new URL("index.html", assets), "utf8");
 const script = readFileSync(new URL("portal.js", assets), "utf8");
 
-function openPortal(fetch: (path: string, init?: RequestInit) => Promise<Response>) {
+function openPortal(
+  fetch: (path: string, init?: RequestInit) => Promise<Response>,
+  publicWhatsApp: object | null = null,
+) {
   const win = new Window({ url: "https://portal.example/" });
   win.document.body.innerHTML = html
     .slice(html.indexOf("<body>") + 6, html.indexOf("</body>"))
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
   Object.defineProperties(win, {
     BroadcastChannel: { value: undefined },
-    fetch: { value: fetch },
+    fetch: {
+      value: (path: string, init?: RequestInit) =>
+        path === "/healthz"
+          ? Promise.resolve(Response.json({ publicWhatsApp }))
+          : fetch(path, init),
+    },
   });
   win.eval(script);
   return win;
@@ -170,5 +178,22 @@ test("sign-in remains locked through authentication and account loading, and all
   } finally {
     await win.happyDOM.abort();
     win.close();
+  }
+});
+
+test("a public WhatsApp link works before sign-in while private relays stay hidden", async () => {
+  const link = "https://wa.me/proxy?host=portal.example&chatPort=5222&mediaPort=587";
+  for (const endpoint of [null, { host: "portal.example", chat: 5222, media: 587, link }]) {
+    const win = openPortal(async () => new Response(null, { status: 401 }), endpoint);
+    try {
+      await vi.waitFor(() =>
+        expect(win.document.querySelector("#signin")!.hasAttribute("hidden")).toBe(false),
+      );
+      const card = win.document.querySelector("#signin .public-wa")!;
+      expect(card.hasAttribute("hidden")).toBe(!endpoint);
+      expect(card.querySelector("a")!.getAttribute("href")).toBe(endpoint?.link ?? null);
+    } finally {
+      await win.happyDOM.close();
+    }
   }
 });

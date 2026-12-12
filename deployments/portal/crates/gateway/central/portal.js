@@ -1436,6 +1436,7 @@ function renderAccount(data) {
     $("profile-dialog").close();
     clearProfile();
   }
+  showPublicWhatsApp(data.publicWhatsApp);
   account = data;
   passkeys?.setUser(data.username);
   visibleNotices.delete("startup-message");
@@ -2253,3 +2254,23 @@ setInterval(() => {
   if (!document.hidden && account) void refresh();
 }, 60000);
 void refresh(true);
+
+// A public relay must stay discoverable even when the private account bridge is offline.
+function showPublicWhatsApp(endpoint) {
+  if (
+    !endpoint ||
+    typeof endpoint.link !== "string" ||
+    !endpoint.link.startsWith("https://wa.me/proxy?")
+  )
+    return;
+  for (const card of document.querySelectorAll(".public-wa")) {
+    card.querySelector("a").href = endpoint.link;
+    card.querySelector("samp").textContent =
+      `${endpoint.host} · ${endpoint.chat} / ${endpoint.media}`;
+    card.hidden = false;
+  }
+}
+void fetch("/healthz", { cache: "no-store", credentials: "omit" })
+  .then((response) => response.json())
+  .then((health) => showPublicWhatsApp(health.publicWhatsApp))
+  .catch(() => {});

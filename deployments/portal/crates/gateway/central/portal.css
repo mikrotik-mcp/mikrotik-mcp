@@ -2260,3 +2260,20 @@ samp {
   border-radius: 0.75rem;
   z-index: 20;
 }
+
+.public-wa:not([hidden]) {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.public-wa a {
+  text-decoration: none;
+  justify-self: center;
+}

@@ -216,6 +216,10 @@ fn public_id(id: &str) -> String {
 }
 
 impl Central {
+    fn public_whatsapp(&self) -> bool {
+        self.portal.leases.lock().unwrap().is_public()
+    }
+
     fn permits(&self, user: &str, protocol: &str) -> Result<bool, u16> {
         let data = self.bridge.call("access", user, json!({}))?;
         Ok(data["allowed"]
@@ -235,6 +239,13 @@ impl Central {
         user: &str,
         renew: bool,
     ) -> Result<Reply, u16> {
+        if self.public_whatsapp() {
+            return if renew {
+                Err(403)
+            } else {
+                Ok(reply(200, &json!({"state":"signed-out"})))
+            };
+        }
         match self.permits(user, "whatsapp") {
             Ok(true) => {}
             Ok(false) | Err(403) if !renew => {
@@ -499,6 +510,7 @@ impl Central {
                     "ok": true,
                     "version": env!("CARGO_PKG_VERSION"),
                     "build": env!("PORTAL_BUILD_ID"),
+                    "publicWhatsApp": self.public_whatsapp().then_some(&self.portal.endpoint),
                 }),
             ));
         }
@@ -659,6 +671,9 @@ impl Central {
                 self.bridge.call("resources", &user, json!({}))?
             } else if post && path == "/api/resources/issue" {
                 let item: Issue = serde_json::from_slice(r.body()).map_err(|_| 400u16)?;
+                if item.protocol == "whatsapp" && self.public_whatsapp() {
+                    return Err(409);
+                }
                 if !PROTOCOLS.contains(&item.protocol.as_str())
                     || !valid_credential(item.label.trim(), 64)
                     || !resource_id(&item.request_id)
@@ -687,7 +702,7 @@ impl Central {
                 };
                 let mut state = self.state.lock().unwrap();
                 let b = active(&mut state, &id)?.ok_or(401u16)?;
-                if profile["protocol"] == "whatsapp" {
+                if profile["protocol"] == "whatsapp" && !self.public_whatsapp() {
                     let resource = profile["resourceId"]
                         .as_str()
                         .filter(|v| resource_id(v))
@@ -754,6 +769,12 @@ impl Central {
                         })
                     })
                     .collect();
+                if self.public_whatsapp() {
+                    if let Some(services) = me["services"].as_array_mut() {
+                        services.retain(|s| s["protocol"] != "whatsapp");
+                    }
+                    me["publicWhatsApp"] = json!(&self.portal.endpoint);
+                }
                 me["sessions"] = sessions.into();
                 me
             } else {
