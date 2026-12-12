@@ -45,7 +45,9 @@ export function computeMetricSample(windowMs: number, now = Date.now()): MetricS
   const store = getEventStore();
   if (!store) return { calls: 0, errors: 0, avgDurationMs: 0, p95DurationMs: 0 };
 
-  const events = store.query({ since: now - windowMs, limit: 10_000 });
+  const events =
+    store.summaries?.({ since: now - windowMs, limit: 10_000 }) ??
+    store.query({ since: now - windowMs, limit: 10_000 });
   const calls = events.length;
   if (calls === 0) return { calls: 0, errors: 0, avgDurationMs: 0, p95DurationMs: 0 };
 

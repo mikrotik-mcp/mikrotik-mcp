@@ -345,7 +345,7 @@ function filterFromQuery(url: URL): EventFilter {
 
 /** Derive filter facets (tool/device lists) from a bounded recent window. */
 function facets(store: EventStore): { tools: string[]; devices: string[] } {
-  const recent = store.query({ limit: 5000 });
+  const recent = store.summaries?.({ limit: 5000 }) ?? store.query({ limit: 5000 });
   const tools = new Set<string>();
   const devices = new Set<string>();
   for (const e of recent) {
@@ -362,7 +362,7 @@ function facets(store: EventStore): { tools: string[]; devices: string[] } {
 function deviceActivity(
   store: EventStore,
 ): Map<string, { calls: number; errors: number; lastSeen: number; avgMs: number }> {
-  const recent = store.query({ limit: 5000 });
+  const recent = store.summaries?.({ limit: 5000 }) ?? store.query({ limit: 5000 });
   const map = new Map<string, { calls: number; errors: number; lastSeen: number; sumMs: number }>();
   for (const e of recent) {
     if (!e.device) continue;
@@ -2399,7 +2399,13 @@ export async function runDashboard(
 
     if (url.pathname === "/api/events") {
       const filter = filterFromQuery(url);
-      return json({ events: db.query(filter), total: db.total() });
+      // Only the unfiltered sidebar/overview backlog can omit bodies. The
+      // searchable journal and the inspector still receive redacted content.
+      const compact =
+        url.searchParams.get("summary") === "1" &&
+        [...url.searchParams.keys()].every((k) => ["summary", "limit", "token"].includes(k));
+      const events = compact ? db.summaries?.({ limit: filter.limit }) : undefined;
+      return json({ events: events ?? db.query(filter), total: db.total() });
     }
 
     const eventMatch = url.pathname.match(/^\/api\/event\/(.+)$/);
@@ -2412,7 +2418,9 @@ export async function runDashboard(
       const now = Date.now();
       const windowMs = Number(url.searchParams.get("window") ?? 3_600_000);
       const buckets = Number(url.searchParams.get("buckets") ?? 60);
-      const events = db.query({ since: now - windowMs, limit: 5000 });
+      const events =
+        db.summaries?.({ since: now - windowMs, limit: 5000 }) ??
+        db.query({ since: now - windowMs, limit: 5000 });
       return json(computeStats(events, { now, windowMs, buckets }));
     }
 

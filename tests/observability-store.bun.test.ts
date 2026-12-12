@@ -155,3 +155,56 @@ test.skipIf(process.platform === "win32")(
     }
   },
 );
+
+test("dashboard summaries preserve the event window and sanitized errors without captured bodies", async () => {
+  const store = await openSqliteStore(":memory:");
+  try {
+    for (const ts of [1, 2, 3]) {
+      store.insert(
+        buildEvent(
+          {
+            tool: "list_interfaces",
+            title: "Interfaces",
+            risk: "READ",
+            device: "lab",
+            ts,
+            durationMs: ts + 1,
+            isError: ts === 3,
+            error: ts === 3 ? "password=hidden" : undefined,
+            args: {},
+            output: "private body",
+            hasStructured: false,
+          },
+          String(ts),
+          { captureBody: true, maxBodyBytes: 1000 },
+        ),
+      );
+    }
+    for (const window of [{ limit: 2 }, { since: 2, limit: 10 }, { since: 4 }]) {
+      const expected = store.query(window);
+      const summaries = store.summaries!(window);
+      expect(summaries.map((e) => e.id)).toEqual(expected.map((e) => e.id));
+      for (const [i, row] of summaries.entries()) {
+        const { id, ts, tool, title, risk, device, durationMs, isError, outputBytes, error } =
+          expected[i]!;
+        expect(row).toMatchObject({
+          id,
+          ts,
+          tool,
+          title,
+          risk,
+          device,
+          durationMs,
+          isError,
+          outputBytes,
+          error,
+          input: "",
+          output: "",
+        });
+        expect(row.logs).toBeUndefined();
+      }
+    }
+  } finally {
+    store.close();
+  }
+});

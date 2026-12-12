@@ -1324,16 +1324,27 @@ function App(): ReactNode {
     useCallback((m: LiveMode) => setLiveMode(m), []),
   );
 
-  // Pull as many events as the live feed can hold (`FEED_CAP`) so the depth
-  // matches the in-memory feed — not a smaller slice that makes the count appear
-  // to shrink. Used both on mount and when the tab regains focus.
+  // Only the searchable journal needs all captured bodies. An inspector
+  // opened elsewhere fetches the individual call by ID.
+  const fullFeed = view === "feed";
+  const backlogRequest = useRef<AbortController | null>(null);
   const loadBacklog = useCallback(() => {
-    if (pausedRef.current) return;
-    void api<{ events: ToolEvent[] }>(`/api/events?limit=${FEED_CAP}`)
-      .then((r) => setFeed(r.events))
+    if (paused) return;
+    backlogRequest.current?.abort();
+    const request = new AbortController();
+    backlogRequest.current = request;
+    void api<{ events: ToolEvent[] }>(
+      `/api/events?limit=${FEED_CAP}${fullFeed ? "" : "&summary=1"}`,
+      request.signal,
+    )
+      .then((r) => {
+        if (!request.signal.aborted && !pausedRef.current) setFeed(r.events);
+      })
       .catch(() => {})
-      .finally(() => setFeedLoading(false));
-  }, []);
+      .finally(() => {
+        if (!request.signal.aborted) setFeedLoading(false);
+      });
+  }, [fullFeed, paused]);
 
   const refreshContext = useRef("");
   refreshContext.current = `${view}:${windowMs}`;
@@ -1380,6 +1391,7 @@ function App(): ReactNode {
   // Initial load.
   useEffect(() => {
     loadBacklog();
+    return () => backlogRequest.current?.abort();
   }, [loadBacklog]);
 
   // Returning to the tab after a while: the live socket revives itself (see
@@ -1404,7 +1416,6 @@ function App(): ReactNode {
       .catch(() => {});
   }, [windowMs]);
   useEffect(() => {
-    refreshStats();
     const fetchAll = (): void => {
       refreshStats();
       void api<Meta>("/api/meta")
@@ -1426,7 +1437,7 @@ function App(): ReactNode {
     };
     fetchAll();
     const t = setInterval(() => {
-      if (!pausedRef.current) fetchAll();
+      if (!pausedRef.current && !document.hidden) fetchAll();
     }, 4000);
     return () => clearInterval(t);
   }, [refreshStats]);
@@ -1436,7 +1447,9 @@ function App(): ReactNode {
         .then(setConfig)
         .catch(() => {});
     load();
-    const t = setInterval(load, 30_000);
+    const t = setInterval(() => {
+      if (!document.hidden) load();
+    }, 30_000);
     return () => clearInterval(t);
   }, []);
 

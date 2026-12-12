@@ -219,7 +219,10 @@ export async function alertRoutes(
     if (!db) {
       return json({ hours, sampled: 0, fires: 0, resolves: 0, matched: 0, noHistory: true });
     }
-    const events = db.query({ since: Date.now() - hours * 3_600_000, limit: 5000 }).map((e) => ({
+    const events = (
+      db.summaries?.({ since: Date.now() - hours * 3_600_000, limit: 5000 }) ??
+      db.query({ since: Date.now() - hours * 3_600_000, limit: 5000 })
+    ).map((e) => ({
       ts: e.ts,
       tool: e.tool,
       device: e.device,

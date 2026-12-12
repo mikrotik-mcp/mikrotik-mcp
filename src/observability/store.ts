@@ -41,10 +41,14 @@ export interface EventFilter {
   until?: number;
 }
 
+type SummaryWindow = Pick<EventFilter, "since" | "limit">;
+
 /** Storage interface (a SQLite implementation today; swappable for tests). */
 export interface EventStore {
   insert(e: ToolEvent): void;
   query(filter: EventFilter): ToolEvent[];
+  /** Dashboard aggregations do not need captured commands, bodies or diagnostic logs. */
+  summaries?(window: SummaryWindow): ToolEvent[];
   get(id: string): ToolEvent | null;
   /** Total rows currently stored. */
   total(): number;
@@ -208,6 +212,37 @@ class SqliteEventStore implements EventStore {
           bodyCaptured: e.bodyCaptured,
         }),
       });
+  }
+
+  summaries({ since, limit = 200 }: SummaryWindow): ToolEvent[] {
+    // Match query()'s window before aggregation. Avoid JSON parsing and body
+    // redaction on the MCP event loop, including for large legacy captures.
+    const clause = since == null ? "" : "WHERE ts >= $since";
+    const rows = this.db
+      .query(`SELECT id, ts, tool, title, risk, device, transport, device_transport, duration_ms, is_error, output_bytes, error, has_structured, truncated
+      FROM events ${clause} ORDER BY ts DESC LIMIT $limit`)
+      .all({
+        ...(since == null ? {} : { $since: since }),
+        $limit: Math.min(Math.max(limit, 1), 5000),
+      }) as Omit<Row, "input" | "output" | "reason" | "diagnostics" | "rest_fallback">[];
+    return rows.map((r) => ({
+      title: r.title,
+      transport: r.transport ?? undefined,
+      deviceTransport: (r.device_transport ?? undefined) as ToolEvent["deviceTransport"],
+      hasStructured: r.has_structured === 1,
+      truncated: r.truncated === 1,
+      input: "",
+      output: "",
+      id: r.id,
+      ts: r.ts,
+      tool: r.tool,
+      risk: r.risk as Risk,
+      device: r.device ?? undefined,
+      durationMs: r.duration_ms,
+      isError: r.is_error === 1,
+      outputBytes: r.output_bytes,
+      error: r.error ? redactAuditText(r.error) : undefined,
+    }));
   }
 
   query(filter: EventFilter): ToolEvent[] {
