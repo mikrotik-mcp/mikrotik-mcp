@@ -12,7 +12,10 @@ NR == 1 {
     listener = $(col["pxname"])
     server = $(col["svname"])
     if (server == "g_whatsapp_net_5222" && listener == "wa") health["chat"] = $(col["check_status"])
-    if (server == "whatsapp_net_443" && listener == "wa_whatsapp_net") health["media"] = $(col["check_status"])
+    if (listener == "wa_whatsapp_net") {
+        if (server == "whatsapp_net_443") health["media"] = $(col["check_status"])
+        if (server == "whatsapp_net_spare" && $(col["check_status"]) == "L4OK") spare_up = 1
+    }
     if (server != "FRONTEND") next
     if (listener == "haproxy_v4_https" || listener == "haproxy_v4_xmpp") channel = "chat"
     else if (listener == "haproxy_v4_whatsapp_net") channel = "media"
@@ -36,6 +39,7 @@ END {
     printf "{\"version\":1,\"epoch\":\"%s\",\"sampledAt\":%s000,\"managedAccess\":%s,\"leaseSeconds\":%s,", epoch, sampled, managed, lease
     row("chat")
     printf ","
+    if (spare_up) health["media"] = "L4OK"
     row("media")
     print "}"
 }
