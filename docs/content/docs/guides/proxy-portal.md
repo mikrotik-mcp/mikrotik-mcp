@@ -161,6 +161,12 @@ Open the portal at its configured public HTTPS address. Sign in with your RADIUS
 
 Passkey login requires a supported browser and a private MCP bridge with passkey support. Each login checks the current User Manager account, its portal access, and the authorization from its last RADIUS password verification. Sign in with your password again to renew an expired authorization. Your password also remains available for a browser without passkey support.
 
+## Follow an active WhatsApp connection
+
+Open your WhatsApp connection and choose **Allow this network** once. When the portal detects an IP change, it transfers the active grant to the new address. Another device with its own grant can keep using the old IP. Devices behind the same public IP share access. A revoked or expired grant requires a new authorization.
+
+**Allowed WhatsApp IPs** lists your account’s active addresses, with country, city and ASN when available. The gateway checks the connection address directly and asks IPU for approximate location details on public addresses. The portal confirms successful transfers on screen. Enable alerts for system notifications and background checks where supported. When background checks are unavailable, reopen the portal on the new network.
+
 ## Update the installed portal
 
 The footer on the sign-in and account pages shows the running portal version. When the browser finds a new release, the portal shows an update notice with the available version. Choose **Install update** to activate it and reload the current page. Choose **Later** to keep working and use **Review update** in the footer when ready. Updating uses the existing portal session and works without notification permission.

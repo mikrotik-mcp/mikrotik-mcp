@@ -461,3 +461,47 @@ test("language selection is scoped to the central portal", async () => {
   await standalone.message("wa-network-enable", page, { language: "fa" });
   expect(standalone.showNotification.mock.calls[0][0]).toBe("Network alerts are on");
 });
+
+test("Atlas moves only an active grant and notifies after the new address is confirmed", async () => {
+  const db = device();
+  db.rows.set("preference", { enabled: true, lastChangeId: "" });
+  const w = worker(db, { version: "1.6.1", build: "test" });
+  const pending = {
+    ...change,
+    autoRenew: true,
+    peer: "192.0.2.12",
+    networks: ["192.0.2.11"],
+    username: "alice",
+  };
+  const current = {
+    state: "current",
+    peer: pending.peer,
+    networks: [pending.peer],
+    username: "alice",
+  };
+  w.fetch
+    .mockResolvedValueOnce(Response.json(pending))
+    .mockResolvedValueOnce(Response.json(current));
+  const result = await w.message("wa-network-check");
+  expect(result).toMatchObject({ ...current, renewed: true });
+  expect(result).not.toHaveProperty("csrf");
+  expect(w.fetch.mock.calls[1]).toEqual([
+    "/network-renew",
+    expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({ "X-Portal-Auto": "1", "X-Portal-Request": "1" }),
+      body: JSON.stringify({ changeId: change.changeId, csrf: change.csrf }),
+    }),
+  ]);
+  expect(w.showNotification).toHaveBeenCalledTimes(1);
+  expect(w.showNotification.mock.calls[0][1].tag).toBe("wa-network-allowed");
+  w.fetch.mockResolvedValueOnce(Response.json(current));
+  await w.sync();
+  expect(w.showNotification).toHaveBeenCalledTimes(1);
+  w.fetch
+    .mockResolvedValueOnce(Response.json(pending))
+    .mockResolvedValueOnce(new Response(null, { status: 409 }));
+  expect((await w.message("wa-network-check")).state).toBe("unavailable");
+  expect(w.showNotification).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify([...db.rows.values()])).not.toContain(pending.peer);
+});

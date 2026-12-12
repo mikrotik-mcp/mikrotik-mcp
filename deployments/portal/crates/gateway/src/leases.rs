@@ -84,6 +84,28 @@ impl Leases {
                 Attribution::Account(user) => users.contains_key(&digest(user)),
             })
     }
+    /// One row per live network, even when several browsers share the address.
+    pub fn authorized_ips(&self, user: &str, now: SystemTime) -> Vec<IpAddr> {
+        let key = digest(user);
+        let Some(stamp) = policy_stamp(&self.dir, &key) else {
+            return Vec::new();
+        };
+        let mut ips: Vec<_> = self
+            .peers
+            .iter()
+            .filter_map(|(ip, users)| {
+                let grant = users.get(&key)?;
+                (grant.generation == stamp
+                    && grant
+                        .owners
+                        .values()
+                        .any(|owner| owner.valid(&self.dir, &key, now)))
+                .then_some(*ip)
+            })
+            .collect();
+        ips.sort_unstable();
+        ips
+    }
     pub fn expires(&self, ip: IpAddr, user: &str, owner: &str) -> Option<SystemTime> {
         self.peers
             .get(&ip.to_canonical())?

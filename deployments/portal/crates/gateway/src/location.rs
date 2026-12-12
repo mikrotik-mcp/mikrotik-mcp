@@ -26,6 +26,8 @@ pub struct Location {
     pub city: String,
     #[serde(default)]
     pub country: String,
+    #[serde(default)]
+    pub asn: Option<u32>,
 }
 fn place(s: String) -> String {
     let name = s.trim();
@@ -41,6 +43,7 @@ fn decode(ip: IpAddr, raw: &[u8]) -> Option<Location> {
         ip,
         city: place(value.city),
         country: place(value.country),
+        asn: value.asn.filter(|n| *n != 0),
     })
 }
 #[derive(Default)]
@@ -103,6 +106,7 @@ impl Locations {
             ip,
             city: String::new(),
             country: String::new(),
+            asn: None,
         };
         if !geographic(ip) {
             return fallback;
@@ -184,6 +188,10 @@ fn rejects_reserved_and_mismatched_response() {
     }
     let ip = "1.1.1.1".parse().unwrap();
     assert!(geographic(ip));
+    assert_eq!(
+        decode(ip, br#"{"ip":"1.1.1.1","asn":13335}"#).unwrap().asn,
+        Some(13335)
+    );
     assert!(decode(ip, br#"{"ip":"8.8.8.8"}"#).is_none());
     assert_eq!(
         decode(ip, br#"{"ip":"1.1.1.1","city":" Example "}"#)

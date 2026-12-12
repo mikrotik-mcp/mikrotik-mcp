@@ -251,6 +251,14 @@ impl Central {
         let State {
             browsers, networks, ..
         } = &mut *self.state.lock().unwrap();
+        let now = SystemTime::now();
+        let mut leases = self.portal.leases.lock().unwrap();
+        let snapshot = |leases: &crate::leases::Leases, mut data: Value| {
+            data["networks"] = json!(leases.authorized_ips(user, SystemTime::now()));
+            data["peer"] = json!(ip.to_canonical());
+            data["username"] = json!(user);
+            reply(200, &data)
+        };
         // A pre-upgrade session must open one of its issued grants before renewing a network.
         if browsers
             .records()
@@ -261,13 +269,23 @@ impl Central {
             return if renew {
                 Err(403)
             } else {
-                Ok(reply(200, &json!({"state":"signed-out"})))
+                Ok(snapshot(&leases, json!({"state":"signed-out"})))
             };
+        }
+        // A browser that lost its lease to another device must not take it back automatically.
+        let moving = networks.peer(id).is_some_and(|old| {
+            old != ip.to_canonical()
+                && leases
+                    .expires(old, user, id)
+                    .is_some_and(|until| until > now)
+        });
+        if renew && header(r, "x-portal-auto") == "1" && !moving {
+            return Err(409);
         }
         let status = networks
             .check(
                 browsers,
-                &mut self.portal.leases.lock().unwrap(),
+                &mut leases,
                 &self.portal.policy,
                 id,
                 ip,
@@ -280,6 +298,20 @@ impl Central {
                 RenewalError::InvalidCsrf => 403,
                 RenewalError::Capacity | RenewalError::Stale => 409,
             })?;
+        let mut data = serde_json::to_value(&status).map_err(|_| 503u16)?;
+        if moving
+            && matches!(
+                status,
+                Status::Changed {
+                    reason: "network-changed",
+                    ..
+                }
+            )
+        {
+            data["autoRenew"] = json!(true);
+        }
+        let response = snapshot(&leases, data);
+        drop(leases);
         if renew {
             if matches!(status, Status::SignedOut) {
                 return Err(403);
@@ -288,10 +320,7 @@ impl Central {
                 .record(user, "network.renew")
                 .map_err(|_| 503u16)?;
         }
-        Ok(reply(
-            200,
-            &serde_json::to_value(status).map_err(|_| 503u16)?,
-        ))
+        Ok(response)
     }
     pub fn open(
         portal: Arc<Portal>,
@@ -450,8 +479,10 @@ impl Central {
     }
     pub fn handle(&self, r: Req, ip: IpAddr) -> Reply {
         let mut res = self.route(&r, ip).unwrap_or_else(error);
-        res.headers_mut()
-            .insert("content-security-policy", http::HeaderValue::from_static(CSP));
+        res.headers_mut().insert(
+            "content-security-policy",
+            http::HeaderValue::from_static(CSP),
+        );
         res
     }
     fn route(&self, r: &Req, ip: IpAddr) -> Result<Reply, u16> {
@@ -526,6 +557,29 @@ impl Central {
         let user = browser.username;
         if get && path == "/network-status" || post && path == "/network-renew" {
             return self.network(r, ip, &id, &user, post);
+        }
+        if post && path == "/api/whatsapp/location" {
+            let address: IpAddr = serde_json::from_slice(r.body()).map_err(|_| 400u16)?;
+            if !self.permits(&user, "whatsapp")? {
+                return Err(403);
+            }
+            let allowed = || {
+                self.portal
+                    .leases
+                    .lock()
+                    .unwrap()
+                    .authorized_ips(&user, SystemTime::now())
+                    .contains(&address)
+            };
+            if !allowed() {
+                return Err(404);
+            }
+            // IPU can take seconds. Never hold the relay or browser lock across this call.
+            let place = self.portal.locations.lookup(address);
+            if active(&mut self.state.lock().unwrap(), &id)?.is_none() || !allowed() {
+                return Err(403);
+            }
+            return Ok(reply(200, &json!(place)));
         }
         let body =
             if post && path == "/api/devices/revoke" {
@@ -729,23 +783,21 @@ pub(crate) fn accepts_uri(method: &http::Method, uri: &http::Uri) -> bool {
 const ASSET_ETAG: &str = concat!("\"", env!("PORTAL_BUILD_ID"), "\"");
 
 fn accepts_gzip(r: &Req) -> bool {
-    header(r, "accept-encoding")
-        .split(',')
-        .any(|part| {
-            let mut segments = part.split(';');
-            let encoding = segments.next().unwrap_or("").trim();
-            if !encoding.eq_ignore_ascii_case("gzip") {
-                return false;
-            }
-            for param in segments {
-                if let Some((k, v)) = param.split_once('=') {
-                    if k.trim().eq_ignore_ascii_case("q") {
-                        return v.trim().parse::<f32>().map_or(true, |q| q > 0.0);
-                    }
+    header(r, "accept-encoding").split(',').any(|part| {
+        let mut segments = part.split(';');
+        let encoding = segments.next().unwrap_or("").trim();
+        if !encoding.eq_ignore_ascii_case("gzip") {
+            return false;
+        }
+        for param in segments {
+            if let Some((k, v)) = param.split_once('=') {
+                if k.trim().eq_ignore_ascii_case("q") {
+                    return v.trim().parse::<f32>().map_or(true, |q| q > 0.0);
                 }
             }
-            true
-        })
+        }
+        true
+    })
 }
 
 fn etag_matches(r: &Req, etag: &str) -> bool {
@@ -888,7 +940,12 @@ fn lookup_asset(path: &str) -> Result<AssetEntry, u16> {
     Ok(entry)
 }
 
-fn build_asset_response(path: &str, entry: AssetEntry, use_gzip: bool, not_modified: bool) -> Reply {
+fn build_asset_response(
+    path: &str,
+    entry: AssetEntry,
+    use_gzip: bool,
+    not_modified: bool,
+) -> Reply {
     let mut builder = Response::builder()
         .header("content-type", entry.kind)
         .header("etag", ASSET_ETAG);

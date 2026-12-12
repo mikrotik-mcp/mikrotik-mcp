@@ -21,8 +21,8 @@
     "Notifications are on. Your browser schedules background checks.":
       "اعلان‌ها فعال‌اند. مرورگر تغییر شبکه را در پس‌زمینه بررسی می‌کند.",
     "Notifications are on while the portal is open.": "تا زمانی که پرتال باز است، اعلان‌ها فعال‌اند.",
-    "Get a notification when your public IP changes. Tap it to authorize the new network.":
-      "با تغییر آی‌پی عمومی اعلان دریافت می‌کنید. برای مجاز کردن شبکهٔ جدید روی اعلان بزنید.",
+    "Get a notification after WhatsApp access moves to your new IP.":
+      "پس از مجاز شدن آی‌پی جدید برای واتس‌اپ، اعلان دریافت کنید.",
     "Your public IP changed. Select Allow this network to renew WhatsApp access.":
       "آی‌پی عمومی شما تغییر کرده است. برای تمدید دسترسی واتس‌اپ، «مجاز کردن این شبکه» را انتخاب کنید.",
     "Your network authorization expired. Select Allow this network to renew it.":
@@ -143,7 +143,7 @@
               ? registration.sync || registration.periodicSync
                 ? "Notifications are on. Your browser schedules background checks."
                 : "Notifications are on while the portal is open."
-              : "Get a notification when your public IP changes. Tap it to authorize the new network."),
+              : "Get a notification after WhatsApp access moves to your new IP."),
     );
   }
 
@@ -198,6 +198,117 @@
     get("network-state").textContent = tr(message);
   }
 
+  let checkQueued = false;
+  let networkUser;
+  let toastTimer;
+  let snapshot;
+  const places = new Map();
+
+  function announceAccess(notified = false) {
+    const toast = get("wa-confirmed");
+    toast.textContent = locale.text("WhatsApp network authorized", "شبکهٔ واتس‌اپ مجاز شد");
+    toast.hidden = false;
+    if (!notified && enabled && registration?.showNotification) {
+      void registration
+        .showNotification(toast.textContent, {
+          body: locale.text(
+            "Your WhatsApp proxy is ready on this connection.",
+            "پراکسی واتس‌اپ روی این اتصال فعال است.",
+          ),
+          tag: "wa-network-allowed",
+          icon: "/icons/icon-192.png",
+          lang: locale.lang,
+          dir: document.documentElement.dir,
+        })
+        .catch(() => {});
+    }
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.hidden = true;
+    }, 5000);
+  }
+
+  async function networkPost(path, body) {
+    const response = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      mode: "same-origin",
+      redirect: "error",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Portal-Request": "1",
+        ...(path === "/network-renew" && { "X-Portal-Auto": "1" }),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(42000),
+    });
+    if (!response.ok) throw new Error("Network request failed");
+    return response.json();
+  }
+
+  function renderNetworks(status) {
+    snapshot = status;
+    const ips = status?.networks ?? [];
+    const empty = get("wa-empty");
+    empty.hidden = ips.length > 0;
+    empty.textContent = status
+      ? locale.text("No active IPs", "آی‌پی فعالی وجود ندارد")
+      : locale.text("Checking networks…", "در حال بررسی شبکه‌ها…");
+    const pending = [];
+    const rows = ips.map((ip) => {
+      const row = document.createElement("li");
+      const address = document.createElement("bdi");
+      address.dir = "ltr";
+      address.textContent = ip;
+      row.append(address);
+      if (ip === status.peer) {
+        const current = document.createElement("strong");
+        current.textContent = locale.text("This network", "شبکهٔ فعلی");
+        row.append(current);
+      }
+      const place = document.createElement("span");
+      const asn = document.createElement("bdi");
+      asn.dir = "ltr";
+      row.append(place, asn);
+      const show = (data) => {
+        place.textContent =
+          [data?.country, data?.city].filter(Boolean).join(locale.text(", ", "، ")) ||
+          locale.text("Location unavailable", "موقعیت نامشخص");
+        asn.textContent = data?.asn ? `AS${data.asn}` : "ASN —";
+      };
+      if (places.has(ip)) show(places.get(ip));
+      else {
+        place.textContent = "…";
+        pending.push({ ip, show });
+      }
+      return row;
+    });
+    get("wa-addresses").replaceChildren(...rows);
+    // Keep location requests bounded on routers with many active devices.
+    async function resolvePlaces() {
+      while (pending.length) {
+        if (snapshot !== status) return;
+        const { ip, show } = pending.shift();
+        try {
+          const data = await networkPost("/api/whatsapp/location", ip);
+          if (snapshot !== status) return;
+          if (data.ip !== ip) {
+            show(null);
+            continue;
+          }
+          if (data.city || data.country || data.asn) places.set(ip, data);
+          show(data);
+        } catch {
+          show(null);
+        }
+      }
+    }
+    void resolvePlaces();
+    void resolvePlaces();
+    for (const ip of places.keys()) if (!ips.includes(ip)) places.delete(ip);
+  }
+
   async function check() {
     if (!eligible || document.hidden || !navigator.onLine || busy) return;
     const version = stateVersion;
@@ -206,7 +317,7 @@
       let status;
       if (enabled && registration?.active)
         status = await workerMessage("wa-network-check").catch(() => null);
-      if (!status || !["changed", "current", "signed-out"].includes(status.state)) {
+      if (!status || !Array.isArray(status.networks)) {
         const response = await fetch("/network-status", {
           method: "GET",
           credentials: "same-origin",
@@ -219,6 +330,34 @@
         status = await response.json();
       }
       if (!eligible || version !== stateVersion) return;
+      if (status.username !== networkUser) {
+        renderNetworks(null);
+        showNetworkStatus("");
+        return;
+      }
+      if (
+        status.autoRenew &&
+        status.reason === "network-changed" &&
+        status.csrf &&
+        status.changeId
+      ) {
+        const renewed = await networkPost("/network-renew", {
+          changeId: status.changeId,
+          csrf: status.csrf,
+        });
+        if (!eligible || version !== stateVersion) return;
+        if (
+          renewed.username !== networkUser ||
+          renewed.state !== "current" ||
+          renewed.peer !== status.peer ||
+          !renewed.networks?.includes(renewed.peer)
+        )
+          throw new Error("Network renewal not confirmed");
+        status = renewed;
+        status.renewed = true;
+      }
+      if (status.renewed) announceAccess(status.notified);
+      renderNetworks(status);
       const descriptions = {
         "network-changed":
           "Your public IP changed. Select Allow this network to renew WhatsApp access.",
@@ -234,13 +373,22 @@
             : "",
       );
     } catch {
-      if (eligible && version === stateVersion)
-        showNetworkStatus("Network status is temporarily unavailable.");
+      if (eligible && version === stateVersion) {
+        renderNetworks(null);
+        get("wa-empty").textContent = tr("Network status is temporarily unavailable.");
+        showNetworkStatus("");
+      }
     } finally {
       busy = false;
+      if (eligible && (version !== stateVersion || checkQueued)) queueCheck();
+      checkQueued = false;
     }
   }
   function queueCheck() {
+    if (busy) {
+      checkQueued = true;
+      return;
+    }
     clearTimeout(scheduled);
     if (eligible && !document.hidden) scheduled = setTimeout(check, 200);
   }
@@ -299,6 +447,14 @@
   });
 
   window.addEventListener("portal-account-state", ({ detail }) => {
+    const switched = networkUser !== detail.username;
+    networkUser = detail.username;
+    get("wa-networks").hidden = !detail.whatsapp;
+    if (switched || !detail.whatsapp) {
+      stateVersion++;
+      renderNetworks(null);
+      get("wa-confirmed").hidden = true;
+    }
     if (!detail.whatsapp && eligible) {
       stateVersion++;
       clearTimeout(scheduled);
@@ -308,7 +464,7 @@
       preferenceLoaded = false;
       showNetworkStatus("");
     }
-    const changed = eligible !== detail.whatsapp;
+    const changed = switched || eligible !== detail.whatsapp;
     eligible = detail.whatsapp;
     get("network-alerts").hidden = !eligible;
     if (eligible && changed) {
@@ -325,7 +481,10 @@
     if (eligible) showNetworkStatus("Reconnect to check this network.");
     void scheduleBackground();
   });
-  window.addEventListener("portal-network-authorized", queueCheck);
+  window.addEventListener("portal-network-authorized", () => {
+    announceAccess();
+    queueCheck();
+  });
   navigator.connection?.addEventListener("change", queueCheck);
   document.addEventListener("visibilitychange", queueCheck);
   window.addEventListener("pageshow", queueCheck);
@@ -550,6 +709,7 @@
     get("install-steps").textContent = tr(manualSteps());
     renderPreference();
     showNetworkStatus(networkStatus);
+    renderNetworks(snapshot);
     notifyWorkerOfLanguage();
   });
 

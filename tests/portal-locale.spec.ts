@@ -1,7 +1,7 @@
 import type { HTMLButtonElement } from "happy-dom";
 import { readFileSync } from "node:fs";
 import { Window } from "happy-dom";
-import { afterEach, expect, test } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 
 const assets = new URL("../deployments/portal/crates/gateway/central/", import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, assets), "utf8");
@@ -78,4 +78,48 @@ test("unsupported or unavailable preferences fall back to English and still perm
   expect(win.document.documentElement.lang).toBe("en");
   win.document.querySelector<HTMLButtonElement>('#signin [data-language="fa"]')!.click();
   expect(win.document.documentElement.lang).toBe("fa");
+});
+
+test("Persian WhatsApp networks follow the verified peer without requiring browser notifications", async () => {
+  const win = open(["fa"]);
+  const doc = win.document;
+  const peer = "192.0.2.21";
+  const old = "192.0.2.20";
+  const fetch = vi.fn(async (path: string, init?: RequestInit) => {
+    const status = { username: "alice", peer };
+    if (path === "/network-status")
+      return Response.json({
+        ...status,
+        state: "changed",
+        reason: "network-changed",
+        autoRenew: true,
+        networks: [old],
+        changeId: "one",
+        csrf: "proof",
+      });
+    if (path === "/network-renew")
+      return Response.json({ ...status, state: "current", networks: [peer] });
+    if (path === "/api/whatsapp/location")
+      return Response.json({
+        ip: JSON.parse(init?.body as string),
+        city: "Tehran",
+        country: "Iran",
+        asn: 64500,
+      });
+    throw new Error(path);
+  });
+  Object.defineProperty(win, "fetch", { value: fetch });
+  win.dispatchEvent(
+    new win.CustomEvent("portal-account-state", { detail: { whatsapp: true, username: "alice" } }),
+  );
+  const list = doc.getElementById("wa-addresses")!;
+  await vi.waitFor(() => expect(list.textContent).toContain("AS64500"), { timeout: 2500 });
+  expect(list.textContent).toContain(peer);
+  expect(list.textContent).toContain("Iran، Tehran");
+  expect(list.textContent).not.toContain(old);
+  expect(doc.getElementById("wa-confirmed")!.hasAttribute("hidden")).toBe(false);
+  expect(fetch.mock.calls[1][1]?.body).toBe(JSON.stringify({ changeId: "one", csrf: "proof" }));
+  win.dispatchEvent(new win.CustomEvent("portal-account-state", { detail: { whatsapp: false } }));
+  expect(list.children.length).toBe(0);
+  expect(doc.getElementById("wa-confirmed")!.hasAttribute("hidden")).toBe(true);
 });

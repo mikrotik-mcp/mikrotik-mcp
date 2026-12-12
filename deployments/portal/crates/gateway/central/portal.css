@@ -2208,3 +2208,55 @@ samp {
   font-size: 0.85rem;
   color: var(--muted);
 }
+
+.wa-networks {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  margin-top: 0.75rem;
+}
+.wa-networks h3 {
+  font-size: 0.9rem;
+}
+.wa-networks p,
+.wa-networks li span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.wa-networks ul {
+  padding: 0;
+  margin: 0.65rem 0 0;
+}
+.wa-networks li {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.8rem;
+  padding: 0.8rem 0;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wa-networks li strong {
+  font-size: 0.72rem;
+  background: var(--inset);
+  padding: 0.2rem 0.45rem;
+  border-radius: 1rem;
+}
+.wa-networks li span {
+  margin-inline-start: auto;
+}
+#wa-confirmed {
+  position: fixed;
+  inset-inline: 1rem;
+  bottom: max(1.2rem, env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin: auto;
+  padding: 0.8rem 1rem;
+  background: var(--ink);
+  color: var(--surface);
+  border-radius: 0.75rem;
+  z-index: 20;
+}

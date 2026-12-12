@@ -60,7 +60,10 @@ fn central_serves_precompressed_gzip_assets_and_etag_304() {
     assert!(not_mod.body().is_empty());
 
     let qr = asset("/qr.js").unwrap();
-    assert_eq!(qr.headers()["content-type"], "text/javascript; charset=utf-8");
+    assert_eq!(
+        qr.headers()["content-type"],
+        "text/javascript; charset=utf-8"
+    );
     assert!(!qr.body().is_empty());
 }
 
@@ -424,11 +427,6 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
         )
     };
     assert_eq!(revoke(&alice).status(), 404);
-    assert_eq!(revoke(&bob).status(), 200);
-    assert_eq!(
-        central.handle(request("/api/me", &bob, None), ip).status(),
-        401
-    );
     let mut cross = request("/api/profiles/openvpn", &alice, Some(json!({})));
     cross
         .headers_mut()
@@ -504,6 +502,18 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
     assert!(!central.permits_openvpn("alice"));
     let proof = value(&central.handle(request("/network-status", &alice, None), other));
     assert_eq!(proof["reason"], "network-changed");
+    assert_eq!(proof["autoRenew"], true);
+    assert_eq!(proof["networks"], json!([ip]));
+    let location = |cookie: &str, address: IpAddr| {
+        request("/api/whatsapp/location", cookie, Some(json!(address)))
+    };
+    assert_eq!(central.handle(location(&bob, ip), ip).status(), 404);
+    assert_eq!(central.handle(location(&alice, ip), ip).status(), 200);
+    assert_eq!(revoke(&bob).status(), 200);
+    assert_eq!(
+        central.handle(request("/api/me", &bob, None), ip).status(),
+        401
+    );
     let renew = || {
         request(
             "/network-renew",
@@ -511,7 +521,14 @@ fn radius_logins_isolate_profiles_devices_and_network_renewals() {
             Some(json!({"changeId":proof["changeId"],"csrf":proof["csrf"]})),
         )
     };
-    assert_eq!(central.handle(renew(), other).status(), 200);
+    let mut automatic = renew();
+    automatic
+        .headers_mut()
+        .insert("x-portal-auto", "1".parse().unwrap());
+    let moved = central.handle(automatic, other);
+    assert_eq!(moved.status(), 200);
+    assert_eq!(value(&moved)["networks"], json!([other]));
+    assert_eq!(central.handle(location(&alice, ip), other).status(), 404);
     assert_eq!(central.handle(renew(), other).status(), 409);
     assert!(legacy
         .leases

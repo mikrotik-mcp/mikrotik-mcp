@@ -19,6 +19,7 @@ globalThis.addEventListener("fetch", (event) => {
 
 const checkTag = "wa-network-check";
 const notificationTag = "wa-network-change";
+const allowedTag = "wa-network-allowed";
 const confirmationTag = "wa-network-enabled";
 const disabled = { enabled: false, lastChangeId: "" };
 const notificationArtwork = globalThis.PORTAL_RELEASE
@@ -88,6 +89,7 @@ async function turnOff() {
   await Promise.allSettled([
     clearAlerts(),
     clearAlerts(confirmationTag),
+    clearAlerts(allowedTag),
     globalThis.registration.periodicSync?.unregister(checkTag),
   ]);
 }
@@ -114,7 +116,8 @@ async function portalRequest(path, init) {
       signal: controller.signal,
     });
     if (!response.ok) throw new Error("Portal unavailable");
-    if (path === "/network-status") return await response.json();
+    if (path === "/network-status" || init?.headers?.["X-Portal-Auto"])
+      return await response.json();
   } finally {
     clearTimeout(timeout);
   }
@@ -143,6 +146,48 @@ async function checkNetwork(stored) {
       )
     ) {
       return { state: "unavailable" };
+    }
+    if (globalThis.PORTAL_RELEASE && Array.isArray(status.networks)) {
+      let result = status;
+      if (actionable(status) && status.autoRenew === true && status.csrf) {
+        result = await portalRequest("/network-renew", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Portal-Request": "1",
+            "X-Portal-Auto": "1",
+          },
+          body: JSON.stringify({ changeId: status.changeId, csrf: status.csrf }),
+        });
+        if (
+          result.state !== "current" ||
+          result.peer !== status.peer ||
+          !result.networks?.includes(result.peer)
+        )
+          return { state: "unavailable" };
+        const fa = (await portalLanguage()) === "fa";
+        await globalThis.registration
+          .showNotification(fa ? "شبکهٔ جدید واتس‌اپ مجاز شد" : "WhatsApp network authorized", {
+            body: fa
+              ? "پراکسی واتس‌اپ روی اتصال جدید شما فعال است."
+              : "Your WhatsApp proxy is ready on this connection.",
+            ...(fa && { lang: "fa", dir: "rtl" }),
+            ...notificationArtwork,
+            tag: allowedTag,
+          })
+          .catch(() => {});
+      }
+      // Never forward the one-use proof or persist account addresses in worker storage.
+      const { state, reason, networks, peer, username } = result;
+      return {
+        state,
+        reason,
+        networks,
+        peer,
+        username,
+        notified: result !== status,
+        renewed: result !== status,
+      };
     }
     if (actionable(status)) {
       if (stored.lastChangeId !== status.changeId) {
@@ -296,7 +341,7 @@ async function openPortal(refresh = true) {
 }
 
 globalThis.addEventListener("notificationclick", (event) => {
-  if (event.notification.tag === confirmationTag) {
+  if (event.notification.tag === confirmationTag || event.notification.tag === allowedTag) {
     event.notification.close();
     event.waitUntil(openPortal(false).catch(() => {}));
     return;

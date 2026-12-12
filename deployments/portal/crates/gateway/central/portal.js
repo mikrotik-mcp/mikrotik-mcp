@@ -1457,7 +1457,10 @@ function renderAccount(data) {
   document.title = localeText("Network overview · Proxy Portal", "نمای کلی شبکه · پرتال پراکسی");
   window.dispatchEvent(
     new CustomEvent("portal-account-state", {
-      detail: { whatsapp: data.services.some((s) => s.protocol === "whatsapp") },
+      detail: {
+        username: data.username,
+        whatsapp: data.services.some((s) => s.protocol === "whatsapp"),
+      },
     }),
   );
 }
