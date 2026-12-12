@@ -250,6 +250,7 @@ export class MikroTikSSHClient {
           message,
         ),
       o.onAttempt,
+      o.staggerMs?.(),
     );
     let release = o.onConnected?.(host);
     const releaseSession = () => {

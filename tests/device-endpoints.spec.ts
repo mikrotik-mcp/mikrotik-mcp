@@ -5,6 +5,7 @@ import { DeviceConfigSchema, MikrotikConfigSchema } from "../src/config";
 import {
   deviceEndpoints,
   endpointOptions,
+  noteSshProbe,
   ENDPOINT_SUCCESS_TTL_MS,
 } from "../src/core/device-endpoints";
 import { createDeviceClient, createRestClient, sshOptionsOf } from "../src/core/transport";
@@ -365,4 +366,44 @@ test("a REST mutation with lost response is never replayed over SSH", async () =
   ).rejects.toThrow("ECONNRESET");
   expect(mock.attempts).toEqual([]);
   expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+test("fresh SSH probes prefer a consistently faster path without moving existing sessions", () => {
+  const dc = device(),
+    options = endpointOptions(dc, "ssh", 22);
+  const [first, second, third] = options.hosts!() as [string, string, string];
+  const clock = vi.spyOn(Date, "now").mockReturnValue(10000);
+  const release = options.onConnected!(first);
+  noteSshProbe(dc, first, 130, 5000);
+  noteSshProbe(dc, second, 10, 5000);
+  expect(options.hosts!()[0]).toBe(first);
+  noteSshProbe(dc, second, 12, 10000);
+  expect(options.hosts!()).toEqual([second, first, third]);
+  expect(deviceEndpoints(dc)?.connected[0]?.host).toBe(first);
+  expect(endpointOptions(dc, "rest", 22).hosts!()[0]).toBe(first);
+  expect(endpointOptions(dc, "ssh", 2222).hosts!()[0]).toBe(first);
+  expect(endpointOptions(DeviceConfigSchema.parse(dc), "ssh", 22).hosts!()[0]).toBe(first);
+  options.onAttempt!(second, "timeout");
+  expect(options.hosts!()[0]).toBe(first);
+  clock.mockReturnValue(50000);
+  expect(options.hosts!()[0]).toBe(first);
+  release();
+});
+
+test("missed probes expire and never remove a configured fallback", () => {
+  const dc = device(),
+    options = endpointOptions(dc, "ssh", 22);
+  const [first, second, third] = options.hosts!() as [string, string, string];
+  const clock = vi.spyOn(Date, "now").mockReturnValue(10000);
+  options.onConnected!(first)();
+  for (const at of [5000, 10000]) {
+    noteSshProbe(dc, first, null, at);
+    noteSshProbe(dc, second, null, at);
+    noteSshProbe(dc, third, 90, at);
+  }
+  noteSshProbe(dc, first, 1, 1000);
+  expect(options.hosts!()).toEqual([third, first, second]);
+  expect(options.staggerMs!()).toBeGreaterThan(900);
+  clock.mockReturnValue(26000);
+  expect(options.hosts!()).toEqual([first, second, third]);
 });

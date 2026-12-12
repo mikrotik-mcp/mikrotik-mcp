@@ -9,6 +9,7 @@
  * Not probed: MAC-Telnet routers (no IP) and routers behind a jump host (this
  * machine cannot reach their address).
  */
+import { noteSshProbe } from "../core/device-endpoints";
 import { connect } from "node:net";
 import type { DeviceConfig } from "../config";
 import { getConfig, onConfigChanged } from "../core/runtime";
@@ -163,6 +164,7 @@ export async function sampleLoss(probe: typeof tcpProbe = tcpProbe): Promise<voi
       for (const host of hosts) if (!byHost.has(host)) byHost.set(host, []);
       return hosts.map(async (host) => {
         const ms = await probe(host, dc.port, LOSS_PROBE_LIMIT_MS);
+        noteSshProbe(dc, host, ms, now);
         const list = byHost.get(host);
         if (!list) return;
         list.push({ ts: now, ms });

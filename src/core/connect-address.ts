@@ -1,7 +1,7 @@
 import { endpointAddress } from "./device-endpoints";
 
 /** Give the preferred address a head start, then overlap connection setup only. */
-export const ADDRESS_HEAD_START_MS = 250;
+export const ADDRESS_HEAD_START_MS = 60;
 
 export function connectAddress<T>(
   hosts: string[],
@@ -9,6 +9,7 @@ export function connectAddress<T>(
   connect: (host: string, signal: AbortSignal) => Promise<T>,
   stopOnError: (message: string) => boolean,
   onAttempt?: (host: string, error?: string) => void,
+  staggerMs = ADDRESS_HEAD_START_MS,
 ): Promise<{ host: string; value: T }> {
   return new Promise((resolve, reject) => {
     const pending = new Set<AbortController>();
@@ -33,7 +34,7 @@ export function connectAddress<T>(
       const host = hosts[next++]!;
       const controller = new AbortController();
       pending.add(controller);
-      if (next < hosts.length) timer = setTimeout(start, ADDRESS_HEAD_START_MS);
+      if (next < hosts.length) timer = setTimeout(start, staggerMs);
       void connect(host, controller.signal).then(
         (value) => {
           if (finished) return;

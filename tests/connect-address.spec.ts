@@ -46,3 +46,26 @@ test("a terminal authentication error cancels outstanding handshakes and pending
   expect(attempt.mock.calls).toEqual([["denied", "authentication failed"]]);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+test("a cold third address can win quickly and cancels both stalled dials", async () => {
+  vi.useFakeTimers();
+  const aborted: string[] = [];
+  const result = connectAddress(
+    ["one", "two", "three"],
+    22,
+    async (host, signal) => {
+      if (host === "three") return host;
+      return new Promise<string>((_, reject) =>
+        signal.addEventListener("abort", () => {
+          aborted.push(host);
+          reject(signal.reason);
+        }),
+      );
+    },
+    () => false,
+  );
+  await vi.advanceTimersByTimeAsync(125);
+  expect(aborted).toEqual(["one", "two"]);
+  expect((await result).host).toBe("three");
+  expect(vi.getTimerCount()).toBe(0);
+});

@@ -101,6 +101,7 @@ export class MikroTikRestClient {
   constructor(opts: RestClientOptions) {
     this.opts = {
       hosts: opts.hosts,
+      staggerMs: opts.staggerMs,
       onAttempt: opts.onAttempt,
       onConnected: opts.onConnected,
       host: opts.host,
@@ -175,6 +176,7 @@ export class MikroTikRestClient {
         },
         (message) => /authentication|HTTP 403\b|certificate|TLS|SSL/i.test(message),
         this.opts.onAttempt,
+        this.opts.staggerMs?.(),
       );
       this.connected = true;
       this.connectedHost = host;
