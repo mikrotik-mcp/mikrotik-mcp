@@ -5,6 +5,7 @@ import type { Variants } from "motion/react";
 import { useTheme } from "@/theme";
 
 import { cn } from "@/lib/utils";
+import { layoutGlobeLabels } from "./globe-labels";
 
 const DEFAULT_KEY = "default" as const;
 
@@ -1054,6 +1055,7 @@ export function DefaultShowcaseGlobe({
   focusLocation = null,
 }: DefaultShowcaseGlobeProps) {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const labelLayer = React.useRef<HTMLDivElement>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const isInView = useInView(rootRef, { once: false, margin: "120px" });
   const shouldReduceMotion = useReducedMotion();
@@ -1125,9 +1127,9 @@ export function DefaultShowcaseGlobe({
       focusTargetRef.current = null;
       return;
     }
-    // In cobe, phi rotates longitude (facing [lat, lng] at phi = π/2 - lng_rad)
+    // COBE projects the front hemisphere at positive Z (phi = -π/2 - longitude)
     // and theta tilts latitude (clamped to keep poles readable).
-    const targetPhi = Math.PI / 2 - (focusLng * Math.PI) / 180;
+    const targetPhi = -Math.PI / 2 - (focusLng * Math.PI) / 180;
     const targetTheta = Math.max(
       -0.4,
       Math.min(0.65, (focusLat * Math.PI) / 180 - demoConfig.theta),
@@ -1305,6 +1307,7 @@ export function DefaultShowcaseGlobe({
         markers: cobeMarkersRef.current,
         arcs: cobeArcsRef.current,
       });
+      if (labelLayer.current) layoutGlobeLabels(labelLayer.current);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -1330,7 +1333,7 @@ export function DefaultShowcaseGlobe({
         animate={isInView ? { opacity: 1, scale: 1 } : { opacity: 0.85, scale: 0.98 }}
         className="relative mx-auto aspect-square w-full"
         initial={{ opacity: 0, scale: 0.96 }}
-        style={{ maxWidth: globeSize, height: globeSize, width: globeSize }}
+        style={{ maxWidth: globeSize }}
         transition={{ duration: 0.9, ease: [0.25, 0.4, 0.25, 1] }}
       >
         {hideOrbitText ? null : (
@@ -1382,20 +1385,33 @@ export function DefaultShowcaseGlobe({
           <CobeScanlineTitle className="absolute inset-0 z-2" title={title} />
         )}
 
-        {resolvedMarkers.map((m) =>
-          renderMarkerLabel ? (
-            <div className="z-3" key={m.id} style={anchorLabelStyle(m.id, "marker")}>
-              {renderMarkerLabel(m)}
-            </div>
-          ) : m.label ? (
-            <div
-              className="pointer-events-none z-3 rounded-sm border border-chart-4/80 bg-chart-3 px-2 py-1 font-mono text-[9px] text-white uppercase tracking-wide shadow-sm sm:text-[10px] dark:border-chart-2/70 dark:bg-chart-2 dark:text-background"
-              key={m.id}
-              style={anchorLabelStyle(m.id, "marker")}
-            >
-              {m.label}
-            </div>
-          ) : null,
+        {renderMarkerLabel ? (
+          <div className="pointer-events-none absolute inset-0 z-3" ref={labelLayer}>
+            {resolvedMarkers.map((m) => (
+              <div
+                key={m.id}
+                data-globe-anchor={m.id}
+                className="invisible absolute left-0 top-0 size-0"
+              >
+                <i className="absolute size-px origin-left bg-foreground/50" aria-hidden="true" />
+                <div className="pointer-events-auto absolute z-10 flex w-max">
+                  {renderMarkerLabel(m)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          resolvedMarkers.map((m) =>
+            m.label ? (
+              <div
+                className="pointer-events-none z-3 rounded-sm border border-chart-4/80 bg-chart-3 px-2 py-1 font-mono text-[9px] text-white uppercase tracking-wide shadow-sm sm:text-[10px] dark:border-chart-2/70 dark:bg-chart-2 dark:text-background"
+                key={m.id}
+                style={anchorLabelStyle(m.id, "marker")}
+              >
+                {m.label}
+              </div>
+            ) : null,
+          )
         )}
         {resolvedArcs.map((a) =>
           a.label ? (
