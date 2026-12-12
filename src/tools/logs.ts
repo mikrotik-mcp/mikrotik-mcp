@@ -79,8 +79,19 @@ export function lastEntries(output: string, count: number, detail: boolean): str
       .join("\n");
   const entries: string[][] = [[]];
   for (const line of lines) {
-    if (line.trim() === "") entries.push([]);
-    else entries.at(-1)!.push(line);
+    const current = entries.at(-1)!;
+    if (!line.trim()) {
+      if (current.length) entries.push([]);
+      continue;
+    }
+    // Adjacent detail records may lack a blank separator. Require a full
+    // header so a time field inside a message does not split the record.
+    if (
+      current.length &&
+      /^\s*time=(?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+topics=\S/.test(line)
+    )
+      entries.push([line]);
+    else current.push(line);
   }
   return entries
     .filter((entry) => entry.length > 0)

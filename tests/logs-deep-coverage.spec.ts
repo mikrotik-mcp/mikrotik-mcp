@@ -18,6 +18,20 @@ beforeEach(() => {
 });
 
 describe("log handlers", () => {
+  test.each(["\r\n", "\r\n\r\n"])(
+    "limits complete detail records with separator %j",
+    async (separator) => {
+      const header = " time=2026-12-12 18:57:57 topics=system,info";
+      const latest = [header, ' message="new time=12:00:00"', ' extra-info="app=ssh"'];
+      command.mockResolvedValueOnce(
+        `${header}\r\n message="old"${separator}${latest.join("\r\n")}`,
+      );
+      expect(await run("get_logs", { print_as: "detail", follow: true, limit: 1 })).toBe(
+        `LOG ENTRIES:\n\n${latest.join("\n")}`,
+      );
+    },
+  );
+
   test("combined query constructs every filter and returns the newest lines", async () => {
     command.mockResolvedValueOnce(
       " time=1 message=old\r\n\r\n time=2\r\n message=middle\r\n \r\n time=3 message=new\r\n\r\n",
