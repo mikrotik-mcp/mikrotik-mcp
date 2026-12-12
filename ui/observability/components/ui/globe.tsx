@@ -1125,9 +1125,9 @@ export function DefaultShowcaseGlobe({
       focusTargetRef.current = null;
       return;
     }
-    // In cobe, phi rotates longitude (facing [lat, lng] at phi = π/2 - lng_rad)
+    // COBE projects the front hemisphere at positive Z (phi = -π/2 - longitude)
     // and theta tilts latitude (clamped to keep poles readable).
-    const targetPhi = Math.PI / 2 - (focusLng * Math.PI) / 180;
+    const targetPhi = -Math.PI / 2 - (focusLng * Math.PI) / 180;
     const targetTheta = Math.max(
       -0.4,
       Math.min(0.65, (focusLat * Math.PI) / 180 - demoConfig.theta),
