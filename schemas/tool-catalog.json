@@ -3770,6 +3770,9 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/wireless/sniffer",
+              "/interface/wireless/snooper",
+              "/tool/netinstall/settings",
               "/app/settings",
               "/caps-man/aaa",
               "/caps-man/manager",

@@ -204,3 +204,16 @@ test.each([
   ).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
 });
+
+test("wireless diagnostic settings cannot enable streaming or payload collection", async () => {
+  const menu = "/interface/wireless/sniffer";
+  for (const key of ["streaming-enabled", "streaming-server", "only-headers", "file-name"])
+    expect(
+      await run("configure_routeros_settings", {
+        menu,
+        confirm_menu: menu,
+        properties: { [key]: false },
+      }),
+    ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});

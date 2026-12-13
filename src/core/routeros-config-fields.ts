@@ -10,6 +10,17 @@ export interface FieldList {
 export type FieldMap = Readonly<Record<string, FieldList>>;
 
 export const globalSetFields: FieldMap = {
+  "/interface/wireless/sniffer": {
+    values: "channel-time memory-limit",
+    switches: "receive-errors",
+  },
+  "/interface/wireless/snooper": {
+    values: "channel-time",
+    switches: "receive-errors",
+  },
+  "/tool/netinstall/settings": {
+    values: "cache-directory",
+  },
   "/app/settings": {
     values: "disk download-path lan-bridge media-path router-ip",
     switches: "auto-update show-in-webfig",
