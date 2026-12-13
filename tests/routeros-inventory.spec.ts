@@ -57,3 +57,28 @@ test("preserves empty pages and fails closed on malformed data or denied command
   expect(await run(input)).toContain("Error:");
   expect(await run(input)).toContain("Error:");
 });
+
+test.each([
+  ["/user-manager/payment", "price", "user-message"],
+  ["/ip/ipsec/key/psk", "peer", "key"],
+  ["/system/ntp/key", "key-id", "key-val"],
+  ["/certificate/scep-server/otp", "expires", "password"],
+  ["/routing/stats/pcap", "protocol", "data"],
+  ["/interface/wifi/security/multi-passphrase", "group", "passphrase"],
+])(
+  "returns only the selected %s metadata even if a router returns more",
+  async (menu, visible, hidden) => {
+    command.mockResolvedValueOnce(
+      JSON.stringify({
+        total: 1,
+        rows: [{ ".id": "*A", [visible]: "visible", [hidden]: "private-value" }],
+      }),
+    );
+    const result = await run({ menu });
+    expect(result).toContain("visible");
+    expect(result).not.toContain("private-value");
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `proplist=${inventoryFields[menu as keyof typeof inventoryFields]},.id`,
+    );
+  },
+);

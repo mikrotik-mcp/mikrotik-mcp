@@ -18,7 +18,7 @@ The following example is an input to `invoke_tool`.
 
 The [inventory reference](/docs/reference/routeros-inventory) describes the menu selector. Use the exact slash-separated spelling from its enum. Results include a field list, rows, a total and a next offset. Stop when `next` is null. Use `count_only` to skip row retrieval. The maximum page size is 100. Pages are separate snapshots, so refresh after a change.
 
-The tool returns a fixed selection of fields for each table. Missing columns do not prove that the underlying setting is empty. The page reader needs RouterOS scripting and JSON serialization support. Device model, version, privileges and installed packages can limit the available menus. Use `inspect_routeros_command` to list children at a path without running the target operation.
+The tool returns a fixed selection of fields for each table. For example, `/user-manager/payment` includes the user, profile, amount, currency, method and transaction state. Certificate, key and passphrase tables expose metadata only. DNS cache and capture listings omit the payload. Apply the same access restrictions as for the underlying operational data. Missing columns do not prove that the underlying setting is empty. The page reader needs RouterOS scripting and JSON serialization support. Device model, version, privileges and installed packages can limit the available menus. Use `inspect_routeros_command` to list children at a path without running the target operation.
 
 ## Select and verify one row
 
