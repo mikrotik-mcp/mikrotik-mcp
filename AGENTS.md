@@ -123,6 +123,12 @@ the dynamic `import()` in `store.ts`, so the Node/Vitest import graph (which ali
 `"bun"`) never loads it — keep it that way (recorder/registry import store _types_
 only).
 
+**Dashboard scrolling.** Always use the existing shadcn `ScrollArea` in
+`ui/observability/components/ui/scroll-area.tsx` for scrollable dashboard surfaces,
+including tables, menus, panels and dialogs. Attach scroll refs and handlers to
+`viewportProps`. Keep scrolling owned by native form controls and editor libraries
+inside those controls.
+
 **Tests are offline.** `tests/` validate the static catalog shape and the command
 builder against no live device. "Tested" here means these pass — on-device behavior
 is not exercised in CI.

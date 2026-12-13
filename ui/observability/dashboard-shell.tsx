@@ -962,9 +962,7 @@ export function ShellHeader({
     const update = (event?: Event): void => {
       const target = event?.target;
       if (target instanceof Element && !target.matches(".shell-page-viewport")) return;
-      const page = document.querySelector<HTMLElement>(
-        '.shell-page-frame[data-page-scroll="true"] > .shell-page-viewport',
-      );
+      const page = document.querySelector<HTMLElement>(".shell-page-frame > .shell-page-viewport");
       setScrolled((page?.scrollTop ?? window.scrollY) > 0);
     };
     update();

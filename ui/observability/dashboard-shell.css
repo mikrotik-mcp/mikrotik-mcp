@@ -3,7 +3,7 @@
    Shell-Rail, Shell-Search, Shell-Live and Shell-Phone boards). */
 .dashboard-shell {
   display: flex;
-  min-height: 100dvh;
+  height: 100dvh;
   font-size: 14px;
 }
 .shell-column {
@@ -13,23 +13,11 @@
   flex-direction: column;
 }
 
-/* Proxy pages scroll below the persistent header. In the other RADIUS tabs the
-   same workspace stays mounted and returns to the ordinary document flow. */
-.dashboard-shell:has(.shell-page-frame[data-page-scroll="true"]) {
-  height: 100dvh;
-}
-.shell-page-frame[data-page-scroll="true"] {
+/* Keep the page in its own viewport below the persistent dashboard header. */
+.shell-page-frame {
   flex: 1;
   min-height: 0;
   min-width: 0;
-}
-.shell-page-frame[data-page-scroll="false"],
-.shell-page-frame[data-page-scroll="false"] > .shell-page-viewport,
-.shell-page-frame[data-page-scroll="false"] > .shell-page-viewport > div {
-  display: contents !important;
-}
-.shell-page-frame[data-page-scroll="false"] > [data-slot="scroll-area-scrollbar"] {
-  display: none;
 }
 .shell-page-viewport > div,
 .page-overlay-scroll > [data-slot="scroll-area-viewport"] > div,

@@ -9,11 +9,7 @@ import {
   useSidebarCollapsed,
 } from "../../ui/observability/dashboard-shell";
 import { CommandPalette } from "../../ui/observability/command-palette";
-import {
-  DashboardFrame,
-  DashboardMain,
-  PageScrollArea,
-} from "../../ui/observability/dashboard-scroll";
+import { DashboardMain, PageScrollArea } from "../../ui/observability/dashboard-scroll";
 import { NAVIGATION_PINS_KEY } from "../../ui/observability/navigation-pins";
 import {
   readRecentPages,
@@ -56,7 +52,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-test("protocol access enables page and portal scrollbars without remounting the RADIUS workspace", async () => {
+test("page and portal scrollbars persist across RADIUS tab changes without remounting the workspace", async () => {
   const original = location.hash;
   const portal = document.createElement("div");
   document.body.append(portal);
@@ -69,29 +65,38 @@ test("protocol access enables page and portal scrollbars without remounting the 
     await act(async () =>
       root.render(
         h(
-          DashboardFrame,
-          { view: "aaa" },
+          "div",
+          null,
           h(DashboardMain, { view: "aaa" }, h("input", { "aria-label": "Workspace state" })),
           createPortal(h(PageScrollArea, { orientation: "both" }, "Menu"), portal),
         ),
       ),
     );
     const input = host.querySelector("input")!;
-    expect(portal.querySelector('[data-slot="scroll-area"]')).toBeNull();
+    expect(portal.querySelector('[data-slot="scroll-area"]')).not.toBeNull();
     await act(async () => setHash("#aaa/protocol-access?device=home&protocol=whatsapp"));
-    expect(host.querySelector(".shell-page-frame")?.getAttribute("data-page-scroll")).toBe("true");
+    expect(host.querySelector(".shell-page-frame > .shell-page-viewport")).not.toBeNull();
     const viewport = portal.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
     expect(viewport.style.overflowX).toBe("scroll");
     expect(viewport.style.overflowY).toBe("scroll");
     expect(host.querySelector("input")).toBe(input);
     await act(async () => setHash("#aaa"));
-    expect(portal.querySelector('[data-slot="scroll-area"]')).toBeNull();
+    expect(portal.querySelector('[data-slot="scroll-area"]')).not.toBeNull();
     expect(host.querySelector("input")).toBe(input);
   } finally {
     history.replaceState(null, "", original || location.pathname);
     portal.remove();
   }
 });
+test.each(["logs", "overview", "terminal"] as const)(
+  "uses the shared page viewport on %s",
+  async (view) => {
+    await act(async () => root.render(h(DashboardMain, { view }, "content")));
+    const viewport = host.querySelector('.shell-page-frame > [data-slot="scroll-area-viewport"]');
+    expect(viewport?.getAttribute("aria-label")).toBe("Page content");
+    expect(viewport?.querySelector("main")?.textContent).toBe("content");
+  },
+);
 async function mount(view: ViewId = "openvpn") {
   await act(async () =>
     root.render(

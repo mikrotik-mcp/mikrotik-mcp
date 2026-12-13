@@ -61,7 +61,7 @@ import {
   useSidebarCollapsed,
 } from "./dashboard-shell";
 import { CommandPalette } from "./command-palette";
-import { DashboardFrame, DashboardMain } from "./dashboard-scroll";
+import { DashboardMain } from "./dashboard-scroll";
 import type { PaletteAction } from "./command-palette";
 import { rememberRecentPage } from "./recent-pages";
 import { useThemeToggle } from "./components/beui/registry/components/motion/theme-toggle";
@@ -1822,8 +1822,7 @@ function App(): ReactNode {
     : null;
 
   return (
-    <DashboardFrame
-      view={view}
+    <div
       className="dashboard-shell text-foreground"
       ref={rootRef}
       data-view={view}
@@ -2721,7 +2720,7 @@ function App(): ReactNode {
       <Toaster />
       <TitleTooltips />
       <ChartTipLayer />
-    </DashboardFrame>
+    </div>
   );
 }
 
