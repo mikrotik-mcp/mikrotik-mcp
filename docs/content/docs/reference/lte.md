@@ -12,6 +12,7 @@ description: "Cellular LTE/5G modems, live signal monitoring, and APN profiles (
 - [Create LTE APN Profile](#create_lte_apn_profile)
 - [Remove LTE APN Profile](#remove_lte_apn_profile)
 - [Manage an existing LTE eSIM profile or modem](#manage_lte_esim)
+- [Check modem signal, firmware or masked eSIM ID](#inspect_lte_modem)
 
 ## list_lte_interfaces
 
@@ -103,3 +104,14 @@ Activate, deactivate, rename or delete one existing profile. Refresh profiles or
 | `nickname`       | No       | `{"type":"string","minLength":1,"maxLength":64,"pattern":"^[\\p{L}\\p{M}\\p{N} _.-]+$"}`                                 |
 | `confirm_target` | No       | `{"type":"string"}`                                                                                                      |
 | `confirm_delete` | No       | `{"type":"boolean"}`                                                                                                     |
+
+## inspect_lte_modem
+
+**Check modem signal, firmware or masked eSIM ID** · Risk: **read**
+
+Read signal quality or firmware revision using one fixed modem query, or inspect only the last four digits of the EID for one LTE interface. No custom AT commands. Results vary by modem.
+
+| Parameter | Required | Definition                                                    |
+| --------- | -------- | ------------------------------------------------------------- |
+| `id`      | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`             |
+| `metric`  | Yes      | `{"type":"string","enum":["signal","firmware","eid_suffix"]}` |

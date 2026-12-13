@@ -46,3 +46,16 @@ test("eSIM deletion cannot be implied by another operation", async () => {
     );
   expect(command).not.toHaveBeenCalled();
 });
+
+test.each(["signal", "firmware", "eid_suffix"])(
+  "LTE %s uses only fixed queries or a masked EID",
+  async (metric) => {
+    const input = { id: "*A", metric };
+    await expect(run("inspect_lte_modem", { ...input, metric: "AT" })).rejects.toThrow();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(`${"9".repeat(28)}1234`);
+    const result = await run("inspect_lte_modem", input);
+    expect(result).not.toContain("999999");
+    if (metric === "eid_suffix") expect(result).toBe("EID ending in 1234");
+    else expect(command.mock.calls[1]?.[0]).toContain(metric === "signal" ? "AT+CSQ" : "AT+CGMR");
+  },
+);

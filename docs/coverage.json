@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1284,
+  "toolCount": 1285,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -263,7 +263,8 @@
         "list_lte_apn_profiles",
         "create_lte_apn_profile",
         "remove_lte_apn_profile",
-        "manage_lte_esim"
+        "manage_lte_esim",
+        "inspect_lte_modem"
       ]
     },
     {

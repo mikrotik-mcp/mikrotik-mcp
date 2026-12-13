@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inspect_lte_modem",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "metric": {
+      "type": "string",
+      "enum": ["signal", "firmware", "eid_suffix"]
+    }
+  },
+  "required": ["id", "metric"],
+  "additionalProperties": false
+}

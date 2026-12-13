@@ -369,7 +369,8 @@
         "list_lte_apn_profiles",
         "create_lte_apn_profile",
         "remove_lte_apn_profile",
-        "manage_lte_esim"
+        "manage_lte_esim",
+        "inspect_lte_modem"
       ]
     },
     {
@@ -4198,6 +4199,14 @@
     },
     {
       "name": "manage_lte_esim",
+      "module": "lte",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "inspect_lte_modem",
       "module": "lte",
       "group": "Interfaces",
       "noDevice": false,

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1284,
+  "toolCount": 1285,
   "tools": [
     {
       "name": "create_client_check",
@@ -6494,6 +6494,33 @@
           }
         },
         "required": ["action", "id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_lte_modem",
+      "title": "Check modem signal, firmware or masked eSIM ID",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read signal quality or firmware revision using one fixed modem query, or inspect only the last four digits of the EID for one LTE interface. No custom AT commands. Results vary by modem.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "metric": {
+            "type": "string",
+            "enum": ["signal", "firmware", "eid_suffix"]
+          }
+        },
+        "required": ["id", "metric"],
         "additionalProperties": false
       }
     },

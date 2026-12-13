@@ -242,4 +242,35 @@ export const lteTools: ToolModule = [
       return "Request accepted. Refresh profiles and verify modem registration before retrying.";
     },
   }),
+  defineTool({
+    name: "inspect_lte_modem",
+
+    title: "Check modem signal, firmware or masked eSIM ID",
+    annotations: READ,
+    description:
+      "Read signal quality or firmware revision using one fixed modem query, or inspect only the last four digits of the EID for one LTE interface. No custom AT commands. Results vary by modem.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      metric: z.enum(["signal", "firmware", "eid_suffix"]),
+    },
+    async handler(a, ctx) {
+      const check = new Cmd("/interface lte print count-only where").set(".id", a.id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: LTE interface unavailable.";
+      const eid = a.metric === "eid_suffix";
+      const cmd = eid
+        ? new Cmd("/interface lte esim esim-id").set("interface", a.id)
+        : new Cmd("/interface lte at-chat")
+            .set("number", a.id)
+            .set("input", a.metric === "signal" ? "AT+CSQ" : "AT+CGMR")
+            .bool("wait", true);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      if (looksLikeError(raw) || !raw.trim()) return "Error: Modem diagnostic unavailable.";
+      if (eid) {
+        const digits = raw.match(/\b\d{32}\b/);
+        return digits ? `EID ending in ${digits[0].slice(-4)}` : "Error: No recognizable EID.";
+      }
+      return raw.replace(/\d{12,}/g, "[redacted]").slice(0, 512);
+    },
+  }),
 ];
