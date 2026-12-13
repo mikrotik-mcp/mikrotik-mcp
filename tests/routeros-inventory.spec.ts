@@ -1,0 +1,58 @@
+import { expect, test, vi, beforeEach } from "vite-plus/test";
+import { z } from "zod";
+import { inventoryFields, inventoryTools } from "../src/tools/routeros-inventory";
+import type { ToolContext } from "../src/core/context";
+const command = vi.hoisted(() => vi.fn());
+vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+const tool = inventoryTools[0]!;
+const schema = z.object(tool.inputSchema!);
+const ctx: ToolContext = { device: "inventory", info: vi.fn(), error: vi.fn() };
+const run = async (input: unknown) => tool.handler(schema.parse(input) as never, ctx);
+beforeEach(() => command.mockReset());
+test("all inventory projections use literal menu and field names, without secrets or payloads", async () => {
+  for (const [menu, fields] of Object.entries(inventoryFields)) {
+    expect(menu).toMatch(/^\/[a-z0-9/-]+$/);
+    expect(fields).toMatch(/^[a-z0-9,.-]+$/);
+    expect(fields).not.toMatch(
+      /password|passphrase|secret|script|payload|cookie|private-key|token|command/,
+    );
+    command.mockResolvedValueOnce("12");
+    expect(await run({ menu, count_only: true })).toBe("12");
+    expect(command.mock.calls.at(-1)?.[0]).toBe(
+      `${menu.replaceAll("/", " ").trim().replace(/^/, "/")} print count-only`,
+    );
+  }
+});
+test("rejects arbitrary paths, command fragments and excessive pages without I/O", async () => {
+  for (const menu of [
+    "/system/script",
+    "/ip/dns/adlist; /system reboot",
+    "__proto__",
+    "/user/ssh-keys/private",
+  ])
+    await expect(run({ menu })).rejects.toThrow();
+  for (const limit of [0, 101])
+    await expect(run({ menu: "/ip/dns/adlist", limit })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+test("pages on-device and drops unexpected response fields", async () => {
+  command.mockResolvedValueOnce(
+    JSON.stringify({ total: "9", rows: [{ ".id": "*2", name: "via-wan", password: "secret" }] }),
+  );
+  const result = await run({ menu: "/ip/dns/forwarders", offset: 2, limit: 1 });
+  expect(command.mock.calls[0]?.[0]).toContain("[:pick $ids 2 3]");
+  expect(command.mock.calls[0]?.[0]).toContain("from=$page");
+  expect(result).toContain('"next":3');
+  expect(result).toContain("via-wan");
+  expect(result).not.toContain("secret");
+});
+test("preserves empty pages and fails closed on malformed data or denied commands", async () => {
+  const input = { menu: "/interface/vxlan/fdb" };
+  command
+    .mockResolvedValueOnce('{"rows":[],"total":0}')
+    .mockResolvedValueOnce("failure: no permission")
+    .mockResolvedValueOnce("not JSON");
+  expect(await run(input)).toContain('"next":null');
+  expect(await run(input)).toContain("Error:");
+  expect(await run(input)).toContain("Error:");
+});

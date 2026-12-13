@@ -210,6 +210,14 @@
       ]
     },
     {
+      "slug": "routeros-inventory",
+      "label": "RouterOS Inventory",
+      "group": "Discovery & Meta",
+      "description": "Paged inventory of selected RouterOS v7 table fields. Each menu has a fixed projection and requires the corresponding device package.",
+      "alwaysOn": false,
+      "tools": ["read_routeros_table"]
+    },
+    {
       "slug": "raw-command",
       "label": "RouterOS CLI",
       "group": "System & Ops",
@@ -3510,6 +3518,14 @@
       "module": "alerting",
       "group": "System & Ops",
       "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "read_routeros_table",
+      "module": "routeros-inventory",
+      "group": "Discovery & Meta",
+      "noDevice": false,
       "requires": null,
       "ui": null
     },

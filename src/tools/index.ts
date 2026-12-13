@@ -46,6 +46,7 @@ import { hardwarePartitionsTools } from "./hardware-partitions";
 import { iotTelemetryTools } from "./iot-telemetry";
 import { enterprisePackagesTools } from "./enterprise-packages";
 import { specialtyHardwareTools } from "./specialty-hardware";
+import { inventoryTools } from "./routeros-inventory";
 import { rawCommandTools } from "./raw-command";
 import { toolGatewayTools } from "./tool-gateway";
 import { dnsTools } from "./dns";
@@ -345,6 +346,14 @@ export const moduleCatalog: ModuleInfo[] = [
       "device going dark, drift, a destructive call on a named router — delivered to Slack, " +
       "Discord, ntfy, a generic webhook, or the MCP client itself.",
     tools: alertTools,
+  },
+  {
+    label: "RouterOS Inventory",
+    slug: "routeros-inventory",
+    group: "Discovery & Meta",
+    description:
+      "Paged inventory of selected RouterOS v7 table fields. Each menu has a fixed projection and requires the corresponding device package.",
+    tools: inventoryTools,
   },
   // ── Universal primitive (the reliable dispatcher for any RouterOS command) ─
   {

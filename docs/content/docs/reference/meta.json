@@ -60,6 +60,7 @@
     "server-pulse",
     "mcp-settings",
     "device-capabilities",
+    "routeros-inventory",
     "access",
     "feedback",
     "---Interfaces---",
