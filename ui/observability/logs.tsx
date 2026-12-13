@@ -1,0 +1,648 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowDownWideNarrow,
+  ArrowUpWideNarrow,
+  Copy,
+  Download,
+  Pause,
+  Play,
+  RefreshCw,
+  ScrollText,
+  Star,
+} from "lucide-react";
+import { api } from "./api";
+import { Checkbox, DetailList, RowDrawer } from "./kit";
+import {
+  MonitorButton,
+  MonitorEmpty,
+  MonitorPanel,
+  MonitorSearch,
+  MonitorSelect,
+  PageIntro,
+} from "./monitoring-ui";
+import { levels, matchLogs, mergeLogs, pollLogs } from "./logs-lib";
+import type { BufferState, LogRow, Snapshot } from "./logs-lib";
+import "./logs.css";
+
+interface Sources {
+  routers: string[];
+  defaultRouter?: string;
+}
+const clock = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+const date = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric" });
+const windows = [
+  { value: "0", label: "All times" },
+  { value: "5", label: "Last 5 min" },
+  { value: "15", label: "Last 15 min" },
+  { value: "60", label: "Last hour" },
+  { value: "1440", label: "Last 24 hours" },
+];
+const speeds = [5, 10, 30].map((v) => ({ value: String(v), label: `Every ${v}s` }));
+
+function download(rows: LogRow[]) {
+  const file = new Blob(
+    [
+      `${rows
+        .map(({ device, id, time, timestamp, topics, level, message }) =>
+          JSON.stringify({
+            device,
+            id,
+            routerTime: time,
+            utc: timestamp === null ? null : new Date(timestamp).toISOString(),
+            topics,
+            level,
+            message,
+          }),
+        )
+        .join("\n")}\n`,
+    ],
+    { type: "application/x-ndjson" },
+  );
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = `routeros-logs-${new Date().toISOString().slice(0, 10)}.ndjson`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function highlighted(message: string, query: string) {
+  const needle = query.trim();
+  if (!needle) return message;
+  const index = message.toLowerCase().indexOf(needle.toLowerCase());
+  return index < 0 ? (
+    message
+  ) : (
+    <>
+      {message.slice(0, index)}
+      <mark>{message.slice(index, index + needle.length)}</mark>
+      {message.slice(index + needle.length)}
+    </>
+  );
+}
+
+interface Workspace {
+  selected: string[];
+  data: Map<string, BufferState>;
+  stars: Set<string>;
+  detail: string;
+}
+
+/** Never retain stars or an open message after losing access or evicting a row. */
+function retain(old: Workspace, data: Workspace["data"], selected = old.selected) {
+  if (!old.stars.size && !old.detail) return { ...old, data, selected };
+  const keys = new Set([...data.values()].flatMap((source) => source.rows.map((row) => row.key)));
+  return {
+    selected,
+    data,
+    stars: new Set([...old.stars].filter((key) => keys.has(key))),
+    detail: keys.has(old.detail) ? old.detail : "",
+  };
+}
+
+/** Stop work on hidden pages, navigation, pause and source changes. */
+function useSources() {
+  const [catalog, setCatalog] = useState<Sources>();
+  const [error, setError] = useState("");
+  const [workspace, update] = useState<Workspace>(() => ({
+    selected: [],
+    data: new Map(),
+    stars: new Set(),
+    detail: "",
+  }));
+  const { selected } = workspace;
+  const select = useCallback((pick: string[] | ((names: string[]) => string[])) => {
+    update((old) => {
+      const names = typeof pick === "function" ? pick(old.selected) : pick;
+      return retain(old, new Map([...old.data].filter(([name]) => names.includes(name))), names);
+    });
+  }, []);
+  const open = (detail: string) => update((old) => ({ ...old, detail }));
+  const toggleStar = (key: string) =>
+    update((old) => {
+      const stars = new Set(old.stars);
+      if (stars.has(key)) stars.delete(key);
+      else stars.add(key);
+      return { ...old, stars };
+    });
+  const [speed, setSpeed] = useState("5");
+  const [paused, pause] = useState(false);
+  const [hidden, hide] = useState(document.hidden);
+  const [reload, retry] = useState(0);
+  useEffect(() => {
+    const visibility = () => hide(document.hidden);
+    document.addEventListener("visibilitychange", visibility);
+    return () => document.removeEventListener("visibilitychange", visibility);
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void api<Sources>("/api/logs/routers", signal).then(
+      (list) => {
+        if (signal.aborted) return;
+        setCatalog(list);
+        setError("");
+        select((previous) =>
+          (reload === 0 || !previous.length) && list.defaultRouter
+            ? [list.defaultRouter]
+            : previous.filter((name) => list.routers.includes(name)),
+        );
+      },
+      (err) => {
+        if (!signal.aborted) {
+          if (err.status === 401 || err.status === 403) select([]);
+          setError(err.message);
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [reload, select]);
+  useEffect(() => {
+    if (paused || hidden || error || !selected.length) return;
+    return pollLogs(
+      selected,
+      Number(speed) * 1000,
+      (name, signal) => api<Snapshot>(`/api/logs?device=${encodeURIComponent(name)}`, signal),
+      (device, result) => {
+        const now = Date.now();
+        update((old) => {
+          if (!old.selected.includes(device)) return old;
+          const prior = old.data.get(device);
+          const updated =
+            result instanceof Error
+              ? {
+                  ...([401, 403].includes((result as Error & { status?: number }).status ?? 0)
+                    ? { rows: [] }
+                    : (prior ?? { rows: [] })),
+                  error: result.message,
+                }
+              : mergeLogs(device, prior, result, now);
+          return retain(old, new Map(old.data).set(device, updated));
+        });
+      },
+    );
+  }, [selected, speed, paused, hidden, error]);
+  return {
+    catalog,
+    error,
+    ...workspace,
+    select,
+    toggleStar,
+    open,
+    speed,
+    setSpeed,
+    paused,
+    pause,
+    reload: () => retry((n) => n + 1),
+  };
+}
+
+export function LogsView() {
+  const {
+    catalog,
+    error,
+    selected,
+    select,
+    data,
+    stars,
+    detail,
+    open,
+    toggleStar,
+    speed,
+    setSpeed,
+    paused,
+    pause,
+    reload,
+  } = useSources();
+  const [routerQuery, findRouter] = useState("");
+  const [query, search] = useState("");
+  const [topic, setTopic] = useState("");
+  const [level, setLevel] = useState("");
+  const [windowMinutes, setWindow] = useState("0");
+  const [reverse, flip] = useState(false);
+  const [starred, onlyStars] = useState(false);
+  const [copy, setCopy] = useState("");
+  const routers = catalog?.routers ?? [];
+  const sources = selected.map((name) => data.get(name));
+  const healthy = sources.filter((s) => s?.updated && !s.error).length;
+  const problems = sources.filter((s) => s?.error).length;
+  const last = Math.max(0, ...sources.map((s) => s?.updated ?? 0));
+  const all = useMemo(
+    () => selected.flatMap((name) => data.get(name)?.rows ?? []),
+    [data, selected],
+  );
+  const topics = useMemo(() => Array.from(new Set(all.flatMap((row) => row.topics))).sort(), [all]);
+  const matches = useMemo(() => {
+    const since = Number(windowMinutes) ? last - Number(windowMinutes) * 60000 : 0;
+    const rows = matchLogs(all, { query, level, topic, since, starred }, stars);
+    return reverse ? rows.reverse() : rows;
+  }, [all, query, level, topic, last, windowMinutes, reverse, starred, stars]);
+  const at = matches.findIndex((row) => row.key === detail);
+  const current = matches[at];
+  const filtered = Boolean(query || topic || level || starred || windowMinutes !== "0");
+  const clear = () => {
+    search("");
+    setTopic("");
+    setLevel("");
+    onlyStars(false);
+    setWindow("0");
+  };
+  const selectRow = (key: string) => {
+    setCopy("");
+    open(key);
+  };
+  const toggle = (name: string) =>
+    select((old) => (old.includes(name) ? old.filter((n) => n !== name) : [...old, name]));
+  const retry = (
+    <MonitorButton icon={<RefreshCw />} onClick={reload}>
+      Reload routers
+    </MonitorButton>
+  );
+  if (error || !catalog || !routers.length)
+    return (
+      <>
+        <PageIntro />
+        <MonitorEmpty
+          icon={<ScrollText />}
+          title={error || (!catalog ? "Loading routers…" : "No routers available")}
+          action={catalog || error ? retry : undefined}
+        >
+          {catalog && !error ? "Check the Logs module, router status and access scope." : null}
+        </MonitorEmpty>
+      </>
+    );
+  const status = !selected.length
+    ? "No routers selected"
+    : paused
+      ? "Paused"
+      : problems
+        ? `${problems} unavailable`
+        : healthy < selected.length
+          ? "Connecting"
+          : "Live";
+  return (
+    <div className="log-view">
+      <PageIntro
+        small
+        live={status === "Live"}
+        tone={
+          paused || !selected.length ? "default" : problems ? "warn" : healthy ? "good" : "brand"
+        }
+        title={status}
+        lead={`${healthy} of ${selected.length} routers reporting${last ? ` · Updated ${clock.format(last)}` : ""}`}
+        controls={
+          <>
+            <MonitorSelect
+              label="Refresh interval"
+              value={speed}
+              onChange={setSpeed}
+              options={speeds}
+            />
+            <MonitorButton
+              icon={paused ? <Play /> : <Pause />}
+              variant={paused ? "primary" : "glass"}
+              disabled={!selected.length}
+              onClick={() => pause(!paused)}
+            >
+              {paused ? "Resume" : "Pause"}
+            </MonitorButton>
+            <MonitorButton
+              icon={<Download />}
+              disabled={!matches.length}
+              onClick={() => download(matches)}
+              title="Download filtered logs as NDJSON"
+            >
+              Export {matches.length.toLocaleString()}
+            </MonitorButton>
+          </>
+        }
+      />
+      <div className="log-workspace">
+        <MonitorPanel
+          title="Routers"
+          flush
+          extra={
+            <MonitorButton
+              size="sm"
+              variant="ghost"
+              aria-label="Reload routers"
+              title="Reload routers"
+              icon={<RefreshCw />}
+              onClick={reload}
+            />
+          }
+        >
+          <div className="log-sources">
+            {routers.length > 5 && (
+              <MonitorSearch
+                label="Find a router"
+                placeholder="Find router"
+                value={routerQuery}
+                onChange={findRouter}
+              />
+            )}
+            <div className="log-picker">
+              <span>{selected.length} selected</span>
+              <button onClick={() => select(routers)}>All</button>
+              <button onClick={() => select([])}>None</button>
+            </div>
+            <div className="log-choices">
+              {routers
+                .filter((name) => name.toLowerCase().includes(routerQuery.trim().toLowerCase()))
+                .map((name) => {
+                  const active = selected.includes(name);
+                  const source = data.get(name);
+                  const recent = source?.rows.slice(0, 24).reverse() ?? [];
+                  return (
+                    <label className="log-source" key={name} data-on={active}>
+                      <Checkbox
+                        checked={active}
+                        onCheckedChange={() => toggle(name)}
+                        aria-label={name}
+                      />
+                      <strong title={name}>{name}</strong>
+                      {active && (
+                        <small>
+                          {source?.error
+                            ? "Offline"
+                            : source?.updated
+                              ? source.rows.length
+                              : paused
+                                ? "Paused"
+                                : "…"}
+                        </small>
+                      )}
+                      {active && recent.length > 0 && (
+                        <span
+                          className="log-pulse"
+                          aria-label="Recent severity, newest on the right"
+                          title="Last 24 messages · newest on the right"
+                        >
+                          {recent.map((r) => (
+                            <i key={r.key} data-level={r.level} />
+                          ))}
+                        </span>
+                      )}
+                      {active && source?.error && (
+                        <span className="log-failure">
+                          {source.error}
+                          {source.updated ? ` Last success ${clock.format(source.updated)}.` : ""}
+                        </span>
+                      )}
+                      {active && source?.gap && (
+                        <span className="log-failure">
+                          Buffer changed. Some messages may be missing.
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+            </div>
+          </div>
+        </MonitorPanel>
+        <MonitorPanel
+          flush
+          title="Router messages"
+          extra={
+            <span className="log-count">
+              {matches.length.toLocaleString()} of {all.length.toLocaleString()} entries
+            </span>
+          }
+        >
+          <div className="log-filters">
+            <MonitorSearch
+              label="Search logs"
+              placeholder="Search messages, topics or routers"
+              value={query}
+              onChange={search}
+              className="log-search"
+            />
+            <MonitorButton
+              icon={<Star fill={starred ? "currentColor" : "none"} />}
+              size="sm"
+              aria-pressed={starred}
+              variant={starred ? "primary" : "glass"}
+              onClick={() => onlyStars(!starred)}
+            >
+              Starred {stars.size}
+            </MonitorButton>
+            <div className="log-controls">
+              <MonitorSelect
+                label="Severity"
+                value={level || "any"}
+                onChange={(v) => setLevel(v === "any" ? "" : v)}
+                options={[
+                  { value: "any", label: "All levels" },
+                  ...levels.map((value) => ({
+                    value,
+                    label: value[0]!.toUpperCase() + value.slice(1),
+                  })),
+                ]}
+              />
+              <MonitorSelect
+                label="Topic"
+                value={topic || "*"}
+                onChange={(v) => setTopic(v === "*" ? "" : v)}
+                options={[
+                  { value: "*", label: "All topics" },
+                  ...Array.from(new Set([...topics, ...(topic ? [topic] : [])])).map((value) => ({
+                    value,
+                    label: value,
+                  })),
+                ]}
+              />
+              <MonitorSelect
+                label="Time range"
+                value={windowMinutes}
+                onChange={setWindow}
+                options={windows}
+              />
+              {filtered && (
+                <MonitorButton variant="ghost" size="sm" onClick={clear}>
+                  Reset
+                </MonitorButton>
+              )}
+              <MonitorButton
+                className="ml-auto"
+                size="sm"
+                variant="ghost"
+                icon={reverse ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
+                onClick={() => flip(!reverse)}
+              >
+                {reverse ? "Oldest first" : "Newest first"}
+              </MonitorButton>
+            </div>
+          </div>
+          {matches.length ? (
+            <LogList
+              key={JSON.stringify([selected, query, topic, level, windowMinutes, starred, reverse])}
+              matches={matches}
+              stars={stars}
+              query={query}
+              current={current}
+              toggleStar={toggleStar}
+              selectRow={selectRow}
+            />
+          ) : (
+            <MonitorEmpty
+              icon={<ScrollText />}
+              title={
+                !selected.length
+                  ? "Select a router"
+                  : !all.length
+                    ? paused
+                      ? "Reading paused"
+                      : problems === selected.length
+                        ? "Routers unavailable"
+                        : healthy
+                          ? "No messages in the buffer"
+                          : "Reading logs…"
+                    : "No matching messages"
+              }
+              action={
+                filtered && all.length ? (
+                  <MonitorButton onClick={clear}>Reset filters</MonitorButton>
+                ) : undefined
+              }
+            >
+              {!selected.length
+                ? "Select one or more routers to follow their logs."
+                : problems && !healthy
+                  ? "Check each router’s status. Live reads retry automatically."
+                  : null}
+            </MonitorEmpty>
+          )}
+        </MonitorPanel>
+      </div>
+      {current && (
+        <RowDrawer
+          open
+          onClose={() => open("")}
+          title={current.device}
+          label="Log details"
+          rowKey={current.key}
+          meta={current.topics.join(" · ")}
+          nav={{
+            index: at,
+            total: matches.length,
+            onPrev: at > 0 ? () => selectRow(matches[at - 1]!.key) : undefined,
+            onNext: at < matches.length - 1 ? () => selectRow(matches[at + 1]!.key) : undefined,
+          }}
+        >
+          <p className="log-body" dir="auto">
+            {highlighted(current.message, query)}
+          </p>
+          <DetailList
+            items={[
+              { label: "Router time", value: current.time },
+              {
+                label: "Local time",
+                value:
+                  current.timestamp === null
+                    ? "Unavailable"
+                    : new Date(current.timestamp).toLocaleString(),
+              },
+              { label: "Entry ID", value: current.id, mono: true },
+              { label: "Level", value: current.level },
+            ]}
+          />
+          <div className="flex flex-wrap gap-2 py-4">
+            <MonitorButton
+              icon={<Copy />}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(current.message);
+                  setCopy("Copied");
+                } catch {
+                  setCopy("Select the text to copy");
+                }
+              }}
+            >
+              {copy || "Copy message"}
+            </MonitorButton>
+            <MonitorButton onClick={() => toggleStar(current.key)}>
+              {stars.has(current.key) ? "Unstar" : "Star"}
+            </MonitorButton>
+            <MonitorButton
+              onClick={() => {
+                select([current.device]);
+                open("");
+              }}
+            >
+              Only this router
+            </MonitorButton>
+          </div>
+        </RowDrawer>
+      )}
+    </div>
+  );
+}
+
+function LogList({
+  matches,
+  stars,
+  query,
+  current,
+  toggleStar,
+  selectRow,
+}: {
+  matches: LogRow[];
+  stars: Set<string>;
+  query: string;
+  current: LogRow | undefined;
+  toggleStar: (key: string) => void;
+  selectRow: (key: string) => void;
+}) {
+  const [maxRows, show] = useState(100);
+  return (
+    <div className="log-list">
+      <div className="log-columns monitor-thead">
+        <span>Time · local</span>
+        <span>Router</span>
+        <span>Level</span>
+        <span>Message</span>
+      </div>
+      {matches.slice(0, maxRows).map((row) => (
+        <div key={row.key} className="log-item">
+          <button
+            className="log-columns monitor-row"
+            data-selected={current === row || undefined}
+            onClick={() => selectRow(row.key)}
+          >
+            <span className="log-time">
+              {row.timestamp === null ? row.time : clock.format(row.timestamp)}
+              <small>{row.timestamp === null ? "Router time" : date.format(row.timestamp)}</small>
+            </span>
+            <span className="log-device" title={row.device}>
+              {row.device}
+            </span>
+            <span className="log-level" data-level={row.level}>
+              {row.level}
+            </span>
+            <span className="log-message">
+              <small>{row.topics.filter((t) => !levels.some((l) => l === t)).join(" · ")}</small>
+              <span dir="auto">{highlighted(row.message, query)}</span>
+            </span>
+          </button>
+          <button
+            className="log-star"
+            aria-label={stars.has(row.key) ? "Unstar message" : "Star message"}
+            aria-pressed={stars.has(row.key)}
+            onClick={() => toggleStar(row.key)}
+          >
+            <Star size={15} fill={stars.has(row.key) ? "currentColor" : "none"} />
+          </button>
+        </div>
+      ))}
+      {matches.length > maxRows && (
+        <div className="flex justify-center p-3">
+          <MonitorButton onClick={() => show((n) => n + 100)}>Show more</MonitorButton>
+        </div>
+      )}
+    </div>
+  );
+}

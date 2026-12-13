@@ -1,0 +1,92 @@
+import { afterEach, expect, test, vi } from "vite-plus/test";
+import { mergeLogs, matchLogs, pollLogs } from "../../ui/observability/logs-lib";
+import type { Snapshot, BufferState } from "../../ui/observability/logs-lib";
+
+const sample = (id: number, topics = ["system", "info"]) => ({
+  id: `*${id}`,
+  topics,
+  message: "Uplink [wan] lost",
+  time: "2026-12-14 08:00:00",
+  timestamp: 1000 + id,
+});
+const batch = (start: number, size: number): Snapshot => ({
+  rows: Array.from({ length: size }, (_, i) => sample(start + i)),
+  total: start + size,
+});
+const filters = { topic: "", level: "", query: "", since: 0, starred: false };
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+test("overlap, duplicate messages and reused IDs on different routers stay distinct", () => {
+  const initial = mergeLogs("east", undefined, batch(0, 2), 1);
+  const merged = mergeLogs("east", initial, batch(1, 2), 2);
+  expect(merged.rows.map((r) => r.id)).toEqual(["*2", "*1", "*0"]);
+  expect(merged.gap).toBeFalsy();
+  const other = mergeLogs("west", undefined, batch(0, 2), 2);
+  const rotated = mergeLogs(
+    "east",
+    merged,
+    { total: 1, rows: [{ ...sample(0), time: "2026-12-14 08:01:00" }] },
+    3,
+  );
+  expect(new Set([...rotated.rows, ...other.rows].map((r) => r.key)).size).toBe(6);
+});
+test("signals a missed window and bounds each source even under sustained traffic", () => {
+  let state: BufferState | undefined;
+  for (let i = 0; i < 7; i++) state = mergeLogs("west", state, batch(i * 250, 200), i);
+  expect(state?.rows).toHaveLength(1000);
+  expect(state?.gap).toBe(true);
+  expect(state?.rows[0]?.id).toBe("*1699");
+});
+test("combines literal search, router, severity, topic, time and stars before exporting", () => {
+  const a = mergeLogs("east", undefined, batch(0, 2), 1);
+  const b = mergeLogs(
+    "west",
+    undefined,
+    { total: 1, rows: [sample(2, ["system", "error", "critical"])] },
+    2,
+  );
+  const all = [...a.rows, ...b.rows];
+  const starred = new Set([b.rows[0]!.key]);
+  expect(matchLogs(all, filters, starred).map((r) => r.id)).toEqual(["*2", "*1", "*0"]);
+  const input = {
+    query: " [WAN] ",
+    topic: "system",
+    level: "critical",
+    starred: true,
+    since: 1002,
+  };
+  expect(matchLogs(all, input, starred)).toEqual(b.rows);
+  expect(matchLogs(all, { ...input, since: 1003 }, starred)).toEqual([]);
+  expect(matchLogs(all, { ...input, level: "error" }, starred)).toEqual([]);
+  expect(matchLogs(all, { ...input, topic: "ssh" }, starred)).toEqual([]);
+  expect(matchLogs(all, { ...input, query: "west" }, new Set())).toEqual([]);
+  expect(matchLogs(all, { ...filters, query: "west" }, starred)).toEqual(b.rows);
+});
+
+test("slow and failing routers do not stall peers, overlap polls or deliver stale results after pause", async () => {
+  vi.useFakeTimers();
+  const slow = Promise.withResolvers<Snapshot>();
+  const ready = batch(0, 1);
+  const read = vi.fn(async (name: string, signal: AbortSignal) => {
+    if (signal.aborted) throw new Error("cancelled");
+    if (name === "slow") return slow.promise;
+    if (name === "down") throw new Error("offline");
+    return ready;
+  });
+  const receive = vi.fn();
+  const stop = pollLogs(["slow", "down", "a", "b", "c", "d"], 5000, read, receive);
+  expect(read).toHaveBeenCalledTimes(4);
+  await vi.advanceTimersByTimeAsync(5100);
+  expect(read.mock.calls.filter(([name]) => name === "slow")).toHaveLength(1);
+  expect(receive).toHaveBeenCalledWith("down", expect.any(Error));
+  expect(receive).toHaveBeenCalledWith("d", ready);
+  expect(receive).toHaveBeenCalledTimes(10);
+  stop();
+  expect(read.mock.calls[0]?.[1].aborted).toBe(true);
+  slow.resolve(ready);
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(receive).toHaveBeenCalledTimes(10);
+  expect(vi.getTimerCount()).toBe(0);
+});

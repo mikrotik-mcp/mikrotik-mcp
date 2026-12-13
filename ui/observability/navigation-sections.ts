@@ -78,6 +78,7 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
     views: [
       "terminal",
       "files",
+      "logs",
       "scripts",
       "routeros-inventory",
       "routeros-operations",
@@ -104,6 +105,7 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
 
 /** Common operator vocabulary for pages whose product names are less obvious. */
 export const PAGE_SEARCH_TERMS: Partial<Record<ViewId, string>> = {
+  logs: "routeros log messages syslog event log tail severity warning critical debug topics search multiple routers",
   files:
     "files file manager winbox upload download drag drop sftp backup rsc npk copy transfer search disk storage",
   terminal: "terminal console cli shell winbox command run ssh routeros script history favourites",

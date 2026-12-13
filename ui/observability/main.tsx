@@ -133,6 +133,7 @@ import { RouterScripts } from "./router-scripts";
 import { RouterosInventoryView } from "./routeros-inventory";
 import { RouterosOperationsView } from "./routeros-operations";
 import { AddressListsView } from "./address-lists";
+import { LogsView } from "./logs";
 import { FilesView } from "./files";
 import { TerminalView } from "./terminal";
 import { TransactionsView } from "./transactions";
@@ -530,6 +531,14 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
     tips: [
       "Match an IP against addresses, prefixes and ranges.",
       "Select list names to copy their static entries to another router.",
+    ],
+  },
+  logs: {
+    what: "Search recent RouterOS messages across the routers you select.",
+    tips: [
+      "Each refresh reads up to 200 recent entries per router. The page keeps the latest 1,000 per source.",
+      "Times use your browser’s zone and the router’s current UTC offset. Check the original time in message details.",
+      "Pause to inspect a busy list. Changing pages clears the buffer and stars.",
     ],
   },
   files: {
@@ -1038,6 +1047,9 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
       <path d="M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z" />
     ),
     "address-lists": <path d="M4 6h16M4 12h16M4 18h16M8 4v16" />,
+    logs: (
+      <path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 8h1m3 0h6M7 12h1m3 0h6M7 16h1m3 0h4" />
+    ),
     files: (
       <>
         <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
@@ -1997,6 +2009,7 @@ function App(): ReactNode {
                 )}
                 {view === "address-lists" && <AddressListsView />}
                 {view === "files" && <FilesView />}
+                {view === "logs" && <LogsView />}
 
                 {/* ── Drift Guard ── */}
                 {view === "drift" && <DriftView />}

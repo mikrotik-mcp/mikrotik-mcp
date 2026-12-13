@@ -7,6 +7,7 @@ export type ViewId =
   | "routeros-operations"
   | "address-lists"
   | "files"
+  | "logs"
   | "bandwidth"
   | "ip-intelligence"
   | "openvpn"
@@ -150,6 +151,11 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     id: "files",
     label: "Files",
     sub: "The files of every router — search, upload, download, copy between routers",
+  },
+  {
+    id: "logs",
+    label: "Logs",
+    sub: "Search and follow live RouterOS logs across routers",
   },
   {
     id: "scripts",

@@ -1,0 +1,276 @@
+@layer components {
+  .log-view {
+    display: grid;
+    min-width: 0;
+    gap: 18px;
+    grid-template-columns: minmax(0, 1fr);
+    container: logs / inline-size;
+  }
+  .log-workspace {
+    display: grid;
+    grid-template-columns: clamp(210px, 21%, 310px) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .log-workspace .monitor-panel {
+    min-width: 0;
+  }
+  .log-workspace .monitor-panel-head {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .log-sources {
+    padding: 0 12px 12px;
+  }
+  .log-count,
+  .log-picker,
+  .log-source small,
+  .log-time small,
+  .log-message small {
+    color: var(--muted-foreground);
+    font-size: 12px;
+  }
+  .log-count,
+  .log-picker,
+  .log-source small,
+  .log-time {
+    font-variant-numeric: tabular-nums;
+  }
+  .log-picker {
+    display: flex;
+    align-items: center;
+    padding: 6px;
+    gap: 12px;
+  }
+  .log-picker span {
+    margin-right: auto;
+  }
+  .log-picker button {
+    color: var(--text-emphasis);
+    padding: 4px 0;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .log-choices {
+    max-height: 62vh;
+    overflow: auto;
+    display: grid;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .log-source {
+    display: grid;
+    align-items: center;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    cursor: pointer;
+    padding: 11px 9px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+  }
+  .log-source:hover,
+  .log-source:focus-within {
+    background: var(--glass-2);
+  }
+  .log-source[data-on="true"] {
+    background: var(--sig-soft);
+    border-color: color-mix(in srgb, var(--sig) 26%, transparent);
+    color: var(--foreground);
+  }
+  .log-source strong,
+  .log-device {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    font-weight: 550;
+  }
+  .log-pulse,
+  .log-failure {
+    grid-column: 2/-1;
+  }
+  .log-failure {
+    font-size: 12px;
+    color: var(--destructive);
+  }
+  .log-pulse {
+    display: flex;
+    gap: 2px;
+    align-items: end;
+    height: 17px;
+  }
+  .log-view [data-level] {
+    --log-color: var(--muted-foreground);
+    --log-height: 25%;
+  }
+  .log-view [data-level="critical"],
+  .log-view [data-level="error"] {
+    --log-color: var(--destructive);
+    --log-height: 100%;
+  }
+  .log-view [data-level="warning"] {
+    --log-color: var(--warning);
+    --log-height: 75%;
+  }
+  .log-view [data-level="info"] {
+    --log-color: var(--chart-1);
+    --log-height: 46%;
+  }
+  .log-pulse i {
+    height: var(--log-height);
+    background: var(--log-color);
+    border-radius: 2px;
+    flex: 0 1 4%;
+    min-width: 1px;
+  }
+  .log-filters,
+  .log-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .log-filters {
+    padding: 0 18px 14px;
+  }
+  .log-controls {
+    width: 100%;
+  }
+  .log-search {
+    flex: 1 1 230px;
+    min-width: 0;
+  }
+  .log-item {
+    position: relative;
+  }
+  .log-columns {
+    grid-template-columns: 76px minmax(85px, 16%) 76px minmax(0, 1fr);
+    padding-right: 44px;
+  }
+  .log-time {
+    font-family: var(--font-mt);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .log-time small,
+  .log-message small {
+    display: block;
+    line-height: 1.55;
+  }
+  .log-device {
+    color: var(--foreground);
+  }
+  .log-level {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--log-color);
+    font-size: 12px;
+    font-weight: 550;
+    text-transform: capitalize;
+  }
+  .log-level::before {
+    content: "";
+    height: 6px;
+    width: 6px;
+    background: currentColor;
+    border-radius: 50%;
+  }
+  .log-message {
+    min-width: 0;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+  }
+  .log-message > span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .log-star {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    color: var(--muted-foreground);
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  .log-star:hover {
+    background: var(--glass-2);
+  }
+  .log-star[aria-pressed="true"] {
+    color: var(--warning);
+  }
+  .log-view mark,
+  .log-body mark {
+    background: color-mix(in srgb, var(--warning) 30%, transparent);
+    color: inherit;
+    border-radius: 3px;
+  }
+  .log-body {
+    padding-block: 18px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--foreground);
+    user-select: text;
+  }
+  @container logs (max-width: 930px) {
+    .log-workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .log-choices {
+      max-height: 190px;
+      grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+    }
+    .log-picker {
+      padding-block: 0 6px;
+    }
+  }
+  @container logs (max-width: 650px) {
+    .log-columns.monitor-thead {
+      display: none;
+    }
+    .log-columns.monitor-row {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 6px 12px;
+      padding: 12px 42px 12px 14px;
+    }
+    .log-time small {
+      display: none;
+    }
+    .log-message {
+      grid-column: 1/-1;
+    }
+    .log-star {
+      top: 22px;
+      right: 6px;
+    }
+    .log-filters {
+      padding-inline: 12px;
+    }
+    .log-search {
+      flex-basis: 100%;
+    }
+    .log-choices {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .log-pulse,
+    .log-failure {
+      grid-column: 1/-1;
+    }
+    .log-source {
+      padding: 8px 6px;
+      gap: 5px;
+    }
+    .log-source strong {
+      font-size: 12px;
+    }
+  }
+}
