@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "measure_legacy_radio_counters",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "confirm_test_radio": {
+      "type": "string",
+      "description": "Repeat the isolated test interface .id."
+    }
+  },
+  "required": ["id", "confirm_test_radio"],
+  "additionalProperties": false
+}

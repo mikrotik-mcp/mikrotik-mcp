@@ -61,3 +61,22 @@ test("alignment audio sends only the bounded test value", async () => {
   expect(command.mock.calls[0]?.[0]).toBe("/interface wireless align test-audio test-value=2");
   expect(await run(name, input)).toMatch(/^Error/);
 });
+
+test("legacy radio sampling fails closed on unknown settings and exposes only counters", async () => {
+  const name = "measure_legacy_radio_counters",
+    input = { id: "*A", confirm_test_radio: "*A" };
+  expect(await run(name, { ...input, id: "*B" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("bad command name");
+  expect(await run(name, input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("processed-packets: 42\r\naddress: private\nmetadata");
+  expect(await run(name, input)).toBe("processed-packets: 42");
+  expect(command.mock.calls[3]?.[0]).toContain("get streaming-enabled");
+  expect(command.mock.calls[4]?.[0]).toContain(
+    "proplist=processed-packets,memory-over-limit-packets once",
+  );
+});

@@ -30,6 +30,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Read Wi-Fi radio regulatory ranges](#get_wifi_radio_reg_info)
 - [Read legacy wireless country and channel information](#get_legacy_wireless_info)
 - [Test legacy wireless alignment audio](#test_wireless_alignment_audio)
+- [Measure legacy wireless processing counters](#measure_legacy_radio_counters)
 
 ## create_wireless_interface
 
@@ -363,3 +364,14 @@ Play one alignment audio test on a legacy wireless device with the wireless-rep 
 | ---------------------- | -------- | --------------------------------------------- |
 | `test_value`           | Yes      | `{"type":"integer","minimum":1,"maximum":10}` |
 | `confirm_audible_test` | Yes      | `{"type":"boolean","const":true}`             |
+
+## measure_legacy_radio_counters
+
+**Measure legacy wireless processing counters** · Risk: **dangerous**
+
+Read one aggregate packet-processing sample on your authorized, isolated test radio. Requires headers-only mode, no file, no streaming, a single channel and an empty buffer. This may interrupt the radio and leave header metadata in router memory. No packet data or station lists are returned.
+
+| Parameter            | Required | Definition                                                  |
+| -------------------- | -------- | ----------------------------------------------------------- |
+| `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`           |
+| `confirm_test_radio` | Yes      | Repeat the isolated test interface .id. `{"type":"string"}` |

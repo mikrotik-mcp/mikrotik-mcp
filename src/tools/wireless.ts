@@ -1,3 +1,11 @@
+import {
+  DANGEROUS,
+  WRITE_IDEMPOTENT,
+  WRITE,
+  READ,
+  DESTRUCTIVE,
+  defineTool,
+} from "../core/registry";
 /**
  * Wireless — `/interface wifi` · `/interface wifiwave2` · `/interface wireless` · `/interface wlan`.
  *
@@ -10,7 +18,6 @@ import { z } from "zod";
 import { runWifiSurvey } from "../core/wifi-survey";
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
   looksLikeError,
@@ -1342,6 +1349,42 @@ For legacy systems:
       if (looksLikeError(response))
         return "Error: Alignment audio test rejected. Verify legacy wireless-rep support.";
       return "Alignment test requested. Confirm the sound onsite.";
+    },
+  }),
+  defineTool({
+    name: "measure_legacy_radio_counters",
+
+    title: "Measure legacy wireless processing counters",
+    annotations: DANGEROUS,
+    description:
+      "Read one aggregate packet-processing sample on your authorized, isolated test radio. Requires headers-only mode, no file, no streaming, a single channel and an empty buffer. This may interrupt the radio and leave header metadata in router memory. No packet data or station lists are returned.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      confirm_test_radio: z.string().describe("Repeat the isolated test interface .id."),
+    },
+    async handler(a, ctx) {
+      if (a.confirm_test_radio !== a.id) return "Error: Confirm the test radio.";
+      const check = new Cmd("/interface wireless print count-only where")
+        .set(".id", a.id)
+        .raw("and disabled=no");
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Expected one enabled test radio.";
+      const guard = new Cmd(":put").raw(
+        "([/interface wireless sniffer get only-headers] && ![/interface wireless sniffer get streaming-enabled] && ![/interface wireless sniffer get multiple-channels] && ([:len [/interface wireless sniffer get file-name]] = 0) && ([/interface wireless sniffer packet print count-only] = 0))",
+      );
+      if ((await executeMikrotikCommand(guard.build(), ctx)).trim() !== "true")
+        return "Error: Verify headers only, single channel, no streaming or file, and empty packet buffer.";
+      const cmd = new Cmd("/interface wireless sniffer sniff")
+        .set("interface", a.id)
+        .set("proplist", "processed-packets,memory-over-limit-packets")
+        .raw("once");
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 5000 });
+      if (looksLikeError(raw)) return "Error: Radio sample rejected.";
+      const counts = raw
+        .split(/\r?\n/)
+        .map((x) => x.trim())
+        .filter((x) => /^(?:processed-packets|memory-over-limit-packets):\s*\d+$/.test(x));
+      return counts.join("\n") || "Error: No supported counters returned.";
     },
   }),
 ];

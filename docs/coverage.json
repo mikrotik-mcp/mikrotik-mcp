@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1307,
+  "toolCount": 1308,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -339,7 +339,8 @@
         "list_wifi_countries",
         "get_wifi_radio_reg_info",
         "get_legacy_wireless_info",
-        "test_wireless_alignment_audio"
+        "test_wireless_alignment_audio",
+        "measure_legacy_radio_counters"
       ]
     },
     {

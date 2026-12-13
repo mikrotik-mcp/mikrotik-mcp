@@ -461,7 +461,8 @@
         "list_wifi_countries",
         "get_wifi_radio_reg_info",
         "get_legacy_wireless_info",
-        "test_wireless_alignment_audio"
+        "test_wireless_alignment_audio",
+        "measure_legacy_radio_counters"
       ]
     },
     {
@@ -4749,6 +4750,14 @@
     },
     {
       "name": "test_wireless_alignment_audio",
+      "module": "wireless",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "measure_legacy_radio_counters",
       "module": "wireless",
       "group": "Interfaces",
       "noDevice": false,
