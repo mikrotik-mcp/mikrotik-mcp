@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inspect_routeros_metadata",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "/user/ssh-keys/private/print",
+        "/container/log/print",
+        "/iot/mqtt/subscriptions/monitor-data",
+        "/system/ntp/monitor-peers"
+      ]
+    },
+    "limit": {
+      "default": 10,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    }
+  },
+  "required": ["action", "limit"],
+  "additionalProperties": false
+}

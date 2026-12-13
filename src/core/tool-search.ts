@@ -438,6 +438,10 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("system ntp monitor-peers", "inspect_routeros_metadata");
+tableRoutes.set("iot mqtt subscriptions monitor-data", "inspect_routeros_metadata");
+tableRoutes.set("container log print", "inspect_routeros_metadata");
+tableRoutes.set("user ssh-keys private print", "inspect_routeros_metadata");
 tableRoutes.set("container mounts set", "update_container_mount");
 tableRoutes.set("container save", "maintain_container");
 tableRoutes.set("container update", "maintain_container");

@@ -30,3 +30,27 @@ test.each(["default", "caps-mode-script", "custom-script", "script"])(
     expect(await run("inspect_default_configuration", { view })).toMatch(/^Error/);
   },
 );
+
+test.each([
+  ["/container/log/print", "time"],
+  ["/user/ssh-keys/private/print", "user"],
+  ["/system/ntp/monitor-peers", "offset"],
+  ["/iot/mqtt/subscriptions/monitor-data", "broker"],
+])("metadata for %s never forwards unrelated data", async (action, field) => {
+  const input = { action, limit: 2 };
+  command
+    .mockResolvedValueOnce(
+      JSON.stringify([
+        { [field]: "ok", message: "private", key: "private", topic: "private", data: "private" },
+      ]),
+    )
+    .mockResolvedValueOnce("private");
+  expect(JSON.parse((await run("inspect_routeros_metadata", input)) as string)).toEqual([
+    { [field]: "ok" },
+  ]);
+  expect(command.mock.calls[0]?.[0]).toContain("[:pick $rows 0 2]");
+  expect(command.mock.calls[0]?.[0]).not.toMatch(
+    /[,=](?:message|data|topic|private-key|info)[, \]]/,
+  );
+  expect(await run("inspect_routeros_metadata", input)).toMatch(/^Error/);
+});

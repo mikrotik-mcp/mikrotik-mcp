@@ -8,6 +8,7 @@ description: "Paged inventory of selected RouterOS v7 table fields. Each menu ha
 - [Read a RouterOS Inventory Table](#read_routeros_table)
 - [Read one RouterOS settings menu](#read_routeros_settings)
 - [Inspect default configuration script metadata](#inspect_default_configuration)
+- [Inspect restricted log, key and peer metadata](#inspect_routeros_metadata)
 
 ## read_routeros_table
 
@@ -41,3 +42,14 @@ Summarize default, custom, CAPs mode or platform scripts on the router. Returns 
 | Parameter | Required | Definition                                                                         |
 | --------- | -------- | ---------------------------------------------------------------------------------- |
 | `view`    | Yes      | `{"type":"string","enum":["default","caps-mode-script","custom-script","script"]}` |
+
+## inspect_routeros_metadata
+
+**Inspect restricted log, key and peer metadata** · Risk: **read**
+
+Return up to 50 records from container log timestamps, SSH private key inventory (user, key type and bits only), MQTT broker timestamps or NTP peer metrics. Keys, message text, topics and payloads are omitted. MQTT samples once. Peer monitoring lasts three seconds.
+
+| Parameter | Required | Definition                                                                                                                                            |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`  | Yes      | `{"type":"string","enum":["/user/ssh-keys/private/print","/container/log/print","/iot/mqtt/subscriptions/monitor-data","/system/ntp/monitor-peers"]}` |
+| `limit`   | Yes      | `{"default":10,"type":"integer","minimum":1,"maximum":50}`                                                                                            |

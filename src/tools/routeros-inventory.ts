@@ -26,6 +26,21 @@ const settingsInput = {
     ],
   ),
 };
+const metadataFields = {
+  "/user/ssh-keys/private/print": "user,key-type,bits",
+  "/container/log/print": "container,time",
+  "/iot/mqtt/subscriptions/monitor-data": "broker,time",
+  "/system/ntp/monitor-peers": "address,delay,offset,jitter,stratum",
+} as const;
+const metadataInput = {
+  action: z.enum([
+    "/user/ssh-keys/private/print",
+    "/container/log/print",
+    "/iot/mqtt/subscriptions/monitor-data",
+    "/system/ntp/monitor-peers",
+  ]),
+  limit: z.number().int().min(1).max(50).default(10),
+};
 export const inventoryTools: ToolModule = [
   defineTool({
     name: "read_routeros_table",
@@ -159,6 +174,45 @@ export const inventoryTools: ToolModule = [
         }
       }
       return "Error: Default configuration metadata unavailable.";
+    },
+  }),
+  defineTool({
+    name: "inspect_routeros_metadata",
+
+    title: "Inspect restricted log, key and peer metadata",
+    annotations: READ,
+    description:
+      "Return up to 50 records from container log timestamps, SSH private key inventory (user, key type and bits only), MQTT broker timestamps or NTP peer metrics. Keys, message text, topics and payloads are omitted. MQTT samples once. Peer monitoring lasts three seconds.",
+    inputSchema: metadataInput,
+    async handler(input, ctx) {
+      const { action, limit } = z.object(metadataInput).parse(input);
+      const fields = metadataFields[action];
+      const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`)
+        .raw("as-value")
+        .set("proplist", fields);
+      if (action.endsWith("monitor-data")) cmd.raw("once");
+      if (action.endsWith("monitor-peers")) cmd.set("duration", "3s");
+      const sample = new Cmd(
+        `:local rows [${cmd.build()}]; :put [:serialize to=json options=json.no-string-conversion value=[:pick $rows 0 ${limit}]]`,
+      );
+      const raw = await executeMikrotikCommand(sample.build(), ctx, { maxMs: 10000 });
+      try {
+        if (!looksLikeError(raw)) {
+          const rows = z.array(z.record(z.string(), z.unknown())).max(limit).parse(JSON.parse(raw));
+          const keep = new Set(fields.split(","));
+          const data = rows.map((row) =>
+            Object.fromEntries(
+              Object.entries(row).filter(
+                ([k, v]) => keep.has(k) && ["string", "number", "boolean"].includes(typeof v),
+              ),
+            ),
+          );
+          if (data.every((row) => Object.keys(row).length)) return JSON.stringify(data);
+        }
+      } catch {
+        /* Drop raw key and log output. */
+      }
+      return "Error: Metadata unavailable or unexpected fields.";
     },
   }),
 ];
