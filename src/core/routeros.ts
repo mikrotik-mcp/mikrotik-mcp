@@ -469,7 +469,12 @@ export function hasConsoleError(output: string): boolean {
   return output.split(/[\r\n]+/).some((line) => {
     const text = line.trimStart();
     return (
-      PARSER_ERROR_HEAD.test(text) || /^(?:failure:|error:|invalid command name\b)/i.test(text)
+      PARSER_ERROR_HEAD.test(text) ||
+      /^(?:failure:|error:|invalid command name\b)/i.test(text) ||
+      // Runtime failures observed on CHR 7.25.3 have no parser coordinates.
+      /^(?:error - contact MikroTik support and send a supout file|no such item) \(\d+\)\s*$/i.test(
+        text,
+      )
     );
   });
 }

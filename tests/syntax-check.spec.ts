@@ -116,3 +116,29 @@ test("validate_routeros_command is read-only and reports the result as an answer
     ((await handler({ command: "/ip address print" }, ctx)) as { isError: boolean }).isError,
   ).toBe(true);
 });
+
+test.each([
+  [
+    "/interface dot1x server active add",
+    "error - contact MikroTik support and send a supout file (3)",
+  ],
+  ["/ip proxy cache-contents add", "error - contact MikroTik support and send a supout file (3)"],
+  ["/interface dot1x server active add copy-from=*1", "no such item (4)"],
+])("reports the CHR runtime rejection of %s as an MCP error", async (cmd, diagnostic) => {
+  const run = tool("run_routeros_command").handler;
+  command.mockResolvedValueOnce(`  ${diagnostic}\r\n`);
+  const response = await run({ command: cmd, check_syntax: false } as never, ctx);
+  expect(response).toMatchObject({ isError: true, text: expect.stringContaining(diagnostic) });
+  expect(command).toHaveBeenCalledTimes(1);
+});
+test("console diagnostic text quoted inside a log record remains data", async () => {
+  const log =
+    "12:30:00 system,error error - contact MikroTik support and send a supout file (3)\r\n12:31:00 script,info no such item (4)";
+  command.mockResolvedValueOnce(log);
+  const response = await tool("run_routeros_command").handler(
+    { command: "/log print", check_syntax: false } as never,
+    ctx,
+  );
+  expect(typeof response).toBe("string");
+  expect(text(response)).toContain(log);
+});

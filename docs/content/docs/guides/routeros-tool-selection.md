@@ -127,6 +127,8 @@ Search with a path and verb when you know both. For example, `/zerotier/peer/hin
 
 If `find_tools` reports **Inspection only**, the suggested tool can help you check state. It cannot execute the requested change. For example, the CLI reference describes [active 802.1X sessions](https://manual.mikrotik.com/docs/cli-reference/interface/dot1x/server/active/) and [cached proxy objects](https://manual.mikrotik.com/docs/cli-reference/ip/proxy/cache-contents/) using read-only fields. A generic `add` entry in command discovery does not establish a supported way to create a runtime row. Use `read_routeros_table` for these views.
 
+On an isolated RouterOS 7.25.3 ARM64 CHR, both empty tables returned zero rows through the inventory query. A bare `add` under either menu returned RouterOS support error (3) and left the count at zero. The only completion argument was `copy-from`. With a missing source, the session table returned “no such item (4)” and the cache returned error (3). No populated source was tested. Do not treat syntax validation as confirmation of an executable operation.
+
 For traffic diagnostics, read existing stream statistics. For compliance reviews, `list_calea_rules` reads firewall and bridge rule state and counters. These inspection tools do not generate packets or configure interception. The legacy radio counter tool does not save captures or enumerate stations.
 
 ## Check the target before maintenance
