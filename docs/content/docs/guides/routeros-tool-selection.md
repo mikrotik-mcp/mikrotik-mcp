@@ -96,3 +96,9 @@ The BFD authentication view excludes keys. The Back To Home file projection omit
 ## Board-specific settings
 
 Use `read_routeros_settings` for selected status and configuration fields of [RouterBOARD settings](https://manual.mikrotik.com/docs/cli-reference/system/routerboard/settings/), front-panel buttons, fans, PoE limits, hardware routing, EasyMesh and CMR. These are read-only views. The button views expose the enabled flag and hold time only. Availability varies by board, package and RouterOS release.
+
+## Restricted row edits
+
+Use `edit_routeros_item` with the menu and ID alone to see which fields are available before requesting an edit. For example, a file sync row accepts its comment and disabled flag, while a MACsec profile accepts its name, ciphers and server priority. Changes to live service settings can affect connectivity.
+
+Credential-bearing menus expose selected non-secret settings only. Traffic generator objects expose labels only. CALEA rows expose only their administrative comment. These edits cannot construct packets, start a stream, configure an interception target or replace credentials.

@@ -171,3 +171,25 @@ test("no creation on missing confirmation or foreign selectors, no retry after u
   command.mockResolvedValueOnce("*A").mockResolvedValueOnce("0");
   expect(await run("add_routeros_item", base)).toContain("unconfirmed");
 });
+
+test.each([
+  ["/file/sync", "password"],
+  ["/app", "yaml"],
+  ["/ip/smb/users", "password"],
+  ["/snmp/community", "write-access"],
+  ["/interface/wifi/security/multi-passphrase", "passphrase"],
+  ["/tool/traffic-generator/raw-packet-template", "data"],
+  ["/tool/calea", "intercept-ip"],
+  ["/ip/firewall/calea", "disabled"],
+  ["/interface/bridge/calea", "action"],
+])("restricted edit %s excludes %s", async (menu, key) => {
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { [key]: "blocked" },
+    }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});

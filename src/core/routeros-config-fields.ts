@@ -147,6 +147,83 @@ export const globalSetFields: FieldMap = {
 };
 
 export const rowSetFields: FieldMap = {
+  // Restricted metadata and non-secret settings. No packet data or credential changes.
+
+  "/app": {
+    switches: "auto-update disabled use-https",
+  },
+  "/file/sync": {
+    values: "comment",
+    switches: "disabled",
+  },
+  "/port/remote-access": {
+    values: "comment",
+    switches: "disabled",
+  },
+  "/system/keymat-provider": {
+    values: "name qkd-cache-size",
+    switches: "disabled",
+  },
+  "/tool/traffic-generator/port": {
+    values: "name",
+  },
+  "/tool/traffic-generator/packet-template": {
+    values: "name comment",
+  },
+  "/tool/traffic-generator/raw-packet-template": {
+    values: "name comment",
+  },
+  "/tool/traffic-generator/stream": {
+    values: "name",
+  },
+  "/interface/wifi/security/multi-passphrase": {
+    values: "comment expires vlan-id",
+    switches: "disabled isolation",
+  },
+  "/tool/calea": {
+    values: "comment",
+  },
+  "/ip/firewall/calea": {
+    values: "comment",
+  },
+  "/interface/bridge/calea": {
+    values: "comment",
+  },
+  "/ppp/l2tp-secret": {
+    values: "address comment",
+  },
+  "/user-manager/payment": {
+    values: "user-message",
+  },
+  "/iot/modbus/security-rules": {
+    values: "comment ip-range",
+    switches: "disabled",
+  },
+  "/tool/netinstall": {
+    values: "comment version",
+  },
+  "/interface/macsec/profile": {
+    values: "name ciphers server-priority",
+  },
+  "/routing/rip/keys": {
+    values: "valid-from valid-till",
+    switches: "disabled",
+  },
+  "/ip/smb/users": {
+    values: "name comment",
+    switches: "read-only disabled",
+  },
+  "/ip/socks/users": {
+    values: "name rate-limit",
+    switches: "only-one disabled",
+  },
+  "/snmp/community": {
+    values: "comment addresses denied-oids",
+    switches: "disabled read-access",
+  },
+  "/system/ntp/key": {
+    values: "comment key-id",
+  },
   "/caps-man/access-list": {
     values:
       "action allow-signal-out-of-range ap-tx-limit client-tx-limit comment interface mac-address mac-address-mask signal-range ssid-regexp time vlan-id vlan-mode",
