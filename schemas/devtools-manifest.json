@@ -1995,7 +1995,8 @@
         "check_for_updates",
         "get_system_history",
         "reboot_system",
-        "shutdown_system"
+        "shutdown_system",
+        "schedule_routeros_package"
       ]
     },
     {
@@ -11467,6 +11468,14 @@
     },
     {
       "name": "shutdown_system",
+      "module": "system",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "schedule_routeros_package",
       "module": "system",
       "group": "System & Ops",
       "noDevice": false,

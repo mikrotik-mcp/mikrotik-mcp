@@ -20,6 +20,7 @@ description: "Identity, resources, health, clock/NTP, packages, reboot/shutdown.
 - [Get System Change History](#get_system_history)
 - [Reboot System](#reboot_system)
 - [Shutdown System](#shutdown_system)
+- [Schedule or cancel one RouterOS package change](#schedule_routeros_package)
 
 ## get_system_identity
 
@@ -156,3 +157,15 @@ Power off the device (`/system shutdown`). This is a high-blast-radius action: a
 | Parameter | Required | Definition                                                         |
 | --------- | -------- | ------------------------------------------------------------------ |
 | `confirm` | Yes      | Must be true to actually shut down the device `{"type":"boolean"}` |
+
+## schedule_routeros_package
+
+**Schedule or cancel one RouterOS package change** · Risk: **dangerous**
+
+Schedule enable, disable or uninstall on one named RouterOS package. Use unschedule to cancel a pending action. Read get_installed_packages first. This tool never calls apply-changes and never reboots the router. A later reboot can apply scheduled changes.
+
+| Parameter        | Required | Definition                                                                   |
+| ---------------- | -------- | ---------------------------------------------------------------------------- |
+| `name`           | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}`            |
+| `action`         | Yes      | `{"type":"string","enum":["enable","disable","uninstall","unschedule"]}`     |
+| `confirm_target` | Yes      | Repeat the action and package name separated by a space. `{"type":"string"}` |

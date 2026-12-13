@@ -316,4 +316,35 @@ export const systemTools: ToolModule = [
       return "Shutdown command sent.";
     },
   }),
+  defineTool({
+    name: "schedule_routeros_package",
+
+    title: "Schedule or cancel one RouterOS package change",
+    annotations: DANGEROUS,
+    description:
+      "Schedule enable, disable or uninstall on one named RouterOS package. Use unschedule to cancel a pending action. Read get_installed_packages first. This tool never calls apply-changes and never reboots the router. A later reboot can apply scheduled changes.",
+    inputSchema: {
+      name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/),
+      action: z.enum(["enable", "disable", "uninstall", "unschedule"]),
+      confirm_target: z
+        .string()
+        .describe("Repeat the action and package name separated by a space."),
+    },
+    async handler(a, ctx) {
+      if (a.confirm_target !== `${a.action} ${a.name}`)
+        return "Error: Confirm both package and action.";
+      const count = new Cmd("/system package print count-only where").set("name", a.name);
+      if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
+        return "Error: Expected a single package.";
+      const find = new Cmd("find").set("name", a.name).build();
+      const cmd = new Cmd(`/system package ${a.action}`).raw(`[${find}]`);
+      if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+        return "Error: RouterOS rejected this package change.";
+      const check = new Cmd("/system package print detail").raw("where").set("name", a.name);
+      const result = await executeMikrotikCommand(check.build(), ctx);
+      if (isEmpty(result) || looksLikeError(result))
+        return "Error: Scheduling unconfirmed. Inspect the package list before retrying.";
+      return `Package request accepted. No reboot requested. Check the scheduled field before proceeding.\n${result}`;
+    },
+  }),
 ];
