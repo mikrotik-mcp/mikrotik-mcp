@@ -11,6 +11,7 @@ description: "Cellular LTE/5G modems, live signal monitoring, and APN profiles (
 - [List LTE APN Profiles](#list_lte_apn_profiles)
 - [Create LTE APN Profile](#create_lte_apn_profile)
 - [Remove LTE APN Profile](#remove_lte_apn_profile)
+- [Manage an existing LTE eSIM profile or modem](#manage_lte_esim)
 
 ## list_lte_interfaces
 
@@ -88,3 +89,17 @@ Deletes an LTE APN profile (`/interface lte apn remove [find name=...]`).
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `name`    | Yes      | `{"type":"string"}` |
+
+## manage_lte_esim
+
+**Manage an existing LTE eSIM profile or modem** · Risk: **dangerous**
+
+Activate, deactivate, rename or delete one existing profile. Refresh profiles or send pending notifications for one LTE interface. Use profile .id for profile operations and LTE interface .id for modem operations. Changing profiles may disconnect management. No forced deletion. Omit confirm_target to preview.
+
+| Parameter        | Required | Definition                                                                                                               |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `action`         | Yes      | `{"type":"string","enum":["activate","deactivate","delete","set-nickname","refresh-profile-list","send-notifications"]}` |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                        |
+| `nickname`       | No       | `{"type":"string","minLength":1,"maxLength":64,"pattern":"^[\\p{L}\\p{M}\\p{N} _.-]+$"}`                                 |
+| `confirm_target` | No       | `{"type":"string"}`                                                                                                      |
+| `confirm_delete` | No       | `{"type":"boolean"}`                                                                                                     |

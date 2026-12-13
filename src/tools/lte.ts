@@ -1,7 +1,14 @@
+import {
+  DANGEROUS,
+  DESTRUCTIVE,
+  READ,
+  WRITE,
+  WRITE_IDEMPOTENT,
+  defineTool,
+} from "../core/registry";
 /** Cellular LTE / 5G — `/interface lte` & `/interface lte apn`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { mtuBytes, routeDistance, unsetProperties } from "../core/schema";
@@ -170,6 +177,69 @@ export const lteTools: ToolModule = [
       );
       if (looksLikeError(result)) return `Failed to remove LTE APN profile: ${result}`;
       return `LTE APN profile '${a.name}' removed successfully.`;
+    },
+  }),
+  defineTool({
+    name: "manage_lte_esim",
+
+    title: "Manage an existing LTE eSIM profile or modem",
+    annotations: DANGEROUS,
+    description:
+      "Activate, deactivate, rename or delete one existing profile. Refresh profiles or send pending notifications for one LTE interface. Use profile .id for profile operations and LTE interface .id for modem operations. Changing profiles may disconnect management. No forced deletion. Omit confirm_target to preview.",
+    inputSchema: {
+      action: z.enum([
+        "activate",
+        "deactivate",
+        "delete",
+        "set-nickname",
+        "refresh-profile-list",
+        "send-notifications",
+      ]),
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      nickname: z
+        .string()
+        .trim()
+        .min(1)
+        .max(64)
+        .regex(/^[\p{L}\p{M}\p{N} _.-]+$/u)
+        .optional(),
+      confirm_target: z.string().optional(),
+      confirm_delete: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      const action = z
+        .enum([
+          "activate",
+          "deactivate",
+          "delete",
+          "set-nickname",
+          "refresh-profile-list",
+          "send-notifications",
+        ])
+        .parse(a.action);
+      const modem = action === "refresh-profile-list" || action === "send-notifications";
+      if ((action === "set-nickname") !== (a.nickname !== undefined))
+        return "Error: Only set-nickname requires a nickname.";
+      const target = `${action} ${a.id}`;
+      if (a.confirm_target !== undefined && a.confirm_target !== target)
+        return "Error: Confirm the selected action and ID.";
+      if (a.confirm_target && action === "delete" && !a.confirm_delete)
+        return "Error: Deletion requires separate approval and a recovery plan.";
+      const check = new Cmd(
+        modem
+          ? "/interface lte print count-only where"
+          : "/interface lte esim print count-only where",
+      ).set(".id", a.id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Refresh the target list.";
+      if (!a.confirm_target)
+        return `Preview only. Review ${modem ? "LTE interface" : "eSIM profile"} and confirm ${target}.`;
+      const cmd = new Cmd(`/interface lte esim ${action}`)
+        .set(modem ? "interface" : "number", a.id)
+        .opt("nickname", a.nickname);
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+      if (looksLikeError(result)) return "Error: eSIM operation rejected.";
+      return "Request accepted. Refresh profiles and verify modem registration before retrying.";
     },
   }),
 ];

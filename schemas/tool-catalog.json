@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1255,
+  "toolCount": 1256,
   "tools": [
     {
       "name": "create_client_check",
@@ -5900,6 +5900,51 @@
           }
         },
         "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_lte_esim",
+      "title": "Manage an existing LTE eSIM profile or modem",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Activate, deactivate, rename or delete one existing profile. Refresh profiles or send pending notifications for one LTE interface. Use profile .id for profile operations and LTE interface .id for modem operations. Changing profiles may disconnect management. No forced deletion. Omit confirm_target to preview.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "activate",
+              "deactivate",
+              "delete",
+              "set-nickname",
+              "refresh-profile-list",
+              "send-notifications"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "nickname": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[\\p{L}\\p{M}\\p{N} _.-]+$"
+          },
+          "confirm_target": {
+            "type": "string"
+          },
+          "confirm_delete": {
+            "type": "boolean"
+          }
+        },
+        "required": ["action", "id"],
         "additionalProperties": false
       }
     },

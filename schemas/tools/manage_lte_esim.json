@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_lte_esim",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "activate",
+        "deactivate",
+        "delete",
+        "set-nickname",
+        "refresh-profile-list",
+        "send-notifications"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "nickname": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[\\p{L}\\p{M}\\p{N} _.-]+$"
+    },
+    "confirm_target": {
+      "type": "string"
+    },
+    "confirm_delete": {
+      "type": "boolean"
+    }
+  },
+  "required": ["action", "id"],
+  "additionalProperties": false
+}

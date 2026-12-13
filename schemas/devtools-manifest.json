@@ -352,7 +352,8 @@
         "update_lte_interface",
         "list_lte_apn_profiles",
         "create_lte_apn_profile",
-        "remove_lte_apn_profile"
+        "remove_lte_apn_profile",
+        "manage_lte_esim"
       ]
     },
     {
@@ -4083,6 +4084,14 @@
     },
     {
       "name": "remove_lte_apn_profile",
+      "module": "lte",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_lte_esim",
       "module": "lte",
       "group": "Interfaces",
       "noDevice": false,
