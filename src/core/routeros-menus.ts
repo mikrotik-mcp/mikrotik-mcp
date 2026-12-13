@@ -580,6 +580,20 @@ export const removableMenus = [
 ] as const;
 
 export const settingsFields = {
+  // Optional model-specific settings. Never return button scripts.
+
+  "/cmr": "enabled",
+  "/interface/ethernet/poe/settings":
+    "version,routerboard-max-self-power,routerboard-max-total-power,poe-out-limit-power",
+  "/interface/ethernet/switch/l3hw-settings": "ipv6-hw,icmp-reply-on-error,hw-supports-fasttrack",
+  "/interface/wifi/easymesh": "enabled,network",
+  "/system/health/settings":
+    "fan-full-speed-temp,fan-target-temp,fan-min-speed-percent,fan-control-interval,fan-mode",
+  "/system/routerboard/settings":
+    "boot-delay,boot-device,boot-os,boot-protocol,cpu-frequency,silent-boot,protected-routerboot",
+  "/system/routerboard/mode-button": "enabled,hold-time",
+  "/system/routerboard/reset-button": "enabled,hold-time",
+  "/system/routerboard/wps-button": "enabled,hold-time",
   "/app/settings":
     "assumed-download-path,assumed-lan-bridge,assumed-media-path,assumed-router-ip,auto-update,certificate,certificate-status,disk,download-path,lan-bridge,media-path,router-ip,show-in-webfig",
   "/caps-man/aaa": "called-format,interim-update,mac-caching,mac-format,mac-mode",

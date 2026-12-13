@@ -96,7 +96,7 @@ export const inventoryTools: ToolModule = [
     title: "Read one RouterOS settings menu",
     annotations: READ,
     description:
-      "Read selected properties and status of a supported singleton, including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi and storage. No table selector. Passwords and credentials are omitted.",
+      "Read selected properties and status of a supported singleton, including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi, EasyMesh, CMR, PoE power limits, hardware routing, fans, RouterBOARD boot settings and button status. No button event scripts. No table selector. Passwords and credentials are omitted.",
     inputSchema: settingsInput,
     async handler(input, ctx) {
       const { menu } = z.object(settingsInput).parse(input);

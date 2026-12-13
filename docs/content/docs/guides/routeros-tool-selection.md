@@ -92,3 +92,7 @@ Clearing an IoT buffer affects all stored entries in that buffer. Reset operatio
 `read_routeros_table` can project model-specific tables documented in the [MikroTik CLI reference](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/). For example, use `/interface/ethernet/switch/qos/profile` for traffic classes and `/interface/ethernet/switch/qos/port` for profile assignments. A switch chip may have different fields or no such menu. These paths are based on the manual and tested with mocked responses. Verify them on the intended model before relying on them.
 
 The BFD authentication view excludes keys. The Back To Home file projection omits share URLs and keys. These views support inventory only. They do not provision keys, publish files or modify switch settings.
+
+## Board-specific settings
+
+Use `read_routeros_settings` for selected status and configuration fields of [RouterBOARD settings](https://manual.mikrotik.com/docs/cli-reference/system/routerboard/settings/), front-panel buttons, fans, PoE limits, hardware routing, EasyMesh and CMR. These are read-only views. The button views expose the enabled flag and hold time only. Availability varies by board, package and RouterOS release.

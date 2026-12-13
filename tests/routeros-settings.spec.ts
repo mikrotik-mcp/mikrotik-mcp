@@ -41,3 +41,16 @@ test("fails closed on unknown settings paths and unrecognized replies", async ()
     );
   }
 });
+
+test.each(["mode", "reset", "wps"])(
+  "RouterBOARD %s button status excludes event scripts",
+  async (button) => {
+    const menu = `/system/routerboard/${button}-button`;
+    command.mockResolvedValueOnce(
+      JSON.stringify({ enabled: false, "hold-time": "3s", "on-event": "private" }),
+    );
+    const result = await run("read_routeros_settings", { menu });
+    expect(JSON.parse(result as string).values).toEqual({ enabled: false, "hold-time": "3s" });
+    expect(command.mock.calls[0]?.[0]).not.toContain("on-event");
+  },
+);

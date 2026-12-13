@@ -6,6 +6,15 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/cmr",
+        "/interface/ethernet/poe/settings",
+        "/interface/ethernet/switch/l3hw-settings",
+        "/interface/wifi/easymesh",
+        "/system/health/settings",
+        "/system/routerboard/settings",
+        "/system/routerboard/mode-button",
+        "/system/routerboard/reset-button",
+        "/system/routerboard/wps-button",
         "/app/settings",
         "/caps-man/aaa",
         "/console/settings",
