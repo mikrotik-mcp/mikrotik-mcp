@@ -9,6 +9,8 @@ description: "The files of every router — search, upload, download, copy betwe
 
 Open **Router configuration → Files** (`#files`). Click a router beside **Open files of**. Each router opens in its own pane, side by side. If the page shows **Files is turned off**, turn it on in **Config → Dashboard → Files page**: see [Turn it on or off](/docs/guides/files#turn-it-on-or-off).
 
+Focus a file list to scroll through that pane. **Ctrl+A** or **⌘A** selects its displayed entries. **Escape** clears the selection. On narrow screens, scroll the router tabs horizontally to reach additional routers.
+
 ## Move files
 
 | To do this                      | Do this                                                      |

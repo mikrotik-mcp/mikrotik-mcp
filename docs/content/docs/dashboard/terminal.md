@@ -12,6 +12,8 @@ Open **Router configuration → Terminal** (`#terminal`). Beside **New terminal*
 - **Blocks** — each command is a block with its output and its actions. Every command is recorded.
 - **Shell** — a real RouterOS console, for menus, prompts and live monitors.
 
+Scroll the toolbar horizontally to reach actions on narrow screens. In **Blocks**, scroll up to read older output. Return to the bottom to follow new lines again.
+
 **All routers** opens one pane for each router. If the page shows **Terminal is turned off**, turn it on in **Config → Dashboard → Terminal page**: see [Turn it on](/docs/guides/terminal#turn-it-on).
 
 ## Arrange the panes

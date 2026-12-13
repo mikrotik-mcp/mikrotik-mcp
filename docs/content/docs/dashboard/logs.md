@@ -11,6 +11,8 @@ Open **Router configuration → Logs** (`#logs`). The default router connects im
 
 Each selected router has a WebSocket. The server opens a shared SSH `/log print follow-only show-ids without-paging` stream per router, reads the latest 200 entries once and reconciles messages received during that read. New entries arrive in small batches without periodic HTTP requests or repeated SSH reads. A background tab stays subscribed. Leaving Logs closes its subscriptions.
 
+Scroll inside **Stream** to review messages while the column headings stay visible. Focus the message list and use **Page Up** or **Page Down** to move through long results. **Enter** and **Shift+Enter** in the search field bring the matching row into view inside the list. The router traces and the available router list each scroll independently when they fill their panel.
+
 ## Compare routers over time
 
 Each selected router has a trace on the same clock. Its colour also marks its messages in **Stream**. The number beside the router counts buffered messages in the displayed interval, before search or filters. Higher peaks indicate more messages. Amber points indicate warnings. Red points indicate errors or critical messages and take precedence over amber within the same interval.
