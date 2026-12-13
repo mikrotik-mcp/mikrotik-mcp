@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1305,
+  "toolCount": 1306,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1566,7 +1566,8 @@
         "manage_iot_mqtt_session",
         "manage_bluetooth_peripheral",
         "read_modbus_holding_registers",
-        "decode_bluetooth_sensor_sample"
+        "decode_bluetooth_sensor_sample",
+        "test_lora_lab_transmitter"
       ]
     },
     {

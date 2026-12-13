@@ -19,6 +19,7 @@ description: "MQTT/Bluetooth/GPIO/Modbus IoT, LoRaWAN gateways, GPS coordinates,
 - [Manage a configured Bluetooth peripheral](#manage_bluetooth_peripheral)
 - [Read holding registers on an authorized Modbus instrument](#read_modbus_holding_registers)
 - [Decode metrics from one Bluetooth sensor sample](#decode_bluetooth_sensor_sample)
+- [Request one fixed LoRa bench test](#test_lora_lab_transmitter)
 
 ## list_iot_mqtt_brokers
 
@@ -188,3 +189,16 @@ Decode one supplied, unencrypted Bluetooth advertisement on the router. Returns 
 | Parameter  | Required | Definition                                                                                                                         |
 | ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `data_hex` | Yes      | One advertisement from your sensor, in hexadecimal without separators. `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}){1,255}$"}` |
+
+## test_lora_lab_transmitter
+
+**Request one fixed LoRa bench test** · Risk: **dangerous**
+
+Send one fixed test marker on an authorized, shielded bench with one enabled LoRa radio. Use only a device-approved test channel, in the integer format of the RouterOS CLI example. Fixed 0 dBm request, SF7, 125 kHz and MOD_LORA. No payload input, continuous carrier or retry. Confirm the RF setup and device support independently before use.
+
+| Parameter                | Required | Definition                                                                           |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------ |
+| `device_id`              | Yes      | `{"type":"integer","minimum":0,"maximum":255}`                                       |
+| `frequency_hz`           | Yes      | `{"type":"integer","minimum":100000000,"maximum":1000000000}`                        |
+| `confirm_shielded_bench` | Yes      | `{"type":"boolean","const":true}`                                                    |
+| `confirm_channel`        | Yes      | Repeat the approved device ID, a space and test frequency in Hz. `{"type":"string"}` |

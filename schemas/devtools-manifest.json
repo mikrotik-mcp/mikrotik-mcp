@@ -2116,7 +2116,8 @@
         "manage_iot_mqtt_session",
         "manage_bluetooth_peripheral",
         "read_modbus_holding_registers",
-        "decode_bluetooth_sensor_sample"
+        "decode_bluetooth_sensor_sample",
+        "test_lora_lab_transmitter"
       ]
     },
     {
@@ -12271,6 +12272,14 @@
     },
     {
       "name": "decode_bluetooth_sensor_sample",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "test_lora_lab_transmitter",
       "module": "iot-telemetry",
       "group": "System & Ops",
       "noDevice": false,

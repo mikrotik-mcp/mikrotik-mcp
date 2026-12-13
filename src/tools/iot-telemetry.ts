@@ -473,4 +473,39 @@ export const iotTelemetryTools: ToolModule = [
       return values.join("\n") || "Error: No supported numeric sensor values found.";
     },
   }),
+  defineTool({
+    name: "test_lora_lab_transmitter",
+
+    title: "Request one fixed LoRa bench test",
+    annotations: DANGEROUS,
+    description:
+      "Send one fixed test marker on an authorized, shielded bench with one enabled LoRa radio. Use only a device-approved test channel, in the integer format of the RouterOS CLI example. Fixed 0 dBm request, SF7, 125 kHz and MOD_LORA. No payload input, continuous carrier or retry. Confirm the RF setup and device support independently before use.",
+    inputSchema: {
+      device_id: z.number().int().min(0).max(255),
+      frequency_hz: z.number().int().min(100000000).max(1000000000),
+      confirm_shielded_bench: z.literal(true),
+      confirm_channel: z
+        .string()
+        .describe("Repeat the approved device ID, a space and test frequency in Hz."),
+    },
+    async handler(a, ctx) {
+      if (a.confirm_channel !== `${a.device_id} ${a.frequency_hz}`)
+        return "Error: Confirm device and frequency.";
+      const check = new Cmd("/iot lora print count-only where").raw("disabled=no");
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Expected a single enabled lab radio.";
+      const cmd = new Cmd("/iot lora send")
+        .set("device-id", a.device_id)
+        .set("frequency", a.frequency_hz)
+        .set("power", 0)
+        .set("modulation", "MOD_LORA")
+        .set("spread-factor", "SF7")
+        .set("bandwidth", "125kHz")
+        .set("payload", "4D4350");
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 5000 });
+      if (looksLikeError(raw))
+        return "Error: LoRa test rejected. Verify hardware support and bench settings.";
+      return "One test requested. Verify reception at the bench receiver.";
+    },
+  }),
 ];

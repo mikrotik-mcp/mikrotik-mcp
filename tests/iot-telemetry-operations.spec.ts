@@ -114,3 +114,26 @@ test("Bluetooth decoding projects numeric values only and omits the original adv
   expect(JSON.stringify(auditArguments(name, input, false))).not.toContain(input.data_hex);
   expect(auditOutput(name, input, input.data_hex, true)).not.toContain(input.data_hex);
 });
+
+test("LoRa bench transmission uses a fixed marker and no retries", async () => {
+  const name = "test_lora_lab_transmitter",
+    input = {
+      device_id: 0,
+      frequency_hz: 868500000,
+      confirm_shielded_bench: true,
+      confirm_channel: "0 868500000",
+    };
+  expect(await run(name, { ...input, device_id: 1 })).toMatch(/^Error/);
+  await expect(run(name, { ...input, confirm_shielded_bench: false })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("failure: unsupported");
+  expect(await run(name, input)).toMatch(/^Error/);
+  expect(await run(name, { ...input, payload: "override" })).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(3);
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/iot lora send device-id=0 frequency=868500000 power=0 modulation=MOD_LORA spread-factor=SF7 bandwidth=125kHz payload=4D4350",
+  );
+});

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "test_lora_lab_transmitter",
+  "type": "object",
+  "properties": {
+    "device_id": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "frequency_hz": {
+      "type": "integer",
+      "minimum": 100000000,
+      "maximum": 1000000000
+    },
+    "confirm_shielded_bench": {
+      "type": "boolean",
+      "const": true
+    },
+    "confirm_channel": {
+      "type": "string",
+      "description": "Repeat the approved device ID, a space and test frequency in Hz."
+    }
+  },
+  "required": ["device_id", "frequency_hz", "confirm_shielded_bench", "confirm_channel"],
+  "additionalProperties": false
+}
