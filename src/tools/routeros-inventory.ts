@@ -212,8 +212,14 @@ export const inventoryTools: ToolModule = [
         .set("proplist", fields);
       if (action.endsWith("monitor-data")) cmd.raw("once");
       if (action.endsWith("monitor-peers")) cmd.set("duration", "3s");
+      // CHR returns a single NTP peer as an associative array. Picking it
+      // directly would limit properties (sometimes just .id), not peers.
+      const normalizePeer = action.endsWith("monitor-peers")
+        ? ':if ([:typeof ($rows->0)]!="array") do={ :set rows {$rows} }; '
+        : "";
+      // :pick on an empty RouterOS array serializes as null, not [].
       const sample = new Cmd(
-        `:local rows [${cmd.build()}]; :put [:serialize to=json options=json.no-string-conversion value=[:pick $rows 0 ${limit}]]`,
+        `:local rows [${cmd.build()}]; :if ([:len $rows]=0) do={ :put "[]" } else={ ${normalizePeer}:put [:serialize to=json options=json.no-string-conversion value=[:pick $rows 0 ${limit}]] }`,
       );
       const raw = await executeMikrotikCommand(sample.build(), ctx, { maxMs: 10000 });
       try {

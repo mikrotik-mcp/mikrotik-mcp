@@ -43,3 +43,5 @@ For example, to edit one DNS forwarder, choose **Edit** for the relevant RouterO
 For **Add row**, **Edit row** and **Edit settings** from Inventory, enter a value for every selected property. Creation and settings changes require the exact menu. Editing a row requires the menu, a space and its internal ID. An incomplete target cannot receive a review token. In the standalone form, omitting properties still lets you inspect supported fields without changing the router.
 
 On CHR versions without `/file recursive-print`, **Preview public text files → tree** lists up to 100 paths, including nested files, with type and size. The result marks truncation when more entries exist or the text exceeds 4,096 characters. The fallback runs only for an unsupported command. A permission denial stops the request.
+
+When inspecting NTP peer metadata, **limit** counts peers. A single peer retains its available address and timing fields even with a limit of one. An empty metadata result appears as `[]`. A malformed response still produces an error.

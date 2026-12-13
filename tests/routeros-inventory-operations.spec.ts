@@ -54,3 +54,22 @@ test.each([
   );
   expect(await run("inspect_routeros_metadata", input)).toMatch(/^Error/);
 });
+
+test("limits NTP samples by peer rather than by property on a single-peer CHR", async () => {
+  const input = { action: "/system/ntp/monitor-peers", limit: 1 };
+  command.mockResolvedValueOnce('[{".id":"*1","address":"192.0.2.1","delay":41,"stratum":2}]');
+  expect(JSON.parse((await run("inspect_routeros_metadata", input)) as string)).toEqual([
+    { address: "192.0.2.1", delay: 41, stratum: 2 },
+  ]);
+  const query = command.mock.calls[0]?.[0] ?? "";
+  expect(query).toContain('[:typeof ($rows->0)]!="array"');
+  expect(query).toContain(":set rows {$rows}");
+  expect(query.indexOf(":set rows")).toBeLessThan(query.indexOf("[:pick $rows 0 1]"));
+});
+test("empty metadata is serialized as an explicit array while invalid replies remain errors", async () => {
+  const input = { action: "/user/ssh-keys/private/print" };
+  command.mockResolvedValueOnce("[]").mockResolvedValueOnce("null");
+  expect(await run("inspect_routeros_metadata", input)).toBe("[]");
+  expect(command.mock.calls[0]?.[0]).toContain(':if ([:len $rows]=0) do={ :put "[]" }');
+  expect(await run("inspect_routeros_metadata", input)).toMatch(/^Error/);
+});
