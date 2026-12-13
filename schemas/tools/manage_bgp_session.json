@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_bgp_session",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["clear", "refresh", "resend", "dump-saved-advertisements"]
+    },
+    "afi": {
+      "type": "string",
+      "enum": ["ip", "ipv6", "l2vpn", "vpnv4"]
+    },
+    "flag": {
+      "type": "string",
+      "enum": [
+        "input-last-notification",
+        "limit-exceeded",
+        "output-last-notification",
+        "refused-cap-opt",
+        "stopped"
+      ]
+    },
+    "save_to": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,56}\\.pcap$"
+    },
+    "confirm_target": {
+      "description": "Repeat action, ID and argument separated by spaces.",
+      "type": "string"
+    }
+  },
+  "required": ["id", "action"],
+  "additionalProperties": false
+}

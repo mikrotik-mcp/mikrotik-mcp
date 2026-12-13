@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1257,
+  "toolCount": 1258,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -820,7 +820,8 @@
         "add_bgp_template",
         "remove_bgp_template",
         "list_bgp_sessions",
-        "list_bgp_advertisements"
+        "list_bgp_advertisements",
+        "manage_bgp_session"
       ]
     },
     {

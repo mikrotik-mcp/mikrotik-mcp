@@ -18,6 +18,7 @@ description: "BGP connections, templates, sessions and advertisements (`/routing
 - [Remove BGP Template](#remove_bgp_template)
 - [List BGP Sessions](#list_bgp_sessions)
 - [List BGP Advertisements](#list_bgp_advertisements)
+- [Request one BGP session operation](#manage_bgp_session)
 
 ## list_bgp_instances
 
@@ -231,3 +232,18 @@ Lists prefixes currently being advertised to BGP peers (`/routing bgp advertisem
 | Parameter     | Required | Definition                                           |
 | ------------- | -------- | ---------------------------------------------------- |
 | `peer_filter` | No       | Substring match on the peer name `{"type":"string"}` |
+
+## manage_bgp_session
+
+**Request one BGP session operation** · Risk: **dangerous**
+
+Clear one session flag, request a route refresh, resend one address family, or save already retained advertisements to a new local PCAP. Refresh and resend can affect route processing. Export requires output.keep-sent-attributes and does not change it. Verify the session immediately before use. Omit confirm_target to preview.
+
+| Parameter        | Required | Definition                                                                                                                     |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                              |
+| `action`         | Yes      | `{"type":"string","enum":["clear","refresh","resend","dump-saved-advertisements"]}`                                            |
+| `afi`            | No       | `{"type":"string","enum":["ip","ipv6","l2vpn","vpnv4"]}`                                                                       |
+| `flag`           | No       | `{"type":"string","enum":["input-last-notification","limit-exceeded","output-last-notification","refused-cap-opt","stopped"]}` |
+| `save_to`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,56}\\.pcap$"}`                                                                   |
+| `confirm_target` | No       | Repeat action, ID and argument separated by spaces. `{"type":"string"}`                                                        |

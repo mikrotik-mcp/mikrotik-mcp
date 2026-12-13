@@ -1138,7 +1138,8 @@
         "add_bgp_template",
         "remove_bgp_template",
         "list_bgp_sessions",
-        "list_bgp_advertisements"
+        "list_bgp_advertisements",
+        "manage_bgp_session"
       ]
     },
     {
@@ -7436,6 +7437,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "manage_bgp_session",
+      "module": "routing-bgp",
+      "group": "Dynamic Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "list_ospf_instances",

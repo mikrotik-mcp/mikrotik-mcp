@@ -438,6 +438,10 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("routing bgp session dump-saved-advertisements", "manage_bgp_session");
+tableRoutes.set("routing bgp session resend", "manage_bgp_session");
+tableRoutes.set("routing bgp session refresh", "manage_bgp_session");
+tableRoutes.set("routing bgp session clear", "manage_bgp_session");
 tableRoutes.set("routing rpki rpki-check", "query_rpki_prefix");
 tableRoutes.set("routing rpki rpki-query", "query_rpki_prefix");
 tableRoutes.set("interface lte esim set-nickname", "manage_lte_esim");

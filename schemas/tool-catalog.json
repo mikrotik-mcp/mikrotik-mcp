@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1257,
+  "toolCount": 1258,
   "tools": [
     {
       "name": "create_client_check",
@@ -19970,6 +19970,54 @@
             "type": "string"
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_bgp_session",
+      "title": "Request one BGP session operation",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Clear one session flag, request a route refresh, resend one address family, or save already retained advertisements to a new local PCAP. Refresh and resend can affect route processing. Export requires output.keep-sent-attributes and does not change it. Verify the session immediately before use. Omit confirm_target to preview.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["clear", "refresh", "resend", "dump-saved-advertisements"]
+          },
+          "afi": {
+            "type": "string",
+            "enum": ["ip", "ipv6", "l2vpn", "vpnv4"]
+          },
+          "flag": {
+            "type": "string",
+            "enum": [
+              "input-last-notification",
+              "limit-exceeded",
+              "output-last-notification",
+              "refused-cap-opt",
+              "stopped"
+            ]
+          },
+          "save_to": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,56}\\.pcap$"
+          },
+          "confirm_target": {
+            "description": "Repeat action, ID and argument separated by spaces.",
+            "type": "string"
+          }
+        },
+        "required": ["id", "action"],
         "additionalProperties": false
       }
     },

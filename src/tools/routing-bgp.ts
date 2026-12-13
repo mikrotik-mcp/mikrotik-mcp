@@ -1,8 +1,15 @@
+import {
+  DANGEROUS,
+  WRITE_IDEMPOTENT,
+  WRITE,
+  READ,
+  DESTRUCTIVE,
+  defineTool,
+} from "../core/registry";
 /** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
 import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
   yesno,
@@ -582,6 +589,65 @@ export const routingBgpTools: ToolModule = [
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No BGP advertisements found." : `BGP ADVERTISEMENTS:\n\n${result}`;
+    },
+  }),
+  defineTool({
+    name: "manage_bgp_session",
+
+    title: "Request one BGP session operation",
+    annotations: DANGEROUS,
+    description:
+      "Clear one session flag, request a route refresh, resend one address family, or save already retained advertisements to a new local PCAP. Refresh and resend can affect route processing. Export requires output.keep-sent-attributes and does not change it. Verify the session immediately before use. Omit confirm_target to preview.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      action: z.enum(["clear", "refresh", "resend", "dump-saved-advertisements"]),
+      afi: z.enum(["ip", "ipv6", "l2vpn", "vpnv4"]).optional(),
+      flag: z
+        .enum([
+          "input-last-notification",
+          "limit-exceeded",
+          "output-last-notification",
+          "refused-cap-opt",
+          "stopped",
+        ])
+        .optional(),
+      save_to: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,56}\.pcap$/)
+        .optional(),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe("Repeat action, ID and argument separated by spaces."),
+    },
+    async handler(a, ctx) {
+      const action = z
+        .enum(["clear", "refresh", "resend", "dump-saved-advertisements"])
+        .parse(a.action);
+      const arg =
+        action === "clear" ? a.flag : action === "dump-saved-advertisements" ? a.save_to : a.afi;
+      if (!arg || [a.afi, a.flag, a.save_to].filter(Boolean).length !== 1)
+        return "Error: Supply exactly one matching flag, afi or save_to.";
+      const target = [action, a.id, arg].join(" ");
+      if (a.confirm_target !== undefined && a.confirm_target !== target)
+        return "Error: Verify the action, session and argument.";
+      const check = new Cmd("/routing bgp session print count-only where").set(".id", a.id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Refresh BGP sessions.";
+      if (!a.confirm_target) return `Preview only. Confirm ${target} after reviewing the session.`;
+      if (a.save_to) {
+        const count = new Cmd("/file print count-only where").set("name", a.save_to);
+        if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "0")
+          return "Error: Cannot confirm a new file name.";
+      }
+      const cmd = new Cmd(`/routing bgp session ${action}`)
+        .set("numbers", a.id)
+        .opt("flag", a.flag)
+        .opt("afi", a.afi)
+        .opt("save-to", a.save_to);
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+      if (looksLikeError(result)) return "Error: RouterOS rejected the BGP session operation.";
+      return "Request accepted. Verify session status or file before retrying.";
     },
   }),
 ];
