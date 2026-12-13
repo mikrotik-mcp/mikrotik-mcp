@@ -302,4 +302,44 @@ export const dhcpTools: ToolModule = [
       return isEmpty(result) ? "No matching DHCP networks." : result;
     },
   }),
+  defineTool({
+    name: "add_dhcp_alert",
+
+    title: "Create a DHCP server alert",
+    annotations: WRITE,
+    description:
+      "Create a DHCP server alert on one interface. Set an optional list of trusted server MAC addresses and alert timeout. Does not install a script. Verify the interface before deploying as the router may send DHCP discovery requests.",
+    inputSchema: {
+      interface: z.string().min(1),
+      valid_servers: z
+        .array(z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i))
+        .min(1)
+        .max(128)
+        .optional(),
+      alert_timeout: z.string().min(1).optional(),
+      disabled: z.boolean().default(false),
+      comment: z.string().optional(),
+    },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/ip dhcp-server alert add")
+        .set("interface", a.interface)
+        .opt("alert-timeout", a.alert_timeout)
+        .bool("disabled", a.disabled)
+        .opt("comment", a.comment);
+      if (a.valid_servers) cmd.set("valid-server", a.valid_servers.join(",").toUpperCase());
+      const result = (
+        await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx)
+      ).trim();
+      if (looksLikeError(result)) return "Error: DHCP alert rejected.";
+      if (!/^\*[0-9A-Fa-f]+$/.test(result))
+        return "Error: Creation unconfirmed. Refresh the alert list before retrying.";
+      const check = new Cmd("/ip dhcp-server alert print count-only where")
+        .set(".id", result)
+        .raw("and")
+        .set("interface", a.interface);
+      return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1"
+        ? `DHCP alert verified: ${result}`
+        : "Error: DHCP alert not verified. Refresh before retrying.";
+    },
+  }),
 ];

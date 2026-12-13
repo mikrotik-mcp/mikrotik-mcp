@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_dhcp_alert",
+  "type": "object",
+  "properties": {
+    "interface": {
+      "type": "string",
+      "minLength": 1
+    },
+    "valid_servers": {
+      "minItems": 1,
+      "maxItems": 128,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+      }
+    },
+    "alert_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "disabled": {
+      "default": false,
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string"
+    }
+  },
+  "required": ["interface", "disabled"],
+  "additionalProperties": false
+}

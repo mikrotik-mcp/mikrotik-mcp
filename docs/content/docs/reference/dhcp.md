@@ -12,6 +12,7 @@ description: "DHCP servers, networks and pools (`/ip dhcp-server`)."
 - [Create IP Address Pool](#create_dhcp_pool)
 - [Remove DHCP Server Instance](#remove_dhcp_server)
 - [List IPv4 DHCP Networks](#list_dhcp_networks)
+- [Create a DHCP server alert](#add_dhcp_alert)
 
 ## create_dhcp_server
 
@@ -125,3 +126,17 @@ Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server
 | Parameter | Required | Definition                                                                                                                                                                                             |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `network` | No       | `{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}` |
+
+## add_dhcp_alert
+
+**Create a DHCP server alert** · Risk: **write**
+
+Create a DHCP server alert on one interface. Set an optional list of trusted server MAC addresses and alert timeout. Does not install a script. Verify the interface before deploying as the router may send DHCP discovery requests.
+
+| Parameter       | Required | Definition                                                                                                            |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `interface`     | Yes      | `{"type":"string","minLength":1}`                                                                                     |
+| `valid_servers` | No       | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}}` |
+| `alert_timeout` | No       | `{"type":"string","minLength":1}`                                                                                     |
+| `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                                                                  |
+| `comment`       | No       | `{"type":"string"}`                                                                                                   |

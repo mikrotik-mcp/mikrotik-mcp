@@ -23,3 +23,28 @@ test("does not mistake a denied DHCP query for an empty list", async () => {
   command.mockResolvedValueOnce("failure: no permission");
   expect(await run("list_dhcp_networks")).toContain("Error:");
 });
+
+test("DHCP alerts use a validated MAC list and verify the returned ID on the requested interface", async () => {
+  await expect(
+    run("add_dhcp_alert", { interface: "lan", valid_servers: ["bad"] }),
+  ).rejects.toThrow();
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  expect(
+    await run("add_dhcp_alert", {
+      interface: "lan",
+      valid_servers: ["02:00:00:00:00:ab"],
+      disabled: true,
+    }),
+  ).toContain("verified");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    ":put [/ip dhcp-server alert add interface=lan disabled=yes valid-server=02:00:00:00:00:AB]",
+  );
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/ip dhcp-server alert print count-only where .id=*F and interface=lan",
+  );
+});
+test("an invalid alert ID is never reused as selector", async () => {
+  command.mockResolvedValueOnce("*A *B");
+  expect(await run("add_dhcp_alert", { interface: "lan" })).toContain("unconfirmed");
+  expect(command).toHaveBeenCalledTimes(1);
+});

@@ -732,7 +732,8 @@
         "create_dhcp_network",
         "create_dhcp_pool",
         "remove_dhcp_server",
-        "list_dhcp_networks"
+        "list_dhcp_networks",
+        "add_dhcp_alert"
       ]
     },
     {
@@ -5718,6 +5719,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "add_dhcp_alert",
+      "module": "dhcp",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "list_dhcp_clients",
