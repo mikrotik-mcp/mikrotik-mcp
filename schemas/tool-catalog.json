@@ -2740,7 +2740,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read one page of selected, non-secret fields and .id values from a supported RouterOS v7 table. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
+      "description": "Read one page of selected, non-secret fields and .id values from a supported RouterOS v7 table. Includes User Manager payments, routing tables, DNS cache metadata, Dude inventory, bridge MST, VXLAN VTEPs, DNS adlists and forwarders, HotSpot, DHCP options, routing, Wi-Fi, container layers, switch host/VLAN tables, switch QoS ports and profiles, powerline, PTP, BFD key metadata, EVPN and optional packages. Use the exact slash-separated menu enum. Results are projections, not full configurations. Missing package or device support returns an error.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2748,6 +2748,20 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/ethernet/switch/egress-vlan-translation",
+              "/interface/ethernet/switch/ingress-vlan-translation",
+              "/interface/ethernet/switch/host",
+              "/interface/ethernet/switch/shaper",
+              "/interface/ethernet/switch/trunk",
+              "/interface/ethernet/switch/vlan",
+              "/interface/ethernet/switch/qos/profile",
+              "/interface/ethernet/switch/qos/port",
+              "/interface/pwr-line",
+              "/ip/cloud/back-to-home-file",
+              "/routing/bfd/authentication",
+              "/routing/bgp/evpn/esi",
+              "/system/ptp",
+              "/system/resource/irq/rps",
               "/caps-man/rates",
               "/certificate/builtin",
               "/certificate/scep-server",

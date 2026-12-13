@@ -82,3 +82,19 @@ test.each([
     );
   },
 );
+
+test.each([
+  ["/routing/bfd/authentication", "key-id"],
+  ["/ip/cloud/back-to-home-file", "expires"],
+  ["/interface/ethernet/switch/qos/profile", "pcp"],
+])("optional %s never forwards unrelated secrets", async (menu, field) => {
+  command.mockResolvedValueOnce(
+    JSON.stringify({
+      total: 1,
+      rows: [{ [field]: 3, key: "secret", url: "private", "direct-url": "private" }],
+    }),
+  );
+  const result = await run({ menu });
+  expect(JSON.parse(result as string).rows).toEqual([{ [field]: 3 }]);
+  expect(command.mock.calls[0]?.[0]).not.toMatch(/[,=](?:url|key|direct-url)[, ]/);
+});

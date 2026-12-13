@@ -1,5 +1,23 @@
 /** Static menu allowlists shared by tool schemas and CLI discovery. */
 export const inventoryFields = {
+  // Optional hardware and package menus in the MikroTik CLI manual.
+
+  "/interface/ethernet/switch/egress-vlan-translation":
+    "ports,service-vid,customer-vid,new-service-vid,new-customer-vid,swap-vids",
+  "/interface/ethernet/switch/ingress-vlan-translation":
+    "ports,service-vid,customer-vid,new-service-vid,new-customer-vid,swap-vids",
+  "/interface/ethernet/switch/host": "switch,mac-address,ports,vlan-id,drop,mirror",
+  "/interface/ethernet/switch/shaper": "port,target,meter-unit,rate,burst",
+  "/interface/ethernet/switch/trunk": "name,member-ports",
+  "/interface/ethernet/switch/vlan": "vlan-id,ports",
+  "/interface/ethernet/switch/qos/profile": "name,pcp,dscp,traffic-class,automap,hw-id",
+  "/interface/ethernet/switch/qos/port": "profile,map,trust-l2,trust-l3,tx-manager",
+  "/interface/pwr-line": "name,mtu,mac-address,loop-protect-status,rx-bytes,tx-bytes",
+  "/ip/cloud/back-to-home-file": "path,allow-uploads,expires,downloads",
+  "/routing/bfd/authentication": "keyring,key-id,type,transmit-after,accept-before",
+  "/routing/bgp/evpn/esi": "esi,bond,peers,bds",
+  "/system/ptp": "name,priority1,priority2,delay-mode,transport,profile,domain,ptp-mode",
+  "/system/resource/irq/rps": "interface,disabled",
   "/caps-man/rates":
     "name,basic,supported,ht-basic-mcs,ht-supported-mcs,vht-basic-mcs,vht-supported-mcs",
   "/certificate/builtin": "common-name,issuer,country,days-valid,invalid-after,invalid-before",

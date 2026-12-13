@@ -86,3 +86,9 @@ Some actions can interrupt traffic, invalidate a certificate, replace settings o
 Use `run_routeros_service_action` with an enumerated action such as `/ip/dns/adlist/reload`. Omitting `confirm_action` previews the scope locally without contacting the router. To proceed, select the device again, provide the reason and repeat the complete path in `confirm_action`. Use a service-specific tool when only one item should change.
 
 Clearing an IoT buffer affects all stored entries in that buffer. Reset operations can restore defaults across the selected service. Back up configurations before resets. Limit system tracing to an approved diagnostic window, stop it explicitly with `/system/rtrace/stop` and keep any trace files private. A timeout leaves completion uncertain.
+
+## Hardware and optional package inventory
+
+`read_routeros_table` can project model-specific tables documented in the [MikroTik CLI reference](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/). For example, use `/interface/ethernet/switch/qos/profile` for traffic classes and `/interface/ethernet/switch/qos/port` for profile assignments. A switch chip may have different fields or no such menu. These paths are based on the manual and tested with mocked responses. Verify them on the intended model before relying on them.
+
+The BFD authentication view excludes keys. The Back To Home file projection omits share URLs and keys. These views support inventory only. They do not provision keys, publish files or modify switch settings.
