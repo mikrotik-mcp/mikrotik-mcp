@@ -29,3 +29,67 @@ test("refuses path traversal and existing files", async () => {
   expect(await run("export_certificate", { name: "site", file_name: "site" })).toContain("Error:");
   expect(command).toHaveBeenCalledTimes(2);
 });
+
+test.each([
+  [
+    { action: "acme", name: "vpn", domain: "vpn.example.org" },
+    "acme vpn vpn.example.org",
+    ["0"],
+    "add-acme name=vpn domain-names=vpn.example.org",
+  ],
+  [
+    {
+      action: "scep",
+      name: "vpn",
+      template: "test",
+      url: "https://ca.example.org/scep",
+      challenge_password: "private",
+    },
+    "scep vpn ca.example.org",
+    ["0", "1"],
+    "add-scep name=vpn template=test",
+  ],
+  [
+    { action: "create", template: "test", key_passphrase: "private-123456" },
+    "create test",
+    ["1", "0", "0"],
+    "create-certificate-request template=test",
+  ],
+  [
+    { action: "sign", file: "req.csr", ca: "root", days: 90, subject_verified: true },
+    "sign root req.csr",
+    ["1", "1"],
+    "sign-certificate-request ca=root file-name=req.csr days-valid=90 digest-algorithm=sha256",
+  ],
+  [
+    { action: "grant", id: "*A", fingerprint: "a".repeat(64) },
+    `grant *A ${"a".repeat(64)}`,
+    ["1"],
+    "scep-server requests grant numbers=*A",
+  ],
+] as const)(
+  "certificate operation %j checks target before any action",
+  async (request, confirm_target, checks, expected) => {
+    expect(
+      await run("request_certificate_operation", { request, confirm_target: "other" }),
+    ).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    for (const reply of checks) command.mockResolvedValueOnce(reply);
+    command.mockResolvedValueOnce("private");
+    const result = await run("request_certificate_operation", { request, confirm_target });
+    expect(result).toContain("submitted");
+    expect(result).not.toContain("private");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`/certificate ${expected}`);
+  },
+);
+test("SCEP grants stop on a changed fingerprint", async () => {
+  const fingerprint = "a".repeat(64);
+  command.mockResolvedValueOnce("0");
+  expect(
+    await run("request_certificate_operation", {
+      request: { action: "grant", id: "*1", fingerprint },
+      confirm_target: `grant *1 ${fingerprint}`,
+    }),
+  ).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
+});

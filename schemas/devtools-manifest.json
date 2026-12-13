@@ -1557,7 +1557,8 @@
         "sign_certificate",
         "remove_certificate",
         "import_certificate",
-        "export_certificate"
+        "export_certificate",
+        "request_certificate_operation"
       ]
     },
     {
@@ -9260,6 +9261,14 @@
     },
     {
       "name": "export_certificate",
+      "module": "certificate",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "request_certificate_operation",
       "module": "certificate",
       "group": "Security",
       "noDevice": false,

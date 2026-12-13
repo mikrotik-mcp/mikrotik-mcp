@@ -438,6 +438,11 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("certificate scep-server requests grant", "request_certificate_operation");
+tableRoutes.set("certificate sign-certificate-request", "request_certificate_operation");
+tableRoutes.set("certificate create-certificate-request", "request_certificate_operation");
+tableRoutes.set("certificate add-scep", "request_certificate_operation");
+tableRoutes.set("certificate add-acme", "request_certificate_operation");
 tableRoutes.set("interface wireless setup-repeater", "manage_radio_association");
 tableRoutes.set("interface wifi roam", "manage_radio_association");
 tableRoutes.set("interface wireless wps-client", "manage_radio_association");

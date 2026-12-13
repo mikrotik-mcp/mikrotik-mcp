@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1278,
+  "toolCount": 1279,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1131,7 +1131,8 @@
         "sign_certificate",
         "remove_certificate",
         "import_certificate",
-        "export_certificate"
+        "export_certificate",
+        "request_certificate_operation"
       ]
     },
     {
