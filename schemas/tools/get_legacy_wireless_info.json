@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "get_legacy_wireless_info",
+  "type": "object",
+  "properties": {
+    "topic": {
+      "type": "string",
+      "enum": [
+        "allowed-channels",
+        "country-info",
+        "hw-info",
+        "country-list",
+        "scan-list",
+        "default-scan-list"
+      ]
+    },
+    "interface": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Legacy wireless interface"
+    },
+    "country": {
+      "type": "string",
+      "minLength": 1
+    },
+    "band": {
+      "type": "string",
+      "minLength": 1
+    },
+    "channel_width": {
+      "type": "string",
+      "minLength": 1
+    },
+    "antenna_gain": {
+      "type": "integer",
+      "minimum": -128,
+      "maximum": 127
+    },
+    "dfs_mode": {
+      "type": "string",
+      "minLength": 1
+    },
+    "frequency_mode": {
+      "type": "string",
+      "minLength": 1
+    },
+    "installation": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["topic"],
+  "additionalProperties": false
+}

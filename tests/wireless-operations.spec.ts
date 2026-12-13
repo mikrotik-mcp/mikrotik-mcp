@@ -26,3 +26,26 @@ test("reads regulatory data for radio zero and quotes the country", async () => 
   command.mockResolvedValueOnce("failure: no matching radio");
   expect(await run("get_wifi_radio_reg_info", { radio: "*A", country: "test" })).toMatch(/^Error/);
 });
+
+test("legacy wireless information is a bounded info lookup, including zero antenna gain", async () => {
+  const name = "get_legacy_wireless_info";
+  for (const input of [
+    { topic: "country-info" },
+    { topic: "hw-info" },
+    { topic: "country-list", band: "bad" },
+  ])
+    expect(await run(name, input)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("supported");
+  for (const [topic, options, tail] of [
+    ["country-list", {}, ""],
+    ["country-info", { country: "Canada" }, " country=Canada"],
+    ["hw-info", { interface: "wlan1" }, " interface=wlan1"],
+    ...["allowed-channels", "scan-list", "default-scan-list"].map(
+      (topic) => [topic, { antenna_gain: 0 }, " antenna-gain=0"] as const,
+    ),
+  ] as const) {
+    expect(await run(name, { topic, ...options })).toBe("supported");
+    expect(command.mock.calls.at(-1)?.[0]).toBe(`/interface wireless info ${topic}${tail}`);
+  }
+});

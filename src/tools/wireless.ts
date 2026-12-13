@@ -1261,4 +1261,65 @@ For legacy systems:
       return raw;
     },
   }),
+  defineTool({
+    name: "get_legacy_wireless_info",
+
+    title: "Read legacy wireless country and channel information",
+    annotations: READ,
+    description:
+      "Read /interface wireless info on legacy drivers. List countries, obtain country limits, hardware capabilities or permitted channel/scan lists. These are configuration lookups and never initiate a live wireless scan. For modern radios use get_wifi_radio_reg_info.",
+    inputSchema: {
+      topic: z.enum([
+        "allowed-channels",
+        "country-info",
+        "hw-info",
+        "country-list",
+        "scan-list",
+        "default-scan-list",
+      ]),
+      interface: interfaceName("Legacy wireless interface").optional(),
+      country: z.string().trim().min(1).optional(),
+      band: z.string().min(1).optional(),
+      channel_width: z.string().min(1).optional(),
+      antenna_gain: z.number().int().min(-128).max(127).optional(),
+      dfs_mode: z.string().min(1).optional(),
+      frequency_mode: z.string().min(1).optional(),
+      installation: z.string().min(1).optional(),
+    },
+    async handler(a, ctx) {
+      const channel = ["allowed-channels", "scan-list", "default-scan-list"].includes(a.topic);
+      if (
+        !channel &&
+        [
+          a.band,
+          a.channel_width,
+          a.antenna_gain,
+          a.dfs_mode,
+          a.frequency_mode,
+          a.installation,
+        ].some((x) => x !== undefined)
+      )
+        return "Error: Channel filters are unavailable for this topic.";
+      if ((a.topic === "country-info" && !a.country) || (a.topic === "hw-info" && !a.interface))
+        return "Error: Specify the required country or interface.";
+      if (
+        !channel &&
+        ((a.country && a.topic !== "country-info") || (a.interface && a.topic !== "hw-info"))
+      )
+        return "Error: Wrong selector for this topic.";
+      const cmd = new Cmd(`/interface wireless info ${a.topic}`)
+        .opt("interface", a.interface)
+        .opt("country", a.country)
+        .opt("band", a.band)
+        .opt("channel-width", a.channel_width)
+        .opt("antenna-gain", a.antenna_gain)
+        .opt("dfs-mode", a.dfs_mode)
+        .opt("frequency-mode", a.frequency_mode)
+        .opt("installation", a.installation);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      if (looksLikeError(raw) || commandUnsupported(raw) || isEmpty(raw))
+        return "Error: No legacy wireless information available.";
+      return raw;
+    },
+  }),
 ];

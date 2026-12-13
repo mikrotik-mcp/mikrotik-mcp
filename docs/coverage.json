@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1242,
+  "toolCount": 1243,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -309,7 +309,8 @@
         "remove_wireless_access_list_entry",
         "update_wireless_interface",
         "list_wifi_countries",
-        "get_wifi_radio_reg_info"
+        "get_wifi_radio_reg_info",
+        "get_legacy_wireless_info"
       ]
     },
     {

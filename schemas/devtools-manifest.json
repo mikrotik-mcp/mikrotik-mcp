@@ -431,7 +431,8 @@
         "remove_wireless_access_list_entry",
         "update_wireless_interface",
         "list_wifi_countries",
-        "get_wifi_radio_reg_info"
+        "get_wifi_radio_reg_info",
+        "get_legacy_wireless_info"
       ]
     },
     {
@@ -4486,6 +4487,18 @@
     },
     {
       "name": "get_wifi_radio_reg_info",
+      "module": "wireless",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "get_legacy_wireless_info",
       "module": "wireless",
       "group": "Interfaces",
       "noDevice": false,

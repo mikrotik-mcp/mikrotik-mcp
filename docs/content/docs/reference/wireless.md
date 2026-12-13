@@ -28,6 +28,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Update Wireless Interface Settings](#update_wireless_interface)
 - [List Wi-Fi Regulatory Countries](#list_wifi_countries)
 - [Read Wi-Fi radio regulatory ranges](#get_wifi_radio_reg_info)
+- [Read legacy wireless country and channel information](#get_legacy_wireless_info)
 
 ## create_wireless_interface
 
@@ -332,3 +333,21 @@ Read the radio frequency ranges for a country on a specific modern Wi-Fi radio. 
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `radio`   | Yes      | Current radio number or stable ID `{"anyOf":[{"type":"integer","minimum":0,"maximum":9007199254740991},{"type":"string","pattern":"^\\*[0-9a-f]+$"}]}` |
 | `country` | Yes      | `{"type":"string","minLength":1,"maxLength":100}`                                                                                                      |
+
+## get_legacy_wireless_info
+
+**Read legacy wireless country and channel information** · Risk: **read**
+
+Read /interface wireless info on legacy drivers. List countries, obtain country limits, hardware capabilities or permitted channel/scan lists. These are configuration lookups and never initiate a live wireless scan. For modern radios use get_wifi_radio_reg_info.
+
+| Parameter        | Required | Definition                                                                                                              |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `topic`          | Yes      | `{"type":"string","enum":["allowed-channels","country-info","hw-info","country-list","scan-list","default-scan-list"]}` |
+| `interface`      | No       | Legacy wireless interface `{"type":"string","pattern":"^\\S+$"}`                                                        |
+| `country`        | No       | `{"type":"string","minLength":1}`                                                                                       |
+| `band`           | No       | `{"type":"string","minLength":1}`                                                                                       |
+| `channel_width`  | No       | `{"type":"string","minLength":1}`                                                                                       |
+| `antenna_gain`   | No       | `{"type":"integer","minimum":-128,"maximum":127}`                                                                       |
+| `dfs_mode`       | No       | `{"type":"string","minLength":1}`                                                                                       |
+| `frequency_mode` | No       | `{"type":"string","minLength":1}`                                                                                       |
+| `installation`   | No       | `{"type":"string","minLength":1}`                                                                                       |

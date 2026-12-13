@@ -436,6 +436,12 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("interface wireless info default-scan-list", "get_legacy_wireless_info");
+tableRoutes.set("interface wireless info scan-list", "get_legacy_wireless_info");
+tableRoutes.set("interface wireless info allowed-channels", "get_legacy_wireless_info");
+tableRoutes.set("interface wireless info hw-info", "get_legacy_wireless_info");
+tableRoutes.set("interface wireless info country-info", "get_legacy_wireless_info");
+tableRoutes.set("interface wireless info country-list", "get_legacy_wireless_info");
 tableRoutes.set("interface wifi radio reg-info", "get_wifi_radio_reg_info");
 tableRoutes.set("user-manager database save", "save_user_manager_database");
 tableRoutes.set("ip dhcp-server alert add", "add_dhcp_alert");

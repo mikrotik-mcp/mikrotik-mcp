@@ -221,7 +221,13 @@ test.each(cases)(
       expect(commandContext).toBe(ctx);
       expect(command).toContain(menu);
       expect(command).not.toMatch(/\b(?:add|set|remove|enable|disable|reset|save|import)\b/);
-      expect(command).toMatch(/\b(?:print|get|monitor|:put)\b/);
+      if (tool.name === "get_legacy_wireless_info") {
+        expect(command).toMatch(
+          /^\/interface wireless info (?:allowed-channels|country-list|country-info|hw-info|scan-list|default-scan-list)\b/,
+        );
+      } else {
+        expect(command).toMatch(/\b(?:print|get|monitor|:put)\b/);
+      }
     }
   },
 );
