@@ -1,3 +1,5 @@
+import { OperationForm } from "./routeros-operations";
+import type { Operation, RouterosCatalog } from "./routeros";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, ListTree, RefreshCw } from "lucide-react";
 import { Combobox, DetailList, RowDrawer, RowMenu, RowMore } from "./kit";
@@ -7,13 +9,13 @@ import {
   MonitorButton,
   MonitorEmpty,
   MonitorPanel,
+  MonitorNote,
   MonitorSearch,
   MonitorTabs,
   PageIntro,
   RouterPicker,
 } from "./monitoring-ui";
 import { RouterosWorkspace, runRouteros } from "./routeros";
-import type { RouterosCatalog } from "./routeros";
 
 type Row = Record<string, unknown>;
 type Kind = "tables" | "settings";
@@ -141,12 +143,32 @@ function Inventory({
         device={device}
         menu={menus.includes(menu) ? menu : ""}
         kind={kind}
+        operations={catalog.operations}
       />
     </div>
   );
 }
 
-function SnapshotViewer({ device, menu, kind }: { device: string; menu: string; kind: Kind }) {
+const rowLabels: Record<string, string> = {
+  monitor_routeros_item: "Monitor",
+  edit_routeros_item: "Edit row",
+  set_routeros_item_enabled: "Enable or disable",
+  move_routeros_item: "Move",
+  reset_routeros_counters: "Reset counters",
+  remove_routeros_item: "Remove row",
+};
+
+function SnapshotViewer({
+  device,
+  menu,
+  kind,
+  operations,
+}: {
+  device: string;
+  menu: string;
+  kind: Kind;
+  operations: Operation[];
+}) {
   const [data, setData] = useState<Snapshot>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -154,10 +176,26 @@ function SnapshotViewer({ device, menu, kind }: { device: string; menu: string; 
   const [previous, setPrevious] = useState<number[]>([]);
   const [selected, open] = useState<Row>();
   const table = kind === "tables";
+  const [action, choose] = useState<Operation>();
+  const [dirty, setDirty] = useState(false);
+  const available = operations.filter((op) => op.menus?.includes(menu));
+  const menuAction = available.find(
+    (op) => op.name === (table ? "add_routeros_item" : "configure_routeros_settings"),
+  );
+  const id = selected?.[".id"];
+  const actions =
+    table && typeof id === "string" && /^\*[a-f\d]+$/i.test(id)
+      ? available.filter((op) => rowLabels[op.name])
+      : [];
+  function close() {
+    open(undefined);
+    choose(undefined);
+  }
+
   async function read(offset: number, history: number[]) {
     setBusy(true);
     setError("");
-    open(undefined);
+    close();
     try {
       const reply = await runRouteros(
         device,
@@ -186,6 +224,7 @@ function SnapshotViewer({ device, menu, kind }: { device: string; menu: string; 
               rows,
             },
       );
+      setDirty(false);
       setPrevious(history);
       setQuery("");
     } catch {
@@ -235,16 +274,28 @@ function SnapshotViewer({ device, menu, kind }: { device: string; menu: string; 
               : "Only supported settings are returned."
         }
         extra={
-          <MonitorButton
-            variant="primary"
-            icon={<RefreshCw size={14} />}
-            disabled={!menu || busy}
-            onClick={() => void read(data?.offset ?? 0, previous)}
-          >
-            {busy ? "Reading…" : data ? "Refresh" : "Read snapshot"}
-          </MonitorButton>
+          <div className="flex flex-wrap gap-2">
+            {data && !dirty && !error && menuAction && (
+              <MonitorButton disabled={busy} onClick={() => choose(menuAction)}>
+                {table ? "Add row" : "Edit settings"}
+              </MonitorButton>
+            )}
+            <MonitorButton
+              variant="primary"
+              icon={<RefreshCw size={14} />}
+              disabled={!menu || busy}
+              onClick={() => void read(data?.offset ?? 0, previous)}
+            >
+              {busy ? "Reading…" : data ? "Refresh" : "Read snapshot"}
+            </MonitorButton>
+          </div>
         }
       >
+        {dirty && (
+          <MonitorNote tone="warn">
+            A change was submitted. Refresh to check the current state.
+          </MonitorNote>
+        )}
         {error && (
           <div role="alert" className="p-4 text-sm text-destructive">
             {error}
@@ -351,8 +402,8 @@ function SnapshotViewer({ device, menu, kind }: { device: string; menu: string; 
         )}
       </MonitorPanel>
       <RowDrawer
-        open={!!selected}
-        onClose={() => open(undefined)}
+        open={!!selected || !!action}
+        onClose={close}
         label="Snapshot details"
         title={menu}
         meta={device}
@@ -366,6 +417,40 @@ function SnapshotViewer({ device, menu, kind }: { device: string; menu: string; 
               mono: true,
             }))}
           />
+        )}
+        {!action && !busy && !error && !dirty && actions.length > 0 && (
+          <div className="flex flex-wrap gap-2 py-4">
+            {actions.map((op) => (
+              <MonitorButton
+                key={op.name}
+                size="sm"
+                onClick={() => choose(op)}
+                variant={op.name === "remove_routeros_item" ? "danger" : "glass"}
+              >
+                {rowLabels[op.name]}
+              </MonitorButton>
+            ))}
+          </div>
+        )}
+        {action && (
+          <div className="grid min-w-0 gap-3 py-4">
+            {selected && !dirty && (
+              <MonitorButton variant="ghost" onClick={() => choose(undefined)}>
+                Back to row
+              </MonitorButton>
+            )}
+            <OperationForm
+              key={action.name}
+              op={action}
+              device={device}
+              fixed={{
+                menu,
+                ...(selected ? { id } : {}),
+                ...(action.name === "reset_routeros_counters" ? { scope: "item" } : {}),
+              }}
+              onSubmitChange={() => setDirty(true)}
+            />
+          </div>
         )}
       </RowDrawer>
     </>

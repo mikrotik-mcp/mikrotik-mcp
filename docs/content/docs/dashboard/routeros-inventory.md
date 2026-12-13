@@ -18,3 +18,11 @@ The table shows up to 25 rows at a time. **Total rows** covers the whole table. 
 Select **Settings** and choose a menu such as **IPsec**. Open a property to inspect its value. Both views show selected fields and omit credentials. They cannot substitute for a configuration backup.
 
 The server checks module availability and access when reading. A listed menu may require a package, specific hardware or different RouterOS privileges. A failed refresh leaves the previous snapshot visible with an error. Read-only mode supports both views.
+
+## Act on a snapshot
+
+For an editable menu such as **DNS forwarders**, choose **Add row** or open an existing row. The drawer offers the actions registered for that menu. Depending on the router and enabled modules, these include monitoring, editing, toggling state, moving, resetting a single row's counters and removing a row. A missing or invalid internal ID prevents row actions. A runtime table may support removal even when it cannot create rows. Removing a Dot1X session can interrupt connectivity.
+
+For a supported settings menu, choose **Edit settings**. Select the properties and supply their values. The form keeps the menu and any selected row ID fixed, including after **Reset**. It never fills in the operator confirmations. Follow the [review process](/docs/dashboard/routeros-operations) before submitting.
+
+Once a change is submitted, close the drawer and **Refresh** before acting again. This also applies if the response was lost. A failed refresh keeps the previous data visible and disables actions. Read-only servers omit change controls.

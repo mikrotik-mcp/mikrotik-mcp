@@ -126,9 +126,21 @@ function Operations({
   );
 }
 
-export function OperationForm({ op, device }: { op: Operation; device: string }) {
+export function OperationForm({
+  op,
+  device,
+  fixed = {},
+  onSubmitChange,
+}: {
+  op: Operation;
+  device: string;
+  fixed?: Values;
+  onSubmitChange?: () => void;
+}) {
+  const [reset, clear] = useState(0);
+  const [submitted, setSubmitted] = useState(false);
   const [schema, setSchema] = useState<FormSchema>();
-  const [values, setValues] = useState<Values>({});
+  const [values, setValues] = useState<Values>(fixed);
   const [result, setResult] = useState<RouterosResult>();
   const [review, setReview] = useState<RouterosResult>();
   const write = op.risk !== "READ";
@@ -148,6 +160,10 @@ export function OperationForm({ op, device }: { op: Operation; device: string })
   async function run() {
     setBusy(true);
     setResult(undefined);
+    if (review && onSubmitChange) {
+      setSubmitted(true);
+      onSubmitChange();
+    }
     const reply = await runRouteros(device, op.name, values, {
       review: write && !review,
       confirmation: review?.confirmation,
@@ -156,7 +172,8 @@ export function OperationForm({ op, device }: { op: Operation; device: string })
     else {
       if (review) {
         setReview(undefined);
-        setValues({});
+        setValues(fixed);
+        clear((n) => n + 1);
       }
       setResult(reply);
     }
@@ -205,14 +222,25 @@ export function OperationForm({ op, device }: { op: Operation; device: string })
                 </MonitorButton>
               </div>
             </>
+          ) : submitted ? (
+            <MonitorNote tone="warn">
+              Refresh the snapshot before making another change.
+            </MonitorNote>
           ) : !schema ? (
             <MonitorEmpty compact title="Loading parameters…" />
           ) : (
             <>
               <fieldset disabled={busy} className="min-w-0">
                 <RouterosFields
-                  key={typeof values.menu === "string" ? values.menu : ""}
-                  schema={schema}
+                  key={reset}
+                  schema={{
+                    ...schema,
+                    properties: Object.fromEntries(
+                      Object.entries(schema.properties).filter(
+                        ([key]) => !Object.hasOwn(fixed, key),
+                      ),
+                    ),
+                  }}
                   values={values}
                   onChange={(v) => {
                     setValues(v);
@@ -226,7 +254,8 @@ export function OperationForm({ op, device }: { op: Operation; device: string })
                   variant="ghost"
                   icon={<RotateCcw size={14} />}
                   onClick={() => {
-                    setValues({});
+                    setValues(fixed);
+                    clear((n) => n + 1);
                     setResult(undefined);
                   }}
                 >

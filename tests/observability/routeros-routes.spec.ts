@@ -170,3 +170,24 @@ test("all reviewed operations expose a live schema with an audit reason when req
       expect(schema.menuFields["/ip/dns/forwarders"]).toBeDefined();
   }
 });
+
+test("snapshot actions respect menu support and current write permissions", async () => {
+  const actions = async (menu: string) => {
+    const { operations } = await call();
+    return operations
+      .filter((t: { menus?: string[] }) => t.menus?.includes(menu))
+      .map((t: { name: string }) => t.name);
+  };
+  expect(await actions("/ip/dns/forwarders")).toEqual(
+    expect.arrayContaining([
+      "add_routeros_item",
+      "edit_routeros_item",
+      "set_routeros_item_enabled",
+    ]),
+  );
+  for (const runtime of [menu, "/ip/proxy/cache-contents"])
+    expect(await actions(runtime)).toEqual(["remove_routeros_item"]);
+  expect(await actions("/ip/ipsec/settings")).toContain("configure_routeros_settings");
+  configure({ readOnly: true });
+  expect(await actions("/ip/dns/forwarders")).toEqual([]);
+});

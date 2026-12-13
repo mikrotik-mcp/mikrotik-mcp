@@ -3,7 +3,15 @@ import { rowSetFields, rowAddFields, globalSetFields } from "../core/routeros-co
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { registerTools, toolAccess } from "../core/registry";
-import { inventoryFields, settingsFields } from "../core/routeros-menus";
+import {
+  inventoryFields,
+  settingsFields,
+  monitorMenus,
+  stateMenus,
+  counterMenus,
+  moveMenus,
+  removableMenus,
+} from "../core/routeros-menus";
 import { getConfig } from "../core/runtime";
 import { auditArguments, riskOf } from "./event";
 import { moduleCatalog, selectToolModules } from "../tools";
@@ -140,6 +148,18 @@ function review(digest: string) {
   return token;
 }
 
+// Only offer actions where the inventory and the operation agree on the menu.
+const actionMenus = new Map<string, readonly string[]>([
+  ["monitor_routeros_item", monitorMenus],
+  ["reset_routeros_counters", counterMenus],
+  ["move_routeros_item", moveMenus],
+  ["set_routeros_item_enabled", stateMenus],
+  ["remove_routeros_item", removableMenus],
+  ["edit_routeros_item", Object.keys(rowSetFields)],
+  ["add_routeros_item", Object.keys(rowAddFields)],
+  ["configure_routeros_settings", Object.keys(globalSetFields)],
+]);
+
 const labels = new Map(
   moduleCatalog.flatMap((m) => m.tools.map((t) => [t.name, m.label] as const)),
 );
@@ -199,6 +219,14 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
             description: t.description,
             risk: riskOf(t.annotations),
             module: labels.get(t.name),
+            menus: actionMenus
+              .get(t.name)
+              ?.filter((menu) =>
+                Object.hasOwn(
+                  t.name === "configure_routeros_settings" ? settingsFields : inventoryFields,
+                  menu,
+                ),
+              ),
           })),
         defaultRouter: cfg.defaultDevice,
         tables: tools.some((t) => t.name === "read_routeros_table")

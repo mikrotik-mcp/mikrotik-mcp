@@ -2554,7 +2554,7 @@
         "ui/observability/routeros-inventory.tsx",
         "src/observability/routeros-routes.ts"
       ],
-      "reviewScope": "Menu and router selection, safe projections, pagination and row details."
+      "reviewScope": "Menu and router selection, safe projections, pagination, fixed row targets and refresh after changes."
     },
     {
       "id": "routeros-operations",

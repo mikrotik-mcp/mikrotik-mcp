@@ -11,6 +11,7 @@ export interface Operation {
   description: string;
   risk: Risk;
   module: string;
+  menus?: string[];
 }
 export interface RouterosCatalog {
   operations: Operation[];
