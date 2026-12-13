@@ -1,6 +1,6 @@
 ---
 title: "Wireless"
-description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monitoring and approved RF surveys (wifi, wifiwave2 and legacy wireless). Legacy access-list tools are stubs."
+description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monitoring and approved RF surveys (wifi, wifiwave2 and legacy wireless). Manage client access rules by MAC and stable ID."
 ---
 
 ## Tools
@@ -24,7 +24,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Assign a Wi-Fi Security Profile](#set_wireless_security_profile)
 - [Add a Wi-Fi Access Rule](#create_wireless_access_list)
 - [List Wi-Fi Access Rules](#list_wireless_access_list)
-- [Remove Wireless Access List Entry (Legacy v6 Only — Not Implemented)](#remove_wireless_access_list_entry)
+- [Remove a Wi-Fi Access Rule](#remove_wireless_access_list_entry)
 - [Update Wireless Interface Settings](#update_wireless_interface)
 - [List Wi-Fi Regulatory Countries](#list_wifi_countries)
 
@@ -257,13 +257,13 @@ List ordered /interface wifi access-list or legacy wireless client access rules 
 
 ## remove_wireless_access_list_entry
 
-**Remove Wireless Access List Entry (Legacy v6 Only — Not Implemented)** · Risk: **destructive**
+**Remove a Wi-Fi Access Rule** · Risk: **destructive**
 
-Stub for removing a `/interface wireless access-list` entry by ID — a RouterOS v6 concept. On RouterOS v7 devices always returns a not-supported message; on v6 also not implemented. The entry_id would take the `.id` from list_wireless_access_list if that were implemented. For v7 access control use list_filter_rules and remove_filter_rule instead.
+Delete one modern or legacy client access rule by its stable .id from list_wireless_access_list. Numeric display positions are not accepted.
 
-| Parameter  | Required | Definition          |
-| ---------- | -------- | ------------------- |
-| `entry_id` | Yes      | `{"type":"string"}` |
+| Parameter  | Required | Definition                                     |
+| ---------- | -------- | ---------------------------------------------- |
+| `entry_id` | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}` |
 
 ## update_wireless_interface
 

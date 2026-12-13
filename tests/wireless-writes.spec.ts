@@ -163,3 +163,10 @@ test("rejects malformed MACs before issuing a command", async () => {
   ).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+
+test("removes by stable access ID and checks it disappeared", async () => {
+  await expect(run("remove_wireless_access_list_entry", { entry_id: "1" })).rejects.toThrow();
+  for (const value of ["1", "1", "", "0"]) command.mockResolvedValueOnce(value);
+  expect(await run("remove_wireless_access_list_entry", { entry_id: "*A" })).toContain("removed");
+  expect(command.mock.calls[2]?.[0]).toBe("/interface wifi access-list remove numbers=*A");
+});

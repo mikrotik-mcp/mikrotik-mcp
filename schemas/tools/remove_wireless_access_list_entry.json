@@ -4,7 +4,8 @@
   "type": "object",
   "properties": {
     "entry_id": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^\\*[0-9a-f]+$"
     }
   },
   "required": ["entry_id"],

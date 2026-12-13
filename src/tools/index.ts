@@ -438,7 +438,7 @@ export const moduleCatalog: ModuleInfo[] = [
     slug: "wireless",
     group: "Interfaces",
     description:
-      "Wi-Fi SSID/security profiles, non-disruptive runtime channel monitoring and approved RF surveys (wifi, wifiwave2 and legacy wireless). Legacy access-list tools are stubs.",
+      "Wi-Fi SSID/security profiles, non-disruptive runtime channel monitoring and approved RF surveys (wifi, wifiwave2 and legacy wireless). Manage client access rules by MAC and stable ID.",
     tools: wirelessTools,
   },
   {

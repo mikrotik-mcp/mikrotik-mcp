@@ -906,20 +906,27 @@ For legacy systems:
 
   defineTool({
     name: "remove_wireless_access_list_entry",
-    title: "Remove Wireless Access List Entry (Legacy v6 Only — Not Implemented)",
+    title: "Remove a Wi-Fi Access Rule",
     annotations: DESTRUCTIVE,
     description:
-      "Stub for removing a `/interface wireless access-list` entry by ID — a RouterOS v6 concept. " +
-      "On RouterOS v7 devices always returns a not-supported message; on v6 also not implemented. " +
-      "The entry_id would take the `.id` from list_wireless_access_list if that were implemented. " +
-      "For v7 access control use list_filter_rules and remove_filter_rule instead.",
-    inputSchema: { entry_id: z.string() },
-    async handler(_a, ctx) {
-      const interfaceType = await detectWirelessInterfaceType(ctx);
-      if (interfaceType && V7_WIFI.includes(interfaceType)) {
-        return "Access lists are configured differently in RouterOS v7.x.";
-      }
-      return "Legacy access list removal not implemented in this version.";
+      "Delete one modern or legacy client access rule by its stable .id from list_wireless_access_list. Numeric display positions are not accepted.",
+    inputSchema: { entry_id: z.string().regex(/^\*[0-9a-f]+$/i) },
+    async handler(a, ctx) {
+      const path = await detectWirelessInterfaceType(ctx);
+      if (!path) return "Error: No wireless interface support detected on this device.";
+      const check = new Cmd(`${path} access-list print count-only where`)
+        .set(".id", a.entry_id)
+        .build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Access rule not found or verification failed.";
+      const result = await executeMikrotikCommand(
+        new Cmd(`${path} access-list remove`).set("numbers", a.entry_id).build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: RouterOS rejected access rule removal.";
+      return (await executeMikrotikCommand(check, ctx)).trim() === "0"
+        ? "Wi-Fi access rule removed."
+        : "Error: Access rule removal not confirmed.";
     },
   }),
 

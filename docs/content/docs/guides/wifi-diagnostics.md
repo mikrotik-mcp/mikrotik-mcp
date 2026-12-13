@@ -156,3 +156,6 @@ lists connected clients and cannot establish which rules are configured.
 `mac`. Supply `action` as `accept` or `reject`. Limit scope with `interface`.
 An earlier matching rule can override the appended rule. A returned ID confirms
 creation only. Check rule order and the actual client state separately.
+
+`remove_wireless_access_list_entry(entry_id)` requires a stable internal ID
+such as `*A`. Refresh the list on the selected device before deleting a rule.

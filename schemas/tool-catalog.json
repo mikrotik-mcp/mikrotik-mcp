@@ -6231,20 +6231,21 @@
     },
     {
       "name": "remove_wireless_access_list_entry",
-      "title": "Remove Wireless Access List Entry (Legacy v6 Only — Not Implemented)",
+      "title": "Remove a Wi-Fi Access Rule",
       "risk": "destructive",
       "annotations": {
         "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Stub for removing a `/interface wireless access-list` entry by ID — a RouterOS v6 concept. On RouterOS v7 devices always returns a not-supported message; on v6 also not implemented. The entry_id would take the `.id` from list_wireless_access_list if that were implemented. For v7 access control use list_filter_rules and remove_filter_rule instead.",
+      "description": "Delete one modern or legacy client access rule by its stable .id from list_wireless_access_list. Numeric display positions are not accepted.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "entry_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\*[0-9a-f]+$"
           }
         },
         "required": ["entry_id"],
