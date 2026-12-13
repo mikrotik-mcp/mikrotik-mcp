@@ -115,7 +115,7 @@ test("a populated Dot1X session retains its implicit ID and leading zeros withou
     "/interface dot1x server active print as-value proplist=interface,session-id,vlan-id from=$page",
   );
   expect(command.mock.calls[0]?.[0]).toContain("options=json.no-string-conversion");
-  expect(JSON.parse(String(output))).toEqual({
+  expect(JSON.parse(typeof output === "string" ? output : output.text)).toEqual({
     menu,
     total: 1,
     offset: 0,
@@ -123,4 +123,44 @@ test("a populated Dot1X session retains its implicit ID and leading zeros withou
     fields: [".id", "interface", "session-id", "vlan-id"],
     rows: [session],
   });
+});
+
+test("proxy cache pages select the requested IDs and omit cached URIs", async () => {
+  const menu = "/ip/proxy/cache-contents";
+  const source = [
+    {
+      ".id": "*27B28DBF",
+      "file-size": 10,
+      "last-accessed-time": "18:05:43",
+      "last-modified-time": "18:05:43",
+    },
+    {
+      ".id": "*97D048D7",
+      "file-size": 10,
+      "last-accessed-time": "18:08:08",
+      "last-modified-time": "18:08:07",
+    },
+  ];
+  for (const offset of [0, 1, 2]) {
+    const rows = source.slice(offset, offset + 1);
+    command.mockResolvedValueOnce(
+      JSON.stringify({ total: 2, rows: rows.map((row) => ({ ...row, uri: "private" })) }),
+    );
+    const output = await run({ menu, offset, limit: 1 });
+    const query = command.mock.calls.at(-1)?.[0];
+    expect(query).toContain(`[:pick $ids ${offset} ${offset + 1}]`);
+    expect(query).toContain("[:len $page]>0");
+    expect(query).toContain(
+      "/ip proxy cache-contents print as-value proplist=file-size,last-accessed-time,last-modified-time where .id in $page",
+    );
+    expect(query).not.toContain("from=$page");
+    expect(JSON.parse(typeof output === "string" ? output : output.text)).toEqual({
+      menu,
+      offset,
+      rows,
+      total: 2,
+      next: offset === 0 ? 1 : null,
+      fields: [".id", "file-size", "last-accessed-time", "last-modified-time"],
+    });
+  }
 });

@@ -70,7 +70,8 @@ export const inventoryTools: ToolModule = [
       const read = new Cmd(`${base} print as-value`)
         // CHR emits .id implicitly for as-value. Listing it as a CLI value-name rejects nonempty pages.
         .set("proplist", fields)
-        .raw("from=$page")
+        // CHR 7.25.3 interrupts cache reads using from=. Filter by the already bounded ID page.
+        .raw(a.menu === "/ip/proxy/cache-contents" ? "where .id in $page" : "from=$page")
         .build();
       const command = new Cmd(
         `:do { :local ids [${find}]; :local page [:pick $ids ${a.offset} ${end}]; :local rows [:toarray ""]; :if ([:len $page]>0) do={ :set rows [${read}] }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]}] }`,

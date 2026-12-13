@@ -131,6 +131,8 @@ On an isolated RouterOS 7.25.3 ARM64 CHR, both empty tables returned zero rows t
 
 With an authenticated EAP-PEAP client on a second virtual port and a local RADIUS service, the active 802.1X table contained one session. On the same CHR release, `add copy-from` returned error (3) both with the live row ID and with the result of `find`. The item ID, session ID and count were unchanged. Use `read_routeros_table` for the session view. RouterOS includes the internal ID in `print as-value` automatically. Explicitly requesting `.id` in the CLI field list fails when the table contains rows.
 
+With a cacheable response from a local HTTP server, the proxy cache contained one object. Both the explicit live ID and the ID returned by `find` produced error (3) on `add copy-from`. The original entry remained the only row. After caching another file, the inventory reader returned two distinct IDs on separate one-row pages and an empty third page. This menu uses an ID filter on the router because `from` interrupted reads of populated cache entries on CHR 7.25.3. The projection omits URLs.
+
 For traffic diagnostics, read existing stream statistics. For compliance reviews, `list_calea_rules` reads firewall and bridge rule state and counters. These inspection tools do not generate packets or configure interception. The legacy radio counter tool does not save captures or enumerate stations.
 
 ## Check the target before maintenance
