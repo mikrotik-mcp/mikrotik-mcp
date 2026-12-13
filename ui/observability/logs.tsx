@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
@@ -302,6 +302,94 @@ function useSources() {
   };
 }
 
+const MAX_HIGHLIGHTS = 12;
+
+/** Keep a burst of packets from lighting up the entire scrollback. */
+function trimHighlights(list: HTMLElement, incoming: number) {
+  const effects = list.getAnimations({ subtree: true });
+  // Each tint owns its sweep. Avoid touching focus, selection or other controls.
+  const tints = effects.filter((effect) => effect.id === "log-tint");
+  const surplus = tints.length + incoming - MAX_HIGHLIGHTS;
+  if (surplus <= 0) return;
+  for (const effect of tints.slice(0, surplus)) {
+    const target = (effect.effect as KeyframeEffect | null)?.target;
+    if (target instanceof Element) {
+      target.getAnimations({ subtree: true }).forEach((animation) => animation.cancel());
+    }
+  }
+}
+
+/** Watch the stream above LogList so filtering or remounting it cannot replay arrivals. */
+function useMessageMotion(data: Map<string, BufferState>, matches: LogRow[]) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const previous = useRef(data);
+  useLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = data;
+    const list = viewport.current;
+    if (!list || !list.animate || before === data || document.hidden) return;
+    const fresh = new Set<LogRow>();
+    for (const [device, { arrivals }] of data) {
+      if (arrivals && before.get(device)?.arrivals !== arrivals)
+        for (const row of arrivals) fresh.add(row);
+    }
+    if (!fresh.size) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const bounds = list.getBoundingClientRect();
+    const atTop = list.scrollTop === 0;
+    // Finish geometry reads before starting any animation, including on a busy router.
+    const visible = [];
+    for (const [i, item] of list.querySelectorAll<HTMLElement>(".log-item").entries()) {
+      const row = matches[i];
+      if (!row) break;
+      if ((!atTop || reduced) && !fresh.has(row)) continue;
+      const rect = item.getBoundingClientRect();
+      if (rect.top >= bounds.bottom) break;
+      if (rect.bottom > bounds.top) visible.push({ item, row });
+    }
+    const incoming = visible.filter(({ row }) => fresh.has(row)).length;
+    if (!incoming) return;
+    trimHighlights(list, incoming);
+    let order = 0;
+    for (const { item, row } of visible) {
+      if (order >= MAX_HIGHLIGHTS) break;
+      if (fresh.has(row)) {
+        const delay = reduced ? 0 : Math.min(order, 5) * 44;
+        order++;
+        const glow = item.querySelector(".log-arrival");
+        glow?.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.46 }, { opacity: 0 }], {
+          id: "log-tint",
+          duration: 1420,
+          delay,
+        });
+        if (!reduced) {
+          glow?.firstElementChild?.animate(
+            [
+              { transform: "translateX(-100%)", opacity: 0 },
+              { opacity: 1, offset: 0.24 },
+              { transform: "translateX(300%)", opacity: 0 },
+            ],
+            { duration: 920, delay, easing: "cubic-bezier(.16,.53,.42,1)" },
+          );
+          item.animate(
+            [
+              { opacity: 0.42, transform: "translateY(-7px)" },
+              { opacity: 1, transform: "translateY(0)" },
+            ],
+            { duration: 320, delay, fill: "backwards", easing: "cubic-bezier(.16,1,.3,1)" },
+          );
+        }
+      } else if (order && !item.getAnimations().length) {
+        item.animate([{ transform: "translateY(-9px)" }, { transform: "translateY(0)" }], {
+          duration: 280,
+          easing: "cubic-bezier(.16,1,.3,1)",
+        });
+      }
+    }
+  }, [data, matches]);
+  return viewport;
+}
+
 export function LogsView() {
   const {
     catalog,
@@ -392,6 +480,7 @@ export function LogsView() {
     [base, regex],
   );
   const matches = filter && query ? hits : base;
+  const viewport = useMessageMotion(data, matches);
   const position = Math.max(
     0,
     hits.findIndex((row) => row.key === anchor),
@@ -683,6 +772,7 @@ export function LogsView() {
           </div>
           {matches.length ? (
             <LogList
+              viewport={viewport}
               key={JSON.stringify([selected, query, topic, level, windowMinutes, starred, reverse])}
               preview={preview}
               routers={routers}
@@ -791,6 +881,7 @@ export function LogsView() {
 }
 
 function LogList({
+  viewport,
   preview,
   routers,
   matches,
@@ -802,6 +893,7 @@ function LogList({
   toggleStar,
   selectRow,
 }: {
+  viewport: React.RefObject<HTMLDivElement | null>;
   preview: (key: string) => void;
   routers: string[];
   matches: LogRow[];
@@ -815,7 +907,6 @@ function LogList({
 }) {
   const [maxRows, show] = useState(100);
   const selected = useRef<HTMLDivElement>(null);
-  const viewport = useRef<HTMLDivElement>(null);
   const count = Math.max(maxRows, matches.findIndex((row) => row.key === active) + 1);
   useEffect(() => {
     const list = viewport.current;
@@ -823,9 +914,9 @@ function LogList({
       const box = selected.current.getBoundingClientRect(),
         bounds = list.getBoundingClientRect();
       if (box.top < bounds.top + 36 || box.bottom > bounds.bottom)
-        list.scrollTop += box.top - bounds.top - list.clientHeight / 2;
+        list.scrollBy({ top: box.top - bounds.top - list.clientHeight / 2 });
     }
-  }, [anchor, pattern]);
+  }, [anchor, pattern, viewport]);
   return (
     <ScrollArea
       type="auto"
@@ -856,6 +947,9 @@ function LogList({
           data-hit={active === row.key || undefined}
           ref={active === row.key ? selected : null}
         >
+          <span className="log-arrival" aria-hidden="true">
+            <i />
+          </span>
           <button
             className="log-columns monitor-row"
             data-selected={current === row || undefined}

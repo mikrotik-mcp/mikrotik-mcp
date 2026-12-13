@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useState } from "react";
+import { memo, useId, useMemo, useState, useLayoutEffect, useRef } from "react";
 import type { CSSProperties, PointerEvent } from "react";
 import { AudioLines, RefreshCw, Router, TriangleAlert, OctagonAlert, X } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -35,18 +35,122 @@ export function traceColor(index: number) {
 }
 
 /** One crest per non-empty interval. Root scaling keeps isolated messages visible during a burst. */
-const Wave = memo(({ bins, peak }: { bins: Bins; peak: number }) => {
-  const id = useId();
-  const heights = bins.map((b) => (b.total ? 6 + Math.sqrt(b.total / peak) * 27 : 0));
-  const path = heights.reduce((line, h, i) => {
+function wavePath(heights: number[]) {
+  return heights.reduce((line, h, i) => {
     const x = i * 12 + 6;
     const valley = 40 - Math.min(h, heights[i + 1] ?? 0) * 0.62;
     const previous = 40 - Math.min(h, heights[i - 1] ?? 0) * 0.62;
     return `${line} C${x - 3} ${previous} ${x - 3} ${40 - h} ${x} ${40 - h} S${x + 3} ${valley} ${x + 6} ${valley}`;
   }, "M0 40");
+}
+
+type WaveProps = {
+  bins: Bins;
+  peak: number;
+  arrivals?: LogRow[];
+  step: number;
+  live: boolean;
+};
+
+function useTraceMotion(
+  { bins, step, arrivals, live }: WaveProps,
+  heights: number[],
+  path: string,
+) {
+  const graph = useRef<SVGSVGElement>(null);
+  const signal = useRef<HTMLDivElement>(null);
+  const previous = useRef<{
+    start: number;
+    step: number;
+    heights: number[];
+    arrivals?: LogRow[];
+  } | null>(null);
+  const start = bins[0]!.time;
+  useLayoutEffect(() => {
+    const old = previous.current;
+    previous.current = { start, step, heights, arrivals };
+    const svg = graph.current;
+    const pulse = signal.current;
+    if (!old || !svg || !pulse || !svg.animate) return;
+    if (!live || document.hidden || !arrivals?.length || old.step !== step) {
+      pulse.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    }
+    if (!live || document.hidden) {
+      return;
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const shift = (start - old.start) / step;
+    // Align the old crests by time before sliding them left. A range change
+    // or a large jump should redraw immediately, without inventing motion.
+    if (!reduced && old.step === step && (shift === 0 || shift === 1)) {
+      const aligned = shift ? [...old.heights.slice(1), 0] : old.heights;
+      if (shift || heights.some((h, i) => h !== aligned[i])) {
+        const timing = { duration: 360, easing: "cubic-bezier(.2,.75,.22,1)" };
+        const from = wavePath(aligned);
+        for (const curve of svg.querySelectorAll("path")) {
+          const close = curve.hasAttribute("stroke") ? "" : " V41 H0 Z";
+          curve.animate(
+            [{ d: `path("${from}${close}")` }, { d: `path("${path}${close}")` }],
+            timing,
+          );
+        }
+        if (shift)
+          svg.animate(
+            [{ transform: `translateX(${100 / bins.length}%)` }, { transform: "translateX(0)" }],
+            timing,
+          );
+      }
+    }
+    if (!arrivals?.length) return;
+    const index = arrivals.reduce((latest, row) => {
+      if (row.timestamp === null) return latest;
+      const i = Math.floor((row.timestamp - start) / step);
+      return i < bins.length ? Math.max(i, latest) : latest;
+    }, -1);
+    if (index < 0) {
+      pulse.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+      return;
+    }
+    pulse.style.left = `${((index + 0.5) / bins.length) * 100}%`;
+    pulse.style.top = `${((40 - heights[index]!) / 46) * 100}%`;
+    pulse.dataset.side = index < 30 ? "right" : "left";
+    if (old.arrivals === arrivals) return;
+    pulse.dataset.count = `+${arrivals.length}`;
+    pulse.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    pulse.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.57 }, { opacity: 0 }], {
+      duration: 1350,
+    });
+    if (!reduced) {
+      pulse.firstElementChild?.animate(
+        [
+          { transform: "scale(.18)", opacity: 1 },
+          { transform: "scale(1.2)", opacity: 0 },
+        ],
+        { duration: 910, easing: "cubic-bezier(.15,.55,.3,1)" },
+      );
+    }
+  }, [arrivals, bins, heights, live, path, start, step]);
+  return { graph, signal };
+}
+
+const Wave = memo((props: WaveProps) => {
+  const { bins, peak } = props;
+  const id = useId();
+  const heights = useMemo(
+    () => bins.map((b) => (b.total ? 6 + Math.sqrt(b.total / peak) * 27 : 0)),
+    [bins, peak],
+  );
+  const path = useMemo(() => wavePath(heights), [heights]);
+  const { graph, signal } = useTraceMotion(props, heights, path);
   return (
     <>
-      <svg className="lt-wave" viewBox="0 0 720 46" preserveAspectRatio="none" aria-hidden="true">
+      <svg
+        ref={graph}
+        className="lt-wave"
+        viewBox="0 0 720 46"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
         <defs>
           <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
             <stop stopColor="currentColor" stopOpacity=".85" />
@@ -76,6 +180,9 @@ const Wave = memo(({ bins, peak }: { bins: Bins; peak: number }) => {
           />
         ) : null,
       )}
+      <div className="lt-arrival" ref={signal} aria-hidden="true">
+        <i />
+      </div>
     </>
   );
 });
@@ -312,7 +419,13 @@ export function LogTimeline({
                   point(null);
                 }}
               >
-                <Wave bins={points} peak={peak} />
+                <Wave
+                  bins={points}
+                  peak={peak}
+                  step={step}
+                  arrivals={source?.arrivals}
+                  live={!paused && !source?.error && !drag && Boolean(source?.updated)}
+                />
                 {focus && (
                   <div
                     className="lt-selection"

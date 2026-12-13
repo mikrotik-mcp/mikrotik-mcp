@@ -7,6 +7,8 @@ export type Level = (typeof levels)[number];
 export type LogRow = Snapshot["rows"][number] & { key: string; device: string; level: Level };
 export type BufferState = {
   rows: LogRow[];
+  /** Identity stays stable across backfills, searches and other routers’ updates. */
+  arrivals?: LogRow[];
   updated?: number;
   error?: string;
   gap?: boolean;
@@ -31,6 +33,8 @@ export function mergeLogs(
     const level = levels.find((l) => raw.topics.includes(l)) ?? "other";
     rows.push({ ...raw, key, device, level });
   }
+  const priorKeys = append && new Set(previous?.rows.map((row) => row.key));
+  const arrivals = priorKeys ? rows.filter((row) => !priorKeys.has(row.key)) : undefined;
   const prior = previous?.rows[0];
   const gap =
     previous?.gap ||
@@ -42,6 +46,7 @@ export function mergeLogs(
   return {
     rows,
     updated: now,
+    arrivals,
     gap,
     older: rows.length < 1000 && data.total > rows.length,
     historyError: previous?.historyError,

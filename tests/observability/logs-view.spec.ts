@@ -82,6 +82,18 @@ test("live deltas preserve history and do not imply a gap", () => {
   expect(delta.older).toBe(true);
   expect(delta.rows).toHaveLength(201);
 });
+test("only previously unseen append entries signal an arrival, including on a full buffer", () => {
+  const snapshot = mergeLogs("edge", undefined, batch(1, 1000), 10);
+  expect(snapshot.arrivals).toBeUndefined();
+  const live = mergeLogs("edge", snapshot, batch(1000, 3), 11, true);
+  expect(live.arrivals?.map((row) => row.id)).toEqual(["*1002", "*1001"]);
+  expect(live.rows).toHaveLength(1000);
+  expect(live.arrivals?.[0]).toBe(live.rows[0]);
+  expect(appendEarlier("edge", live, batch(0, 1)).arrivals).toBe(live.arrivals);
+  expect(mergeLogs("edge", live, batch(1000, 3), 12, true).arrivals).toHaveLength(0);
+  expect(mergeLogs("edge", live, batch(1002, 3), 13).arrivals).toBeUndefined();
+});
+
 test("a healthy socket never polls, failures back off, and pause cancels retries", async () => {
   vi.useFakeTimers();
   const connect = vi.fn(() => ({ close: vi.fn() }) as unknown as WebSocket),
