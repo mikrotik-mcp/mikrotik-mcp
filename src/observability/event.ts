@@ -146,7 +146,7 @@ function nestedTool(tool: string, args: unknown) {
 // can contain a signed URL, so keep the method and source, never the URL.
 function auditInputFor(tool: string, args: unknown): unknown {
   if (
-    tool === "manage_bluetooth_peripheral" &&
+    (tool === "manage_bluetooth_peripheral" || tool === "decode_bluetooth_sensor_sample") &&
     args &&
     typeof args === "object" &&
     "data_hex" in args
@@ -173,7 +173,7 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
   const name = nestedTool(tool, args);
   if ((name === "get_tool_call" || name === "list_tool_calls") && !isError)
     return "History retrieved. Evidence is not duplicated in lookup history; inspect the requested call_id with get_tool_call to apply current access checks.";
-  if (name === "manage_bluetooth_peripheral")
+  if (name === "manage_bluetooth_peripheral" || name === "decode_bluetooth_sensor_sample")
     return "Peripheral response omitted from activity history.";
   if (name === "preview_router_file") return "File preview omitted from activity history.";
   if (name === "download_file" || name === "upload_file")

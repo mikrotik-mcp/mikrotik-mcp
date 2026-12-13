@@ -441,4 +441,36 @@ export const iotTelemetryTools: ToolModule = [
       return raw.slice(0, 512);
     },
   }),
+  defineTool({
+    name: "decode_bluetooth_sensor_sample",
+
+    title: "Decode metrics from one Bluetooth sensor sample",
+    annotations: READ,
+    description:
+      "Decode one supplied, unencrypted Bluetooth advertisement on the router. Returns numeric temperature, battery, battery-voltage and packet-count fields only. No radio scan, keys or device identifiers.",
+    inputSchema: {
+      data_hex: z
+        .string()
+        .regex(/^(?:[0-9a-fA-F]{2}){1,255}$/)
+        .describe("One advertisement from your sensor, in hexadecimal without separators."),
+    },
+    async handler(a, ctx) {
+      const decode = new Cmd("/iot bluetooth decode-ad")
+        .set("data", a.data_hex)
+        .raw("as-value")
+        .build();
+      const fields = ["temperature", "battery", "battery-voltage", "packet-count"];
+      const cmd = new Cmd(":local sample")
+        .raw(`[${decode}];`)
+        .raw(fields.map((k) => `:put ("${k}=" . ($sample->"${k}"))`).join("; "))
+        .build();
+      const raw = await executeMikrotikCommand(cmd, ctx);
+      if (looksLikeError(raw)) return "Error: Sample could not be decoded.";
+      const values = raw
+        .split(/\r?\n/)
+        .map((x) => x.trim())
+        .filter((x) => fields.includes(x.split("=")[0]!) && /^[a-z-]+=-?\d+(?:\.\d+)?$/.test(x));
+      return values.join("\n") || "Error: No supported numeric sensor values found.";
+    },
+  }),
 ];

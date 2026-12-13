@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "decode_bluetooth_sensor_sample",
+  "type": "object",
+  "properties": {
+    "data_hex": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-fA-F]{2}){1,255}$",
+      "description": "One advertisement from your sensor, in hexadecimal without separators."
+    }
+  },
+  "required": ["data_hex"],
+  "additionalProperties": false
+}

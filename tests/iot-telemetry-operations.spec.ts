@@ -97,3 +97,20 @@ test.each(["tcp", "rtu"])(
     );
   },
 );
+
+test("Bluetooth decoding projects numeric values only and omits the original advertisement from audit", async () => {
+  const name = "decode_bluetooth_sensor_sample";
+  const input = { data_hex: "020106" };
+  await expect(run(name, { data_hex: "123" })).rejects.toThrow();
+  await expect(run(name, { data_hex: "00;:put" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("battery=80\r\nuuid=device\ntemperature=-3.5\npacket-count=private")
+    .mockResolvedValueOnce("failure: sample 020106");
+  expect(await run(name, input)).toBe("battery=80\ntemperature=-3.5");
+  expect(command.mock.calls[0]?.[0]).toContain("[/iot bluetooth decode-ad data=020106 as-value]");
+  expect(await run(name, input)).not.toContain("020106");
+  const { auditArguments, auditOutput } = await import("../src/observability/event");
+  expect(JSON.stringify(auditArguments(name, input, false))).not.toContain(input.data_hex);
+  expect(auditOutput(name, input, input.data_hex, true)).not.toContain(input.data_hex);
+});

@@ -2114,7 +2114,8 @@
         "remove_system_ups",
         "manage_iot_mqtt_session",
         "manage_bluetooth_peripheral",
-        "read_modbus_holding_registers"
+        "read_modbus_holding_registers",
+        "decode_bluetooth_sensor_sample"
       ]
     },
     {
@@ -12253,6 +12254,14 @@
     },
     {
       "name": "read_modbus_holding_registers",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "decode_bluetooth_sensor_sample",
       "module": "iot-telemetry",
       "group": "System & Ops",
       "noDevice": false,

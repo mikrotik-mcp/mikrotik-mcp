@@ -438,6 +438,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("iot bluetooth decode-ad", "decode_bluetooth_sensor_sample");
 tableRoutes.set("tool netwatch disable", "update_netwatch");
 tableRoutes.set("tool netwatch enable", "update_netwatch");
 // A bare menu is a discovery query. Never let a menu default consume a verb or a sub-menu.

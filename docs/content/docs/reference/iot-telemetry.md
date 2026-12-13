@@ -18,6 +18,7 @@ description: "MQTT/Bluetooth/GPIO/Modbus IoT, LoRaWAN gateways, GPS coordinates,
 - [Manage one configured MQTT broker session](#manage_iot_mqtt_session)
 - [Manage a configured Bluetooth peripheral](#manage_bluetooth_peripheral)
 - [Read holding registers on an authorized Modbus instrument](#read_modbus_holding_registers)
+- [Decode metrics from one Bluetooth sensor sample](#decode_bluetooth_sensor_sample)
 
 ## list_iot_mqtt_brokers
 
@@ -177,3 +178,13 @@ Read 1 to 8 known holding registers on one authorized instrument. Use the instru
 | `register`       | Yes      | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                                             |
 | `count`          | Yes      | `{"type":"integer","minimum":1,"maximum":8}`                                                                                                                                 |
 | `confirm_target` | Yes      | Repeat transport, IP if TCP, unit, start register and count separated by spaces. `{"type":"string"}`                                                                         |
+
+## decode_bluetooth_sensor_sample
+
+**Decode metrics from one Bluetooth sensor sample** · Risk: **read**
+
+Decode one supplied, unencrypted Bluetooth advertisement on the router. Returns numeric temperature, battery, battery-voltage and packet-count fields only. No radio scan, keys or device identifiers.
+
+| Parameter  | Required | Definition                                                                                                                         |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `data_hex` | Yes      | One advertisement from your sensor, in hexadecimal without separators. `{"type":"string","pattern":"^(?:[0-9a-fA-F]{2}){1,255}$"}` |

@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1303,
+  "toolCount": 1304,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1564,7 +1564,8 @@
         "remove_system_ups",
         "manage_iot_mqtt_session",
         "manage_bluetooth_peripheral",
-        "read_modbus_holding_registers"
+        "read_modbus_holding_registers",
+        "decode_bluetooth_sensor_sample"
       ]
     },
     {

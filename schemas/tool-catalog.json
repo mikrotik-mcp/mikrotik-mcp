@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1303,
+  "toolCount": 1304,
   "tools": [
     {
       "name": "create_client_check",
@@ -39500,6 +39500,30 @@
           }
         },
         "required": ["transport", "unit", "register", "count", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "decode_bluetooth_sensor_sample",
+      "title": "Decode metrics from one Bluetooth sensor sample",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Decode one supplied, unencrypted Bluetooth advertisement on the router. Returns numeric temperature, battery, battery-voltage and packet-count fields only. No radio scan, keys or device identifiers.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data_hex": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-fA-F]{2}){1,255}$",
+            "description": "One advertisement from your sensor, in hexadecimal without separators."
+          }
+        },
+        "required": ["data_hex"],
         "additionalProperties": false
       }
     },
