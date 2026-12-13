@@ -161,16 +161,22 @@ export function toolAccess(server: McpServer, surface: "full" | "core"): ToolAcc
 }
 
 /**
- * A ready-to-run `invoke_tool` call for a tool, with a placeholder for each
- * required argument. This form works whatever the host has loaded, so every
- * hint and error message gives it.
+ * Build an `invoke_tool` example that works across host tool surfaces.
+ * Keep placeholders for required fields without a known catalog value.
  */
-export function invokeCall(name: string, schema?: Record<string, unknown>): string {
+export function invokeCall(
+  name: string,
+  schema?: Record<string, unknown>,
+  examples?: Readonly<Record<string, string>>,
+): string {
   const required = Array.isArray(schema?.required) ? (schema.required as string[]) : [];
   const properties = (schema?.properties ?? {}) as Record<string, { type?: string }>;
   // A list is shown as a list, so the call is not pasted with a plain string.
   const args = Object.fromEntries(
-    required.map((key) => [key, properties[key]?.type === "array" ? [`<${key}>`] : `<${key}>`]),
+    required.map((key) => {
+      const value = examples && Object.hasOwn(examples, key) ? examples[key] : `<${key}>`;
+      return [key, properties[key]?.type === "array" ? [value] : value];
+    }),
   );
   return `invoke_tool ${JSON.stringify({ name, arguments: args })}`;
 }

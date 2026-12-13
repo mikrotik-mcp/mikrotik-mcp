@@ -36,7 +36,12 @@ import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-sea
 import { fuseRanks, semanticRank } from "../core/tool-semantic";
 import type { SemanticDoc } from "../core/tool-semantic";
 import { tryResolveDeviceName } from "../core/runtime";
-import { runtimeCopyMenus, runtimeCopyNote } from "../core/routeros-menus";
+import {
+  runtimeCopyMenus,
+  runtimeCopyNote,
+  inventoryFields,
+  settingsFields,
+} from "../core/routeros-menus";
 import { evaluateAccess, getAccessPolicy } from "../core/access";
 import { getEventStore } from "../observability/recorder";
 import { redactAuditText } from "../observability/event";
@@ -160,13 +165,38 @@ export function resetToolGatewayCache(): void {
   cache = null;
 }
 
+/** Only complete menu paths and plain prints can be represented by an unfiltered read. */
+function inventoryExamples(name: string, query: string): string[] {
+  const fields =
+    name === "read_routeros_table"
+      ? inventoryFields
+      : name === "read_routeros_settings"
+        ? settingsFields
+        : undefined;
+  if (!fields) return [];
+  const path = query
+    .trim()
+    .toLowerCase()
+    .replace(/[ /\t]+/g, "/");
+  if (path === "/interface/ethernet/switch/qos" && fields === inventoryFields)
+    return Object.keys(fields).filter((menu) => menu.startsWith(`${path}/`));
+  const menu = path.replace(/\/print$/, "");
+  return Object.hasOwn(fields, menu) ? [menu] : [];
+}
+
 /**
  * How to run `name` from here. "Call directly" is said only for tools the
  * client is sure to have ({@link ToolContext.tools}.direct); the `invoke_tool`
  * form is always given.
  */
-export function howToRun(name: string, ctx: Pick<ToolContext, "tools">): string {
-  const call = invokeCall(name, ctx.tools?.schema(name));
+export function howToRun(name: string, ctx: Pick<ToolContext, "tools">, query = ""): string {
+  const schema = ctx.tools?.schema(name);
+  const menus = inventoryExamples(name, query);
+  const call = menus.length
+    ? menus
+        .map((menu) => invokeCall(name, schema ?? { required: ["menu"] }, { menu }))
+        .join("\n   Or: ")
+    : invokeCall(name, schema);
   return ctx.tools?.direct(name) ? `call ${name} directly, or ${call}` : call;
 }
 
@@ -582,7 +612,7 @@ export const toolGatewayTools: ToolModule = [
         const desc = h.description.replace(/\s+/g, " ").slice(0, 160);
         // The ready call stays: a name with no way to run it is a dead end for a
         // client that has not loaded the tool.
-        return `${i + 1}. ${h.name}  [${h.module}] — ${h.title}. ${desc}\n   Run: ${howToRun(h.name, ctx)}`;
+        return `${i + 1}. ${h.name}  [${h.module}] — ${h.title}. ${desc}\n   Run: ${howToRun(h.name, ctx, i === 0 && sure ? a.query : "")}`;
       });
       const top = byName.get(hits[0]!.name);
       const detail =

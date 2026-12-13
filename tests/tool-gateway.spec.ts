@@ -69,6 +69,48 @@ describe("find_tools", () => {
     expect(call).toContain('"name":"<name>"');
   });
 
+  test.each([
+    [
+      "/interface ethernet switch qos",
+      "read_routeros_table",
+      ["/interface/ethernet/switch/qos/profile", "/interface/ethernet/switch/qos/port"],
+    ],
+    [
+      "/interface/ethernet/switch/qos/port/print",
+      "read_routeros_table",
+      ["/interface/ethernet/switch/qos/port"],
+    ],
+    ["/ip proxy cache-contents print", "read_routeros_table", ["/ip/proxy/cache-contents"]],
+    ["/interface/dot1x/server/active", "read_routeros_table", ["/interface/dot1x/server/active"]],
+    ["/system/swos/print", "read_routeros_settings", ["/system/swos"]],
+  ] as const)("offers runnable inventory examples for %s", async (query, name, menus) => {
+    const text = await run("find_tools", { query, limit: 1 });
+    const calls = [...text.matchAll(/invoke_tool (\{.*\})$/gm)].map((m) => JSON.parse(m[1]!));
+    expect(calls).toEqual(menus.map((menu) => ({ name, arguments: { menu } })));
+  });
+
+  test("keeps server-required fields and does not infer a read from extra text", async () => {
+    const ctx = createContext();
+    const find = (query: string) =>
+      tool("find_tools").handler(
+        { query, limit: 1 },
+        {
+          ...ctx,
+          tools: {
+            shape: () => ({}),
+            direct: () => true,
+            schema: () => ({ required: ["device", "menu"] }),
+          } as unknown as NonNullable<typeof ctx.tools>,
+        },
+      );
+    expect(await find("/ip/proxy/cache-contents/print")).toContain(
+      '"device":"<device>","menu":"/ip/proxy/cache-contents"',
+    );
+    expect(await find("/ip/proxy/cache-contents/print where x=y")).not.toContain(
+      '"menu":"/ip/proxy/cache-contents"',
+    );
+  });
+
   test("words that are also object members do not break the search", async () => {
     for (const query of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"])
       expect(await run("find_tools", { query })).toMatch(/^(Found|No tools matched)/);

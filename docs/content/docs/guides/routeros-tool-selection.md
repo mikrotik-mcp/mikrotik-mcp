@@ -123,7 +123,9 @@ The supported fields follow the CLI reference for [SwOS](https://manual.mikrotik
 
 ## Check the scope of a search result
 
-Search with a path and verb when you know both. For example, `/zerotier/peer/hint` suggests a table read, while `/zerotier/peer/hint/set` selects the field editor. A search for the switch QoS menu leads to the table reader. Choose its `/interface/ethernet/switch/qos/profile` or `/interface/ethernet/switch/qos/port` subtable. Always check the server's enabled modules and read-only policy.
+Search with a path and verb when you know both. For example, `/zerotier/peer/hint` suggests a table read, while `/zerotier/peer/hint/set` selects the field editor. Always check the server's enabled modules and read-only policy.
+
+For an exact inventory path or a plain `print`, the first matching read example in `find_tools` fills in the supported `menu`. The [switch QoS directory](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/qos/) has two supported views. Choose `/interface/ethernet/switch/qos/profile` for traffic classification or `/interface/ethernet/switch/qos/port` for port assignments. The example keeps placeholders for other required fields such as the device. Queries with filters or extra flags still need a separate check of the tool parameters.
 
 If `find_tools` reports **Inspection only**, the suggested tool can help you check state. It cannot execute the requested change. For example, the CLI reference describes [active 802.1X sessions](https://manual.mikrotik.com/docs/cli-reference/interface/dot1x/server/active/) and [cached proxy objects](https://manual.mikrotik.com/docs/cli-reference/ip/proxy/cache-contents/) using read-only fields. A generic `add` entry in command discovery does not establish a supported way to create a runtime row. Use `read_routeros_table` for these views.
 
