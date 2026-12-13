@@ -13,6 +13,12 @@ Each selected router has a WebSocket. The server opens a shared SSH `/log print 
 
 Scroll inside **Stream** to review messages while the column headings stay visible. Focus the message list and use **Page Up** or **Page Down** to move through long results. **Enter** and **Shift+Enter** in the search field bring the matching row into view inside the list. The router traces and the available router list each scroll independently when they fill their panel.
 
+## Spot incoming messages
+
+When a router sends new messages, a ring marks the latest affected interval on its trace. **+3** means three new messages arrived together from that router. A short sweep in the same colour highlights matching rows in **Stream**. The number can exceed the visible highlights because filters apply to the table and at most 12 rows light up at once.
+
+Initial history, reconnect snapshots, duplicate entries and **Load earlier** do not trigger arrival cues. With reduced motion enabled in your system, the count and brief tint remain, without the moving trace, expanding ring or row slide.
+
 ## Compare routers over time
 
 Each selected router has a trace on the same clock. Its colour also marks its messages in **Stream**. The number beside the router counts buffered messages in the displayed interval, before search or filters. Higher peaks indicate more messages. Amber points indicate warnings. Red points indicate errors or critical messages and take precedence over amber within the same interval.
