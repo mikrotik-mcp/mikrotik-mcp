@@ -22,6 +22,8 @@ it records:
 - success / error (with the error message), and whether the result drove an MCP
   App view, plus bounded diagnostic messages when body capture is enabled.
 
+The registry reports a failure when a tool returns a message starting with `Error:` or `Failed`. A diagnostic on a later line of a successful report does not trigger this prefix check. An explicit `isError: false` keeps a validation result readable as data. The raw command tool also recognizes RouterOS runtime errors that have no parser line or column, including support error (3) and missing item (4).
+
 ### Secrets are redacted
 
 For `fetch_from_router`, new activity records omit the entire URL and failure details, even for rejected input and calls through `invoke_tool`. A URL path can contain a signed link. The HTTP method and successful transfer summary remain available when body capture is enabled.

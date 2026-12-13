@@ -124,3 +124,43 @@ describe("output schema on MCP App tools (matches the ext-apps examples)", () =>
     expect(cfg._meta).toBeUndefined();
   });
 });
+
+describe("handler errors and dashboard status", () => {
+  test.each([
+    "Error: Inventory unavailable. Verify RouterOS version, package and access.",
+    "\r\n Error: Expected one enabled test radio.",
+  ])("returns an error before creating a records view for %s", async (message) => {
+    const result = await drive(
+      defineTool({
+        name: "list_widget_probe_failed",
+        title: "Inventory probe",
+        description: "probe",
+        annotations: READ,
+        inputSchema: {},
+        handler: () => message,
+      }),
+    );
+    expect(result.isError).toBe(true);
+    expect(result.content[0]).toMatchObject({ type: "text", text: message });
+    expect(result.structuredContent).toBeUndefined();
+  });
+  test("keeps quoted diagnostics, labels and explicitly successful validation results as data", async () => {
+    for (const data of [
+      "Status report\nError: earlier observation",
+      "Error counter: 1",
+      { text: "Error: example only", isError: false },
+    ]) {
+      const result = await drive(
+        defineTool({
+          name: "list_widget_probe_diagnostics",
+          title: "Diagnostic examples",
+          description: "probe",
+          annotations: READ,
+          inputSchema: {},
+          handler: () => data,
+        }),
+      );
+      expect(result.isError).not.toBe(true);
+    }
+  });
+});
