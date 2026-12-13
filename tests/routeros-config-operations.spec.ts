@@ -127,3 +127,37 @@ test.each(["/ip/dns/adlist/add", "/certificate/crl/add", "/certificate/crl/set"]
     if (editing) expect(command.mock.calls[1]?.[0]).toContain("numbers=*B");
   },
 );
+
+test("app setup bypasses interactive prompts and reads back the three settings", async () => {
+  const input = {
+    request: { action: "setup", disk: "usb1", bridge: "lan", router_ip: "192.0.2.1" },
+  };
+  expect(await run("prepare_routeros_app", input)).toContain("Preview");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(
+      JSON.stringify({ disk: "usb1", "lan-bridge": "lan", "router-ip": "192.0.2.1" }),
+    );
+  expect(
+    await run("prepare_routeros_app", { ...input, confirm_target: "setup usb1 lan 192.0.2.1" }),
+  ).toContain("verified");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    "/app settings set disk=usb1 lan-bridge=lan router-ip=192.0.2.1",
+  );
+});
+test("native app generation only creates a disabled single service", async () => {
+  const request = { action: "add", name: "site", image: "example/site:1" };
+  await expect(
+    run("prepare_routeros_app", { request: { ...request, image: "bad\\n  command: x" } }),
+  ).rejects.toThrow();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(
+    await run("prepare_routeros_app", { request, confirm_target: "add site example/site:1" }),
+  ).toContain("verified");
+  expect(command.mock.calls[1]?.[0]).toContain("services:");
+  expect(command.mock.calls[1]?.[0]).toContain("disabled=yes auto-update=no");
+  expect(command.mock.calls[1]?.[0]).not.toContain("\n");
+});

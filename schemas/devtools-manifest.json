@@ -260,7 +260,8 @@
         "edit_routeros_item",
         "add_routeros_item",
         "provision_routeros_credential",
-        "configure_routeros_list_source"
+        "configure_routeros_list_source",
+        "prepare_routeros_app"
       ]
     },
     {
@@ -3796,6 +3797,14 @@
     },
     {
       "name": "configure_routeros_list_source",
+      "module": "routeros-config",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "prepare_routeros_app",
       "module": "routeros-config",
       "group": "System & Ops",
       "noDevice": false,

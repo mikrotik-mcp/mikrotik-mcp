@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1286,
+  "toolCount": 1287,
   "tools": [
     {
       "name": "create_client_check",
@@ -4777,6 +4777,75 @@
           }
         },
         "required": ["action", "url", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "prepare_routeros_app",
+      "title": "Prepare native RouterOS app settings or a disabled app",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. No ports, command overrides, mounts or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "setup"
+                  },
+                  "disk": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._-]{1,63}$"
+                  },
+                  "bridge": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._-]{1,63}$"
+                  },
+                  "router_ip": {
+                    "type": "string",
+                    "format": "ipv4",
+                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                  }
+                },
+                "required": ["action", "disk", "bridge", "router_ip"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "add"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,40}$"
+                  },
+                  "image": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^[a-z0-9][a-z0-9_.-]*(?:\\/[a-z0-9][a-z0-9_.-]*)*:[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+                  }
+                },
+                "required": ["action", "name", "image"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "confirm_target": {
+            "type": "string"
+          }
+        },
+        "required": ["request"],
         "additionalProperties": false
       }
     },

@@ -438,6 +438,8 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("app setup", "prepare_routeros_app");
+tableRoutes.set("app add", "prepare_routeros_app");
 tableRoutes.set("interface lte esim provision", "provision_lte_profile");
 tableRoutes.set("interface lte esim esim-id", "inspect_lte_modem");
 tableRoutes.set("interface lte at-chat", "inspect_lte_modem");

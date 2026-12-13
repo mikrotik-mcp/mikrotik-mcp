@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "prepare_routeros_app",
+  "type": "object",
+  "properties": {
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "setup"
+            },
+            "disk": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,63}$"
+            },
+            "bridge": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,63}$"
+            },
+            "router_ip": {
+              "type": "string",
+              "format": "ipv4",
+              "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+            }
+          },
+          "required": ["action", "disk", "bridge", "router_ip"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "add"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,40}$"
+            },
+            "image": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[a-z0-9][a-z0-9_.-]*(?:\\/[a-z0-9][a-z0-9_.-]*)*:[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+            }
+          },
+          "required": ["action", "name", "image"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "confirm_target": {
+      "type": "string"
+    }
+  },
+  "required": ["request"],
+  "additionalProperties": false
+}

@@ -286,4 +286,85 @@ export const routerConfigTools: ToolModule = [
       return "List URL verified. Check download and validation status separately.";
     },
   }),
+  defineTool({
+    name: "prepare_routeros_app",
+
+    title: "Prepare native RouterOS app settings or a disabled app",
+    annotations: DANGEROUS,
+    description:
+      "Set disk, LAN bridge and IPv4 address via /app settings instead of the interactive setup wizard, or add a disabled single-service native app from a reviewed tagged image. Requires container package and /app support. No ports, command overrides, mounts or auto-update. Preview by omitting confirm_target. Does not enable device mode or install packages.",
+    inputSchema: {
+      request: z.discriminatedUnion("action", [
+        z.strictObject({
+          action: z.literal("setup"),
+          disk: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
+          bridge: z.string().regex(/^[A-Za-z0-9._-]{1,63}$/),
+          router_ip: z.ipv4(),
+        }),
+        z.strictObject({
+          action: z.literal("add"),
+          name: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/),
+          image: z
+            .string()
+            .max(256)
+            .regex(/^[a-z0-9][a-z0-9_.-]*(?:\/[a-z0-9][a-z0-9_.-]*)*:[A-Za-z0-9_][A-Za-z0-9_.-]*$/),
+        }),
+      ]),
+      confirm_target: z.string().optional(),
+    },
+    async handler(a, ctx) {
+      const r = a.request;
+      const setup = r.action === "setup";
+      const target = setup
+        ? ["setup", r.disk, r.bridge, r.router_ip].join(" ")
+        : ["add", r.name, r.image].join(" ");
+      if (!a.confirm_target)
+        return `Preview only. Review the container package and confirm ${target}.`;
+      if (a.confirm_target !== target) return "Error: App target changed.";
+      const count = async (cmd: Cmd) => (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+      if (setup) {
+        const disk = new Cmd("/disk print count-only where")
+          .set("slot", r.disk)
+          .raw("and mounted=yes");
+        const bridge = new Cmd("/interface bridge print count-only where").set("name", r.bridge);
+        if ((await count(disk)) !== "1" || (await count(bridge)) !== "1")
+          return "Error: Verify the mounted disk and LAN bridge.";
+        const cmd = new Cmd("/app settings set")
+          .set("disk", r.disk)
+          .set("lan-bridge", r.bridge)
+          .set("router-ip", r.router_ip);
+        if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+          return "Error: App setup rejected.";
+        const post = new Cmd("/app settings print as-value").jsonResult(true);
+        try {
+          const raw = JSON.parse(await executeMikrotikCommand(post, ctx));
+          if (
+            raw.disk === r.disk &&
+            raw["lan-bridge"] === r.bridge &&
+            raw["router-ip"] === r.router_ip
+          )
+            return "App settings verified.";
+        } catch {
+          /* Return no device properties. */
+        }
+        return "Error: Settings unconfirmed. Verify app settings manually.";
+      }
+      const check = new Cmd("/app print count-only where").set("name", r.name);
+      if ((await count(check)) !== "0") return "Error: App name already present or unsupported.";
+      const yaml = [
+        `name: ${JSON.stringify(r.name)}`,
+        "services:",
+        "  main:",
+        `    image: ${JSON.stringify(r.image)}`,
+      ].join("\n");
+      const cmd = new Cmd("/app add")
+        .set("yaml", yaml)
+        .bool("disabled", true)
+        .bool("auto-update", false);
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+      if (looksLikeError(result) || (await count(check.raw("and disabled=yes"))) !== "1")
+        return "Error: Creation unconfirmed. Check app inventory before retrying.";
+      return "Disabled app verified. Review image and network access before activation.";
+    },
+  }),
 ];
