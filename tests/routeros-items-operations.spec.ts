@@ -265,3 +265,39 @@ test.each([
     expect(command.mock.calls.at(-1)?.[0]).toBe(expected);
   },
 );
+
+test.each(["uptime", "processor-load"])(
+  "SNMP %s fixes privacy, OID and retry scope",
+  async (metric) => {
+    const request = {
+      metric,
+      address: "192.0.2.1",
+      confirm_address: "192.0.2.1",
+      user: "lab",
+      authentication_password: "private1",
+      encryption_password: "private2",
+    };
+    expect(
+      await run("check_snmp_health", { request: { ...request, address: "192.0.2.2" } }),
+    ).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("value=10").mockResolvedValueOnce("private1");
+    expect(await run("check_snmp_health", { request })).toContain("value=10");
+    expect(command.mock.calls[0]?.[0]).toContain("version=3 security=private");
+    expect(command.mock.calls[0]?.[0]).toContain(
+      metric === "uptime" ? "oid=1.3.6.1.2.1.1.3.0" : "oid=1.3.6.1.2.1.25.3.3.1.2",
+    );
+    expect(await run("check_snmp_health", { request })).toMatch(/^Error/);
+  },
+);
+test("SNMP test notification accepts no arbitrary target or body", async () => {
+  const request = { metric: "test-trap", confirm_configured_receivers: true };
+  await expect(
+    run("check_snmp_health", { request: { ...request, value: "other" } }),
+  ).rejects.toThrow();
+  command.mockResolvedValueOnce("");
+  expect(await run("check_snmp_health", { request })).toContain("submitted");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/snmp send-trap oid=1.3.6.1.2.1.1.6.0 type=string value=MCP-test",
+  );
+});

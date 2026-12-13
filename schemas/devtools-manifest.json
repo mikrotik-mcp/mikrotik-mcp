@@ -247,7 +247,8 @@
         "rename_managed_cap",
         "manage_radio_association",
         "check_qkd_provider",
-        "apply_routeros_row_operation"
+        "apply_routeros_row_operation",
+        "check_snmp_health"
       ]
     },
     {
@@ -3768,6 +3769,14 @@
     },
     {
       "name": "apply_routeros_row_operation",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "check_snmp_health",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,

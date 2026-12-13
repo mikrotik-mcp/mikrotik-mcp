@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "check_snmp_health",
+  "type": "object",
+  "properties": {
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "metric": {
+              "type": "string",
+              "const": "test-trap"
+            },
+            "confirm_configured_receivers": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": ["metric", "confirm_configured_receivers"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "metric": {
+              "type": "string",
+              "enum": ["uptime", "processor-load"]
+            },
+            "address": {
+              "type": "string",
+              "format": "ipv4",
+              "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+            },
+            "user": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,32}$"
+            },
+            "authentication_password": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            },
+            "encryption_password": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            },
+            "confirm_address": {
+              "type": "string",
+              "format": "ipv4",
+              "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+            }
+          },
+          "required": [
+            "metric",
+            "address",
+            "user",
+            "authentication_password",
+            "encryption_password",
+            "confirm_address"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": ["request"],
+  "additionalProperties": false
+}

@@ -760,4 +760,66 @@ export const itemTools: ToolModule = [
       return "Request accepted. Verify the affected service before proceeding.";
     },
   }),
+  defineTool({
+    name: "check_snmp_health",
+
+    title: "Check SNMPv3 health or send a fixed test notification",
+    annotations: DANGEROUS,
+    description:
+      "Check sysUpTime or processor load on one authorized managed device using SNMPv3 SHA256/AES privacy. Uses fixed health OIDs, one try and a short timeout. No arbitrary OIDs. A test trap goes to existing router trap targets only. Confirm the target first.",
+    inputSchema: {
+      request: z.discriminatedUnion("metric", [
+        z.strictObject({
+          metric: z.literal("test-trap"),
+          confirm_configured_receivers: z.literal(true),
+        }),
+        z.strictObject({
+          metric: z.enum(["uptime", "processor-load"]),
+          address: z.ipv4(),
+          user: z.string().regex(/^[A-Za-z0-9._-]{1,32}$/),
+          authentication_password: z.string().min(8).max(128),
+          encryption_password: z.string().min(8).max(128),
+          confirm_address: z.ipv4(),
+        }),
+      ]),
+    },
+    async handler(a, ctx) {
+      const r = a.request;
+      const trap = r.metric === "test-trap";
+      if (!trap && r.address !== r.confirm_address)
+        return "Error: Confirm the managed device address.";
+      try {
+        const uptime = r.metric === "uptime";
+        const cmd = trap
+          ? new Cmd("/snmp send-trap")
+              .set("oid", "1.3.6.1.2.1.1.6.0")
+              .set("type", "string")
+              .set("value", "MCP-test")
+          : new Cmd(uptime ? "/tool snmp-get" : "/tool snmp-walk")
+              .set("address", r.address)
+              .set("version", "3")
+              .set("security", "private")
+              .set("community", r.user)
+              .set("authentication-protocol", "SHA256")
+              .set("authentication-password", r.authentication_password)
+              .set("encryption-protocol", "AES")
+              .set("encryption-password", r.encryption_password)
+              .set("oid", uptime ? "1.3.6.1.2.1.1.3.0" : "1.3.6.1.2.1.25.3.3.1.2")
+              .set("tries", 1)
+              .set("try-timeout", "2s");
+        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 8000 });
+        if (looksLikeError(result)) return "Error: SNMP request rejected.";
+        if (trap) return "Test notification submitted. Verify receipt independently.";
+        if (
+          !result.trim() ||
+          result.includes(r.authentication_password) ||
+          result.includes(r.encryption_password)
+        )
+          return "Error: No safe metric returned.";
+        return redactSecrets(result).slice(0, 2048);
+      } catch {
+        return "Error: SNMP query unconfirmed. Verify device support and connectivity.";
+      }
+    },
+  }),
 ];

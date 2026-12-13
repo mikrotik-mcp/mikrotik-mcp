@@ -438,6 +438,9 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("snmp send-trap", "check_snmp_health");
+tableRoutes.set("tool snmp-walk", "check_snmp_health");
+tableRoutes.set("tool snmp-get", "check_snmp_health");
 tableRoutes.set("ip hotspot host make-binding", "apply_routeros_row_operation");
 tableRoutes.set("system script environment set", "apply_routeros_row_operation");
 tableRoutes.set("system resource hardware authorize", "apply_routeros_row_operation");
