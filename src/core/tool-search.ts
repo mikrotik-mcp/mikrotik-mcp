@@ -438,6 +438,10 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("interface w60g reset-configuration", "maintain_routerboard_state");
+tableRoutes.set("interface ethernet switch unicast-fdb flush", "maintain_routerboard_state");
+tableRoutes.set("partitions save-config-to", "maintain_routerboard_state");
+tableRoutes.set("partitions restore-config-from", "maintain_routerboard_state");
 tableRoutes.set("interface wifi dashboard show-clients", "check_local_link_health");
 tableRoutes.set("interface w60g scan", "check_local_link_health");
 tableRoutes.set("interface pppoe-client scan", "check_local_link_health");

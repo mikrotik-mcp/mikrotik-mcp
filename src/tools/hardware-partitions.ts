@@ -1,9 +1,9 @@
+import { DANGEROUS, DESTRUCTIVE, READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 /** Flash Partitions & Hardware Resources — `/partitions` & `/system resource usb|pci|irq`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { DESTRUCTIVE, READ, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { isEmpty, looksLikeError, quoted } from "../core/routeros";
+import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 
 export const hardwarePartitionsTools: ToolModule = [
   // ── Flash Partitions — `/partitions` ─────────────────────────────────────
@@ -118,6 +118,58 @@ export const hardwarePartitionsTools: ToolModule = [
         sections.push(formatSection("IRQ COUNTERS", irq));
       }
       return sections.join("\n\n");
+    },
+  }),
+  defineTool({
+    name: "maintain_routerboard_state",
+
+    title: "Request one model-specific RouterBOARD maintenance operation",
+    annotations: DANGEROUS,
+    description:
+      "Save configuration to or restore from a non-running partition by name, reset one 60 GHz interface by ID, or flush the entire unicast FDB on a supporting switch. No support fallback. Review interruption and overwrite risk, verify a separate backup and recovery path before confirming. Omit confirm_target to preview.",
+    inputSchema: {
+      action: z.enum(["save-config-to", "restore-config-from", "reset-configuration", "flush"]),
+      partition: z
+        .string()
+        .regex(/^[A-Za-z][A-Za-z0-9_-]{0,40}$/)
+        .optional(),
+      id: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional(),
+      confirm_target: z.string().optional(),
+      recovery_verified: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      const action = z
+        .enum(["save-config-to", "restore-config-from", "reset-configuration", "flush"])
+        .parse(a.action);
+      const reset = action === "reset-configuration",
+        partition = !reset && action !== "flush";
+      if (reset !== (a.id !== undefined) || partition !== (a.partition !== undefined))
+        return "Error: Verify the board operation target.";
+      const target = `${action} ${a.partition ?? a.id ?? "all-unicast"}`;
+      if (a.confirm_target !== undefined && (a.confirm_target !== target || !a.recovery_verified))
+        return "Error: Confirm the exact scope and recovery plan.";
+      if (partition || reset) {
+        const check = partition
+          ? new Cmd("/partitions print count-only where")
+              .set("name", a.partition)
+              .raw("and running=no")
+          : new Cmd("/interface w60g print count-only where").set(".id", a.id);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Could not verify the selected partition or radio.";
+      }
+      if (!a.confirm_target)
+        return `Preview only. Review service interruption and confirm ${target}.`;
+      const cmd = partition
+        ? new Cmd(`/partitions ${action}`).raw(a.partition)
+        : reset
+          ? new Cmd("/interface w60g reset-configuration").raw(a.id)
+          : new Cmd("/interface ethernet switch unicast-fdb flush");
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+      if (looksLikeError(raw)) return "Error: Operation rejected. Verify board support and state.";
+      return "Request submitted. Inspect board and connectivity before retrying.";
     },
   }),
 ];

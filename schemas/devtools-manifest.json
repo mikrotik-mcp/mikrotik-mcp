@@ -2088,7 +2088,8 @@
         "list_partitions",
         "activate_partition",
         "repartition_flash",
-        "get_system_hardware_resources"
+        "get_system_hardware_resources",
+        "maintain_routerboard_state"
       ]
     },
     {
@@ -12094,6 +12095,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "maintain_routerboard_state",
+      "module": "hardware-partitions",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "list_iot_mqtt_brokers",

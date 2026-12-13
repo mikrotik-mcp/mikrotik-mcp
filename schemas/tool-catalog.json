@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1295,
+  "toolCount": 1296,
   "tools": [
     {
       "name": "create_client_check",
@@ -38821,6 +38821,42 @@
           }
         },
         "required": ["section"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "maintain_routerboard_state",
+      "title": "Request one model-specific RouterBOARD maintenance operation",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Save configuration to or restore from a non-running partition by name, reset one 60 GHz interface by ID, or flush the entire unicast FDB on a supporting switch. No support fallback. Review interruption and overwrite risk, verify a separate backup and recovery path before confirming. Omit confirm_target to preview.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["save-config-to", "restore-config-from", "reset-configuration", "flush"]
+          },
+          "partition": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,40}$"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "confirm_target": {
+            "type": "string"
+          },
+          "recovery_verified": {
+            "type": "boolean"
+          }
+        },
+        "required": ["action"],
         "additionalProperties": false
       }
     },

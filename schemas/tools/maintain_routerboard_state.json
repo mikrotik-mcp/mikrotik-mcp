@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "maintain_routerboard_state",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["save-config-to", "restore-config-from", "reset-configuration", "flush"]
+    },
+    "partition": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,40}$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "confirm_target": {
+      "type": "string"
+    },
+    "recovery_verified": {
+      "type": "boolean"
+    }
+  },
+  "required": ["action"],
+  "additionalProperties": false
+}

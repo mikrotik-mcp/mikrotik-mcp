@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1295,
+  "toolCount": 1296,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1542,7 +1542,8 @@
         "list_partitions",
         "activate_partition",
         "repartition_flash",
-        "get_system_hardware_resources"
+        "get_system_hardware_resources",
+        "maintain_routerboard_state"
       ]
     },
     {
