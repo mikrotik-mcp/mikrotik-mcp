@@ -21,6 +21,37 @@ import { getDevice, resolveDeviceName } from "../core/runtime";
 import { deviceSlug } from "../core/slug";
 import { isMacTelnetDevice } from "../core/transport";
 
+const wgFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.conf$/);
+const ovpnFile = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.ovpn$/);
+const localCert = z.string().regex(/^[A-Za-z0-9_-]{1,60}\.(?:crt|pem)$/);
+const vpnId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
+const vpnFileInput = {
+  request: z.discriminatedUnion("action", [
+    z.strictObject({ action: z.literal("wg-import"), file: wgFile }),
+    z.strictObject({ action: z.literal("wg-export"), id: vpnId, file: wgFile }),
+    z.strictObject({ action: z.literal("peer-export"), id: vpnId, file: wgFile }),
+    z.strictObject({
+      action: z.literal("ovpn-import"),
+      file: ovpnFile,
+      username: z.string().min(1).max(128),
+      password: z.string().min(1).max(256),
+      key_passphrase: z.string().min(1).max(256).optional(),
+    }),
+    z.strictObject({
+      action: z.literal("ovpn-export"),
+      file: ovpnFile,
+      server: z.string().regex(/^[a-zA-Z0-9._-]{1,63}$/),
+      address: z.string().regex(/^[A-Za-z0-9.:-]{1,253}$/),
+      ca: localCert,
+      certificate: localCert,
+      client_key: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.(?:key|pem)$/),
+    }),
+  ]),
+  confirm_target: z
+    .string()
+    .describe("Repeat action, ID or server when exporting, and filename separated by spaces."),
+  sensitive_file_approved: z.literal(true),
+};
 export const backupTools: ToolModule = [
   defineTool({
     name: "list_files",
@@ -810,6 +841,86 @@ export const backupTools: ToolModule = [
       if (exporting && (await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
         return "Error: Export unconfirmed. Verify files before retrying.";
       return "Request accepted. Verify database integrity and service status before retrying.";
+    },
+  }),
+  defineTool({
+    name: "transfer_local_vpn_profile",
+
+    title: "Import or export a local WireGuard or OpenVPN profile",
+    annotations: DANGEROUS,
+    description:
+      "Transfer a trusted, root-level VPN profile on the router. Import can change routes. Exports may contain private keys. Restrict access to local storage, protect backups, collect the file securely and remove it when finished. Never returns profile text, QR images or key material. No overwrite or inline configuration.",
+    inputSchema: vpnFileInput,
+    async handler(input, ctx) {
+      const { request: r, confirm_target } = z.object(vpnFileInput).parse(input);
+      const who = "id" in r ? r.id : "server" in r ? r.server : undefined;
+      if (confirm_target !== [r.action, who, r.file].filter(Boolean).join(" "))
+        return "Error: Confirm the exact VPN transfer.";
+      const count = async (cmd: Cmd) => (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+      const check = (name: string) =>
+        count(new Cmd("/file print count-only where").set("name", name));
+      const importing = r.action.endsWith("-import");
+      if ((await check(r.file)) !== (importing ? "1" : "0"))
+        return "Error: Check local file existence or destination conflict.";
+      if ("id" in r) {
+        const menu =
+          r.action === "wg-export" ? "/interface wireguard" : "/interface wireguard peers";
+        if ((await count(new Cmd(`${menu} print count-only where`).set(".id", r.id))) !== "1")
+          return "Error: Verify the selected interface or peer.";
+      }
+      if (r.action === "ovpn-export") {
+        if (
+          (await count(
+            new Cmd("/interface ovpn-server server print count-only where").set("name", r.server),
+          )) !== "1"
+        )
+          return "Error: Verify OpenVPN server.";
+        for (const f of [r.ca, r.certificate, r.client_key])
+          if ((await check(f)) !== "1")
+            return "Error: Required local certificate or key file unavailable.";
+      }
+      try {
+        let cmd: Cmd;
+        switch (r.action) {
+          case "wg-import":
+            cmd = new Cmd("/interface wireguard wg-import").set("config-file", r.file);
+            break;
+          case "wg-export":
+            cmd = new Cmd("/interface wireguard wg-export").set("number", r.id).set("file", r.file);
+            break;
+          case "peer-export":
+            cmd = new Cmd("/interface wireguard peers show-client-config")
+              .set("number", r.id)
+              .set("file", r.file);
+            break;
+          case "ovpn-import":
+            cmd = new Cmd("/interface ovpn-client import-ovpn-configuration")
+              .set("file-name", r.file)
+              .set("ovpn-user", r.username)
+              .set("ovpn-password", r.password)
+              .opt("key-passphrase", r.key_passphrase);
+            break;
+          case "ovpn-export":
+            cmd = new Cmd("/interface ovpn-server server export-client-configuration")
+              .set("server", r.server)
+              .set("server-address", r.address)
+              .set("ca-certificate", r.ca)
+              .set("client-certificate", r.certificate)
+              .set("client-cert-key", r.client_key)
+              .set("file", r.file);
+            break;
+        }
+        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+        if (looksLikeError(result))
+          return "Error: VPN transfer rejected. Check local files and router support.";
+        if (!importing && (await check(r.file)) !== "1")
+          return "Error: Export not yet verified. Check files before retrying.";
+        return importing
+          ? "Import submitted. Verify interfaces, peers and routes."
+          : "Export file present. Keep the profile private.";
+      } catch {
+        return "Error: VPN transfer outcome unknown. Check router state before retrying.";
+      }
     },
   }),
 ];

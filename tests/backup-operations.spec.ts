@@ -146,3 +146,58 @@ test.each([
   );
   expect(command.mock.calls[1]?.[0]).toBe(`/${action.slice(1).replaceAll("/", " ")} ${options}`);
 });
+
+test.each([
+  [
+    { action: "wg-import", file: "vpn.conf" },
+    "wg-import vpn.conf",
+    ["1"],
+    "wg-import config-file=vpn.conf",
+  ],
+  [
+    { action: "wg-export", id: "*A", file: "vpn.conf" },
+    "wg-export *A vpn.conf",
+    ["0", "1"],
+    "wg-export number=*A file=vpn.conf",
+  ],
+  [
+    { action: "peer-export", id: "*A", file: "peer.conf" },
+    "peer-export *A peer.conf",
+    ["0", "1"],
+    "show-client-config number=*A file=peer.conf",
+  ],
+  [
+    { action: "ovpn-import", file: "vpn.ovpn", username: "lab", password: "secret" },
+    "ovpn-import vpn.ovpn",
+    ["1"],
+    "import-ovpn-configuration file-name=vpn.ovpn",
+  ],
+  [
+    {
+      action: "ovpn-export",
+      file: "vpn.ovpn",
+      server: "main",
+      address: "vpn.example.org",
+      ca: "ca.crt",
+      certificate: "test.crt",
+      client_key: "test.key",
+    },
+    "ovpn-export main vpn.ovpn",
+    ["0", "1", "1", "1", "1"],
+    "export-client-configuration server=main",
+  ],
+] as const)(
+  "VPN transfer %j returns no profile content",
+  async (request, confirm_target, checks, commandText) => {
+    const input = { request, confirm_target, sensitive_file_approved: true };
+    await expect(
+      run("transfer_local_vpn_profile", { ...input, sensitive_file_approved: false }),
+    ).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    for (const n of checks) command.mockResolvedValueOnce(n);
+    command.mockResolvedValueOnce("PrivateKey=secret").mockResolvedValueOnce("1");
+    const result = await run("transfer_local_vpn_profile", input);
+    expect(result).not.toMatch(/secret|^Error/);
+    expect(command.mock.calls[checks.length]?.[0]).toContain(commandText);
+  },
+);

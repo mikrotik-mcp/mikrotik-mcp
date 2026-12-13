@@ -438,6 +438,14 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set(
+  "interface ovpn-server server export-client-configuration",
+  "transfer_local_vpn_profile",
+);
+tableRoutes.set("interface ovpn-client import-ovpn-configuration", "transfer_local_vpn_profile");
+tableRoutes.set("interface wireguard peers show-client-config", "transfer_local_vpn_profile");
+tableRoutes.set("interface wireguard wg-import", "transfer_local_vpn_profile");
+tableRoutes.set("interface wireguard wg-export", "transfer_local_vpn_profile");
 tableRoutes.set("user ssh-keys private import", "maintain_router_user");
 tableRoutes.set("user expire-password", "maintain_router_user");
 tableRoutes.set("ip ipsec key psk generate", "manage_ipsec_key_material");

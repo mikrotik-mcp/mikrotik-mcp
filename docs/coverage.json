@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1281,
+  "toolCount": 1282,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1876,7 +1876,8 @@
         "manage_router_file",
         "preview_router_file",
         "manage_cloud_backup",
-        "transfer_routeros_database"
+        "transfer_routeros_database",
+        "transfer_local_vpn_profile"
       ]
     },
     {
