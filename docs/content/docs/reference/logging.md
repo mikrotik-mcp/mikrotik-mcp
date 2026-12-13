@@ -11,6 +11,7 @@ description: "Logging rules + actions: where each topic is logged (`/system logg
 - [Add System Logging Action](#add_logging_action)
 - [List System Logging Actions](#list_logging_actions)
 - [Remove System Logging Action](#remove_logging_action)
+- [Edit a logging rule](#update_logging_rule)
 
 ## add_logging_rule
 
@@ -92,3 +93,21 @@ Permanently removes a system logging action (`/system logging action remove`) by
 | Parameter | Required | Definition                                               |
 | --------- | -------- | -------------------------------------------------------- |
 | `name`    | Yes      | Name of the logging action to remove `{"type":"string"}` |
+
+## update_logging_rule
+
+**Edit a logging rule** · Risk: **dangerous**
+
+Edit topics, action, prefix or regex on a single existing logging rule. Check that the selected logging action exists first. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
+
+| Parameter  | Required | Definition                                                                  |
+| ---------- | -------- | --------------------------------------------------------------------------- |
+| `id`       | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                           |
+| `confirm`  | Yes      | `{"type":"boolean"}`                                                        |
+| `unset`    | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}` |
+| `topics`   | No       | `{"type":"string","minLength":1}`                                           |
+| `action`   | No       | `{"type":"string","minLength":1}`                                           |
+| `prefix`   | No       | `{"type":"string"}`                                                         |
+| `regex`    | No       | `{"type":"string"}`                                                         |
+| `comment`  | No       | `{"type":"string"}`                                                         |
+| `disabled` | No       | `{"type":"boolean"}`                                                        |

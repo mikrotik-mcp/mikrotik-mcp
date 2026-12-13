@@ -1,8 +1,8 @@
+import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 /** System logging rules and actions — `/system logging`. */
 import { z } from "zod";
 import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
@@ -247,6 +247,49 @@ export const systemLoggingTools: ToolModule = [
       );
       if (looksLikeError(result)) return `Failed to remove logging action: ${result}`;
       return `Logging action '${a.name}' removed successfully.`;
+    },
+  }),
+  defineTool({
+    name: "update_logging_rule",
+
+    title: "Edit a logging rule",
+    annotations: DANGEROUS,
+    description:
+      "Edit topics, action, prefix or regex on a single existing logging rule. Check that the selected logging action exists first. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      confirm: z.boolean(),
+      unset: z.array(z.literal("comment")).max(1).optional(),
+      topics: z.string().min(1).optional(),
+      action: z.string().min(1).optional(),
+      prefix: z.string().optional(),
+      regex: z.string().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Explicit confirmation required.";
+      if (a.unset?.length && a.comment !== undefined)
+        return "Error: Cannot set and clear the comment together.";
+
+      const cmd = new Cmd("/system logging set").set("numbers", a.id);
+      const before = cmd.build();
+      if (a.topics !== undefined) cmd.set("topics", a.topics);
+      if (a.action !== undefined) cmd.set("action", a.action);
+      if (a.prefix !== undefined) cmd.set("prefix", a.prefix);
+      if (a.regex !== undefined) cmd.set("regex", a.regex);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
+      cmd.unset(a.unset);
+      if (cmd.build() === before) return "Error: No changes requested.";
+      const check = new Cmd("/system logging print count-only where").set(".id", a.id).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Row missing or inaccessible.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Edit unconfirmed. Refresh the table before retrying.";
+      return "Edit accepted. Read the row again to confirm effective values.";
     },
   }),
 ];

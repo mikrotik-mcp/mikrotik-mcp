@@ -2504,7 +2504,8 @@
         "remove_logging_rule",
         "add_logging_action",
         "list_logging_actions",
-        "remove_logging_action"
+        "remove_logging_action",
+        "update_logging_rule"
       ]
     },
     {
@@ -13527,6 +13528,14 @@
     },
     {
       "name": "remove_logging_action",
+      "module": "logging",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_logging_rule",
       "module": "logging",
       "group": "System & Ops",
       "noDevice": false,

@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1237,
+  "toolCount": 1238,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1814,7 +1814,8 @@
         "remove_logging_rule",
         "add_logging_action",
         "list_logging_actions",
-        "remove_logging_action"
+        "remove_logging_action",
+        "update_logging_rule"
       ]
     },
     {
