@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "disconnect_all_ipsec_peers",
+  "type": "object",
+  "properties": {
+    "expected_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "confirm_all": {
+      "type": "boolean",
+      "const": true
+    }
+  },
+  "required": ["expected_count", "confirm_all"],
+  "additionalProperties": false
+}

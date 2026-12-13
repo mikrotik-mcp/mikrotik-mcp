@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1245,
+  "toolCount": 1246,
   "tools": [
     {
       "name": "create_client_check",
@@ -29700,6 +29700,33 @@
           }
         },
         "required": ["id", "confirm"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "disconnect_all_ipsec_peers",
+      "title": "Disconnect all active IPsec peers",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "This RouterOS operation disconnects ALL remote IPsec peers. There is no single-peer selector. Review get_ipsec_active_peers and confirm full impact, peer count and management recovery first. Connections can return immediately.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "expected_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "confirm_all": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": ["expected_count", "confirm_all"],
         "additionalProperties": false
       }
     },

@@ -1723,7 +1723,8 @@
         "get_ipsec_installed_sa",
         "flush_ipsec_installed_sa",
         "get_ipsec_statistics",
-        "update_ipsec_policy"
+        "update_ipsec_policy",
+        "disconnect_all_ipsec_peers"
       ]
     },
     {
@@ -9931,6 +9932,14 @@
     },
     {
       "name": "update_ipsec_policy",
+      "module": "ipsec",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "disconnect_all_ipsec_peers",
       "module": "ipsec",
       "group": "VPN & Tunneling",
       "noDevice": false,

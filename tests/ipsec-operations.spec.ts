@@ -41,3 +41,15 @@ test("update_ipsec_policy stops on missing targets and RouterOS rejection", asyn
   expect(await run("update_ipsec_policy", input)).toContain("rejected");
   expect(command.mock.calls[2]?.[0]).toBe("/ip ipsec policy set numbers=*B !comment");
 });
+
+test("IPsec disconnection requires full-scope confirmation and the reviewed peer count", async () => {
+  const input = { expected_count: 2, confirm_all: true };
+  await expect(
+    run("disconnect_all_ipsec_peers", { ...input, confirm_all: false }),
+  ).rejects.toThrow();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("2").mockResolvedValueOnce("");
+  expect(await run("disconnect_all_ipsec_peers", input)).toContain("differs");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(await run("disconnect_all_ipsec_peers", input)).toContain("all IPsec peers");
+  expect(command.mock.calls[2]?.[0]).toBe("/ip ipsec active-peers kill-connections");
+});

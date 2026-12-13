@@ -975,4 +975,27 @@ export const ipsecTools: ToolModule = [
       return "Edit accepted. Read the row again to confirm effective values.";
     },
   }),
+  defineTool({
+    name: "disconnect_all_ipsec_peers",
+
+    title: "Disconnect all active IPsec peers",
+    annotations: DANGEROUS,
+    description:
+      "This RouterOS operation disconnects ALL remote IPsec peers. There is no single-peer selector. Review get_ipsec_active_peers and confirm full impact, peer count and management recovery first. Connections can return immediately.",
+    inputSchema: {
+      expected_count: z.number().int().min(1).max(1000000),
+      confirm_all: z.literal(true),
+    },
+    async handler(a, ctx) {
+      const count = new Cmd("/ip ipsec active-peers print count-only").build();
+      if ((await executeMikrotikCommand(count, ctx)).trim() !== String(a.expected_count))
+        return "Error: Active peer count differs. Refresh and review all peers.";
+      const raw = await executeMikrotikCommand(
+        new Cmd("/ip ipsec active-peers kill-connections").build(),
+        ctx,
+      );
+      if (looksLikeError(raw)) return "Error: RouterOS rejected peer disconnection.";
+      return "Disconnection requested for all IPsec peers. Recheck active peers because tunnels can renegotiate immediately.";
+    },
+  }),
 ];

@@ -31,6 +31,7 @@ description: "IPsec IKEv1/IKEv2: profiles, peers, identities, proposals, policie
 - [Flush All IPsec Installed SAs (Force Rekey)](#flush_ipsec_installed_sa)
 - [Get IPsec Subsystem Statistics](#get_ipsec_statistics)
 - [Edit one IPsec policy](#update_ipsec_policy)
+- [Disconnect all active IPsec peers](#disconnect_all_ipsec_peers)
 
 ## create_ipsec_profile
 
@@ -380,3 +381,14 @@ Edit traffic selectors, peer, proposal, group, SA endpoints and action for one p
 | `group`           | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `comment`         | No       | `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `disabled`        | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+
+## disconnect_all_ipsec_peers
+
+**Disconnect all active IPsec peers** · Risk: **dangerous**
+
+This RouterOS operation disconnects ALL remote IPsec peers. There is no single-peer selector. Review get_ipsec_active_peers and confirm full impact, peer count and management recovery first. Connections can return immediately.
+
+| Parameter        | Required | Definition                                         |
+| ---------------- | -------- | -------------------------------------------------- |
+| `expected_count` | Yes      | `{"type":"integer","minimum":1,"maximum":1000000}` |
+| `confirm_all`    | Yes      | `{"type":"boolean","const":true}`                  |
