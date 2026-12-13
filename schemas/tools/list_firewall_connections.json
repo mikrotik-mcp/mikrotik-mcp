@@ -47,8 +47,37 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 200
+    },
+    "show_ids": {
+      "default": false,
+      "description": "Show stable .id values for connection management",
+      "type": "boolean"
+    },
+    "detail": {
+      "default": false,
+      "description": "Include all connection fields",
+      "type": "boolean"
+    },
+    "tcp_state": {
+      "description": "Exact TCP state such as established",
+      "type": "string",
+      "minLength": 1
+    },
+    "reply_src_address_filter": {
+      "description": "Reply source address pattern",
+      "type": "string"
+    },
+    "reply_dst_address_filter": {
+      "description": "Reply destination address pattern",
+      "type": "string"
+    },
+    "seen_reply": {
+      "type": "boolean"
+    },
+    "assured": {
+      "type": "boolean"
     }
   },
-  "required": ["fasttrack_only", "count_only", "limit"],
+  "required": ["fasttrack_only", "count_only", "limit", "show_ids", "detail"],
   "additionalProperties": false
 }

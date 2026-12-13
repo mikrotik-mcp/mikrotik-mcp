@@ -583,7 +583,8 @@
         "update_ip_settings",
         "get_connection_tracking_settings",
         "update_connection_tracking_settings",
-        "list_firewall_connections"
+        "list_firewall_connections",
+        "list_ipv6_firewall_connections"
       ]
     },
     {
@@ -5041,6 +5042,18 @@
     },
     {
       "name": "list_firewall_connections",
+      "module": "ip-settings",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_ipv6_firewall_connections",
       "module": "ip-settings",
       "group": "Addressing & Routing",
       "noDevice": false,

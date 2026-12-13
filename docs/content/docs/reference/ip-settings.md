@@ -10,6 +10,7 @@ description: "Global IPv4 kernel settings: FastPath/FastTrack status and counter
 - [Get Firewall Connection Tracking Settings](#get_connection_tracking_settings)
 - [Update Firewall Connection Tracking Settings](#update_connection_tracking_settings)
 - [List Active Firewall Connections](#list_firewall_connections)
+- [List IPv6 Firewall Connections](#list_ipv6_firewall_connections)
 
 ## get_ip_settings
 
@@ -86,16 +87,48 @@ Modify IPv4 firewall connection-tracking settings (`/ip firewall connection trac
 
 **List Active Firewall Connections** · Risk: **read**
 
-Inspect live IPv4 tracked connections (`/ip firewall connection print`) — see active src/dst addresses, protocol, connection-mark, fasttrack flag, and bytes/packets, or get a fast `count_only` total. Always filter (by protocol, src/dst address, connection_mark, or fasttrack_only) or set `count_only=true` on busy routers.
+Inspect live IPv4 tracked connections (`/ip firewall connection print`) — see active src/dst addresses, protocol, connection-mark, fasttrack flag, and bytes/packets, or get a fast `count_only` total. Use detail, show_ids, tcp_state, assured and reply filters for targeted inspection. Always filter (by protocol, src/dst address, connection_mark, or fasttrack_only) or set `count_only=true` on busy routers.
 
-| Parameter                | Required | Definition                                                                                              |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------- |
-| `protocol_filter`        | No       | Exact protocol, e.g. 'tcp', 'udp', 'icmp' `{"type":"string"}`                                           |
-| `src_address_filter`     | No       | Partial src-address match `{"type":"string"}`                                                           |
-| `dst_address_filter`     | No       | Partial dst-address match `{"type":"string"}`                                                           |
-| `src_port_filter`        | No       | Exact source port `{"type":"integer","minimum":1,"maximum":65535}`                                      |
-| `dst_port_filter`        | No       | Exact destination port, e.g. 1194 or 443 `{"type":"integer","minimum":1,"maximum":65535}`               |
-| `connection_mark_filter` | No       | Exact connection-mark match `{"type":"string"}`                                                         |
-| `fasttrack_only`         | Yes      | Show only fasttracked connections `{"default":false,"type":"boolean"}`                                  |
-| `count_only`             | Yes      | Return only the matching connection count `{"default":false,"type":"boolean"}`                          |
-| `limit`                  | Yes      | Max lines to return (ignored if count_only) `{"default":50,"type":"integer","minimum":1,"maximum":200}` |
+| Parameter                  | Required | Definition                                                                                              |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `protocol_filter`          | No       | Exact protocol, e.g. 'tcp', 'udp', 'icmp' `{"type":"string"}`                                           |
+| `src_address_filter`       | No       | Partial src-address match `{"type":"string"}`                                                           |
+| `dst_address_filter`       | No       | Partial dst-address match `{"type":"string"}`                                                           |
+| `src_port_filter`          | No       | Exact source port `{"type":"integer","minimum":1,"maximum":65535}`                                      |
+| `dst_port_filter`          | No       | Exact destination port, e.g. 1194 or 443 `{"type":"integer","minimum":1,"maximum":65535}`               |
+| `connection_mark_filter`   | No       | Exact connection-mark match `{"type":"string"}`                                                         |
+| `fasttrack_only`           | Yes      | Show only fasttracked connections `{"default":false,"type":"boolean"}`                                  |
+| `count_only`               | Yes      | Return only the matching connection count `{"default":false,"type":"boolean"}`                          |
+| `limit`                    | Yes      | Max lines to return (ignored if count_only) `{"default":50,"type":"integer","minimum":1,"maximum":200}` |
+| `show_ids`                 | Yes      | Show stable .id values for connection management `{"default":false,"type":"boolean"}`                   |
+| `detail`                   | Yes      | Include all connection fields `{"default":false,"type":"boolean"}`                                      |
+| `tcp_state`                | No       | Exact TCP state such as established `{"type":"string","minLength":1}`                                   |
+| `reply_src_address_filter` | No       | Reply source address pattern `{"type":"string"}`                                                        |
+| `reply_dst_address_filter` | No       | Reply destination address pattern `{"type":"string"}`                                                   |
+| `seen_reply`               | No       | `{"type":"boolean"}`                                                                                    |
+| `assured`                  | No       | `{"type":"boolean"}`                                                                                    |
+
+## list_ipv6_firewall_connections
+
+**List IPv6 Firewall Connections** · Risk: **read**
+
+Read /ipv6 firewall connection print with exact protocol, ports, TCP state, marks and reply filters. Use count_only to count matching sessions and show_ids for stable IDs. Regex address filters apply to IPv6 address strings.
+
+| Parameter                  | Required | Definition                                                                                              |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `protocol_filter`          | No       | Exact protocol, e.g. 'tcp', 'udp', 'icmp' `{"type":"string"}`                                           |
+| `src_address_filter`       | No       | Partial src-address match `{"type":"string"}`                                                           |
+| `dst_address_filter`       | No       | Partial dst-address match `{"type":"string"}`                                                           |
+| `src_port_filter`          | No       | Exact source port `{"type":"integer","minimum":1,"maximum":65535}`                                      |
+| `dst_port_filter`          | No       | Exact destination port, e.g. 1194 or 443 `{"type":"integer","minimum":1,"maximum":65535}`               |
+| `connection_mark_filter`   | No       | Exact connection-mark match `{"type":"string"}`                                                         |
+| `fasttrack_only`           | Yes      | Show only fasttracked connections `{"default":false,"type":"boolean"}`                                  |
+| `count_only`               | Yes      | Return only the matching connection count `{"default":false,"type":"boolean"}`                          |
+| `limit`                    | Yes      | Max lines to return (ignored if count_only) `{"default":50,"type":"integer","minimum":1,"maximum":200}` |
+| `show_ids`                 | Yes      | Show stable .id values for connection management `{"default":false,"type":"boolean"}`                   |
+| `detail`                   | Yes      | Include all connection fields `{"default":false,"type":"boolean"}`                                      |
+| `tcp_state`                | No       | Exact TCP state such as established `{"type":"string","minLength":1}`                                   |
+| `reply_src_address_filter` | No       | Reply source address pattern `{"type":"string"}`                                                        |
+| `reply_dst_address_filter` | No       | Reply destination address pattern `{"type":"string"}`                                                   |
+| `seen_reply`               | No       | `{"type":"boolean"}`                                                                                    |
+| `assured`                  | No       | `{"type":"boolean"}`                                                                                    |

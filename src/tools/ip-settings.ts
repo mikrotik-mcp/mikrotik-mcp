@@ -1,4 +1,5 @@
 /** Global IPv4 settings — `/ip settings`. */
+import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
@@ -9,6 +10,77 @@ const RpFilter = z.enum(["no", "loose", "strict"]);
 const TcpTimestamps = z.enum(["random-offset", "raw-ts", "disabled"]);
 const MultipathHashPolicy = z.enum(["l3", "l4", "l3-inner"]);
 
+const connectionFilters = {
+  protocol_filter: z.string().optional().describe("Exact protocol, e.g. 'tcp', 'udp', 'icmp'"),
+  src_address_filter: z.string().optional().describe("Partial src-address match"),
+  dst_address_filter: z.string().optional().describe("Partial dst-address match"),
+  src_port_filter: z.number().int().min(1).max(65535).optional().describe("Exact source port"),
+  dst_port_filter: z
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .optional()
+    .describe("Exact destination port, e.g. 1194 or 443"),
+  connection_mark_filter: z.string().optional().describe("Exact connection-mark match"),
+  fasttrack_only: z.boolean().default(false).describe("Show only fasttracked connections"),
+  count_only: z.boolean().default(false).describe("Return only the matching connection count"),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .default(50)
+    .describe("Max lines to return (ignored if count_only)"),
+  show_ids: z.boolean().default(false).describe("Show stable .id values for connection management"),
+  detail: z.boolean().default(false).describe("Include all connection fields"),
+  tcp_state: z.string().trim().min(1).optional().describe("Exact TCP state such as established"),
+  reply_src_address_filter: z.string().optional().describe("Reply source address pattern"),
+  reply_dst_address_filter: z.string().optional().describe("Reply destination address pattern"),
+  seen_reply: z.boolean().optional(),
+  assured: z.boolean().optional(),
+};
+type ConnectionQuery = z.infer<z.ZodObject<typeof connectionFilters>>;
+async function readConnections(ip: "/ip" | "/ipv6", a: ConnectionQuery, ctx: ToolContext) {
+  const filters: string[] = [];
+  if (a.protocol_filter) filters.push(`protocol=${quoted(a.protocol_filter)}`);
+  if (a.src_address_filter) filters.push(`src-address~${quoted(a.src_address_filter)}`);
+  if (a.dst_address_filter) filters.push(`dst-address~${quoted(a.dst_address_filter)}`);
+  if (a.src_port_filter !== undefined) filters.push(`src-port=${a.src_port_filter}`);
+  if (a.dst_port_filter !== undefined) filters.push(`dst-port=${a.dst_port_filter}`);
+  if (a.connection_mark_filter) filters.push(`connection-mark=${quoted(a.connection_mark_filter)}`);
+  if (a.fasttrack_only) filters.push("fasttrack=yes");
+
+  if (a.tcp_state) filters.push(`tcp-state=${quoted(a.tcp_state)}`);
+  if (a.reply_src_address_filter)
+    filters.push(`reply-src-address~${quoted(a.reply_src_address_filter)}`);
+  if (a.reply_dst_address_filter)
+    filters.push(`reply-dst-address~${quoted(a.reply_dst_address_filter)}`);
+  if (a.seen_reply !== undefined) filters.push(a.seen_reply ? "seen-reply=yes" : "seen-reply=no");
+  if (a.assured !== undefined) filters.push(a.assured ? "assured=yes" : "assured=no");
+  const cmd = new Cmd(`${ip} firewall connection print`);
+  if (a.count_only) cmd.raw("count-only");
+  else cmd.raw(a.detail ? "detail" : "terse").raw(a.show_ids ? "show-ids" : undefined);
+  const raw = await executeMikrotikCommand(
+    cmd.raw(filters.length ? `where ${filters.join(" ")}` : undefined).build(),
+    ctx,
+  );
+  if (looksLikeError(raw)) return "Error: Failed to read firewall connections.";
+  if (a.count_only) {
+    if (!/^\d+$/.test(raw.trim())) return "Error: Invalid connection count.";
+    return `FIREWALL CONNECTIONS COUNT: ${raw.trim()}`;
+  }
+  if (isEmpty(raw)) return "No active firewall connections matching the criteria.";
+  const lines = raw
+    .replace(/\r/g, "")
+    .split(a.detail ? /\n(?=\s*\d+\s)/ : "\n")
+    .filter((l) => l.trim() !== "");
+  const suffix =
+    lines.length > a.limit
+      ? `\n\n(showing ${a.limit} of ${lines.length} matching connections)`
+      : "";
+  return `ACTIVE FIREWALL CONNECTIONS:\n\n${lines.slice(0, a.limit).join("\n")}${suffix}`;
+}
 export const ipSettingsTools: ToolModule = [
   defineTool({
     name: "get_ip_settings",
@@ -185,63 +257,24 @@ export const ipSettingsTools: ToolModule = [
     description:
       "Inspect live IPv4 tracked connections (`/ip firewall connection print`) — see active " +
       "src/dst addresses, protocol, connection-mark, fasttrack flag, and bytes/packets, or get " +
-      "a fast `count_only` total. Always filter (by protocol, src/dst address, connection_mark, " +
+      "a fast `count_only` total. Use detail, show_ids, tcp_state, assured and reply filters for targeted inspection. Always filter (by protocol, src/dst address, connection_mark, " +
       "or fasttrack_only) or set `count_only=true` on busy routers.",
     inputSchema: {
-      protocol_filter: z.string().optional().describe("Exact protocol, e.g. 'tcp', 'udp', 'icmp'"),
-      src_address_filter: z.string().optional().describe("Partial src-address match"),
-      dst_address_filter: z.string().optional().describe("Partial dst-address match"),
-      src_port_filter: z.number().int().min(1).max(65535).optional().describe("Exact source port"),
-      dst_port_filter: z
-        .number()
-        .int()
-        .min(1)
-        .max(65535)
-        .optional()
-        .describe("Exact destination port, e.g. 1194 or 443"),
-      connection_mark_filter: z.string().optional().describe("Exact connection-mark match"),
-      fasttrack_only: z.boolean().default(false).describe("Show only fasttracked connections"),
-      count_only: z.boolean().default(false).describe("Return only the matching connection count"),
-      limit: z
-        .number()
-        .int()
-        .min(1)
-        .max(200)
-        .default(50)
-        .describe("Max lines to return (ignored if count_only)"),
+      ...connectionFilters,
     },
     async handler(a, ctx) {
-      ctx.info("Listing active firewall connections");
-      const filters: string[] = [];
-      if (a.protocol_filter) filters.push(`protocol=${quoted(a.protocol_filter)}`);
-      if (a.src_address_filter) filters.push(`src-address~${quoted(a.src_address_filter)}`);
-      if (a.dst_address_filter) filters.push(`dst-address~${quoted(a.dst_address_filter)}`);
-      if (a.src_port_filter !== undefined) filters.push(`src-port=${a.src_port_filter}`);
-      if (a.dst_port_filter !== undefined) filters.push(`dst-port=${a.dst_port_filter}`);
-      if (a.connection_mark_filter)
-        filters.push(`connection-mark=${quoted(a.connection_mark_filter)}`);
-      if (a.fasttrack_only) filters.push("fasttrack=yes");
-
-      const where = filters.length ? ` where ${filters.join(" ")}` : "";
-      if (a.count_only) {
-        const cnt = await executeMikrotikCommand(
-          `/ip firewall connection print count-only${where}`,
-          ctx,
-        );
-        return `FIREWALL CONNECTIONS COUNT: ${cnt.trim() || "0"}`;
-      }
-      const raw = await executeMikrotikCommand(`/ip firewall connection print terse${where}`, ctx);
-      if (isEmpty(raw)) return "No active firewall connections matching the criteria.";
-      const lines = raw
-        .replace(/\r/g, "")
-        .split("\n")
-        .filter((l) => l.trim() !== "");
-      const sliced = lines.slice(0, a.limit);
-      const suffix =
-        lines.length > a.limit
-          ? `\n\n(showing ${a.limit} of ${lines.length} matching connections)`
-          : "";
-      return `ACTIVE FIREWALL CONNECTIONS:\n\n${sliced.join("\n")}${suffix}`;
+      return readConnections("/ip", a, ctx);
+    },
+  }),
+  defineTool({
+    name: "list_ipv6_firewall_connections",
+    title: "List IPv6 Firewall Connections",
+    annotations: READ,
+    description:
+      "Read /ipv6 firewall connection print with exact protocol, ports, TCP state, marks and reply filters. Use count_only to count matching sessions and show_ids for stable IDs. Regex address filters apply to IPv6 address strings.",
+    inputSchema: { ...connectionFilters },
+    async handler(a, ctx) {
+      return readConnections("/ipv6", a, ctx);
     },
   }),
 ];

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1219,
+  "toolCount": 1220,
   "tools": [
     {
       "name": "create_client_check",
@@ -9146,7 +9146,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Inspect live IPv4 tracked connections (`/ip firewall connection print`) — see active src/dst addresses, protocol, connection-mark, fasttrack flag, and bytes/packets, or get a fast `count_only` total. Always filter (by protocol, src/dst address, connection_mark, or fasttrack_only) or set `count_only=true` on busy routers.",
+      "description": "Inspect live IPv4 tracked connections (`/ip firewall connection print`) — see active src/dst addresses, protocol, connection-mark, fasttrack flag, and bytes/packets, or get a fast `count_only` total. Use detail, show_ids, tcp_state, assured and reply filters for targeted inspection. Always filter (by protocol, src/dst address, connection_mark, or fasttrack_only) or set `count_only=true` on busy routers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9195,9 +9195,131 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 200
+          },
+          "show_ids": {
+            "default": false,
+            "description": "Show stable .id values for connection management",
+            "type": "boolean"
+          },
+          "detail": {
+            "default": false,
+            "description": "Include all connection fields",
+            "type": "boolean"
+          },
+          "tcp_state": {
+            "description": "Exact TCP state such as established",
+            "type": "string",
+            "minLength": 1
+          },
+          "reply_src_address_filter": {
+            "description": "Reply source address pattern",
+            "type": "string"
+          },
+          "reply_dst_address_filter": {
+            "description": "Reply destination address pattern",
+            "type": "string"
+          },
+          "seen_reply": {
+            "type": "boolean"
+          },
+          "assured": {
+            "type": "boolean"
           }
         },
-        "required": ["fasttrack_only", "count_only", "limit"],
+        "required": ["fasttrack_only", "count_only", "limit", "show_ids", "detail"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_ipv6_firewall_connections",
+      "title": "List IPv6 Firewall Connections",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read /ipv6 firewall connection print with exact protocol, ports, TCP state, marks and reply filters. Use count_only to count matching sessions and show_ids for stable IDs. Regex address filters apply to IPv6 address strings.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "protocol_filter": {
+            "description": "Exact protocol, e.g. 'tcp', 'udp', 'icmp'",
+            "type": "string"
+          },
+          "src_address_filter": {
+            "description": "Partial src-address match",
+            "type": "string"
+          },
+          "dst_address_filter": {
+            "description": "Partial dst-address match",
+            "type": "string"
+          },
+          "src_port_filter": {
+            "description": "Exact source port",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "dst_port_filter": {
+            "description": "Exact destination port, e.g. 1194 or 443",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "connection_mark_filter": {
+            "description": "Exact connection-mark match",
+            "type": "string"
+          },
+          "fasttrack_only": {
+            "default": false,
+            "description": "Show only fasttracked connections",
+            "type": "boolean"
+          },
+          "count_only": {
+            "default": false,
+            "description": "Return only the matching connection count",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Max lines to return (ignored if count_only)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "show_ids": {
+            "default": false,
+            "description": "Show stable .id values for connection management",
+            "type": "boolean"
+          },
+          "detail": {
+            "default": false,
+            "description": "Include all connection fields",
+            "type": "boolean"
+          },
+          "tcp_state": {
+            "description": "Exact TCP state such as established",
+            "type": "string",
+            "minLength": 1
+          },
+          "reply_src_address_filter": {
+            "description": "Reply source address pattern",
+            "type": "string"
+          },
+          "reply_dst_address_filter": {
+            "description": "Reply destination address pattern",
+            "type": "string"
+          },
+          "seen_reply": {
+            "type": "boolean"
+          },
+          "assured": {
+            "type": "boolean"
+          }
+        },
+        "required": ["fasttrack_only", "count_only", "limit", "show_ids", "detail"],
         "additionalProperties": false
       }
     },
