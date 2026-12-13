@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1283,
+  "toolCount": 1284,
   "tools": [
     {
       "name": "create_client_check",
@@ -37281,6 +37281,32 @@
           }
         },
         "required": ["menu", "bus", "seconds", "confirm_target", "disks_safe"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "apply_routeros_history_step",
+      "title": "Review or apply one RouterOS history step",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Undo or redo one step in the current RouterOS history. Review get_system_history first, avoid concurrent changes and keep an independent recovery route. Omit approval to obtain an action, device and history fingerprint. Repeat it only after review. History may be session-specific. Never retries or loops.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["undo", "redo"]
+          },
+          "approval": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": ["action"],
         "additionalProperties": false
       }
     },

@@ -438,6 +438,8 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("redo", "apply_routeros_history_step");
+tableRoutes.set("undo", "apply_routeros_history_step");
 tableRoutes.set("system keymat-provider qkd-get-key-with-ids", "check_qkd_provider");
 tableRoutes.set("system keymat-provider qkd-get-key", "check_qkd_provider");
 tableRoutes.set("system keymat-provider qkd-get-status", "check_qkd_provider");
@@ -632,7 +634,7 @@ export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
   const words = q.slice(1).split(/[ /\t]+/, 16);
-  for (let n = 2; n <= words.length; n++) {
+  for (let n = 1; n <= words.length; n++) {
     const match = tableRoutes.get(words.slice(0, n).join(" "));
     if (match) return match;
   }

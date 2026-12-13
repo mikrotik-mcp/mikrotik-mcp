@@ -421,4 +421,60 @@ export const systemTools: ToolModule = [
       return "Power cycle requested. Recheck USB devices before retrying.";
     },
   }),
+  defineTool({
+    name: "apply_routeros_history_step",
+
+    title: "Review or apply one RouterOS history step",
+    annotations: DANGEROUS,
+    description:
+      "Undo or redo one step in the current RouterOS history. Review get_system_history first, avoid concurrent changes and keep an independent recovery route. Omit approval to obtain an action, device and history fingerprint. Repeat it only after review. History may be session-specific. Never retries or loops.",
+    inputSchema: {
+      action: z.enum(["undo", "redo"]),
+      approval: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
+    },
+    async handler(a, ctx) {
+      const action = z.enum(["undo", "redo"]).parse(a.action);
+      const query = new Cmd("/system history print as-value")
+        .set("proplist", ".id,action,by,time,undoable,redoable")
+        .jsonResult(true);
+      const raw = await executeMikrotikCommand(query, ctx);
+      if (looksLikeError(raw)) return "Error: Cannot verify history.";
+      try {
+        const rows = z
+          .array(
+            z.object({
+              action: z.string().min(1),
+              undoable: z.boolean().optional(),
+              redoable: z.boolean().optional(),
+            }),
+          )
+          .min(1)
+          .parse(JSON.parse(raw));
+        if (!rows.some((row) => (action === "undo" ? row.undoable : row.redoable)))
+          return "Error: No eligible history step.";
+      } catch {
+        return "Error: Cannot verify history flags.";
+      }
+      const bytes = new TextEncoder().encode(JSON.stringify([ctx.device, action, raw]));
+      const fingerprint = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      const approval = Array.from(fingerprint, (b) => b.toString(16).padStart(2, "0")).join("");
+      if (a.approval === undefined)
+        return JSON.stringify({
+          action,
+          approval,
+          preview: true,
+          warning: "Review get_system_history and stop concurrent writes first.",
+        });
+      if (a.approval !== approval) return "Error: Action, device or history changed. Review again.";
+      const result = await executeMikrotikCommand(
+        new Cmd(action === "undo" ? "/undo" : "/redo").build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: History operation rejected.";
+      return "One history step requested. Inspect current state before further changes.";
+    },
+  }),
 ];

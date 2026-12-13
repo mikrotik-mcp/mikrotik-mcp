@@ -23,6 +23,7 @@ description: "Identity, resources, health, clock/NTP, packages, reboot/shutdown.
 - [Schedule or cancel one RouterOS package change](#schedule_routeros_package)
 - [Apply pending RouterOS package changes and reboot](#apply_routeros_package_changes)
 - [Power-cycle one USB bus](#cycle_usb_bus_power)
+- [Review or apply one RouterOS history step](#apply_routeros_history_step)
 
 ## get_system_identity
 
@@ -196,3 +197,14 @@ Reset power to one selected USB bus on supported hardware. All attached storage 
 | `seconds`        | Yes      | `{"type":"integer","minimum":1,"maximum":10}`                                                                  |
 | `confirm_target` | Yes      | Repeat full menu path, bus and seconds separated by spaces. `{"type":"string"}`                                |
 | `disks_safe`     | Yes      | `{"type":"boolean","const":true}`                                                                              |
+
+## apply_routeros_history_step
+
+**Review or apply one RouterOS history step** · Risk: **dangerous**
+
+Undo or redo one step in the current RouterOS history. Review get_system_history first, avoid concurrent changes and keep an independent recovery route. Omit approval to obtain an action, device and history fingerprint. Repeat it only after review. History may be session-specific. Never retries or loops.
+
+| Parameter  | Required | Definition                                     |
+| ---------- | -------- | ---------------------------------------------- |
+| `action`   | Yes      | `{"type":"string","enum":["undo","redo"]}`     |
+| `approval` | No       | `{"type":"string","pattern":"^[a-f0-9]{64}$"}` |

@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
+import { cliToolForQuery } from "../src/core/tool-search";
 import type { ToolContext } from "../src/core/context";
 import { moduleCatalog } from "../src/tools";
 
@@ -72,3 +73,24 @@ test.each(["/system/resource/hardware/usb-power-reset", "/system/routerboard/usb
     );
   },
 );
+
+test.each(["undo", "redo"])("%s requires review of the unchanged history", async (action) => {
+  expect(cliToolForQuery(`/${action}`)).toBe("apply_routeros_history_step");
+  const raw = JSON.stringify([{ action: "edit", undoable: true, redoable: true }]);
+  command
+    .mockResolvedValueOnce(raw)
+    .mockResolvedValueOnce(raw.replace("edit", "other"))
+    .mockResolvedValueOnce(raw)
+    .mockResolvedValueOnce("");
+  const { approval } = JSON.parse((await run("apply_routeros_history_step", { action })) as string);
+  expect(approval).toHaveLength(64);
+  expect(await run("apply_routeros_history_step", { action, approval })).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(2);
+  expect(await run("apply_routeros_history_step", { action, approval })).toContain("One history");
+  expect(command.mock.calls[3]?.[0]).toBe(`/${action}`);
+});
+test("history commands refuse missing state", async () => {
+  command.mockResolvedValueOnce("[]");
+  expect(await run("apply_routeros_history_step", { action: "undo" })).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
+});

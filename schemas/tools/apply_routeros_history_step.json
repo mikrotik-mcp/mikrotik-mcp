@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "apply_routeros_history_step",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["undo", "redo"]
+    },
+    "approval": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "required": ["action"],
+  "additionalProperties": false
+}
