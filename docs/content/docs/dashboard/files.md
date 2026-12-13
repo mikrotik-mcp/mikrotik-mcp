@@ -3,6 +3,8 @@ title: "Files"
 description: "The files of every router — search, upload, download, copy between routers"
 ---
 
+![Files dashboard with synthetic lab data](/screenshots/files.jpg)
+
 ## Open the files of a router
 
 Open **Router configuration → Files** (`#files`). Click a router beside **Open files of**. Each router opens in its own pane, side by side. If the page shows **Files is turned off**, turn it on in **Config → Dashboard → Files page**: see [Turn it on or off](/docs/guides/files#turn-it-on-or-off).

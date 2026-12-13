@@ -1,8 +1,8 @@
 {
-  "version": "6.10.0",
-  "toolCount": 983,
-  "moduleCount": 155,
-  "dashboardCount": 46,
+  "version": "6.41.0",
+  "toolCount": 1229,
+  "moduleCount": 190,
+  "dashboardCount": 55,
   "modules": [
     {
       "slug": "client-check",
@@ -63,6 +63,7 @@
     {
       "slug": "service-routing",
       "tools": [
+        "probe_router_https",
         "list_service_routing",
         "service_routing_inventory",
         "service_routing_address_page",
@@ -106,7 +107,7 @@
     },
     {
       "slug": "tool-gateway",
-      "tools": ["get_tool_call", "find_tools", "describe_tool", "invoke_tool"]
+      "tools": ["get_tool_call", "list_tool_calls", "find_tools", "describe_tool", "invoke_tool"]
     },
     {
       "slug": "explain",
@@ -124,12 +125,19 @@
         "preview_mcp_settings",
         "update_mcp_settings",
         "confirm_mcp_settings",
-        "rollback_mcp_settings"
+        "rollback_mcp_settings",
+        "get_ip_database_status",
+        "update_ip_database_settings",
+        "download_ip_databases"
       ]
     },
     {
       "slug": "device-capabilities",
-      "tools": ["get_device_capabilities", "refresh_device_capabilities"]
+      "tools": [
+        "get_device_capabilities",
+        "refresh_device_capabilities",
+        "inspect_routeros_command"
+      ]
     },
     {
       "slug": "alerting",
@@ -144,12 +152,33 @@
       ]
     },
     {
+      "slug": "routeros-inventory",
+      "tools": ["read_routeros_table"]
+    },
+    {
+      "slug": "routeros-items",
+      "tools": ["set_routeros_item_enabled", "move_routeros_item", "monitor_routeros_item"]
+    },
+    {
       "slug": "raw-command",
-      "tools": ["run_routeros_command"]
+      "tools": ["run_routeros_command", "validate_routeros_command"]
     },
     {
       "slug": "interfaces",
-      "tools": ["list_interfaces", "get_interface", "enable_interface", "disable_interface"]
+      "tools": [
+        "list_interfaces",
+        "get_interface",
+        "get_interface_stats",
+        "monitor_ethernet_interface",
+        "get_ethernet_stats",
+        "monitor_interface_traffic",
+        "list_interface_lists",
+        "list_interface_list_members",
+        "enable_interface",
+        "disable_interface",
+        "reset_interface_counters",
+        "update_interface"
+      ]
     },
     {
       "slug": "vlan",
@@ -164,6 +193,56 @@
     {
       "slug": "vlan-designer",
       "tools": ["get_vlan_segmentation_guide", "design_network_segment"]
+    },
+    {
+      "slug": "bonding",
+      "tools": [
+        "create_bonding_interface",
+        "list_bonding_interfaces",
+        "monitor_bonding_interface",
+        "update_bonding_interface",
+        "remove_bonding_interface"
+      ]
+    },
+    {
+      "slug": "vrrp",
+      "tools": [
+        "create_vrrp_interface",
+        "list_vrrp_interfaces",
+        "update_vrrp_interface",
+        "remove_vrrp_interface"
+      ]
+    },
+    {
+      "slug": "macvlan",
+      "tools": [
+        "create_macvlan_interface",
+        "list_macvlan_interfaces",
+        "update_macvlan_interface",
+        "remove_macvlan_interface",
+        "get_detect_internet",
+        "update_detect_internet"
+      ]
+    },
+    {
+      "slug": "lte",
+      "tools": [
+        "list_lte_interfaces",
+        "monitor_lte_interface",
+        "update_lte_interface",
+        "list_lte_apn_profiles",
+        "create_lte_apn_profile",
+        "remove_lte_apn_profile"
+      ]
+    },
+    {
+      "slug": "ipv6-tunnels",
+      "tools": [
+        "create_ipv6_tunnel",
+        "list_ipv6_tunnels",
+        "update_ipv6_tunnel",
+        "remove_ipv6_tunnel"
+      ]
     },
     {
       "slug": "bridge",
@@ -182,6 +261,20 @@
       ]
     },
     {
+      "slug": "bridge-firewall",
+      "tools": [
+        "create_bridge_filter_rule",
+        "list_bridge_filter_rules",
+        "update_bridge_filter_rule",
+        "remove_bridge_filter_rule",
+        "create_bridge_nat_rule",
+        "list_bridge_nat_rules",
+        "update_bridge_nat_rule",
+        "remove_bridge_nat_rule",
+        "list_bridge_mdb"
+      ]
+    },
+    {
       "slug": "wireless",
       "tools": [
         "create_wireless_interface",
@@ -194,6 +287,7 @@
         "scan_wireless_networks",
         "scan_wifi_channels",
         "get_wireless_registration_table",
+        "list_wifi_radios",
         "check_wireless_support",
         "create_wireless_security_profile",
         "list_wireless_security_profiles",
@@ -210,6 +304,10 @@
     {
       "slug": "wifi-optimizer",
       "tools": ["tune_wifi_channel"]
+    },
+    {
+      "slug": "wifi-migration",
+      "tools": ["plan_wireless_to_wifi_migration", "apply_wireless_to_wifi_migration"]
     },
     {
       "slug": "capsman",
@@ -231,6 +329,40 @@
     {
       "slug": "poe",
       "tools": ["get_poe_monitor", "list_poe", "get_poe_settings"]
+    },
+    {
+      "slug": "pppoe",
+      "tools": [
+        "create_pppoe_client",
+        "list_pppoe_clients",
+        "monitor_pppoe_client",
+        "update_pppoe_client",
+        "remove_pppoe_client",
+        "create_pppoe_server",
+        "list_pppoe_servers",
+        "update_pppoe_server",
+        "remove_pppoe_server"
+      ]
+    },
+    {
+      "slug": "back-to-home",
+      "tools": [
+        "list_back_to_home_users",
+        "add_back_to_home_user",
+        "update_back_to_home_user",
+        "remove_back_to_home_user"
+      ]
+    },
+    {
+      "slug": "zerotier",
+      "tools": [
+        "list_zerotier",
+        "update_zerotier_instance",
+        "add_zerotier_interface",
+        "update_zerotier_interface",
+        "remove_zerotier_interface",
+        "list_zerotier_controller"
+      ]
     },
     {
       "slug": "switch-settings",
@@ -264,7 +396,13 @@
     },
     {
       "slug": "ip-address",
-      "tools": ["add_ip_address", "list_ip_addresses", "get_ip_address", "remove_ip_address"]
+      "tools": [
+        "add_ip_address",
+        "list_ip_addresses",
+        "get_ip_address",
+        "update_ip_address",
+        "remove_ip_address"
+      ]
     },
     {
       "slug": "ip-pool",
@@ -276,6 +414,70 @@
         "remove_ip_pool",
         "list_ip_pool_used",
         "expand_ip_pool"
+      ]
+    },
+    {
+      "slug": "ip-settings",
+      "tools": [
+        "get_ip_settings",
+        "update_ip_settings",
+        "get_connection_tracking_settings",
+        "update_connection_tracking_settings",
+        "list_firewall_connections",
+        "list_ipv6_firewall_connections",
+        "remove_firewall_connections"
+      ]
+    },
+    {
+      "slug": "ip-vrf",
+      "tools": ["create_ip_vrf", "list_ip_vrfs", "update_ip_vrf", "remove_ip_vrf"]
+    },
+    {
+      "slug": "ip-dhcp-relay",
+      "tools": [
+        "add_ip_dhcp_relay",
+        "list_ip_dhcp_relays",
+        "update_ip_dhcp_relay",
+        "remove_ip_dhcp_relay"
+      ]
+    },
+    {
+      "slug": "ip-storage-services",
+      "tools": [
+        "get_smb_settings",
+        "update_smb_settings",
+        "add_smb_share",
+        "remove_smb_share",
+        "list_tftp_rules",
+        "add_tftp_rule",
+        "remove_tftp_rule",
+        "get_media_settings",
+        "update_media_settings"
+      ]
+    },
+    {
+      "slug": "mpls",
+      "tools": [
+        "list_mpls_interfaces",
+        "add_mpls_interface",
+        "remove_mpls_interface",
+        "list_mpls_ldp",
+        "create_mpls_ldp_instance",
+        "add_mpls_ldp_interface",
+        "get_mpls_forwarding_table",
+        "list_mpls_traffic_eng",
+        "update_mpls_settings"
+      ]
+    },
+    {
+      "slug": "routing-isis",
+      "tools": [
+        "list_isis_instances",
+        "create_isis_instance",
+        "update_isis_instance",
+        "remove_isis_instance",
+        "add_isis_interface_template",
+        "get_routing_stats"
       ]
     },
     {
@@ -309,7 +511,8 @@
         "get_dhcp_server",
         "create_dhcp_network",
         "create_dhcp_pool",
-        "remove_dhcp_server"
+        "remove_dhcp_server",
+        "list_dhcp_networks"
       ]
     },
     {
@@ -325,7 +528,14 @@
     },
     {
       "slug": "hotspot-builder",
-      "tools": ["build_guest_hotspot", "generate_hotspot_vouchers"]
+      "tools": [
+        "build_guest_hotspot",
+        "generate_hotspot_vouchers",
+        "list_voucher_batches",
+        "remove_voucher_batch",
+        "protect_hotspot_login",
+        "unprotect_hotspot_login"
+      ]
     },
     {
       "slug": "dns",
@@ -370,6 +580,10 @@
         "renew_ipv6_dhcp_client",
         "remove_ipv6_dhcp_client"
       ]
+    },
+    {
+      "slug": "ipv6-prefix-follow",
+      "tools": ["follow_ipv6_prefix", "unfollow_ipv6_prefix"]
     },
     {
       "slug": "ipv6-dhcp-relay",
@@ -669,6 +883,7 @@
     {
       "slug": "firewall-filter",
       "tools": [
+        "get_firewall_rule_counters",
         "create_filter_rule",
         "list_filter_rules",
         "get_filter_rule",
@@ -677,7 +892,54 @@
         "move_filter_rule",
         "enable_filter_rule",
         "disable_filter_rule",
-        "create_basic_firewall_setup"
+        "create_basic_firewall_setup",
+        "reset_firewall_rule_counters"
+      ]
+    },
+    {
+      "slug": "firewall-raw",
+      "tools": [
+        "create_raw_rule",
+        "list_raw_rules",
+        "get_raw_rule",
+        "update_raw_rule",
+        "remove_raw_rule",
+        "move_raw_rule",
+        "enable_raw_rule",
+        "disable_raw_rule"
+      ]
+    },
+    {
+      "slug": "proxy-clients",
+      "tools": ["disconnect_proxy_user"]
+    },
+    {
+      "slug": "socks",
+      "tools": [
+        "list_socks5_user_access",
+        "set_socks5_user_access",
+        "get_socks5_radius_endpoint",
+        "get_socks_settings"
+      ]
+    },
+    {
+      "slug": "mtproxy",
+      "tools": [
+        "list_mtproxy_users",
+        "issue_mtproxy_user",
+        "rotate_mtproxy_user_secret",
+        "update_mtproxy_user_expiry",
+        "revoke_mtproxy_user"
+      ]
+    },
+    {
+      "slug": "whatsapp-proxy",
+      "tools": [
+        "check_whatsapp_location_provider",
+        "list_whatsapp_user_access",
+        "set_whatsapp_user_access",
+        "get_whatsapp_proxy_service",
+        "get_whatsapp_proxy_usage"
       ]
     },
     {
@@ -695,6 +957,7 @@
     {
       "slug": "firewall-nat",
       "tools": [
+        "count_established_tcp_connections",
         "create_nat_rule",
         "list_nat_rules",
         "get_nat_rule",
@@ -763,6 +1026,10 @@
       "tools": ["firewall_audit"]
     },
     {
+      "slug": "zone-firewall",
+      "tools": ["design_zone_firewall", "remove_zone_firewall"]
+    },
+    {
       "slug": "attack",
       "tools": [
         "scan_for_attacks",
@@ -824,7 +1091,8 @@
         "create_certificate",
         "sign_certificate",
         "remove_certificate",
-        "import_certificate"
+        "import_certificate",
+        "export_certificate"
       ]
     },
     {
@@ -859,6 +1127,7 @@
     {
       "slug": "ip-service",
       "tools": [
+        "list_reverse_proxy_records",
         "list_ip_services",
         "get_ip_service",
         "set_ip_service",
@@ -927,7 +1196,12 @@
     },
     {
       "slug": "vpn-onboard",
-      "tools": ["onboard_wireguard_user", "revoke_wireguard_user"]
+      "tools": [
+        "onboard_wireguard_user",
+        "revoke_wireguard_user",
+        "list_wireguard_users",
+        "expire_wireguard_users"
+      ]
     },
     {
       "slug": "ipsec",
@@ -973,6 +1247,8 @@
         "update_ppp_secret",
         "remove_ppp_secret",
         "get_ppp_active",
+        "get_ppp_aaa",
+        "update_ppp_aaa",
         "disconnect_ppp_active"
       ]
     },
@@ -1016,6 +1292,7 @@
     {
       "slug": "openvpn",
       "tools": [
+        "analyze_ovpn_usage",
         "list_ovpn_sessions",
         "disconnect_ovpn_session",
         "get_ovpn_server",
@@ -1031,7 +1308,9 @@
         "get_ovpn_client",
         "remove_ovpn_client",
         "enable_ovpn_client",
-        "disable_ovpn_client"
+        "disable_ovpn_client",
+        "monitor_ovpn_client",
+        "update_ovpn_client"
       ]
     },
     {
@@ -1040,18 +1319,22 @@
         "create_gre_tunnel",
         "list_gre_tunnels",
         "get_gre_tunnel",
+        "update_gre_tunnel",
         "remove_gre_tunnel",
         "create_ipip_tunnel",
         "list_ipip_tunnels",
         "get_ipip_tunnel",
+        "update_ipip_tunnel",
         "remove_ipip_tunnel",
         "create_eoip_tunnel",
         "list_eoip_tunnels",
         "get_eoip_tunnel",
+        "update_eoip_tunnel",
         "remove_eoip_tunnel",
         "create_vxlan_tunnel",
         "list_vxlan_tunnels",
         "get_vxlan_tunnel",
+        "update_vxlan_tunnel",
         "remove_vxlan_tunnel"
       ]
     },
@@ -1075,6 +1358,7 @@
       "tools": [
         "get_user_manager_settings",
         "set_user_manager_settings",
+        "list_user_manager_user_groups",
         "add_user_manager_user",
         "list_user_manager_users",
         "get_user_manager_user",
@@ -1085,13 +1369,17 @@
         "remove_user_manager_profile",
         "assign_user_manager_profile",
         "list_user_manager_user_profiles",
+        "provision_user_manager_router_secret",
         "add_user_manager_router",
         "list_user_manager_routers",
+        "monitor_user_manager_router",
         "remove_user_manager_router",
         "add_user_manager_limitation",
         "list_user_manager_limitations",
         "remove_user_manager_limitation",
-        "list_user_manager_sessions"
+        "list_user_manager_sessions",
+        "list_user_manager_profile_limitations",
+        "add_user_manager_profile_limitation"
       ]
     },
     {
@@ -1146,6 +1434,7 @@
         "get_system_identity",
         "set_system_identity",
         "get_system_resources",
+        "get_system_cpu",
         "get_system_health",
         "get_routerboard",
         "get_system_clock",
@@ -1187,12 +1476,70 @@
       ]
     },
     {
+      "slug": "hardware-partitions",
+      "tools": [
+        "list_partitions",
+        "activate_partition",
+        "repartition_flash",
+        "get_system_hardware_resources"
+      ]
+    },
+    {
+      "slug": "iot-telemetry",
+      "tools": [
+        "list_iot_mqtt_brokers",
+        "add_iot_mqtt_broker",
+        "publish_iot_mqtt",
+        "get_iot_status",
+        "list_lora",
+        "get_system_gps",
+        "update_system_gps",
+        "list_system_ups",
+        "add_system_ups",
+        "remove_system_ups"
+      ]
+    },
+    {
+      "slug": "enterprise-packages",
+      "tools": [
+        "get_dude_status",
+        "update_dude_settings",
+        "get_tr069_client",
+        "update_tr069_client",
+        "list_calea_rules"
+      ]
+    },
+    {
+      "slug": "specialty-hardware",
+      "tools": [
+        "list_w60g_interfaces",
+        "list_mesh_interfaces",
+        "list_serial_ppp",
+        "get_system_lcd",
+        "update_system_lcd",
+        "list_special_logins",
+        "add_special_login",
+        "remove_special_login",
+        "list_ip_packing"
+      ]
+    },
+    {
       "slug": "firmware-lifecycle",
       "tools": ["firmware_check", "firmware_stage", "firmware_upgrade", "firmware_status"]
     },
     {
+      "slug": "firmware-repo",
+      "tools": [
+        "firmware_repo_list",
+        "firmware_repo_fetch",
+        "firmware_stage_from_repo",
+        "firmware_post_upgrade"
+      ]
+    },
+    {
       "slug": "network-tools",
       "tools": [
+        "torch_interface",
         "ping",
         "traceroute",
         "bandwidth_test",
@@ -1200,7 +1547,9 @@
         "add_netwatch",
         "list_netwatch",
         "get_netwatch",
-        "remove_netwatch"
+        "remove_netwatch",
+        "fetch_from_router",
+        "update_netwatch"
       ]
     },
     {
@@ -1220,7 +1569,9 @@
       "tools": [
         "list_neighbors",
         "get_neighbor_discovery_settings",
-        "set_neighbor_discovery_settings"
+        "set_neighbor_discovery_settings",
+        "discover_unmanaged_devices",
+        "enrol_device"
       ]
     },
     {
@@ -1238,6 +1589,21 @@
     {
       "slug": "tool-bandwidth-server",
       "tools": ["get_bandwidth_server", "update_bandwidth_server", "list_bandwidth_server_sessions"]
+    },
+    {
+      "slug": "tool-email",
+      "tools": ["get_email_settings", "update_email_settings", "send_router_email"]
+    },
+    {
+      "slug": "tool-diagnostics-extra",
+      "tools": [
+        "mac_scan",
+        "ping_speed",
+        "dns_update",
+        "list_sigwatch",
+        "add_sigwatch",
+        "remove_sigwatch"
+      ]
     },
     {
       "slug": "tool-flood-ping",
@@ -1368,13 +1734,20 @@
         "create_scheduler",
         "list_schedulers",
         "get_scheduler",
+        "update_scheduler",
         "remove_scheduler",
         "enable_scheduler",
         "disable_scheduler",
         "add_script",
         "list_scripts",
+        "get_script",
+        "update_script",
         "remove_script",
-        "run_script"
+        "run_script",
+        "list_script_environment",
+        "remove_script_environment",
+        "list_script_jobs",
+        "stop_script_job"
       ]
     },
     {
@@ -1401,7 +1774,9 @@
         "export_user_config",
         "set_user_ssh_keys",
         "list_user_ssh_keys",
-        "remove_user_ssh_key"
+        "remove_user_ssh_key",
+        "get_user_aaa",
+        "update_user_aaa"
       ]
     },
     {
@@ -1433,6 +1808,7 @@
     {
       "slug": "backup",
       "tools": [
+        "list_files",
         "create_backup",
         "list_backups",
         "create_export",
@@ -1442,7 +1818,8 @@
         "restore_backup",
         "import_configuration",
         "remove_file",
-        "backup_info"
+        "backup_info",
+        "create_router_file"
       ]
     },
     {
@@ -1452,7 +1829,10 @@
         "list_config_snapshots",
         "get_config_snapshot",
         "diff_config_snapshots",
-        "remove_config_snapshot"
+        "remove_config_snapshot",
+        "list_git_config_history",
+        "diff_git_config",
+        "get_git_config_revision"
       ]
     },
     {
@@ -1503,6 +1883,9 @@
       "slug": "container",
       "tools": [
         "get_routeros_container_guide",
+        "list_veth_interfaces",
+        "create_veth_interface",
+        "remove_veth_interface",
         "list_containers",
         "get_container",
         "add_container",
@@ -1521,6 +1904,10 @@
       ]
     },
     {
+      "slug": "container-stack",
+      "tools": ["get_container_logs", "upgrade_container_image", "deploy_container_stack"]
+    },
+    {
       "slug": "safe-mode",
       "tools": [
         "set_safe_mode_timeout",
@@ -1537,7 +1924,9 @@
         "add_transaction_step",
         "verify_transaction",
         "commit_transaction",
-        "abort_transaction"
+        "abort_transaction",
+        "get_transaction_status",
+        "list_transactions"
       ]
     },
     {
@@ -1563,6 +1952,15 @@
       "tools": ["plan_changes", "apply_plan"]
     },
     {
+      "slug": "config-template",
+      "tools": [
+        "list_config_templates",
+        "save_config_template",
+        "remove_config_template",
+        "apply_config_template"
+      ]
+    },
+    {
       "slug": "memory",
       "tools": [
         "memory_get_scope",
@@ -1571,6 +1969,8 @@
         "memory_recall",
         "memory_review",
         "memory_revise",
+        "memory_can_answer",
+        "memory_as_of",
         "memory_history",
         "memory_create_entities",
         "memory_create_relations",
@@ -1582,6 +1982,10 @@
         "memory_search_nodes",
         "memory_open_nodes"
       ]
+    },
+    {
+      "slug": "feedback",
+      "tools": ["submit_feedback", "find_feedback", "update_feedback"]
     },
     {
       "slug": "app-views",
@@ -2016,10 +2420,10 @@
     },
     {
       "id": "terminal",
-      "screenshot": false,
+      "screenshot": true,
       "detailsReviewed": true,
-      "privacyCheck": "No screenshot yet: the page shows router names, identities and addresses, which must be masked first.",
-      "fullPage": false,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "fullPage": true,
       "reviewedSources": [
         "ui/observability/terminal.tsx",
         "ui/observability/terminal-pane.tsx",
@@ -2033,10 +2437,10 @@
     },
     {
       "id": "files",
-      "screenshot": false,
+      "screenshot": true,
       "detailsReviewed": true,
-      "privacyCheck": "No screenshot yet: the page shows router names and file names, which must be masked first.",
-      "fullPage": false,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "fullPage": true,
       "reviewedSources": [
         "ui/observability/files.tsx",
         "ui/observability/files-pane.tsx",
@@ -2046,6 +2450,105 @@
         "src/observability/files-schedules.ts"
       ],
       "reviewScope": "Controls, keys, limits, safety rules and routes checked against source."
+    },
+    {
+      "id": "address-lists",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "reviewedSources": [
+        "ui/observability/address-lists.tsx",
+        "src/observability/address-list-routes.ts"
+      ],
+      "reviewScope": "Read-only state, membership lookup, duplicate and dynamic row handling."
+    },
+    {
+      "id": "bandwidth",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "reviewedSources": [
+        "ui/observability/bandwidth.tsx",
+        "src/observability/bandwidth-routes.ts"
+      ],
+      "reviewScope": "Schedule acknowledgements, comparison conditions and limits."
+    },
+    {
+      "id": "feedback",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "reviewedSources": ["ui/observability/feedback.tsx", "src/observability/feedback-routes.ts"],
+      "reviewScope": "Report status, workarounds, disabled feature and optional memory sync."
+    },
+    {
+      "id": "http-proxy",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "reviewedSources": [
+        "ui/observability/web-proxy.tsx",
+        "src/observability/web-proxy-routes.ts"
+      ],
+      "reviewScope": "History coverage, listener settings and access checks."
+    },
+    {
+      "id": "mtproxy",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "reviewedSources": ["ui/observability/mtproxy.tsx", "src/observability/mtproxy-routes.ts"],
+      "reviewScope": "Status and usage, credential scope and disabled routers."
+    },
+    {
+      "id": "portal-atlas",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "reviewedSources": [
+        "ui/observability/portal-atlas.tsx",
+        "src/observability/portal-admin-routes.ts"
+      ],
+      "reviewScope": "Bridge status, usage periods, account identity and change conflicts."
+    },
+    {
+      "id": "scripts",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "reviewedSources": [
+        "ui/observability/router-scripts.tsx",
+        "src/observability/router-scripts.ts"
+      ],
+      "reviewScope": "Job control, saved scripts, revision conflicts and environment data."
+    },
+    {
+      "id": "socks5",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "reviewedSources": ["ui/observability/socks-proxy.tsx", "src/observability/socks-routes.ts"],
+      "reviewScope": "Service controls, tabs, permission checks and session audit."
+    },
+    {
+      "id": "wireguard-users",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
+      "reviewedSources": [
+        "ui/observability/wireguard-users.tsx",
+        "src/observability/wireguard-routes.ts"
+      ],
+      "reviewScope": "Peer directory scopes, client profile lifetime and managed peer actions."
     }
   ]
 }

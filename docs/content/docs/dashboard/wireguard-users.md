@@ -3,6 +3,8 @@ title: "WireGuard Users"
 description: "Add remote users with a QR code, set an end date, revoke"
 ---
 
+![WireGuard peers dashboard with synthetic lab data](/screenshots/wireguard-users.jpg)
+
 ## What the page does
 
 The page manages the WireGuard remote-access users of one router. It uses the
@@ -29,8 +31,8 @@ removes it. If it is lost, revoke the user and add it again.
 
 Each row shows the label, the tunnel address, the interface, the last
 handshake and the state: no end date, valid until a date, expired, or disabled.
-Only users added here or with `onboard_wireguard_user` are listed; other peers
-of the router are not.
+**All peers** includes peers configured elsewhere. Select **Managed users** to
+show only managed entries. Management actions are available for those entries.
 
 - **Revoke** removes the peer. Press it a second time to confirm. Access stops
   at once.

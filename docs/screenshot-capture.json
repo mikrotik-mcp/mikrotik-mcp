@@ -478,6 +478,94 @@
       "height": 3919,
       "viewportHeight": 1314,
       "width": 2380
+    },
+    {
+      "id": "address-lists",
+      "fullPage": true,
+      "height": 997,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 990
+    },
+    {
+      "id": "bandwidth",
+      "fullPage": true,
+      "height": 990,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 990
+    },
+    {
+      "id": "feedback",
+      "fullPage": true,
+      "height": 990,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 990
+    },
+    {
+      "id": "files",
+      "fullPage": true,
+      "height": 990,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 990
+    },
+    {
+      "id": "http-proxy",
+      "fullPage": true,
+      "height": 990,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 990
+    },
+    {
+      "id": "mtproxy",
+      "fullPage": true,
+      "height": 1518,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 1518
+    },
+    {
+      "id": "portal-atlas",
+      "fullPage": true,
+      "height": 990,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 990
+    },
+    {
+      "id": "scripts",
+      "fullPage": true,
+      "height": 990,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 990
+    },
+    {
+      "id": "socks5",
+      "fullPage": true,
+      "height": 1518,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 1518
+    },
+    {
+      "id": "terminal",
+      "fullPage": true,
+      "height": 990,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 990
+    },
+    {
+      "id": "wireguard-users",
+      "fullPage": true,
+      "height": 990,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 990
     }
   ]
 }

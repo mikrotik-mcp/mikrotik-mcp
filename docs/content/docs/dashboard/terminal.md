@@ -3,6 +3,8 @@ title: "Terminal"
 description: "RouterOS consoles in dockable panes — history, favourites, broadcast"
 ---
 
+![Terminal dashboard with synthetic lab data](/screenshots/terminal.jpg)
+
 ## Open a terminal
 
 Open **Router configuration → Terminal** (`#terminal`). Beside **New terminal**, choose the kind of pane, then click a router:
