@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "configure_routeros_list_source",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["/ip/dns/adlist/add", "/certificate/crl/add", "/certificate/crl/set"]
+    },
+    "url": {
+      "type": "string",
+      "maxLength": 1024,
+      "format": "uri"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat the action path, hostname, and ID if editing, separated by spaces."
+    }
+  },
+  "required": ["action", "url", "confirm_target"],
+  "additionalProperties": false
+}

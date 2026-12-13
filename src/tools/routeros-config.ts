@@ -241,4 +241,49 @@ export const routerConfigTools: ToolModule = [
       return "Error: Credential creation unconfirmed. Verify state before retrying.";
     },
   }),
+  defineTool({
+    name: "configure_routeros_list_source",
+
+    title: "Configure a DNS adlist or certificate revocation list source",
+    annotations: DANGEROUS,
+    description:
+      "Add an HTTPS DNS adlist (SSL verification enabled) or CRL, or replace a CRL URL by ID. Use a trusted public, unsigned URL without credentials or parameters. URLs appear in the router configuration. Confirm the host and operation explicitly. DNS adlists start disabled.",
+    inputSchema: {
+      action: z.enum(["/ip/dns/adlist/add", "/certificate/crl/add", "/certificate/crl/set"]),
+      url: z.string().url().max(1024),
+      id: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional(),
+      confirm_target: z
+        .string()
+        .describe("Repeat the action path, hostname, and ID if editing, separated by spaces."),
+    },
+    async handler(a, ctx) {
+      const url = new URL(a.url);
+      if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
+        return "Error: Use an HTTPS URL without credentials, query or fragment.";
+      const editing = a.action === "/certificate/crl/set";
+      const adlist = a.action === "/ip/dns/adlist/add";
+      if (
+        editing !== (a.id !== undefined) ||
+        a.confirm_target !== [a.action, url.hostname, a.id].filter(Boolean).join(" ")
+      )
+        return "Error: Confirm action, hostname and CRL ID when editing.";
+      const menu = adlist ? "/ip dns adlist" : "/certificate crl";
+      if (editing && !(await exists(menu, a.id, ctx))) return "Error: CRL ID unavailable.";
+      const cmd = new Cmd(menu + (editing ? " set" : " add"))
+        .opt("numbers", a.id)
+        .set("url", url.href);
+      if (adlist) cmd.bool("ssl-verify", true).bool("disabled", true);
+      const check = new Cmd(`${menu} print count-only where`).set("url", url.href);
+      if (!editing && (await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+        return "Error: Duplicate or inaccessible URL.";
+      const raw = await executeMikrotikCommand(cmd.build(), ctx);
+      if (editing) check.raw("and").set(".id", a.id);
+      if (looksLikeError(raw) || (await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: List source unconfirmed. Recheck before retrying.";
+      return "List URL verified. Check download and validation status separately.";
+    },
+  }),
 ];

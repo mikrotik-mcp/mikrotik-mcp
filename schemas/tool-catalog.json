@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1274,
+  "toolCount": 1275,
   "tools": [
     {
       "name": "create_client_check",
@@ -4568,6 +4568,41 @@
           }
         },
         "required": ["target", "secret", "confirm_menu"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "configure_routeros_list_source",
+      "title": "Configure a DNS adlist or certificate revocation list source",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Add an HTTPS DNS adlist (SSL verification enabled) or CRL, or replace a CRL URL by ID. Use a trusted public, unsigned URL without credentials or parameters. URLs appear in the router configuration. Confirm the host and operation explicitly. DNS adlists start disabled.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["/ip/dns/adlist/add", "/certificate/crl/add", "/certificate/crl/set"]
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 1024,
+            "format": "uri"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat the action path, hostname, and ID if editing, separated by spaces."
+          }
+        },
+        "required": ["action", "url", "confirm_target"],
         "additionalProperties": false
       }
     },

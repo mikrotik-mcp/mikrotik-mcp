@@ -438,6 +438,9 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("certificate crl set", "configure_routeros_list_source");
+tableRoutes.set("certificate crl add", "configure_routeros_list_source");
+tableRoutes.set("ip dns adlist add", "configure_routeros_list_source");
 tableRoutes.set("user-manager database migrate-legacy-db", "transfer_routeros_database");
 tableRoutes.set("user-manager database load", "transfer_routeros_database");
 tableRoutes.set("dude import-db", "transfer_routeros_database");

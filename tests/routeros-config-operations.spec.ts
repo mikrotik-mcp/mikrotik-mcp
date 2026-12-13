@@ -98,3 +98,32 @@ test("rejects cross-service fields and wrong secret lengths", async () => {
     expect(JSON.stringify(audited)).not.toContain("test-secret");
   }
 });
+
+test.each(["/ip/dns/adlist/add", "/certificate/crl/add", "/certificate/crl/set"])(
+  "list source %s enforces HTTPS and scope",
+  async (action) => {
+    const editing = action.endsWith("/set");
+    const id = editing ? "*B" : undefined;
+    const input = {
+      action,
+      id,
+      confirm_target: `${action} example.org${editing ? " *B" : ""}`,
+      url: "https://example.org/list",
+    };
+    for (const url of [
+      "http://example.org/list",
+      "https://u:p@example.org/",
+      "https://example.org/?token=x",
+    ])
+      expect(await run("configure_routeros_list_source", { ...input, url })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce(editing ? "1" : "0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    expect(await run("configure_routeros_list_source", input)).toContain("verified");
+    if (action.startsWith("/ip/"))
+      expect(command.mock.calls[1]?.[0]).toContain("ssl-verify=yes disabled=yes");
+    if (editing) expect(command.mock.calls[1]?.[0]).toContain("numbers=*B");
+  },
+);
