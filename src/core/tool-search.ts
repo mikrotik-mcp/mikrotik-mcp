@@ -438,6 +438,16 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("interface lte firmware-upgrade", "run_routeros_hardware_task");
+tableRoutes.set("interface ppp-client firmware-upgrade", "run_routeros_hardware_task");
+tableRoutes.set("caps-man interface reselect-channel", "run_routeros_hardware_task");
+tableRoutes.set("interface ethernet cable-test", "run_routeros_hardware_task");
+tableRoutes.set("system ups rtc", "run_routeros_hardware_task");
+tableRoutes.set("system ups self-test", "run_routeros_hardware_task");
+tableRoutes.set("disk test", "run_routeros_hardware_task");
+tableRoutes.set("disk repair", "run_routeros_hardware_task");
+tableRoutes.set("disk check", "run_routeros_hardware_task");
+tableRoutes.set("disk blink", "run_routeros_hardware_task");
 tableRoutes.set("ip hotspot user set", "update_hotspot_user");
 tableRoutes.set("ip ipsec identity set", "update_ipsec_identity");
 tableRoutes.set("ip dhcp-server alert set", "update_dhcp_alert");

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1254,
+  "toolCount": 1255,
   "tools": [
     {
       "name": "create_client_check",
@@ -3679,6 +3679,52 @@
             "type": "string",
             "pattern": "^\\*[0-9A-Fa-f]+$",
             "description": "Stable .id from a fresh device listing, never a row number"
+          }
+        },
+        "required": ["action", "id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_routeros_hardware_task",
+      "title": "Request maintenance on a specific device component",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Operate on one disk, UPS, Ethernet port, CAPsMAN interface or modem. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Firmware upgrades use the stable channel and interrupt connectivity. Verify power, backups and independent recovery first.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "/disk/blink",
+              "/disk/check",
+              "/disk/repair",
+              "/disk/test",
+              "/system/ups/self-test",
+              "/system/ups/rtc",
+              "/interface/ethernet/cable-test",
+              "/caps-man/interface/reselect-channel",
+              "/interface/ppp-client/firmware-upgrade",
+              "/interface/lte/firmware-upgrade"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "confirm_target": {
+            "description": "After review, repeat the action path, a space and the ID.",
+            "type": "string"
+          },
+          "backup_verified": {
+            "description": "Required for repair or modem upgrades. Confirm backups and a recovery plan.",
+            "type": "boolean"
           }
         },
         "required": ["action", "id"],

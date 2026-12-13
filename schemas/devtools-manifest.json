@@ -235,7 +235,8 @@
         "remove_routeros_item",
         "run_routeros_item_action",
         "run_routeros_service_action",
-        "diagnose_routeros_item"
+        "diagnose_routeros_item",
+        "run_routeros_hardware_task"
       ]
     },
     {
@@ -3654,6 +3655,14 @@
     },
     {
       "name": "diagnose_routeros_item",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "run_routeros_hardware_task",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,

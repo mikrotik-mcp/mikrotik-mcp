@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1254,
+  "toolCount": 1255,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -165,7 +165,8 @@
         "remove_routeros_item",
         "run_routeros_item_action",
         "run_routeros_service_action",
-        "diagnose_routeros_item"
+        "diagnose_routeros_item",
+        "run_routeros_hardware_task"
       ]
     },
     {

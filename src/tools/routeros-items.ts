@@ -133,6 +133,41 @@ const snapshotInput = {
   ]),
   id: stableId,
 };
+const hardwareCommands = {
+  "/disk/blink": ["slots", "duration=5s"],
+  "/disk/check": ["numbers", ""],
+  "/disk/repair": ["numbers", ""],
+  "/disk/test": ["disk", "direction=read type=device thread-count=1 duration=3s"],
+  "/system/ups/self-test": ["number", "hid-test-type=quick"],
+  "/system/ups/rtc": ["number", ""],
+  "/interface/ethernet/cable-test": ["numbers", "once"],
+  "/caps-man/interface/reselect-channel": ["interface", ""],
+  "/interface/ppp-client/firmware-upgrade": ["number", "upgrade=yes update-channel=stable"],
+  "/interface/lte/firmware-upgrade": ["number", "upgrade=yes update-channel=stable"],
+} as const;
+const hardwareInput = {
+  action: z.enum([
+    "/disk/blink",
+    "/disk/check",
+    "/disk/repair",
+    "/disk/test",
+    "/system/ups/self-test",
+    "/system/ups/rtc",
+    "/interface/ethernet/cable-test",
+    "/caps-man/interface/reselect-channel",
+    "/interface/ppp-client/firmware-upgrade",
+    "/interface/lte/firmware-upgrade",
+  ]),
+  id: stableId,
+  confirm_target: z
+    .string()
+    .optional()
+    .describe("After review, repeat the action path, a space and the ID."),
+  backup_verified: z
+    .boolean()
+    .optional()
+    .describe("Required for repair or modem upgrades. Confirm backups and a recovery plan."),
+};
 export const itemTools: ToolModule = [
   defineTool({
     name: "set_routeros_item_enabled",
@@ -334,6 +369,35 @@ export const itemTools: ToolModule = [
       if (!raw.trim() || looksLikeError(raw))
         return "Error: No usable diagnostic sample. Check device support.";
       return redactSecrets(raw).slice(0, 8192);
+    },
+  }),
+  defineTool({
+    name: "run_routeros_hardware_task",
+
+    title: "Request maintenance on a specific device component",
+    annotations: DANGEROUS,
+    description:
+      "Operate on one disk, UPS, Ethernet port, CAPsMAN interface or modem. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Firmware upgrades use the stable channel and interrupt connectivity. Verify power, backups and independent recovery first.",
+    inputSchema: hardwareInput,
+    async handler(input, ctx) {
+      const { action, id, confirm_target, backup_verified } = z.object(hardwareInput).parse(input);
+      const target = `${action} ${id}`;
+      if (confirm_target !== undefined && confirm_target !== target)
+        return "Error: Action or component changed.";
+      const requiresBackup = action === "/disk/repair" || action.endsWith("/firmware-upgrade");
+      if (confirm_target && requiresBackup && !backup_verified)
+        return "Error: Verify backups and an independent recovery path first.";
+      const menu = cliMenu(action.slice(0, action.lastIndexOf("/")));
+      if ((await countById(menu, id, ctx)) !== 1) return "Error: Select one accessible component.";
+      const [selector, flags] = hardwareCommands[action];
+      const cmd = new Cmd(cliMenu(action)).set(selector, id);
+      if (flags) cmd.raw(flags);
+      if (!confirm_target)
+        return `Preview only. ${cmd.build()}. Confirm ${target} during a maintenance window.${requiresBackup ? " Backups and recovery plan required." : ""}`;
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+      if (looksLikeError(raw))
+        return "Error: Hardware task rejected. Inspect status and prerequisites.";
+      return `Request accepted. Verify completion before retrying. ${redactSecrets(raw).slice(0, 4096)}`;
     },
   }),
 ];

@@ -52,3 +52,48 @@ test("diagnostics refuse missing rows and malformed or mutating actions", async 
   expect(await run("diagnose_routeros_item", { action, id: "*A" })).toMatch(/^Error/);
   expect(await run("diagnose_routeros_item", { action, id: "*A" })).toMatch(/^Error/);
 });
+
+test("component maintenance previews and confirms constrained commands", async () => {
+  const cases = {
+    "/disk/blink": ["slots", "duration=5s"],
+    "/disk/check": ["numbers", ""],
+    "/disk/repair": ["numbers", ""],
+    "/disk/test": ["disk", "direction=read type=device thread-count=1 duration=3s"],
+    "/system/ups/self-test": ["number", "hid-test-type=quick"],
+    "/system/ups/rtc": ["number", ""],
+    "/interface/ethernet/cable-test": ["numbers", "once"],
+    "/caps-man/interface/reselect-channel": ["interface", ""],
+    "/interface/ppp-client/firmware-upgrade": ["number", "upgrade=yes update-channel=stable"],
+    "/interface/lte/firmware-upgrade": ["number", "upgrade=yes update-channel=stable"],
+  } as const;
+  for (const [action, [arg, options]] of Object.entries(cases)) {
+    command.mockClear();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("ok");
+    const input = { action, id: "*A" };
+    const expected = `/${action.slice(1).replaceAll("/", " ")} ${arg}=*A ${options}`.trim();
+    expect(await run("run_routeros_hardware_task", input)).toContain(expected);
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(
+      await run("run_routeros_hardware_task", {
+        ...input,
+        confirm_target: `${action} *A`,
+        backup_verified: true,
+      }),
+    ).toContain("accepted");
+    expect(command.mock.calls[2]?.[0]).toBe(expected);
+  }
+});
+test("repair and modem upgrades require an explicit recovery check", async () => {
+  for (const action of [
+    "/disk/repair",
+    "/interface/lte/firmware-upgrade",
+    "/interface/ppp-client/firmware-upgrade",
+  ]) {
+    for (const confirm_target of [`${action} *A`, `${action} *B`]) {
+      expect(await run("run_routeros_hardware_task", { action, id: "*A", confirm_target })).toMatch(
+        /^Error/,
+      );
+    }
+  }
+  expect(command).not.toHaveBeenCalled();
+});

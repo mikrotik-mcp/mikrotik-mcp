@@ -13,6 +13,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 - [Request one named RouterOS maintenance action](#run_routeros_item_action)
 - [Request a router-wide service operation](#run_routeros_service_action)
 - [Read one device diagnostic sample](#diagnose_routeros_item)
+- [Request maintenance on a specific device component](#run_routeros_hardware_task)
 
 ## set_routeros_item_enabled
 
@@ -109,3 +110,16 @@ Read bounded disk traffic or SMART, file sync status, bonding slave status, CAPs
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `action`  | Yes      | `{"type":"string","enum":["/disk/monitor-traffic","/disk/smart-info","/file/sync/monitor","/interface/bonding/monitor-slaves","/caps-man/radio/hw-info","/caps-man/interface/hw-info","/caps-man/interface/possible-channels","/interface/lte/show-capabilities","/interface/ppp-client/info","/interface/lte/cell-monitor","/interface/wireless/align/monitor"]}` |
 | `id`      | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                                                                                                                                       |
+
+## run_routeros_hardware_task
+
+**Request maintenance on a specific device component** · Risk: **dangerous**
+
+Operate on one disk, UPS, Ethernet port, CAPsMAN interface or modem. Preview by omitting confirm_target. Cable tests and channel changes can disrupt service. Disk benchmark uses reads only. Unmount before repair. Firmware upgrades use the stable channel and interrupt connectivity. Verify power, backups and independent recovery first.
+
+| Parameter         | Required | Definition                                                                                                                                                                                                                                                                        |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`          | Yes      | `{"type":"string","enum":["/disk/blink","/disk/check","/disk/repair","/disk/test","/system/ups/self-test","/system/ups/rtc","/interface/ethernet/cable-test","/caps-man/interface/reselect-channel","/interface/ppp-client/firmware-upgrade","/interface/lte/firmware-upgrade"]}` |
+| `id`              | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                                                      |
+| `confirm_target`  | No       | After review, repeat the action path, a space and the ID. `{"type":"string"}`                                                                                                                                                                                                     |
+| `backup_verified` | No       | Required for repair or modem upgrades. Confirm backups and a recovery plan. `{"type":"boolean"}`                                                                                                                                                                                  |
