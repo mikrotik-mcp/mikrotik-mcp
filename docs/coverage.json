@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1279,
+  "toolCount": 1280,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1273,7 +1273,8 @@
         "get_ipsec_statistics",
         "update_ipsec_policy",
         "disconnect_all_ipsec_peers",
-        "update_ipsec_identity"
+        "update_ipsec_identity",
+        "manage_ipsec_key_material"
       ]
     },
     {

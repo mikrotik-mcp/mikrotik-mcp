@@ -87,3 +87,44 @@ test("update_ipsec_identity stops on missing targets and RouterOS rejection", as
   expect(await run("update_ipsec_identity", input)).toContain("rejected");
   expect(command.mock.calls[2]?.[0]).toBe("/ip ipsec identity set numbers=*B !comment");
 });
+
+test.each([
+  [
+    { action: "generate", name: "vpn" },
+    "generate vpn",
+    ["0"],
+    "rsa generate-key name=vpn key-size=4096",
+  ],
+  [
+    { action: "import", name: "vpn", file: "vpn.pem", passphrase: "hidden" },
+    "import vpn vpn.pem",
+    ["0", "1"],
+    "rsa import name=vpn file-name=vpn.pem",
+  ],
+  [
+    { action: "export-public", name: "vpn", file: "vpn.pub" },
+    "export-public vpn vpn.pub",
+    ["1", "0"],
+    "rsa export-pub-key key=vpn file-name=vpn.pub",
+  ],
+  [
+    { action: "generate-psk", peer: "edge" },
+    "generate-psk edge",
+    ["1"],
+    "psk generate peer=edge count=1",
+  ],
+] as const)(
+  "IPsec %j restricts target and drops key output",
+  async (request, confirm_target, checks, commandText) => {
+    expect(await run("manage_ipsec_key_material", { request, confirm_target: "other" })).toMatch(
+      /^Error/,
+    );
+    expect(command).not.toHaveBeenCalled();
+    for (const count of checks) command.mockResolvedValueOnce(count);
+    command.mockResolvedValueOnce("key=hidden");
+    const result = await run("manage_ipsec_key_material", { request, confirm_target });
+    expect(result).toContain("submitted");
+    expect(result).not.toContain("hidden");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`/ip ipsec key ${commandText}`);
+  },
+);

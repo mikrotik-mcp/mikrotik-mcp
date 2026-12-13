@@ -1751,7 +1751,8 @@
         "get_ipsec_statistics",
         "update_ipsec_policy",
         "disconnect_all_ipsec_peers",
-        "update_ipsec_identity"
+        "update_ipsec_identity",
+        "manage_ipsec_key_material"
       ]
     },
     {
@@ -10149,6 +10150,14 @@
     },
     {
       "name": "update_ipsec_identity",
+      "module": "ipsec",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_ipsec_key_material",
       "module": "ipsec",
       "group": "VPN & Tunneling",
       "noDevice": false,

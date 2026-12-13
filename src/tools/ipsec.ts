@@ -19,6 +19,31 @@ import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
 
+const keyLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
+const materialInput = {
+  request: z.discriminatedUnion("action", [
+    z.strictObject({
+      action: z.literal("generate"),
+      name: keyLabel,
+      bits: z.enum(["2048", "4096"]).default("4096"),
+    }),
+    z.strictObject({
+      action: z.literal("import"),
+      name: keyLabel,
+      file: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.(?:pem|key)$/),
+      passphrase: z.string().min(1).max(512),
+    }),
+    z.strictObject({
+      action: z.literal("export-public"),
+      name: keyLabel,
+      file: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.pub$/),
+    }),
+    z.strictObject({ action: z.literal("generate-psk"), peer: keyLabel }),
+  ]),
+  confirm_target: z
+    .string()
+    .describe("Repeat action, name or peer, then applicable filename separated by spaces."),
+};
 export const ipsecTools: ToolModule = [
   // ── Profile (phase 1) — /ip ipsec profile ─────────────────────────────────
   defineTool({
@@ -1041,6 +1066,69 @@ export const ipsecTools: ToolModule = [
       if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
         return "Error: Edit unconfirmed. Refresh the table before retrying.";
       return "Edit accepted. Read the row again to confirm effective values.";
+    },
+  }),
+  defineTool({
+    name: "manage_ipsec_key_material",
+
+    title: "Provision an IPsec key on the router",
+    annotations: DANGEROUS,
+    description:
+      "Generate a new RSA key, import a trusted encrypted key from a local file, export only the public portion to a new .pub, or request one generated PSK for an existing peer. Confirm the peer or key and any file. No secret output. Verify the configured peer before changing keys.",
+    inputSchema: materialInput,
+    async handler(input, ctx) {
+      const { request: r, confirm_target } = z.object(materialInput).parse(input);
+      const psk = r.action === "generate-psk";
+      const label = psk ? r.peer : r.name;
+      if (
+        confirm_target !==
+        [r.action, label, "file" in r ? r.file : undefined].filter(Boolean).join(" ")
+      )
+        return "Error: Confirm the exact key action and target.";
+      const count = new Cmd(
+        psk ? "/ip ipsec peer print count-only where" : "/ip ipsec key rsa print count-only where",
+      ).set("name", label);
+      const exporting = r.action === "export-public";
+      if (
+        (await executeMikrotikCommand(count.build(), ctx)).trim() !== (psk || exporting ? "1" : "0")
+      )
+        return "Error: Key name conflict or missing peer or key.";
+      if ("file" in r) {
+        const fileCount = new Cmd("/file print count-only where").set("name", r.file);
+        if (
+          (await executeMikrotikCommand(fileCount.build(), ctx)).trim() !== (exporting ? "0" : "1")
+        )
+          return "Error: Verify local file or destination.";
+      }
+      try {
+        let cmd: Cmd;
+        switch (r.action) {
+          case "generate":
+            cmd = new Cmd("/ip ipsec key rsa generate-key")
+              .set("name", label)
+              .set("key-size", r.bits);
+            break;
+          case "import":
+            cmd = new Cmd("/ip ipsec key rsa import")
+              .set("name", label)
+              .set("file-name", r.file)
+              .set("passphrase", r.passphrase);
+            break;
+          case "export-public":
+            cmd = new Cmd("/ip ipsec key rsa export-pub-key")
+              .set("key", label)
+              .set("file-name", r.file);
+            break;
+          case "generate-psk":
+            cmd = new Cmd("/ip ipsec key psk generate").set("peer", label).set("count", 1);
+            break;
+        }
+        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+        if (looksLikeError(result)) return "Error: IPsec key operation rejected.";
+        return "Request submitted. Verify local key or file metadata before proceeding.";
+      } catch {
+        return "Error: Key operation unconfirmed. Verify state before retrying.";
+      }
     },
   }),
 ];

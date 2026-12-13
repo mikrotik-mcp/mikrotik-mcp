@@ -438,6 +438,10 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("ip ipsec key psk generate", "manage_ipsec_key_material");
+tableRoutes.set("ip ipsec key rsa import", "manage_ipsec_key_material");
+tableRoutes.set("ip ipsec key rsa export-pub-key", "manage_ipsec_key_material");
+tableRoutes.set("ip ipsec key rsa generate-key", "manage_ipsec_key_material");
 tableRoutes.set("certificate scep-server requests grant", "request_certificate_operation");
 tableRoutes.set("certificate sign-certificate-request", "request_certificate_operation");
 tableRoutes.set("certificate create-certificate-request", "request_certificate_operation");

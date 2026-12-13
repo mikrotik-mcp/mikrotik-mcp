@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1279,
+  "toolCount": 1280,
   "tools": [
     {
       "name": "create_client_check",
@@ -30986,6 +30986,110 @@
           }
         },
         "required": ["id", "confirm"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_ipsec_key_material",
+      "title": "Provision an IPsec key on the router",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Generate a new RSA key, import a trusted encrypted key from a local file, export only the public portion to a new .pub, or request one generated PSK for an existing peer. Confirm the peer or key and any file. No secret output. Verify the configured peer before changing keys.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "generate"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+                  },
+                  "bits": {
+                    "default": "4096",
+                    "type": "string",
+                    "enum": ["2048", "4096"]
+                  }
+                },
+                "required": ["action", "name", "bits"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "import"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+                  },
+                  "file": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.(?:pem|key)$"
+                  },
+                  "passphrase": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                },
+                "required": ["action", "name", "file", "passphrase"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "export-public"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+                  },
+                  "file": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,60}\\.pub$"
+                  }
+                },
+                "required": ["action", "name", "file"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "generate-psk"
+                  },
+                  "peer": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+                  }
+                },
+                "required": ["action", "peer"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat action, name or peer, then applicable filename separated by spaces."
+          }
+        },
+        "required": ["request", "confirm_target"],
         "additionalProperties": false
       }
     },
