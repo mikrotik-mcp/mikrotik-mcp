@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1261,
+  "toolCount": 1262,
   "tools": [
     {
       "name": "create_client_check",
@@ -3021,6 +3021,29 @@
           }
         },
         "required": ["menu"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_default_configuration",
+      "title": "Inspect default configuration script metadata",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Summarize default, custom, CAPs mode or platform scripts on the router. Returns combined text length and indicators for a few literal menu names, never the source or any embedded secrets. Comments can match. No script is executed.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": ["default", "caps-mode-script", "custom-script", "script"]
+          }
+        },
+        "required": ["view"],
         "additionalProperties": false
       }
     },

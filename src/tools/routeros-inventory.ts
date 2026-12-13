@@ -123,4 +123,42 @@ export const inventoryTools: ToolModule = [
       }
     },
   }),
+  defineTool({
+    name: "inspect_default_configuration",
+
+    title: "Inspect default configuration script metadata",
+    annotations: READ,
+    description:
+      "Summarize default, custom, CAPs mode or platform scripts on the router. Returns combined text length and indicators for a few literal menu names, never the source or any embedded secrets. Comments can match. No script is executed.",
+    inputSchema: { view: z.enum(["default", "caps-mode-script", "custom-script", "script"]) },
+    async handler(a, ctx) {
+      const view = z.enum(["default", "caps-mode-script", "custom-script", "script"]).parse(a.view);
+      const path =
+        view === "default"
+          ? "/system default-configuration"
+          : `/system default-configuration ${view}`;
+      const read = new Cmd(`${path} print as-value`).build();
+      const cmd = new Cmd(
+        `:do { :local cfg [${read}]; :local body ""; :foreach k,v in=$cfg do={ :if ([:typeof $v]="str") do={ :set body ($body . $v) } }; :put [:serialize to=json value={"length"=[:len $body];"bridge"=($body~"/interface bridge");"firewall"=($body~"/ip firewall");"wifi"=($body~"/interface wifi");"dhcp"=($body~"/ip dhcp-server")}] }`,
+      );
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      if (!looksLikeError(result)) {
+        try {
+          const metadata = z
+            .object({
+              length: z.number().int().nonnegative(),
+              bridge: z.boolean(),
+              firewall: z.boolean(),
+              wifi: z.boolean(),
+              dhcp: z.boolean(),
+            })
+            .parse(JSON.parse(result));
+          return JSON.stringify({ view, ...metadata });
+        } catch {
+          /* Never expose a malformed response. */
+        }
+      }
+      return "Error: Default configuration metadata unavailable.";
+    },
+  }),
 ];

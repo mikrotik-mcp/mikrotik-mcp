@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inspect_default_configuration",
+  "type": "object",
+  "properties": {
+    "view": {
+      "type": "string",
+      "enum": ["default", "caps-mode-script", "custom-script", "script"]
+    }
+  },
+  "required": ["view"],
+  "additionalProperties": false
+}

@@ -438,6 +438,16 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("system default-configuration script print", "inspect_default_configuration");
+tableRoutes.set(
+  "system default-configuration custom-script print",
+  "inspect_default_configuration",
+);
+tableRoutes.set(
+  "system default-configuration caps-mode-script print",
+  "inspect_default_configuration",
+);
+tableRoutes.set("system default-configuration print", "inspect_default_configuration");
 tableRoutes.set(
   "system package local-update update-package-source add",
   "provision_routeros_credential",
