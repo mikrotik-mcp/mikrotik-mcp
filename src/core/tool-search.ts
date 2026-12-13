@@ -438,6 +438,8 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("interface ethernet poe power-cycle", "manage_poe_port");
+tableRoutes.set("interface ethernet poe set", "manage_poe_port");
 tableRoutes.set("routing bgp session dump-saved-advertisements", "manage_bgp_session");
 tableRoutes.set("routing bgp session resend", "manage_bgp_session");
 tableRoutes.set("routing bgp session refresh", "manage_bgp_session");

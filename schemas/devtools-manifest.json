@@ -483,7 +483,7 @@
       "group": "Interfaces",
       "description": "Power-over-Ethernet status and configuration (`/interface ethernet poe`).",
       "alwaysOn": false,
-      "tools": ["get_poe_monitor", "list_poe", "get_poe_settings"]
+      "tools": ["get_poe_monitor", "list_poe", "get_poe_settings", "manage_poe_port"]
     },
     {
       "slug": "pppoe",
@@ -4749,6 +4749,16 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "manage_poe_port",
+      "module": "poe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": {
+        "routerBoard": true
+      },
+      "ui": null
     },
     {
       "name": "create_pppoe_client",

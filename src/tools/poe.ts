@@ -1,9 +1,16 @@
+import { DANGEROUS, READ, defineTool, withRequires } from "../core/registry";
 /** Power over Ethernet — `/interface ethernet poe`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { READ, defineTool, withRequires } from "../core/registry";
-import { looksLikeError, isEmpty, commandUnsupported, quoted, quoteValue } from "../core/routeros";
+import {
+  Cmd,
+  looksLikeError,
+  isEmpty,
+  commandUnsupported,
+  quoted,
+  quoteValue,
+} from "../core/routeros";
 
 /**
  * Devices without PoE-out hardware have no `/interface ethernet poe` menu, so
@@ -90,6 +97,40 @@ const poeToolsDefs: ToolModule = [
       if (looksLikeError(result)) return `Failed to get PoE settings: ${result}`;
       if (isEmpty(result)) return `No PoE settings found for interface '${a.name}'.`;
       return `POE SETTINGS:\n\n${result}`;
+    },
+  }),
+  defineTool({
+    name: "manage_poe_port",
+
+    title: "Configure or power-cycle a single PoE output",
+    annotations: DANGEROUS,
+    description:
+      "Set a single PoE-out mode (auto-on or off) and/or priority, or power-cycle one connected device for 1 to 60 seconds. Never forces passive power. Check get_poe_settings and the physical port first. Loss of power may disconnect downstream devices. Repeat the exact port name in confirm_port to proceed.",
+    inputSchema: {
+      port: z.string().regex(/^[A-Za-z][A-Za-z0-9._:-]{0,62}$/),
+      mode: z.enum(["auto-on", "off"]).optional(),
+      priority: z.number().int().min(0).max(99).optional(),
+      cycle_seconds: z.number().int().min(1).max(60).optional(),
+      confirm_port: z.string(),
+    },
+    async handler(a, ctx) {
+      if (a.confirm_port !== a.port) return "Error: Confirm the exact PoE port.";
+      const cycle = a.cycle_seconds !== undefined;
+      if (cycle === (a.mode !== undefined || a.priority !== undefined))
+        return "Error: Choose either settings or a power cycle.";
+      const check = new Cmd("/interface ethernet poe print count-only where").set("name", a.port);
+      const result = await executeMikrotikCommand(check.build(), ctx);
+      if (commandUnsupported(result)) return `Error: ${NO_POE}`;
+      if (result.trim() !== "1") return "Error: Expected one PoE output.";
+      const cmd = new Cmd(
+        cycle ? "/interface ethernet poe power-cycle" : "/interface ethernet poe set",
+      ).raw(`[find ${new Cmd("where").set("name", a.port).build()}]`);
+      if (cycle) cmd.set("duration", `${a.cycle_seconds}s`);
+      else cmd.opt("poe-out", a.mode).opt("poe-priority", a.priority);
+      const response = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(response))
+        return "Error: Port operation rejected. Verify hardware support.";
+      return "Request accepted. Verify power and connectivity with get_poe_monitor.";
     },
   }),
 ];

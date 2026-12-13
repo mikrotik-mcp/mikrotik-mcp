@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_poe_port",
+  "type": "object",
+  "properties": {
+    "port": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9._:-]{0,62}$"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["auto-on", "off"]
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 99
+    },
+    "cycle_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
+    "confirm_port": {
+      "type": "string"
+    }
+  },
+  "required": ["port", "confirm_port"],
+  "additionalProperties": false
+}

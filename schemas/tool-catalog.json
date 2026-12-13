@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1258,
+  "toolCount": 1259,
   "tools": [
     {
       "name": "create_client_check",
@@ -8715,6 +8715,45 @@
           }
         },
         "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_poe_port",
+      "title": "Configure or power-cycle a single PoE output",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Set a single PoE-out mode (auto-on or off) and/or priority, or power-cycle one connected device for 1 to 60 seconds. Never forces passive power. Check get_poe_settings and the physical port first. Loss of power may disconnect downstream devices. Repeat the exact port name in confirm_port to proceed.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "port": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9._:-]{0,62}$"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["auto-on", "off"]
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          },
+          "cycle_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "confirm_port": {
+            "type": "string"
+          }
+        },
+        "required": ["port", "confirm_port"],
         "additionalProperties": false
       }
     },
