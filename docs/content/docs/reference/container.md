@@ -6,6 +6,7 @@ description: "Shared container safety knowledge and exact-target OCI lifecycle (
 ## Tools
 
 - [Get RouterOS Container Guide](#get_routeros_container_guide)
+- [Edit a shared container mount](#update_container_mount)
 - [Run, signal, update or archive an existing container](#maintain_container)
 - [Run a fixed diagnostic inside a container](#exec_container_command)
 - [List Container VETH Interfaces](#list_veth_interfaces)
@@ -37,6 +38,21 @@ Read shared version-aware container knowledge: prerequisites, image compatibilit
 | Parameter | Required | Definition                                                                                                                        |
 | --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `topic`   | Yes      | `{"default":"all","type":"string","enum":["all","prerequisites","images","networking","lifecycle","security","troubleshooting"]}` |
+
+## update_container_mount
+
+**Edit a shared container mount** · Risk: **dangerous**
+
+Edit only the mode, disabled flag or comment of one mount by ID. Review all consumers and any need for restarts first. Does not change source or destination paths or restart a container.
+
+| Parameter        | Required | Definition                                                                  |
+| ---------------- | -------- | --------------------------------------------------------------------------- |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                           |
+| `mode`           | No       | `{"type":"string","enum":["ro","rw","ro,noexec","rw,noexec"]}`              |
+| `disabled`       | No       | `{"type":"boolean"}`                                                        |
+| `comment`        | No       | `{"type":"string","maxLength":512}`                                         |
+| `unset`          | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}` |
+| `confirm_target` | Yes      | Repeat the selected mount ID. `{"type":"string"}`                           |
 
 ## maintain_container
 

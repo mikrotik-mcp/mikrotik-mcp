@@ -416,3 +416,20 @@ test("container maintenance refuses overwrite, unknown state and stale approval"
   await expect(run("maintain_container", input)).rejects.toThrow(/not confirmed/);
   expect(calls().some((s) => s.startsWith("/container save"))).toBe(false);
 });
+
+test("mount edits check the exact ID, preserve unset fields and verify each change", async () => {
+  const input = { id: "*A", confirm_target: "*A" };
+  expect(await run("update_container_mount", input)).toMatch(/^Error/);
+  expect(
+    await run("update_container_mount", { ...input, disabled: false, confirm_target: "*B" }),
+  ).toMatch(/^Error/);
+  expect(exec).not.toHaveBeenCalled();
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("update_container_mount", { ...input, mode: "ro", disabled: false })).toContain(
+    "verified",
+  );
+  expect(calls()[1]).toBe("/container mounts set numbers=*A mode=ro disabled=no");
+  expect(calls()[2]).toBe(
+    "/container mounts print count-only where .id=*A and disabled=no and mode=ro",
+  );
+});

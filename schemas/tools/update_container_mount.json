@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_container_mount",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[\\da-fA-F]+$"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["ro", "rw", "ro,noexec", "rw,noexec"]
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "unset": {
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "const": "comment"
+      }
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat the selected mount ID."
+    }
+  },
+  "required": ["id", "confirm_target"],
+  "additionalProperties": false
+}

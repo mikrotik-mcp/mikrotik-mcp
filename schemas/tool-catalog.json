@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1265,
+  "toolCount": 1266,
   "tools": [
     {
       "name": "create_client_check",
@@ -44704,6 +44704,51 @@
           }
         },
         "required": ["topic"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_container_mount",
+      "title": "Edit a shared container mount",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Edit only the mode, disabled flag or comment of one mount by ID. Review all consumers and any need for restarts first. Does not change source or destination paths or restart a container.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[\\da-fA-F]+$"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["ro", "rw", "ro,noexec", "rw,noexec"]
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "unset": {
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "const": "comment"
+            }
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat the selected mount ID."
+          }
+        },
+        "required": ["id", "confirm_target"],
         "additionalProperties": false
       }
     },

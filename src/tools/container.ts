@@ -143,6 +143,47 @@ const diagnosticInput = {
 
 const deviceTools: ToolModule = [
   defineTool({
+    name: "update_container_mount",
+    title: "Edit a shared container mount",
+    annotations: DANGEROUS,
+    description:
+      "Edit only the mode, disabled flag or comment of one mount by ID. Review all consumers and any need for restarts first. Does not change source or destination paths or restart a container.",
+    inputSchema: {
+      id: IDENTITY.id.unwrap(),
+      mode: z.enum(["ro", "rw", "ro,noexec", "rw,noexec"]).optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().max(512).optional(),
+      unset: z.array(z.literal("comment")).max(1).optional(),
+      confirm_target: z.string().describe("Repeat the selected mount ID."),
+    },
+    async handler(a, ctx) {
+      if (a.id !== a.confirm_target) return "Error: Confirm the exact mount.";
+      if (a.comment !== undefined && a.unset?.length)
+        return "Error: Cannot set and clear the comment.";
+      if (!a.mode && a.disabled === undefined && a.comment === undefined && !a.unset?.length)
+        return "Error: No changes requested.";
+      const id = await resolveContainerItem("/container mounts", { ".id": a.id }, ctx);
+      const cmd = new Cmd("/container mounts set")
+        .set("numbers", id)
+        .opt("mode", a.mode)
+        .opt("comment", a.comment)
+        .unset(a.unset);
+      const check = new Cmd("/container mounts print count-only where").set(".id", id);
+      if (a.disabled !== undefined) {
+        cmd.bool("disabled", a.disabled);
+        check.raw("and").bool("disabled", a.disabled);
+      }
+      if (a.mode) check.raw("and").set("mode", a.mode);
+      if (a.comment !== undefined || a.unset?.length)
+        check.raw("and").set("comment", a.comment ?? "");
+      await containerWrite(cmd.build(), ctx);
+      if ((await containerReadBack(check.build(), ctx)).trim() !== "1")
+        return "Error: Mount update unconfirmed. Verify consumers before retrying.";
+      return "Mount update verified. No restart requested.";
+    },
+  }),
+
+  defineTool({
     name: "maintain_container",
     title: "Run, signal, update or archive an existing container",
     annotations: DANGEROUS,
