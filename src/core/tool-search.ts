@@ -438,6 +438,17 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set(
+  "system package local-update update-package-source add",
+  "provision_routeros_credential",
+);
+tableRoutes.set("ip socks users add", "provision_routeros_credential");
+tableRoutes.set("ip smb users add", "provision_routeros_credential");
+tableRoutes.set("interface wifi security multi-passphrase add", "provision_routeros_credential");
+tableRoutes.set("ppp l2tp-secret add", "provision_routeros_credential");
+tableRoutes.set("routing rip keys add", "provision_routeros_credential");
+tableRoutes.set("system ntp key add", "provision_routeros_credential");
+tableRoutes.set("ip ipsec key psk add", "provision_routeros_credential");
 tableRoutes.set("zerotier controller member set", "manage_zerotier_member");
 tableRoutes.set("interface ethernet poe power-cycle", "manage_poe_port");
 tableRoutes.set("interface ethernet poe set", "manage_poe_port");

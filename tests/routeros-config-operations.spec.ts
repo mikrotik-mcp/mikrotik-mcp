@@ -1,0 +1,100 @@
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { z } from "zod";
+import type { ToolContext } from "../src/core/context";
+import { moduleCatalog } from "../src/tools";
+
+const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
+vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
+const run = async (name: string, input: Record<string, unknown> = {}) => {
+  const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
+  return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
+};
+beforeEach(() => command.mockReset());
+
+test.each([
+  [
+    { kind: "ipsec", peer: "test", id: "office" },
+    "/ip/ipsec/key/psk",
+    "/ip ipsec key psk add peer=test id=office key=test-secret",
+  ],
+  [
+    { kind: "ntp", key_id: 1 },
+    "/system/ntp/key",
+    "/system ntp key add key-id=1 key-val=test-secret",
+  ],
+  [
+    { kind: "rip", chain: "test", key_id: 2 },
+    "/routing/rip/keys",
+    "/routing rip keys add chain=test key-id=2 disabled=yes key=test-secret",
+  ],
+  [
+    { kind: "l2tp", address: "192.0.2.1/32" },
+    "/ppp/l2tp-secret",
+    "/ppp l2tp-secret add address=192.0.2.1/32 secret=test-secret",
+  ],
+  [
+    { kind: "wifi", group: "team" },
+    "/interface/wifi/security/multi-passphrase",
+    "/interface wifi security multi-passphrase add group=team disabled=yes passphrase=test-secret",
+  ],
+  [
+    { kind: "smb", name: "alice" },
+    "/ip/smb/users",
+    "/ip smb users add name=alice disabled=yes read-only=yes password=test-secret",
+  ],
+  [
+    { kind: "socks", name: "office" },
+    "/ip/socks/users",
+    "/ip socks users add name=office disabled=yes only-one=yes password=test-secret",
+  ],
+  [
+    { kind: "package_source", address: "192.0.2.1", user: "sync" },
+    "/system/package/local-update/update-package-source",
+    "/system package local-update update-package-source add address=192.0.2.1 user=sync password=test-secret",
+  ],
+] as const)(
+  "provisioning %j checks only the ID and discards secret output",
+  async (target, confirm_menu, expected) => {
+    const input = { target, confirm_menu, secret: "test-secret" };
+    expect(await run("provision_routeros_credential", { ...input, confirm_menu: "wrong" })).toMatch(
+      /^Error/,
+    );
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("failure: test-secret")
+      .mockRejectedValueOnce(new Error("test-secret"));
+    expect(await run("provision_routeros_credential", input)).toContain(
+      "Verified credential record *F",
+    );
+    expect(command.mock.calls[0]?.[0]).toBe(`:put [${expected}]`);
+    for (let i = 0; i < 2; i++) {
+      const result = await run("provision_routeros_credential", input);
+      expect(result).toMatch(/^Error/);
+      expect(result).not.toContain("test-secret");
+    }
+  },
+);
+test("rejects cross-service fields and wrong secret lengths", async () => {
+  const input = {
+    target: { kind: "wifi", group: "lab" },
+    secret: "x",
+    confirm_menu: "/interface/wifi/security/multi-passphrase",
+  };
+  expect(await run("provision_routeros_credential", input)).toMatch(/^Error/);
+  await expect(
+    run("provision_routeros_credential", { ...input, target: { ...input.target, peer: "x" } }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  const { auditArguments } = await import("../src/observability/event");
+  for (const broad of [true, false]) {
+    const audited = auditArguments(
+      "provision_routeros_credential",
+      { ...input, secret: "test-secret" },
+      broad,
+    );
+    expect(JSON.stringify(audited)).not.toContain("test-secret");
+  }
+});

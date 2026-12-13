@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1260,
+  "toolCount": 1261,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -171,7 +171,12 @@
     },
     {
       "slug": "routeros-config",
-      "tools": ["configure_routeros_settings", "edit_routeros_item", "add_routeros_item"]
+      "tools": [
+        "configure_routeros_settings",
+        "edit_routeros_item",
+        "add_routeros_item",
+        "provision_routeros_credential"
+      ]
     },
     {
       "slug": "raw-command",

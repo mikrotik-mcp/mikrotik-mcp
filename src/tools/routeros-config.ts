@@ -77,6 +77,37 @@ const createInput = {
   properties,
   confirm_menu: z.string().optional().describe("Repeat the selected menu to confirm creation."),
 };
+
+const label = z.string().trim().min(1).max(128);
+const keyId = z.number().int().min(1).max(65535);
+const provisionInput = {
+  target: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("ipsec"), peer: label, id: label }),
+    z.strictObject({ kind: z.literal("ntp"), key_id: keyId }),
+    z.strictObject({ kind: z.literal("rip"), chain: label, key_id: keyId.max(255) }),
+    z.strictObject({ kind: z.literal("l2tp"), address: z.union([z.cidrv4(), z.cidrv6()]) }),
+    z.strictObject({ kind: z.literal("wifi"), group: label }),
+    z.strictObject({ kind: z.literal("smb"), name: label }),
+    z.strictObject({ kind: z.literal("socks"), name: label }),
+    z.strictObject({ kind: z.literal("package_source"), address: z.ipv4(), user: label }),
+  ]),
+  secret: z
+    .string()
+    .min(1)
+    .max(512)
+    .describe("New value for the selected record. Use only a trusted client and transport."),
+  confirm_menu: z.string().describe("Repeat the exact slash-separated menu without /add."),
+};
+const provisionMenus = {
+  ipsec: ["/ip/ipsec/key/psk", "key"],
+  ntp: ["/system/ntp/key", "key-val"],
+  rip: ["/routing/rip/keys", "key"],
+  l2tp: ["/ppp/l2tp-secret", "secret"],
+  wifi: ["/interface/wifi/security/multi-passphrase", "passphrase"],
+  smb: ["/ip/smb/users", "password"],
+  socks: ["/ip/socks/users", "password"],
+  package_source: ["/system/package/local-update/update-package-source", "password"],
+} as const;
 export const routerConfigTools: ToolModule = [
   defineTool({
     name: "configure_routeros_settings",
@@ -152,6 +183,62 @@ export const routerConfigTools: ToolModule = [
       if (!id.success || !(await exists(path, id.data, ctx)))
         return "Error: Creation unconfirmed. Check the table before retrying to avoid duplicates.";
       return `Created and verified ${id.data} in ${menu}.`;
+    },
+  }),
+  defineTool({
+    name: "provision_routeros_credential",
+
+    title: "Provision one RouterOS credential record",
+    annotations: DANGEROUS,
+    description:
+      "Add one explicit credential on a trusted router. Use confirm_menu /ip/ipsec/key/psk, /system/ntp/key, /routing/rip/keys, /ppp/l2tp-secret, /interface/wifi/security/multi-passphrase, /ip/smb/users, /ip/socks/users or /system/package/local-update/update-package-source. RIP, Wi-Fi, SMB and SOCKS entries start disabled. Other entries may take effect immediately. Secret passes through the MCP client. Do not copy it into the reason or a label. Never retries or prints it.",
+    inputSchema: provisionInput,
+    async handler(input, ctx) {
+      const { target, secret, confirm_menu } = z.object(provisionInput).parse(input);
+      const [menu, field] = provisionMenus[target.kind];
+      if (confirm_menu !== menu) return "Error: Confirm the exact credential menu.";
+      const size = new TextEncoder().encode(secret).length;
+      if (target.kind === "rip" && size > 16) return "Error: RIP keys must fit in 16 bytes.";
+      if (target.kind === "wifi" && (size < 8 || size > 63))
+        return "Error: Wi-Fi passphrases must contain 8 to 63 bytes.";
+      const path = cli(menu);
+      const cmd = new Cmd(`${path} add`);
+      switch (target.kind) {
+        case "ipsec":
+          cmd.set("peer", target.peer).set("id", target.id);
+          break;
+        case "ntp":
+          cmd.set("key-id", target.key_id);
+          break;
+        case "rip":
+          cmd.set("chain", target.chain).set("key-id", target.key_id).bool("disabled", true);
+          break;
+        case "l2tp":
+          cmd.set("address", target.address);
+          break;
+        case "wifi":
+          cmd.set("group", target.group).bool("disabled", true);
+          break;
+        case "smb":
+          cmd.set("name", target.name).bool("disabled", true).bool("read-only", true);
+          break;
+        case "socks":
+          cmd.set("name", target.name).bool("disabled", true).bool("only-one", true);
+          break;
+        case "package_source":
+          cmd.set("address", target.address).set("user", target.user);
+          break;
+      }
+      try {
+        const create = new Cmd(":put").raw(`[${cmd.set(field, secret).build()}]`);
+        const raw = (await executeMikrotikCommand(create.build(), ctx)).trim();
+        const id = stableId.safeParse(raw);
+        if (!looksLikeError(raw) && id.success && (await exists(path, id.data, ctx)))
+          return `Verified credential record ${id.data} in ${menu}.`;
+      } catch {
+        // Transport errors may contain the full command. Suppress them for this operation.
+      }
+      return "Error: Credential creation unconfirmed. Verify state before retrying.";
     },
   }),
 ];
