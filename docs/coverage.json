@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1240,
+  "toolCount": 1241,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1392,7 +1392,8 @@
         "remove_user_manager_limitation",
         "list_user_manager_sessions",
         "list_user_manager_profile_limitations",
-        "add_user_manager_profile_limitation"
+        "add_user_manager_profile_limitation",
+        "save_user_manager_database"
       ]
     },
     {

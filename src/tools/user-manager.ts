@@ -1,3 +1,12 @@
+import {
+  DANGEROUS,
+  WRITE_IDEMPOTENT,
+  WRITE,
+  READ,
+  DESTRUCTIVE,
+  defineTool,
+  withRequires,
+} from "../core/registry";
 /**
  * RouterOS v7 User Manager — `/user-manager`.
  *
@@ -9,14 +18,6 @@
 import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import {
-  WRITE_IDEMPOTENT,
-  WRITE,
-  READ,
-  DESTRUCTIVE,
-  defineTool,
-  withRequires,
-} from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
   whereClause,
@@ -842,6 +843,28 @@ const userManagerToolsDefs: ToolModule = [
       return (await executeMikrotikCommand(check, ctx)).trim() === "1"
         ? "Profile limitation linked."
         : "Error: Link not confirmed. Inspect before retrying.";
+    },
+  }),
+  defineTool({
+    name: "save_user_manager_database",
+
+    title: "Back up the User Manager database",
+    annotations: DANGEROUS,
+    description:
+      "Save the RADIUS User Manager database to a new .umb file on the router. This sensitive backup is separate from the system backup. Provide a base name without the .umb extension. Never overwrites an existing backup or downloads the contents.",
+    inputSchema: { name: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), confirm: z.boolean() },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Confirm creation of the sensitive User Manager backup.";
+      const filename = `${a.name}.umb`;
+      const check = new Cmd("/file print count-only where").set("name", filename).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "0")
+        return "Error: File exists or destination could not be checked.";
+      const cmd = new Cmd("/user-manager database save").set("name", a.name);
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+      if (looksLikeError(result)) return "Error: User Manager backup failed.";
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Backup file not verified. Check list_files before retrying.";
+      return `Backup file verified: ${filename}. Protect the file as sensitive data.`;
     },
   }),
 ];

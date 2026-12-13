@@ -436,6 +436,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("user-manager database save", "save_user_manager_database");
 tableRoutes.set("ip dhcp-server alert add", "add_dhcp_alert");
 tableRoutes.set("container envs set", "update_container_env");
 tableRoutes.set("system logging set", "update_logging_rule");

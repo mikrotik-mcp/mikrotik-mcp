@@ -29,6 +29,7 @@ description: "Built-in RADIUS server: users, profiles, routers (NAS), limitation
 - [List User Manager Accounting Sessions](#list_user_manager_sessions)
 - [List User Manager Profile Limitations](#list_user_manager_profile_limitations)
 - [Link a User Manager Limitation to a Profile](#add_user_manager_profile_limitation)
+- [Back up the User Manager database](#save_user_manager_database)
 
 ## get_user_manager_settings
 
@@ -331,3 +332,14 @@ Link an existing profile and limitation in /user-manager profile-limitation with
 | `profile`    | Yes      | `{"type":"string","minLength":1}` |
 | `limitation` | Yes      | `{"type":"string","minLength":1}` |
 | `comment`    | No       | `{"type":"string"}`               |
+
+## save_user_manager_database
+
+**Back up the User Manager database** · Risk: **dangerous**
+
+Save the RADIUS User Manager database to a new .umb file on the router. This sensitive backup is separate from the system backup. Provide a base name without the .umb extension. Never overwrites an existing backup or downloads the contents.
+
+| Parameter | Required | Definition                                             |
+| --------- | -------- | ------------------------------------------------------ |
+| `name`    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,100}$"}` |
+| `confirm` | Yes      | `{"type":"boolean"}`                                   |

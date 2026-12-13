@@ -41,3 +41,18 @@ test("links exactly one profile limitation and rejects duplicates", async () => 
     '/user-manager profile-limitation add profile="weekly plan" limitation=cap',
   );
 });
+
+test("User Manager backups check a unique .umb file and never request overwrite", async () => {
+  const input = { name: "lab-backup", confirm: true };
+  await expect(
+    run("save_user_manager_database", { ...input, name: "../test.umb" }),
+  ).rejects.toThrow();
+  expect(await run("save_user_manager_database", { ...input, confirm: false })).toMatch(/^Error/);
+  command.mockResolvedValueOnce("1");
+  expect(await run("save_user_manager_database", input)).toContain("exists");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("save_user_manager_database", input)).toContain("lab-backup.umb");
+  expect(command.mock.calls[2]?.[0]).toBe("/user-manager database save name=lab-backup");
+  expect(command.mock.calls[3]?.[0]).toBe("/file print count-only where name=lab-backup.umb");
+});

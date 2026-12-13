@@ -1902,7 +1902,8 @@
         "remove_user_manager_limitation",
         "list_user_manager_sessions",
         "list_user_manager_profile_limitations",
-        "add_user_manager_profile_limitation"
+        "add_user_manager_profile_limitation",
+        "save_user_manager_database"
       ]
     },
     {
@@ -10984,6 +10985,16 @@
     },
     {
       "name": "add_user_manager_profile_limitation",
+      "module": "user-manager",
+      "group": "AAA",
+      "noDevice": false,
+      "requires": {
+        "packages": ["user-manager"]
+      },
+      "ui": null
+    },
+    {
+      "name": "save_user_manager_database",
       "module": "user-manager",
       "group": "AAA",
       "noDevice": false,
