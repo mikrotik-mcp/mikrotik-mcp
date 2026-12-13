@@ -2,7 +2,7 @@
   "version": "6.41.0",
   "toolCount": 1312,
   "moduleCount": 191,
-  "dashboardCount": 57,
+  "dashboardCount": 58,
   "modules": [
     {
       "slug": "client-check",
@@ -2543,6 +2543,19 @@
         "src/observability/files-schedules.ts"
       ],
       "reviewScope": "Controls, keys, limits, safety rules and routes checked against source."
+    },
+    {
+      "id": "logs",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Synthetic router data only. Applied the screenshot privacy mask and checked the capture.",
+      "reviewedSources": [
+        "ui/observability/logs.tsx",
+        "ui/observability/logs-lib.ts",
+        "src/observability/logs-routes.ts"
+      ],
+      "reviewScope": "Multi-router polling, filters, earlier pages, access, retention, message details and NDJSON export."
     },
     {
       "id": "routeros-inventory",

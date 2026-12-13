@@ -52,6 +52,7 @@
     "routeros-operations",
     "address-lists",
     "files",
+    "logs",
     "plan",
     "txn",
     "policies",

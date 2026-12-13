@@ -480,6 +480,14 @@
       "width": 2380
     },
     {
+      "id": "logs",
+      "fullPage": true,
+      "height": 1040,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 1040
+    },
+    {
       "id": "routeros-inventory",
       "fullPage": true,
       "height": 1009,
