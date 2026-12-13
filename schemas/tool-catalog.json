@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1294,
+  "toolCount": 1295,
   "tools": [
     {
       "name": "create_client_check",
@@ -4198,6 +4198,126 @@
           }
         },
         "required": ["request"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "check_local_link_health",
+      "title": "Check local link health using aggregate results",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check three RoMON pings or mesh status to one known MAC. Returns counts or timing and status fields only, never peer lists. 60 GHz measurement can briefly interrupt the link.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "romon-count"
+                  }
+                },
+                "required": ["action"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "romon-ping"
+                  },
+                  "mac": {
+                    "type": "string",
+                    "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  }
+                },
+                "required": ["action", "mac"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "mesh-status"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  },
+                  "mac": {
+                    "type": "string",
+                    "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  }
+                },
+                "required": ["action", "id", "mac"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "pppoe-count"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  }
+                },
+                "required": ["action", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "w60g-count"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  }
+                },
+                "required": ["action", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "wifi-count"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^\\*[0-9A-Fa-f]+$",
+                    "description": "Stable .id from a fresh device listing, never a row number"
+                  }
+                },
+                "required": ["action", "id"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "authorized_network": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": ["request", "authorized_network"],
         "additionalProperties": false
       }
     },

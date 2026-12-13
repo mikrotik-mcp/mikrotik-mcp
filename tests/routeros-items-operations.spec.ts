@@ -301,3 +301,23 @@ test("SNMP test notification accepts no arbitrary target or body", async () => {
     "/snmp send-trap oid=1.3.6.1.2.1.1.6.0 type=string value=MCP-test",
   );
 });
+
+test.each(["romon-count", "romon-ping", "mesh-status", "pppoe-count", "w60g-count", "wifi-count"])(
+  "local link metric %s omits remote identities",
+  async (action) => {
+    const id = action.startsWith("romon") ? {} : { id: "*A" };
+    const mac = action.endsWith("-count") ? {} : { mac: "02:11:22:33:44:55" };
+    const input = { request: { action, ...id, ...mac }, authorized_network: true };
+    await expect(
+      run("check_local_link_health", { ...input, authorized_network: false }),
+    ).rejects.toThrow();
+    if (id.id) command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce(action.endsWith("-count") ? "2" : "time=2ms");
+    expect(await run("check_local_link_health", input)).not.toMatch(/^Error/);
+    const cmd = command.mock.calls.at(-1)?.[0];
+    if (action.endsWith("-count")) expect(cmd).toContain(":put [:len $sample]");
+    if (id.id) command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce("02:11:22:33:44:55");
+    expect(await run("check_local_link_health", input)).toMatch(/^Error/);
+  },
+);

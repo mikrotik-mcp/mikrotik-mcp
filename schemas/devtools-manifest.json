@@ -248,7 +248,8 @@
         "manage_radio_association",
         "check_qkd_provider",
         "apply_routeros_row_operation",
-        "check_snmp_health"
+        "check_snmp_health",
+        "check_local_link_health"
       ]
     },
     {
@@ -3780,6 +3781,14 @@
     },
     {
       "name": "check_snmp_health",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "check_local_link_health",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,

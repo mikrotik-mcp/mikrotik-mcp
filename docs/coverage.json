@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1294,
+  "toolCount": 1295,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -178,7 +178,8 @@
         "manage_radio_association",
         "check_qkd_provider",
         "apply_routeros_row_operation",
-        "check_snmp_health"
+        "check_snmp_health",
+        "check_local_link_health"
       ]
     },
     {

@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "check_local_link_health",
+  "type": "object",
+  "properties": {
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "romon-count"
+            }
+          },
+          "required": ["action"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "romon-ping"
+            },
+            "mac": {
+              "type": "string",
+              "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            }
+          },
+          "required": ["action", "mac"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "mesh-status"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            },
+            "mac": {
+              "type": "string",
+              "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+            }
+          },
+          "required": ["action", "id", "mac"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "pppoe-count"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            }
+          },
+          "required": ["action", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "w60g-count"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            }
+          },
+          "required": ["action", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "wifi-count"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$",
+              "description": "Stable .id from a fresh device listing, never a row number"
+            }
+          },
+          "required": ["action", "id"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "authorized_network": {
+      "type": "boolean",
+      "const": true
+    }
+  },
+  "required": ["request", "authorized_network"],
+  "additionalProperties": false
+}

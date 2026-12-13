@@ -256,6 +256,18 @@ const boundOperationInput = {
       "Repeat action, ID, selected path/name/MAC and the requested value, separated by spaces. Hardware values: allow or deny.",
     ),
 };
+const linkMac = z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i);
+const linkCheckInput = {
+  request: z.discriminatedUnion("action", [
+    z.strictObject({ action: z.literal("romon-count") }),
+    z.strictObject({ action: z.literal("romon-ping"), mac: linkMac }),
+    z.strictObject({ action: z.literal("mesh-status"), id: stableId, mac: linkMac }),
+    z.strictObject({ action: z.literal("pppoe-count"), id: stableId }),
+    z.strictObject({ action: z.literal("w60g-count"), id: stableId }),
+    z.strictObject({ action: z.literal("wifi-count"), id: stableId }),
+  ]),
+  authorized_network: z.literal(true),
+};
 export const itemTools: ToolModule = [
   defineTool({
     name: "set_routeros_item_enabled",
@@ -820,6 +832,71 @@ export const itemTools: ToolModule = [
       } catch {
         return "Error: SNMP query unconfirmed. Verify device support and connectivity.";
       }
+    },
+  }),
+  defineTool({
+    name: "check_local_link_health",
+
+    title: "Check local link health using aggregate results",
+    annotations: DANGEROUS,
+    description:
+      "On an authorized local network only. Count RoMON responses, PPPoE concentrator responses, WiFi dashboard clients or 60 GHz observations. Check three RoMON pings or mesh status to one known MAC. Returns counts or timing and status fields only, never peer lists. 60 GHz measurement can briefly interrupt the link.",
+    inputSchema: linkCheckInput,
+    async handler(input, ctx) {
+      const { request: r } = z.object(linkCheckInput).parse(input);
+      if ("id" in r) {
+        const menu =
+          r.action === "mesh-status"
+            ? "/interface mesh"
+            : r.action === "wifi-count"
+              ? "/interface wifi"
+              : r.action === "w60g-count"
+                ? "/interface w60g"
+                : "/interface";
+        if ((await countById(menu, r.id, ctx)) !== 1) return "Error: Verify local interface.";
+      }
+      let cmd: Cmd;
+      switch (r.action) {
+        case "romon-count":
+          cmd = new Cmd("/tool romon discover").set("duration", "3s").set("proplist", "hops");
+          break;
+        case "romon-ping":
+          cmd = new Cmd("/tool romon ping")
+            .set("id", r.mac)
+            .set("count", 3)
+            .set("proplist", "sent,received,packet-loss,avg-rtt");
+          break;
+        case "mesh-status":
+          cmd = new Cmd("/interface mesh traceroute")
+            .set("mesh", r.id)
+            .set("address", r.mac)
+            .set("duration", "3s")
+            .set("proplist", "status,time");
+          break;
+        case "wifi-count":
+          cmd = new Cmd("/interface wifi dashboard show-clients").set("interface", r.id);
+          break;
+        case "w60g-count":
+          cmd = new Cmd("/interface w60g scan").raw(r.id).set("duration", "3s");
+          break;
+        case "pppoe-count":
+          cmd = new Cmd("/interface pppoe-client scan")
+            .set("interface", r.id)
+            .set("duration", "3s")
+            .set("proplist", "service");
+          break;
+      }
+      const aggregate = r.action.endsWith("-count");
+      if (aggregate)
+        cmd = new Cmd(`:local sample [${cmd.raw("as-value").build()}]; :put [:len $sample]`);
+      const raw = (await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 })).trim();
+      if (looksLikeError(raw) || !raw || /(?:[A-F0-9]{2}:){5}[A-F0-9]{2}/i.test(raw))
+        return "Error: No suitable link metric.";
+      if (aggregate)
+        return /^\d{1,8}$/.test(raw)
+          ? JSON.stringify({ observations: Number(raw) })
+          : "Error: Invalid observation count.";
+      return raw.slice(0, 512);
     },
   }),
 ];
