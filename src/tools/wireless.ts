@@ -1387,4 +1387,47 @@ For legacy systems:
       return counts.join("\n") || "Error: No supported counters returned.";
     },
   }),
+  defineTool({
+    name: "measure_legacy_channel_load",
+
+    title: "Measure load on the current legacy wireless channel",
+    annotations: DANGEROUS,
+    description:
+      "Take one local bandwidth and airtime sample on an authorized legacy test radio. Requires single-channel mode and an enabled interface. May briefly interrupt connectivity. Returns only aggregate utilization and bandwidth from a recognized channel summary. No station list, files, raw output or changes to the channel plan.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      confirm_test_radio: z
+        .string()
+        .describe("Repeat the stable .id of your authorized test radio."),
+    },
+    async handler(a, ctx) {
+      if (a.id !== a.confirm_test_radio) return "Error: Confirm the test radio.";
+      const check = new Cmd("/interface wireless print count-only where")
+        .set(".id", a.id)
+        .raw("and disabled=no");
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Expected one enabled test radio.";
+      const mode = new Cmd(":put").raw("[/interface wireless snooper get multiple-channels]");
+      if ((await executeMikrotikCommand(mode.build(), ctx)).trim() !== "false")
+        return "Error: Verify that the wireless snooper is in single-channel mode.";
+      const once = new Cmd("/interface wireless snooper snoop").set("interface", a.id).raw("once");
+      const raw = await executeMikrotikCommand(once.build(), ctx, { maxMs: 5000 });
+      if (looksLikeError(raw)) return "Error: Channel measurement rejected.";
+      // Project only the two numeric metrics. Ignore blank lines, fail closed on station views or additional channels.
+      const lines = raw
+        .split(/\r?\n/)
+        .map((x) => x.trim())
+        .filter(Boolean);
+      const header = lines.findIndex((x) =>
+        /^(?:#\s+)?BAND\s+FREQ\s+USE\s+BW\s+NET-COUNT\s+STA-COUNT$/i.test(x),
+      );
+      const row = header >= 0 && lines.length === header + 2 ? lines[header + 1] : undefined;
+      const metrics = row?.match(
+        /^(?:\d+\s+)?[\w./-]+\s+\d{3,5}(?:MHz)?\s+(\d{1,3}(?:\.\d+)?)%\s+(\d+(?:\.\d+)?[kmgt]?bps)\s+\d+\s+\d+$/i,
+      );
+      if (!metrics || Number(metrics[1]) > 100)
+        return "Error: No single-channel bandwidth summary recognized.";
+      return `Channel utilization: ${metrics[1]}%\nBandwidth: ${metrics[2]}`;
+    },
+  }),
 ];

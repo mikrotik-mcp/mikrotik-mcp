@@ -31,6 +31,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Read legacy wireless country and channel information](#get_legacy_wireless_info)
 - [Test legacy wireless alignment audio](#test_wireless_alignment_audio)
 - [Measure legacy wireless processing counters](#measure_legacy_radio_counters)
+- [Measure load on the current legacy wireless channel](#measure_legacy_channel_load)
 
 ## create_wireless_interface
 
@@ -375,3 +376,14 @@ Read one aggregate packet-processing sample on your authorized, isolated test ra
 | -------------------- | -------- | ----------------------------------------------------------- |
 | `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`           |
 | `confirm_test_radio` | Yes      | Repeat the isolated test interface .id. `{"type":"string"}` |
+
+## measure_legacy_channel_load
+
+**Measure load on the current legacy wireless channel** · Risk: **dangerous**
+
+Take one local bandwidth and airtime sample on an authorized legacy test radio. Requires single-channel mode and an enabled interface. May briefly interrupt connectivity. Returns only aggregate utilization and bandwidth from a recognized channel summary. No station list, files, raw output or changes to the channel plan.
+
+| Parameter            | Required | Definition                                                               |
+| -------------------- | -------- | ------------------------------------------------------------------------ |
+| `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                        |
+| `confirm_test_radio` | Yes      | Repeat the stable .id of your authorized test radio. `{"type":"string"}` |

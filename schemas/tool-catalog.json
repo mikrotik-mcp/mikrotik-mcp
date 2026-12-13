@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1308,
+  "toolCount": 1309,
   "tools": [
     {
       "name": "create_client_check",
@@ -9396,6 +9396,32 @@
           "confirm_test_radio": {
             "type": "string",
             "description": "Repeat the isolated test interface .id."
+          }
+        },
+        "required": ["id", "confirm_test_radio"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "measure_legacy_channel_load",
+      "title": "Measure load on the current legacy wireless channel",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Take one local bandwidth and airtime sample on an authorized legacy test radio. Requires single-channel mode and an enabled interface. May briefly interrupt connectivity. Returns only aggregate utilization and bandwidth from a recognized channel summary. No station list, files, raw output or changes to the channel plan.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "confirm_test_radio": {
+            "type": "string",
+            "description": "Repeat the stable .id of your authorized test radio."
           }
         },
         "required": ["id", "confirm_test_radio"],

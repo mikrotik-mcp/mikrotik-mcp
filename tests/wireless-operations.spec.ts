@@ -80,3 +80,34 @@ test("legacy radio sampling fails closed on unknown settings and exposes only co
     "proplist=processed-packets,memory-over-limit-packets once",
   );
 });
+
+test("legacy airtime reads only a single on-channel bandwidth summary", async () => {
+  const name = "measure_legacy_channel_load",
+    input = { id: "*A", confirm_test_radio: "*A" };
+  const sample = "BAND FREQ USE BW NET-COUNT STA-COUNT\r\n2.4ghz-b 2417MHz 1.3% 6.83kbps 0 1";
+  expect(await run(name, { ...input, id: "*B" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const mode of ["true", "", "bad command name"]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce(mode);
+    expect(await run(name, input)).toMatch(/^Error/);
+  }
+  expect(command.mock.calls.some(([s]) => s.includes("snooper snoop"))).toBe(false);
+  const measure = async (raw: string) => {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("false").mockResolvedValueOnce(raw);
+    return run(name, input);
+  };
+  expect(await measure(sample)).toBe("Channel utilization: 1.3%\nBandwidth: 6.83kbps");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    "/interface wireless snooper snoop interface=*A once",
+  );
+  for (const bad of [
+    `${sample}\n5ghz-a 5180MHz 5% 2Mbps 1 4`,
+    sample.replace("1.3%", "110%"),
+    "failure: private",
+    `${sample}\nSTA: private`,
+  ]) {
+    const result = await measure(bad);
+    expect(result).toMatch(/^Error/);
+    expect(result).not.toContain("private");
+  }
+});

@@ -175,7 +175,6 @@ test.each([
   "/ip/firewall/calea/add",
   "/tool/calea/add",
   "/interface/wireless/sniffer/save",
-  "/interface wireless snooper snoop",
 ])("inspections never impersonate a missing executor for %s", async (query) => {
   const result = await run("find_tools", { query: `${query} name=private-input` });
   expect(result).toContain("No dedicated executor");
@@ -192,4 +191,12 @@ test("inspection hints respect module filters", async () => {
     },
   );
   expect(result).not.toContain("read_routeros_table");
+});
+
+test("CLI gateway routes snooper/snoop to its scoped executor", async () => {
+  for (const query of ["/interface/wireless/snooper/snoop", "/interface wireless snooper snoop"]) {
+    const result = await run("find_tools", { query, limit: 1 });
+    expect(result).toContain("1. measure_legacy_channel_load  [");
+    expect(result).not.toContain("Inspection only");
+  }
 });

@@ -249,11 +249,6 @@ inspectionOnly.set("/interface/wireless/sniffer/save", [
   "read_routeros_table",
   "/interface/wireless/sniffer/packet",
 ]);
-inspectionOnly.set("/interface/wireless/snooper/snoop", [
-  "Unfiltered station enumeration is outside the scoped tools.",
-  "read_routeros_settings",
-  "/interface/wireless/snooper",
-]);
 
 function inspectionHint(query: string, ctx: ToolContext): string | undefined {
   const q = query.trim().toLowerCase();
