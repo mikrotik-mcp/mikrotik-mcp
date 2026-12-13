@@ -769,7 +769,8 @@
         "list_voucher_batches",
         "remove_voucher_batch",
         "protect_hotspot_login",
-        "unprotect_hotspot_login"
+        "unprotect_hotspot_login",
+        "update_hotspot_user"
       ]
     },
     {
@@ -5899,6 +5900,14 @@
     },
     {
       "name": "unprotect_hotspot_login",
+      "module": "hotspot-builder",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_hotspot_user",
       "module": "hotspot-builder",
       "group": "Addressing & Routing",
       "noDevice": false,

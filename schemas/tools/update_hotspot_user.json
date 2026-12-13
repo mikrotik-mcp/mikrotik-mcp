@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_hotspot_user",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "confirm": {
+      "type": "boolean"
+    },
+    "unset": {
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "const": "comment"
+      }
+    },
+    "profile": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "server": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "limit_bytes_in": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "limit_bytes_out": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "limit_bytes_total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "limit_uptime": {
+      "type": "string",
+      "pattern": "^[0-9]{1,6}[smhdw]$"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string",
+      "maxLength": 512
+    }
+  },
+  "required": ["id", "confirm"],
+  "additionalProperties": false
+}

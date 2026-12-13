@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1253,
+  "toolCount": 1254,
   "tools": [
     {
       "name": "create_client_check",
@@ -13254,6 +13254,75 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_hotspot_user",
+      "title": "Edit a HotSpot user quota and profile",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Set a user profile, server, byte quota or uptime limit. A quota of zero removes that byte limit. Does not change credentials. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "unset": {
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "const": "comment"
+            }
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "server": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "limit_bytes_in": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit_bytes_out": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit_bytes_total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit_uptime": {
+            "type": "string",
+            "pattern": "^[0-9]{1,6}[smhdw]$"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": ["id", "confirm"],
         "additionalProperties": false
       }
     },

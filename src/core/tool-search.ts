@@ -438,6 +438,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("ip hotspot user set", "update_hotspot_user");
 tableRoutes.set("ip ipsec identity set", "update_ipsec_identity");
 tableRoutes.set("ip dhcp-server alert set", "update_dhcp_alert");
 tableRoutes.set("interface wireless align monitor", "diagnose_routeros_item");

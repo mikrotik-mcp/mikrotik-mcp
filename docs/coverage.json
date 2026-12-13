@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1253,
+  "toolCount": 1254,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -551,7 +551,8 @@
         "list_voucher_batches",
         "remove_voucher_batch",
         "protect_hotspot_login",
-        "unprotect_hotspot_login"
+        "unprotect_hotspot_login",
+        "update_hotspot_user"
       ]
     },
     {

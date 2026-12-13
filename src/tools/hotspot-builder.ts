@@ -409,4 +409,54 @@ export const hotspotBuilderTools: ToolModule = [
       return `Removed ${count.trim()} rule(s) and emptied the block list.`;
     },
   }),
+  defineTool({
+    name: "update_hotspot_user",
+
+    title: "Edit a HotSpot user quota and profile",
+    annotations: DANGEROUS,
+    description:
+      "Set a user profile, server, byte quota or uptime limit. A quota of zero removes that byte limit. Does not change credentials. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      confirm: z.boolean(),
+      unset: z.array(z.literal("comment")).max(1).optional(),
+      profile: z.string().min(1).max(128).optional(),
+      server: z.string().min(1).max(128).optional(),
+      limit_bytes_in: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+      limit_bytes_out: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+      limit_bytes_total: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+      limit_uptime: z
+        .string()
+        .regex(/^[0-9]{1,6}[smhdw]$/)
+        .optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().max(512).optional(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Explicit confirmation required.";
+      if (a.unset?.length && a.comment !== undefined)
+        return "Error: Cannot set and clear the comment together.";
+
+      const cmd = new Cmd("/ip hotspot user set").set("numbers", a.id);
+      const before = cmd.build();
+      if (a.profile !== undefined) cmd.set("profile", a.profile);
+      if (a.server !== undefined) cmd.set("server", a.server);
+      if (a.limit_bytes_in !== undefined) cmd.set("limit-bytes-in", a.limit_bytes_in);
+      if (a.limit_bytes_out !== undefined) cmd.set("limit-bytes-out", a.limit_bytes_out);
+      if (a.limit_bytes_total !== undefined) cmd.set("limit-bytes-total", a.limit_bytes_total);
+      if (a.limit_uptime !== undefined) cmd.set("limit-uptime", a.limit_uptime);
+      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      cmd.unset(a.unset);
+      if (cmd.build() === before) return "Error: No changes requested.";
+      const check = new Cmd("/ip hotspot user print count-only where").set(".id", a.id).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Row missing or inaccessible.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Edit unconfirmed. Refresh the table before retrying.";
+      return "Edit accepted. Read the row again to confirm effective values.";
+    },
+  }),
 ];

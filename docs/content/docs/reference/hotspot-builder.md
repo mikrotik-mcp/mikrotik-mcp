@@ -11,6 +11,7 @@ description: "Stand up a guest hotspot with a captive portal (gateway, DHCP, /ip
 - [Remove a Hotspot Voucher Batch](#remove_voucher_batch)
 - [Rate-Limit the Hotspot Login](#protect_hotspot_login)
 - [Remove the Hotspot Login Rate Limit](#unprotect_hotspot_login)
+- [Edit a HotSpot user quota and profile](#update_hotspot_user)
 
 ## build_guest_hotspot
 
@@ -90,3 +91,23 @@ Limits how fast one client can open connections to the hotspot login service, so
 Removes the rules `protect_hotspot_login` added and empties its block list. Clients that were blocked can sign in again at once. Rules you added yourself are not touched. Returns how many rules were removed.
 
 No tool-specific parameters.
+
+## update_hotspot_user
+
+**Edit a HotSpot user quota and profile** · Risk: **dangerous**
+
+Set a user profile, server, byte quota or uptime limit. A quota of zero removes that byte limit. Does not change credentials. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
+
+| Parameter           | Required | Definition                                                                  |
+| ------------------- | -------- | --------------------------------------------------------------------------- |
+| `id`                | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                           |
+| `confirm`           | Yes      | `{"type":"boolean"}`                                                        |
+| `unset`             | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}` |
+| `profile`           | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
+| `server`            | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
+| `limit_bytes_in`    | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                 |
+| `limit_bytes_out`   | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                 |
+| `limit_bytes_total` | No       | `{"type":"integer","minimum":0,"maximum":9007199254740991}`                 |
+| `limit_uptime`      | No       | `{"type":"string","pattern":"^[0-9]{1,6}[smhdw]$"}`                         |
+| `disabled`          | No       | `{"type":"boolean"}`                                                        |
+| `comment`           | No       | `{"type":"string","maxLength":512}`                                         |
