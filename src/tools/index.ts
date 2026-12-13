@@ -46,6 +46,7 @@ import { hardwarePartitionsTools } from "./hardware-partitions";
 import { iotTelemetryTools } from "./iot-telemetry";
 import { enterprisePackagesTools } from "./enterprise-packages";
 import { specialtyHardwareTools } from "./specialty-hardware";
+import { itemTools } from "./routeros-items";
 import { inventoryTools } from "./routeros-inventory";
 import { rawCommandTools } from "./raw-command";
 import { toolGatewayTools } from "./tool-gateway";
@@ -354,6 +355,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Paged inventory of selected RouterOS v7 table fields. Each menu has a fixed projection and requires the corresponding device package.",
     tools: inventoryTools,
+  },
+  {
+    label: "RouterOS Table Operations",
+    slug: "routeros-items",
+    group: "System & Ops",
+    description:
+      "Operate on explicitly supported RouterOS tables using stable device IDs and scoped validation.",
+    tools: itemTools,
   },
   // ── Universal primitive (the reliable dispatcher for any RouterOS command) ─
   {

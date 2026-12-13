@@ -222,6 +222,14 @@
       "tools": ["read_routeros_table"]
     },
     {
+      "slug": "routeros-items",
+      "label": "RouterOS Table Operations",
+      "group": "System & Ops",
+      "description": "Operate on explicitly supported RouterOS tables using stable device IDs and scoped validation.",
+      "alwaysOn": false,
+      "tools": ["set_routeros_item_enabled"]
+    },
+    {
       "slug": "raw-command",
       "label": "RouterOS CLI",
       "group": "System & Ops",
@@ -3539,6 +3547,14 @@
       "name": "read_routeros_table",
       "module": "routeros-inventory",
       "group": "Discovery & Meta",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "set_routeros_item_enabled",
+      "module": "routeros-items",
+      "group": "System & Ops",
       "noDevice": false,
       "requires": null,
       "ui": null
