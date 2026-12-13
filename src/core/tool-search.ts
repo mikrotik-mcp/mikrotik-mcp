@@ -390,6 +390,10 @@ function domainFactor(entry: IndexedEntry, qTokens: Set<string>): number {
  * treat a write as a read, or invent an entry outside the indexed catalog.
  */
 const CLI_TOOLS = new Map<string, string>([
+  ["interface reset-counters", "reset_interface_counters"],
+  ["interface set", "update_interface"],
+  ["interface ovpn-client set", "update_ovpn_client"],
+  ["file add", "create_router_file"],
   ["console inspect", "inspect_routeros_command"],
   ["ipv6 firewall connection print", "list_ipv6_firewall_connections"],
   ["ip firewall connection remove", "remove_firewall_connections"],

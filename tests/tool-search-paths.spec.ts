@@ -9,6 +9,10 @@ const index = buildToolIndex(
   ),
 );
 test.each([
+  ["/interface reset-counters", "reset_interface_counters"],
+  ["/interface set", "update_interface"],
+  ["/interface ovpn-client set", "update_ovpn_client"],
+  ["/file add", "create_router_file"],
   ["/ipv6/firewall/connection/print", "list_ipv6_firewall_connections"],
   ["/ip firewall connection remove", "remove_firewall_connections"],
   ["/console inspect request=child", "inspect_routeros_command"],
