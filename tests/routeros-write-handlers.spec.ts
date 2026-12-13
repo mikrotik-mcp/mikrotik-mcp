@@ -89,7 +89,7 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
     if (!property) return null;
     if (property.default !== undefined) continue;
     if (property.enum?.length) input[key] = property.enum[0];
-    else if (property.type === "boolean") input[key] = false;
+    else if (property.type === "boolean") input[key] = key === "confirm";
     else if (property.type === "integer" || property.type === "number") input[key] = 1;
     else if (property.type === "string") {
       input[key] = /(?:^id$|_id$|^rule_id$|^entry_id$)/.test(key)

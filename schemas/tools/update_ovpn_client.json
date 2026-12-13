@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_ovpn_client",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Existing OpenVPN client name"
+    },
+    "confirm": {
+      "type": "boolean"
+    },
+    "unset": {
+      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
+    },
+    "comment": {
+      "type": "string"
+    },
+    "connect_to": {
+      "type": "string",
+      "minLength": 1
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "protocol": {
+      "type": "string",
+      "enum": ["tcp", "udp"]
+    },
+    "max_mtu": {
+      "type": "integer",
+      "minimum": 68,
+      "maximum": 65535
+    },
+    "profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "add_default_route": {
+      "type": "boolean"
+    },
+    "route_nopull": {
+      "type": "boolean"
+    },
+    "use_peer_dns": {
+      "type": "boolean"
+    },
+    "verify_server_certificate": {
+      "type": "boolean"
+    }
+  },
+  "required": ["name", "confirm"],
+  "additionalProperties": false
+}

@@ -23,6 +23,7 @@ description: "OpenVPN servers — legacy single + RouterOS 7.17 multi-server —
 - [Enable OpenVPN Client Interface](#enable_ovpn_client)
 - [Disable OpenVPN Client Interface](#disable_ovpn_client)
 - [Monitor an OpenVPN Client Once](#monitor_ovpn_client)
+- [Edit an existing OpenVPN client](#update_ovpn_client)
 
 ## analyze_ovpn_usage
 
@@ -299,3 +300,25 @@ Read one live /interface ovpn-client monitor once snapshot for a named outbound 
 | Parameter | Required | Definition                                                                    |
 | --------- | -------- | ----------------------------------------------------------------------------- |
 | `name`    | Yes      | Existing OpenVPN client interface name `{"type":"string","pattern":"^\\S+$"}` |
+
+## update_ovpn_client
+
+**Edit an existing OpenVPN client** · Risk: **destructive**
+
+Update one OpenVPN client by exact name. Supports endpoint, port, protocol, MTU, PPP profile, route flags, DNS, certificate verification and comment. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.
+
+| Parameter                   | Required | Definition                                                                                                                                                                                                                                                   |
+| --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                      | Yes      | Existing OpenVPN client name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                          |
+| `confirm`                   | Yes      | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`                     | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `comment`                   | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `connect_to`                | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `port`                      | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
+| `protocol`                  | No       | `{"type":"string","enum":["tcp","udp"]}`                                                                                                                                                                                                                     |
+| `max_mtu`                   | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |
+| `profile`                   | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `add_default_route`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `route_nopull`              | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `use_peer_dns`              | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `verify_server_certificate` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |

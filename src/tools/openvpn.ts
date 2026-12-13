@@ -630,4 +630,57 @@ export const openvpnTools: ToolModule = [
       return redactSecrets(result);
     },
   }),
+  defineTool({
+    name: "update_ovpn_client",
+
+    title: "Edit an existing OpenVPN client",
+    annotations: DESTRUCTIVE,
+    description:
+      "Update one OpenVPN client by exact name. Supports endpoint, port, protocol, MTU, PPP profile, route flags, DNS, certificate verification and comment. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.",
+    inputSchema: {
+      name: interfaceName("Existing OpenVPN client name"),
+      confirm: z.boolean(),
+      unset: unsetProperties,
+      comment: z.string().optional(),
+      connect_to: z.string().trim().min(1).optional(),
+      port: portNumber().optional(),
+      protocol: z.enum(["tcp", "udp"]).optional(),
+      max_mtu: mtuBytes().optional(),
+      profile: z.string().min(1).optional(),
+      add_default_route: z.boolean().optional(),
+      route_nopull: z.boolean().optional(),
+      use_peer_dns: z.boolean().optional(),
+      verify_server_certificate: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Confirm this change first.";
+      if (a.unset?.some((k: string) => k !== "comment" || a.comment !== undefined))
+        return "Error: Only comment can be cleared, without also setting it.";
+      const find = new Cmd("find").set("name", a.name).build();
+      const cmd = new Cmd("/interface ovpn-client set").raw(`[${find}]`);
+      const before = cmd.build();
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      if (a.connect_to !== undefined) cmd.set("connect-to", a.connect_to);
+      if (a.port !== undefined) cmd.set("port", a.port);
+      if (a.protocol !== undefined) cmd.set("protocol", a.protocol);
+      if (a.max_mtu !== undefined) cmd.set("max-mtu", a.max_mtu);
+      if (a.profile !== undefined) cmd.set("profile", a.profile);
+      if (a.add_default_route !== undefined) cmd.bool("add-default-route", a.add_default_route);
+      if (a.route_nopull !== undefined) cmd.bool("route-nopull", a.route_nopull);
+      if (a.use_peer_dns !== undefined) cmd.bool("use-peer-dns", a.use_peer_dns);
+      if (a.verify_server_certificate !== undefined)
+        cmd.bool("verify-server-certificate", a.verify_server_certificate);
+      cmd.unset(a.unset);
+      if (cmd.build() === before) return "Error: No changes requested.";
+      const count = new Cmd("/interface ovpn-client print count-only where")
+        .set("name", a.name)
+        .build();
+      if ((await executeMikrotikCommand(count, ctx)).trim() !== "1")
+        return "Error: Expected one existing OpenVPN client.";
+
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the OpenVPN client change.";
+      return "Update accepted. Check the OpenVPN client with get_ovpn_client.";
+    },
+  }),
 ];
