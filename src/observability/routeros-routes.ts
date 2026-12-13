@@ -1,9 +1,11 @@
+import { createHash, randomUUID } from "node:crypto";
+import { rowSetFields, rowAddFields, globalSetFields } from "../core/routeros-config-fields";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { registerTools, toolAccess } from "../core/registry";
 import { inventoryFields, settingsFields } from "../core/routeros-menus";
 import { getConfig } from "../core/runtime";
-import { riskOf } from "./event";
+import { auditArguments, riskOf } from "./event";
 import { moduleCatalog, selectToolModules } from "../tools";
 import { DashboardInputError, readOperationBody } from "./bounded-request";
 
@@ -27,12 +29,124 @@ const inspections = new Set([
   "list_script_jobs",
   "preview_router_file",
 ]);
+const changes = new Set([
+  "set_routeros_item_enabled",
+  "move_routeros_item",
+  "reset_routeros_counters",
+  "remove_routeros_item",
+  "run_routeros_item_action",
+  "run_routeros_service_action",
+  "run_routeros_hardware_task",
+  "sample_routeros_radio",
+  "pause_routeros_policy",
+  "rename_managed_cap",
+  "manage_radio_association",
+  "check_qkd_provider",
+  "apply_routeros_row_operation",
+  "check_snmp_health",
+  "check_local_link_health",
+  "configure_routeros_settings",
+  "edit_routeros_item",
+  "add_routeros_item",
+  "provision_routeros_credential",
+  "configure_routeros_list_source",
+  "prepare_routeros_app",
+  "stage_routeros_service",
+  "reset_interface_counters",
+  "update_interface",
+  "manage_lte_esim",
+  "provision_lte_profile",
+  "test_wireless_alignment_audio",
+  "measure_legacy_radio_counters",
+  "measure_legacy_channel_load",
+  "save_lab_radio_headers",
+  "manage_poe_port",
+  "manage_zerotier_member",
+  "remove_firewall_connections",
+  "add_dhcp_alert",
+  "update_dhcp_alert",
+  "update_hotspot_user",
+  "redeem_hotspot_voucher",
+  "update_ipv6_route",
+  "review_routing_filter",
+  "manage_bgp_session",
+  "reset_firewall_rule_counters",
+  "export_certificate",
+  "request_certificate_operation",
+  "manage_local_certificate_access",
+  "update_ipsec_policy",
+  "disconnect_all_ipsec_peers",
+  "update_ipsec_identity",
+  "manage_ipsec_key_material",
+  "update_ovpn_client",
+  "add_user_manager_profile_limitation",
+  "save_user_manager_database",
+  "prepare_user_manager_output",
+  "schedule_routeros_package",
+  "apply_routeros_package_changes",
+  "cycle_usb_bus_power",
+  "apply_routeros_history_step",
+  "run_routeros_health_check",
+  "manage_chr_license",
+  "request_routeros_installation",
+  "maintain_routerboard_state",
+  "manage_iot_mqtt_session",
+  "manage_bluetooth_peripheral",
+  "read_modbus_holding_registers",
+  "test_lora_lab_transmitter",
+  "fetch_from_router",
+  "update_netwatch",
+  "quick_sniffer",
+  "copy_lab_traffic_template",
+  "test_local_generator_fixture",
+  "stop_script_job",
+  "maintain_router_user",
+  "pin_router_ssh_host",
+  "update_logging_rule",
+  "reset_diagnostic_log_fixture",
+  "create_router_file",
+  "manage_router_file",
+  "manage_cloud_backup",
+  "transfer_routeros_database",
+  "transfer_local_vpn_profile",
+  "save_back_to_home_profile",
+  "manage_btrfs_filesystem",
+  "check_router_storage",
+  "update_container_mount",
+  "maintain_container",
+  "exec_container_command",
+  "update_container_env",
+]);
+const fileTools = new Set([
+  "preview_router_file",
+  "manage_router_file",
+  "create_router_file",
+  "fetch_from_router",
+]);
+const configMaps = new Map([
+  ["add_routeros_item", rowAddFields],
+  ["edit_routeros_item", rowSetFields],
+  ["configure_routeros_settings", globalSetFields],
+]);
+
+// A review authorizes one exact submission for two minutes, never a later edit.
+// Keep only a digest, not a second copy of the input or device credentials.
+const reviews = new Map<string, { digest: string; expires: number }>();
+function review(digest: string) {
+  const token = randomUUID();
+  for (const [key, item] of reviews)
+    if (item.expires <= Date.now() || reviews.size >= 256) reviews.delete(key);
+  reviews.set(token, { digest, expires: Date.now() + 120000 });
+  return token;
+}
+
 const labels = new Map(
   moduleCatalog.flatMap((m) => m.tools.map((t) => [t.name, m.label] as const)),
 );
 
 const requestSchema = z.strictObject({
   device: z.string().min(1),
+  confirmation: z.string().optional(),
   tool: z.string(),
   args: z.record(z.string(), z.unknown()),
 });
@@ -50,9 +164,10 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
       .flat()
       .filter(
         (t) =>
-          t.annotations.readOnlyHint &&
-          (inventory.has(t.name) || inspections.has(t.name)) &&
-          (cfg.dashboard.files !== false || t.name !== "preview_router_file"),
+          (t.annotations.readOnlyHint
+            ? inventory.has(t.name) || inspections.has(t.name)
+            : !cfg.readOnly && changes.has(t.name)) &&
+          (cfg.dashboard.files !== false || !fileTools.has(t.name)),
       );
     function bind(name: string) {
       const def = tools.find((t) => t.name === name);
@@ -69,7 +184,9 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
     if (url.pathname === "/api/routeros/schema" && req.method === "GET") {
       const name = url.searchParams.get("tool") ?? "";
       const schema = bind(name)?.schema(name);
-      return schema ? reply(schema) : reply({ error: "Operation unavailable." }, 403);
+      return schema
+        ? reply({ ...schema, menuFields: configMaps.get(name) })
+        : reply({ error: "Operation unavailable." }, 403);
     }
     if (url.pathname === "/api/routeros/catalog" && req.method === "GET") {
       return reply({
@@ -92,7 +209,8 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
           : [],
       });
     }
-    if (url.pathname !== "/api/routeros/run" || req.method !== "POST")
+    const reviewing = url.pathname === "/api/routeros/review";
+    if ((!reviewing && url.pathname !== "/api/routeros/run") || req.method !== "POST")
       return reply({ error: "Unknown RouterOS operation." }, 404);
     if (
       req.headers.get("sec-fetch-site") === "cross-site" ||
@@ -106,6 +224,8 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
     } catch {
       return reply({ error: "Invalid JSON." }, 400);
     }
+    if (cfg !== getConfig())
+      return reply({ error: "Configuration changed. Reopen this page." }, 409);
     const request = requestSchema.safeParse(input);
     if (!request.success) return reply({ error: "Invalid RouterOS request." }, 400);
     const { device, tool, args } = request.data;
@@ -124,6 +244,24 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
         400,
       );
     }
+    if (changes.has(tool)) {
+      if ("reason" in shape && (typeof args.reason !== "string" || !args.reason.trim()))
+        return reply({ error: "Explain the reason for this operation." }, 400);
+      // A router name can be reassigned to another endpoint between review and execution.
+      const digest = createHash("sha256")
+        .update(JSON.stringify([device, cfg.devices[device], tool, args]))
+        .digest("hex");
+      if (reviewing)
+        return reply({
+          confirmation: review(digest),
+          summary: auditArguments(tool, parsed.data, true),
+        });
+      const token = request.data.confirmation ?? "";
+      const issued = reviews.get(token);
+      reviews.delete(token);
+      if (!issued || issued.expires <= Date.now() || issued.digest !== digest)
+        return reply({ error: "Review the current operation again before confirming." }, 409);
+    } else if (reviewing) return reply({ error: "This operation does not require review." }, 400);
     const result = await access.run(tool, { ...parsed.data, device });
     const first = result?.content[0];
     if (!result || first?.type !== "text") return reply({ error: "No RouterOS result." }, 502);

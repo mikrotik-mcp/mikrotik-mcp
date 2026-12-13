@@ -21,3 +21,15 @@ Select **Inspect RouterOS Menu Children**, enter `/ip/dns` in **path** and choos
 ## Interpret the result
 
 The form uses the registered tool's parameters. Blank optional fields use server defaults. Hardware, packages and access policy can still prevent an operation from running. The result includes a copyable call ID when a tool ran. Use that ID to find the corresponding call in the activity feed if recording is enabled.
+
+## Review a change
+
+Choose **Requires review** to see actions that can change state or run an active diagnostic. Read-only servers omit them. Use the module filter to find interface changes, package maintenance, script jobs, routing, certificates, storage or other tasks.
+
+1. Check the router, tool description and risk badge. For a table operation, obtain a fresh internal ID from the appropriate listing. Choose the menu before entering its properties. Switching the menu clears the property selection.
+2. Fill in the required inputs. A switch left blank uses the tool default. Select **Yes** or **No** to supply a value. Requests with multiple actions reveal the fields for the chosen action. High-impact actions require a reason. Keep secrets out of reasons and comments.
+3. Choose **Review operation**. This validates the parameter schema without contacting the router. Verify the router and the masked summary. RouterOS support, permissions and tool-specific checks can still reject the action at execution time.
+4. Choose **Back to edit** to revise it, or **Confirm and run** to submit it once. Confirmation expires after two minutes and applies only to that router and those inputs. The server still enforces the configured approval policy.
+5. Check the result and read the affected state again. If the connection drops, verify the outcome before submitting another change.
+
+For example, to edit one DNS forwarder, choose **Edit** for the relevant RouterOS item, select `/ip/dns/forwarders`, enter its stable ID and choose the properties to update. The form only offers properties supported for that menu. Enter the tool's target confirmation exactly as directed and review the change. Use [RouterOS Inventory](/docs/dashboard/routeros-inventory) to refresh the table afterward.

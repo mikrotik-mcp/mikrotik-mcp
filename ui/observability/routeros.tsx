@@ -21,6 +21,8 @@ export interface RouterosCatalog {
 }
 
 export interface RouterosResult {
+  confirmation?: string;
+  summary?: Record<string, unknown>;
   error?: string;
   text?: string;
   callId?: string;
@@ -31,10 +33,14 @@ export async function runRouteros(
   device: string,
   tool: string,
   args: Record<string, unknown>,
+  options?: { review?: boolean; confirmation?: string },
 ): Promise<RouterosResult> {
   try {
-    const reply = await postJson<RouterosResult>("/api/routeros/run", { device, tool, args });
-    if (reply.error || typeof reply.text === "string") return reply;
+    const reply = await postJson<RouterosResult>(
+      options?.review ? "/api/routeros/review" : "/api/routeros/run",
+      { device, tool, args, confirmation: options?.confirmation },
+    );
+    if (reply.confirmation || reply.error || typeof reply.text === "string") return reply;
   } catch {
     /* The outcome may be unknown after losing the connection. */
   }

@@ -2566,7 +2566,7 @@
         "ui/observability/routeros-operations.tsx",
         "src/observability/routeros-routes.ts"
       ],
-      "reviewScope": "Module and tool search, parameter form, inspection results and call correlation."
+      "reviewScope": "Module and tool search, typed parameters, inspection results, masked reviews and one-use confirmations."
     },
     {
       "id": "address-lists",

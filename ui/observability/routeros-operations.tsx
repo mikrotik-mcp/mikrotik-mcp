@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Play, RotateCcw } from "lucide-react";
 import { api } from "./api";
-import { CopyButton, Select } from "./kit";
+import { DetailList, CopyButton, Select } from "./kit";
 import {
   MonitorButton,
   MonitorEmpty,
@@ -38,11 +38,13 @@ function Operations({
 }) {
   const { operations } = catalog;
   const [query, search] = useState("");
+  const [risk, setRisk] = useState("");
   const [group, filter] = useState("");
   const [choice, choose] = useState(operations[0]?.name);
   const modules = [...new Set(operations.map((t) => t.module))].sort();
   const results = operations.filter(
     (t) =>
+      (!risk || (risk === "read" ? t.risk === "READ" : t.risk !== "READ")) &&
       (!group || t.module === group) &&
       [t.module, t.title, t.name].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -52,7 +54,7 @@ function Operations({
       <PageIntro
         eyebrow="Router configuration"
         verdict="RouterOS Operations"
-        lead="Inspect the selected router with a scoped MCP tool."
+        lead="Inspect a router or review a change before applying it."
         actions={
           <RouterPicker
             value={device}
@@ -70,6 +72,17 @@ function Operations({
               value={query}
               onChange={search}
               placeholder="Search title, tool or module"
+            />
+            <Select
+              label="Operation type"
+              value={risk}
+              onChange={setRisk}
+              placeholder="All operations"
+              options={[
+                { value: "", label: "All operations" },
+                { value: "read", label: "Inspections" },
+                { value: "change", label: "Requires review" },
+              ]}
             />
             <Select
               label="Module"
@@ -117,6 +130,8 @@ export function OperationForm({ op, device }: { op: Operation; device: string })
   const [schema, setSchema] = useState<FormSchema>();
   const [values, setValues] = useState<Values>({});
   const [result, setResult] = useState<RouterosResult>();
+  const [review, setReview] = useState<RouterosResult>();
+  const write = op.risk !== "READ";
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -133,7 +148,18 @@ export function OperationForm({ op, device }: { op: Operation; device: string })
   async function run() {
     setBusy(true);
     setResult(undefined);
-    setResult(await runRouteros(device, op.name, values));
+    const reply = await runRouteros(device, op.name, values, {
+      review: write && !review,
+      confirmation: review?.confirmation,
+    });
+    if (reply.confirmation) setReview(reply);
+    else {
+      if (review) {
+        setReview(undefined);
+        setValues({});
+      }
+      setResult(reply);
+    }
     setBusy(false);
   }
   const missing = schema?.required?.some(
@@ -157,12 +183,35 @@ export function OperationForm({ op, device }: { op: Operation; device: string })
             <MonitorNote tone="bad">
               Operation unavailable. Check enabled modules and router support.
             </MonitorNote>
+          ) : review ? (
+            <>
+              <MonitorNote tone="warn">
+                Review <strong>{op.name}</strong> on <strong>{device}</strong>. This confirmation
+                expires in two minutes.
+              </MonitorNote>
+              <DetailList
+                items={Object.entries(review.summary ?? {}).map(([label, v]) => ({
+                  label,
+                  value: typeof v === "string" ? v : JSON.stringify(v),
+                  mono: true,
+                }))}
+              />
+              <div className="flex flex-wrap justify-end gap-2">
+                <MonitorButton disabled={busy} onClick={() => setReview(undefined)}>
+                  Back to edit
+                </MonitorButton>
+                <MonitorButton disabled={busy} variant="danger" onClick={() => void run()}>
+                  {busy ? "Running…" : "Confirm and run"}
+                </MonitorButton>
+              </div>
+            </>
           ) : !schema ? (
             <MonitorEmpty compact title="Loading parameters…" />
           ) : (
             <>
               <fieldset disabled={busy} className="min-w-0">
                 <RouterosFields
+                  key={typeof values.menu === "string" ? values.menu : ""}
                   schema={schema}
                   values={values}
                   onChange={(v) => {
@@ -189,7 +238,7 @@ export function OperationForm({ op, device }: { op: Operation; device: string })
                   disabled={busy || missing}
                   onClick={() => void run()}
                 >
-                  {busy ? "Running…" : "Run inspection"}
+                  {busy ? "Working…" : write ? "Review operation" : "Run inspection"}
                 </MonitorButton>
               </div>
             </>

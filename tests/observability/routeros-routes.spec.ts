@@ -20,8 +20,11 @@ beforeEach(() => {
 });
 const menu = "/interface/dot1x/server/active";
 const read = { device: "lab", tool: "read_routeros_table", args: { menu } };
-async function call(body?: unknown, origin = "https://lab.invalid") {
-  const url = new URL(body ? "/api/routeros/run" : "/api/routeros/catalog", "https://lab.invalid");
+async function call(body?: unknown, origin = "https://lab.invalid", review = false) {
+  const url = new URL(
+    review ? "/api/routeros/review" : body ? "/api/routeros/run" : "/api/routeros/catalog",
+    "https://lab.invalid",
+  );
   const request = new Request(
     url,
     body
@@ -92,4 +95,78 @@ test("exposes enabled inspection forms and keeps file previews under dashboard.f
   const result = await call({ ...read, tool: "inspect_routeros_command", args: { path: "/ip" } });
   expect(result.text).toContain("dns");
   expect(command.mock.calls[0]?.[0]).toContain("request=child");
+});
+
+const change = {
+  device: "lab",
+  tool: "reset_interface_counters",
+  args: { id: "*1", confirm: true },
+};
+const review = (body: unknown) => call(body, undefined, true);
+
+test("only one reviewed submission can change the selected device", async () => {
+  expect((await call(change)).status).toBe(409);
+  const { confirmation } = await review(change);
+  expect(confirmation).toBeTruthy();
+  expect(command).not.toHaveBeenCalled();
+  command.mockImplementation(async (cmd: string) => (cmd.includes("count-only") ? "1" : ""));
+  const result = await call({ ...change, confirmation });
+  expect(result.text).toContain("Counter reset accepted");
+  expect(result.callId).toBeTruthy();
+  expect((await call({ ...change, confirmation })).status).toBe(409);
+  expect(command.mock.calls.filter(([cmd]) => cmd.includes("reset-counters"))).toHaveLength(1);
+});
+test("reject edits, retargeting, revoked permissions and stale reviews", async () => {
+  const token = async () => ({ ...change, confirmation: (await review(change)).confirmation });
+  expect((await call({ ...(await token()), args: { ...change.args, id: "*2" } })).status).toBe(409);
+  expect((await call({ ...(await token()), device: "other" })).status).toBe(409);
+  const expired = await token();
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 125000);
+  try {
+    expect((await call(expired)).status).toBe(409);
+  } finally {
+    now.mockRestore();
+  }
+  const pending = await token();
+  configure({ devices: { lab: { host: "changed.invalid" } } });
+  expect((await call(pending)).status).toBe(409);
+  configure({ readOnly: true });
+  expect((await review(change)).status).toBe(403);
+  expect((await call(pending)).status).toBe(403);
+  expect(command).not.toHaveBeenCalled();
+});
+test("protects the review of high-impact operations and never echoes credentials", async () => {
+  const item = {
+    device: "lab",
+    tool: "update_container_env",
+    args: { id: "*A", value: "secret-fixture", confirm: true },
+  };
+  const result = await review(item);
+  expect(result.confirmation).toBeTruthy();
+  expect(JSON.stringify(result)).not.toContain("secret-fixture");
+  const action = {
+    device: "lab",
+    tool: "remove_routeros_item",
+    args: {
+      menu: "/ip/dns/forwarders",
+      id: "*1",
+      confirm_target: "/ip/dns/forwarders *1",
+      reason: " ",
+    },
+  };
+  expect((await review(action)).status).toBe(400);
+  expect(command).not.toHaveBeenCalled();
+});
+test("all reviewed operations expose a live schema with an audit reason when required", async () => {
+  const catalog = await call();
+  expect(catalog.operations).toHaveLength(102);
+  for (const op of catalog.operations) {
+    const url = new URL(`https://lab.invalid/api/routeros/schema?tool=${op.name}`);
+    const res = await routerosRoutes(new Request(url), url);
+    expect(res.status, op.name).toBe(200);
+    const schema = await res.json();
+    if (op.risk === "DANGEROUS") expect(schema.required, op.name).toContain("reason");
+    if (op.name === "edit_routeros_item")
+      expect(schema.menuFields["/ip/dns/forwarders"]).toBeDefined();
+  }
 });
