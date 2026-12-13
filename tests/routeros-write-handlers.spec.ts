@@ -219,6 +219,13 @@ beforeEach(() => {
   );
   command.mockReset();
   command.mockImplementation(async (text) => {
+    if (text.startsWith("/user-manager profile-limitation print count-only")) {
+      return command.mock.calls.some(([cmd]) =>
+        cmd.startsWith("/user-manager profile-limitation add "),
+      )
+        ? "1"
+        : "0";
+    }
     if (text.includes("count-only")) {
       if (
         text.includes("/ip pool used ") ||

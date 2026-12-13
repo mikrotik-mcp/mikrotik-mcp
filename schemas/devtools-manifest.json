@@ -1858,7 +1858,8 @@
         "list_user_manager_limitations",
         "remove_user_manager_limitation",
         "list_user_manager_sessions",
-        "list_user_manager_profile_limitations"
+        "list_user_manager_profile_limitations",
+        "add_user_manager_profile_limitation"
       ]
     },
     {
@@ -10764,6 +10765,16 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "add_user_manager_profile_limitation",
+      "module": "user-manager",
+      "group": "AAA",
+      "noDevice": false,
+      "requires": {
+        "packages": ["user-manager"]
+      },
+      "ui": null
     },
     {
       "name": "manage_radius_user_manager",

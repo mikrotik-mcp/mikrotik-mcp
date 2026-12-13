@@ -812,6 +812,38 @@ const userManagerToolsDefs: ToolModule = [
       return isEmpty(result) ? "No matching profile limitations." : redactSecrets(result);
     },
   }),
+  defineTool({
+    name: "add_user_manager_profile_limitation",
+    title: "Link a User Manager Limitation to a Profile",
+    annotations: WRITE,
+    description:
+      "Link an existing profile and limitation in /user-manager profile-limitation with the router's default full schedule. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.",
+    inputSchema: {
+      profile: z.string().trim().min(1),
+      limitation: z.string().trim().min(1),
+      comment: z.string().optional(),
+    },
+    async handler(a, ctx) {
+      const check = new Cmd("/user-manager profile-limitation print count-only where")
+        .set("profile", a.profile)
+        .raw("and")
+        .set("limitation", a.limitation)
+        .build();
+      const existing = await executeMikrotikCommand(check, ctx);
+      if (commandUnsupported(existing)) return NOT_AVAILABLE;
+      if (existing.trim() !== "0")
+        return "Error: Profile limitation already linked or could not be checked.";
+      const cmd = new Cmd("/user-manager profile-limitation add")
+        .set("profile", a.profile)
+        .set("limitation", a.limitation)
+        .opt("comment", a.comment);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Could not link the limitation. Verify both names.";
+      return (await executeMikrotikCommand(check, ctx)).trim() === "1"
+        ? "Profile limitation linked."
+        : "Error: Link not confirmed. Inspect before retrying.";
+    },
+  }),
 ];
 
 // User Manager ships as a separate, optional package.

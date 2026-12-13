@@ -29,3 +29,15 @@ test("reports missing User Manager separately from empty links", async () => {
   expect(await run("list_user_manager_profile_limitations")).toContain("not available");
   expect(await run("list_user_manager_profile_limitations")).toContain("No matching");
 });
+
+test("links exactly one profile limitation and rejects duplicates", async () => {
+  const input = { profile: "weekly plan", limitation: "cap" };
+  command.mockResolvedValueOnce("1");
+  expect(await run("add_user_manager_profile_limitation", input)).toContain("already linked");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("add_user_manager_profile_limitation", input)).toContain("linked");
+  expect(command.mock.calls[2]?.[0]).toBe(
+    '/user-manager profile-limitation add profile="weekly plan" limitation=cap',
+  );
+});

@@ -28,6 +28,7 @@ description: "Built-in RADIUS server: users, profiles, routers (NAS), limitation
 - [Remove User Manager Limitation Template](#remove_user_manager_limitation)
 - [List User Manager Accounting Sessions](#list_user_manager_sessions)
 - [List User Manager Profile Limitations](#list_user_manager_profile_limitations)
+- [Link a User Manager Limitation to a Profile](#add_user_manager_profile_limitation)
 
 ## get_user_manager_settings
 
@@ -318,3 +319,15 @@ List /user-manager profile-limitation links between service profiles and quota o
 | ------------ | -------- | --------------------------------- |
 | `profile`    | No       | `{"type":"string","minLength":1}` |
 | `limitation` | No       | `{"type":"string","minLength":1}` |
+
+## add_user_manager_profile_limitation
+
+**Link a User Manager Limitation to a Profile** · Risk: **write**
+
+Link an existing profile and limitation in /user-manager profile-limitation with the router's default full schedule. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.
+
+| Parameter    | Required | Definition                        |
+| ------------ | -------- | --------------------------------- |
+| `profile`    | Yes      | `{"type":"string","minLength":1}` |
+| `limitation` | Yes      | `{"type":"string","minLength":1}` |
+| `comment`    | No       | `{"type":"string"}`               |

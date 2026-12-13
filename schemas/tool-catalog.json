@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1214,
+  "toolCount": 1215,
   "tools": [
     {
       "name": "create_client_check",
@@ -32068,6 +32068,35 @@
             "minLength": 1
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_user_manager_profile_limitation",
+      "title": "Link a User Manager Limitation to a Profile",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Link an existing profile and limitation in /user-manager profile-limitation with the router's default full schedule. Refuses an existing pair, including a scheduled one. Inspect list_user_manager_profile_limitations first. This can change subscribers' service.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limitation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "required": ["profile", "limitation"],
         "additionalProperties": false
       }
     },
