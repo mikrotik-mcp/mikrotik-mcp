@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1213,
+  "toolCount": 1214,
   "tools": [
     {
       "name": "create_client_check",
@@ -32042,6 +32042,32 @@
           }
         },
         "required": ["active_only"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_user_manager_profile_limitations",
+      "title": "List User Manager Profile Limitations",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "List /user-manager profile-limitation links between service profiles and quota or rate limitations. Shows schedules and stable IDs. Filter by exact profile or limitation name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limitation": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "additionalProperties": false
       }
     },

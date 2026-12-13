@@ -788,6 +788,30 @@ const userManagerToolsDefs: ToolModule = [
         : `USER MANAGER SESSIONS:\n\n${result}`;
     },
   }),
+  defineTool({
+    name: "list_user_manager_profile_limitations",
+    title: "List User Manager Profile Limitations",
+    annotations: READ,
+    description:
+      "List /user-manager profile-limitation links between service profiles and quota or rate limitations. Shows schedules and stable IDs. Filter by exact profile or limitation name.",
+    inputSchema: {
+      profile: z.string().min(1).optional(),
+      limitation: z.string().min(1).optional(),
+    },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/user-manager profile-limitation print detail show-ids");
+      if (a.profile || a.limitation)
+        cmd
+          .raw("where")
+          .opt("profile", a.profile)
+          .raw(a.profile && a.limitation ? "and" : undefined)
+          .opt("limitation", a.limitation);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (commandUnsupported(result)) return NOT_AVAILABLE;
+      if (looksLikeError(result)) return "Error: Failed to list profile limitations.";
+      return isEmpty(result) ? "No matching profile limitations." : redactSecrets(result);
+    },
+  }),
 ];
 
 // User Manager ships as a separate, optional package.

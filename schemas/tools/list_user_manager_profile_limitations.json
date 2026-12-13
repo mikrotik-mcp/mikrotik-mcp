@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_user_manager_profile_limitations",
+  "type": "object",
+  "properties": {
+    "profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "limitation": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

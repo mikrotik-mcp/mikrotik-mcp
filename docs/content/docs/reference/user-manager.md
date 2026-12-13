@@ -27,6 +27,7 @@ description: "Built-in RADIUS server: users, profiles, routers (NAS), limitation
 - [List User Manager Limitation Templates](#list_user_manager_limitations)
 - [Remove User Manager Limitation Template](#remove_user_manager_limitation)
 - [List User Manager Accounting Sessions](#list_user_manager_sessions)
+- [List User Manager Profile Limitations](#list_user_manager_profile_limitations)
 
 ## get_user_manager_settings
 
@@ -306,3 +307,14 @@ Returns User Manager RADIUS accounting session records (`/user-manager session p
 | ------------- | -------- | ------------------------------------------------------------------------ |
 | `user_filter` | No       | Partial user match `{"type":"string"}`                                   |
 | `active_only` | Yes      | Only show currently active sessions `{"default":false,"type":"boolean"}` |
+
+## list_user_manager_profile_limitations
+
+**List User Manager Profile Limitations** · Risk: **read**
+
+List /user-manager profile-limitation links between service profiles and quota or rate limitations. Shows schedules and stable IDs. Filter by exact profile or limitation name.
+
+| Parameter    | Required | Definition                        |
+| ------------ | -------- | --------------------------------- |
+| `profile`    | No       | `{"type":"string","minLength":1}` |
+| `limitation` | No       | `{"type":"string","minLength":1}` |
