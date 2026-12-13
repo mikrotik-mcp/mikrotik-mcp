@@ -7,7 +7,7 @@ description: "Follow RouterOS messages over WebSocket and search across routers"
 
 ## Follow several routers
 
-Open **Router configuration → Logs** (`#logs`). The default router connects immediately. Select more routers or choose **All**. **None** disconnects every source and clears the view. **Reload routers** refreshes the available devices and reopens selected streams. With more than five configured routers, search for unselected routers by name below the traces.
+Open **Router configuration → Logs** (`#logs`). The default router connects immediately unless this browser is paused. Select more routers or choose **All**. **None** disconnects every source and clears the view. **Reload routers** refreshes the available devices and reopens selected streams only while live. With more than five configured routers, search for unselected routers by name below the traces.
 
 Each selected router has a WebSocket. The server opens a shared SSH `/log print follow-only show-ids without-paging` stream per router, reads the latest 200 entries once and reconciles messages received during that read. New entries arrive in small batches without periodic HTTP requests or repeated SSH reads. A background tab stays subscribed. Leaving Logs closes its subscriptions.
 
@@ -49,6 +49,14 @@ Press **Ctrl+F** or **⌘F** to focus **Find in logs**. Search checks the messag
 3. Choose **Pause** to disconnect and hold the current view. Open an entry to compare its original router time with your local time, copy the message or focus on **Only this router**. The drawer supports J and K to step through entries.
 4. Star entries you want to compare, then choose **Starred**. **Export** downloads the current filtered list as newline-delimited JSON, including entries beyond the visible page. With the search filter off, the export includes surrounding context. Each record includes the router, entry ID, original time, UTC time when available, topics, level and message.
 5. Choose **Resume** to reconnect. The page deduplicates overlapping entries while retaining messages with different entry IDs.
+
+## Pause log reads
+
+**Pause** stops live subscriptions and cancels pending **Load earlier** requests in every Logs tab that shares this browser's dashboard storage. The server blocks new requests for that browser and closes the router's SSH log stream as soon as its last viewer leaves. Other browsers can keep watching. RouterOS continues writing its own logs.
+
+While **Paused**, you can search, inspect and export the rows already in memory. **Load earlier** and automatic retries stay off. Reloading the page clears those rows but keeps the pause preference when browser storage is available. Switching pages, changing routers and refreshing the router list also leave reads paused.
+
+Choose **Resume** to start reading again. The server supplies a fresh snapshot or the current shared snapshot. The dashboard does not collect a separate backlog for a paused browser. If the page says **Stopped locally**, check the connection and use **Retry pause** to confirm the hold on the server. A failed **Resume** leaves the page paused.
 
 ## History and connection health
 
