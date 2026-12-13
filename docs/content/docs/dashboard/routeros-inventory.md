@@ -30,3 +30,7 @@ Once a change is submitted, close the drawer and **Refresh** before acting again
 ## Page through live counters
 
 For **/routing/route**, **/routing/stats/memory**, proxy cache contents and the traffic generator latency distribution, the reader selects a bounded page by internal ID. This works on CHR 7.25.3 even when the menu rejects the usual row selector. Only reading the latency distribution is needed to inspect it. No traffic is generated.
+
+## Interpret an unavailable snapshot
+
+A table with zero rows is a successful read. **No supported settings returned** means the router provided none of the requested properties, which can happen on virtual hardware. If RouterOS interrupts a read, check the router logs and device support. On a free CHR installation, also check whether the license includes cloud backups. The dashboard keeps these cases separate from malformed JSON.

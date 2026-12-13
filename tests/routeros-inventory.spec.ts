@@ -185,3 +185,13 @@ test.each([
     });
   }
 });
+
+test("distinguishes an interrupted CHR listing from malformed JSON without assuming a license", async () => {
+  command.mockResolvedValueOnce("interrupted\r\n").mockResolvedValueOnce("interrupted\n");
+  expect(await run({ menu: "/system/backup/cloud" })).toMatch(
+    /^Error: RouterOS interrupted.*license/,
+  );
+  expect(await run({ menu: "/routing/route" })).toMatch(
+    /^Error: RouterOS interrupted.*menu support/,
+  );
+});

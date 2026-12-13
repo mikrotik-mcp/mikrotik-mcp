@@ -85,6 +85,10 @@ export const inventoryTools: ToolModule = [
         `:do { :local ids [${find}]; :local page [:pick $ids ${a.offset} ${end}]; :local rows [:toarray ""]; :if ([:len $page]>0) do={ :set rows [${read}] }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]}] }`,
       ).build();
       const raw = await executeMikrotikCommand(command, ctx, { maxMs: 15000 });
+      if (raw.trim() === "interrupted")
+        return a.menu === "/system/backup/cloud"
+          ? "Error: RouterOS interrupted the cloud backup listing. Check cloud service availability and the router license."
+          : "Error: RouterOS interrupted this inventory read. Check menu support and router logs.";
       if (looksLikeError(raw))
         return "Error: Inventory unavailable. Verify RouterOS version, package and access.";
       try {
@@ -134,10 +138,16 @@ export const inventoryTools: ToolModule = [
         `:do { :local values [${read}]; :local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($values->$field)]!="nil") do={ :set ($selected->$field) ($values->$field) } }; :put [:serialize to=json options=json.no-string-conversion value=$selected] }`,
       );
       const raw = await executeMikrotikCommand(command.build(), ctx, { maxMs: 10000 });
+      if (raw.trim() === "interrupted")
+        return "Error: RouterOS interrupted this settings read. Check hardware support and router logs.";
       if (looksLikeError(raw))
         return "Error: Settings unavailable. Check router version and privileges.";
       try {
-        const result = z.record(z.string(), z.unknown()).parse(JSON.parse(raw));
+        // RouterOS serializes an empty associative projection as [] on CHR.
+        const decoded: unknown = JSON.parse(raw);
+        if (Array.isArray(decoded) && decoded.length === 0)
+          return "Error: No supported settings returned. Check device hardware and installed packages.";
+        const result = z.record(z.string(), z.unknown()).parse(decoded);
         const values = Object.fromEntries(
           Object.entries(result).filter(([k]) => fields.includes(k)),
         );

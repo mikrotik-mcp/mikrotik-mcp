@@ -54,3 +54,18 @@ test.each(["mode", "reset", "wps"])(
     expect(command.mock.calls[0]?.[0]).not.toContain("on-event");
   },
 );
+
+test("distinguishes empty projections and interrupted hardware reads from malformed settings", async () => {
+  const menu = "/system/routerboard/settings";
+  command
+    .mockResolvedValueOnce("[]\r\n")
+    .mockResolvedValueOnce("interrupted\n")
+    .mockResolvedValueOnce("[1]");
+  expect(await run("read_routeros_settings", { menu })).toMatch(
+    /^Error: No supported settings returned/,
+  );
+  expect(await run("read_routeros_settings", { menu })).toMatch(
+    /^Error: RouterOS interrupted.*hardware/,
+  );
+  expect(await run("read_routeros_settings", { menu })).toMatch(/^Error: Expected RouterOS JSON/);
+});
