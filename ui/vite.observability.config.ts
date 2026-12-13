@@ -45,7 +45,23 @@ export default defineConfig(async ({ command, mode, isSsrBuild }) => ({
         changeOrigin: true,
         // `origin` names this dev server; the dashboard refuses a write whose
         // origin is not its own.
-        configure: (proxy) => proxy.on("proxyReq", (request) => request.removeHeader("origin")),
+        configure(proxy) {
+          proxy.on("proxyReq", (request) => request.removeHeader("origin"));
+          // Preserve the backend's origin guard for foreign WebSocket handshakes.
+          proxy.on("proxyReqWs", (request, incoming) => {
+            const host = incoming.headers.host;
+            if (
+              host &&
+              /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host) &&
+              incoming.headers.origin === `http://${host}`
+            ) {
+              request.setHeader(
+                "origin",
+                new URL(process.env.MIKROTIK_DASHBOARD_SERVER ?? "http://127.0.0.1:9091").origin,
+              );
+            }
+          });
+        },
         headers: process.env.MIKROTIK_DASHBOARD_SERVER_TOKEN
           ? { authorization: `Bearer ${process.env.MIKROTIK_DASHBOARD_SERVER_TOKEN}` }
           : undefined,

@@ -12,7 +12,13 @@
 
 import { spawn } from "bun";
 
-const BACKEND_PORT = "9091";
+const args = process.argv.slice(2);
+const port = (flag: string, fallback: string) => {
+  const index = args.lastIndexOf(flag);
+  return index < 0 ? fallback : (args[index + 1] ?? fallback);
+};
+const BACKEND_PORT = port("--dashboard-port", "9091");
+const MCP_PORT = port("--mcp-port", "8000");
 
 type Proc = { name: string; color: string; cmd: string[] };
 
@@ -29,12 +35,11 @@ const procs: Proc[] = [
       "serve",
       "--transport",
       "streamable-http",
-      "--dashboard",
+      ...(args.includes("--dashboard") ? [] : ["--dashboard"]),
       "--dashboard-host",
       "127.0.0.1",
-      "--dashboard-port",
-      BACKEND_PORT,
-      ...process.argv.slice(2),
+      ...(args.includes("--dashboard-port") ? [] : ["--dashboard-port", BACKEND_PORT]),
+      ...args,
     ],
   },
   {
@@ -60,7 +65,18 @@ async function pipe(stream: ReadableStream<Uint8Array>, prefix: string, out: Nod
 
 const width = Math.max(...procs.map((p) => p.name.length));
 const children = procs.map((p) => {
-  const child = spawn(p.cmd, { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+  const child = spawn(p.cmd, {
+    stdout: "pipe",
+    stderr: "pipe",
+    stdin: "ignore",
+    env:
+      p.name === "dashboard" && args.includes("--dashboard-port")
+        ? {
+            ...process.env,
+            MIKROTIK_DASHBOARD_SERVER: `http://127.0.0.1:${BACKEND_PORT}`,
+          }
+        : process.env,
+  });
   const prefix = `${p.color}${p.name.padEnd(width)} │${RESET} `;
   void pipe(child.stdout, prefix, process.stdout);
   void pipe(child.stderr, prefix, process.stderr);
@@ -68,7 +84,7 @@ const children = procs.map((p) => {
 });
 
 process.stdout.write(
-  `\n  Dashboard: http://localhost:9191   API: http://127.0.0.1:${BACKEND_PORT}   MCP: http://localhost:8000/mcp\n  Press Ctrl+C to stop both.\n`,
+  `\n  Dashboard: http://localhost:9191   API: http://127.0.0.1:${BACKEND_PORT}   MCP: http://localhost:${MCP_PORT}/mcp\n  Press Ctrl+C to stop both.\n`,
 );
 
 let stopping = false;

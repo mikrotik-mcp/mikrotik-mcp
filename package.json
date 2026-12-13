@@ -68,6 +68,7 @@
     "gen:docs": "bun --no-env-file run --bun scripts/gen.ts --docs",
     "gen": "bun --no-env-file run --bun scripts/gen.ts",
     "start": "bun run --bun src/cli.ts serve",
+    "start:all": "bun run scripts/dev-all.ts",
     "start:dev": "bun run --bun scripts/start-dev.ts",
     "discover": "bun run --bun scripts/discover-macs.ts",
     "flags:download": "bun run --bun scripts/download-flags.ts",
