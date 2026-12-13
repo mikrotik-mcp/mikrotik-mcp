@@ -693,7 +693,8 @@
         "get_dhcp_server",
         "create_dhcp_network",
         "create_dhcp_pool",
-        "remove_dhcp_server"
+        "remove_dhcp_server",
+        "list_dhcp_networks"
       ]
     },
     {
@@ -5537,6 +5538,18 @@
       "noDevice": false,
       "requires": null,
       "ui": null
+    },
+    {
+      "name": "list_dhcp_networks",
+      "module": "dhcp",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
     },
     {
       "name": "list_dhcp_clients",

@@ -287,4 +287,19 @@ export const dhcpTools: ToolModule = [
       return `DHCP server '${a.name}' removed successfully.`;
     },
   }),
+  defineTool({
+    name: "list_dhcp_networks",
+    title: "List IPv4 DHCP Networks",
+    annotations: READ,
+    description:
+      "Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server network print. Optionally select an exact network prefix. Does not list leases or DHCP clients.",
+    inputSchema: { network: z.cidrv4().optional() },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/ip dhcp-server network print detail show-ids");
+      if (a.network) cmd.raw("where").set("address", a.network);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Failed to list DHCP networks.";
+      return isEmpty(result) ? "No matching DHCP networks." : result;
+    },
+  }),
 ];

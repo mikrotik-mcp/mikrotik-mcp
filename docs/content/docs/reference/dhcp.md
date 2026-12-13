@@ -11,6 +11,7 @@ description: "DHCP servers, networks and pools (`/ip dhcp-server`)."
 - [Create DHCP Network (Subnet Parameters)](#create_dhcp_network)
 - [Create IP Address Pool](#create_dhcp_pool)
 - [Remove DHCP Server Instance](#remove_dhcp_server)
+- [List IPv4 DHCP Networks](#list_dhcp_networks)
 
 ## create_dhcp_server
 
@@ -114,3 +115,13 @@ Permanently removes an IPv4 DHCP server instance (`/ip dhcp-server remove`) by n
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `name`    | Yes      | `{"type":"string"}` |
+
+## list_dhcp_networks
+
+**List IPv4 DHCP Networks** · Risk: **read**
+
+Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server network print. Optionally select an exact network prefix. Does not list leases or DHCP clients.
+
+| Parameter | Required | Definition                                                                                                                                                                                             |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `network` | No       | `{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}` |
