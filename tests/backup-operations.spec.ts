@@ -58,3 +58,31 @@ test("local file operations refuse script activation and paths", async () => {
   ).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+
+test.each([
+  ["head", "head number=stats.txt n=10"],
+  ["tail", "tail number=stats.txt n=10"],
+  ["read", "read file=stats.txt offset=0 chunk-size=1024"],
+  ["tree", "recursive-print"],
+] as const)("preview %s enforces bounds and masks known secrets", async (mode, expected) => {
+  if (mode !== "tree") command.mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce(`password=hidden ${"a".repeat(5000)}`);
+  const result = await run("preview_router_file", {
+    mode,
+    filename: mode === "tree" ? undefined : "stats.txt",
+  });
+  expect(command.mock.calls.at(-1)?.[0]).toBe(`/file ${expected}`);
+  expect(result).not.toContain("hidden");
+  expect(JSON.parse(result as string).truncated).toBe(true);
+});
+test("file preview refuses traversal and unrelated mode arguments", async () => {
+  for (const filename of ["key.pem", "../test.txt", "start.auto.rsc"])
+    await expect(run("preview_router_file", { mode: "head", filename })).rejects.toThrow();
+  expect(await run("preview_router_file", { mode: "tree", lines: 1 })).toMatch(/^Error/);
+  expect(await run("preview_router_file", { mode: "read" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  const { auditOutput } = await import("../src/observability/event");
+  expect(
+    auditOutput("invoke_tool", { name: "preview_router_file" }, "sensitive output", false),
+  ).not.toContain("sensitive output");
+});

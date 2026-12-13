@@ -2551,7 +2551,8 @@
         "remove_file",
         "backup_info",
         "create_router_file",
-        "manage_router_file"
+        "manage_router_file",
+        "preview_router_file"
       ]
     },
     {
@@ -13863,6 +13864,14 @@
     },
     {
       "name": "manage_router_file",
+      "module": "backup",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "preview_router_file",
       "module": "backup",
       "group": "System & Ops",
       "noDevice": false,

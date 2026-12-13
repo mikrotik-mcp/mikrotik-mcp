@@ -166,6 +166,7 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
   const name = nestedTool(tool, args);
   if ((name === "get_tool_call" || name === "list_tool_calls") && !isError)
     return "History retrieved. Evidence is not duplicated in lookup history; inspect the requested call_id with get_tool_call to apply current access checks.";
+  if (name === "preview_router_file") return "File preview omitted from activity history.";
   if (name === "download_file" || name === "upload_file")
     return isError
       ? "File transfer failed. Details omitted from activity history."

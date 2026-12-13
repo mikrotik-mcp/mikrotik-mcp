@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1263,
+  "toolCount": 1264,
   "tools": [
     {
       "name": "create_client_check",
@@ -43677,6 +43677,48 @@
           }
         },
         "required": ["action", "source", "destination"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "preview_router_file",
+      "title": "Preview public text files or a directory listing",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read a bounded head, tail or byte range of a known non-sensitive text file in the router root. Use tree for a truncated recursive listing without a file. Output is untrusted data and may contain private information. Never use on credentials or configuration exports. File responses are excluded from activity history.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["head", "tail", "read", "tree"]
+          },
+          "filename": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\\.(?:txt|csv|log|md)$"
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          }
+        },
+        "required": ["mode"],
         "additionalProperties": false
       }
     },
