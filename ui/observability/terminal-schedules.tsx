@@ -3,6 +3,7 @@
  * repeat, also when no browser is open. Results go to the command history.
  * Only reads can be scheduled; the server refuses anything else.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { CalendarDays, Trash2, X } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { useCallback, useEffect, useState } from "react";
@@ -151,45 +152,47 @@ export function ScheduleDrawer({
           </div>
         </form>
       </div>
-      <ol className="term-dw-rows">
-        {items.length === 0 && <li className="term-dw-empty">Nothing is scheduled.</li>}
-        {items.map((item) => (
-          <li
-            key={item.id}
-            className="term-hrow"
-            data-ok={item.lastOk === null ? undefined : String(item.lastOk)}
-          >
-            <div className="term-hrow-main">
-              <code className="term-code">{item.command}</code>
-              <span className="m">
-                {item.device} · {repeatLabel(item.everyMs)} ·{" "}
-                {item.nextRun === null
-                  ? "done"
-                  : `next ${new Date(item.nextRun).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`}
-              </span>
-              {item.lastRun !== null && (
-                <span className="m" data-bad={!item.lastOk || undefined}>
-                  last {new Date(item.lastRun).toLocaleTimeString()} ·{" "}
-                  {item.lastOk ? item.lastNote : `failed: ${item.lastNote}`}
+      <PanelScrollArea className="flex-1">
+        <ol className="term-dw-rows">
+          {items.length === 0 && <li className="term-dw-empty">Nothing is scheduled.</li>}
+          {items.map((item) => (
+            <li
+              key={item.id}
+              className="term-hrow"
+              data-ok={item.lastOk === null ? undefined : String(item.lastOk)}
+            >
+              <div className="term-hrow-main">
+                <code className="term-code">{item.command}</code>
+                <span className="m">
+                  {item.device} · {repeatLabel(item.everyMs)} ·{" "}
+                  {item.nextRun === null
+                    ? "done"
+                    : `next ${new Date(item.nextRun).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`}
                 </span>
-              )}
-            </div>
-            <span className="a">
-              <button
-                type="button"
-                className="term-ib"
-                title="Delete this schedule"
-                aria-label="Delete this schedule"
-                onClick={() =>
-                  void deleteJson("/api/terminal/schedules", { id: item.id }).then(refresh)
-                }
-              >
-                <Trash2 size={13} />
-              </button>
-            </span>
-          </li>
-        ))}
-      </ol>
+                {item.lastRun !== null && (
+                  <span className="m" data-bad={!item.lastOk || undefined}>
+                    last {new Date(item.lastRun).toLocaleTimeString()} ·{" "}
+                    {item.lastOk ? item.lastNote : `failed: ${item.lastNote}`}
+                  </span>
+                )}
+              </div>
+              <span className="a">
+                <button
+                  type="button"
+                  className="term-ib"
+                  title="Delete this schedule"
+                  aria-label="Delete this schedule"
+                  onClick={() =>
+                    void deleteJson("/api/terminal/schedules", { id: item.id }).then(refresh)
+                  }
+                >
+                  <Trash2 size={13} />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </PanelScrollArea>
     </aside>
   );
 }

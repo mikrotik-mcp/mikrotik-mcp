@@ -4,6 +4,7 @@
  * a popover for panels with fields, a ticking count and the shimmer of a
  * progress bar.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { isLetterKey } from "./kit/keys";
 import { animate, createScope } from "animejs";
 import { DropdownMenu as MenuPrimitive, Popover as PopoverPrimitive } from "radix-ui";
@@ -86,31 +87,33 @@ export function PointMenu({
             onClose();
           }}
         >
-          {head != null && <div className="term-menu-head">{head}</div>}
-          {shown.map((group, gi) => (
-            // eslint-disable-next-line react/no-array-index-key -- groups have no identity
-            <MenuPrimitive.Group key={gi}>
-              {gi > 0 && <MenuPrimitive.Separator className="kit-sep" />}
-              {group.map((item, i) => (
-                <MenuPrimitive.Item
-                  // eslint-disable-next-line react/no-array-index-key -- labels may be nodes
-                  key={i}
-                  className="kit-opt kit-menu-item"
-                  data-danger={item.danger || undefined}
-                  disabled={item.disabled}
-                  onSelect={item.onSelect}
-                >
-                  {item.icon != null && (
-                    <span className="ico" aria-hidden="true">
-                      {item.icon}
-                    </span>
-                  )}
-                  <span className="t">{item.label}</span>
-                  {item.shortcut && <span className="meta">{item.shortcut}</span>}
-                </MenuPrimitive.Item>
-              ))}
-            </MenuPrimitive.Group>
-          ))}
+          <PanelScrollArea className="max-h-[inherit]" orientation="vertical">
+            {head != null && <div className="term-menu-head">{head}</div>}
+            {shown.map((group, gi) => (
+              // eslint-disable-next-line react/no-array-index-key -- groups have no identity
+              <MenuPrimitive.Group key={gi}>
+                {gi > 0 && <MenuPrimitive.Separator className="kit-sep" />}
+                {group.map((item, i) => (
+                  <MenuPrimitive.Item
+                    // eslint-disable-next-line react/no-array-index-key -- labels may be nodes
+                    key={i}
+                    className="kit-opt kit-menu-item"
+                    data-danger={item.danger || undefined}
+                    disabled={item.disabled}
+                    onSelect={item.onSelect}
+                  >
+                    {item.icon != null && (
+                      <span className="ico" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                    )}
+                    <span className="t">{item.label}</span>
+                    {item.shortcut && <span className="meta">{item.shortcut}</span>}
+                  </MenuPrimitive.Item>
+                ))}
+              </MenuPrimitive.Group>
+            ))}
+          </PanelScrollArea>
         </MenuPrimitive.Content>
       </MenuPrimitive.Portal>
     </MenuPrimitive.Root>
@@ -155,7 +158,7 @@ export function Pop({
           collisionPadding={12}
           style={{ width } as CSSProperties}
         >
-          {children}
+          <PanelScrollArea className="max-h-[inherit]">{children}</PanelScrollArea>
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>

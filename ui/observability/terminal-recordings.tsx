@@ -4,6 +4,7 @@
  * A recording holds what the router printed (asciicast v2); typed keys are not
  * recorded.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
@@ -222,20 +223,24 @@ function Player({ recording, cast }: { recording: Recording; cast: string }): Re
       <div className="term-player-stage">
         <div className="term-player-screen" ref={screen} data-hidden={Boolean(needle)} />
         {needle && (
-          <ol className="term-player-hits">
-            {hits.length === 0 && <li className="term-rows-empty">No line matches.</li>}
-            {hits.map((line, i) => {
-              const from = line.toLowerCase().indexOf(needle);
-              return (
-                // eslint-disable-next-line react/no-array-index-key -- a line may repeat
-                <li key={i}>
-                  {line.slice(0, from)}
-                  <mark>{line.slice(from, from + needle.length)}</mark>
-                  {line.slice(from + needle.length)}
-                </li>
-              );
-            })}
-          </ol>
+          <div className="absolute inset-0">
+            <PanelScrollArea className="h-full">
+              <ol className="term-player-hits">
+                {hits.length === 0 && <li className="term-rows-empty">No line matches.</li>}
+                {hits.map((line, i) => {
+                  const from = line.toLowerCase().indexOf(needle);
+                  return (
+                    // eslint-disable-next-line react/no-array-index-key -- a line may repeat
+                    <li key={i}>
+                      {line.slice(0, from)}
+                      <mark>{line.slice(from, from + needle.length)}</mark>
+                      {line.slice(from + needle.length)}
+                    </li>
+                  );
+                })}
+              </ol>
+            </PanelScrollArea>
+          </div>
         )}
       </div>
       <footer className="term-player-ctl">
@@ -376,51 +381,53 @@ export function RecordingsDialog({
                 ]}
               />
             </div>
-            <div className="term-pl-list">
-              {items?.length === 0 && (
-                <p className="term-pl-none">
-                  No recording yet. Open a <b>Shell</b> console: each session is recorded here.
-                </p>
-              )}
-              {groups.map(([label, list]) => (
-                <section key={label}>
-                  <h4 className="term-pl-g">{label}</h4>
-                  {list.map((item) => (
-                    <div
-                      key={item.id}
-                      className="term-pl-it"
-                      data-on={open?.id === item.id || undefined}
-                    >
-                      <button type="button" onClick={() => setOpen(item)}>
-                        {item.device}
-                        <small>
-                          {new Date(item.started).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: false,
-                          })}{" "}
-                          · {bytes(item.bytes)}
-                        </small>
-                      </button>
-                      <button
-                        type="button"
-                        className="term-ib"
-                        aria-label={`Delete the recording of ${item.device}`}
-                        title="Delete this recording"
-                        onClick={() => {
-                          if (open?.id === item.id) setOpen(null);
-                          void deleteJson("/api/terminal/recordings", { id: item.id }).then(
-                            refresh,
-                          );
-                        }}
+            <PanelScrollArea className="flex-1">
+              <div className="term-pl-list">
+                {items?.length === 0 && (
+                  <p className="term-pl-none">
+                    No recording yet. Open a <b>Shell</b> console: each session is recorded here.
+                  </p>
+                )}
+                {groups.map(([label, list]) => (
+                  <section key={label}>
+                    <h4 className="term-pl-g">{label}</h4>
+                    {list.map((item) => (
+                      <div
+                        key={item.id}
+                        className="term-pl-it"
+                        data-on={open?.id === item.id || undefined}
                       >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  ))}
-                </section>
-              ))}
-            </div>
+                        <button type="button" onClick={() => setOpen(item)}>
+                          {item.device}
+                          <small>
+                            {new Date(item.started).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: false,
+                            })}{" "}
+                            · {bytes(item.bytes)}
+                          </small>
+                        </button>
+                        <button
+                          type="button"
+                          className="term-ib"
+                          aria-label={`Delete the recording of ${item.device}`}
+                          title="Delete this recording"
+                          onClick={() => {
+                            if (open?.id === item.id) setOpen(null);
+                            void deleteJson("/api/terminal/recordings", { id: item.id }).then(
+                              refresh,
+                            );
+                          }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </section>
+                ))}
+              </div>
+            </PanelScrollArea>
           </aside>
           {open && cast ? (
             <Player key={open.id} recording={open} cast={cast} />

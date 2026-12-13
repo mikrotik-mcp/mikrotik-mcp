@@ -2,6 +2,7 @@
  * Script runner: several commands, one per line, run in order in one pane.
  * "Check syntax" asks the router to validate each line without running anything.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { Pencil, Play, Square, Table2, TriangleAlert, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -147,26 +148,32 @@ export function ScriptDialog(): ReactNode {
           </button>
         </header>
         {showLines && lines.length > 0 ? (
-          <ol className="term-scr">
-            {lines.map((line, index) => {
-              const state = states[index] ?? "idle";
-              return (
-                // eslint-disable-next-line react/no-array-index-key -- the same command may appear twice
-                <li key={index} className="term-scr-l" data-cur={state === "running" || undefined}>
-                  <span className="s" data-tone={MARK[state].tone}>
-                    {MARK[state].mark}
-                  </span>
-                  <code>{line}</code>
-                  <span
-                    className="t"
-                    data-bad={state === "failed" || state === "invalid" || undefined}
+          <PanelScrollArea>
+            <ol className="term-scr">
+              {lines.map((line, index) => {
+                const state = states[index] ?? "idle";
+                return (
+                  // eslint-disable-next-line react/no-array-index-key -- the same command may appear twice
+                  <li
+                    key={index}
+                    className="term-scr-l"
+                    data-cur={state === "running" || undefined}
                   >
-                    {notes[index] || WORD[state]}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
+                    <span className="s" data-tone={MARK[state].tone}>
+                      {MARK[state].mark}
+                    </span>
+                    <code>{line}</code>
+                    <span
+                      className="t"
+                      data-bad={state === "failed" || state === "invalid" || undefined}
+                    >
+                      {notes[index] || WORD[state]}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </PanelScrollArea>
         ) : (
           <div className="term-script-edit">
             <TextArea

@@ -6,6 +6,7 @@
  * drawer holds the command history and the favourites, and can run any of them
  * on any router.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { isLetterKey } from "./kit/keys";
 import type {
   DockviewApi,
@@ -622,308 +623,310 @@ function TerminalWorkspace(): ReactNode {
         }
       />
 
-      <div className="term-bar" role="toolbar" aria-label="Terminal">
-        <Segmented
-          value={kind}
-          onChange={setKind}
-          label="Kind of console"
-          className="term-kind"
-          options={[
-            { value: "terminal", label: "Blocks", icon: <Table2 size={13} /> },
-            {
-              value: "shell",
-              label: "Shell",
-              icon: <SquareTerminal size={13} />,
-              disabled: state.readOnly,
-            },
-          ]}
-        />
-        <Menu
-          label="New console"
-          align="start"
-          trigger={
-            <button type="button" className="term-chip" data-tone="add">
-              <Plus size={16} />
-              New console
-              <ChevronDown size={16} />
-            </button>
-          }
-          groups={[
-            devices.devices.map((device) => ({
-              label: device.name,
-              icon: <Led tone={device.status.reachable ? "ok" : "bad"} />,
-              shortcut:
-                device.status.latencyMs !== null ? `${device.status.latencyMs} ms` : undefined,
-              onSelect: () => addPane(device.name),
-            })),
-            [
+      <PanelScrollArea className="shrink-0" orientation="horizontal">
+        <div className="term-bar" role="toolbar" aria-label="Terminal">
+          <Segmented
+            value={kind}
+            onChange={setKind}
+            label="Kind of console"
+            className="term-kind"
+            options={[
+              { value: "terminal", label: "Blocks", icon: <Table2 size={13} /> },
               {
-                label: "Open one pane for every router",
-                icon: <LayoutGrid size={14} />,
-                onSelect: openAll,
+                value: "shell",
+                label: "Shell",
+                icon: <SquareTerminal size={13} />,
+                disabled: state.readOnly,
               },
-            ],
-          ]}
-        />
-        <span className="term-sep" />
-        <Pop
-          open={broadcastOpen}
-          onOpenChange={setBroadcastOpen}
-          label="Broadcast"
-          align="start"
-          width={300}
-          trigger={
+            ]}
+          />
+          <Menu
+            label="New console"
+            align="start"
+            trigger={
+              <button type="button" className="term-chip" data-tone="add">
+                <Plus size={16} />
+                New console
+                <ChevronDown size={16} />
+              </button>
+            }
+            groups={[
+              devices.devices.map((device) => ({
+                label: device.name,
+                icon: <Led tone={device.status.reachable ? "ok" : "bad"} />,
+                shortcut:
+                  device.status.latencyMs !== null ? `${device.status.latencyMs} ms` : undefined,
+                onSelect: () => addPane(device.name),
+              })),
+              [
+                {
+                  label: "Open one pane for every router",
+                  icon: <LayoutGrid size={14} />,
+                  onSelect: openAll,
+                },
+              ],
+            ]}
+          />
+          <span className="term-sep" />
+          <Pop
+            open={broadcastOpen}
+            onOpenChange={setBroadcastOpen}
+            label="Broadcast"
+            align="start"
+            width={300}
+            trigger={
+              <button
+                type="button"
+                className="term-chip"
+                data-on={broadcast !== null || undefined}
+                data-tone={broadcast ? "acc" : undefined}
+                title="Broadcast: a command typed in one pane also runs in other open panes"
+              >
+                <Radio size={14} />
+                Broadcast
+                {broadcast && <Count className="c" value={broadcastCount} />}
+              </button>
+            }
+          >
+            <p className="term-pop-title">Broadcast to</p>
             <button
               type="button"
-              className="term-chip"
-              data-on={broadcast !== null || undefined}
-              data-tone={broadcast ? "acc" : undefined}
-              title="Broadcast: a command typed in one pane also runs in other open panes"
+              className="kit-opt term-pop-opt"
+              aria-pressed={broadcast === null}
+              onClick={() => setBroadcast(null)}
             >
-              <Radio size={14} />
-              Broadcast
-              {broadcast && <Count className="c" value={broadcastCount} />}
+              <span className="t">Off</span>
             </button>
-          }
-        >
-          <p className="term-pop-title">Broadcast to</p>
-          <button
-            type="button"
-            className="kit-opt term-pop-opt"
-            aria-pressed={broadcast === null}
-            onClick={() => setBroadcast(null)}
-          >
-            <span className="t">Off</span>
-          </button>
-          <button
-            type="button"
-            className="kit-opt term-pop-opt"
-            aria-pressed={broadcast?.devices === null}
-            onClick={() => setBroadcast({ label: "all panes", devices: null })}
-          >
-            <span className="t">All open panes</span>
-            <span className="meta">{paneCount}</span>
-          </button>
-          {groups.map((group) => (
-            <span key={group.name} className="term-pop-pair">
+            <button
+              type="button"
+              className="kit-opt term-pop-opt"
+              aria-pressed={broadcast?.devices === null}
+              onClick={() => setBroadcast({ label: "all panes", devices: null })}
+            >
+              <span className="t">All open panes</span>
+              <span className="meta">{paneCount}</span>
+            </button>
+            {groups.map((group) => (
+              <span key={group.name} className="term-pop-pair">
+                <button
+                  type="button"
+                  className="kit-opt term-pop-opt"
+                  aria-pressed={broadcast?.label === group.name}
+                  onClick={() => setBroadcast({ label: group.name, devices: group.devices })}
+                  title={group.devices.join(", ")}
+                >
+                  <span className="t">{group.name}</span>
+                  <span className="meta">{group.devices.length}</span>
+                </button>
+                <button
+                  type="button"
+                  className="term-ib"
+                  aria-label={`Delete group ${group.name}`}
+                  title="Delete this group"
+                  onClick={() => {
+                    const next = groups.filter((g) => g.name !== group.name);
+                    setGroups(next);
+                    groupStorage.save(next);
+                    if (broadcast?.label === group.name) setBroadcast(null);
+                  }}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </span>
+            ))}
+            <div className="kit-sep" />
+            {draft ? (
+              <form
+                className="term-pop-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const name = draft.name.trim();
+                  if (!name || !draft.devices.length) return;
+                  const next = [
+                    ...groups.filter((g) => g.name !== name),
+                    { name, devices: draft.devices },
+                  ];
+                  setGroups(next);
+                  groupStorage.save(next);
+                  setBroadcast({ label: name, devices: draft.devices });
+                  setDraft(null);
+                }}
+              >
+                <TextInput
+                  size="sm"
+                  value={draft.name}
+                  placeholder="Group name"
+                  label="Group name"
+                  onChange={(name) => setDraft({ ...draft, name })}
+                />
+                {names.map((name) => (
+                  <Checkbox
+                    key={name}
+                    label={name}
+                    checked={draft.devices.includes(name)}
+                    onCheckedChange={(value) =>
+                      setDraft({
+                        ...draft,
+                        devices: value
+                          ? [...draft.devices, name]
+                          : draft.devices.filter((d) => d !== name),
+                      })
+                    }
+                  />
+                ))}
+                <button
+                  type="submit"
+                  className="term-act"
+                  data-tone="go"
+                  disabled={!draft.name.trim() || !draft.devices.length}
+                >
+                  Save group
+                </button>
+              </form>
+            ) : (
               <button
                 type="button"
                 className="kit-opt term-pop-opt"
-                aria-pressed={broadcast?.label === group.name}
-                onClick={() => setBroadcast({ label: group.name, devices: group.devices })}
-                title={group.devices.join(", ")}
+                onClick={() => setDraft({ name: "", devices: [] })}
               >
-                <span className="t">{group.name}</span>
-                <span className="meta">{group.devices.length}</span>
+                <span className="ico">
+                  <Plus size={14} />
+                </span>
+                <span className="t">New group…</span>
               </button>
-              <button
-                type="button"
-                className="term-ib"
-                aria-label={`Delete group ${group.name}`}
-                title="Delete this group"
-                onClick={() => {
-                  const next = groups.filter((g) => g.name !== group.name);
-                  setGroups(next);
-                  groupStorage.save(next);
-                  if (broadcast?.label === group.name) setBroadcast(null);
-                }}
-              >
-                <Trash2 size={13} />
-              </button>
+            )}
+          </Pop>
+          <button
+            type="button"
+            className="term-chip"
+            data-on={finding || undefined}
+            onClick={() => setFinding((open) => !open)}
+            title="Find in the terminals (Ctrl+F)"
+          >
+            <Search size={14} />
+            Find
+          </button>
+          <button
+            type="button"
+            className="term-chip"
+            data-on={drawer === "history" || undefined}
+            onClick={() => toggleDrawer("history")}
+            title="Command history (Ctrl+K)"
+          >
+            <History size={14} />
+            History
+          </button>
+          <button
+            type="button"
+            className="term-chip"
+            data-on={drawer === "favorites" || undefined}
+            onClick={() => toggleDrawer("favorites")}
+          >
+            <Star size={14} />
+            Favourites
+            {favorites.length > 0 && <Count className="c" value={favorites.length} />}
+          </button>
+          <button
+            type="button"
+            className="term-chip"
+            data-on={drawer === "scheduled" || undefined}
+            onClick={() => toggleDrawer("scheduled")}
+            title="Commands the server runs at a time or on a repeat"
+          >
+            <CalendarDays size={14} />
+            Scheduled
+            {scheduleCount > 0 && <Count className="c" value={scheduleCount} />}
+          </button>
+          <button
+            type="button"
+            className="term-chip"
+            onClick={() => setRecordings(true)}
+            title="Play back and search recorded interactive shell sessions"
+          >
+            <CircleDot size={14} />
+            Recordings
+          </button>
+          <span className="term-grow" />
+          {state.readOnly && (
+            <span
+              className="term-chip term-ro"
+              title="Only print, export and diagnostic commands run."
+            >
+              read-only server
             </span>
-          ))}
-          <div className="kit-sep" />
-          {draft ? (
+          )}
+          <Pop
+            open={workspacesOpen}
+            onOpenChange={setWorkspacesOpen}
+            label="Workspaces"
+            width={300}
+            trigger={
+              <button type="button" className="term-chip" title="Saved pane layouts">
+                <Layers size={14} />
+                Workspaces
+                {saved.length > 0 && <Count className="c" value={saved.length} />}
+              </button>
+            }
+          >
+            <p className="term-pop-title">Workspaces</p>
+            {saved.length === 0 && <p className="term-pop-note">No saved workspace yet.</p>}
+            {saved.map((item) => (
+              <span key={item.name} className="term-pop-pair">
+                <button
+                  type="button"
+                  className="kit-opt term-pop-opt"
+                  onClick={() => {
+                    openWorkspace(item);
+                    setWorkspacesOpen(false);
+                  }}
+                >
+                  <span className="ico">
+                    <Layers size={14} />
+                  </span>
+                  <span className="t">{item.name}</span>
+                </button>
+                <button
+                  type="button"
+                  className="term-ib"
+                  aria-label={`Delete workspace ${item.name}`}
+                  title="Delete this workspace"
+                  onClick={() => {
+                    const next = saved.filter((w) => w.name !== item.name);
+                    setSaved(next);
+                    workspaceStorage.save(next);
+                  }}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </span>
+            ))}
+            <div className="kit-sep" />
             <form
               className="term-pop-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                const name = draft.name.trim();
-                if (!name || !draft.devices.length) return;
-                const next = [
-                  ...groups.filter((g) => g.name !== name),
-                  { name, devices: draft.devices },
-                ];
-                setGroups(next);
-                groupStorage.save(next);
-                setBroadcast({ label: name, devices: draft.devices });
-                setDraft(null);
+                saveWorkspace();
               }}
             >
               <TextInput
                 size="sm"
-                value={draft.name}
-                placeholder="Group name"
-                label="Group name"
-                onChange={(name) => setDraft({ ...draft, name })}
+                value={workspaceName}
+                placeholder="Name for the current layout"
+                label="Workspace name"
+                onChange={setWorkspaceName}
               />
-              {names.map((name) => (
-                <Checkbox
-                  key={name}
-                  label={name}
-                  checked={draft.devices.includes(name)}
-                  onCheckedChange={(value) =>
-                    setDraft({
-                      ...draft,
-                      devices: value
-                        ? [...draft.devices, name]
-                        : draft.devices.filter((d) => d !== name),
-                    })
-                  }
-                />
-              ))}
               <button
                 type="submit"
                 className="term-act"
                 data-tone="go"
-                disabled={!draft.name.trim() || !draft.devices.length}
+                disabled={!workspaceName.trim()}
               >
-                Save group
+                Save current layout
               </button>
             </form>
-          ) : (
-            <button
-              type="button"
-              className="kit-opt term-pop-opt"
-              onClick={() => setDraft({ name: "", devices: [] })}
-            >
-              <span className="ico">
-                <Plus size={14} />
-              </span>
-              <span className="t">New group…</span>
-            </button>
-          )}
-        </Pop>
-        <button
-          type="button"
-          className="term-chip"
-          data-on={finding || undefined}
-          onClick={() => setFinding((open) => !open)}
-          title="Find in the terminals (Ctrl+F)"
-        >
-          <Search size={14} />
-          Find
-        </button>
-        <button
-          type="button"
-          className="term-chip"
-          data-on={drawer === "history" || undefined}
-          onClick={() => toggleDrawer("history")}
-          title="Command history (Ctrl+K)"
-        >
-          <History size={14} />
-          History
-        </button>
-        <button
-          type="button"
-          className="term-chip"
-          data-on={drawer === "favorites" || undefined}
-          onClick={() => toggleDrawer("favorites")}
-        >
-          <Star size={14} />
-          Favourites
-          {favorites.length > 0 && <Count className="c" value={favorites.length} />}
-        </button>
-        <button
-          type="button"
-          className="term-chip"
-          data-on={drawer === "scheduled" || undefined}
-          onClick={() => toggleDrawer("scheduled")}
-          title="Commands the server runs at a time or on a repeat"
-        >
-          <CalendarDays size={14} />
-          Scheduled
-          {scheduleCount > 0 && <Count className="c" value={scheduleCount} />}
-        </button>
-        <button
-          type="button"
-          className="term-chip"
-          onClick={() => setRecordings(true)}
-          title="Play back and search recorded interactive shell sessions"
-        >
-          <CircleDot size={14} />
-          Recordings
-        </button>
-        <span className="term-grow" />
-        {state.readOnly && (
-          <span
-            className="term-chip term-ro"
-            title="Only print, export and diagnostic commands run."
-          >
-            read-only server
-          </span>
-        )}
-        <Pop
-          open={workspacesOpen}
-          onOpenChange={setWorkspacesOpen}
-          label="Workspaces"
-          width={300}
-          trigger={
-            <button type="button" className="term-chip" title="Saved pane layouts">
-              <Layers size={14} />
-              Workspaces
-              {saved.length > 0 && <Count className="c" value={saved.length} />}
-            </button>
-          }
-        >
-          <p className="term-pop-title">Workspaces</p>
-          {saved.length === 0 && <p className="term-pop-note">No saved workspace yet.</p>}
-          {saved.map((item) => (
-            <span key={item.name} className="term-pop-pair">
-              <button
-                type="button"
-                className="kit-opt term-pop-opt"
-                onClick={() => {
-                  openWorkspace(item);
-                  setWorkspacesOpen(false);
-                }}
-              >
-                <span className="ico">
-                  <Layers size={14} />
-                </span>
-                <span className="t">{item.name}</span>
-              </button>
-              <button
-                type="button"
-                className="term-ib"
-                aria-label={`Delete workspace ${item.name}`}
-                title="Delete this workspace"
-                onClick={() => {
-                  const next = saved.filter((w) => w.name !== item.name);
-                  setSaved(next);
-                  workspaceStorage.save(next);
-                }}
-              >
-                <Trash2 size={13} />
-              </button>
-            </span>
-          ))}
-          <div className="kit-sep" />
-          <form
-            className="term-pop-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              saveWorkspace();
-            }}
-          >
-            <TextInput
-              size="sm"
-              value={workspaceName}
-              placeholder="Name for the current layout"
-              label="Workspace name"
-              onChange={setWorkspaceName}
-            />
-            <button
-              type="submit"
-              className="term-act"
-              data-tone="go"
-              disabled={!workspaceName.trim()}
-            >
-              Save current layout
-            </button>
-          </form>
-        </Pop>
-      </div>
+          </Pop>
+        </div>
+      </PanelScrollArea>
 
       {sent && (
         <div className="term-bc" role="status">
@@ -963,30 +966,32 @@ function TerminalWorkspace(): ReactNode {
       )}
 
       {phone && (
-        <div className="term-phone-tabs" role="tablist" aria-label="Routers">
-          {devices.devices.map((device) => {
-            const active = consoles.find((c) => c.id === activeId)?.device === device.name;
-            return (
-              <button
-                key={device.name}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className="term-chip"
-                data-tone={active ? "r" : undefined}
-                onClick={() => {
-                  // The router's console, or a new one when none is open.
-                  const open = consoles.find((c) => c.device === device.name);
-                  if (open) focusPanel(dock.current?.getPanel(open.id));
-                  else focusPanel(dock.current?.getPanel(addPane(device.name)));
-                }}
-              >
-                <Led tone={deviceTone(device.name)} />
-                {device.name}
-              </button>
-            );
-          })}
-        </div>
+        <PanelScrollArea className="shrink-0" orientation="horizontal">
+          <div className="term-phone-tabs" role="tablist" aria-label="Routers">
+            {devices.devices.map((device) => {
+              const active = consoles.find((c) => c.id === activeId)?.device === device.name;
+              return (
+                <button
+                  key={device.name}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className="term-chip"
+                  data-tone={active ? "r" : undefined}
+                  onClick={() => {
+                    // The router's console, or a new one when none is open.
+                    const open = consoles.find((c) => c.device === device.name);
+                    if (open) focusPanel(dock.current?.getPanel(open.id));
+                    else focusPanel(dock.current?.getPanel(addPane(device.name)));
+                  }}
+                >
+                  <Led tone={deviceTone(device.name)} />
+                  {device.name}
+                </button>
+              );
+            })}
+          </div>
+        </PanelScrollArea>
       )}
 
       <div className="term-body" ref={body}>
@@ -1112,81 +1117,85 @@ function TerminalWorkspace(): ReactNode {
               />
             </div>
           </div>
-          <ol className="term-dw-rows">
-            {rows.length === 0 && (
-              <li className="term-dw-empty">
-                {drawer === "history"
-                  ? "Nothing here yet. Commands you run appear in this list."
-                  : "No favourites yet. Star a command to keep it here."}
-              </li>
-            )}
-            {rows.map(({ key, command, entry }) => (
-              <li
-                key={key}
-                className="term-hrow"
-                data-on={expanded === key || undefined}
-                data-ok={entry ? String(entry.ok) : undefined}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  setRowMenu({ key, x: event.clientX, y: event.clientY });
-                }}
-              >
-                <button
-                  type="button"
-                  className="term-hrow-main"
-                  onClick={() => setExpanded(expanded === key ? null : key)}
-                  aria-expanded={expanded === key}
-                  title={entry ? "Show the saved output" : undefined}
+          <PanelScrollArea className="flex-1">
+            <ol className="term-dw-rows">
+              {rows.length === 0 && (
+                <li className="term-dw-empty">
+                  {drawer === "history"
+                    ? "Nothing here yet. Commands you run appear in this list."
+                    : "No favourites yet. Star a command to keep it here."}
+                </li>
+              )}
+              {rows.map(({ key, command, entry }) => (
+                <li
+                  key={key}
+                  className="term-hrow"
+                  data-on={expanded === key || undefined}
+                  data-ok={entry ? String(entry.ok) : undefined}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setRowMenu({ key, x: event.clientX, y: event.clientY });
+                  }}
                 >
-                  <Code text={command} />
-                  <span className="m">
-                    {entry
-                      ? `${entry.device} · ${entry.ok ? took(entry.ms) : "failed"} · ${ago(entry.ts)}`
-                      : "favourite"}
+                  <button
+                    type="button"
+                    className="term-hrow-main"
+                    onClick={() => setExpanded(expanded === key ? null : key)}
+                    aria-expanded={expanded === key}
+                    title={entry ? "Show the saved output" : undefined}
+                  >
+                    <Code text={command} />
+                    <span className="m">
+                      {entry
+                        ? `${entry.device} · ${entry.ok ? took(entry.ms) : "failed"} · ${ago(entry.ts)}`
+                        : "favourite"}
+                    </span>
+                  </button>
+                  <span className="a">
+                    <button
+                      type="button"
+                      className="term-ib"
+                      onClick={() => runOn(command, "run")}
+                      title="Run on the chosen target"
+                      aria-label="Run"
+                    >
+                      <Play size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      className="term-ib"
+                      onClick={() => runOn(command, "insert")}
+                      title="Put in the input to edit first"
+                      aria-label="Edit"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="term-ib"
+                      data-star={starred.has(command) || undefined}
+                      onClick={() => void favoritesStore.toggle(command)}
+                      title={starred.has(command) ? "Remove from favourites" : "Add to favourites"}
+                      aria-label={
+                        starred.has(command) ? "Remove from favourites" : "Add to favourites"
+                      }
+                    >
+                      <Star size={13} fill={starred.has(command) ? "currentColor" : "none"} />
+                    </button>
                   </span>
-                </button>
-                <span className="a">
-                  <button
-                    type="button"
-                    className="term-ib"
-                    onClick={() => runOn(command, "run")}
-                    title="Run on the chosen target"
-                    aria-label="Run"
-                  >
-                    <Play size={12} />
-                  </button>
-                  <button
-                    type="button"
-                    className="term-ib"
-                    onClick={() => runOn(command, "insert")}
-                    title="Put in the input to edit first"
-                    aria-label="Edit"
-                  >
-                    <Pencil size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className="term-ib"
-                    data-star={starred.has(command) || undefined}
-                    onClick={() => void favoritesStore.toggle(command)}
-                    title={starred.has(command) ? "Remove from favourites" : "Add to favourites"}
-                    aria-label={
-                      starred.has(command) ? "Remove from favourites" : "Add to favourites"
-                    }
-                  >
-                    <Star size={13} fill={starred.has(command) ? "currentColor" : "none"} />
-                  </button>
-                </span>
-                {expanded === key && (
-                  <pre className="term-hrow-out">
-                    {entry
-                      ? (entry.error ?? (cleanOutput(entry.output).trimEnd() || "no output"))
-                      : command}
-                  </pre>
-                )}
-              </li>
-            ))}
-          </ol>
+                  {expanded === key && (
+                    <PanelScrollArea className="col-span-full max-h-[220px]">
+                      <pre className="term-hrow-out">
+                        {entry
+                          ? (entry.error ?? (cleanOutput(entry.output).trimEnd() || "no output"))
+                          : command}
+                      </pre>
+                    </PanelScrollArea>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </PanelScrollArea>
           <PointMenu
             at={rowMenu && menuRow ? rowMenu : null}
             onClose={() => setRowMenu(null)}

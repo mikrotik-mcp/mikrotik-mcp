@@ -152,8 +152,7 @@
   align-items: center;
   gap: 6px;
   flex-wrap: nowrap;
-  /* clip, not hidden: focus must not scroll the row sideways. */
-  overflow: clip;
+  min-width: max-content;
   margin: 0 0 32px;
   padding: 8px;
   border-radius: 16px;
@@ -735,11 +734,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 40%;
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--cons2);
-  overflow: auto;
 }
 .term-pinned-head {
   display: flex;
@@ -771,16 +768,15 @@
   flex-direction: column;
   min-height: 0;
 }
+.term-output-viewport > div,
+.term-scroll {
+  min-height: 100%;
+}
 .term-scroll {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 10px;
-  min-height: 0;
   padding: 12px 12px 12px;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-2) transparent;
 }
 .term-welcome {
   display: grid;
@@ -999,8 +995,6 @@
   color: var(--text-secondary);
   font: 400 12px/19px var(--font-mt);
   white-space: pre;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 .term-blk-o .k {
   color: var(--page-accent);
@@ -1095,11 +1089,6 @@
   padding: 0 12px 8px;
   color: var(--text-faint);
   font-size: 11px;
-}
-.term-table-scroll {
-  max-height: 360px;
-  overflow: auto;
-  scrollbar-width: thin;
 }
 .term-table table {
   width: 100%;
@@ -1398,8 +1387,6 @@
     inset 0 0 0 1px var(--line-2),
     0 18px 48px var(--term-shadow-pop);
   list-style: none;
-  overflow: auto;
-  scrollbar-width: thin;
 }
 .term-cmp li {
   display: grid;
@@ -1498,7 +1485,6 @@
 .term-shell-host .xterm-viewport,
 .term-player-screen .xterm-viewport {
   background: var(--cons) !important;
-  scrollbar-width: thin;
   scrollbar-color: var(--line-2) transparent;
 }
 
@@ -1641,8 +1627,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow: auto;
-  scrollbar-width: thin;
 }
 .term-dw-empty {
   padding: 18px 16px;
@@ -1701,7 +1685,6 @@
 }
 .term-hrow-out {
   grid-column: 1 / -1;
-  max-height: 220px;
   margin: 4px 0 0;
   padding: 8px 10px;
   border-radius: 9px;
@@ -1710,7 +1693,6 @@
   color: var(--text-secondary);
   font: 400 11.5px/17px var(--font-mt);
   white-space: pre;
-  overflow: auto;
 }
 
 /* ── menus and popovers (portalled to the body) ─────────────────────── */
@@ -1722,8 +1704,6 @@
 }
 .term-menu {
   max-height: min(560px, var(--radix-dropdown-menu-content-available-height, 560px));
-  overflow-y: auto;
-  scrollbar-width: thin;
 }
 .term-menu-head {
   position: relative;
@@ -1747,8 +1727,6 @@
 }
 .term-pop {
   max-height: min(560px, var(--radix-popover-content-available-height, 560px));
-  overflow-y: auto;
-  scrollbar-width: thin;
 }
 .term-pop-title {
   position: relative;
@@ -1898,7 +1876,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow: auto;
 }
 .term-scr-l {
   display: grid;
@@ -2018,10 +1995,7 @@
   color: var(--text-faint);
 }
 .term-pal-list {
-  max-height: min(420px, 60vh);
   padding-bottom: 6px;
-  overflow: auto;
-  scrollbar-width: thin;
 }
 .term-pal-g {
   padding: 8px 16px 4px;
@@ -2091,8 +2065,6 @@
 .term-pl-list {
   flex: 1;
   padding-bottom: 8px;
-  overflow: auto;
-  scrollbar-width: thin;
 }
 .term-pl-g {
   margin: 0;
@@ -2176,12 +2148,9 @@
   visibility: hidden;
 }
 .term-player-hits {
-  position: absolute;
-  inset: 0;
   margin: 0;
   padding: 10px 14px;
   list-style: none;
-  overflow: auto;
   color: var(--text-secondary);
   font: 400 12px/19px var(--font-mt);
   white-space: pre;
@@ -2316,8 +2285,6 @@
   border-radius: 18px 18px 0 0;
   border-bottom: 1px solid var(--line);
   background: var(--cons);
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 @media (max-width: 640px) {
   .term-page > .monitor-head {
@@ -2327,13 +2294,11 @@
      history, broadcast and the rest are still in reach. */
   .term-bar {
     margin-bottom: 10px;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
   .term-body {
     height: calc(100dvh - 190px);
   }
-  .term-phone-tabs + .term-body .dv-groupview {
+  .panel-scroll:has(.term-phone-tabs) + .term-body .dv-groupview {
     border-radius: 0 0 18px 18px;
   }
   .term-dock .dv-tabs-and-actions-container {

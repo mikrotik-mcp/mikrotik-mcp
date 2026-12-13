@@ -5,6 +5,7 @@
  * It is a view, not a permission: whoever opens the link still needs access to
  * this dashboard, and that access is not limited by the link.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { Eye } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -38,17 +39,19 @@ export function SharedView({ id }: { id: string }): ReactNode {
 
   return (
     <div className="term-page">
-      <div className="term-bar">
-        <span className="term-chip" data-on="true">
-          <Eye size={14} /> Shared view{view ? ` · ${view.device}` : ""} · read only
-        </span>
-        {view && (
-          <span className="term-chip">
-            since {new Date(view.since).toLocaleTimeString()} · {count} command
-            {count === 1 ? "" : "s"}
+      <PanelScrollArea className="shrink-0" orientation="horizontal">
+        <div className="term-bar">
+          <span className="term-chip" data-on="true">
+            <Eye size={14} /> Shared view{view ? ` · ${view.device}` : ""} · read only
           </span>
-        )}
-      </div>
+          {view && (
+            <span className="term-chip">
+              since {new Date(view.since).toLocaleTimeString()} · {count} command
+              {count === 1 ? "" : "s"}
+            </span>
+          )}
+        </div>
+      </PanelScrollArea>
       <div className="term-shared">
         {error && <div className="term-banner">{error}</div>}
         {view && count === 0 && (
@@ -71,12 +74,16 @@ export function SharedView({ id }: { id: string }): ReactNode {
               <time className="term-ch">{new Date(entry.ts).toLocaleTimeString()}</time>
             </header>
             {entry.output && (
-              <pre className="term-blk-o">{cleanOutput(entry.output).trimEnd()}</pre>
+              <PanelScrollArea orientation="horizontal">
+                <pre className="term-blk-o">{cleanOutput(entry.output).trimEnd()}</pre>
+              </PanelScrollArea>
             )}
             {entry.error && (
-              <pre className="term-blk-o">
-                <span className="err">{entry.error}</span>
-              </pre>
+              <PanelScrollArea orientation="horizontal">
+                <pre className="term-blk-o">
+                  <span className="err">{entry.error}</span>
+                </pre>
+              </PanelScrollArea>
             )}
           </article>
         ))}

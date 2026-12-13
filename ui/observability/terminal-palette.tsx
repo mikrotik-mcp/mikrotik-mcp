@@ -2,6 +2,7 @@
  * Command palette (Ctrl+Shift+P): every action of the terminal page in one
  * searchable list, for work without the mouse.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { CircleHelp, Search, SquareTerminal, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -145,58 +146,60 @@ export function CommandPalette({
           />
           <Kbd>Esc</Kbd>
         </label>
-        <div ref={list} role="listbox" aria-label="Actions" className="term-pal-list">
-          {shown.length === 0 && (
-            <p className="term-pal-empty">
-              {asking
-                ? "Type what you want to do. Matching is by words: earlier commands, favourites and MCP tools."
-                : "No action matches."}
-            </p>
-          )}
-          {grouped.map(([group, items]) => (
-            <div key={group} role="group" aria-label={group}>
-              <div className="term-pal-g">{group}</div>
-              {items.map(({ action, at }) => (
+        <PanelScrollArea className="max-h-[min(420px,60vh)]">
+          <div ref={list} role="listbox" aria-label="Actions" className="term-pal-list">
+            {shown.length === 0 && (
+              <p className="term-pal-empty">
+                {asking
+                  ? "Type what you want to do. Matching is by words: earlier commands, favourites and MCP tools."
+                  : "No action matches."}
+              </p>
+            )}
+            {grouped.map(([group, items]) => (
+              <div key={group} role="group" aria-label={group}>
+                <div className="term-pal-g">{group}</div>
+                {items.map(({ action, at }) => (
+                  <div
+                    key={action.id}
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={at === marked}
+                    className="term-pal-i"
+                    onMouseEnter={() => setIndex(at)}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      choose(action);
+                    }}
+                  >
+                    {action.icon}
+                    <span className="t">{action.label}</span>
+                    {at === marked && <span className="m">↵</span>}
+                  </div>
+                ))}
+              </div>
+            ))}
+            {!asking && (
+              <>
+                <div className="term-pal-g">Ask</div>
                 <div
-                  key={action.id}
                   role="option"
                   tabIndex={-1}
-                  aria-selected={at === marked}
+                  aria-selected={false}
                   className="term-pal-i"
-                  onMouseEnter={() => setIndex(at)}
                   onMouseDown={(event) => {
                     event.preventDefault();
-                    choose(action);
+                    setQuery("? ");
+                    field.current?.focus();
                   }}
                 >
-                  {action.icon}
-                  <span className="t">{action.label}</span>
-                  {at === marked && <span className="m">↵</span>}
+                  <CircleHelp size={14} />
+                  <span className="t">Type ? and a question: “? show wifi clients”</span>
+                  <span className="m">router commands and MCP tools</span>
                 </div>
-              ))}
-            </div>
-          ))}
-          {!asking && (
-            <>
-              <div className="term-pal-g">Ask</div>
-              <div
-                role="option"
-                tabIndex={-1}
-                aria-selected={false}
-                className="term-pal-i"
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  setQuery("? ");
-                  field.current?.focus();
-                }}
-              >
-                <CircleHelp size={14} />
-                <span className="t">Type ? and a question: “? show wifi clients”</span>
-                <span className="m">router commands and MCP tools</span>
-              </div>
-            </>
-          )}
-        </div>
+              </>
+            )}
+          </div>
+        </PanelScrollArea>
       </div>
     </div>
   );

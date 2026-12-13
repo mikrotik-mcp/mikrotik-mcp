@@ -2,6 +2,7 @@
  * Table view of a `print` output: the same text, parsed into rows that sort by
  * a column and filter by a word. The parser is the one the MCP App views use.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -68,81 +69,83 @@ export function RecordTable({ output }: { output: string }): ReactNode {
           {rows.length} of {parsed.rows.length} rows
         </span>
       </div>
-      <div className="term-table-scroll">
-        <table>
-          <thead>
-            <tr>
-              {parsed.columns.map((column) => (
-                <th key={column}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSort((current) =>
-                        current?.column !== column
-                          ? { column, down: false }
-                          : current.down
-                            ? null
-                            : { column, down: true },
-                      )
-                    }
-                  >
-                    {column}
-                    {sort?.column === column &&
-                      (sort.down ? <ArrowDown size={11} /> : <ArrowUp size={11} />)}
-                  </button>
-                </th>
-              ))}
-              <th aria-hidden="true" className="term-more" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <RowMenu
-                // eslint-disable-next-line react/no-array-index-key -- rows have no identity
-                key={i}
-                title={rowName(row, i)}
-                sub={`row ${i + 1} of ${rows.length}`}
-                onOpen={() => setOpen(i)}
-                cells={Object.fromEntries(
-                  parsed.columns.map((column) => [
-                    column,
-                    {
-                      value: row[column] ?? "",
-                      search: () => {
-                        setFilter(row[column] ?? "");
-                        setOpen(null);
+      <PanelScrollArea className="max-h-[360px]">
+        <div className="term-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                {parsed.columns.map((column) => (
+                  <th key={column}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSort((current) =>
+                          current?.column !== column
+                            ? { column, down: false }
+                            : current.down
+                              ? null
+                              : { column, down: true },
+                        )
+                      }
+                    >
+                      {column}
+                      {sort?.column === column &&
+                        (sort.down ? <ArrowDown size={11} /> : <ArrowUp size={11} />)}
+                    </button>
+                  </th>
+                ))}
+                <th aria-hidden="true" className="term-more" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <RowMenu
+                  // eslint-disable-next-line react/no-array-index-key -- rows have no identity
+                  key={i}
+                  title={rowName(row, i)}
+                  sub={`row ${i + 1} of ${rows.length}`}
+                  onOpen={() => setOpen(i)}
+                  cells={Object.fromEntries(
+                    parsed.columns.map((column) => [
+                      column,
+                      {
+                        value: row[column] ?? "",
+                        search: () => {
+                          setFilter(row[column] ?? "");
+                          setOpen(null);
+                        },
+                        sort: () => setSort({ column, down: false }),
                       },
-                      sort: () => setSort({ column, down: false }),
-                    },
-                  ]),
-                )}
-                row={row}
-              >
-                <tr
-                  tabIndex={0}
-                  data-selected={open === i || undefined}
-                  onClick={() => setOpen(i)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      setOpen(i);
-                    }
-                  }}
+                    ]),
+                  )}
+                  row={row}
                 >
-                  {parsed.columns.map((column) => (
-                    <td key={column} data-col={column}>
-                      {row[column] ?? ""}
+                  <tr
+                    tabIndex={0}
+                    data-selected={open === i || undefined}
+                    onClick={() => setOpen(i)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        setOpen(i);
+                      }
+                    }}
+                  >
+                    {parsed.columns.map((column) => (
+                      <td key={column} data-col={column}>
+                        {row[column] ?? ""}
+                      </td>
+                    ))}
+                    <td className="term-more">
+                      <RowMore />
                     </td>
-                  ))}
-                  <td className="term-more">
-                    <RowMore />
-                  </td>
-                </tr>
-              </RowMenu>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  </tr>
+                </RowMenu>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </PanelScrollArea>
       <RowDrawer
         open={Boolean(opened)}
         onClose={() => setOpen(null)}

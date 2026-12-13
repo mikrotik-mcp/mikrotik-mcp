@@ -5,6 +5,7 @@
  * also owns its connection state: it probes the router on a timer, shows the
  * latency, and reconnects with a growing delay when the probe fails.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { isLetterKey } from "./kit/keys";
 import type { IDockviewPanelProps } from "dockview-react";
 import {
@@ -548,15 +549,21 @@ function BlockViewBase({
           {block.table && block.output ? (
             <RecordTable output={block.output} />
           ) : (
-            body !== null && <pre className="term-blk-o">{body}</pre>
+            body !== null && (
+              <PanelScrollArea orientation="horizontal">
+                <pre className="term-blk-o">{body}</pre>
+              </PanelScrollArea>
+            )
           )}
           {block.status !== "running" && !block.output && !block.error && (
             <div className="term-blk-empty">no output</div>
           )}
           {block.error && (
-            <pre className="term-blk-o">
-              <span className="err">{block.error}</span>
-            </pre>
+            <PanelScrollArea orientation="horizontal">
+              <pre className="term-blk-o">
+                <span className="err">{block.error}</span>
+              </pre>
+            </PanelScrollArea>
           )}
         </>
       )}
@@ -1778,56 +1785,65 @@ export function TerminalPane(
       )}
 
       {blocks.some((block) => block.pinned) && (
-        <div className="term-pinned" aria-label="Pinned blocks">
-          <div className="term-pinned-head">
-            <Pin size={11} /> Pinned · {blocks.filter((block) => block.pinned).length}
-            <button
-              type="button"
-              onClick={() => setBlocks((list) => list.map((b) => ({ ...b, pinned: false })))}
-              title="Move the pinned blocks back into the list"
-            >
-              Unpin all
-            </button>
+        <PanelScrollArea className="max-h-[40%]">
+          <div className="term-pinned" aria-label="Pinned blocks">
+            <div className="term-pinned-head">
+              <Pin size={11} /> Pinned · {blocks.filter((block) => block.pinned).length}
+              <button
+                type="button"
+                onClick={() => setBlocks((list) => list.map((b) => ({ ...b, pinned: false })))}
+                title="Move the pinned blocks back into the list"
+              >
+                Unpin all
+              </button>
+            </div>
+            {blocks.filter((block) => block.pinned).map(renderBlock)}
           </div>
-          {blocks.filter((block) => block.pinned).map(renderBlock)}
-        </div>
+        </PanelScrollArea>
       )}
       <div className="term-scroll-wrap">
-        <div
-          className="term-scroll"
-          ref={scroller}
-          onScroll={(event) => {
-            const box = event.currentTarget;
-            const end = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-            stick.current = end;
-            setAtEnd(end);
-          }}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) field.current?.focus();
+        <PanelScrollArea
+          className="flex-1"
+          viewportProps={{
+            ref: scroller,
+            className: "term-output-viewport",
+            onScroll: (event) => {
+              const box = event.currentTarget;
+              const end = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+              stick.current = end;
+              setAtEnd(end);
+            },
           }}
         >
-          {blocks.length === 0 && (
-            <div className="term-welcome">
-              <strong>{conn.identity ?? device}</strong>
-              <span>
-                Type a RouterOS command. Tab completes from the router, ↑ recalls history.
-              </span>
-              <div className="term-suggest">
-                {[
-                  "/system resource print",
-                  "/interface print",
-                  "/ip address print",
-                  "/log print",
-                ].map((command) => (
-                  <button key={command} type="button" onClick={() => void submit(command)}>
-                    {command}
-                  </button>
-                ))}
+          <div
+            className="term-scroll"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) field.current?.focus();
+            }}
+          >
+            {blocks.length === 0 && (
+              <div className="term-welcome">
+                <strong>{conn.identity ?? device}</strong>
+                <span>
+                  Type a RouterOS command. Tab completes from the router, ↑ recalls history.
+                </span>
+                <div className="term-suggest">
+                  {[
+                    "/system resource print",
+                    "/interface print",
+                    "/ip address print",
+                    "/log print",
+                  ].map((command) => (
+                    <button key={command} type="button" onClick={() => void submit(command)}>
+                      {command}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-          {blocks.filter((block) => !block.pinned).map(renderBlock)}
-        </div>
+            )}
+            {blocks.filter((block) => !block.pinned).map(renderBlock)}
+          </div>
+        </PanelScrollArea>
         {!atEnd && (
           <button
             type="button"
@@ -2028,33 +2044,35 @@ export function TerminalPane(
           </div>
           {ghost && <span className="hint">→ accept</span>}
           {completions && (
-            <ul
+            <div
               className="term-cmp"
-              role="listbox"
-              ref={completeList}
               style={{ left: `min(calc(${caretCol ?? 0}ch + 24px), calc(100% - 412px))` }}
             >
-              {completions.items.map((item, i) => (
-                <li
-                  key={`${item.completion}-${item.style}`}
-                  role="option"
-                  aria-selected={i === completions.index}
-                  data-style={item.style}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    applyCompletion(item);
-                  }}
-                >
-                  <b>{item.completion}</b>
-                  <span>{helpText.get(item.completion) ?? ""}</span>
-                  <small>{item.style}</small>
-                </li>
-              ))}
-              <li className="ft" aria-hidden="true">
-                <Kbd>↑</Kbd>
-                <Kbd>↓</Kbd> move <Kbd>Tab</Kbd> accept <Kbd>Esc</Kbd> close
-              </li>
-            </ul>
+              <PanelScrollArea className="max-h-[308px]">
+                <ul role="listbox" ref={completeList} className="m-0 list-none p-0">
+                  {completions.items.map((item, i) => (
+                    <li
+                      key={`${item.completion}-${item.style}`}
+                      role="option"
+                      aria-selected={i === completions.index}
+                      data-style={item.style}
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        applyCompletion(item);
+                      }}
+                    >
+                      <b>{item.completion}</b>
+                      <span>{helpText.get(item.completion) ?? ""}</span>
+                      <small>{item.style}</small>
+                    </li>
+                  ))}
+                  <li className="ft" aria-hidden="true">
+                    <Kbd>↑</Kbd>
+                    <Kbd>↓</Kbd> move <Kbd>Tab</Kbd> accept <Kbd>Esc</Kbd> close
+                  </li>
+                </ul>
+              </PanelScrollArea>
+            </div>
           )}
         </div>
         <div className="term-inp-ft">
