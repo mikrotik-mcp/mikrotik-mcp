@@ -1052,6 +1052,21 @@ export const rowSetFields: FieldMap = {
 };
 
 export const rowAddFields: FieldMap = {
+  "/interface/macsec/profile": {
+    values: "name ciphers server-priority",
+  },
+  "/system/keymat-provider": {
+    values:
+      "name type key-size qkd-address qkd-certificate qkd-kme-id qkd-peer-sae-id qkd-cache-size",
+    switches: "disabled",
+  },
+  "/user-manager/payment": {
+    values: "currency method price profile user user-message",
+  },
+  "/iot/modbus/security-rules": {
+    values: "comment ip-range allowed-function-codes",
+    switches: "disabled",
+  },
   "/caps-man/access-list": {
     values:
       "action allow-signal-out-of-range ap-tx-limit client-tx-limit comment interface mac-address mac-address-mask signal-range ssid-regexp time vlan-id vlan-mode",

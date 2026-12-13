@@ -102,3 +102,7 @@ Use `read_routeros_settings` for selected status and configuration fields of [Ro
 Use `edit_routeros_item` with the menu and ID alone to see which fields are available before requesting an edit. For example, a file sync row accepts its comment and disabled flag, while a MACsec profile accepts its name, ciphers and server priority. Changes to live service settings can affect connectivity.
 
 Credential-bearing menus expose selected non-secret settings only. Traffic generator objects expose labels only. CALEA rows expose only their administrative comment. These edits cannot construct packets, start a stream, configure an interception target or replace credentials.
+
+## Additional record types
+
+`add_routeros_item` supports MACsec profiles, QKD provider settings, Modbus security rules and User Manager payment records. Use a named MACsec profile and check cipher support on both peers. Keep Modbus access limited to required clients and function codes. Do not supply credentials in comments or user messages. The payment record tool does not process a charge or set an approval status. Verify the new row by its returned ID.

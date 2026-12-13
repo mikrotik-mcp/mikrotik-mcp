@@ -6,6 +6,10 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/macsec/profile",
+        "/system/keymat-provider",
+        "/user-manager/payment",
+        "/iot/modbus/security-rules",
         "/caps-man/access-list",
         "/caps-man/channel",
         "/caps-man/configuration",

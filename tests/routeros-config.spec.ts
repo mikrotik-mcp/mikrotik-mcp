@@ -193,3 +193,14 @@ test.each([
   ).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
 });
+
+test.each([
+  ["/user-manager/payment", "trans-status"],
+  ["/system/keymat-provider", "hkdf-secret"],
+  ["/iot/modbus/security-rules", "copy-from"],
+])("creation in %s excludes %s", async (menu, key) => {
+  expect(
+    await run("add_routeros_item", { menu, confirm_menu: menu, properties: { [key]: "blocked" } }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});
