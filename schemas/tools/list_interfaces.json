@@ -27,6 +27,20 @@
         "sfp-sfpplus"
       ]
     },
+    "exact_name": {
+      "description": "Exact interface name. Use instead of name_filter.",
+      "type": "string",
+      "minLength": 1
+    },
+    "detail": {
+      "default": false,
+      "type": "boolean"
+    },
+    "show_ids": {
+      "default": false,
+      "description": "Include RouterOS .id values",
+      "type": "boolean"
+    },
     "name_filter": {
       "description": "Partial name match, e.g. 'ether'",
       "type": "string"
@@ -40,6 +54,6 @@
       "type": "boolean"
     }
   },
-  "required": ["running_only", "disabled_only"],
+  "required": ["detail", "show_ids", "running_only", "disabled_only"],
   "additionalProperties": false
 }

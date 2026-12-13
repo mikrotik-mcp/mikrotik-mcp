@@ -3186,7 +3186,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List all interfaces (`/interface print`) — the primary discovery tool for every interface name, type, and running state on the device (ethernet, bridge, WireGuard, PPPoE, VLAN, WiFi, SFP, LTE, loopback). Filter by `type_filter` (e.g. 'ether', 'bridge', 'wg'), `name_filter` (partial name match), `running_only`, or `disabled_only`. For a single interface's full property block use `get_interface`; to create type-specific interfaces use `create_vlan_interface`, `create_wireguard_interface`, or `create_wireless_interface`. Returns name, type, MAC, MTU, and running/disabled state for each matched interface.",
+      "description": "List all interfaces (`/interface print`) — the primary discovery tool for every interface name, type, and running state on the device (ethernet, bridge, WireGuard, PPPoE, VLAN, WiFi, SFP, LTE, loopback). Filter by `type_filter` (e.g. 'ether', 'bridge', 'wg'), `name_filter` (partial name match), `running_only`, or `disabled_only`. Use exact_name to avoid partial matches, detail for properties and show_ids for stable IDs. For a single interface's full property block use `get_interface`; to create type-specific interfaces use `create_vlan_interface`, `create_wireguard_interface`, or `create_wireless_interface`. Returns name, type, MAC, MTU, and running/disabled state for each matched interface.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3215,6 +3215,20 @@
               "sfp-sfpplus"
             ]
           },
+          "exact_name": {
+            "description": "Exact interface name. Use instead of name_filter.",
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "default": false,
+            "type": "boolean"
+          },
+          "show_ids": {
+            "default": false,
+            "description": "Include RouterOS .id values",
+            "type": "boolean"
+          },
           "name_filter": {
             "description": "Partial name match, e.g. 'ether'",
             "type": "string"
@@ -3228,7 +3242,7 @@
             "type": "boolean"
           }
         },
-        "required": ["running_only", "disabled_only"],
+        "required": ["detail", "show_ids", "running_only", "disabled_only"],
         "additionalProperties": false
       }
     },

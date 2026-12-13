@@ -3,7 +3,7 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, quoted } from "../core/routeros";
+import { Cmd, whereClause, looksLikeError, isEmpty, quoted } from "../core/routeros";
 
 const InterfaceType = z.enum([
   "ether",
@@ -37,13 +37,20 @@ export const interfaceTools: ToolModule = [
     annotations: READ,
     description:
       "List all interfaces (`/interface print`) — the primary discovery tool for every interface name, type, and running state on the device (ethernet, bridge, WireGuard, PPPoE, VLAN, WiFi, SFP, LTE, loopback). " +
-      "Filter by `type_filter` (e.g. 'ether', 'bridge', 'wg'), `name_filter` (partial name match), `running_only`, or `disabled_only`. " +
+      "Filter by `type_filter` (e.g. 'ether', 'bridge', 'wg'), `name_filter` (partial name match), `running_only`, or `disabled_only`. Use exact_name to avoid partial matches, detail for properties and show_ids for stable IDs. " +
       "For a single interface's full property block use `get_interface`; to create type-specific interfaces use `create_vlan_interface`, `create_wireguard_interface`, or `create_wireless_interface`. " +
       "Returns name, type, MAC, MTU, and running/disabled state for each matched interface.",
     inputSchema: {
       type_filter: InterfaceType.optional().describe(
         "RouterOS interface type, e.g. 'ether', 'bridge'",
       ),
+      exact_name: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact interface name. Use instead of name_filter."),
+      detail: z.boolean().default(false),
+      show_ids: z.boolean().default(false).describe("Include RouterOS .id values"),
       name_filter: z.string().optional().describe("Partial name match, e.g. 'ether'"),
       running_only: z.boolean().default(false),
       disabled_only: z.boolean().default(false),
@@ -52,11 +59,20 @@ export const interfaceTools: ToolModule = [
       ctx.info("Listing all interfaces");
       const filters: string[] = [];
       if (a.type_filter) filters.push(`type=${quoted(a.type_filter)}`);
+      if (a.exact_name && a.name_filter) return "Error: Choose exact_name or name_filter.";
+      if (a.exact_name) filters.push(`name=${quoted(a.exact_name)}`);
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       if (a.running_only) filters.push("running=yes");
       if (a.disabled_only) filters.push("disabled=yes");
 
-      const result = await executeMikrotikCommand(`/interface print${whereClause(filters)}`, ctx);
+      const cmd = new Cmd("/interface print");
+      if (a.detail) cmd.raw("detail");
+      if (a.show_ids) cmd.raw("show-ids");
+      const result = await executeMikrotikCommand(
+        cmd.raw(whereClause(filters).trim()).build().trim(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: Interface listing failed.";
       return isEmpty(result)
         ? "No interfaces found matching the criteria."
         : `INTERFACES:\n\n${result}`;
