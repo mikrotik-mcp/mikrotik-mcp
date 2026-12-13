@@ -394,4 +394,51 @@ export const iotTelemetryTools: ToolModule = [
       }
     },
   }),
+  defineTool({
+    name: "read_modbus_holding_registers",
+
+    title: "Read holding registers on an authorized Modbus instrument",
+    annotations: DANGEROUS,
+    description:
+      "Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP on port 502 or serial RTU with fixed function 3. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.",
+    inputSchema: {
+      transport: z.enum(["tcp", "rtu"]),
+      ip: z.ipv4().optional(),
+      unit: z.number().int().min(1).max(247),
+      register: z.number().int().min(0).max(65535),
+      count: z.number().int().min(1).max(8),
+      confirm_target: z
+        .string()
+        .describe(
+          "Repeat transport, IP if TCP, unit, start register and count separated by spaces.",
+        ),
+    },
+    async handler(a, ctx) {
+      const tcp = a.transport === "tcp";
+      if (tcp !== (a.ip !== undefined) || a.register + a.count > 65536)
+        return "Error: Verify the transport and register range.";
+      if (
+        a.confirm_target !==
+        [a.transport, a.ip, a.unit, a.register, a.count].filter((v) => v !== undefined).join(" ")
+      )
+        return "Error: Confirm the exact instrument and registers.";
+      const word = (n: number) => n.toString(16).padStart(4, "0").toUpperCase();
+      const cmd = tcp
+        ? new Cmd("/iot modbus read-holding-registers")
+            .set("ip", a.ip)
+            .set("port", 502)
+            .set("slave-id", a.unit)
+            .set("reg-addr", a.register)
+            .set("num-regs", a.count)
+            .raw("once")
+        : new Cmd("/iot modbus transceive")
+            .set("address", a.unit)
+            .set("function", 3)
+            .set("data", word(a.register) + word(a.count));
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 8000 });
+      if (looksLikeError(raw) || !raw.trim() || /status[:=]\s*error/i.test(raw))
+        return "Error: No valid holding registers returned.";
+      return raw.slice(0, 512);
+    },
+  }),
 ];

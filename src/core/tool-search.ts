@@ -438,6 +438,8 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("iot modbus transceive", "read_modbus_holding_registers");
+tableRoutes.set("iot modbus read-holding-registers", "read_modbus_holding_registers");
 tableRoutes.set("disk nvme-discover", "check_router_storage");
 tableRoutes.set("disk copy", "check_router_storage");
 tableRoutes.set("ip cloud back-to-home-user show-client-config", "save_back_to_home_profile");

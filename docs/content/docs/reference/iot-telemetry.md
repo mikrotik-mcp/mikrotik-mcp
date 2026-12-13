@@ -17,6 +17,7 @@ description: "MQTT/Bluetooth/GPIO/Modbus IoT, LoRaWAN gateways, GPS coordinates,
 - [Remove System UPS](#remove_system_ups)
 - [Manage one configured MQTT broker session](#manage_iot_mqtt_session)
 - [Manage a configured Bluetooth peripheral](#manage_bluetooth_peripheral)
+- [Read holding registers on an authorized Modbus instrument](#read_modbus_holding_registers)
 
 ## list_iot_mqtt_brokers
 
@@ -161,3 +162,18 @@ Use only an authorized, preconfigured peripheral by exact name. Connect, disconn
 | `data_hex`       | No       | `{"type":"string","pattern":"^(?:[a-fA-F0-9]{2}){1,20}$"}`                                                                        |
 | `confirm_write`  | No       | `{"type":"boolean"}`                                                                                                              |
 | `confirm_target` | Yes      | Repeat action, peripheral and applicable UUID separated by spaces. `{"type":"string"}`                                            |
+
+## read_modbus_holding_registers
+
+**Read holding registers on an authorized Modbus instrument** · Risk: **dangerous**
+
+Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP on port 502 or serial RTU with fixed function 3. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.
+
+| Parameter        | Required | Definition                                                                                                                                                                   |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transport`      | Yes      | `{"type":"string","enum":["tcp","rtu"]}`                                                                                                                                     |
+| `ip`             | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `unit`           | Yes      | `{"type":"integer","minimum":1,"maximum":247}`                                                                                                                               |
+| `register`       | Yes      | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                                             |
+| `count`          | Yes      | `{"type":"integer","minimum":1,"maximum":8}`                                                                                                                                 |
+| `confirm_target` | Yes      | Repeat transport, IP if TCP, unit, start register and count separated by spaces. `{"type":"string"}`                                                                         |

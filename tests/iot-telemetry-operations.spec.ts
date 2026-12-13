@@ -70,3 +70,30 @@ test.each(["connect", "disconnect", "read", "write", "write-no-resp", "subscribe
       ).not.toContain("00");
   },
 );
+
+test.each(["tcp", "rtu"])(
+  "Modbus %s restricts reads to known holding registers",
+  async (transport) => {
+    const tcp = transport === "tcp";
+    const input = {
+      transport,
+      unit: 1,
+      register: 8192,
+      count: 1,
+      ip: tcp ? "192.0.2.1" : undefined,
+      confirm_target: tcp ? "tcp 192.0.2.1 1 8192 1" : "rtu 1 8192 1",
+    };
+    expect(
+      await run("read_modbus_holding_registers", { ...input, register: 65535, count: 2 }),
+    ).toMatch(/^Error/);
+    await expect(run("read_modbus_holding_registers", { ...input, unit: 0 })).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("values: 23");
+    expect(await run("read_modbus_holding_registers", input)).toContain("23");
+    expect(command.mock.calls[0]?.[0]).toBe(
+      tcp
+        ? "/iot modbus read-holding-registers ip=192.0.2.1 port=502 slave-id=1 reg-addr=8192 num-regs=1 once"
+        : "/iot modbus transceive address=1 function=3 data=20000001",
+    );
+  },
+);

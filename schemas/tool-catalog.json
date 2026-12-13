@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1298,
+  "toolCount": 1299,
   "tools": [
     {
       "name": "create_client_check",
@@ -39231,6 +39231,52 @@
           }
         },
         "required": ["peripheral", "action", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_modbus_holding_registers",
+      "title": "Read holding registers on an authorized Modbus instrument",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read 1 to 8 known holding registers on one authorized instrument. Use the instrument register map. Native TCP on port 502 or serial RTU with fixed function 3. No broadcast, arbitrary function, discovery or write. Confirm the transport and exact address range before reading.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "transport": {
+            "type": "string",
+            "enum": ["tcp", "rtu"]
+          },
+          "ip": {
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "unit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 247
+          },
+          "register": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat transport, IP if TCP, unit, start register and count separated by spaces."
+          }
+        },
+        "required": ["transport", "unit", "register", "count", "confirm_target"],
         "additionalProperties": false
       }
     },
