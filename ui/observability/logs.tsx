@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
   Copy,
   Download,
+  History,
   Pause,
   Play,
   RefreshCw,
@@ -20,7 +21,7 @@ import {
   MonitorSelect,
   PageIntro,
 } from "./monitoring-ui";
-import { levels, matchLogs, mergeLogs, pollLogs } from "./logs-lib";
+import { appendEarlier, levels, matchLogs, mergeLogs, pollLogs } from "./logs-lib";
 import type { BufferState, LogRow, Snapshot } from "./logs-lib";
 import "./logs.css";
 
@@ -104,6 +105,10 @@ function retain(old: Workspace, data: Workspace["data"], selected = old.selected
   };
 }
 
+function denied(err: Error) {
+  return "status" in err && (err.status === 401 || err.status === 403);
+}
+
 /** Stop work on hidden pages, navigation, pause and source changes. */
 function useSources() {
   const [catalog, setCatalog] = useState<Sources>();
@@ -129,6 +134,49 @@ function useSources() {
       else stars.add(key);
       return { ...old, stars };
     });
+  const history = useRef<AbortController | null>(null);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => () => history.current?.abort(), [selected]);
+  const earlier = selected.filter((name) => {
+    const source = workspace.data.get(name);
+    return source?.older && !source.error && source.rows.length;
+  });
+  async function loadEarlier() {
+    if (loading || !earlier.length) return;
+    const controller = new AbortController();
+    history.current = controller;
+    setLoading(true);
+    const { signal } = controller;
+    const read = async (device: string) => {
+      const before = workspace.data.get(device)?.rows.at(-1)?.id;
+      if (!before) return;
+      const result = await api<Snapshot>(
+        `/api/logs?device=${encodeURIComponent(device)}&before=${encodeURIComponent(before)}`,
+        signal,
+      ).catch((err: Error) => err);
+      if (signal.aborted) return;
+      update((old) => {
+        const prior = old.data.get(device);
+        if (!prior || prior.rows.at(-1)?.id !== before) return old;
+        let next: BufferState;
+        if (result instanceof Error) {
+          next = denied(result)
+            ? { rows: [], error: result.message }
+            : { ...prior, historyError: result.message };
+        } else next = appendEarlier(device, prior, result);
+        return retain(old, new Map(old.data).set(device, next));
+      });
+    };
+    try {
+      for (let i = 0; i < earlier.length && !signal.aborted; i += 4)
+        await Promise.all(earlier.slice(i, i + 4).map(read));
+    } finally {
+      if (history.current === controller) {
+        history.current = null;
+        setLoading(false);
+      }
+    }
+  }
   const [speed, setSpeed] = useState("5");
   const [paused, pause] = useState(false);
   const [hidden, hide] = useState(document.hidden);
@@ -175,9 +223,7 @@ function useSources() {
           const updated =
             result instanceof Error
               ? {
-                  ...([401, 403].includes((result as Error & { status?: number }).status ?? 0)
-                    ? { rows: [] }
-                    : (prior ?? { rows: [] })),
+                  ...(denied(result) ? { rows: [] } : (prior ?? { rows: [] })),
                   error: result.message,
                 }
               : mergeLogs(device, prior, result, now);
@@ -190,6 +236,9 @@ function useSources() {
     catalog,
     error,
     ...workspace,
+    loading,
+    loadEarlier,
+    earlier,
     select,
     toggleStar,
     open,
@@ -208,6 +257,9 @@ export function LogsView() {
     selected,
     select,
     data,
+    loading,
+    loadEarlier,
+    earlier,
     stars,
     detail,
     open,
@@ -393,6 +445,9 @@ export function LogsView() {
                           {source.updated ? ` Last success ${clock.format(source.updated)}.` : ""}
                         </span>
                       )}
+                      {active && source?.historyError && (
+                        <span className="log-failure">{source.historyError}</span>
+                      )}
                       {active && source?.gap && (
                         <span className="log-failure">
                           Buffer changed. Some messages may be missing.
@@ -408,9 +463,22 @@ export function LogsView() {
           flush
           title="Router messages"
           extra={
-            <span className="log-count">
-              {matches.length.toLocaleString()} of {all.length.toLocaleString()} entries
-            </span>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {(earlier.length > 0 || loading) && (
+                <MonitorButton
+                  size="sm"
+                  icon={<History />}
+                  onClick={loadEarlier}
+                  disabled={loading}
+                  title="Fetch up to 200 earlier entries per selected router"
+                >
+                  {loading ? "Loading…" : "Load earlier"}
+                </MonitorButton>
+              )}
+              <span className="log-count">
+                {matches.length.toLocaleString()} of {all.length.toLocaleString()} entries
+              </span>
+            </div>
           }
         >
           <div className="log-filters">

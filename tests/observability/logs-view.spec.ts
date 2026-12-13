@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { mergeLogs, matchLogs, pollLogs } from "../../ui/observability/logs-lib";
+import { appendEarlier, mergeLogs, matchLogs, pollLogs } from "../../ui/observability/logs-lib";
 import type { Snapshot, BufferState } from "../../ui/observability/logs-lib";
 
 const sample = (id: number, topics = ["system", "info"]) => ({
@@ -89,4 +89,18 @@ test("slow and failing routers do not stall peers, overlap polls or deliver stal
   await vi.advanceTimersByTimeAsync(10000);
   expect(receive).toHaveBeenCalledTimes(10);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+test("earlier pages extend search without disturbing the live head or duplicating the boundary", () => {
+  const recent = mergeLogs("east", undefined, batch(200, 200), 10);
+  expect(recent.older).toBe(true);
+  const live = mergeLogs("east", recent, batch(205, 200), 11);
+  const older = appendEarlier("east", live, batch(1, 200));
+  expect(older.rows).toHaveLength(404);
+  expect(older.rows[0]!.id).toBe("*404");
+  expect(older.updated).toBe(11);
+  const first = appendEarlier("east", older, batch(0, 1));
+  expect(first.older).toBe(false);
+  expect(first.rows.at(-1)!.id).toBe("*0");
+  expect(mergeLogs("east", first, batch(206, 200), 12).rows).toHaveLength(406);
 });

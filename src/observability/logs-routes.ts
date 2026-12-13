@@ -2,7 +2,7 @@ import { z } from "zod";
 import { evaluateAccess, getAccessPolicy } from "../core/access";
 import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
-import { Cmd, looksLikeError } from "../core/routeros";
+import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { getConfig, listDevices } from "../core/runtime";
 import { selectToolModules } from "../tools";
 import { redactAuditText } from "./event";
@@ -14,9 +14,20 @@ const read = new Cmd("/log print as-value")
   .set("proplist", "time,topics,message")
   .raw("where .id in $page")
   .build();
-const tail = new Cmd(
-  `:do { :local ids [/log find]; :local n [:len $ids]; :local start 0; :if ($n>${limit}) do={ :set start ($n-${limit}) }; :local page [:pick $ids $start $n]; :local rows [:toarray ""]; :if ($n>0) do={ :set rows [${read}] }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=$n;"offset"=[/system clock get gmt-offset]}] }`,
-).build();
+/** Anchor older pages to a row ID so incoming events cannot shift the page boundary. */
+function logPage(before: string | null) {
+  const end = before ? `[:find $ids [:toid ${quoted(before)}]]` : "[:len $ids]";
+  return new Cmd(
+    [
+      `:do { :local ids [/log find]; :local n ${end};`,
+      ':if ([:typeof $n]="nil") do={ :put "expired" } else={',
+      `:local start 0; :if ($n>${limit}) do={ :set start ($n-${limit}) };`,
+      ':local page [:pick $ids $start $n]; :local rows [:toarray ""];',
+      `:if ($n>0) do={ :set rows [${read}] };`,
+      ':put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=$n;"offset"=[/system clock get gmt-offset]}] } }',
+    ].join(" "),
+  ).build();
+}
 
 const snapshot = z.object({
   total: z.number().int().nonnegative(),
@@ -89,16 +100,21 @@ export async function logsRoutes(req: Request, url: URL) {
   const device = url.searchParams.get("device");
   if (!device || !routers.includes(device))
     return reply({ error: "Log access unavailable for this router." }, 403);
+  const before = url.searchParams.get("before");
+  if (before !== null && !/^\*[A-Fa-f0-9]{1,16}$/.test(before))
+    return reply({ error: "Invalid log entry ID." }, 400);
   const ctx = createContext(undefined, device);
   ctx.risk = "READ";
   let raw: string;
   try {
-    raw = await executeMikrotikCommand(tail, ctx, { maxMs: 12000, signal: req.signal });
+    raw = await executeMikrotikCommand(logPage(before), ctx, { maxMs: 12000, signal: req.signal });
   } catch {
     return reply({ error: "Could not read logs. Check the router connection." }, 502);
   }
   if (!sources().includes(device)) return reply({ error: "Router access changed." }, 403);
   try {
+    if (raw.trim() === "expired")
+      return reply({ error: "Older entries have left the router buffer." }, 409);
     return reply(parseLogSnapshot(raw));
   } catch {
     return reply(

@@ -9,6 +9,8 @@ export type BufferState = {
   updated?: number;
   error?: string;
   gap?: boolean;
+  older?: boolean;
+  historyError?: string;
 };
 
 /** Keep repeated messages with distinct RouterOS IDs and discard overlapping poll results. */
@@ -34,7 +36,27 @@ export function mergeLogs(
     if (rows.length >= 1000) break;
     if (!seen.has(row.key)) rows.push(row);
   }
-  return { rows, updated: now, gap };
+  return {
+    rows,
+    updated: now,
+    gap,
+    older: rows.length < 1000 && data.total > rows.length,
+    historyError: previous?.historyError,
+  };
+}
+
+/** Backfill without replacing a newer poll or pushing recent messages out of the window. */
+export function appendEarlier(device: string, previous: BufferState, data: Snapshot): BufferState {
+  const page = mergeLogs(device, undefined, data, 0);
+  const seen = new Set(previous.rows.map((r) => r.key));
+  const older = page.rows.filter((r) => !seen.has(r.key));
+  const rows = [...previous.rows, ...older].slice(0, 1000);
+  return {
+    ...previous,
+    rows,
+    older: rows.length < 1000 && older.length > 0 && data.total > data.rows.length,
+    historyError: undefined,
+  };
 }
 
 export interface Filters {

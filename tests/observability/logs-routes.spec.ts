@@ -95,3 +95,14 @@ test("separates device failures from empty logs without exposing diagnostics", a
     expect(await result.text()).not.toContain("private message");
   }
 });
+
+test("uses a bounded ID cursor for earlier pages, never a caller-provided expression", async () => {
+  for (const bad of ["", "0", "*1; /quit", "*1\n", "*x", "*12345678901234567"]) {
+    expect((await get(`?device=east&before=${encodeURIComponent(bad)}`)).status).toBe(400);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(sample).mockResolvedValueOnce("expired");
+  expect((await get("?device=east&before=*7A")).status).toBe(200);
+  expect(command.mock.calls[0]?.[0]).toContain('[:find $ids [:toid "*7A"]]');
+  expect((await get("?device=east&before=*1")).status).toBe(409);
+});
