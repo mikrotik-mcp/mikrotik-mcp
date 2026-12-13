@@ -5,6 +5,7 @@
  * text files). Every upload, download and router-to-router copy goes through
  * one queue, shown with its progress in the transfers dock.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { TransferProgress } from "./transfer-progress";
 import type { DockviewApi, DockviewReadyEvent, DockviewTheme } from "dockview-react";
 import { DockviewReact } from "dockview-react";
@@ -528,96 +529,98 @@ export function FilesView(): ReactNode {
             </form>
           </header>
 
-          <div className="fl-bar" role="toolbar" aria-label="Files tools">
-            <Menu
-              label="Open a router"
-              align="start"
-              groups={openGroups}
-              trigger={
-                <button type="button" className="fl-chip" data-tone="add">
-                  <Plus size={16} />
-                  Open a router
-                  <ChevronDown size={16} />
-                </button>
-              }
-            />
-            <span className="fl-sep" />
-            <button
-              type="button"
-              className="fl-chip"
-              disabled={panes.length < 2}
-              onClick={() => syncStore.set(true)}
-              title="Compare the open folders of two panes, and copy what is missing"
-            >
-              <ArrowLeftRight size={14} />
-              Compare folders
-            </button>
-            <button type="button" className="fl-chip" onClick={() => openTool("storage")}>
-              <ChartPie size={14} />
-              Storage
-            </button>
-            <button type="button" className="fl-chip" onClick={() => openTool("vault")}>
-              <Vault size={14} />
-              Vault
-              {counts.vault !== undefined && (
-                <span className="c">
-                  <Count value={counts.vault} />
-                </span>
-              )}
-            </button>
-            <button type="button" className="fl-chip" onClick={() => openTool("jobs")}>
-              <CalendarClock size={14} />
-              Scheduled
-              {counts.jobs !== undefined && (
-                <span className="c">
-                  <Count value={counts.jobs} />
-                </span>
-              )}
-            </button>
-            {state.trash && (
-              <button type="button" className="fl-chip" onClick={() => openTool("trash")}>
-                <Trash2 size={14} />
-                Recycle bin
-                {counts.trash !== undefined && (
+          <PanelScrollArea className="shrink-0" orientation="horizontal">
+            <div className="fl-bar" role="toolbar" aria-label="Files tools">
+              <Menu
+                label="Open a router"
+                align="start"
+                groups={openGroups}
+                trigger={
+                  <button type="button" className="fl-chip" data-tone="add">
+                    <Plus size={16} />
+                    Open a router
+                    <ChevronDown size={16} />
+                  </button>
+                }
+              />
+              <span className="fl-sep" />
+              <button
+                type="button"
+                className="fl-chip"
+                disabled={panes.length < 2}
+                onClick={() => syncStore.set(true)}
+                title="Compare the open folders of two panes, and copy what is missing"
+              >
+                <ArrowLeftRight size={14} />
+                Compare folders
+              </button>
+              <button type="button" className="fl-chip" onClick={() => openTool("storage")}>
+                <ChartPie size={14} />
+                Storage
+              </button>
+              <button type="button" className="fl-chip" onClick={() => openTool("vault")}>
+                <Vault size={14} />
+                Vault
+                {counts.vault !== undefined && (
                   <span className="c">
-                    <Count value={counts.trash} />
+                    <Count value={counts.vault} />
                   </span>
                 )}
               </button>
-            )}
-            <span className="sp" />
-            <Menu
-              label="Workspaces"
-              groups={workspaceGroups}
-              trigger={
-                <button type="button" className="fl-chip">
-                  <Layers size={16} />
-                  Workspaces
-                  {workspaces.length > 0 && <span className="c">{workspaces.length}</span>}
+              <button type="button" className="fl-chip" onClick={() => openTool("jobs")}>
+                <CalendarClock size={14} />
+                Scheduled
+                {counts.jobs !== undefined && (
+                  <span className="c">
+                    <Count value={counts.jobs} />
+                  </span>
+                )}
+              </button>
+              {state.trash && (
+                <button type="button" className="fl-chip" onClick={() => openTool("trash")}>
+                  <Trash2 size={14} />
+                  Recycle bin
+                  {counts.trash !== undefined && (
+                    <span className="c">
+                      <Count value={counts.trash} />
+                    </span>
+                  )}
                 </button>
-              }
-            />
-            {!readOnly && (
-              <>
-                <span className="fl-sep" />
-                <Menu
-                  label="Copy options"
-                  groups={copyGroups}
-                  trigger={
-                    <button
-                      type="button"
-                      className="fl-chip"
-                      data-on={broadcasting || direct || verify || undefined}
-                    >
-                      <SlidersHorizontal size={16} />
-                      Copy options
-                      <ChevronDown size={16} />
-                    </button>
-                  }
-                />
-              </>
-            )}
-          </div>
+              )}
+              <span className="sp" />
+              <Menu
+                label="Workspaces"
+                groups={workspaceGroups}
+                trigger={
+                  <button type="button" className="fl-chip">
+                    <Layers size={16} />
+                    Workspaces
+                    {workspaces.length > 0 && <span className="c">{workspaces.length}</span>}
+                  </button>
+                }
+              />
+              {!readOnly && (
+                <>
+                  <span className="fl-sep" />
+                  <Menu
+                    label="Copy options"
+                    groups={copyGroups}
+                    trigger={
+                      <button
+                        type="button"
+                        className="fl-chip"
+                        data-on={broadcasting || direct || verify || undefined}
+                      >
+                        <SlidersHorizontal size={16} />
+                        Copy options
+                        <ChevronDown size={16} />
+                      </button>
+                    }
+                  />
+                </>
+              )}
+            </div>
+          </PanelScrollArea>
           {saving && (
             <form
               className="fl-save"
@@ -669,22 +672,24 @@ export function FilesView(): ReactNode {
 
       {phone ? (
         <div className="fl-phone">
-          <div className="fl-phone-tabs" role="tablist" aria-label="Routers">
-            {names.map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                aria-selected={name === phonePick}
-                className="fl-chip"
-                data-tone={name === phonePick ? "router" : undefined}
-                onClick={() => setPhoneDevice(name)}
-              >
-                <Led tone={tones[name] ?? "off"} />
-                {name}
-              </button>
-            ))}
-          </div>
+          <PanelScrollArea className="shrink-0" orientation="horizontal">
+            <div className="fl-phone-tabs" role="tablist" aria-label="Routers">
+              {names.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  aria-selected={name === phonePick}
+                  className="fl-chip"
+                  data-tone={name === phonePick ? "router" : undefined}
+                  onClick={() => setPhoneDevice(name)}
+                >
+                  <Led tone={tones[name] ?? "off"} />
+                  {name}
+                </button>
+              ))}
+            </div>
+          </PanelScrollArea>
           {phonePick && (
             <FilesPane
               key={phonePick}
@@ -758,60 +763,62 @@ export function FilesView(): ReactNode {
                 </button>
               </header>
               {searchError && <Strip tone="danger">{searchError}</Strip>}
-              <div className="list">
-                {Array.from(new Set([...grouped.keys(), ...answers.map((a) => a.device)])).map(
-                  (device) => {
-                    const answer = answers.find((a) => a.device === device);
-                    const rows = grouped.get(device) ?? [];
-                    return (
-                      <section key={device}>
-                        <h3>
-                          <Led tone={tones[device] ?? "off"} />
-                          {device}
-                          <small>
-                            {rows.length}
-                            {answer && ` of ${answer.scanned} scanned`}
-                            {answer?.truncated && " · stopped early"}
-                          </small>
-                        </h3>
-                        {answer?.error && <Strip tone="danger">{answer.error}</Strip>}
-                        {rows.map((hit) => (
-                          <button
-                            key={`${hit.path}:${hit.line ?? 0}`}
-                            type="button"
-                            className="fl-hit"
-                            onClick={() => show(hit)}
-                            title="Show in the router's pane"
-                          >
-                            <span className="n">
-                              <Marked
-                                text={baseName(hit.path)}
-                                query={hit.line || searched.regex ? "" : searched.q}
-                              />
-                              {hit.line !== undefined && <em>:{hit.line}</em>}
-                            </span>
+              <PanelScrollArea className="flex-1" orientation="vertical">
+                <div className="list">
+                  {Array.from(new Set([...grouped.keys(), ...answers.map((a) => a.device)])).map(
+                    (device) => {
+                      const answer = answers.find((a) => a.device === device);
+                      const rows = grouped.get(device) ?? [];
+                      return (
+                        <section key={device}>
+                          <h3>
+                            <Led tone={tones[device] ?? "off"} />
+                            {device}
                             <small>
-                              {parentOf(hit.path)} · {hit.dir ? "folder" : size(hit.size)} ·{" "}
-                              {stamp(hit.mtime)}
+                              {rows.length}
+                              {answer && ` of ${answer.scanned} scanned`}
+                              {answer?.truncated && " · stopped early"}
                             </small>
-                            {hit.text !== undefined && (
-                              <code>
+                          </h3>
+                          {answer?.error && <Strip tone="danger">{answer.error}</Strip>}
+                          {rows.map((hit) => (
+                            <button
+                              key={`${hit.path}:${hit.line ?? 0}`}
+                              type="button"
+                              className="fl-hit"
+                              onClick={() => show(hit)}
+                              title="Show in the router's pane"
+                            >
+                              <span className="n">
                                 <Marked
-                                  text={hit.text.trim()}
-                                  query={searched.regex ? "" : searched.q}
+                                  text={baseName(hit.path)}
+                                  query={hit.line || searched.regex ? "" : searched.q}
                                 />
-                              </code>
-                            )}
-                          </button>
-                        ))}
-                      </section>
-                    );
-                  },
-                )}
-                {!searching && shownHits.length === 0 && !searchError && (
-                  <p className="fl-empty">Nothing matches on the open routers.</p>
-                )}
-              </div>
+                                {hit.line !== undefined && <em>:{hit.line}</em>}
+                              </span>
+                              <small>
+                                {parentOf(hit.path)} · {hit.dir ? "folder" : size(hit.size)} ·{" "}
+                                {stamp(hit.mtime)}
+                              </small>
+                              {hit.text !== undefined && (
+                                <code>
+                                  <Marked
+                                    text={hit.text.trim()}
+                                    query={searched.regex ? "" : searched.q}
+                                  />
+                                </code>
+                              )}
+                            </button>
+                          ))}
+                        </section>
+                      );
+                    },
+                  )}
+                  {!searching && shownHits.length === 0 && !searchError && (
+                    <p className="fl-empty">Nothing matches on the open routers.</p>
+                  )}
+                </div>
+              </PanelScrollArea>
             </aside>
           )}
         </div>
@@ -861,11 +868,13 @@ export function FilesView(): ReactNode {
             )}
           </div>
           {dockOpen && (
-            <div className="fl-tx-rows">
-              {[...transfers].reverse().map((item) => (
-                <TransferRow key={item.id} item={item} />
-              ))}
-            </div>
+            <PanelScrollArea className="max-h-[260px]" orientation="vertical">
+              <div className="fl-tx-rows">
+                {[...transfers].reverse().map((item) => (
+                  <TransferRow key={item.id} item={item} />
+                ))}
+              </div>
+            </PanelScrollArea>
           )}
         </section>
       )}

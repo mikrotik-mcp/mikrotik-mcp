@@ -3,6 +3,7 @@
  * compare, follow it as it grows, and read its details. A `.rsc` file is
  * coloured by RouterOS syntax.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -106,46 +107,52 @@ function CodeSurface({
     if (onChange) area.current?.focus({ preventScroll: true });
   }, [onChange]);
   return (
-    <div className="fl-ed" data-edit={onChange ? true : undefined}>
-      <div className="ln" aria-hidden="true">
-        {lines.map((_, i) => (
-          // eslint-disable-next-line react/no-array-index-key -- line numbers
-          <span key={i}>{i + 1}</span>
-        ))}
-      </div>
-      <div className="code">
-        <pre className="tx" aria-hidden={onChange ? true : undefined} tabIndex={onChange ? -1 : 0}>
-          {lines.map((line, i) => (
-            // eslint-disable-next-line react/no-array-index-key -- lines have no identity
-            <span key={i} className={changed?.has(i + 1) ? "line hl" : "line"}>
-              {colour(line, script).map((piece, j) =>
-                piece.cls ? (
-                  // eslint-disable-next-line react/no-array-index-key -- pieces have no identity
-                  <span key={j} className={piece.cls}>
-                    {piece.text}
-                  </span>
-                ) : (
-                  piece.text
-                ),
-              )}
-              {"\n"}
-            </span>
+    <PanelScrollArea className="flex-1">
+      <div className="fl-ed" data-edit={onChange ? true : undefined}>
+        <div className="ln" aria-hidden="true">
+          {lines.map((_, i) => (
+            // eslint-disable-next-line react/no-array-index-key -- line numbers
+            <span key={i}>{i + 1}</span>
           ))}
-        </pre>
-        {onChange && (
-          // kit-exempt: the code editor surface; the kit TextArea has no line numbers or colours.
-          <textarea
-            ref={area}
-            className="tx-in"
-            value={text}
-            spellCheck={false}
-            wrap="off"
-            aria-label="File contents"
-            onChange={(event) => onChange(event.target.value)}
-          />
-        )}
+        </div>
+        <div className="code">
+          <pre
+            className="tx"
+            aria-hidden={onChange ? true : undefined}
+            tabIndex={onChange ? -1 : 0}
+          >
+            {lines.map((line, i) => (
+              // eslint-disable-next-line react/no-array-index-key -- lines have no identity
+              <span key={i} className={changed?.has(i + 1) ? "line hl" : "line"}>
+                {colour(line, script).map((piece, j) =>
+                  piece.cls ? (
+                    // eslint-disable-next-line react/no-array-index-key -- pieces have no identity
+                    <span key={j} className={piece.cls}>
+                      {piece.text}
+                    </span>
+                  ) : (
+                    piece.text
+                  ),
+                )}
+                {"\n"}
+              </span>
+            ))}
+          </pre>
+          {onChange && (
+            // kit-exempt: the code editor surface; the kit TextArea has no line numbers or colours.
+            <textarea
+              ref={area}
+              className="tx-in"
+              value={text}
+              spellCheck={false}
+              wrap="off"
+              aria-label="File contents"
+              onChange={(event) => onChange(event.target.value)}
+            />
+          )}
+        </div>
       </div>
-    </div>
+    </PanelScrollArea>
   );
 }
 

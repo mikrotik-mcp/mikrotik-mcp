@@ -3,6 +3,7 @@
  * of the file now, then each line as the router adds it. Shown in the viewer's
  * Follow tab.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { FileRef } from "./files-lib";
@@ -23,7 +24,7 @@ export function TailView({
   const [state, setState] = useState<"live" | "ended" | "error">("live");
   const [error, setError] = useState("");
   const [follow, setFollow] = useState(true);
-  const view = useRef<HTMLPreElement>(null);
+  const view = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setText("");
@@ -51,19 +52,26 @@ export function TailView({
   return (
     <div className="fl-tail">
       {error && <Strip tone="danger">{error}</Strip>}
-      <pre
-        ref={view}
-        className="fl-tail-out"
-        tabIndex={0}
-        aria-live="polite"
-        onScroll={(event) => {
-          const box = event.currentTarget;
-          const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
-          if (atEnd !== follow) setFollow(atEnd);
+      <PanelScrollArea
+        className="flex-1"
+        viewportProps={{
+          ref: view,
+          tabIndex: 0,
+          onScroll: (event) => {
+            const box = event.currentTarget;
+            const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+            if (atEnd !== follow) setFollow(atEnd);
+          },
         }}
       >
-        {text || (state === "live" ? "Waiting for the router…" : "")}
-      </pre>
+        <pre
+          className="fl-tail-out"
+
+          aria-live="polite"
+        >
+          {text || (state === "live" ? "Waiting for the router…" : "")}
+        </pre>
+      </PanelScrollArea>
       <Strip
         tone={state === "live" ? "ok" : undefined}
         actions={

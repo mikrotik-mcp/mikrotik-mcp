@@ -3,6 +3,7 @@
  * date format, the router colours, a per-router usage store, the strip and the
  * centred dialog.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import {
   Archive,
   File,
@@ -286,7 +287,9 @@ export function Dialog({
             <X size={15} />
           </button>
         </header>
-        <div className="fl-mod-body">{children}</div>
+        <PanelScrollArea className="flex-1" orientation="vertical">
+          <div className="fl-mod-body">{children}</div>
+        </PanelScrollArea>
       </div>
     </div>,
     document.body,

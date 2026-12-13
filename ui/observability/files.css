@@ -118,7 +118,7 @@
     align-items: center;
     gap: 6px;
     flex-wrap: nowrap;
-    overflow: hidden;
+    min-width: max-content;
     padding: 8px;
     margin: 0 0 14px;
     border-radius: 16px;
@@ -568,10 +568,7 @@
   .fp-rows {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
     outline: none;
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-2) transparent;
   }
   .fp-r {
     position: relative;
@@ -952,10 +949,6 @@
     box-shadow: var(--glow) var(--sig);
     transition: width 500ms cubic-bezier(0.25, 1, 0.5, 1);
   }
-  .fl-tx-rows {
-    max-height: 260px;
-    overflow-y: auto;
-  }
   .fl-tx-r {
     display: grid;
     grid-template-columns: 28px minmax(0, 1.3fr) minmax(0, 1fr) 200px 140px 28px;
@@ -1097,7 +1090,6 @@
   }
   .fl-results .list {
     flex: 1;
-    overflow-y: auto;
   }
   .fl-results h3 {
     display: flex;
@@ -1230,7 +1222,6 @@
   .fl-mod-body {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
   }
   .fl-out {
     margin: 0;
@@ -1403,11 +1394,8 @@
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr);
     align-content: start;
-    overflow: auto;
     background: var(--background);
     font: 400 12.5px/21px var(--font-mt);
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-2) transparent;
   }
   .fl-ed .ln {
     position: sticky;
@@ -1532,7 +1520,6 @@
     min-height: 0;
     margin: 0;
     padding: 12px 14px;
-    overflow: auto;
     background: var(--background);
     font: 400 12.5px/21px var(--font-mt);
     color: var(--text-secondary);
@@ -1786,9 +1773,7 @@
     flex: none;
     gap: 6px;
     padding: 10px 12px;
-    overflow-x: auto;
     border-bottom: 1px solid var(--line);
-    scrollbar-width: none;
   }
   .fl-phone .fp-crumb {
     height: auto;
@@ -1841,10 +1826,6 @@
     }
     .fl-search {
       width: 100%;
-    }
-    .fl-bar {
-      overflow-x: auto;
-      scrollbar-width: none;
     }
     .fl-tx-r {
       grid-template-columns: 28px minmax(0, 1.3fr) minmax(0, 1fr) 120px 140px 28px;

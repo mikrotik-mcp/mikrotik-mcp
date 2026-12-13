@@ -4,6 +4,7 @@
  * Drop files from the computer to upload them. Drag rows to another pane (or to
  * a folder) to copy them there; the server relays a router-to-router copy.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { isLetterKey } from "./kit/keys";
 import type { IDockviewPanelProps } from "dockview-react";
 import {
@@ -956,15 +957,18 @@ export function FilesPane(props: PaneProps): ReactNode {
         </div>
       )}
 
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the list takes the keyboard */}
-      <div
-        ref={rowsRef}
-        className="fp-rows"
-        role="listbox"
-        aria-label={`Files of ${device}:${path}`}
-        aria-multiselectable
-        tabIndex={0}
-        onKeyDown={onKey}
+      <PanelScrollArea
+        className="flex-1"
+        orientation="vertical"
+        viewportProps={{
+          ref: rowsRef,
+          role: "listbox",
+          className: "fp-rows",
+          "aria-label": `Files of ${device}:${path}`,
+          "aria-multiselectable": true,
+          tabIndex: 0,
+          onKeyDown: onKey,
+        }}
       >
         {creating && (
           <div className="fp-r" data-kind="folder">
@@ -1125,7 +1129,7 @@ export function FilesPane(props: PaneProps): ReactNode {
               : "This folder is empty. Drop files here to upload."}
           </p>
         )}
-      </div>
+      </PanelScrollArea>
 
       {chosen.length > 0 && (
         <footer className="fp-sel" aria-label={`${chosen.length} selected`}>
