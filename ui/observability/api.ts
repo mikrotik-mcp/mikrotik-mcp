@@ -48,8 +48,9 @@ export async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 /** POST JSON to an API path, forwarding the token; returns the parsed JSON body. */
-export async function postJson<T>(path: string, body: unknown): Promise<T> {
+export async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(withToken(path), {
+    signal,
     method: "POST",
     headers: {
       "content-type": "application/json",

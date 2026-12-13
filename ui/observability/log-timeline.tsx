@@ -362,7 +362,7 @@ export function LogTimeline({
                 <Router size={16} />
                 <strong title={name}>{name}</strong>
                 <small title="Events in the displayed interval">
-                  {source?.error ? "Offline" : paused ? "Paused" : source?.updated ? count : "…"}
+                  {paused ? "Paused" : source?.error ? "Offline" : source?.updated ? count : "…"}
                 </small>
               </label>
               <div
@@ -441,7 +441,7 @@ export function LogTimeline({
                   </div>
                 )}
               </div>
-              {source && (source.error || source.gap || source.historyError) && (
+              {!paused && source && (source.error || source.gap || source.historyError) && (
                 <div className="lt-alert">
                   {source.error}
                   {source.error && source.updated

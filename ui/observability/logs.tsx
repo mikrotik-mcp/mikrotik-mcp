@@ -23,6 +23,7 @@ import {
   Star,
 } from "lucide-react";
 import { api, withToken } from "./api";
+import { logReader, readerPaused, setLogPause, useLogPlayback } from "./log-playback";
 import { buildPattern, findMatches } from "./find-pattern";
 import type { FindOptions } from "./find-pattern";
 import { SearchInput, DetailList, RowDrawer } from "./kit";
@@ -163,13 +164,14 @@ function useSources() {
     });
   const history = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(false);
-  useEffect(() => () => history.current?.abort(), [selected]);
+  const { paused, pending, failure } = useLogPlayback();
+  useEffect(() => () => history.current?.abort(), [selected, paused]);
   const earlier = selected.filter((name) => {
     const source = workspace.data.get(name);
     return source?.older && !source.error && source.rows.length;
   });
   async function loadEarlier() {
-    if (loading || !earlier.length) return;
+    if (paused || loading || !earlier.length) return;
     const controller = new AbortController();
     history.current = controller;
     setLoading(true);
@@ -178,7 +180,7 @@ function useSources() {
       const before = workspace.data.get(device)?.rows.at(-1)?.id;
       if (!before) return;
       const result = await api<Snapshot>(
-        `/api/logs?device=${encodeURIComponent(device)}&before=${encodeURIComponent(before)}`,
+        `/api/logs?device=${encodeURIComponent(device)}&reader=${logReader}&before=${encodeURIComponent(before)}`,
         signal,
       ).catch((err: Error) => err);
       if (signal.aborted) return;
@@ -205,7 +207,6 @@ function useSources() {
     }
   }
 
-  const [paused, pause] = useState(false);
   const [reload, retry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -258,7 +259,7 @@ function useSources() {
         };
       });
       const url = new URL(
-        withToken(`/api/logs/live?device=${encodeURIComponent(device)}`),
+        withToken(`/api/logs/live?device=${encodeURIComponent(device)}&reader=${logReader}`),
         location.href,
       );
       url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -281,6 +282,7 @@ function useSources() {
               return retain(old, new Map(old.data).set(device, next));
             });
           },
+          readerPaused,
         ),
       );
     }
@@ -297,7 +299,8 @@ function useSources() {
     open,
 
     paused,
-    pause,
+    pending,
+    failure,
     reload: () => retry((n) => n + 1),
   };
 }
@@ -406,7 +409,8 @@ export function LogsView() {
     toggleStar,
 
     paused,
-    pause,
+    pending,
+    failure,
     reload,
   } = useSources();
   const [previewKey, preview] = useState("");
@@ -526,10 +530,14 @@ export function LogsView() {
         </MonitorEmpty>
       </>
     );
-  const status = !selected.length
-    ? "No routers selected"
-    : paused
-      ? "Paused"
+  const status = paused
+    ? pending
+      ? "Updating…"
+      : failure
+        ? "Stopped locally"
+        : "Paused"
+    : !selected.length
+      ? "No routers selected"
       : problems
         ? `${problems} unavailable`
         : healthy < selected.length
@@ -544,7 +552,14 @@ export function LogsView() {
           paused || !selected.length ? "default" : problems ? "warn" : healthy ? "good" : "brand"
         }
         title={status}
-        lead={`${healthy}/${selected.length} connected${last ? ` · Updated ${clock.format(last)}` : ""}`}
+        lead={
+          paused
+            ? failure ||
+              (pending
+                ? "Waiting for server"
+                : `Log reads stopped${last ? ` · Last update ${clock.format(last)}` : ""}`)
+            : `${healthy}/${selected.length} connected${last ? ` · Updated ${clock.format(last)}` : ""}`
+        }
         controls={
           <>
             <MonitorButton
@@ -558,11 +573,19 @@ export function LogsView() {
             <MonitorButton
               icon={paused ? <Play /> : <Pause />}
               variant={paused ? "primary" : "glass"}
-              disabled={!selected.length}
-              onClick={() => pause(!paused)}
+              disabled={pending || (!paused && !selected.length)}
+              title={
+                paused
+                  ? "Resume log reads in this browser"
+                  : "Stop live and history reads in all tabs of this browser"
+              }
+              onClick={() => void setLogPause(!paused)}
             >
               {paused ? "Resume" : "Pause"}
             </MonitorButton>
+            {failure && (
+              <MonitorButton onClick={() => void setLogPause(true)}>Retry pause</MonitorButton>
+            )}
             <MonitorButton
               icon={<Download />}
               disabled={!matches.length || pattern === "invalid"}
@@ -701,8 +724,12 @@ export function LogsView() {
                   size="sm"
                   icon={<History />}
                   onClick={loadEarlier}
-                  disabled={loading}
-                  title="Fetch up to 200 earlier entries per selected router"
+                  disabled={paused || loading}
+                  title={
+                    paused
+                      ? "Resume to read earlier entries"
+                      : "Fetch up to 200 earlier entries per selected router"
+                  }
                 >
                   {loading ? "Loading…" : "Load earlier"}
                 </MonitorButton>

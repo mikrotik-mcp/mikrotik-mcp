@@ -95,7 +95,11 @@ type FeedEvent =
   | { type: "error"; message: string; clear: boolean };
 
 /** Reopen only after a disconnect. A healthy feed has no timer or HTTP fallback. */
-export function followLogs(connect: () => WebSocket, receive: (event: FeedEvent) => void) {
+export function followLogs(
+  connect: () => WebSocket,
+  receive: (event: FeedEvent) => void,
+  onPaused?: () => void,
+) {
   let closed = false;
   let socket: WebSocket;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -118,6 +122,11 @@ export function followLogs(connect: () => WebSocket, receive: (event: FeedEvent)
     };
     socket.onclose = ({ code }) => {
       if (closed) return;
+      if (code === 4001) {
+        closed = true;
+        onPaused?.();
+        return;
+      }
       const clear = code === 1008;
       const unsupported = code === 1003;
       receive({

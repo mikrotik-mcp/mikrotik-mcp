@@ -182,3 +182,17 @@ test("dragging either direction selects the same whole intervals including the f
   expect(logRange(25000, 10000, 5000)).toEqual({ start: 10000, end: 30000 });
   expect(logRange(25000, 25000, 5000)).toEqual({ start: 25000, end: 30000 });
 });
+
+test("a server pause retains the buffer without scheduling reconnects", async () => {
+  vi.useFakeTimers();
+  const socket = {} as WebSocket;
+  const connect = vi.fn(() => socket);
+  const receive = vi.fn();
+  const paused = vi.fn();
+  followLogs(connect, receive, paused);
+  socket.onclose?.({ code: 4001 } as CloseEvent);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(paused).toHaveBeenCalledOnce();
+  expect(receive).not.toHaveBeenCalled();
+  expect(connect).toHaveBeenCalledOnce();
+});
