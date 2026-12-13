@@ -438,6 +438,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("ip cloud back-to-home-user show-client-config", "save_back_to_home_profile");
 tableRoutes.set("interface w60g reset-configuration", "maintain_routerboard_state");
 tableRoutes.set("interface ethernet switch unicast-fdb flush", "maintain_routerboard_state");
 tableRoutes.set("partitions save-config-to", "maintain_routerboard_state");

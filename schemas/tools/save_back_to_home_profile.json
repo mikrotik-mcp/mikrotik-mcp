@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "save_back_to_home_profile",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "user": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,63}$"
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,60}\\.conf$"
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat user ID, username and filename separated by spaces."
+    },
+    "sensitive_file_approved": {
+      "type": "boolean",
+      "const": true
+    }
+  },
+  "required": ["id", "user", "file", "confirm_target", "sensitive_file_approved"],
+  "additionalProperties": false
+}

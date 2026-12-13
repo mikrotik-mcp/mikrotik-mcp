@@ -201,3 +201,27 @@ test.each([
     expect(command.mock.calls[checks.length]?.[0]).toContain(commandText);
   },
 );
+
+test("Back To Home confines the generated profile to a new router file", async () => {
+  const input = {
+    id: "*A",
+    user: "alice",
+    file: "home.conf",
+    confirm_target: "*A alice home.conf",
+    sensitive_file_approved: true,
+  };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await run("save_back_to_home_profile", input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("PrivateKey=secret")
+    .mockResolvedValueOnce("1");
+  const result = await run("save_back_to_home_profile", input);
+  expect(result).toContain("present");
+  expect(result).not.toContain("secret");
+  expect(command.mock.calls[4]?.[0]).toContain("show-client-config *A as-value");
+  expect(command.mock.calls[4]?.[0]).toContain("contents=$profile");
+  expect(command.mock.calls[4]?.[0]).not.toContain(":put");
+});

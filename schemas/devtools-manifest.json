@@ -2585,7 +2585,8 @@
         "preview_router_file",
         "manage_cloud_backup",
         "transfer_routeros_database",
-        "transfer_local_vpn_profile"
+        "transfer_local_vpn_profile",
+        "save_back_to_home_profile"
       ]
     },
     {
@@ -14142,6 +14143,14 @@
     },
     {
       "name": "transfer_local_vpn_profile",
+      "module": "backup",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "save_back_to_home_profile",
       "module": "backup",
       "group": "System & Ops",
       "noDevice": false,

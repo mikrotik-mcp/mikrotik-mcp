@@ -923,4 +923,56 @@ export const backupTools: ToolModule = [
       }
     },
   }),
+  defineTool({
+    name: "save_back_to_home_profile",
+
+    title: "Save one private Back To Home client profile on the router",
+    annotations: DANGEROUS,
+    description:
+      "Save the WireGuard text of a reviewed Back To Home user to a new local .conf. Requires supported cloud VPN firmware. The file may contain private keys and a file access token. Protect router storage and remove the file after secure collection. No profile or QR content returned.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      user: z.string().regex(/^[A-Za-z0-9_.-]{1,63}$/),
+      file: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.conf$/),
+      confirm_target: z
+        .string()
+        .describe("Repeat user ID, username and filename separated by spaces."),
+      sensitive_file_approved: z.literal(true),
+    },
+    async handler(a, ctx) {
+      if (!a.sensitive_file_approved || a.confirm_target !== [a.id, a.user, a.file].join(" "))
+        return "Error: Confirm the user and private destination.";
+      const user = new Cmd("/ip cloud back-to-home-user print count-only where")
+        .set(".id", a.id)
+        .raw("and")
+        .set("name", a.user);
+      const file = new Cmd("/file print count-only where").set("name", a.file);
+      if (
+        (await executeMikrotikCommand(user.build(), ctx)).trim() !== "1" ||
+        (await executeMikrotikCommand(file.build(), ctx)).trim() !== "0"
+      )
+        return "Error: Verify account and unused filename.";
+      const read = new Cmd("/ip cloud back-to-home-user show-client-config")
+        .raw(a.id)
+        .raw("as-value");
+      const save = new Cmd("/file add")
+        .set("name", a.file)
+        .set("type", "file")
+        .raw("contents=$profile");
+      const cmd = new Cmd(
+        `:local cfg [${read.build()}]; :local profile ($cfg->"conf"); :if (([:typeof $profile]="str") && ([:len $profile]>0)) do={ ${save.build()} }`,
+      );
+      try {
+        const raw = await executeMikrotikCommand(cmd.build(), ctx);
+        if (
+          !looksLikeError(raw) &&
+          (await executeMikrotikCommand(file.build(), ctx)).trim() === "1"
+        )
+          return "Local profile file present. Protect it as a credential.";
+      } catch {
+        /* Suppress untrusted profile output. */
+      }
+      return "Error: Profile creation unconfirmed. Verify local storage and command support.";
+    },
+  }),
 ];
