@@ -14,6 +14,7 @@ description: "ping, traceroute, bandwidth-test, DNS resolve, netwatch (`/tool`).
 - [List Netwatch Host Monitor Entries](#list_netwatch)
 - [Get Netwatch Entry Detail](#get_netwatch)
 - [Remove Netwatch Host Monitor Entry](#remove_netwatch)
+- [Check an HTTP Endpoint From the Router](#fetch_from_router)
 
 ## torch_interface
 
@@ -132,3 +133,15 @@ Permanently removes a netwatch host-monitoring entry (`/tool netwatch remove [fi
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `host`    | Yes      | `{"type":"string"}` |
+
+## fetch_from_router
+
+**Check an HTTP Endpoint From the Router** · Risk: **write**
+
+Run one bounded RouterOS /tool fetch GET or HEAD from the router. Reports transfer status and byte counts only. No file, body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint.
+
+| Parameter     | Required | Definition                                                                                                                                                                                                      |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`         | Yes      | HTTP or HTTPS endpoint without embedded credentials, query or fragment `{"type":"string","maxLength":2048,"format":"uri"}`                                                                                      |
+| `method`      | Yes      | `{"default":"get","type":"string","enum":["get","head"]}`                                                                                                                                                       |
+| `src_address` | No       | Optional local IPv4 source address `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |

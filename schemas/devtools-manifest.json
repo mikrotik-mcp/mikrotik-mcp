@@ -2087,7 +2087,8 @@
         "add_netwatch",
         "list_netwatch",
         "get_netwatch",
-        "remove_netwatch"
+        "remove_netwatch",
+        "fetch_from_router"
       ]
     },
     {
@@ -11854,6 +11855,14 @@
     },
     {
       "name": "remove_netwatch",
+      "module": "network-tools",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "fetch_from_router",
       "module": "network-tools",
       "group": "System & Ops",
       "noDevice": false,

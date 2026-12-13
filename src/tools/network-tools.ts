@@ -371,4 +371,50 @@ export const networkToolTools: ToolModule = [
       return `Netwatch entry for '${a.host}' removed successfully.`;
     },
   }),
+  defineTool({
+    name: "fetch_from_router",
+    title: "Check an HTTP Endpoint From the Router",
+    annotations: WRITE,
+    description:
+      "Run one bounded RouterOS /tool fetch GET or HEAD from the router. Reports transfer status and byte counts only. No file, body output, credential, query string or redirect support. HTTPS verifies the certificate. Use an authorized endpoint.",
+    inputSchema: {
+      url: z
+        .string()
+        .url()
+        .max(2048)
+        .describe("HTTP or HTTPS endpoint without embedded credentials, query or fragment"),
+      method: z.enum(["get", "head"]).default("get"),
+      src_address: z.ipv4().optional().describe("Optional local IPv4 source address"),
+    },
+    async handler(a, ctx) {
+      const url = new URL(a.url);
+      if (
+        !["https:", "http:"].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.search ||
+        url.hash ||
+        /[\s\\]/.test(a.url)
+      )
+        return "Error: Expected a plain HTTP(S) endpoint without credentials, query or fragment.";
+      const cmd = new Cmd("/tool fetch")
+        .set("url", url.href)
+        .set("http-method", a.method)
+        .set("http-max-redirect-count", 0)
+        .set("duration", "10s")
+        .set("idle-timeout", "5s")
+        .set("output", "none")
+        .opt("src-address", a.src_address);
+      if (url.protocol === "https:") cmd.set("check-certificate", "yes");
+      const result = flattenLiveOutput(
+        await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 }),
+      );
+      if (looksLikeError(result) || !/^\s*status:\s*finished\s*$/im.test(result))
+        return "Error: RouterOS did not confirm a completed HTTP transfer.";
+      return result
+        .split(/\r?\n/)
+        .filter((line) => /^\s*(?:status|downloaded|total|duration|uploaded):/i.test(line))
+        .join("\n");
+    },
+  }),
 ];

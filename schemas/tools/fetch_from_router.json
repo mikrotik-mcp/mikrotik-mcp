@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fetch_from_router",
+  "type": "object",
+  "properties": {
+    "url": {
+      "type": "string",
+      "maxLength": 2048,
+      "format": "uri",
+      "description": "HTTP or HTTPS endpoint without embedded credentials, query or fragment"
+    },
+    "method": {
+      "default": "get",
+      "type": "string",
+      "enum": ["get", "head"]
+    },
+    "src_address": {
+      "description": "Optional local IPv4 source address",
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    }
+  },
+  "required": ["url", "method"],
+  "additionalProperties": false
+}
