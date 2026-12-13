@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1285,
+  "toolCount": 1286,
   "tools": [
     {
       "name": "create_client_check",
@@ -6521,6 +6521,41 @@
           }
         },
         "required": ["id", "metric"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "provision_lte_profile",
+      "title": "Provision an eSIM profile without activating it",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Submit an authorized carrier activation code to one selected LTE modem. The code may be single-use. Activation is disabled. Never retry a timeout automatically. Verify the profile before using manage_lte_esim. Use a secure MCP client and never put the code in the reason.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "activation_secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "confirmation_secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "confirm_modem": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "activation_secret", "confirm_modem"],
         "additionalProperties": false
       }
     },

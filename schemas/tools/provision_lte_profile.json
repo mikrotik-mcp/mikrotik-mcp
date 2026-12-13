@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "provision_lte_profile",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "activation_secret": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048
+    },
+    "confirmation_secret": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "confirm_modem": {
+      "type": "string"
+    }
+  },
+  "required": ["id", "activation_secret", "confirm_modem"],
+  "additionalProperties": false
+}

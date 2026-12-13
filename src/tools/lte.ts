@@ -273,4 +273,38 @@ export const lteTools: ToolModule = [
       return raw.replace(/\d{12,}/g, "[redacted]").slice(0, 512);
     },
   }),
+  defineTool({
+    name: "provision_lte_profile",
+
+    title: "Provision an eSIM profile without activating it",
+    annotations: DANGEROUS,
+    description:
+      "Submit an authorized carrier activation code to one selected LTE modem. The code may be single-use. Activation is disabled. Never retry a timeout automatically. Verify the profile before using manage_lte_esim. Use a secure MCP client and never put the code in the reason.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      activation_secret: z.string().min(1).max(2048),
+      confirmation_secret: z.string().min(1).max(128).optional(),
+      confirm_modem: z.string(),
+    },
+    async handler(a, ctx) {
+      if (a.id !== a.confirm_modem) return "Error: Confirm the exact modem ID.";
+      const check = new Cmd("/interface lte print count-only where").set(".id", a.id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: LTE modem not found.";
+      try {
+        const cmd = new Cmd("/interface lte esim provision")
+          .set("interface", a.id)
+          .set("activation-code", a.activation_secret)
+          .opt("confirmation-code", a.confirmation_secret)
+          .bool("activate", false)
+          .set("proplist", "status");
+        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+        if (looksLikeError(result))
+          return "Error: Provisioning rejected. Check with the carrier before retrying.";
+        return "Request submitted without activation. Refresh the profile list.";
+      } catch {
+        return "Error: Provisioning unconfirmed. Verify profiles before reusing a code.";
+      }
+    },
+  }),
 ];

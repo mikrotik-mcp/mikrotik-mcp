@@ -13,6 +13,7 @@ description: "Cellular LTE/5G modems, live signal monitoring, and APN profiles (
 - [Remove LTE APN Profile](#remove_lte_apn_profile)
 - [Manage an existing LTE eSIM profile or modem](#manage_lte_esim)
 - [Check modem signal, firmware or masked eSIM ID](#inspect_lte_modem)
+- [Provision an eSIM profile without activating it](#provision_lte_profile)
 
 ## list_lte_interfaces
 
@@ -115,3 +116,16 @@ Read signal quality or firmware revision using one fixed modem query, or inspect
 | --------- | -------- | ------------------------------------------------------------- |
 | `id`      | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`             |
 | `metric`  | Yes      | `{"type":"string","enum":["signal","firmware","eid_suffix"]}` |
+
+## provision_lte_profile
+
+**Provision an eSIM profile without activating it** · Risk: **dangerous**
+
+Submit an authorized carrier activation code to one selected LTE modem. The code may be single-use. Activation is disabled. Never retry a timeout automatically. Verify the profile before using manage_lte_esim. Use a secure MCP client and never put the code in the reason.
+
+| Parameter             | Required | Definition                                         |
+| --------------------- | -------- | -------------------------------------------------- |
+| `id`                  | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`  |
+| `activation_secret`   | Yes      | `{"type":"string","minLength":1,"maxLength":2048}` |
+| `confirmation_secret` | No       | `{"type":"string","minLength":1,"maxLength":128}`  |
+| `confirm_modem`       | Yes      | `{"type":"string"}`                                |

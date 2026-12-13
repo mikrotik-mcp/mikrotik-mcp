@@ -59,3 +59,24 @@ test.each(["signal", "firmware", "eid_suffix"])(
     else expect(command.mock.calls[1]?.[0]).toContain(metric === "signal" ? "AT+CSQ" : "AT+CGMR");
   },
 );
+
+test("eSIM provisioning never activates, forwards secrets, or retries", async () => {
+  const input = {
+    id: "*A",
+    confirm_modem: "*A",
+    activation_secret: "private",
+    confirmation_secret: "1234",
+  };
+  expect(await run("provision_lte_profile", { ...input, id: "*B" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockRejectedValueOnce(new Error("private"));
+  const result = await run("provision_lte_profile", input);
+  expect(result).toMatch(/^Error/);
+  expect(result).not.toContain("private");
+  expect(command).toHaveBeenCalledTimes(2);
+  expect(command.mock.calls[1]?.[0]).toContain("activate=no proplist=status");
+  const { auditArguments } = await import("../src/observability/event");
+  expect(JSON.stringify(auditArguments("provision_lte_profile", input, false))).not.toMatch(
+    /private|1234/,
+  );
+});
