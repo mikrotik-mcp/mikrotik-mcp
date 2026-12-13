@@ -2125,7 +2125,7 @@
       "slug": "enterprise-packages",
       "label": "Enterprise Packages (Dude, TR-069, CALEA)",
       "group": "System & Ops",
-      "description": "The Dude server, TR-069 CWMP client, and IP/Bridge CALEA rules (`/dude`, `/tr069-client`, `/ip calea`, `/interface bridge calea`).",
+      "description": "The Dude server, TR-069 CWMP client, and IP/Bridge CALEA rules (`/dude`, `/tr069-client`, `/ip firewall calea`, `/interface bridge calea`).",
       "alwaysOn": false,
       "tools": [
         "get_dude_status",

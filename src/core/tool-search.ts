@@ -438,6 +438,8 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("ip firewall calea print", "list_calea_rules");
+tableRoutes.set("interface bridge calea print", "list_calea_rules");
 tableRoutes.set("interface wireless sniffer sniff", "measure_legacy_radio_counters");
 tableRoutes.set("system logging action clear", "reset_diagnostic_log_fixture");
 tableRoutes.set("iot lora send", "test_lora_lab_transmitter");

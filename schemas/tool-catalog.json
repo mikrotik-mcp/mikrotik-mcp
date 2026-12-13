@@ -39740,7 +39740,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists CALEA lawful-intercept rules on both IP (`/ip calea print detail`) and Bridge (`/interface bridge calea print detail`). Requires the `calea` package.",
+      "description": "Inspect rule state and counters on `/ip firewall calea` and `/interface bridge calea`. Requires the `calea` package. Omits match conditions and destinations.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

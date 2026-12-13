@@ -1,6 +1,6 @@
 ---
 title: "Enterprise Packages (Dude, TR-069, CALEA)"
-description: "The Dude server, TR-069 CWMP client, and IP/Bridge CALEA rules (`/dude`, `/tr069-client`, `/ip calea`, `/interface bridge calea`)."
+description: "The Dude server, TR-069 CWMP client, and IP/Bridge CALEA rules (`/dude`, `/tr069-client`, `/ip firewall calea`, `/interface bridge calea`)."
 ---
 
 ## Tools
@@ -58,6 +58,6 @@ Configures `/tr069-client set` — ACS URL, credentials, periodic inform interva
 
 **List IP & Bridge CALEA Rules** · Risk: **read**
 
-Lists CALEA lawful-intercept rules on both IP (`/ip calea print detail`) and Bridge (`/interface bridge calea print detail`). Requires the `calea` package.
+Inspect rule state and counters on `/ip firewall calea` and `/interface bridge calea`. Requires the `calea` package. Omits match conditions and destinations.
 
 No tool-specific parameters.

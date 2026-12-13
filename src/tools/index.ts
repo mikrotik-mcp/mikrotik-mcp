@@ -1330,7 +1330,7 @@ export const moduleCatalog: ModuleInfo[] = [
     slug: "enterprise-packages",
     group: "System & Ops",
     description:
-      "The Dude server, TR-069 CWMP client, and IP/Bridge CALEA rules (`/dude`, `/tr069-client`, `/ip calea`, `/interface bridge calea`).",
+      "The Dude server, TR-069 CWMP client, and IP/Bridge CALEA rules (`/dude`, `/tr069-client`, `/ip firewall calea`, `/interface bridge calea`).",
     tools: enterprisePackagesTools,
   },
   {

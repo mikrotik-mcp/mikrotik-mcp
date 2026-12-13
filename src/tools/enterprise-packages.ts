@@ -1,4 +1,4 @@
-/** Enterprise Packages — `/dude`, `/tr069-client`, `/ip calea`, `/interface bridge calea`. */
+/** Enterprise Packages — `/dude`, `/tr069-client`, `/ip firewall calea`, `/interface bridge calea`. */
 import { z } from "zod";
 import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -93,22 +93,30 @@ export const enterprisePackagesTools: ToolModule = [
     },
   }),
 
-  // ── CALEA Lawful Intercept — `/ip calea` & `/interface bridge calea` ─────
+  // ── CALEA Lawful Intercept — `/ip firewall calea` & `/interface bridge calea` ─────
   defineTool({
     name: "list_calea_rules",
     title: "List IP & Bridge CALEA Rules",
     annotations: READ,
     description:
-      "Lists CALEA lawful-intercept rules on both IP (`/ip calea print detail`) and Bridge " +
-      "(`/interface bridge calea print detail`). Requires the `calea` package.",
+      "Inspect rule state and counters on `/ip firewall calea` and `/interface bridge calea`. Requires the `calea` package. Omits match conditions and destinations.",
     async handler(_a, ctx) {
       ctx.info("Listing CALEA rules");
-      const ipCalea = await executeMikrotikCommand("/ip calea print detail", ctx);
-      const brCalea = await executeMikrotikCommand("/interface bridge calea print detail", ctx);
-      return [
-        `IP CALEA RULES:\n\n${isEmpty(ipCalea) ? "(none)" : ipCalea}`,
-        `BRIDGE CALEA RULES:\n\n${isEmpty(brCalea) ? "(none)" : brCalea}`,
-      ].join("\n\n");
+      const results: string[] = [];
+      for (const [label, menu] of [
+        ["IP", "/ip firewall calea"],
+        ["BRIDGE", "/interface bridge calea"],
+      ] as const) {
+        const cmd = new Cmd(menu)
+          .raw("print detail")
+          .set("proplist", "chain,action,disabled,invalid,bytes,packets")
+          .raw("without-paging");
+        const raw = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(raw))
+          return `Error: Unable to inspect ${label} CALEA rules. Check package support and permissions.`;
+        results.push(`${label} CALEA RULES:\n\n${isEmpty(raw) ? "(none)" : raw}`);
+      }
+      return results.join("\n\n");
     },
   }),
 ];
