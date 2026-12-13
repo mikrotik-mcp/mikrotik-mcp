@@ -505,4 +505,30 @@ export const schedulerTools: ToolModule = [
       return `Script environment variable '${a.name}' removed successfully.`;
     },
   }),
+  defineTool({
+    name: "list_script_jobs",
+    title: "List Running Script Jobs",
+    annotations: READ,
+    description:
+      "List live /system script job instances and their stable .id, owner, script name, policy and start time. Filters by exact script or owner. Does not read script source. Use list_scripts for stored definitions.",
+    inputSchema: { script: z.string().min(1).optional(), owner: z.string().min(1).optional() },
+    async handler(a, ctx) {
+      const query = new Cmd("/system script job print as-value").set(
+        "proplist",
+        "script,owner,started,policy",
+      );
+      if (a.script || a.owner)
+        query
+          .raw("where")
+          .opt("script", a.script)
+          .raw(a.script && a.owner ? "and" : undefined)
+          .opt("owner", a.owner);
+      const result = await executeMikrotikCommand(
+        new Cmd(`:foreach row in=[${query.build()}] do={:put $row}`).build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: Failed to list script jobs.";
+      return isEmpty(result) ? "No running script jobs." : result;
+    },
+  }),
 ];

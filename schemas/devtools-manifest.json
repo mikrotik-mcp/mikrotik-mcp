@@ -2383,7 +2383,8 @@
         "remove_script",
         "run_script",
         "list_script_environment",
-        "remove_script_environment"
+        "remove_script_environment",
+        "list_script_jobs"
       ]
     },
     {
@@ -12881,6 +12882,18 @@
       "noDevice": false,
       "requires": null,
       "ui": null
+    },
+    {
+      "name": "list_script_jobs",
+      "module": "scheduler",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
     },
     {
       "name": "subscribe_threat_feed",

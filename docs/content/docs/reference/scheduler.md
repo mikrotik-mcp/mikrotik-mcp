@@ -20,6 +20,7 @@ description: "Scheduled jobs and scripts (`/system scheduler`, `/system script`)
 - [Run Script from Repository](#run_script)
 - [List Global Script Environment Variables](#list_script_environment)
 - [Remove Global Script Environment Variable](#remove_script_environment)
+- [List Running Script Jobs](#list_script_jobs)
 
 ## create_scheduler
 
@@ -196,3 +197,14 @@ Removes a live RouterOS `:global` script variable (`/system script environment r
 | Parameter | Required | Definition                                               |
 | --------- | -------- | -------------------------------------------------------- |
 | `name`    | Yes      | Exact global variable name to remove `{"type":"string"}` |
+
+## list_script_jobs
+
+**List Running Script Jobs** · Risk: **read**
+
+List live /system script job instances and their stable .id, owner, script name, policy and start time. Filters by exact script or owner. Does not read script source. Use list_scripts for stored definitions.
+
+| Parameter | Required | Definition                        |
+| --------- | -------- | --------------------------------- |
+| `script`  | No       | `{"type":"string","minLength":1}` |
+| `owner`   | No       | `{"type":"string","minLength":1}` |
