@@ -3,6 +3,7 @@
  * A contents rail on the left, numbered sections, severity chips in place of
  * the emoji marks, and the Mermaid block drawn as a diagram.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import type { ReactNode } from "react";
 import { useMemo, useRef } from "react";
 import { ExplainFlow } from "./explain-flow";
@@ -56,10 +57,12 @@ export function ExplainDoc({ markdown }: { markdown: string }): ReactNode {
   const doc = useMemo(() => readDoc(markdown), [markdown]);
   const refs = useRef<(HTMLElement | null)[]>([]);
   const html = (value: string): ReactNode => (
-    <div
-      className="explain-doc-html"
-      dangerouslySetInnerHTML={{ __html: sanitizeMarkdownHtml(value) }}
-    />
+    <PanelScrollArea orientation="horizontal">
+      <div
+        className="explain-doc-html"
+        dangerouslySetInnerHTML={{ __html: sanitizeMarkdownHtml(value) }}
+      />
+    </PanelScrollArea>
   );
 
   return (

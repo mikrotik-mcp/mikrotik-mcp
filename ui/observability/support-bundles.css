@@ -167,8 +167,6 @@
   font-size: 13px;
 }
 .sb-pre {
-  max-height: 480px;
-  overflow: auto;
   overflow-wrap: anywhere;
 }
 .sb-pre .sb-k {

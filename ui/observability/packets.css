@@ -89,10 +89,6 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.pkt-list {
-  max-height: 532px;
-  overflow-y: auto;
-}
 .pkt-line {
   padding: 5px 18px;
   font-family: var(--font-mt);

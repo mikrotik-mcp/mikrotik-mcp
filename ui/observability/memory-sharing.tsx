@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useState } from "react";
 import { Globe2, Layers3, Network, Plus, Router, ShieldCheck, X } from "lucide-react";
 import type { Entity } from "../../src/memory/types";
@@ -275,39 +276,41 @@ function ScopeForm({
                 {memberError}
               </p>
             )}
-            <div className="memory-members-scroll">
-              <div className="memory-member-list">
-                {choices?.items.map((item) => (
-                  <label key={item.name} className="monitor-check">
-                    <Checkbox
-                      aria-label={`Include ${item.name}`}
-                      checked={members.includes(item.name)}
-                      disabled={
-                        item.name === entity ||
-                        (item.memoryScope ?? "device") !== "device" ||
-                        (!members.includes(item.name) && members.length >= 100)
-                      }
-                      onCheckedChange={(checked) => {
-                        setMembers((old) =>
-                          checked ? [...old, item.name] : old.filter((m) => m !== item.name),
-                        );
-                        setConfirmed(false);
-                        setSaved(false);
-                      }}
-                    />
-                    <span>
-                      {item.name}
-                      <small>{item.entityType}</small>
-                    </span>
-                    <MemoryScopeBadge scope={item.memoryScope} />
-                  </label>
-                ))}
-                {!choices && !memberError && <p role="status">Loading entities…</p>}
-                {choices?.total === 0 && (
-                  <p>No matching entities. Create the device entity first.</p>
-                )}
+            <PanelScrollArea className="max-h-[260px]" orientation="vertical">
+              <div className="memory-members-scroll">
+                <div className="memory-member-list">
+                  {choices?.items.map((item) => (
+                    <label key={item.name} className="monitor-check">
+                      <Checkbox
+                        aria-label={`Include ${item.name}`}
+                        checked={members.includes(item.name)}
+                        disabled={
+                          item.name === entity ||
+                          (item.memoryScope ?? "device") !== "device" ||
+                          (!members.includes(item.name) && members.length >= 100)
+                        }
+                        onCheckedChange={(checked) => {
+                          setMembers((old) =>
+                            checked ? [...old, item.name] : old.filter((m) => m !== item.name),
+                          );
+                          setConfirmed(false);
+                          setSaved(false);
+                        }}
+                      />
+                      <span>
+                        {item.name}
+                        <small>{item.entityType}</small>
+                      </span>
+                      <MemoryScopeBadge scope={item.memoryScope} />
+                    </label>
+                  ))}
+                  {!choices && !memberError && <p role="status">Loading entities…</p>}
+                  {choices?.total === 0 && (
+                    <p>No matching entities. Create the device entity first.</p>
+                  )}
+                </div>
               </div>
-            </div>
+            </PanelScrollArea>
             {choices && choices.total > 50 && (
               <div className="memory-page-controls">
                 <MonitorButton

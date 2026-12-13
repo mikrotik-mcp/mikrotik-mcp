@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { memo, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { Activity, Pause, Play } from "lucide-react";
 import { Area, Bar, CartesianGrid, ComposedChart, XAxis, YAxis } from "recharts";
@@ -239,61 +240,63 @@ export const ActivityChart = memo(
         {first && (
           <details className="activity-data">
             <summary>View interval data</summary>
-            <div className="activity-table-scroll">
-              <table>
-                <caption className="sr-only">Exact counts for every displayed interval</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Interval start</th>
-                    <th scope="col">Successful</th>
-                    <th scope="col">Errors</th>
-                    <th scope="col">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {model.rows.map((row, index) => (
-                    <RowMenu
-                      key={`${row.t}-${index}`}
-                      title={fullTime(row.t)}
-                      sub={`${row.ok.toLocaleString()} successful · ${row.error.toLocaleString()} errors`}
-                      onOpen={() => setOpenRow(index)}
-                      cells={{
-                        start: { value: fullTime(row.t), kind: "time" },
-                        ok: { value: row.ok.toLocaleString() },
-                        error: { value: row.error.toLocaleString() },
-                      }}
-                      row={row}
-                    >
-                      <tr
-                        tabIndex={0}
-                        data-selected={openRow === index || undefined}
-                        onClick={() => setOpenRow(index)}
-                        onKeyDown={(e) => {
-                          if (
-                            e.target === e.currentTarget &&
-                            (e.key === "Enter" || e.key === " ")
-                          ) {
-                            e.preventDefault();
-                            setOpenRow(index);
-                          }
+            <PanelScrollArea className="max-h-[220px]">
+              <div className="activity-table-scroll">
+                <table>
+                  <caption className="sr-only">Exact counts for every displayed interval</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Interval start</th>
+                      <th scope="col">Successful</th>
+                      <th scope="col">Errors</th>
+                      <th scope="col">
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {model.rows.map((row, index) => (
+                      <RowMenu
+                        key={`${row.t}-${index}`}
+                        title={fullTime(row.t)}
+                        sub={`${row.ok.toLocaleString()} successful · ${row.error.toLocaleString()} errors`}
+                        onOpen={() => setOpenRow(index)}
+                        cells={{
+                          start: { value: fullTime(row.t), kind: "time" },
+                          ok: { value: row.ok.toLocaleString() },
+                          error: { value: row.error.toLocaleString() },
                         }}
+                        row={row}
                       >
-                        <th scope="row" data-col="start">
-                          {fullTime(row.t)}
-                        </th>
-                        <td data-col="ok">{row.ok.toLocaleString()}</td>
-                        <td data-col="error">{row.error.toLocaleString()}</td>
-                        <td>
-                          <RowMore />
-                        </td>
-                      </tr>
-                    </RowMenu>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                        <tr
+                          tabIndex={0}
+                          data-selected={openRow === index || undefined}
+                          onClick={() => setOpenRow(index)}
+                          onKeyDown={(e) => {
+                            if (
+                              e.target === e.currentTarget &&
+                              (e.key === "Enter" || e.key === " ")
+                            ) {
+                              e.preventDefault();
+                              setOpenRow(index);
+                            }
+                          }}
+                        >
+                          <th scope="row" data-col="start">
+                            {fullTime(row.t)}
+                          </th>
+                          <td data-col="ok">{row.ok.toLocaleString()}</td>
+                          <td data-col="error">{row.error.toLocaleString()}</td>
+                          <td>
+                            <RowMore />
+                          </td>
+                        </tr>
+                      </RowMenu>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </PanelScrollArea>
           </details>
         )}
         {openRow != null && model.rows[openRow] && (

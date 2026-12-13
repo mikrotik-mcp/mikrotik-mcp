@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { Fragment, useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -170,21 +171,23 @@ export function PromptsView() {
                   {matches.length} of {prompts.length} workflows
                 </span>
               </div>
-              <div className="prompts-cards">
-                {matches.map((p) => (
-                  <WorkflowCard
-                    key={p.name}
-                    prompt={p}
-                    selected={p.name === selected}
-                    onSelect={() => setSelected(p.name)}
-                  />
-                ))}
-                {!matches.length && (
-                  <MonitorEmpty compact title="No matching workflows">
-                    Try another search or category.
-                  </MonitorEmpty>
-                )}
-              </div>
+              <PanelScrollArea className="max-h-[560px]" orientation="vertical">
+                <div className="prompts-cards">
+                  {matches.map((p) => (
+                    <WorkflowCard
+                      key={p.name}
+                      prompt={p}
+                      selected={p.name === selected}
+                      onSelect={() => setSelected(p.name)}
+                    />
+                  ))}
+                  {!matches.length && (
+                    <MonitorEmpty compact title="No matching workflows">
+                      Try another search or category.
+                    </MonitorEmpty>
+                  )}
+                </div>
+              </PanelScrollArea>
               <div className="monitor-foot">
                 {more > 0 ? `Scroll for ${more} more` : `${matches.length} shown`}
                 <span className="flex-1" />
@@ -447,13 +450,14 @@ function PromptComposer({ prompt }: { prompt: PromptTemplate }) {
                 {(text || prompt.body).length.toLocaleString()} characters
               </span>
             </div>
-            <pre
-              tabIndex={0}
-              aria-label="Request preview"
-              className={cn("monitor-pre prompts-pre max-h-[440px] overflow-auto break-words")}
-            >
-              {highlight(text || prompt.body)}
-            </pre>
+            <PanelScrollArea className="max-h-[440px]" viewportProps={{ tabIndex: 0 }}>
+              <pre
+                aria-label="Request preview"
+                className={cn("monitor-pre prompts-pre   break-words")}
+              >
+                {highlight(text || prompt.body)}
+              </pre>
+            </PanelScrollArea>
           </div>
         )}
       </div>

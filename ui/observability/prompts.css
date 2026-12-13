@@ -32,10 +32,8 @@
 
   .prompts-cards {
     display: flex;
-    max-height: 560px;
     flex-direction: column;
     gap: 2px;
-    overflow-y: auto;
     border-top: 1px solid var(--line);
     padding: 8px;
   }

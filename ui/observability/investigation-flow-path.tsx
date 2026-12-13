@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AlertTriangle, ChevronRight, Info, Route, Search } from "lucide-react";
@@ -248,29 +249,31 @@ export function InvestigationFlowPath({
             </div>
             {candidateNote && <p className="inv-hint">{candidateNote}</p>}
             {candidates.length > 0 && (
-              <div className="inv-candidates" aria-label="Recent exported client flows">
-                {candidates.map((item) => (
-                  <button
-                    type="button"
-                    key={`${item.destination}:${item.source_port}:${item.destination_port}:${item.protocol}`}
-                    className="monitor-row grid-cols-[minmax(0,1fr)_auto]"
-                    onClick={() => {
-                      setDestination(item.destination);
-                      setSourcePort(String(item.source_port));
-                      setDestinationPort(String(item.destination_port));
-                      setProtocol(item.protocol);
-                      change();
-                    }}
-                  >
-                    <span className="inv-mono inv-trunc text-foreground">
-                      :{item.source_port} → {item.destination}:{item.destination_port}
-                    </span>
-                    <span className="inv-hint">
-                      {item.protocol.toUpperCase()} · {new Date(item.last).toLocaleTimeString()}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <PanelScrollArea className="max-h-[176px]" orientation="vertical">
+                <div className="inv-candidates" aria-label="Recent exported client flows">
+                  {candidates.map((item) => (
+                    <button
+                      type="button"
+                      key={`${item.destination}:${item.source_port}:${item.destination_port}:${item.protocol}`}
+                      className="monitor-row grid-cols-[minmax(0,1fr)_auto]"
+                      onClick={() => {
+                        setDestination(item.destination);
+                        setSourcePort(String(item.source_port));
+                        setDestinationPort(String(item.destination_port));
+                        setProtocol(item.protocol);
+                        change();
+                      }}
+                    >
+                      <span className="inv-mono inv-trunc text-foreground">
+                        :{item.source_port} → {item.destination}:{item.destination_port}
+                      </span>
+                      <span className="inv-hint">
+                        {item.protocol.toUpperCase()} · {new Date(item.last).toLocaleTimeString()}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </PanelScrollArea>
             )}
             <div className="inv-flow-fields">
               <label className="monitor-fl">

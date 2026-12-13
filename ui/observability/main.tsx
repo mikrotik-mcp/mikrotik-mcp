@@ -61,7 +61,7 @@ import {
   useSidebarCollapsed,
 } from "./dashboard-shell";
 import { CommandPalette } from "./command-palette";
-import { DashboardMain } from "./dashboard-scroll";
+import { DashboardMain, PanelScrollArea } from "./dashboard-scroll";
 import type { PaletteAction } from "./command-palette";
 import { rememberRecentPage } from "./recent-pages";
 import { useThemeToggle } from "./components/beui/registry/components/motion/theme-toggle";
@@ -2360,291 +2360,299 @@ function App(): ReactNode {
                         </div>
 
                         <div className="live-feed-body flex flex-wrap border-t">
-                          <div className="min-w-0 flex-[999_1_560px] overflow-x-auto">
-                            {visible.length === 0 ? (
-                              hasFilters ? (
-                                <MonitorEmpty
-                                  icon={<Search />}
-                                  title="No calls match these filters"
-                                  action={
-                                    <MonitorButton
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={() =>
-                                        setFilter({
-                                          tool: "",
-                                          risk: "",
-                                          device: "",
-                                          status: "",
-                                          q: "",
-                                        })
-                                      }
-                                    >
-                                      Clear filters
-                                    </MonitorButton>
-                                  }
-                                >
-                                  {num(feed.length)} {feed.length === 1 ? "call is" : "calls are"}{" "}
-                                  in memory. Widen the search or reset a filter.
-                                </MonitorEmpty>
-                              ) : (
-                                <MonitorEmpty
-                                  icon={<Radio />}
-                                  title={
-                                    liveMode === "off"
-                                      ? "Live stream offline"
-                                      : "Waiting for the first call"
-                                  }
-                                >
-                                  {liveMode === "off"
-                                    ? "It reconnects on its own."
-                                    : "Calls from any MCP client show up here the moment they finish."}
-                                </MonitorEmpty>
-                              )
-                            ) : (
-                              <PhoneSwitch
-                                phone={
-                                  <FeedPhoneRows
-                                    rows={shownRows}
-                                    hhmm={hhmm}
-                                    onOpen={(e) => void inspect(e)}
-                                  />
-                                }
-                              >
-                                <div className="feed-table max-h-[64vh] overflow-y-auto">
-                                  <div className="monitor-thead live-feed-grid">
-                                    <span className="monitor-check">
-                                      <Checkbox
-                                        aria-label="Select all shown calls"
-                                        checked={
-                                          someShownSelected ? "indeterminate" : allShownSelected
+                          <PanelScrollArea className="flex-[999_1_560px]" orientation="horizontal">
+                            <div className="min-w-0">
+                              {visible.length === 0 ? (
+                                hasFilters ? (
+                                  <MonitorEmpty
+                                    icon={<Search />}
+                                    title="No calls match these filters"
+                                    action={
+                                      <MonitorButton
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() =>
+                                          setFilter({
+                                            tool: "",
+                                            risk: "",
+                                            device: "",
+                                            status: "",
+                                            q: "",
+                                          })
                                         }
-                                        onCheckedChange={toggleSelectAll}
-                                      />
-                                    </span>
-                                    <span>Time</span>
-                                    <span>Tool</span>
-                                    <span>Risk</span>
-                                    <span>Device</span>
-                                    <span className="text-right">Duration</span>
-                                    <span>Result</span>
-                                  </div>
-                                  {shownRows.map((e) => (
-                                    <RowMenu
-                                      key={e.id}
-                                      title={e.tool}
-                                      sub={`${clock(e.ts)} · ${e.device ?? "no router"} · ${formatMs(e.durationMs)}`}
-                                      onOpen={() => void inspect(e)}
-                                      opens={[
-                                        {
-                                          label: "Open full record",
-                                          onSelect: () => void openDetail(e),
-                                        },
-                                      ]}
-                                      cells={{
-                                        tool: {
-                                          value: e.tool,
-                                          kind: "tool",
-                                          filter: () => setFilter((f) => ({ ...f, tool: e.tool })),
-                                          clearFilter: filter.tool
-                                            ? () => setFilter((f) => ({ ...f, tool: "" }))
-                                            : undefined,
-                                          search: () => setFilter((f) => ({ ...f, q: e.tool })),
-                                        },
-                                        risk: {
-                                          value: e.risk,
-                                          kind: "risk",
-                                          filter: () => setFilter((f) => ({ ...f, risk: e.risk })),
-                                          clearFilter: filter.risk
-                                            ? () => setFilter((f) => ({ ...f, risk: "" }))
-                                            : undefined,
-                                        },
-                                        device: e.device
-                                          ? {
-                                              value: e.device,
-                                              kind: "router",
-                                              filter: () =>
-                                                setFilter((f) => ({ ...f, device: e.device! })),
-                                              clearFilter: filter.device
-                                                ? () => setFilter((f) => ({ ...f, device: "" }))
-                                                : undefined,
-                                              open: {
-                                                label: "Open router",
-                                                run: () => setView("devices"),
-                                              },
-                                            }
-                                          : { value: "" },
-                                        time: { value: clock(e.ts), kind: "time" },
-                                        duration: {
-                                          value: formatMs(e.durationMs),
-                                          kind: "duration",
-                                        },
-                                        result: {
-                                          value: e.isError
-                                            ? (e.error ?? "Failed")
-                                            : e.reason || e.output || "OK",
-                                          filter: () =>
-                                            setFilter((f) => ({
-                                              ...f,
-                                              status: e.isError ? "error" : "ok",
-                                            })),
-                                        },
-                                      }}
-                                      copies={[
-                                        { label: "Call ID", value: e.id },
-                                        { label: "Input", value: e.input, hint: "" },
-                                      ]}
-                                      row={e}
-                                      select={{
-                                        selected: selectedIds.has(e.id),
-                                        toggle: () => selectRow(e.id),
-                                        similar: e.device
-                                          ? {
-                                              label: `Select all from ${e.device}`,
-                                              run: () =>
-                                                setSelectedIds(
-                                                  (prev) =>
-                                                    new Set([
-                                                      ...prev,
-                                                      ...shownRows
-                                                        .filter((x) => x.device === e.device)
-                                                        .map((x) => x.id),
-                                                    ]),
-                                                ),
-                                            }
-                                          : undefined,
-                                      }}
-                                      selection={{
-                                        count: selectedIds.size,
-                                        summary: "Export, copy or clear them",
-                                        actions: [
-                                          {
-                                            label: `Export ${selectedIds.size} as CSV`,
-                                            icon: <Download aria-hidden="true" />,
-                                            onSelect: () => exportRows("csv"),
-                                          },
-                                          {
-                                            label: `Copy ${selectedIds.size} call IDs`,
-                                            icon: <Copy aria-hidden="true" />,
-                                            onSelect: () =>
-                                              void navigator.clipboard?.writeText(
-                                                [...selectedIds].join("\n"),
-                                              ),
-                                          },
-                                        ],
-                                        clear: () => setSelectedIds(new Set()),
-                                      }}
-                                    >
-                                      <div
-                                        role="button"
-                                        tabIndex={0}
-                                        aria-label={`${e.tool}, ${e.isError ? "failed" : "ok"}, ${clock(e.ts)}`}
-                                        className="monitor-row live-feed-grid"
-                                        data-failed={
-                                          (e.isError && inspected?.id !== e.id) || undefined
-                                        }
-                                        data-selected={inspected?.id === e.id || undefined}
-                                        onClick={() => void inspect(e)}
-                                        onKeyDown={(ev) => {
-                                          if (ev.key === "Enter" || ev.key === " ") {
-                                            ev.preventDefault();
-                                            void inspect(e);
-                                          }
-                                        }}
                                       >
-                                        <span
-                                          className="monitor-check"
-                                          onPointerDown={(ev) => {
-                                            shiftHeldRef.current = ev.shiftKey;
-                                          }}
-                                          onClick={(ev) => ev.stopPropagation()}
-                                        >
+                                        Clear filters
+                                      </MonitorButton>
+                                    }
+                                  >
+                                    {num(feed.length)} {feed.length === 1 ? "call is" : "calls are"}{" "}
+                                    in memory. Widen the search or reset a filter.
+                                  </MonitorEmpty>
+                                ) : (
+                                  <MonitorEmpty
+                                    icon={<Radio />}
+                                    title={
+                                      liveMode === "off"
+                                        ? "Live stream offline"
+                                        : "Waiting for the first call"
+                                    }
+                                  >
+                                    {liveMode === "off"
+                                      ? "It reconnects on its own."
+                                      : "Calls from any MCP client show up here the moment they finish."}
+                                  </MonitorEmpty>
+                                )
+                              ) : (
+                                <PhoneSwitch
+                                  phone={
+                                    <FeedPhoneRows
+                                      rows={shownRows}
+                                      hhmm={hhmm}
+                                      onOpen={(e) => void inspect(e)}
+                                    />
+                                  }
+                                >
+                                  <PanelScrollArea className="max-h-[64vh]" orientation="vertical">
+                                    <div className="feed-table">
+                                      <div className="monitor-thead live-feed-grid">
+                                        <span className="monitor-check">
                                           <Checkbox
-                                            aria-label="Select call (Shift-click selects a range)"
-                                            checked={selectedIds.has(e.id)}
-                                            onCheckedChange={() => selectRow(e.id)}
+                                            aria-label="Select all shown calls"
+                                            checked={
+                                              someShownSelected ? "indeterminate" : allShownSelected
+                                            }
+                                            onCheckedChange={toggleSelectAll}
                                           />
                                         </span>
-                                        <span
-                                          data-col="time"
-                                          className="text-muted-foreground font-mono text-[12px]"
-                                        >
-                                          {hhmm(e.ts)}
-                                        </span>
-                                        <span
-                                          data-col="tool"
-                                          className="p truncate font-mono text-[12px]"
-                                          title={`${e.tool} · call ID ${e.id}`}
-                                        >
-                                          {e.tool}
-                                        </span>
-                                        <span data-col="risk">
-                                          <RiskBadge risk={e.risk} short />
-                                        </span>
-                                        <span
-                                          data-col="device"
-                                          className="text-muted-foreground truncate font-mono text-[12px]"
-                                        >
-                                          {e.device ?? "—"}
-                                        </span>
-                                        <span
-                                          data-col="duration"
-                                          className="text-fg-secondary text-right tabular-nums"
-                                        >
-                                          {formatMs(e.durationMs)}
-                                        </span>
-                                        <span
-                                          data-col="result"
-                                          className="flex min-w-0 items-center gap-2"
-                                        >
-                                          <StatusDot tone={e.isError ? "bad" : "good"} />
-                                          <span
-                                            className={cn(
-                                              "truncate",
-                                              e.isError ? "text-destructive" : "text-fg-secondary",
-                                            )}
-                                          >
-                                            {e.isError
-                                              ? (e.error ?? "Failed")
-                                              : e.reason || e.output || "OK"}
-                                          </span>
-                                        </span>
-                                        <RowMore />
+                                        <span>Time</span>
+                                        <span>Tool</span>
+                                        <span>Risk</span>
+                                        <span>Device</span>
+                                        <span className="text-right">Duration</span>
+                                        <span>Result</span>
                                       </div>
-                                    </RowMenu>
-                                  ))}
-                                </div>
-                              </PhoneSwitch>
-                            )}
-                            <div className="monitor-foot">
-                              <PhoneSwitch
-                                phone={
-                                  <span className="flex-1 tabular-nums">
-                                    {num(shownRows.length)} of {num(feed.length)}
+                                      {shownRows.map((e) => (
+                                        <RowMenu
+                                          key={e.id}
+                                          title={e.tool}
+                                          sub={`${clock(e.ts)} · ${e.device ?? "no router"} · ${formatMs(e.durationMs)}`}
+                                          onOpen={() => void inspect(e)}
+                                          opens={[
+                                            {
+                                              label: "Open full record",
+                                              onSelect: () => void openDetail(e),
+                                            },
+                                          ]}
+                                          cells={{
+                                            tool: {
+                                              value: e.tool,
+                                              kind: "tool",
+                                              filter: () =>
+                                                setFilter((f) => ({ ...f, tool: e.tool })),
+                                              clearFilter: filter.tool
+                                                ? () => setFilter((f) => ({ ...f, tool: "" }))
+                                                : undefined,
+                                              search: () => setFilter((f) => ({ ...f, q: e.tool })),
+                                            },
+                                            risk: {
+                                              value: e.risk,
+                                              kind: "risk",
+                                              filter: () =>
+                                                setFilter((f) => ({ ...f, risk: e.risk })),
+                                              clearFilter: filter.risk
+                                                ? () => setFilter((f) => ({ ...f, risk: "" }))
+                                                : undefined,
+                                            },
+                                            device: e.device
+                                              ? {
+                                                  value: e.device,
+                                                  kind: "router",
+                                                  filter: () =>
+                                                    setFilter((f) => ({ ...f, device: e.device! })),
+                                                  clearFilter: filter.device
+                                                    ? () => setFilter((f) => ({ ...f, device: "" }))
+                                                    : undefined,
+                                                  open: {
+                                                    label: "Open router",
+                                                    run: () => setView("devices"),
+                                                  },
+                                                }
+                                              : { value: "" },
+                                            time: { value: clock(e.ts), kind: "time" },
+                                            duration: {
+                                              value: formatMs(e.durationMs),
+                                              kind: "duration",
+                                            },
+                                            result: {
+                                              value: e.isError
+                                                ? (e.error ?? "Failed")
+                                                : e.reason || e.output || "OK",
+                                              filter: () =>
+                                                setFilter((f) => ({
+                                                  ...f,
+                                                  status: e.isError ? "error" : "ok",
+                                                })),
+                                            },
+                                          }}
+                                          copies={[
+                                            { label: "Call ID", value: e.id },
+                                            { label: "Input", value: e.input, hint: "" },
+                                          ]}
+                                          row={e}
+                                          select={{
+                                            selected: selectedIds.has(e.id),
+                                            toggle: () => selectRow(e.id),
+                                            similar: e.device
+                                              ? {
+                                                  label: `Select all from ${e.device}`,
+                                                  run: () =>
+                                                    setSelectedIds(
+                                                      (prev) =>
+                                                        new Set([
+                                                          ...prev,
+                                                          ...shownRows
+                                                            .filter((x) => x.device === e.device)
+                                                            .map((x) => x.id),
+                                                        ]),
+                                                    ),
+                                                }
+                                              : undefined,
+                                          }}
+                                          selection={{
+                                            count: selectedIds.size,
+                                            summary: "Export, copy or clear them",
+                                            actions: [
+                                              {
+                                                label: `Export ${selectedIds.size} as CSV`,
+                                                icon: <Download aria-hidden="true" />,
+                                                onSelect: () => exportRows("csv"),
+                                              },
+                                              {
+                                                label: `Copy ${selectedIds.size} call IDs`,
+                                                icon: <Copy aria-hidden="true" />,
+                                                onSelect: () =>
+                                                  void navigator.clipboard?.writeText(
+                                                    [...selectedIds].join("\n"),
+                                                  ),
+                                              },
+                                            ],
+                                            clear: () => setSelectedIds(new Set()),
+                                          }}
+                                        >
+                                          <div
+                                            role="button"
+                                            tabIndex={0}
+                                            aria-label={`${e.tool}, ${e.isError ? "failed" : "ok"}, ${clock(e.ts)}`}
+                                            className="monitor-row live-feed-grid"
+                                            data-failed={
+                                              (e.isError && inspected?.id !== e.id) || undefined
+                                            }
+                                            data-selected={inspected?.id === e.id || undefined}
+                                            onClick={() => void inspect(e)}
+                                            onKeyDown={(ev) => {
+                                              if (ev.key === "Enter" || ev.key === " ") {
+                                                ev.preventDefault();
+                                                void inspect(e);
+                                              }
+                                            }}
+                                          >
+                                            <span
+                                              className="monitor-check"
+                                              onPointerDown={(ev) => {
+                                                shiftHeldRef.current = ev.shiftKey;
+                                              }}
+                                              onClick={(ev) => ev.stopPropagation()}
+                                            >
+                                              <Checkbox
+                                                aria-label="Select call (Shift-click selects a range)"
+                                                checked={selectedIds.has(e.id)}
+                                                onCheckedChange={() => selectRow(e.id)}
+                                              />
+                                            </span>
+                                            <span
+                                              data-col="time"
+                                              className="text-muted-foreground font-mono text-[12px]"
+                                            >
+                                              {hhmm(e.ts)}
+                                            </span>
+                                            <span
+                                              data-col="tool"
+                                              className="p truncate font-mono text-[12px]"
+                                              title={`${e.tool} · call ID ${e.id}`}
+                                            >
+                                              {e.tool}
+                                            </span>
+                                            <span data-col="risk">
+                                              <RiskBadge risk={e.risk} short />
+                                            </span>
+                                            <span
+                                              data-col="device"
+                                              className="text-muted-foreground truncate font-mono text-[12px]"
+                                            >
+                                              {e.device ?? "—"}
+                                            </span>
+                                            <span
+                                              data-col="duration"
+                                              className="text-fg-secondary text-right tabular-nums"
+                                            >
+                                              {formatMs(e.durationMs)}
+                                            </span>
+                                            <span
+                                              data-col="result"
+                                              className="flex min-w-0 items-center gap-2"
+                                            >
+                                              <StatusDot tone={e.isError ? "bad" : "good"} />
+                                              <span
+                                                className={cn(
+                                                  "truncate",
+                                                  e.isError
+                                                    ? "text-destructive"
+                                                    : "text-fg-secondary",
+                                                )}
+                                              >
+                                                {e.isError
+                                                  ? (e.error ?? "Failed")
+                                                  : e.reason || e.output || "OK"}
+                                              </span>
+                                            </span>
+                                            <RowMore />
+                                          </div>
+                                        </RowMenu>
+                                      ))}
+                                    </div>
+                                  </PanelScrollArea>
+                                </PhoneSwitch>
+                              )}
+                              <div className="monitor-foot">
+                                <PhoneSwitch
+                                  phone={
+                                    <span className="flex-1 tabular-nums">
+                                      {num(shownRows.length)} of {num(feed.length)}
+                                    </span>
+                                  }
+                                >
+                                  <span className="tabular-nums">
+                                    Showing {num(shownRows.length)} of {num(feed.length)} in memory
                                   </span>
-                                }
-                              >
-                                <span className="tabular-nums">
-                                  Showing {num(shownRows.length)} of {num(feed.length)} in memory
-                                </span>
-                                <span className="flex-1" />
-                                <span>Need an older call?</span>
-                              </PhoneSwitch>
-                              <button
-                                type="button"
-                                className="text-brand font-medium hover:underline"
-                                aria-expanded={lookupOpen}
-                                onClick={() => setLookupOpen((o) => !o)}
-                              >
-                                Find by call ID
-                              </button>
-                            </div>
-                            {lookupOpen && (
-                              <div className="border-t px-5 py-4">
-                                <ToolCallLookup onFound={setSelected} />
+                                  <span className="flex-1" />
+                                  <span>Need an older call?</span>
+                                </PhoneSwitch>
+                                <button
+                                  type="button"
+                                  className="text-brand font-medium hover:underline"
+                                  aria-expanded={lookupOpen}
+                                  onClick={() => setLookupOpen((o) => !o)}
+                                >
+                                  Find by call ID
+                                </button>
                               </div>
-                            )}
-                          </div>
+                              {lookupOpen && (
+                                <div className="border-t px-5 py-4">
+                                  <ToolCallLookup onFound={setSelected} />
+                                </div>
+                              )}
+                            </div>
+                          </PanelScrollArea>
                           {inspected && (
                             <FeedInspector
                               event={inspected}

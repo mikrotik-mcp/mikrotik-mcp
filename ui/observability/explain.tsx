@@ -13,6 +13,7 @@
  *     them rather than a line diff.
  *   • **Export**: copy or download the Markdown in one click.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import "./explain.css";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
@@ -219,54 +220,56 @@ function WansPanel({ n }: { n: DeviceNarrativePayload }): ReactNode {
   const cur = open != null ? n.wans[open] : undefined;
   return (
     <MonitorPanel title="WANs" description="How the router reaches the internet." flush>
-      <div className="explain-table">
-        <div className={`monitor-thead ${WAN_GRID}`}>
-          <span>WAN</span>
-          <span>Addressing</span>
-          <span>Gateway</span>
-          <span>NAT</span>
-          <span />
-        </div>
-        {n.wans.length === 0 ? (
-          <div className="monitor-row explain-row-empty">No WAN found in this export.</div>
-        ) : (
-          n.wans.map((w, i) => (
-            <RowMenu
-              key={`${w.interface}-${w.addressing}`}
-              title={w.interface}
-              sub={wanAddressing(n, w)}
-              onOpen={() => setOpen(i)}
-              cells={{
-                wan: { value: w.interface },
-                addressing: { value: wanAddressing(n, w) },
-                gateway: { value: w.gateway ?? "", kind: "ip" },
-                nat: { value: w.nat },
-              }}
-              copies={[{ label: "Interface", value: w.interface }]}
-              row={w}
-            >
-              <div
-                className={`monitor-row ${WAN_GRID} cursor-pointer`}
-                {...rowProps(() => setOpen(i), open === i)}
+      <PanelScrollArea orientation="horizontal">
+        <div className="explain-table">
+          <div className={`monitor-thead ${WAN_GRID}`}>
+            <span>WAN</span>
+            <span>Addressing</span>
+            <span>Gateway</span>
+            <span>NAT</span>
+            <span />
+          </div>
+          {n.wans.length === 0 ? (
+            <div className="monitor-row explain-row-empty">No WAN found in this export.</div>
+          ) : (
+            n.wans.map((w, i) => (
+              <RowMenu
+                key={`${w.interface}-${w.addressing}`}
+                title={w.interface}
+                sub={wanAddressing(n, w)}
+                onOpen={() => setOpen(i)}
+                cells={{
+                  wan: { value: w.interface },
+                  addressing: { value: wanAddressing(n, w) },
+                  gateway: { value: w.gateway ?? "", kind: "ip" },
+                  nat: { value: w.nat },
+                }}
+                copies={[{ label: "Interface", value: w.interface }]}
+                row={w}
               >
-                <span data-col="wan" className="trunc">
-                  <span className="mono p">{w.interface}</span>
-                </span>
-                <span data-col="addressing" className="trunc">
-                  {wanAddressing(n, w)}
-                </span>
-                <span data-col="gateway" className="trunc">
-                  <span className="mono">{w.gateway ?? "—"}</span>
-                </span>
-                <span data-col="nat" className="trunc">
-                  {w.nat}
-                </span>
-                <RowMore />
-              </div>
-            </RowMenu>
-          ))
-        )}
-      </div>
+                <div
+                  className={`monitor-row ${WAN_GRID} cursor-pointer`}
+                  {...rowProps(() => setOpen(i), open === i)}
+                >
+                  <span data-col="wan" className="trunc">
+                    <span className="mono p">{w.interface}</span>
+                  </span>
+                  <span data-col="addressing" className="trunc">
+                    {wanAddressing(n, w)}
+                  </span>
+                  <span data-col="gateway" className="trunc">
+                    <span className="mono">{w.gateway ?? "—"}</span>
+                  </span>
+                  <span data-col="nat" className="trunc">
+                    {w.nat}
+                  </span>
+                  <RowMore />
+                </div>
+              </RowMenu>
+            ))
+          )}
+        </div>
+      </PanelScrollArea>
       <RowDrawer
         open={Boolean(cur)}
         onClose={() => setOpen(null)}
@@ -302,63 +305,65 @@ function SubnetsPanel({ n }: { n: DeviceNarrativePayload }): ReactNode {
   const cur = open != null ? n.subnets[open] : undefined;
   return (
     <MonitorPanel title="Subnets" description="Addressing and DHCP per interface." flush>
-      <div className="explain-table">
-        <div className={`monitor-thead ${SUBNET_GRID}`}>
-          <span>Subnet</span>
-          <span>Interface</span>
-          <span>DHCP</span>
-          <span>Reserved</span>
-          <span />
-        </div>
-        {n.subnets.length === 0 ? (
-          <div className="monitor-row explain-row-empty">No subnets found in this export.</div>
-        ) : (
-          n.subnets.map((s, i) => (
-            <RowMenu
-              key={`${s.cidr}-${s.interface}`}
-              title={s.cidr}
-              sub={s.interface}
-              onOpen={() => setOpen(i)}
-              cells={{
-                subnet: { value: s.cidr, kind: "ip" },
-                interface: { value: s.interface },
-                dhcp: { value: dhcpText(s) },
-                reserved: { value: String(s.reservations.length) },
-              }}
-              copies={[
-                { label: "Subnet", value: s.cidr },
-                { label: "Interface", value: s.interface },
-              ]}
-              row={s}
-            >
-              <div
-                className={`monitor-row ${SUBNET_GRID} cursor-pointer`}
-                {...rowProps(() => setOpen(i), open === i)}
+      <PanelScrollArea orientation="horizontal">
+        <div className="explain-table">
+          <div className={`monitor-thead ${SUBNET_GRID}`}>
+            <span>Subnet</span>
+            <span>Interface</span>
+            <span>DHCP</span>
+            <span>Reserved</span>
+            <span />
+          </div>
+          {n.subnets.length === 0 ? (
+            <div className="monitor-row explain-row-empty">No subnets found in this export.</div>
+          ) : (
+            n.subnets.map((s, i) => (
+              <RowMenu
+                key={`${s.cidr}-${s.interface}`}
+                title={s.cidr}
+                sub={s.interface}
+                onOpen={() => setOpen(i)}
+                cells={{
+                  subnet: { value: s.cidr, kind: "ip" },
+                  interface: { value: s.interface },
+                  dhcp: { value: dhcpText(s) },
+                  reserved: { value: String(s.reservations.length) },
+                }}
+                copies={[
+                  { label: "Subnet", value: s.cidr },
+                  { label: "Interface", value: s.interface },
+                ]}
+                row={s}
               >
-                <span data-col="subnet" className="trunc">
-                  <span className="mono p">{s.cidr}</span>
-                </span>
-                <span data-col="interface" className="trunc">
-                  <span className="mono">{s.interface}</span>
-                  {s.vlanId != null && (
-                    <>
-                      {" "}
-                      <span className="monitor-chip">vlan {s.vlanId}</span>
-                    </>
-                  )}
-                </span>
-                <span data-col="dhcp" className="trunc">
-                  {s.dhcp ? dhcpText(s) : <span className="text-faint">none</span>}
-                </span>
-                <span data-col="reserved" className="trunc">
-                  <span className="num">{s.reservations.length}</span>
-                </span>
-                <RowMore />
-              </div>
-            </RowMenu>
-          ))
-        )}
-      </div>
+                <div
+                  className={`monitor-row ${SUBNET_GRID} cursor-pointer`}
+                  {...rowProps(() => setOpen(i), open === i)}
+                >
+                  <span data-col="subnet" className="trunc">
+                    <span className="mono p">{s.cidr}</span>
+                  </span>
+                  <span data-col="interface" className="trunc">
+                    <span className="mono">{s.interface}</span>
+                    {s.vlanId != null && (
+                      <>
+                        {" "}
+                        <span className="monitor-chip">vlan {s.vlanId}</span>
+                      </>
+                    )}
+                  </span>
+                  <span data-col="dhcp" className="trunc">
+                    {s.dhcp ? dhcpText(s) : <span className="text-faint">none</span>}
+                  </span>
+                  <span data-col="reserved" className="trunc">
+                    <span className="num">{s.reservations.length}</span>
+                  </span>
+                  <RowMore />
+                </div>
+              </RowMenu>
+            ))
+          )}
+        </div>
+      </PanelScrollArea>
       <RowDrawer
         open={Boolean(cur)}
         onClose={() => setOpen(null)}

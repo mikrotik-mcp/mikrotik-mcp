@@ -130,8 +130,6 @@
   color: var(--foreground);
 }
 .activity-table-scroll {
-  max-height: 220px;
-  overflow: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
   margin-top: 8px;

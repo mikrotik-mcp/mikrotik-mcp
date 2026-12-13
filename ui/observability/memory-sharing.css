@@ -144,10 +144,6 @@
     font-family: var(--font-mt);
     font-size: 11px;
   }
-  .memory-members-scroll {
-    max-height: 260px;
-    overflow-y: auto;
-  }
   .memory-member-list {
     display: flex;
     flex-direction: column;

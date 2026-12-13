@@ -4,6 +4,7 @@
  * the same tool, and its actions. "Open full record" opens the existing detail
  * drawer with logs.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Copy, ExternalLink, FileJson, TriangleAlert } from "lucide-react";
@@ -107,16 +108,20 @@ export function FeedInspector({
       label="Input"
       aside={inputLines ? `${inputLines} ${inputLines === 1 ? "line" : "lines"}` : undefined}
     >
-      <pre className="monitor-pre live-feed-pre break-words">
-        {prettyInput(event.input) || "No input"}
-      </pre>
+      <PanelScrollArea className="max-h-[360px]">
+        <pre className="monitor-pre live-feed-pre break-words">
+          {prettyInput(event.input) || "No input"}
+        </pre>
+      </PanelScrollArea>
     </DetailBlock>
   );
   const output = !event.isError && (
     <DetailBlock label="Output" aside={formatBytes(event.outputBytes)}>
-      <pre className="monitor-pre break-words">
-        {event.output ? highlightDeviceOutput(event.output) : "No output"}
-      </pre>
+      <PanelScrollArea className="max-h-[360px]">
+        <pre className="monitor-pre break-words">
+          {event.output ? highlightDeviceOutput(event.output) : "No output"}
+        </pre>
+      </PanelScrollArea>
     </DetailBlock>
   );
 

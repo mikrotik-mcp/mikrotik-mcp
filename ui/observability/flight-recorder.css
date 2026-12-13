@@ -134,10 +134,6 @@
 }
 
 /* Evidence timeline rows. */
-.flight-timeline {
-  max-height: 640px;
-  overflow-y: auto;
-}
 .monitor-row.flight-event {
   grid-template-columns: 70px 14px minmax(0, 1fr) 110px;
 }

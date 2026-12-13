@@ -152,10 +152,6 @@
   font: 12px/1.5 var(--font-mt);
   color: var(--muted-foreground);
 }
-.feedback-rows {
-  overflow-y: auto;
-  max-height: 68vh;
-}
 .feedback-row {
   padding: 16px 20px;
   border-bottom: 1px solid var(--line);
@@ -206,11 +202,15 @@
 .feedback-reader .feedback-pane-head > :last-child {
   margin-left: auto;
 }
+.feedback-detail-scroll {
+  max-height: 72vh;
+}
+.feedback-queue-scroll {
+  max-height: 68vh;
+}
 .feedback-paper {
   width: 100%;
   padding: clamp(20px, 2.8cqw, 40px);
-  max-height: 72vh;
-  overflow: auto;
   overflow-wrap: anywhere;
 }
 .feedback-paper > * {
@@ -327,8 +327,8 @@
     width: 14px;
     height: 14px;
   }
-  .feedback-paper,
-  .feedback-rows {
+  .feedback-detail-scroll,
+  .feedback-queue-scroll {
     max-height: none;
   }
 }
@@ -403,5 +403,5 @@
 }
 .feedback-action-menu {
   max-height: var(--radix-dropdown-menu-content-available-height);
-  overflow-y: auto;
+  overflow: hidden;
 }

@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { api } from "./api";
 import { LoadingState } from "./loading-state";
 import { useEffect, useState } from "react";
@@ -384,21 +385,23 @@ export function FlightRecorderView() {
               : "MCP tool events are unavailable: dashboard recording is off."}
           </MonitorNote>
           <MonitorPanel title="Evidence timeline" description="Newest first." flush>
-            <ol className="flight-timeline">
-              {timeline.map((e) => (
-                <li key={e.key} className="monitor-row flight-event">
-                  <time className="flight-event-t" dateTime={new Date(e.at).toISOString()}>
-                    {clock(e.at)}
-                  </time>
-                  <StatusDot tone={e.tone} />
-                  <span className="flight-event-main">
-                    <span className={e.mono ? "p flight-mono" : "p"}>{e.title}</span>
-                    {e.detail && <span className="monitor-hint">{e.detail}</span>}
-                  </span>
-                  <span className="monitor-chip flight-event-src">{e.source}</span>
-                </li>
-              ))}
-            </ol>
+            <PanelScrollArea className="max-h-[640px]" orientation="vertical">
+              <ol className="flight-timeline">
+                {timeline.map((e) => (
+                  <li key={e.key} className="monitor-row flight-event">
+                    <time className="flight-event-t" dateTime={new Date(e.at).toISOString()}>
+                      {clock(e.at)}
+                    </time>
+                    <StatusDot tone={e.tone} />
+                    <span className="flight-event-main">
+                      <span className={e.mono ? "p flight-mono" : "p"}>{e.title}</span>
+                      {e.detail && <span className="monitor-hint">{e.detail}</span>}
+                    </span>
+                    <span className="monitor-chip flight-event-src">{e.source}</span>
+                  </li>
+                ))}
+              </ol>
+            </PanelScrollArea>
             <div className="monitor-foot">
               {timeline.length
                 ? `${timeline.length} ${timeline.length === 1 ? "event" : "events"} in this window. An empty window would not prove that nothing changed.`

@@ -6,6 +6,7 @@
  * opening this page under pressure needs. Rules, channels and delivery history
  * follow. "New rule" opens the rule editor (alerts-rule-editor.tsx).
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
@@ -646,7 +647,9 @@ export function AlertsView(): ReactNode {
         />
         {h.body && (
           <DetailBlock label="Message">
-            <pre className="monitor-pre break-words">{h.body}</pre>
+            <PanelScrollArea className="max-h-[360px]">
+              <pre className="monitor-pre break-words">{h.body}</pre>
+            </PanelScrollArea>
           </DetailBlock>
         )}
       </RowDrawer>

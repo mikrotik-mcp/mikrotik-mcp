@@ -2,6 +2,7 @@
  * Approvals: the changes that wait for a person. Shown on the Access page when
  * approvals are on. Approve lets the model run that one call; Reject tells it no.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import type { ApprovalRequest } from "../../src/core/approvals";
@@ -78,7 +79,9 @@ export function ApprovalsPanel(): ReactNode {
               </span>
             </div>
             {request.reason && <p className="approvals-reason">Reason given: {request.reason}</p>}
-            <pre className="approvals-args">{JSON.stringify(request.args, null, 2)}</pre>
+            <PanelScrollArea className="max-h-[180px]">
+              <pre className="approvals-args">{JSON.stringify(request.args, null, 2)}</pre>
+            </PanelScrollArea>
             <div className="approvals-actions">
               <MonitorButton
                 variant="primary"

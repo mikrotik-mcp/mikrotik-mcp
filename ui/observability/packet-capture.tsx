@@ -3,6 +3,7 @@
  * approved Packets board: header with the capture state, four KPIs, protocol
  * mix and top talkers on the left, the decoded stream on the right.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import "./monitoring.css";
 import "./packets.css";
 import { useEffect, useRef, useState } from "react";
@@ -288,57 +289,59 @@ export function PacketCapture(): ReactNode {
           {packets.length === 0 ? (
             <p className="pkt-waiting">Waiting for packets…</p>
           ) : (
-            <div ref={list} className="pkt-list">
-              {packets.map((p, i) => {
-                const name = p.protocol ?? p.ethType;
-                const open = (): void => setOpened(p);
-                return (
-                  <RowMenu
-                    key={`${p.ts}-${i}`}
-                    title={`${name} · ${p.len} bytes`}
-                    sub={stamp(p.ts)}
-                    onOpen={open}
-                    cells={{
-                      time: { value: stamp(p.ts), kind: "time" },
-                      proto: { value: name },
-                      len: { value: String(p.len) },
-                      info: { value: p.info },
-                    }}
-                    copies={[
-                      ...(p.src ? [{ label: "Source", value: p.src }] : []),
-                      ...(p.dst ? [{ label: "Destination", value: p.dst }] : []),
-                      { label: "Summary", value: p.info, hint: "" },
-                    ]}
-                    row={p}
-                  >
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`${name}, ${p.len} bytes, ${stamp(p.ts)}`}
-                      data-pk={packetKey(p)}
-                      data-selected={(opened && packetKey(opened) === packetKey(p)) || undefined}
-                      className="pkt-cols pkt-line"
-                      style={protoStyle(p.protocol)}
-                      onClick={open}
-                      onKeyDown={(ev) => {
-                        if (ev.key === "Enter") {
-                          ev.preventDefault();
-                          open();
-                        }
+            <PanelScrollArea className="max-h-[532px]" orientation="vertical">
+              <div ref={list} className="pkt-list">
+                {packets.map((p, i) => {
+                  const name = p.protocol ?? p.ethType;
+                  const open = (): void => setOpened(p);
+                  return (
+                    <RowMenu
+                      key={`${p.ts}-${i}`}
+                      title={`${name} · ${p.len} bytes`}
+                      sub={stamp(p.ts)}
+                      onOpen={open}
+                      cells={{
+                        time: { value: stamp(p.ts), kind: "time" },
+                        proto: { value: name },
+                        len: { value: String(p.len) },
+                        info: { value: p.info },
                       }}
+                      copies={[
+                        ...(p.src ? [{ label: "Source", value: p.src }] : []),
+                        ...(p.dst ? [{ label: "Destination", value: p.dst }] : []),
+                        { label: "Summary", value: p.info, hint: "" },
+                      ]}
+                      row={p}
                     >
-                      <span data-col="time">{stamp(p.ts)}</span>
-                      <span data-col="proto">{name}</span>
-                      <span data-col="len" className="pkt-right">
-                        {p.len}
-                      </span>
-                      <span data-col="info">{p.info}</span>
-                      <RowMore />
-                    </div>
-                  </RowMenu>
-                );
-              })}
-            </div>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${name}, ${p.len} bytes, ${stamp(p.ts)}`}
+                        data-pk={packetKey(p)}
+                        data-selected={(opened && packetKey(opened) === packetKey(p)) || undefined}
+                        className="pkt-cols pkt-line"
+                        style={protoStyle(p.protocol)}
+                        onClick={open}
+                        onKeyDown={(ev) => {
+                          if (ev.key === "Enter") {
+                            ev.preventDefault();
+                            open();
+                          }
+                        }}
+                      >
+                        <span data-col="time">{stamp(p.ts)}</span>
+                        <span data-col="proto">{name}</span>
+                        <span data-col="len" className="pkt-right">
+                          {p.len}
+                        </span>
+                        <span data-col="info">{p.info}</span>
+                        <RowMore />
+                      </div>
+                    </RowMenu>
+                  );
+                })}
+              </div>
+            </PanelScrollArea>
           )}
           <div className="monitor-foot">
             <StatusDot tone={stats.running ? "good" : "default"} pulse={stats.running} />

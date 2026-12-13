@@ -52,7 +52,6 @@
 }
 .sim-state .monitor-seg {
   max-width: 100%;
-  overflow-x: auto;
 }
 
 /* The verdict: a toned note with the answer in 18px capitals. */

@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Check, Download, Eye, Trash2, TriangleAlert, X } from "lucide-react";
@@ -374,13 +375,12 @@ function Bundles({ device }: { device: string }) {
                     <b>This is the export</b>
                     <span className="monitor-chip">MINIMISED / v1</span>
                   </div>
-                  <pre
-                    aria-label="Support report preview"
-                    tabIndex={0}
-                    className="monitor-pre sb-pre"
+                  <PanelScrollArea
+                    className="max-h-[480px]"
+                    viewportProps={{ "aria-label": "Support report preview", tabIndex: 0 }}
                   >
-                    {highlightJson(selected.report)}
-                  </pre>
+                    <pre className="monitor-pre sb-pre">{highlightJson(selected.report)}</pre>
+                  </PanelScrollArea>
                   <p className="monitor-hint sb-digest">SHA-256 · {selected.digest}</p>
                   <Checkbox
                     checked={reviewed}

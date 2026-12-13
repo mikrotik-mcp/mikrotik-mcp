@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
@@ -106,77 +107,89 @@ export function InvestigationClients({
         )}
       </div>
       {!loading && !failed && options.length > 0 && (
-        <div className="inv-picker-list">
-          {options.map((c) => {
-            const identifier = clientIdentifier(c);
-            const selected = identifier.toLowerCase() === value.trim().toLowerCase();
-            const name = c.host || "Unnamed client";
-            const pick = (): void => {
-              if (!disabled) onSelect(identifier);
-            };
-            return (
-              <RowMenu
-                key={keyOf(c)}
-                title={name}
-                sub={[c.ip || "No IPv4", c.mac].filter(Boolean).join(" · ")}
-                onOpen={() => setOpenKey(keyOf(c))}
-                cells={{
-                  host: { value: c.host, search: c.host ? () => setQuery(c.host) : undefined },
-                  ip: { value: c.ip, kind: "ip", search: c.ip ? () => setQuery(c.ip) : undefined },
-                  mac: {
-                    value: c.mac,
-                    kind: "id",
-                    search: c.mac ? () => setQuery(c.mac) : undefined,
-                  },
-                  iface: {
-                    value: c.iface,
-                    search: c.iface ? () => setQuery(c.iface) : undefined,
-                  },
-                }}
-                copies={[
-                  ...(c.ip ? [{ label: "IP address", value: c.ip }] : []),
-                  ...(c.mac ? [{ label: "MAC address", value: c.mac }] : []),
-                ]}
-                row={c}
-                actions={
-                  identifier
-                    ? [{ label: "Use this client", onSelect: pick, disabled: disabled || selected }]
-                    : undefined
-                }
-              >
-                <div
-                  role="button"
-                  tabIndex={disabled ? -1 : 0}
-                  aria-disabled={disabled || undefined}
-                  aria-pressed={selected}
-                  data-selected={selected || undefined}
-                  onClick={pick}
-                  onKeyDown={(ev) => {
-                    if (ev.key === "Enter" || ev.key === " ") {
-                      ev.preventDefault();
-                      pick();
-                    }
+        <PanelScrollArea className="max-h-[176px]" orientation="vertical">
+          <div className="inv-picker-list">
+            {options.map((c) => {
+              const identifier = clientIdentifier(c);
+              const selected = identifier.toLowerCase() === value.trim().toLowerCase();
+              const name = c.host || "Unnamed client";
+              const pick = (): void => {
+                if (!disabled) onSelect(identifier);
+              };
+              return (
+                <RowMenu
+                  key={keyOf(c)}
+                  title={name}
+                  sub={[c.ip || "No IPv4", c.mac].filter(Boolean).join(" · ")}
+                  onOpen={() => setOpenKey(keyOf(c))}
+                  cells={{
+                    host: { value: c.host, search: c.host ? () => setQuery(c.host) : undefined },
+                    ip: {
+                      value: c.ip,
+                      kind: "ip",
+                      search: c.ip ? () => setQuery(c.ip) : undefined,
+                    },
+                    mac: {
+                      value: c.mac,
+                      kind: "id",
+                      search: c.mac ? () => setQuery(c.mac) : undefined,
+                    },
+                    iface: {
+                      value: c.iface,
+                      search: c.iface ? () => setQuery(c.iface) : undefined,
+                    },
                   }}
-                  className="monitor-row inv-picker-grid inv-pick-row"
+                  copies={[
+                    ...(c.ip ? [{ label: "IP address", value: c.ip }] : []),
+                    ...(c.mac ? [{ label: "MAC address", value: c.mac }] : []),
+                  ]}
+                  row={c}
+                  actions={
+                    identifier
+                      ? [
+                          {
+                            label: "Use this client",
+                            onSelect: pick,
+                            disabled: disabled || selected,
+                          },
+                        ]
+                      : undefined
+                  }
                 >
-                  <span data-col="host" className="p inv-trunc">
-                    {name}
-                  </span>
-                  <span data-col="ip" className="inv-mono inv-trunc">
-                    {c.ip || "No IPv4"}
-                  </span>
-                  <span data-col="mac" className="inv-ev-hide inv-mono inv-mut inv-trunc">
-                    {c.mac}
-                  </span>
-                  <span data-col="iface" className="inv-ev-hide inv-mono inv-mut inv-trunc">
-                    {c.iface || "—"}
-                  </span>
-                  <RowMore />
-                </div>
-              </RowMenu>
-            );
-          })}
-        </div>
+                  <div
+                    role="button"
+                    tabIndex={disabled ? -1 : 0}
+                    aria-disabled={disabled || undefined}
+                    aria-pressed={selected}
+                    data-selected={selected || undefined}
+                    onClick={pick}
+                    onKeyDown={(ev) => {
+                      if (ev.key === "Enter" || ev.key === " ") {
+                        ev.preventDefault();
+                        pick();
+                      }
+                    }}
+                    className="monitor-row inv-picker-grid inv-pick-row"
+                  >
+                    <span data-col="host" className="p inv-trunc">
+                      {name}
+                    </span>
+                    <span data-col="ip" className="inv-mono inv-trunc">
+                      {c.ip || "No IPv4"}
+                    </span>
+                    <span data-col="mac" className="inv-ev-hide inv-mono inv-mut inv-trunc">
+                      {c.mac}
+                    </span>
+                    <span data-col="iface" className="inv-ev-hide inv-mono inv-mut inv-trunc">
+                      {c.iface || "—"}
+                    </span>
+                    <RowMore />
+                  </div>
+                </RowMenu>
+              );
+            })}
+          </div>
+        </PanelScrollArea>
       )}
       <div className="monitor-foot">
         From DHCP and ARP on {device || "the router"}. Pick one or type any IPv4 or MAC.

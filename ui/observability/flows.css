@@ -152,8 +152,6 @@
   }
   .flows-page .monitor-panel-extra .monitor-seg {
     max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
   .flows-page .monitor-panel-extra .monitor-seg-item {
     flex: none;

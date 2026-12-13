@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, DragEvent, FormEvent, ReactElement, ReactNode } from "react";
@@ -2186,34 +2187,36 @@ export function FeedbackView(): ReactNode {
                     aria-label="Selected report actions"
                     className="feedback-action-menu"
                   >
-                    {selectionActions.map((action) => (
-                      <DropdownMenuItem
-                        key={action.label}
-                        variant={action.danger ? "destructive" : "default"}
-                        disabled={action.disabled}
-                        onSelect={action.onSelect}
-                      >
-                        {action.icon}
-                        {action.label}
-                      </DropdownMenuItem>
-                    ))}
-                    {items.some(
-                      (item) => item.status !== "resolved" || item.impact === "blocker",
-                    ) && (
-                      <>
-                        <DropdownMenuSeparator />
-                        {hasUnresolved && (
-                          <DropdownMenuItem onSelect={selectUnresolved}>
-                            Select unresolved
-                          </DropdownMenuItem>
-                        )}
-                        {hasBlockers && (
-                          <DropdownMenuItem onSelect={selectBlockers}>
-                            Select blockers
-                          </DropdownMenuItem>
-                        )}
-                      </>
-                    )}
+                    <PanelScrollArea className="max-h-[calc(var(--radix-dropdown-menu-content-available-height)-12px)]">
+                      {selectionActions.map((action) => (
+                        <DropdownMenuItem
+                          key={action.label}
+                          variant={action.danger ? "destructive" : "default"}
+                          disabled={action.disabled}
+                          onSelect={action.onSelect}
+                        >
+                          {action.icon}
+                          {action.label}
+                        </DropdownMenuItem>
+                      ))}
+                      {items.some(
+                        (item) => item.status !== "resolved" || item.impact === "blocker",
+                      ) && (
+                        <>
+                          <DropdownMenuSeparator />
+                          {hasUnresolved && (
+                            <DropdownMenuItem onSelect={selectUnresolved}>
+                              Select unresolved
+                            </DropdownMenuItem>
+                          )}
+                          {hasBlockers && (
+                            <DropdownMenuItem onSelect={selectBlockers}>
+                              Select blockers
+                            </DropdownMenuItem>
+                          )}
+                        </>
+                      )}
+                    </PanelScrollArea>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -2385,76 +2388,78 @@ export function FeedbackView(): ReactNode {
                 </div>
               )}
 
-              <div className="feedback-rows" aria-busy={loading}>
-                {!loading && items.length === 0 ? (
-                  <MonitorEmpty
-                    icon={<MessageSquarePlus aria-hidden="true" />}
-                    title="No matching feedback reports"
-                    action={
-                      hasAnyFilter && (
-                        <MonitorButton size="sm" onClick={clearAllFilters}>
-                          Clear filters
-                        </MonitorButton>
-                      )
-                    }
-                  >
-                    {hasAnyFilter
-                      ? "No feedback issues matched your current search tokens or quick filters."
-                      : "When AI agents call submit_feedback on a missing capability, bug, or confusing parameter, deduplicated issues appear here."}
-                  </MonitorEmpty>
-                ) : (
-                  items.map((item) => {
-                    const isSelected = selectedIds.has(item.id);
-                    return renderIssueContextMenu(
-                      item,
-                      <article
-                        className="feedback-row"
-                        data-current={reading?.id === item.id || undefined}
-                      >
-                        <div className="feedback-row-meta">
-                          <span
-                            onPointerDown={(ev) => {
-                              shiftHeldRef.current = ev.shiftKey;
+              <PanelScrollArea className="feedback-queue-scroll" orientation="vertical">
+                <div className="feedback-rows" aria-busy={loading}>
+                  {!loading && items.length === 0 ? (
+                    <MonitorEmpty
+                      icon={<MessageSquarePlus aria-hidden="true" />}
+                      title="No matching feedback reports"
+                      action={
+                        hasAnyFilter && (
+                          <MonitorButton size="sm" onClick={clearAllFilters}>
+                            Clear filters
+                          </MonitorButton>
+                        )
+                      }
+                    >
+                      {hasAnyFilter
+                        ? "No feedback issues matched your current search tokens or quick filters."
+                        : "When AI agents call submit_feedback on a missing capability, bug, or confusing parameter, deduplicated issues appear here."}
+                    </MonitorEmpty>
+                  ) : (
+                    items.map((item) => {
+                      const isSelected = selectedIds.has(item.id);
+                      return renderIssueContextMenu(
+                        item,
+                        <article
+                          className="feedback-row"
+                          data-current={reading?.id === item.id || undefined}
+                        >
+                          <div className="feedback-row-meta">
+                            <span
+                              onPointerDown={(ev) => {
+                                shiftHeldRef.current = ev.shiftKey;
+                              }}
+                            >
+                              <Checkbox
+                                checked={isSelected}
+                                onCheckedChange={() => toggleSelect(item.id)}
+                                aria-label={`Select report #${item.id}`}
+                              />
+                            </span>
+                            <span>#{item.id}</span>
+                            <span data-col="kind">{KIND_LABELS[item.kind]}</span>
+                            <RowMore />
+                          </div>
+                          <button
+                            className="feedback-row-open"
+                            id={`feedback-report-${item.id}`}
+                            type="button"
+                            aria-current={reading?.id === item.id || undefined}
+                            onClick={() => {
+                              setReadingId(item.id);
+                              requestAnimationFrame(() => {
+                                if (backToQueue.current?.offsetWidth) backToQueue.current.focus();
+                              });
                             }}
                           >
-                            <Checkbox
-                              checked={isSelected}
-                              onCheckedChange={() => toggleSelect(item.id)}
-                              aria-label={`Select report #${item.id}`}
-                            />
-                          </span>
-                          <span>#{item.id}</span>
-                          <span data-col="kind">{KIND_LABELS[item.kind]}</span>
-                          <RowMore />
-                        </div>
-                        <button
-                          className="feedback-row-open"
-                          id={`feedback-report-${item.id}`}
-                          type="button"
-                          aria-current={reading?.id === item.id || undefined}
-                          onClick={() => {
-                            setReadingId(item.id);
-                            requestAnimationFrame(() => {
-                              if (backToQueue.current?.offsetWidth) backToQueue.current.focus();
-                            });
-                          }}
-                        >
-                          <strong>
-                            <FormattedFeedbackText text={item.title} />
-                          </strong>
-                          <span>
-                            <StatusDot tone={statusTone(item.status)} />
-                            {STATUS_LABELS[item.status]}
-                            <time dateTime={new Date(item.lastSeenAt).toISOString()}>
-                              {formatAgo(item.lastSeenAt)}
-                            </time>
-                          </span>
-                        </button>
-                      </article>,
-                    );
-                  })
-                )}
-              </div>
+                            <strong>
+                              <FormattedFeedbackText text={item.title} />
+                            </strong>
+                            <span>
+                              <StatusDot tone={statusTone(item.status)} />
+                              {STATUS_LABELS[item.status]}
+                              <time dateTime={new Date(item.lastSeenAt).toISOString()}>
+                                {formatAgo(item.lastSeenAt)}
+                              </time>
+                            </span>
+                          </button>
+                        </article>,
+                      );
+                    })
+                  )}
+                </div>
+              </PanelScrollArea>
 
               <div className="monitor-foot" aria-live="polite">
                 <StatusDot tone="default" />
@@ -2520,84 +2525,86 @@ export function FeedbackView(): ReactNode {
                       {STATUS_LABELS[reading.status]}
                     </StatusBadge>
                   </header>
-                  <div className="feedback-paper" key={reading.id}>
-                    <div className="feedback-byline">
-                      {KIND_LABELS[reading.kind]}
-                      <span>·</span>
-                      {IMPACT_LABELS[reading.impact]}
-                    </div>
-                    <h2>
-                      <FormattedFeedbackText text={reading.title} />
-                    </h2>
-                    {reading.operation && (
-                      <button
-                        className="feedback-path"
-                        type="button"
-                        title="Filter by this operation"
-                        onClick={() => {
-                          setOperationFilter(reading.operation!);
-                          setOffset(0);
-                        }}
-                      >
-                        {reading.operation}
-                      </button>
-                    )}
-                    <section className="feedback-problem">
-                      <h3>Report</h3>
-                      <p>
-                        <FormattedFeedbackText text={reading.detail} />
-                      </p>
-                    </section>
-                    {(
-                      [
-                        ["Resolution", reading.resolutionNote],
-                        ["Workaround", reading.workaround],
-                        ["Suggested fix", reading.suggestedFix],
-                      ] as const
-                    ).map(
-                      ([label, value]) =>
-                        value && (
-                          <section key={label} className="feedback-fix">
-                            <h3>{label}</h3>
-                            <p>
-                              <FormattedFeedbackText text={value} />
-                            </p>
-                          </section>
-                        ),
-                    )}
-                    <div className="feedback-provenance">
-                      <span>
-                        Last seen <b>{formatAgo(reading.lastSeenAt)}</b>
-                      </span>
-                      <span>
-                        Sightings <b>{reading.occurrences.toLocaleString()}</b>
-                      </span>
-                      {reading.fixedInVersion && (
-                        <span>
-                          Fixed in <b>{reading.fixedInVersion}</b>
-                        </span>
+                  <PanelScrollArea className="feedback-detail-scroll" key={reading.id}>
+                    <div className="feedback-paper">
+                      <div className="feedback-byline">
+                        {KIND_LABELS[reading.kind]}
+                        <span>·</span>
+                        {IMPACT_LABELS[reading.impact]}
+                      </div>
+                      <h2>
+                        <FormattedFeedbackText text={reading.title} />
+                      </h2>
+                      {reading.operation && (
+                        <button
+                          className="feedback-path"
+                          type="button"
+                          title="Filter by this operation"
+                          onClick={() => {
+                            setOperationFilter(reading.operation!);
+                            setOffset(0);
+                          }}
+                        >
+                          {reading.operation}
+                        </button>
                       )}
-                      {reading.memoryFactId && (
-                        <span>
-                          Memory <b>#{reading.memoryFactId}</b>
-                        </span>
+                      <section className="feedback-problem">
+                        <h3>Report</h3>
+                        <p>
+                          <FormattedFeedbackText text={reading.detail} />
+                        </p>
+                      </section>
+                      {(
+                        [
+                          ["Resolution", reading.resolutionNote],
+                          ["Workaround", reading.workaround],
+                          ["Suggested fix", reading.suggestedFix],
+                        ] as const
+                      ).map(
+                        ([label, value]) =>
+                          value && (
+                            <section key={label} className="feedback-fix">
+                              <h3>{label}</h3>
+                              <p>
+                                <FormattedFeedbackText text={value} />
+                              </p>
+                            </section>
+                          ),
                       )}
+                      <div className="feedback-provenance">
+                        <span>
+                          Last seen <b>{formatAgo(reading.lastSeenAt)}</b>
+                        </span>
+                        <span>
+                          Sightings <b>{reading.occurrences.toLocaleString()}</b>
+                        </span>
+                        {reading.fixedInVersion && (
+                          <span>
+                            Fixed in <b>{reading.fixedInVersion}</b>
+                          </span>
+                        )}
+                        {reading.memoryFactId && (
+                          <span>
+                            Memory <b>#{reading.memoryFactId}</b>
+                          </span>
+                        )}
+                      </div>
+                      <div className="feedback-actions">
+                        <MonitorButton onClick={() => setActiveId(reading.id)}>
+                          Open details
+                        </MonitorButton>
+                        <CopyButton label="Copy AI prompt" text={buildAiFixPrompt(reading)} />
+                        <MonitorButton
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => void submitGithubIssue(reading.id)}
+                        >
+                          {reading.githubIssueUrl ? "GitHub issue" : "Submit GitHub issue"}
+                        </MonitorButton>
+                      </div>
                     </div>
-                    <div className="feedback-actions">
-                      <MonitorButton onClick={() => setActiveId(reading.id)}>
-                        Open details
-                      </MonitorButton>
-                      <CopyButton label="Copy AI prompt" text={buildAiFixPrompt(reading)} />
-                      <MonitorButton
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => void submitGithubIssue(reading.id)}
-                      >
-                        {reading.githubIssueUrl ? "GitHub issue" : "Submit GitHub issue"}
-                      </MonitorButton>
-                    </div>
-                  </div>
+                  </PanelScrollArea>
                 </>
               ) : (
                 <div className="feedback-blank">
@@ -2796,9 +2803,11 @@ export function FeedbackView(): ReactNode {
                           label="Actual error"
                           aside={<CopyButton text={activeIssue.actualError} icon />}
                         >
-                          <pre className="overflow-x-auto rounded-lg border p-2.5 font-mono text-xs">
-                            {activeIssue.actualError}
-                          </pre>
+                          <PanelScrollArea orientation="horizontal">
+                            <pre className="rounded-lg border p-2.5 font-mono text-xs">
+                              {activeIssue.actualError}
+                            </pre>
+                          </PanelScrollArea>
                         </DetailBlock>
                       )}
 
@@ -3056,9 +3065,11 @@ export function FeedbackView(): ReactNode {
                                 </p>
                               )}
                               {occ.actualError && (
-                                <pre className="overflow-x-auto rounded border p-1.5 font-mono text-[11px] text-muted-foreground">
-                                  {occ.actualError}
-                                </pre>
+                                <PanelScrollArea orientation="horizontal">
+                                  <pre className="rounded border p-1.5 font-mono text-[11px] text-muted-foreground">
+                                    {occ.actualError}
+                                  </pre>
+                                </PanelScrollArea>
                               )}
                               {occ.workaround && (
                                 <small>

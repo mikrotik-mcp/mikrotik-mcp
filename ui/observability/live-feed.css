@@ -35,7 +35,6 @@
   max-height: calc(64vh + 34px);
   flex: none;
   flex-direction: column;
-  overflow-y: auto;
   border-left: 1px solid var(--line);
 }
 @media (max-width: 1023px) {

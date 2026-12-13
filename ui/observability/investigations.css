@@ -385,8 +385,6 @@
   gap: 8px;
 }
 .inv-candidates {
-  max-height: 176px;
-  overflow-y: auto;
   border-radius: 12px;
   background: var(--glass);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -631,8 +629,6 @@
   grid-template-columns: minmax(0, 1fr) 130px 150px 90px;
 }
 .inv-picker-list {
-  max-height: 176px;
-  overflow-y: auto;
   overscroll-behavior: contain;
 }
 .inv-picker-msg {
@@ -740,8 +736,6 @@
   .inv-strip {
     display: flex;
     gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
   .inv-strip > button {
     display: flex;

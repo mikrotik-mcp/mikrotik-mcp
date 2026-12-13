@@ -288,7 +288,8 @@
   font: 400 11.5px var(--font-mt);
 }
 .explain-doc-page pre {
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   border-radius: 12px;
   background: var(--glass-2);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -341,7 +342,7 @@
 
 /* Tables: the full width of the page, in a frame. */
 .explain-doc-page .wn-table-wrap {
-  overflow-x: auto;
+  overflow-wrap: anywhere;
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -462,7 +463,6 @@
   --k: var(--warning);
 }
 .explain-flow-canvas {
-  overflow-x: auto;
   border-radius: 14px;
   background:
     radial-gradient(circle at 1px 1px, var(--line-2) 1px, transparent 1.5px) 0 0 / 22px 22px,
@@ -615,9 +615,6 @@
     aspect-ratio: 560 / 330;
   }
   /* Tables keep every column and scroll inside their panel. */
-  .explain-table {
-    overflow-x: auto;
-  }
   .explain-table > * {
     min-width: 520px;
   }

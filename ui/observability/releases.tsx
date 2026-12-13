@@ -4,6 +4,7 @@
  * downgrades to a specific version (`bun i -g @usex/mikrotik-mcp@<v>`) then
  * self-restarts the server onto it.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -283,7 +284,9 @@ export function ReleasesView(): ReactNode {
 
       {log && (
         <MonitorPanel title="Install log">
-          <pre className="monitor-pre max-h-52 overflow-auto">{log}</pre>
+          <PanelScrollArea className="max-h-52">
+            <pre className="monitor-pre">{log}</pre>
+          </PanelScrollArea>
         </MonitorPanel>
       )}
 

@@ -50,10 +50,8 @@
   /* Entity list. */
   .memory-index-scroll {
     display: flex;
-    max-height: 520px;
     flex-direction: column;
     gap: 2px;
-    overflow-y: auto;
   }
   .memory-subject {
     display: flex;

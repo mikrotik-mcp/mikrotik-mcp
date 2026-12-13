@@ -21,6 +21,7 @@
  *     a scheduled audit answers "did my posture get worse". The shortcut writes
  *     to the existing Schedules feature rather than growing a second scheduler.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import "./monitoring.css";
 import "./security.css";
 import { LoadingState } from "./loading-state";
@@ -252,15 +253,17 @@ function IncidentEvidence({ incident }: { incident: AttackIncident }): ReactNode
         </>
       }
     >
-      <pre className="monitor-pre sec-evidence">
-        {incident.evidence.slice(0, 60).map((e, i) => (
-          <Fragment key={`${e.ts ?? 0}-${i}`}>
-            {e.ts ? logStamp(e.ts) : "??"} [{e.device}]{" "}
-            <span className={lineClass(e.message)}>{e.message}</span>
-            {"\n"}
-          </Fragment>
-        ))}
-      </pre>
+      <PanelScrollArea className="max-h-[190px]" orientation="vertical">
+        <pre className="monitor-pre sec-evidence">
+          {incident.evidence.slice(0, 60).map((e, i) => (
+            <Fragment key={`${e.ts ?? 0}-${i}`}>
+              {e.ts ? logStamp(e.ts) : "??"} [{e.device}]{" "}
+              <span className={lineClass(e.message)}>{e.message}</span>
+              {"\n"}
+            </Fragment>
+          ))}
+        </pre>
+      </PanelScrollArea>
     </DetailBlock>
   );
 }

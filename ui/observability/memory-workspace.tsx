@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -595,7 +596,9 @@ function RecallLab({ entity }: { entity: string }) {
                 <summary>
                   Exact LLM context · {result.context.length.toLocaleString()} characters
                 </summary>
-                <pre className="monitor-pre mt-2 max-h-[420px] overflow-auto">{result.context}</pre>
+                <PanelScrollArea className="max-h-[420px]">
+                  <pre className="monitor-pre mt-2">{result.context}</pre>
+                </PanelScrollArea>
               </details>
             </div>
           </MonitorPanel>
@@ -985,28 +988,30 @@ export function MemoryView() {
             {summary?.stats.entities ?? "—"}
           </span>
         </button>
-        <div className="memory-index-scroll">
-          {entities.items.map((item) => {
-            const Icon = ENTITY_ICON[item.entityType.toLowerCase()] ?? FileText;
-            return (
-              <button
-                type="button"
-                className="memory-subject"
-                aria-pressed={entity === item.name}
-                key={item.name}
-                onClick={() => selectEntity(item.name)}
-              >
-                <Icon aria-hidden="true" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-mono text-xs text-foreground">{item.name}</span>
-                  <small className="monitor-hint truncate">
-                    {item.entityType} · {scopeLabel(item.memoryScope)}
-                  </small>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <PanelScrollArea className="max-h-[520px]" orientation="vertical">
+          <div className="memory-index-scroll">
+            {entities.items.map((item) => {
+              const Icon = ENTITY_ICON[item.entityType.toLowerCase()] ?? FileText;
+              return (
+                <button
+                  type="button"
+                  className="memory-subject"
+                  aria-pressed={entity === item.name}
+                  key={item.name}
+                  onClick={() => selectEntity(item.name)}
+                >
+                  <Icon aria-hidden="true" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-mono text-xs text-foreground">{item.name}</span>
+                    <small className="monitor-hint truncate">
+                      {item.entityType} · {scopeLabel(item.memoryScope)}
+                    </small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </PanelScrollArea>
         <div className="flex items-center gap-1.5 pt-1">
           <MonitorButton
             size="sm"
@@ -1504,7 +1509,7 @@ export function MemoryView() {
           flush
         >
           {activity.length ? (
-            <div className="max-h-[640px] overflow-y-auto">
+            <PanelScrollArea className="max-h-[640px]" orientation="vertical">
               {activity.map((entry, i) => (
                 <RowMenu
                   key={entry.id}
@@ -1546,7 +1551,7 @@ export function MemoryView() {
                   </div>
                 </RowMenu>
               ))}
-            </div>
+            </PanelScrollArea>
           ) : (
             <Empty title="No activity yet">Memory changes will appear here.</Empty>
           )}

@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -187,24 +188,26 @@ export function InvestigationsView(): ReactNode {
       )}
 
       {cases.length > 0 && (
-        <div className="inv-strip" aria-label="Saved cases">
-          {cases.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className="glass"
-              disabled={busy}
-              aria-pressed={selectedId === c.id}
-              onClick={() => void open(c.id)}
-            >
-              <b className="inv-trunc">{c.service}</b>
-              <span className="inv-mono inv-mut inv-trunc">{c.client}</span>
-              <span className="inv-hint">
-                {caseTime(c.createdAt)} · {c.unknownCount} unknown
-              </span>
-            </button>
-          ))}
-        </div>
+        <PanelScrollArea orientation="horizontal">
+          <div className="inv-strip" aria-label="Saved cases">
+            {cases.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className="glass"
+                disabled={busy}
+                aria-pressed={selectedId === c.id}
+                onClick={() => void open(c.id)}
+              >
+                <b className="inv-trunc">{c.service}</b>
+                <span className="inv-mono inv-mut inv-trunc">{c.client}</span>
+                <span className="inv-hint">
+                  {caseTime(c.createdAt)} · {c.unknownCount} unknown
+                </span>
+              </button>
+            ))}
+          </div>
+        </PanelScrollArea>
       )}
 
       <div className="inv-grid">
