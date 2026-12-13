@@ -94,19 +94,26 @@ Creates an IPv4 mangle rule (`/ip firewall mangle add`) — the packet-marking a
 
 **List IPv4 Firewall Mangle Rules** · Risk: **read**
 
-Lists IPv4 mangle rules (`/ip firewall mangle print`) with their chains, actions and match criteria. For IPv4 filter use list_filter_rules; for IPv4 NAT use list_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules. Optionally filter by chain, action, connection-mark, packet-mark, disabled, invalid, or dynamic status. Use get_firewall_rule_counters for stable .ids, exact-comment lookups and traffic counters.
+Lists IPv4 mangle rules (`/ip firewall mangle print`) with their chains, actions and match criteria. For IPv4 filter use list_filter_rules; for IPv4 NAT use list_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules. Optionally filter by chain, action, connection-mark, packet-mark, routing marks, protocol, ports, interfaces, disabled, invalid, or dynamic status. Use get_firewall_rule_counters for stable .ids, exact-comment lookups and traffic counters.
 
-| Parameter                | Required | Definition                                                                                                          |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| `chain_filter`           | No       | `{"type":"string"}`                                                                                                 |
-| `action_filter`          | No       | `{"type":"string"}`                                                                                                 |
-| `connection_mark_filter` | No       | `{"type":"string"}`                                                                                                 |
-| `packet_mark_filter`     | No       | `{"type":"string"}`                                                                                                 |
-| `comment_filter`         | No       | Partial comment match (regex/substring) `{"type":"string"}`                                                         |
-| `disabled_only`          | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `invalid_only`           | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `dynamic_only`           | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
-| `show_ids`               | Yes      | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
+| Parameter                 | Required | Definition                                                                                                          |
+| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `src_port_filter`         | No       | Exact src-port field as printed, including any lists or ranges `{"type":"string","minLength":1}`                    |
+| `dst_port_filter`         | No       | Exact dst-port field as printed, including any lists or ranges `{"type":"string","minLength":1}`                    |
+| `new_routing_mark_filter` | No       | Exact new-routing-mark field as printed, including any lists or ranges `{"type":"string","minLength":1}`            |
+| `routing_mark_filter`     | No       | Exact routing-mark field as printed, including any lists or ranges `{"type":"string","minLength":1}`                |
+| `in_interface_filter`     | No       | Exact in-interface field as printed, including any lists or ranges `{"type":"string","minLength":1}`                |
+| `out_interface_filter`    | No       | Exact out-interface field as printed, including any lists or ranges `{"type":"string","minLength":1}`               |
+| `protocol_filter`         | No       | Exact protocol field as printed, including any lists or ranges `{"type":"string","minLength":1}`                    |
+| `chain_filter`            | No       | `{"type":"string"}`                                                                                                 |
+| `action_filter`           | No       | `{"type":"string"}`                                                                                                 |
+| `connection_mark_filter`  | No       | `{"type":"string"}`                                                                                                 |
+| `packet_mark_filter`      | No       | `{"type":"string"}`                                                                                                 |
+| `comment_filter`          | No       | Partial comment match (regex/substring) `{"type":"string"}`                                                         |
+| `disabled_only`           | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
+| `invalid_only`            | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
+| `dynamic_only`            | Yes      | `{"default":false,"type":"boolean"}`                                                                                |
+| `show_ids`                | Yes      | Include stable RouterOS `.id` values (`show-ids`) for update/move/place-before `{"default":false,"type":"boolean"}` |
 
 ## get_mangle_rule
 

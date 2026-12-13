@@ -3,6 +3,41 @@
   "title": "list_mangle_rules",
   "type": "object",
   "properties": {
+    "src_port_filter": {
+      "description": "Exact src-port field as printed, including any lists or ranges",
+      "type": "string",
+      "minLength": 1
+    },
+    "dst_port_filter": {
+      "description": "Exact dst-port field as printed, including any lists or ranges",
+      "type": "string",
+      "minLength": 1
+    },
+    "new_routing_mark_filter": {
+      "description": "Exact new-routing-mark field as printed, including any lists or ranges",
+      "type": "string",
+      "minLength": 1
+    },
+    "routing_mark_filter": {
+      "description": "Exact routing-mark field as printed, including any lists or ranges",
+      "type": "string",
+      "minLength": 1
+    },
+    "in_interface_filter": {
+      "description": "Exact in-interface field as printed, including any lists or ranges",
+      "type": "string",
+      "minLength": 1
+    },
+    "out_interface_filter": {
+      "description": "Exact out-interface field as printed, including any lists or ranges",
+      "type": "string",
+      "minLength": 1
+    },
+    "protocol_filter": {
+      "description": "Exact protocol field as printed, including any lists or ranges",
+      "type": "string",
+      "minLength": 1
+    },
     "chain_filter": {
       "type": "string"
     },

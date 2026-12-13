@@ -22587,11 +22587,46 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists IPv4 mangle rules (`/ip firewall mangle print`) with their chains, actions and match criteria. For IPv4 filter use list_filter_rules; for IPv4 NAT use list_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules. Optionally filter by chain, action, connection-mark, packet-mark, disabled, invalid, or dynamic status. Use get_firewall_rule_counters for stable .ids, exact-comment lookups and traffic counters.",
+      "description": "Lists IPv4 mangle rules (`/ip firewall mangle print`) with their chains, actions and match criteria. For IPv4 filter use list_filter_rules; for IPv4 NAT use list_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules. Optionally filter by chain, action, connection-mark, packet-mark, routing marks, protocol, ports, interfaces, disabled, invalid, or dynamic status. Use get_firewall_rule_counters for stable .ids, exact-comment lookups and traffic counters.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "src_port_filter": {
+            "description": "Exact src-port field as printed, including any lists or ranges",
+            "type": "string",
+            "minLength": 1
+          },
+          "dst_port_filter": {
+            "description": "Exact dst-port field as printed, including any lists or ranges",
+            "type": "string",
+            "minLength": 1
+          },
+          "new_routing_mark_filter": {
+            "description": "Exact new-routing-mark field as printed, including any lists or ranges",
+            "type": "string",
+            "minLength": 1
+          },
+          "routing_mark_filter": {
+            "description": "Exact routing-mark field as printed, including any lists or ranges",
+            "type": "string",
+            "minLength": 1
+          },
+          "in_interface_filter": {
+            "description": "Exact in-interface field as printed, including any lists or ranges",
+            "type": "string",
+            "minLength": 1
+          },
+          "out_interface_filter": {
+            "description": "Exact out-interface field as printed, including any lists or ranges",
+            "type": "string",
+            "minLength": 1
+          },
+          "protocol_filter": {
+            "description": "Exact protocol field as printed, including any lists or ranges",
+            "type": "string",
+            "minLength": 1
+          },
           "chain_filter": {
             "type": "string"
           },

@@ -1,3 +1,4 @@
+import { filterDetailBlocks } from "../core/routeros-parse";
 /** Firewall mangle rules — `/ip firewall mangle`. */
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
@@ -416,9 +417,44 @@ export const firewallMangleTools: ToolModule = [
     description:
       "Lists IPv4 mangle rules (`/ip firewall mangle print`) with their chains, actions and match criteria. " +
       "For IPv4 filter use list_filter_rules; for IPv4 NAT use list_nat_rules; for IPv6 mangle use list_ipv6_mangle_rules. " +
-      "Optionally filter by chain, action, connection-mark, packet-mark, disabled, invalid, or dynamic status. " +
+      "Optionally filter by chain, action, connection-mark, packet-mark, routing marks, protocol, ports, interfaces, disabled, invalid, or dynamic status. " +
       "Use get_firewall_rule_counters for stable .ids, exact-comment lookups and traffic counters.",
     inputSchema: {
+      src_port_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact src-port field as printed, including any lists or ranges"),
+      dst_port_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact dst-port field as printed, including any lists or ranges"),
+      new_routing_mark_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact new-routing-mark field as printed, including any lists or ranges"),
+      routing_mark_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact routing-mark field as printed, including any lists or ranges"),
+      in_interface_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact in-interface field as printed, including any lists or ranges"),
+      out_interface_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact out-interface field as printed, including any lists or ranges"),
+      protocol_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact protocol field as printed, including any lists or ranges"),
       chain_filter: z.string().optional(),
       action_filter: z.string().optional(),
       connection_mark_filter: z.string().optional(),
@@ -446,11 +482,36 @@ export const firewallMangleTools: ToolModule = [
       if (a.invalid_only) filters.push("invalid=yes");
       if (a.dynamic_only) filters.push("dynamic=yes");
 
-      const showIds = a.show_ids ? " show-ids" : "";
-      const result = await executeMikrotikCommand(
-        `/ip firewall mangle print${showIds}${whereClause(filters)}`,
-        ctx,
-      );
+      const local =
+        a.src_port_filter ||
+        a.dst_port_filter ||
+        a.new_routing_mark_filter ||
+        a.routing_mark_filter ||
+        a.in_interface_filter ||
+        a.out_interface_filter ||
+        a.protocol_filter;
+      const cmd = new Cmd("/ip firewall mangle print");
+      if (local) cmd.raw("detail");
+      if (a.show_ids) cmd.raw("show-ids");
+      if (filters.length) cmd.raw(whereClause(filters).trim());
+      const raw = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(raw)) return "Error: Mangle rule listing failed.";
+      const result = local
+        ? filterDetailBlocks(raw, (row) => {
+            if (a.src_port_filter && row["src-port"] !== a.src_port_filter) return false;
+            if (a.dst_port_filter && row["dst-port"] !== a.dst_port_filter) return false;
+            if (a.new_routing_mark_filter && row["new-routing-mark"] !== a.new_routing_mark_filter)
+              return false;
+            if (a.routing_mark_filter && row["routing-mark"] !== a.routing_mark_filter)
+              return false;
+            if (a.in_interface_filter && row["in-interface"] !== a.in_interface_filter)
+              return false;
+            if (a.out_interface_filter && row["out-interface"] !== a.out_interface_filter)
+              return false;
+            if (a.protocol_filter && row.protocol !== a.protocol_filter) return false;
+            return true;
+          })
+        : raw;
       return isEmpty(result)
         ? "No mangle rules found matching the criteria."
         : `MANGLE RULES:\n\n${result}`;
