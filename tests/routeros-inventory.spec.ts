@@ -13,6 +13,7 @@ test("all inventory projections use literal menu and field names, without secret
   for (const [menu, fields] of Object.entries(inventoryFields)) {
     expect(menu).toMatch(/^\/[a-z0-9/-]+$/);
     expect(fields).toMatch(/^[a-z0-9,.-]+$/);
+    expect(fields.split(",")).not.toContain(".id");
     expect(fields).not.toMatch(
       /password|passphrase|secret|script|payload|cookie|private-key|token|command/,
     );
@@ -41,7 +42,7 @@ test("pages on-device and drops unexpected response fields", async () => {
   );
   const result = await run({ menu: "/ip/dns/forwarders", offset: 2, limit: 1 });
   expect(command.mock.calls[0]?.[0]).toContain("[:pick $ids 2 3]");
-  expect(command.mock.calls[0]?.[0]).toContain(",.id");
+  expect(command.mock.calls[0]?.[0]).not.toContain(",.id");
   expect(command.mock.calls[0]?.[0]).toContain("from=$page");
   expect(result).toContain('"next":3');
   expect(result).toContain("via-wan");
@@ -78,7 +79,7 @@ test.each([
     expect(result).toContain("visible");
     expect(result).not.toContain("private-value");
     expect(command.mock.calls[0]?.[0]).toContain(
-      `proplist=${inventoryFields[menu as keyof typeof inventoryFields]},.id`,
+      `proplist=${inventoryFields[menu as keyof typeof inventoryFields]} from=$page`,
     );
   },
 );
@@ -97,4 +98,29 @@ test.each([
   const result = await run({ menu });
   expect(JSON.parse(result as string).rows).toEqual([{ [field]: 3 }]);
   expect(command.mock.calls[0]?.[0]).not.toMatch(/[,=](?:url|key|direct-url)[, ]/);
+});
+
+test("a populated Dot1X session retains its implicit ID and leading zeros without exposing identity", async () => {
+  const menu = "/interface/dot1x/server/active";
+  // CHR 7.25.3 returns a session ID as a string even when it looks numeric.
+  const session = { ".id": "*1", interface: "ether2", "session-id": "06000086" };
+  command.mockResolvedValueOnce(
+    JSON.stringify({
+      total: 1,
+      rows: [{ ...session, username: "private", "client-mac": "hidden" }],
+    }),
+  );
+  const output = await run({ menu });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "/interface dot1x server active print as-value proplist=interface,session-id,vlan-id from=$page",
+  );
+  expect(command.mock.calls[0]?.[0]).toContain("options=json.no-string-conversion");
+  expect(JSON.parse(String(output))).toEqual({
+    menu,
+    total: 1,
+    offset: 0,
+    next: null,
+    fields: [".id", "interface", "session-id", "vlan-id"],
+    rows: [session],
+  });
 });
