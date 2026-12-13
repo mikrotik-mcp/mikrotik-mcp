@@ -231,6 +231,31 @@ const pairingInput = {
     .string()
     .describe("Repeat action and ID, then the AP MAC when applicable, separated by spaces."),
 };
+const boundOperationInput = {
+  id: stableId,
+  request: z.discriminatedUnion("action", [
+    z.strictObject({
+      action: z.literal("hardware"),
+      device_path: z.string().regex(/^[A-Za-z0-9._:/-]{1,128}$/),
+      allow: z.boolean(),
+    }),
+    z.strictObject({
+      action: z.literal("variable"),
+      name: z.string().regex(/^[A-Za-z0-9_]{1,64}$/),
+      value: z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/),
+    }),
+    z.strictObject({
+      action: z.literal("binding"),
+      mac: z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i),
+      type: z.enum(["regular", "blocked"]),
+    }),
+  ]),
+  confirm_target: z
+    .string()
+    .describe(
+      "Repeat action, ID, selected path/name/MAC and the requested value, separated by spaces. Hardware values: allow or deny.",
+    ),
+};
 export const itemTools: ToolModule = [
   defineTool({
     name: "set_routeros_item_enabled",
@@ -676,6 +701,63 @@ export const itemTools: ToolModule = [
         /* Suppress key responses, including any transport error. */
       }
       return "Error: No verified QKD count. Do not retry a key request automatically.";
+    },
+  }),
+  defineTool({
+    name: "apply_routeros_row_operation",
+
+    title: "Confirm a hardware, variable or HotSpot row operation",
+    annotations: DANGEROUS,
+    description:
+      "Change USB device authorization by device path, update one existing non-secret script environment scalar by name, or make a regular or blocked HotSpot binding for a verified MAC. Requires the matching stable ID. Never use for credentials or script source. Check USB dependencies, variable consumers or existing bindings first.",
+    inputSchema: boundOperationInput,
+    async handler(input, ctx) {
+      const { id, request: r, confirm_target } = z.object(boundOperationInput).parse(input);
+      let path: string, field: string, target: string, value: string, cmd: Cmd;
+      switch (r.action) {
+        case "hardware":
+          path = "/system resource hardware";
+          field = "device-path";
+          target = r.device_path;
+          value = r.allow ? "allow" : "deny";
+          cmd = new Cmd(`${path} authorize`).set("numbers", id).bool("allow", r.allow);
+          break;
+        case "variable":
+          if (/pass|key|token|secret|cred/i.test(r.name))
+            return "Error: Sensitive variables are excluded.";
+          path = "/system script environment";
+          field = "name";
+          target = r.name;
+          value = r.value;
+          cmd = new Cmd(`${path} set`).set("numbers", id).set("value", value);
+          break;
+        case "binding":
+          path = "/ip hotspot host";
+          field = "mac-address";
+          target = r.mac;
+          value = r.type;
+          cmd = new Cmd(`${path} make-binding`).set("numbers", id).set("type", value);
+          break;
+      }
+      if (confirm_target !== [r.action, id, target, value].join(" "))
+        return "Error: Confirm the exact row and change.";
+      const check = new Cmd(`${path} print count-only where`)
+        .set(".id", id)
+        .raw("and")
+        .set(field, target);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Row ID and identity did not match.";
+      if (r.action === "binding") {
+        const existing = new Cmd("/ip hotspot ip-binding print count-only where").set(
+          "mac-address",
+          target,
+        );
+        if ((await executeMikrotikCommand(existing.build(), ctx)).trim() !== "0")
+          return "Error: Existing or unknown binding state.";
+      }
+      const raw = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(raw)) return "Error: Row operation rejected.";
+      return "Request accepted. Verify the affected service before proceeding.";
     },
   }),
 ];

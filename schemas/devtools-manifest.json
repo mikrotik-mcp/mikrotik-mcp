@@ -246,7 +246,8 @@
         "pause_routeros_policy",
         "rename_managed_cap",
         "manage_radio_association",
-        "check_qkd_provider"
+        "check_qkd_provider",
+        "apply_routeros_row_operation"
       ]
     },
     {
@@ -3759,6 +3760,14 @@
     },
     {
       "name": "check_qkd_provider",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "apply_routeros_row_operation",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,

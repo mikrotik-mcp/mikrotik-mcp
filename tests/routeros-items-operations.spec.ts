@@ -234,3 +234,34 @@ test.each([
   expect(error).toMatch(/^Error/);
   expect(error).not.toContain("sensitive");
 });
+
+test.each([
+  [
+    { action: "hardware", device_path: "1-1", allow: false },
+    "hardware *A 1-1 deny",
+    "/system resource hardware authorize numbers=*A allow=no",
+  ],
+  [
+    { action: "variable", name: "onDuty", value: "yes" },
+    "variable *A onDuty yes",
+    "/system script environment set numbers=*A value=yes",
+  ],
+  [
+    { action: "binding", mac: "02:11:22:33:44:55", type: "regular" },
+    "binding *A 02:11:22:33:44:55 regular",
+    "/ip hotspot host make-binding numbers=*A type=regular",
+  ],
+] as const)(
+  "row operation %j verifies identity before changes",
+  async (request, confirm_target, expected) => {
+    const input = { request, id: "*A", confirm_target };
+    expect(await run("apply_routeros_row_operation", { ...input, id: "*B" })).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce("1");
+    if (request.action === "binding") command.mockResolvedValueOnce("0");
+    command.mockResolvedValueOnce("");
+    expect(await run("apply_routeros_row_operation", input)).toMatch(/^Error/);
+    expect(await run("apply_routeros_row_operation", input)).toContain("accepted");
+    expect(command.mock.calls.at(-1)?.[0]).toBe(expected);
+  },
+);

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1289,
+  "toolCount": 1290,
   "tools": [
     {
       "name": "create_client_check",
@@ -4029,6 +4029,93 @@
           }
         },
         "required": ["id", "action", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "apply_routeros_row_operation",
+      "title": "Confirm a hardware, variable or HotSpot row operation",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Change USB device authorization by device path, update one existing non-secret script environment scalar by name, or make a regular or blocked HotSpot binding for a verified MAC. Requires the matching stable ID. Never use for credentials or script source. Check USB dependencies, variable consumers or existing bindings first.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "hardware"
+                  },
+                  "device_path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._:/-]{1,128}$"
+                  },
+                  "allow": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["action", "device_path", "allow"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "variable"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_]{1,64}$"
+                  },
+                  "value": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                  }
+                },
+                "required": ["action", "name", "value"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "binding"
+                  },
+                  "mac": {
+                    "type": "string",
+                    "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["regular", "blocked"]
+                  }
+                },
+                "required": ["action", "mac", "type"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat action, ID, selected path/name/MAC and the requested value, separated by spaces. Hardware values: allow or deny."
+          }
+        },
+        "required": ["id", "request", "confirm_target"],
         "additionalProperties": false
       }
     },

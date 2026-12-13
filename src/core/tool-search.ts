@@ -438,6 +438,9 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("ip hotspot host make-binding", "apply_routeros_row_operation");
+tableRoutes.set("system script environment set", "apply_routeros_row_operation");
+tableRoutes.set("system resource hardware authorize", "apply_routeros_row_operation");
 tableRoutes.set("system license renew", "manage_chr_license");
 tableRoutes.set("system license generate-new-id", "manage_chr_license");
 tableRoutes.set("routing nexthop dump-dot", "run_routeros_health_check");

@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1289,
+  "toolCount": 1290,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -176,7 +176,8 @@
         "pause_routeros_policy",
         "rename_managed_cap",
         "manage_radio_association",
-        "check_qkd_provider"
+        "check_qkd_provider",
+        "apply_routeros_row_operation"
       ]
     },
     {
