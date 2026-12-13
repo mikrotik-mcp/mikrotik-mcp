@@ -1,3 +1,4 @@
+import { unsetProperties, interfaceName, mtuBytes } from "../core/schema";
 /** Generic interfaces — `/interface`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -349,6 +350,52 @@ export const interfaceTools: ToolModule = [
       return looksLikeError(result)
         ? "Error: RouterOS rejected counter reset."
         : `Counter reset accepted for ${id}. Traffic may increment counters immediately.`;
+    },
+  }),
+  defineTool({
+    name: "update_interface",
+
+    title: "Edit an existing interface",
+    annotations: DESTRUCTIVE,
+    description:
+      "Update one interface by exact name. Supports name, MTU and comment where the driver allows it. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.",
+    inputSchema: {
+      name: interfaceName("Existing interface name"),
+      confirm: z.boolean(),
+      unset: unsetProperties,
+      comment: z.string().optional(),
+      new_name: interfaceName("New unique interface name").optional(),
+      mtu: mtuBytes().optional(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Confirm this change first.";
+      if (a.unset?.some((k: string) => k !== "comment" || a.comment !== undefined))
+        return "Error: Only comment can be cleared, without also setting it.";
+      const find = new Cmd("find").set("name", a.name).build();
+      const cmd = new Cmd("/interface set").raw(`[${find}]`);
+      const before = cmd.build();
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      if (a.new_name !== undefined) cmd.set("name", a.new_name);
+      if (a.mtu !== undefined) cmd.set("mtu", a.mtu);
+      cmd.unset(a.unset);
+      if (cmd.build() === before) return "Error: No changes requested.";
+      const count = new Cmd("/interface print count-only where").set("name", a.name).build();
+      if ((await executeMikrotikCommand(count, ctx)).trim() !== "1")
+        return "Error: Expected one existing interface.";
+      if (
+        a.new_name &&
+        a.new_name !== a.name &&
+        (
+          await executeMikrotikCommand(
+            new Cmd("/interface print count-only where").set("name", a.new_name).build(),
+            ctx,
+          )
+        ).trim() !== "0"
+      )
+        return "Error: New interface name unavailable.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the interface change.";
+      return "Update accepted. Check the interface with get_interface.";
     },
   }),
 ];

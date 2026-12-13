@@ -16,6 +16,7 @@ description: "Generic interface listing and enable/disable (`/interface`)."
 - [Enable a Network Interface](#enable_interface)
 - [Disable a Network Interface](#disable_interface)
 - [Reset counters on one interface](#reset_interface_counters)
+- [Edit an existing interface](#update_interface)
 
 ## list_interfaces
 
@@ -140,3 +141,18 @@ Reset traffic counters for one stable interface .id from list_interfaces with sh
 | --------- | -------- | ------------------------------------------------- |
 | `id`      | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}` |
 | `confirm` | Yes      | `{"type":"boolean"}`                              |
+
+## update_interface
+
+**Edit an existing interface** · Risk: **destructive**
+
+Update one interface by exact name. Supports name, MTU and comment where the driver allows it. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.
+
+| Parameter  | Required | Definition                                                                                                                                                                                                                                                   |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`     | Yes      | Existing interface name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                               |
+| `confirm`  | Yes      | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`    | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `comment`  | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `new_name` | No       | New unique interface name `{"type":"string","pattern":"^\\S+$"}`                                                                                                                                                                                             |
+| `mtu`      | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                                                                                                                            |

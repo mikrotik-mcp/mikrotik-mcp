@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1228,
+  "toolCount": 1229,
   "tools": [
     {
       "name": "create_client_check",
@@ -3528,6 +3528,54 @@
           }
         },
         "required": ["id", "confirm"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_interface",
+      "title": "Edit an existing interface",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Update one interface by exact name. Supports name, MTU and comment where the driver allows it. Only supplied settings change. Only comment can be unset. Changes may interrupt connectivity. Confirm explicitly.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Existing interface name"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          },
+          "comment": {
+            "type": "string"
+          },
+          "new_name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "New unique interface name"
+          },
+          "mtu": {
+            "type": "integer",
+            "minimum": 68,
+            "maximum": 65535
+          }
+        },
+        "required": ["name", "confirm"],
         "additionalProperties": false
       }
     },

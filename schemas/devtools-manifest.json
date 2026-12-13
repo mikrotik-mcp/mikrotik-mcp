@@ -254,7 +254,8 @@
         "list_interface_list_members",
         "enable_interface",
         "disable_interface",
-        "reset_interface_counters"
+        "reset_interface_counters",
+        "update_interface"
       ]
     },
     {
@@ -3700,6 +3701,14 @@
     },
     {
       "name": "reset_interface_counters",
+      "module": "interfaces",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_interface",
       "module": "interfaces",
       "group": "Interfaces",
       "noDevice": false,

@@ -33,3 +33,30 @@ test("resets just one confirmed stable interface ID", async () => {
   expect(await run("reset_interface_counters", { id: "*A", confirm: true })).toContain("accepted");
   expect(command.mock.calls[2]?.[0]).toBe("/interface reset-counters numbers=*A");
 });
+
+test("update_interface changes only supplied fields for one confirmed name", async () => {
+  const input = { name: "wan1", confirm: true };
+  expect(await run("update_interface", input)).toContain("Error:");
+  expect(await run("update_interface", { ...input, unset: ["name"] })).toContain("Error:");
+  expect(await run("update_interface", { ...input, confirm: false, comment: "x" })).toContain(
+    "Error:",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await run("update_interface", { ...input, mtu: 1400 })).toContain("accepted");
+  expect(command.mock.calls[1]?.[0]).toBe("/interface set [find name=wan1] mtu=1400");
+});
+test("update_interface fails closed if the source cannot be identified", async () => {
+  command.mockResolvedValueOnce("0");
+  expect(
+    await run("update_interface", { name: "missing", confirm: true, comment: "test" }),
+  ).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+test("interface renames reject existing target names", async () => {
+  command.mockResolvedValue("1");
+  expect(
+    await run("update_interface", { name: "wan1", new_name: "lan1", confirm: true }),
+  ).toContain("unavailable");
+  expect(command).toHaveBeenCalledTimes(2);
+});
