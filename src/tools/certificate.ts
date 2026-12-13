@@ -255,4 +255,37 @@ export const certificateTools: ToolModule = [
       return `Certificate import completed:\n\n${result}`;
     },
   }),
+  defineTool({
+    name: "export_certificate",
+    title: "Export a Public Certificate",
+    annotations: WRITE,
+    description:
+      "Export a named public certificate as a .crt file on the router (/certificate export-certificate type=pem). Never exports a private key. Use a new filename stem, then download_file to retrieve it.",
+    inputSchema: {
+      name: z.string().trim().min(1),
+      file_name: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,80}$/)
+        .describe("New filename without extension or directory"),
+    },
+    async handler(a, ctx) {
+      const find = new Cmd("find").set("name", a.name).build();
+      const count = new Cmd("/certificate print count-only where").set("name", a.name).build();
+      if ((await executeMikrotikCommand(count, ctx)).trim() !== "1")
+        return "Error: Certificate missing or ambiguous.";
+      const file = `${a.file_name}.crt`;
+      const check = new Cmd("/file print count-only where").set("name", file).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "0")
+        return "Error: File already exists or could not be checked.";
+      const cmd = new Cmd("/certificate export-certificate")
+        .raw(`[${find}]`)
+        .set("type", "pem")
+        .set("file-name", a.file_name);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected certificate export.";
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Export not yet confirmed. Check list_files before retrying.";
+      return `Public certificate exported to ${file}`;
+    },
+  }),
 ];

@@ -11,6 +11,7 @@ description: "X.509 certificate management (`/certificate`)."
 - [Sign Certificate](#sign_certificate)
 - [Remove Certificate](#remove_certificate)
 - [Import Certificate from File](#import_certificate)
+- [Export a Public Certificate](#export_certificate)
 
 ## list_certificates
 
@@ -85,3 +86,14 @@ Imports a certificate or private key from a file already present on the device f
 | `file_name`  | Yes      | Name of the certificate/key file to import `{"type":"string"}`     |
 | `passphrase` | No       | Passphrase protecting the imported key, if any `{"type":"string"}` |
 | `name`       | No       | Name to assign to the imported certificate `{"type":"string"}`     |
+
+## export_certificate
+
+**Export a Public Certificate** · Risk: **write**
+
+Export a named public certificate as a .crt file on the router (/certificate export-certificate type=pem). Never exports a private key. Use a new filename stem, then download_file to retrieve it.
+
+| Parameter   | Required | Definition                                                                                        |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `name`      | Yes      | `{"type":"string","minLength":1}`                                                                 |
+| `file_name` | Yes      | New filename without extension or directory `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,80}$"}` |

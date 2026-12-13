@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1212,
+  "toolCount": 1213,
   "tools": [
     {
       "name": "create_client_check",
@@ -24530,6 +24530,33 @@
           }
         },
         "required": ["file_name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export_certificate",
+      "title": "Export a Public Certificate",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Export a named public certificate as a .crt file on the router (/certificate export-certificate type=pem). Never exports a private key. Use a new filename stem, then download_file to retrieve it.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file_name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$",
+            "description": "New filename without extension or directory"
+          }
+        },
+        "required": ["name", "file_name"],
         "additionalProperties": false
       }
     },

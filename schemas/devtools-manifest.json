@@ -1488,7 +1488,8 @@
         "create_certificate",
         "sign_certificate",
         "remove_certificate",
-        "import_certificate"
+        "import_certificate",
+        "export_certificate"
       ]
     },
     {
@@ -8827,6 +8828,14 @@
     },
     {
       "name": "import_certificate",
+      "module": "certificate",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "export_certificate",
       "module": "certificate",
       "group": "Security",
       "noDevice": false,
