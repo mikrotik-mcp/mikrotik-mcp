@@ -25,3 +25,15 @@ test("distinguishes empty job lists from router errors", async () => {
   expect(await run("list_script_jobs")).toContain("No running");
   expect(await run("list_script_jobs")).toContain("Error:");
 });
+
+test("stops a job by stable ID and verifies it disappeared", async () => {
+  await expect(run("stop_script_job", { job_id: "0" })).rejects.toThrow();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("stop_script_job", { job_id: "*F" })).toContain("no longer running");
+  expect(command.mock.calls[1]?.[0]).toBe("/system script job remove *F");
+});
+test("skips a job that has already ended", async () => {
+  command.mockResolvedValueOnce("0");
+  expect(await run("stop_script_job", { job_id: "*1" })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
+});

@@ -531,4 +531,27 @@ export const schedulerTools: ToolModule = [
       return isEmpty(result) ? "No running script jobs." : result;
     },
   }),
+  defineTool({
+    name: "stop_script_job",
+    title: "Stop One Running Script Job",
+    annotations: DESTRUCTIVE,
+    description:
+      "Stop a running /system script job by its stable job_id from list_script_jobs. Does not remove the stored script or undo changes it already made. A scheduler may start a new job.",
+    inputSchema: { job_id: z.string().regex(/^\*[0-9a-f]+$/i) },
+    async handler(a, ctx) {
+      const check = new Cmd("/system script job print count-only where")
+        .set(".id", a.job_id)
+        .build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Script job missing or inaccessible.";
+      const result = await executeMikrotikCommand(
+        new Cmd("/system script job remove").raw(a.job_id).build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: Could not stop script job.";
+      return (await executeMikrotikCommand(check, ctx)).trim() === "0"
+        ? "Script job no longer running."
+        : "Error: Could not verify that the script job stopped.";
+    },
+  }),
 ];

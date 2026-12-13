@@ -2384,7 +2384,8 @@
         "run_script",
         "list_script_environment",
         "remove_script_environment",
-        "list_script_jobs"
+        "list_script_jobs",
+        "stop_script_job"
       ]
     },
     {
@@ -12894,6 +12895,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "stop_script_job",
+      "module": "scheduler",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "subscribe_threat_feed",

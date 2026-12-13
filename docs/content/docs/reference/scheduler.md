@@ -21,6 +21,7 @@ description: "Scheduled jobs and scripts (`/system scheduler`, `/system script`)
 - [List Global Script Environment Variables](#list_script_environment)
 - [Remove Global Script Environment Variable](#remove_script_environment)
 - [List Running Script Jobs](#list_script_jobs)
+- [Stop One Running Script Job](#stop_script_job)
 
 ## create_scheduler
 
@@ -208,3 +209,13 @@ List live /system script job instances and their stable .id, owner, script name,
 | --------- | -------- | --------------------------------- |
 | `script`  | No       | `{"type":"string","minLength":1}` |
 | `owner`   | No       | `{"type":"string","minLength":1}` |
+
+## stop_script_job
+
+**Stop One Running Script Job** · Risk: **destructive**
+
+Stop a running /system script job by its stable job_id from list_script_jobs. Does not remove the stored script or undo changes it already made. A scheduler may start a new job.
+
+| Parameter | Required | Definition                                     |
+| --------- | -------- | ---------------------------------------------- |
+| `job_id`  | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}` |
