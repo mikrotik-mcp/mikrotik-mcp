@@ -1,5 +1,6 @@
 import {
   stateMenus,
+  moveMenus,
   removableMenus,
   counterMenus,
   globalCounterMenus,
@@ -166,4 +167,14 @@ test("every state action checks the ID and resulting disabled flag on its exact 
       );
     }
   }
+});
+
+test("every ordered menu is discoverable and rejects cross-row ambiguity", async () => {
+  for (const menu of moveMenus) {
+    expect(cliToolForQuery(`${menu}/move`)).toBe("move_routeros_item");
+    expect(
+      await run("move_routeros_item", { menu, id: "*2", before_id: "*2", confirm: true }),
+    ).toMatch(/^Error/);
+  }
+  expect(command).not.toHaveBeenCalled();
 });

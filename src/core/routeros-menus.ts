@@ -272,6 +272,9 @@ export const stateMenus = [
   "/system/logging",
 ] as const;
 export const moveMenus = [
+  "/interface/bridge/calea",
+  "/ip/firewall/calea",
+  "/tool/netinstall",
   "/caps-man/access-list",
   "/caps-man/provisioning",
   "/interface/bridge/filter",

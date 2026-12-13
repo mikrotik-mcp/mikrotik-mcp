@@ -6,6 +6,9 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/interface/bridge/calea",
+        "/ip/firewall/calea",
+        "/tool/netinstall",
         "/caps-man/access-list",
         "/caps-man/provisioning",
         "/interface/bridge/filter",
