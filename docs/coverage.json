@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1288,
+  "toolCount": 1289,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1499,7 +1499,8 @@
         "apply_routeros_package_changes",
         "cycle_usb_bus_power",
         "apply_routeros_history_step",
-        "run_routeros_health_check"
+        "run_routeros_health_check",
+        "manage_chr_license"
       ]
     },
     {

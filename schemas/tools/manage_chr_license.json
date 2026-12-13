@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_chr_license",
+  "type": "object",
+  "properties": {
+    "system_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]{4,64}$"
+    },
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "generate-new-id"
+            },
+            "never_licensed_clone": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": ["action", "never_licensed_clone"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "renew"
+            },
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 254
+            },
+            "password": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "level": {
+              "type": "string",
+              "enum": ["p1", "p10", "p-unlimited"]
+            }
+          },
+          "required": ["action", "account", "password", "level"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat action, current system ID and requested level for renewal separated by spaces."
+    }
+  },
+  "required": ["system_id", "request", "confirm_target"],
+  "additionalProperties": false
+}

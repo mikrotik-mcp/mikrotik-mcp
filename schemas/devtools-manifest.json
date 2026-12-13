@@ -2033,7 +2033,8 @@
         "apply_routeros_package_changes",
         "cycle_usb_bus_power",
         "apply_routeros_history_step",
-        "run_routeros_health_check"
+        "run_routeros_health_check",
+        "manage_chr_license"
       ]
     },
     {
@@ -11776,6 +11777,14 @@
     },
     {
       "name": "run_routeros_health_check",
+      "module": "system",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_chr_license",
       "module": "system",
       "group": "System & Ops",
       "noDevice": false,

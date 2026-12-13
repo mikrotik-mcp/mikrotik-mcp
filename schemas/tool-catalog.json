@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1288,
+  "toolCount": 1289,
   "tools": [
     {
       "name": "create_client_check",
@@ -37477,6 +37477,76 @@
           }
         },
         "required": ["action", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_chr_license",
+      "title": "Renew a CHR license or initialize a cloned free CHR ID",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Verify the current CHR system ID first. Generate a new ID only for a newly cloned free instance before any trial or paid license. Renewal sends the supplied account credentials to MikroTik from the router. Use only a trusted client and router. Confirm the intended license level and entitlement.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "system_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{4,64}$"
+          },
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "generate-new-id"
+                  },
+                  "never_licensed_clone": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": ["action", "never_licensed_clone"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "renew"
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "level": {
+                    "type": "string",
+                    "enum": ["p1", "p10", "p-unlimited"]
+                  }
+                },
+                "required": ["action", "account", "password", "level"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat action, current system ID and requested level for renewal separated by spaces."
+          }
+        },
+        "required": ["system_id", "request", "confirm_target"],
         "additionalProperties": false
       }
     },

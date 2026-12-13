@@ -539,4 +539,62 @@ export const systemTools: ToolModule = [
         : "Request submitted. Inspect status separately.";
     },
   }),
+  defineTool({
+    name: "manage_chr_license",
+
+    title: "Renew a CHR license or initialize a cloned free CHR ID",
+    annotations: DANGEROUS,
+    description:
+      "Verify the current CHR system ID first. Generate a new ID only for a newly cloned free instance before any trial or paid license. Renewal sends the supplied account credentials to MikroTik from the router. Use only a trusted client and router. Confirm the intended license level and entitlement.",
+    inputSchema: {
+      system_id: z.string().regex(/^[A-Za-z0-9-]{4,64}$/),
+      request: z.discriminatedUnion("action", [
+        z.strictObject({
+          action: z.literal("generate-new-id"),
+          never_licensed_clone: z.literal(true),
+        }),
+        z.strictObject({
+          action: z.literal("renew"),
+          account: z.string().trim().min(1).max(254),
+          password: z.string().min(1).max(512),
+          level: z.enum(["p1", "p10", "p-unlimited"]),
+        }),
+      ]),
+      confirm_target: z
+        .string()
+        .describe(
+          "Repeat action, current system ID and requested level for renewal separated by spaces.",
+        ),
+    },
+    async handler(a, ctx) {
+      const r = a.request;
+      const init = r.action === "generate-new-id";
+      if (
+        a.confirm_target !==
+        [r.action, a.system_id, init ? undefined : r.level].filter(Boolean).join(" ")
+      )
+        return "Error: Confirm action and license target.";
+      const read = new Cmd("/system license print as-value").jsonResult(true);
+      try {
+        const raw = await executeMikrotikCommand(read, ctx);
+        const status = z
+          .object({ "system-id": z.string(), level: z.string().min(1) })
+          .parse(JSON.parse(raw));
+        if (status["system-id"] !== a.system_id) return "Error: CHR ID changed or unavailable.";
+        if (init && (status.level.toLowerCase() !== "free" || !r.never_licensed_clone))
+          return "Error: Only a new free CHR clone is eligible.";
+        const cmd = init
+          ? new Cmd("/system license generate-new-id")
+          : new Cmd("/system license renew")
+              .set("account", r.account)
+              .set("password", r.password)
+              .set("level", r.level);
+        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+        if (looksLikeError(result)) return "Error: License request rejected.";
+        return "Request submitted. Inspect get_license and the account before any retry.";
+      } catch {
+        return "Error: CHR request unconfirmed. Verify license and account status before retrying.";
+      }
+    },
+  }),
 ];

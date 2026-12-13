@@ -25,6 +25,7 @@ description: "Identity, resources, health, clock/NTP, packages, reboot/shutdown.
 - [Power-cycle one USB bus](#cycle_usb_bus_power)
 - [Review or apply one RouterOS history step](#apply_routeros_history_step)
 - [Request an installation, disk or routing diagnostic](#run_routeros_health_check)
+- [Renew a CHR license or initialize a cloned free CHR ID](#manage_chr_license)
 
 ## get_system_identity
 
@@ -222,3 +223,15 @@ Rescan local storage, check installation or disk, request a nexthop graph, or cr
 | `filename`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.rif$"}`                                                                                  |
 | `confirm_target`     | Yes      | Repeat action path and applicable filename separated by a space. `{"type":"string"}`                                                         |
 | `maintenance_window` | No       | `{"type":"boolean"}`                                                                                                                         |
+
+## manage_chr_license
+
+**Renew a CHR license or initialize a cloned free CHR ID** · Risk: **dangerous**
+
+Verify the current CHR system ID first. Generate a new ID only for a newly cloned free instance before any trial or paid license. Renewal sends the supplied account credentials to MikroTik from the router. Use only a trusted client and router. Confirm the intended license level and entitlement.
+
+| Parameter        | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `system_id`      | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9-]{4,64}$"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `request`        | Yes      | `{"oneOf":[{"type":"object","properties":{"action":{"type":"string","const":"generate-new-id"},"never_licensed_clone":{"type":"boolean","const":true}},"required":["action","never_licensed_clone"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"renew"},"account":{"type":"string","minLength":1,"maxLength":254},"password":{"type":"string","minLength":1,"maxLength":512},"level":{"type":"string","enum":["p1","p10","p-unlimited"]}},"required":["action","account","password","level"],"additionalProperties":false}]}` |
+| `confirm_target` | Yes      | Repeat action, current system ID and requested level for renewal separated by spaces. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |

@@ -121,3 +121,35 @@ test.each([
     `/${action.slice(1).replaceAll("/", " ")}${support ? " name=lab.rif" : ""}`,
   );
 });
+
+test("CHR ID changes require a never-licensed free instance and a matching ID", async () => {
+  const input = {
+    request: { action: "generate-new-id", never_licensed_clone: true },
+    system_id: "abc123",
+    confirm_target: "generate-new-id abc123",
+  };
+  for (const level of ["p1", "trial", "unknown"]) {
+    command.mockResolvedValueOnce(JSON.stringify({ "system-id": "abc123", level }));
+    expect(await run("manage_chr_license", input)).toMatch(/^Error/);
+  }
+  expect(command).toHaveBeenCalledTimes(3);
+  command
+    .mockResolvedValueOnce(JSON.stringify({ "system-id": "abc123", level: "free" }))
+    .mockResolvedValueOnce("");
+  expect(await run("manage_chr_license", input)).toContain("submitted");
+  expect(command.mock.calls.at(-1)?.[0]).toBe("/system license generate-new-id");
+});
+test("renewal does not echo credential or transport failures", async () => {
+  const input = {
+    request: { action: "renew", account: "example", password: "private", level: "p1" },
+    system_id: "abc123",
+    confirm_target: "renew abc123 p1",
+  };
+  command
+    .mockResolvedValueOnce(JSON.stringify({ "system-id": "abc123", level: "p1" }))
+    .mockRejectedValueOnce(new Error("private"));
+  const result = await run("manage_chr_license", input);
+  expect(result).toMatch(/^Error/);
+  expect(result).not.toContain("private");
+  expect(command).toHaveBeenCalledTimes(2);
+});
