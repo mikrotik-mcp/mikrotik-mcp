@@ -1,4 +1,5 @@
 import {
+  removableMenus,
   counterMenus,
   allCounterMenus,
   globalCounterMenus,
@@ -445,6 +446,8 @@ registerMenus(monitorMenus, "monitor", "monitor_routeros_item");
 registerMenus(counterMenus, "reset-counters", "reset_routeros_counters");
 registerMenus(allCounterMenus, "reset-counters-all", "reset_routeros_counters");
 registerMenus(globalCounterMenus, "reset-counters", "reset_routeros_counters");
+
+registerMenus(removableMenus, "remove", "remove_routeros_item");
 
 export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();

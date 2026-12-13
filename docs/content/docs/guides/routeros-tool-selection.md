@@ -50,3 +50,7 @@ These mappings describe supported operations, not every possible CLI argument. C
 ## Counter scope
 
 `reset_routeros_counters` requires explicit confirmation. Use `scope: "item"` with a fresh ID for a single queue, bridge rule, Ethernet port or other supported row. Only tables with a separate `reset-counters-all` action accept `scope: "all"`. Use `scope: "global"` for IPv4 or IPv6 DHCP relay and incoming RADIUS totals. Omit the ID for all-row and global resets. Counter values can increase immediately after a reset.
+
+## Remove one row
+
+`remove_routeros_item` is a dangerous operation. Its menu enum is independent of the inventory reader. Review a fresh listing, confirm the device and row with the operator, and check recovery options first. For Dude-managed records, also verify the downstream device. Set `confirm_target` to the exact menu, one space and the same stable ID. A separate reason is required by the registry. The tool checks that one row exists before removal and verifies that the ID disappears. It cannot undo deletion or guarantee that a dynamic row will stay absent. If the read-back fails, inspect the table before taking further action.

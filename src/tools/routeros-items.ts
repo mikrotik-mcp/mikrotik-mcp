@@ -1,4 +1,5 @@
 import {
+  removableMenus,
   counterMenus,
   allCounterMenus,
   globalCounterMenus,
@@ -12,7 +13,7 @@ import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
-import { READ, DESTRUCTIVE, defineTool } from "../core/registry";
+import { READ, DANGEROUS, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 
@@ -63,6 +64,18 @@ const counterInput = {
     ),
   id: stableId.optional(),
   confirm: z.boolean(),
+};
+
+const removalInput = {
+  menu: z.enum(removableMenus),
+  id: stableId,
+  confirm_target: z
+    .string()
+    .min(1)
+    .max(240)
+    .describe(
+      "Repeat the exact slash-separated menu and stable ID separated by one space, only after confirming the router and row with the operator.",
+    ),
 };
 
 export const itemTools: ToolModule = [
@@ -172,6 +185,31 @@ export const itemTools: ToolModule = [
       return looksLikeError(result)
         ? "Error: RouterOS rejected counter reset."
         : "Counter reset accepted. Read counters again to check current traffic.";
+    },
+  }),
+  defineTool({
+    name: "remove_routeros_item",
+
+    title: "Remove a single confirmed RouterOS row",
+    annotations: DANGEROUS,
+    description:
+      "Permanently remove one existing table item, including network configuration, Wi-Fi, routing, service, package-specific and account records. Can destroy data, revoke access, end a session or break connectivity. Check device, menu, backups and ID before confirming. For /dude/ros menus check the managed device too. No row numbers, expressions or bulk deletion.",
+    inputSchema: removalInput,
+    async handler(input, ctx) {
+      const { menu, id, confirm_target } = z.object(removalInput).parse(input);
+      if (confirm_target !== `${menu} ${id}`)
+        return "Error: Confirm the exact menu and ID before removal.";
+      const path = cliMenu(menu);
+      if ((await countById(path, id, ctx)) !== 1)
+        return "Error: Expected one accessible row. Refresh the table.";
+      const result = await executeMikrotikCommand(
+        new Cmd(`${path} remove`).set("numbers", id).build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: RouterOS rejected removal.";
+      return (await countById(path, id, ctx)) === 0
+        ? "Removal verified."
+        : "Error: Removal unconfirmed. Refresh the table before any retry.";
     },
   }),
 ];

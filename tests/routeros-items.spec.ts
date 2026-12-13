@@ -1,4 +1,9 @@
-import { counterMenus, globalCounterMenus, allCounterMenus } from "../src/core/routeros-menus";
+import {
+  removableMenus,
+  counterMenus,
+  globalCounterMenus,
+  allCounterMenus,
+} from "../src/core/routeros-menus";
 import { cliToolForQuery } from "../src/core/tool-search";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
@@ -103,4 +108,42 @@ test("counter reset never widens the target when parameters disagree", async () 
   command.mockResolvedValueOnce("0");
   expect(await run("reset_routeros_counters", { ...base, id: "*A" })).toContain("Error:");
   expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("every supported removal uses a single ID and verifies absence on the same menu", async () => {
+  for (const menu of removableMenus) {
+    command.mockClear();
+    const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+    expect(cliToolForQuery(`${path} remove`)).toBe("remove_routeros_item");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+    expect(
+      await run("remove_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A` }),
+    ).toContain("verified");
+    const check = `${path} print count-only where .id=*A`;
+    expect(command.mock.calls.map(([text]) => text)).toEqual([
+      check,
+      `${path} remove numbers=*A`,
+      check,
+    ]);
+    expect(command.mock.calls.every(([, target]) => target === ctx)).toBe(true);
+  }
+});
+test("removal requires a bound confirmation, rejects selectors and fails closed on uncertain reads", async () => {
+  const input = { menu: "/ip/dns/forwarders", id: "*B", confirm_target: "/ip/dns/forwarders *B" };
+  for (const id of ["1", "*1,*2", "*B;", "[find]", "all"])
+    await expect(run("remove_routeros_item", { ...input, id })).rejects.toThrow();
+  await expect(
+    run("remove_routeros_item", { ...input, menu: "/ip/dns/forwarders;" }),
+  ).rejects.toThrow();
+  expect(await run("remove_routeros_item", { ...input, id: "*C" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const reply of ["0", "2", "failure: permission denied", ""]) {
+    command.mockResolvedValueOnce(reply);
+    expect(await run("remove_routeros_item", input)).toMatch(/^Error/);
+  }
+  expect(command).toHaveBeenCalledTimes(4);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("failure: immutable");
+  expect(await run("remove_routeros_item", input)).toContain("rejected");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("remove_routeros_item", input)).toContain("unconfirmed");
 });
