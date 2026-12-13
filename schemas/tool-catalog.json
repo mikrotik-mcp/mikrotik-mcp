@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1280,
+  "toolCount": 1281,
   "tools": [
     {
       "name": "create_client_check",
@@ -43362,6 +43362,49 @@
             "type": "string"
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "maintain_router_user",
+      "title": "Expire a local password or import a user-owned SSH key",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Expire a password for one local account or import a trusted encrypted SSH private key from one local root file for the named user. Requires both fresh .id and username. Private key import gives the router outbound identity. Check ownership and maintain independent administrative access. Never reads the key back.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["expire-password", "import-private-key"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-f]+$"
+          },
+          "user": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.@-]{1,64}$"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,60}\\.(?:pem|key)$"
+          },
+          "passphrase": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat action, ID, username and applicable filename separated by spaces."
+          }
+        },
+        "required": ["action", "id", "user", "confirm_target"],
         "additionalProperties": false
       }
     },

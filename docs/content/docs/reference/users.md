@@ -25,6 +25,7 @@ description: "Users, groups, active sessions and SSH keys (`/user`)."
 - [Remove User SSH Key](#remove_user_ssh_key)
 - [Get Router User AAA / RADIUS Settings](#get_user_aaa)
 - [Update Router User AAA / RADIUS Settings](#update_user_aaa)
+- [Expire a local password or import a user-owned SSH key](#maintain_router_user)
 
 ## add_user
 
@@ -248,3 +249,18 @@ Updates router administrator AAA/RADIUS settings (`/user aaa set`) — toggle RA
 | `default_group`  | No       | Fallback user group for RADIUS users (e.g. 'read', 'full') `{"type":"string"}` |
 | `exclude_groups` | No       | Comma-separated local groups excluded from RADIUS `{"type":"string"}`          |
 | `interim_update` | No       | Accounting interim update interval, e.g. '5m' `{"type":"string"}`              |
+
+## maintain_router_user
+
+**Expire a local password or import a user-owned SSH key** · Risk: **dangerous**
+
+Expire a password for one local account or import a trusted encrypted SSH private key from one local root file for the named user. Requires both fresh .id and username. Private key import gives the router outbound identity. Check ownership and maintain independent administrative access. Never reads the key back.
+
+| Parameter        | Required | Definition                                                                                   |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `action`         | Yes      | `{"type":"string","enum":["expire-password","import-private-key"]}`                          |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                               |
+| `user`           | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.@-]{1,64}$"}`                                      |
+| `file`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.(?:pem\|key)$"}`                         |
+| `passphrase`     | No       | `{"type":"string","minLength":1,"maxLength":512}`                                            |
+| `confirm_target` | Yes      | Repeat action, ID, username and applicable filename separated by spaces. `{"type":"string"}` |

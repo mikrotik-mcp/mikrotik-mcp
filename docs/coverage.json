@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1280,
+  "toolCount": 1281,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1827,7 +1827,8 @@
         "list_user_ssh_keys",
         "remove_user_ssh_key",
         "get_user_aaa",
-        "update_user_aaa"
+        "update_user_aaa",
+        "maintain_router_user"
       ]
     },
     {

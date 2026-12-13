@@ -1,8 +1,15 @@
+import {
+  DANGEROUS,
+  WRITE_IDEMPOTENT,
+  WRITE,
+  READ,
+  DESTRUCTIVE,
+  defineTool,
+} from "../core/registry";
 /** Users, user groups, active sessions, and SSH keys — `/user`. */
 import { parseItemId } from "./_resolve-rule-id";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, quoteValue, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 import { redactSecrets } from "../utils";
@@ -605,6 +612,58 @@ export const userTools: ToolModule = [
       if (looksLikeError(result)) return `Failed to update user AAA settings: ${result}`;
       const details = await executeMikrotikCommand("/user aaa print", ctx);
       return `User AAA settings updated successfully:\n\n${details}`;
+    },
+  }),
+  defineTool({
+    name: "maintain_router_user",
+
+    title: "Expire a local password or import a user-owned SSH key",
+    annotations: DANGEROUS,
+    description:
+      "Expire a password for one local account or import a trusted encrypted SSH private key from one local root file for the named user. Requires both fresh .id and username. Private key import gives the router outbound identity. Check ownership and maintain independent administrative access. Never reads the key back.",
+    inputSchema: {
+      action: z.enum(["expire-password", "import-private-key"]),
+      id: z.string().regex(/^\*[0-9a-f]+$/i),
+      user: z.string().regex(/^[A-Za-z0-9_.@-]{1,64}$/),
+      file: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,60}\.(?:pem|key)$/)
+        .optional(),
+      passphrase: z.string().min(1).max(512).optional(),
+      confirm_target: z
+        .string()
+        .describe("Repeat action, ID, username and applicable filename separated by spaces."),
+    },
+    async handler(a, ctx) {
+      const importing = a.action === "import-private-key";
+      if (importing !== (a.file !== undefined) || importing !== (a.passphrase !== undefined))
+        return "Error: Only key import requires an encrypted file and passphrase.";
+      if (a.confirm_target !== [a.action, a.id, a.user, a.file].filter(Boolean).join(" "))
+        return "Error: Confirm the exact account operation.";
+      const check = new Cmd("/user print count-only where")
+        .set(".id", a.id)
+        .raw("and")
+        .set("name", a.user);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Account name and ID do not match.";
+      if (importing) {
+        const file = new Cmd("/file print count-only where").set("name", a.file);
+        if ((await executeMikrotikCommand(file.build(), ctx)).trim() !== "1")
+          return "Error: File missing or inaccessible.";
+      }
+      try {
+        const cmd = importing
+          ? new Cmd("/user ssh-keys private import")
+              .set("user", a.user)
+              .set("private-key-file", a.file)
+              .set("passphrase", a.passphrase)
+          : new Cmd("/user expire-password").set("numbers", a.id);
+        const raw = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(raw)) return "Error: Account operation rejected.";
+        return "Request accepted. Verify the selected account or key metadata.";
+      } catch {
+        return "Error: Account operation unconfirmed. Verify state before retrying.";
+      }
     },
   }),
 ];

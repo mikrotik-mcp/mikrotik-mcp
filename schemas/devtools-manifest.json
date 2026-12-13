@@ -2509,7 +2509,8 @@
         "list_user_ssh_keys",
         "remove_user_ssh_key",
         "get_user_aaa",
-        "update_user_aaa"
+        "update_user_aaa",
+        "maintain_router_user"
       ]
     },
     {
@@ -13692,6 +13693,14 @@
     },
     {
       "name": "update_user_aaa",
+      "module": "users",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "maintain_router_user",
       "module": "users",
       "group": "System & Ops",
       "noDevice": false,
