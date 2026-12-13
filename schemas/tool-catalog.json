@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1221,
+  "toolCount": 1222,
   "tools": [
     {
       "name": "create_client_check",
@@ -2471,6 +2471,31 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_routeros_command",
+      "title": "Inspect RouterOS Menu Children",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Discover child menus, commands and argument names from RouterOS v7 /console inspect request=child. Pass a path such as /ip/dns or /ip firewall filter add. Empty path lists root menus. Never executes the inspected command or requests argument completions.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "default": "",
+            "type": "string",
+            "maxLength": 180,
+            "pattern": "^\\/?(?:[a-zA-Z0-9.-]+(?:[ /][a-zA-Z0-9.-]+)*)?$"
+          }
+        },
+        "required": ["path"],
         "additionalProperties": false
       }
     },

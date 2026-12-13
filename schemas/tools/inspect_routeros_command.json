@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inspect_routeros_command",
+  "type": "object",
+  "properties": {
+    "path": {
+      "default": "",
+      "type": "string",
+      "maxLength": 180,
+      "pattern": "^\\/?(?:[a-zA-Z0-9.-]+(?:[ /][a-zA-Z0-9.-]+)*)?$"
+    }
+  },
+  "required": ["path"],
+  "additionalProperties": false
+}

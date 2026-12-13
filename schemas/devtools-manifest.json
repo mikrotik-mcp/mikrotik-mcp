@@ -191,7 +191,11 @@
       "group": "Discovery & Meta",
       "description": "What a device can actually do: RouterOS version and channel, board and architecture, wireless stack, enabled packages, and device-mode permissions — the facts that decide which tools are usable on it.",
       "alwaysOn": false,
-      "tools": ["get_device_capabilities", "refresh_device_capabilities"]
+      "tools": [
+        "get_device_capabilities",
+        "refresh_device_capabilities",
+        "inspect_routeros_command"
+      ]
     },
     {
       "slug": "alerting",
@@ -3453,6 +3457,14 @@
     },
     {
       "name": "refresh_device_capabilities",
+      "module": "device-capabilities",
+      "group": "Discovery & Meta",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "inspect_routeros_command",
       "module": "device-capabilities",
       "group": "Discovery & Meta",
       "noDevice": false,

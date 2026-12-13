@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { Cmd, looksLikeError, isEmpty } from "../core/routeros";
+import { executeMikrotikCommand } from "../core/connector";
 /**
  * Device Capabilities — what this router can actually do.
  *
@@ -147,6 +150,37 @@ export const capabilityTools: ToolModule = [
       ctx.info(`Refreshing device capabilities: ${name}`);
       invalidateCapabilities(ctx.device);
       return render(name, await getCapabilities(ctx.device));
+    },
+  }),
+  defineTool({
+    name: "inspect_routeros_command",
+    title: "Inspect RouterOS Menu Children",
+    annotations: READ,
+    description:
+      "Discover child menus, commands and argument names from RouterOS v7 /console inspect request=child. Pass a path such as /ip/dns or /ip firewall filter add. Empty path lists root menus. Never executes the inspected command or requests argument completions.",
+    inputSchema: {
+      path: z
+        .string()
+        .trim()
+        .max(180)
+        .regex(/^\/?(?:[a-zA-Z0-9.-]+(?:[ /][a-zA-Z0-9.-]+)*)?$/)
+        .default(""),
+    },
+    async handler(a, ctx) {
+      const parts = a.path.split(/[ /]/).filter(Boolean);
+      if (parts.some((p: string) => !/^([a-z0-9][a-z0-9-]*|\.id)$/i.test(p)))
+        return "Error: Invalid menu segment.";
+      const cmd = new Cmd("/console inspect")
+        .set("request", "child")
+        .set("path", parts.join(","))
+        .raw("without-paging");
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      if (looksLikeError(result))
+        return "Error: Could not inspect this path. Check version, packages and access.";
+      if (isEmpty(result)) return "No child items returned for this path.";
+      return result.length > 16000
+        ? `${result.slice(0, 16000)}\n[Truncated. Inspect a narrower path.]`
+        : result;
     },
   }),
 ];
