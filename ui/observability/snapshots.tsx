@@ -4,6 +4,7 @@
  * Pick two snapshots and press Diff for the time-travel diff
  * (Rec-Snapshots-Diff). Pick "diff from…" again to go back.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import "./snapshots.css";
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -268,12 +269,9 @@ export function SnapshotsView(): ReactNode {
                 id: "export",
                 label: "Export",
                 content: (
-                  <pre
-                    className="monitor-pre snaps-export"
-                    style={{ maxHeight: 460, overflow: "auto" }}
-                  >
-                    {sel.body || "(empty)"}
-                  </pre>
+                  <PanelScrollArea className="max-h-[460px]">
+                    <pre className="monitor-pre snaps-export">{sel.body || "(empty)"}</pre>
+                  </PanelScrollArea>
                 ),
               },
               {

@@ -497,7 +497,7 @@ function DeviceDetail({
         {drifted && (
           <div className="drift-diff-block">
             <span className="monitor-label">Unified diff</span>
-            <DiffPre text={report.unified} className="drift-diff" />
+            <DiffPre text={report.unified} maxHeight={220} />
           </div>
         )}
       </div>

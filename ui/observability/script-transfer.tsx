@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { Router, FileCode2, GitFork, ArrowRight, Layers, Search } from "lucide-react";
 import { TextInput } from "./kit/field";
 import { useState } from "react";
@@ -259,63 +260,71 @@ export function ScriptTransfer({
         </div>
         {!plan.length ? (
           <div className="rsc-transfer-picks">
-            <section aria-label="Source scripts">
-              <h3>
-                <Layers size={17} /> Source scripts{" "}
-                <small>
-                  {roots.length} / {rows.length}
-                </small>
-              </h3>
-              <TextInput
-                label="Search source scripts"
-                icon={<Search size={14} />}
-                placeholder="Find a script…"
-                value={query}
-                onChange={setQuery}
-              />
-              <div className="rsc-pick-list">
-                {rows
-                  .filter((r) => String(r.name).toLowerCase().includes(query.trim().toLowerCase()))
-                  .map((r) => String(r.name))
-                  .map((name) => (
-                    <label key={name} data-picked={roots.includes(name)}>
-                      <Checkbox
-                        checked={roots.includes(name)}
-                        disabled={busy}
-                        onCheckedChange={() => setRoots(toggle(roots, name))}
-                      />
-                      <code>{name}</code>
-                    </label>
-                  ))}
-                {!rows.some((r) =>
-                  String(r.name).toLowerCase().includes(query.trim().toLowerCase()),
-                ) && <p>No matching scripts.</p>}
-              </div>
-            </section>
-            <section aria-label="Destination routers">
-              <h3>
-                <GitFork size={17} /> Destination routers <small>{targets.length} selected</small>
-              </h3>
-              <div className="rsc-target-list">
-                {devices
-                  .filter((d) => d !== device)
-                  .map((name) => (
-                    <label key={name} data-picked={targets.includes(name)}>
-                      <Router size={18} />
-                      <strong>{name}</strong>
-                      <Checkbox
-                        checked={targets.includes(name)}
-                        disabled={busy}
-                        onCheckedChange={() => setTargets(toggle(targets, name))}
-                      />
-                    </label>
-                  ))}
-              </div>
-              <p className="rsc-transfer-note">
-                <Layers size={16} /> Preview includes scripts referenced by literal name, including
-                nested dependencies.
-              </p>
-            </section>
+            <PanelScrollArea className="max-h-[48vh]">
+              <section aria-label="Source scripts">
+                <h3>
+                  <Layers size={17} /> Source scripts{" "}
+                  <small>
+                    {roots.length} / {rows.length}
+                  </small>
+                </h3>
+                <TextInput
+                  label="Search source scripts"
+                  icon={<Search size={14} />}
+                  placeholder="Find a script…"
+                  value={query}
+                  onChange={setQuery}
+                />
+                <div className="rsc-pick-list">
+                  {rows
+                    .filter((r) =>
+                      String(r.name).toLowerCase().includes(query.trim().toLowerCase()),
+                    )
+                    .map((r) => String(r.name))
+                    .map((name) => (
+                      <label key={name} data-picked={roots.includes(name)}>
+                        <Checkbox
+                          checked={roots.includes(name)}
+                          disabled={busy}
+                          onCheckedChange={() => setRoots(toggle(roots, name))}
+                        />
+                        <code>{name}</code>
+                      </label>
+                    ))}
+                  {!rows.some((r) =>
+                    String(r.name).toLowerCase().includes(query.trim().toLowerCase()),
+                  ) && <p>No matching scripts.</p>}
+                </div>
+              </section>
+            </PanelScrollArea>
+            <PanelScrollArea className="max-h-[48vh]">
+              <section aria-label="Destination routers">
+                <h3>
+                  <GitFork size={17} /> Destination routers <small>{targets.length} selected</small>
+                </h3>
+                <PanelScrollArea className="max-h-[34vh]">
+                  <div className="rsc-target-list">
+                    {devices
+                      .filter((d) => d !== device)
+                      .map((name) => (
+                        <label key={name} data-picked={targets.includes(name)}>
+                          <Router size={18} />
+                          <strong>{name}</strong>
+                          <Checkbox
+                            checked={targets.includes(name)}
+                            disabled={busy}
+                            onCheckedChange={() => setTargets(toggle(targets, name))}
+                          />
+                        </label>
+                      ))}
+                  </div>
+                </PanelScrollArea>
+                <p className="rsc-transfer-note">
+                  <Layers size={16} /> Preview includes scripts referenced by literal name,
+                  including nested dependencies.
+                </p>
+              </section>
+            </PanelScrollArea>
           </div>
         ) : (
           <>
@@ -324,28 +333,32 @@ export function ScriptTransfer({
               configuration and runtime globals must exist separately.
             </p>
             {notes.length > 0 && (
-              <section>
-                <h3>Dependencies to verify</h3>
-                {notes.map((n) => (
-                  <div key={n}>{n}</div>
-                ))}
-              </section>
+              <PanelScrollArea className="max-h-[48vh]">
+                <section>
+                  <h3>Dependencies to verify</h3>
+                  {notes.map((n) => (
+                    <div key={n}>{n}</div>
+                  ))}
+                </section>
+              </PanelScrollArea>
             )}
             {plan.map((target) => (
-              <section key={target.device}>
-                <h3>
-                  {target.device}
-                  {target.items.some((i) => i.state === "Conflict") ? " · Blocked" : ""}
-                </h3>
-                {target.items.map((i) => (
-                  <div className="rsc-transfer-entry" key={i.script.name}>
-                    <code>{i.script.name}</code>
-                    <small data-state={i.state}>
-                      {roots.includes(i.script.name) ? "Selected" : "Dependency"} · {i.state}
-                    </small>
-                  </div>
-                ))}
-              </section>
+              <PanelScrollArea className="max-h-[48vh]" key={target.device}>
+                <section>
+                  <h3>
+                    {target.device}
+                    {target.items.some((i) => i.state === "Conflict") ? " · Blocked" : ""}
+                  </h3>
+                  {target.items.map((i) => (
+                    <div className="rsc-transfer-entry" key={i.script.name}>
+                      <code>{i.script.name}</code>
+                      <small data-state={i.state}>
+                        {roots.includes(i.script.name) ? "Selected" : "Dependency"} · {i.state}
+                      </small>
+                    </div>
+                  ))}
+                </section>
+              </PanelScrollArea>
             ))}
           </>
         )}

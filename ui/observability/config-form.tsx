@@ -5,6 +5,7 @@
  * mutates ONE `cfg` object (lifted to `config-editor.tsx`), so the JSON view and
  * the safe-apply pipeline stay in sync automatically.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronRight, ChevronUp, GripVertical, Plus } from "lucide-react";
@@ -995,41 +996,43 @@ function ModulesCard({
         value={query}
         onChange={setQuery}
       />
-      <div className="flex max-h-[440px] flex-col gap-3.5 overflow-auto">
-        {[...groups.entries()].map(([group, items]) => (
-          <div key={group} className="flex flex-col gap-2">
-            <span className="monitor-label">{group}</span>
-            {items.map((m) => {
-              const on = moduleEnabled(tools, m);
-              return (
-                <label
-                  key={m.slug}
-                  className="config-module"
-                  data-on={on || undefined}
-                  title={m.description}
-                >
-                  <span className="mt-px">
-                    <MonitorSwitch checked={on} onChange={() => toggle(m, !on)} label={m.label} />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <b className="text-[13px] font-semibold text-foreground">{m.label}</b>
-                      <span className="monitor-chip">{m.slug}</span>
+      <PanelScrollArea className="max-h-[440px]">
+        <div className="flex flex-col gap-3.5">
+          {[...groups.entries()].map(([group, items]) => (
+            <div key={group} className="flex flex-col gap-2">
+              <span className="monitor-label">{group}</span>
+              {items.map((m) => {
+                const on = moduleEnabled(tools, m);
+                return (
+                  <label
+                    key={m.slug}
+                    className="config-module"
+                    data-on={on || undefined}
+                    title={m.description}
+                  >
+                    <span className="mt-px">
+                      <MonitorSwitch checked={on} onChange={() => toggle(m, !on)} label={m.label} />
                     </span>
-                    <span className="monitor-hint">{m.description}</span>
-                  </span>
-                  <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
-                    {m.toolCount} tool{m.toolCount === 1 ? "" : "s"}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        ))}
-        {catalog && modules.length === 0 && (
-          <span className="monitor-hint">No modules match “{query}”.</span>
-        )}
-      </div>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <b className="text-[13px] font-semibold text-foreground">{m.label}</b>
+                        <span className="monitor-chip">{m.slug}</span>
+                      </span>
+                      <span className="monitor-hint">{m.description}</span>
+                    </span>
+                    <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
+                      {m.toolCount} tool{m.toolCount === 1 ? "" : "s"}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          ))}
+          {catalog && modules.length === 0 && (
+            <span className="monitor-hint">No modules match “{query}”.</span>
+          )}
+        </div>
+      </PanelScrollArea>
     </section>
   );
 }
@@ -1066,24 +1069,26 @@ export function ConfigForm({
         : "default";
   return (
     <div className="config-form-grid">
-      <nav className="config-nav" aria-label="Config sections">
-        {CONFIG_SECTIONS.map((s) => {
-          const n = edits.get(s.id) ?? 0;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              className="config-nav-item"
-              aria-current={s.id === sel ? "true" : undefined}
-              onClick={() => setSel(s.id)}
-            >
-              <StatusDot tone={ledTone(s)} />
-              <span className="min-w-0 flex-1 truncate">{s.title}</span>
-              {n > 0 && <span className="font-mono text-[11px] text-warning">{n}</span>}
-            </button>
-          );
-        })}
-      </nav>
+      <PanelScrollArea orientation="horizontal">
+        <nav className="config-nav" aria-label="Config sections">
+          {CONFIG_SECTIONS.map((s) => {
+            const n = edits.get(s.id) ?? 0;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                className="config-nav-item"
+                aria-current={s.id === sel ? "true" : undefined}
+                onClick={() => setSel(s.id)}
+              >
+                <StatusDot tone={ledTone(s)} />
+                <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                {n > 0 && <span className="font-mono text-[11px] text-warning">{n}</span>}
+              </button>
+            );
+          })}
+        </nav>
+      </PanelScrollArea>
       <div className="flex min-w-0 flex-col gap-3.5">
         {!section ? null : section.kind === "deviceMap" ? (
           <MonitorNote>

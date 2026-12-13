@@ -5,6 +5,7 @@
  * interactive card form (`ConfigForm`) or the raw `JsonEditor` — both mutate the
  * same `cfg`, so switching modes is lossless and the JSON always reflects the form.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MutableRefObject, ReactNode } from "react";
 import { Check, Clock, Eye, RefreshCw, X } from "lucide-react";
@@ -523,13 +524,15 @@ export function ConfigEditor({
                 onClick={() => setPreview(null)}
               />
             </div>
-            <pre className="monitor-pre dv-diff" tabIndex={0} aria-label="Configuration diff">
-              {lines.map((line, i) => (
-                <span key={i} data-kind={diffKind(line)}>
-                  {line || " "}
-                </span>
-              ))}
-            </pre>
+            <PanelScrollArea className="max-h-[320px]" viewportProps={{ tabIndex: 0 }}>
+              <pre className="monitor-pre dv-diff" aria-label="Configuration diff">
+                {lines.map((line, i) => (
+                  <span key={i} data-kind={diffKind(line)}>
+                    {line || " "}
+                  </span>
+                ))}
+              </pre>
+            </PanelScrollArea>
           </div>
         )}
       </section>
@@ -684,13 +687,15 @@ export function ConfigEditor({
                   onClick={() => setPreview(null)}
                 />
               </div>
-              <pre className="monitor-pre dv-diff" tabIndex={0} aria-label="Configuration diff">
-                {lines.map((line, i) => (
-                  <span key={i} data-kind={diffKind(line)}>
-                    {line || " "}
-                  </span>
-                ))}
-              </pre>
+              <PanelScrollArea className="max-h-[320px]" viewportProps={{ tabIndex: 0 }}>
+                <pre className="monitor-pre dv-diff" aria-label="Configuration diff">
+                  {lines.map((line, i) => (
+                    <span key={i} data-kind={diffKind(line)}>
+                      {line || " "}
+                    </span>
+                  ))}
+                </pre>
+              </PanelScrollArea>
             </div>
           )}
         </div>
@@ -934,14 +939,16 @@ function ServerDiff({ unified }: { unified: string }): ReactNode {
   }
   if (!rows.length) rows.push({ n: null, mark: "", text: "No differences.", kind: "ctx" });
   return (
-    <div className="config-diff" tabIndex={0} role="region" aria-label="Configuration diff">
-      {rows.map((r, i) => (
-        <div key={i} data-kind={r.kind}>
-          <span>{r.n ?? ""}</span>
-          <span>{r.mark}</span>
-          <span>{r.text || " "}</span>
-        </div>
-      ))}
-    </div>
+    <PanelScrollArea className="max-h-[360px]" viewportProps={{ tabIndex: 0 }}>
+      <div className="config-diff" role="region" aria-label="Configuration diff">
+        {rows.map((r, i) => (
+          <div key={i} data-kind={r.kind}>
+            <span>{r.n ?? ""}</span>
+            <span>{r.mark}</span>
+            <span>{r.text || " "}</span>
+          </div>
+        ))}
+      </div>
+    </PanelScrollArea>
   );
 }

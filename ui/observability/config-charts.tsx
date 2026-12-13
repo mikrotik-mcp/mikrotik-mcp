@@ -4,6 +4,7 @@
  * unified diff block. The ring sweeps to its value with anime.js; nothing
  * moves with reduced motion.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import "./config-charts.css";
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
@@ -212,31 +213,32 @@ export function DiffPre({
   maxHeight?: number;
 }): ReactNode {
   return (
-    <pre
-      className={`monitor-pre cfg-diff${className ? ` ${className}` : ""}`}
-      style={maxHeight ? { maxHeight } : undefined}
-      tabIndex={0}
-      aria-label="Configuration diff"
-    >
-      {lines(text || "No differences.").map((l, i) => {
-        const cls =
-          l.startsWith("+++") || l.startsWith("---")
-            ? "m"
-            : l.startsWith("+")
-              ? "a"
-              : l.startsWith("-")
-                ? "r"
-                : l.startsWith("@@")
-                  ? "k"
-                  : undefined;
-        return (
-          <span key={i} className={cls}>
-            {l}
-            {NL}
-          </span>
-        );
-      })}
-    </pre>
+    <PanelScrollArea style={maxHeight ? { maxHeight } : undefined} viewportProps={{ tabIndex: 0 }}>
+      <pre
+        className={`monitor-pre cfg-diff${className ? ` ${className}` : ""}`}
+
+        aria-label="Configuration diff"
+      >
+        {lines(text || "No differences.").map((l, i) => {
+          const cls =
+            l.startsWith("+++") || l.startsWith("---")
+              ? "m"
+              : l.startsWith("+")
+                ? "a"
+                : l.startsWith("-")
+                  ? "r"
+                  : l.startsWith("@@")
+                    ? "k"
+                    : undefined;
+          return (
+            <span key={i} className={cls}>
+              {l}
+              {NL}
+            </span>
+          );
+        })}
+      </pre>
+    </PanelScrollArea>
   );
 }
 

@@ -116,14 +116,10 @@
   transform: rotate(90deg);
 }
 .lab-commands {
-  max-height: 240px;
-  overflow: auto;
   white-space: pre;
 }
 
 .lab-transfer {
-  max-height: 120px;
-  overflow: auto;
   white-space: pre-wrap;
 }
 

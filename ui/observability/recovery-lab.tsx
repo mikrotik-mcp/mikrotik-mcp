@@ -4,6 +4,7 @@
  * did and did not verify. Starting a run asks for consent in a dialog
  * (Rec-Lab-Authorize).
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import "./recovery-lab.css";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -569,9 +570,11 @@ export function RecoveryLabView(): ReactNode {
               }
             >
               {showCommands ? (
-                <pre className="monitor-pre lab-commands">
-                  {run.commands.join("\n") || "No supported portable records."}
-                </pre>
+                <PanelScrollArea className="max-h-[240px]">
+                  <pre className="monitor-pre lab-commands">
+                    {run.commands.join("\n") || "No supported portable records."}
+                  </pre>
+                </PanelScrollArea>
               ) : undefined}
             </MonitorPanel>
           </div>
@@ -746,7 +749,9 @@ export function RecoveryLabView(): ReactNode {
                   {run.commandSha256.slice(0, 16)}…
                 </dd>
               </dl>
-              <pre className="monitor-pre lab-transfer">{run.commands.join("\n")}</pre>
+              <PanelScrollArea className="max-h-[120px]">
+                <pre className="monitor-pre lab-transfer">{run.commands.join("\n")}</pre>
+              </PanelScrollArea>
             </>
           )}
           <Checkbox

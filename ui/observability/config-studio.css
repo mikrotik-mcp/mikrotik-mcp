@@ -49,7 +49,6 @@
     }
     .config-nav {
       flex-direction: row;
-      overflow-x: auto;
     }
     .config-nav-item {
       flex: none;
@@ -147,8 +146,6 @@
   }
 
   .config-diff {
-    overflow: auto;
-    max-height: 360px;
     border-radius: 12px;
     background: var(--surface-2);
     box-shadow: inset 0 0 0 1px var(--line);

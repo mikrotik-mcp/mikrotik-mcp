@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useRef } from "react";
 import { Code2 } from "lucide-react";
 import { Compartment, EditorState, Prec, StateEffect } from "@codemirror/state";
@@ -134,11 +135,13 @@ export function SourceEditor({
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } });
   }, [source]);
   return (
-    <div className="rsc-editor">
-      <label htmlFor="rsc-source">
-        <Code2 size={15} /> RouterOS source <small>{source.split("\n").length} lines</small>
-      </label>
-      <div ref={host} />
-    </div>
+    <PanelScrollArea className="rsc-editor-scroll">
+      <div className="rsc-editor">
+        <label htmlFor="rsc-source">
+          <Code2 size={15} /> RouterOS source <small>{source.split("\n").length} lines</small>
+        </label>
+        <div ref={host} />
+      </div>
+    </PanelScrollArea>
   );
 }

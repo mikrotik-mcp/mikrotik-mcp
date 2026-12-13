@@ -4,6 +4,7 @@
  * Mode. Restore opens a dialog (Rec-Backups-Restore) with a dry-run first.
  * Under 640px the vault turns into cards (Rec-Backups-Phone).
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import "./backups.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -941,7 +942,11 @@ export function BackupsView(): ReactNode {
                 {
                   id: "export",
                   label: "Export",
-                  content: <pre className="monitor-pre bk-export">{body.content || "(empty)"}</pre>,
+                  content: (
+                    <PanelScrollArea className="max-h-[460px]">
+                      <pre className="monitor-pre bk-export">{body.content || "(empty)"}</pre>
+                    </PanelScrollArea>
+                  ),
                 },
                 {
                   id: "details",

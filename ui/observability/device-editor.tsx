@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
@@ -1139,29 +1140,31 @@ export function DeviceEditor({
       ) : (
         <div ref={content} className="dv-ed">
           <div className="dv-ed-side">
-            <nav aria-label="Steps" className="flex flex-col gap-1">
-              {STEPS.map(([label, sub], index) => (
-                <button
-                  type="button"
-                  key={label}
-                  className="dv-step"
-                  disabled={busy}
-                  aria-current={step === index ? "step" : undefined}
-                  data-done={index < step || undefined}
-                  onClick={() => go(index)}
-                >
-                  <span className="dv-step-n" aria-hidden="true">
-                    {index < step ? <Check /> : `0${index + 1}`}
-                  </span>
-                  <span className="flex flex-col">
-                    <span className="dv-step-label">{label}</span>
-                    <span className="dv-step-sub text-muted-foreground text-[12px] leading-4">
-                      {sub}
+            <PanelScrollArea orientation="horizontal">
+              <nav aria-label="Steps" className="flex flex-col gap-1">
+                {STEPS.map(([label, sub], index) => (
+                  <button
+                    type="button"
+                    key={label}
+                    className="dv-step"
+                    disabled={busy}
+                    aria-current={step === index ? "step" : undefined}
+                    data-done={index < step || undefined}
+                    onClick={() => go(index)}
+                  >
+                    <span className="dv-step-n" aria-hidden="true">
+                      {index < step ? <Check /> : `0${index + 1}`}
                     </span>
-                  </span>
-                </button>
-              ))}
-            </nav>
+                    <span className="flex flex-col">
+                      <span className="dv-step-label">{label}</span>
+                      <span className="dv-step-sub text-muted-foreground text-[12px] leading-4">
+                        {sub}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </nav>
+            </PanelScrollArea>
             <div className="glass dv-route" aria-label="Connection preview">
               <span className="dv-section">Connection</span>
               <div className="flex flex-col items-start">

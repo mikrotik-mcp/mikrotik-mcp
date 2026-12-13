@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { OperationForm } from "./routeros-operations";
 import type { Operation, RouterosCatalog } from "./routeros";
 import { useState } from "react";
@@ -346,7 +347,7 @@ function SnapshotViewer({
                 title={query ? "No matching rows" : "No records on this page"}
               />
             ) : (
-              <div className="overflow-x-auto">
+              <PanelScrollArea orientation="horizontal">
                 <div className="monitor-thead grid gap-3" style={layout}>
                   {columns.map((c) => (
                     <span className="truncate" key={c}>
@@ -396,7 +397,7 @@ function SnapshotViewer({
                     </RowMenu>
                   );
                 })}
-              </div>
+              </PanelScrollArea>
             )}
           </>
         )}

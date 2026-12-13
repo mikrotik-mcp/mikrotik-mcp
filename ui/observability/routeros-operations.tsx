@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useMemo, useState } from "react";
 import { Play, RotateCcw } from "lucide-react";
 import { api } from "./api";
@@ -182,23 +183,25 @@ function Operations({
               ]}
             />
             {!results.length && <MonitorEmpty compact title="No matching operations" />}
-            <div className="flex max-h-[34vh] flex-col gap-1 overflow-y-auto lg:max-h-[52vh]">
-              {results.map((t) => (
-                <button
-                  type="button"
-                  className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-transparent p-3 text-left hover:bg-accent aria-pressed:border-border aria-pressed:bg-accent"
-                  key={t.name}
-                  aria-pressed={t.name === choice}
-                  onClick={() => choose(t.name)}
-                >
-                  <span className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="truncate">{t.module}</span>
-                    <RiskBadge risk={t.risk} short />
-                  </span>
-                  <span className="text-sm font-medium">{t.title}</span>
-                </button>
-              ))}
-            </div>
+            <PanelScrollArea className="max-h-[34vh] lg:max-h-[52vh]" orientation="vertical">
+              <div className="flex flex-col gap-1">
+                {results.map((t) => (
+                  <button
+                    type="button"
+                    className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-transparent p-3 text-left hover:bg-accent aria-pressed:border-border aria-pressed:bg-accent"
+                    key={t.name}
+                    aria-pressed={t.name === choice}
+                    onClick={() => choose(t.name)}
+                  >
+                    <span className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="truncate">{t.module}</span>
+                      <RiskBadge risk={t.risk} short />
+                    </span>
+                    <span className="text-sm font-medium">{t.title}</span>
+                  </button>
+                ))}
+              </div>
+            </PanelScrollArea>
           </div>
         </MonitorPanel>
         <div className="grid min-w-0 gap-[18px]">
@@ -399,9 +402,11 @@ export function OperationForm({
             {result.error ? (
               <MonitorNote tone="bad">{result.error}</MonitorNote>
             ) : (
-              <pre className="max-h-96 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {result.text || "No output."}
-              </pre>
+              <PanelScrollArea className="max-h-96">
+                <pre className="rounded-lg bg-muted p-3 font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {result.text || "No output."}
+                </pre>
+              </PanelScrollArea>
             )}
             {result.callId && (
               <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">

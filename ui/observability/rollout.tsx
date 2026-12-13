@@ -11,6 +11,7 @@
  *
  * Live updates ride the shared `/api/stream` socket (message type `rollout`).
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import "./plan.css";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
@@ -284,9 +285,9 @@ function Detail({
       <div className="plan-cols" data-even="">
         <MonitorPanel title="Commands" description="Sent to every router in the rollout.">
           <div className="flex min-w-0 flex-col gap-2.5">
-            <pre className="monitor-pre overflow-x-auto whitespace-pre">
-              {rollout.commands.join("\n")}
-            </pre>
+            <PanelScrollArea orientation="horizontal">
+              <pre className="monitor-pre whitespace-pre">{rollout.commands.join("\n")}</pre>
+            </PanelScrollArea>
             {rollout.notes.length > 0 && (
               <>
                 <span className="monitor-label">Notes</span>
@@ -656,9 +657,9 @@ export function RolloutView({ switcher }: { switcher?: ReactNode }): ReactNode {
               {
                 label: "Commands",
                 value: (
-                  <pre className="monitor-pre overflow-x-auto whitespace-pre">
-                    {dRow.commands.join("\n")}
-                  </pre>
+                  <PanelScrollArea orientation="horizontal">
+                    <pre className="monitor-pre whitespace-pre">{dRow.commands.join("\n")}</pre>
+                  </PanelScrollArea>
                 ),
               },
             ]}

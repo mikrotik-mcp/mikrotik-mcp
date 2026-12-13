@@ -5,7 +5,6 @@
   min-width: 0;
 }
 .rsc-scroll {
-  overflow: auto;
   margin-top: 12px;
 }
 .rsc-scroll table {
@@ -30,11 +29,16 @@
   align-items: center;
   gap: 8px;
 }
+.rsc-editor-scroll {
+  max-height: 48vh;
+}
+.rsc-studio .rsc-editor-scroll {
+  max-height: 58vh;
+}
 .rsc-editor {
   border: 1px solid var(--border);
   border-radius: 12px;
-  overflow: auto;
-  max-height: 48vh;
+
   background: var(--background);
 }
 .rsc-editor,
@@ -185,8 +189,6 @@
   border-inline-start: 2px solid var(--ink);
   padding: 10px 12px;
   white-space: pre-wrap;
-  overflow: auto;
-  max-height: 7em;
   font: 12px/1.5 var(--font-mono, monospace);
   overflow-wrap: anywhere;
   flex: 1;
@@ -227,7 +229,6 @@
   );
 }
 .rsc-studio .rsc-editor {
-  max-height: 58vh;
   box-shadow: 0 6px 24px #0002;
   border-top: 2px solid var(--sig);
 }
@@ -244,8 +245,6 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 50vh;
-  overflow: auto;
 }
 .rsc-revisions nav button {
   height: auto;
@@ -270,8 +269,6 @@
   margin-bottom: 12px;
 }
 .rsc-revisions pre {
-  overflow: auto;
-  max-height: 45vh;
   background: var(--background);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -285,7 +282,6 @@
   .rsc-revisions nav {
     flex-direction: row;
     max-width: 100%;
-    overflow: auto;
   }
   .rsc-revisions nav button {
     flex: none;
@@ -557,8 +553,6 @@
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  max-height: 48vh;
-  overflow: auto;
 }
 .rsc-transfer fieldset label,
 .rsc-transfer-entry {
@@ -719,8 +713,6 @@
 .rsc-target-list {
   display: grid;
   gap: 4px;
-  max-height: 34vh;
-  overflow: auto;
   padding: 2px;
 }
 .rsc-pick-list {

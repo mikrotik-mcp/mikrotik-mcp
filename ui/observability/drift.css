@@ -105,9 +105,6 @@ button.drift-card.glass[data-selected] {
 }
 
 /* The unified diff, capped like the board. */
-.drift-diff {
-  max-height: 220px;
-}
 .drift-diff-block {
   display: flex;
   flex-direction: column;

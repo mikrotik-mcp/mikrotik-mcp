@@ -830,8 +830,6 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--destructive) 35%, transparent);
 }
 .dv-diff {
-  max-height: 320px;
-  overflow: auto;
   padding: 0;
   white-space: pre;
 }
@@ -1289,7 +1287,6 @@
   }
   .dv-ed-side nav {
     flex-direction: row;
-    overflow-x: auto;
   }
   .dv-route,
   .dv-ed-side > p,

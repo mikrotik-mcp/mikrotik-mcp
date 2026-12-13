@@ -1,7 +1,6 @@
 /* Parts shared by the configuration and recovery pages (config-charts.tsx). */
 
 .cfg-diff {
-  overflow: auto;
   white-space: pre;
 }
 .cfg-diff .a {

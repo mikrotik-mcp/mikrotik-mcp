@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { RowMenu, RowMore } from "./kit/table";
 import { RowDrawer } from "./kit/drawer";
@@ -147,19 +148,21 @@ function RevisionPreview({
             <strong>{script.name}</strong>
             <small>{script.source.split("\n").length} lines</small>
           </div>
-          <pre className="rsc-codepage" aria-label="Saved RouterOS source">
-            <code>
-              {(ready
-                ? staticSpans(script.source)
-                : script.source.split("\n").map((text) => [{ text }])
-              ).map((line, i) => (
-                <span className="rsc-codeline" data-line={i + 1} key={i}>
-                  {tokens(line)}
-                  {"\n"}
-                </span>
-              ))}
-            </code>
-          </pre>
+          <PanelScrollArea className="max-h-[45vh]">
+            <pre className="rsc-codepage" aria-label="Saved RouterOS source">
+              <code>
+                {(ready
+                  ? staticSpans(script.source)
+                  : script.source.split("\n").map((text) => [{ text }])
+                ).map((line, i) => (
+                  <span className="rsc-codeline" data-line={i + 1} key={i}>
+                    {tokens(line)}
+                    {"\n"}
+                  </span>
+                ))}
+              </code>
+            </pre>
+          </PanelScrollArea>
           <details className="rsc-version-settings">
             <summary>Saved settings</summary>
             <dl className="rsc-detail">
@@ -620,9 +623,11 @@ function Repository({
                       </dl>
                     </>
                   ) : (
-                    <pre className="rsc-value">
-                      {displayEnvironmentValue(row.value) || "〈empty〉"}
-                    </pre>
+                    <PanelScrollArea className="max-h-[7em] flex-1">
+                      <pre className="rsc-value">
+                        {displayEnvironmentValue(row.value) || "〈empty〉"}
+                      </pre>
+                    </PanelScrollArea>
                   )}
                   <footer>
                     {section !== "environment" && <span>{text(row.owner) || "—"}</span>}
@@ -737,29 +742,31 @@ function Repository({
             )}
             {isScript && pane === "history" && (
               <div className="rsc-revisions">
-                <nav aria-label="Saved versions">
-                  {versions.map((v) => (
-                    <MonitorButton
-                      key={v.revision}
-                      aria-pressed={revision === v.revision}
-                      onClick={() => setRevision(v.revision)}
-                    >
-                      <strong>v{v.revision}</strong>
-                      <small>
-                        {new Date(v.time).toLocaleDateString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}{" "}
-                        ·{" "}
-                        {new Date(v.time).toLocaleTimeString(undefined, {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </small>
-                    </MonitorButton>
-                  ))}
-                </nav>
+                <PanelScrollArea className="max-h-[50vh]">
+                  <nav aria-label="Saved versions">
+                    {versions.map((v) => (
+                      <MonitorButton
+                        key={v.revision}
+                        aria-pressed={revision === v.revision}
+                        onClick={() => setRevision(v.revision)}
+                      >
+                        <strong>v{v.revision}</strong>
+                        <small>
+                          {new Date(v.time).toLocaleDateString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })}{" "}
+                          ·{" "}
+                          {new Date(v.time).toLocaleTimeString(undefined, {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </small>
+                      </MonitorButton>
+                    ))}
+                  </nav>
+                </PanelScrollArea>
                 <section>
                   {selectedVersion ? (
                     <>

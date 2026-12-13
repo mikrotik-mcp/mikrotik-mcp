@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { api } from "./api";
@@ -237,24 +238,26 @@ export function JsonEditor({
         />
         {ac && (
           <div
-            className="border-brand bg-card absolute z-[5] max-h-[184px] min-w-[150px] overflow-y-auto rounded-md border shadow-lg"
+            className="border-brand bg-card absolute z-[5] min-w-[150px] rounded-md border shadow-lg"
             style={{ left: ac.x, top: ac.y }}
           >
-            {ac.items.map((it, i) => (
-              <div
-                key={it}
-                className={cn(
-                  "cursor-pointer px-[11px] py-[5px] font-mono text-xs",
-                  i === ac.index ? "bg-brand/20 text-foreground" : "text-muted-foreground",
-                )}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  accept(it);
-                }}
-              >
-                {it}
-              </div>
-            ))}
+            <PanelScrollArea className="max-h-[184px]">
+              {ac.items.map((it, i) => (
+                <div
+                  key={it}
+                  className={cn(
+                    "cursor-pointer px-[11px] py-[5px] font-mono text-xs",
+                    i === ac.index ? "bg-brand/20 text-foreground" : "text-muted-foreground",
+                  )}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    accept(it);
+                  }}
+                >
+                  {it}
+                </div>
+              ))}
+            </PanelScrollArea>
           </div>
         )}
       </div>
