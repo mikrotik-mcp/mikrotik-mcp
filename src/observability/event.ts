@@ -145,6 +145,8 @@ function nestedTool(tool: string, args: unknown) {
 // Invalid fetch arguments may still be audited. Even an otherwise valid path
 // can contain a signed URL, so keep the method and source, never the URL.
 function auditInputFor(tool: string, args: unknown): unknown {
+  if (tool === "upload_file" && args && typeof args === "object" && "content_base64" in args)
+    return { ...args, content_base64: REDACTED };
   if (tool === "fetch_from_router" && args && typeof args === "object" && "url" in args)
     return { ...args, url: REDACTED };
   return redactContainerInput(tool, args);
@@ -164,6 +166,10 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
   const name = nestedTool(tool, args);
   if ((name === "get_tool_call" || name === "list_tool_calls") && !isError)
     return "History retrieved. Evidence is not duplicated in lookup history; inspect the requested call_id with get_tool_call to apply current access checks.";
+  if (name === "download_file" || name === "upload_file")
+    return isError
+      ? "File transfer failed. Details omitted from activity history."
+      : "File transfer response omitted from activity history.";
   if (name === "fetch_from_router" && isError)
     return "Endpoint check failed. Details omitted from activity history.";
   if (name === "create_client_check")

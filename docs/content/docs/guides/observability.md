@@ -378,3 +378,7 @@ Limits to know:
   goes with the session.
 - Error and drop counters exist only for interfaces that report them.
 - The SFP values were not tested on a router with an SFP module.
+
+## File transfer privacy
+
+New activity records mask the `content_base64` input of `upload_file` and omit transfer responses for both `upload_file` and `download_file`. This includes calls through `invoke_tool` and error responses. File names can still appear in the recorded arguments. The initiating client still receives the actual result. This filter does not rewrite previous events or client-side logs.
