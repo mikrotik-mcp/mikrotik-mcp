@@ -737,18 +737,42 @@ For legacy systems:
 
   defineTool({
     name: "set_wireless_security_profile",
-    title: "Assign Security Profile to Wireless Interface (Not Implemented)",
-    annotations: WRITE,
+    title: "Assign a Wi-Fi Security Profile",
+    annotations: WRITE_IDEMPOTENT,
     description:
-      "Not implemented: assigning a modern wifi/wifiwave2 security profile. " +
-      "For legacy wireless only, update_wireless_interface supports security_profile. " +
-      "Use get_wireless_interface and get_wireless_security_profile to inspect settings without changes.",
+      "Assign an existing named security profile to one Wi-Fi or legacy wireless interface. This can disconnect clients. Check effective settings with get_wireless_interface.",
     inputSchema: {
-      interface_name: z.string(),
-      security_profile: z.string(),
+      interface_name: interfaceName(),
+      security_profile: z.string().trim().min(1),
     },
-    async handler() {
-      return "Error: Security profile assignment is not implemented here. Legacy wireless supports update_wireless_interface(security_profile=...); modern security is read-only in these tools.";
+    async handler(a, ctx) {
+      const path = await detectWirelessInterfaceType(ctx);
+      if (!path) return "Error: No wireless interface support detected on this device.";
+      const modern = V7_WIFI.includes(path);
+      const profiles = modern ? "security" : "security-profiles";
+      const field = modern ? "security" : "security-profile";
+      const count = new Cmd(`${path} ${profiles} print count-only where`).set(
+        "name",
+        a.security_profile,
+      );
+      if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
+        return "Error: Could not identify a unique Wi-Fi security profile.";
+      const selector = new Cmd("find").set("name", a.interface_name).build();
+      const check = new Cmd(`${path} print count-only where`).set("name", a.interface_name);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Could not identify a unique wireless interface.";
+      const result = await executeMikrotikCommand(
+        new Cmd(`${path} set`).raw(`[${selector}]`).set(field, a.security_profile).build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: Failed to assign the Wi-Fi security profile.";
+      const verified = await executeMikrotikCommand(
+        check.raw("and").set(field, a.security_profile).build(),
+        ctx,
+      );
+      return verified.trim() === "1"
+        ? "Wi-Fi security profile assigned and verified."
+        : "Error: Assignment not confirmed. Inspect the interface before retrying.";
     },
   }),
 

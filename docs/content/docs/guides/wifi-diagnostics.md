@@ -39,8 +39,13 @@ Driver/version support varies; unsupported scan commands are reported as errors.
 
 `tune_wifi_channel` remains **legacy-only** and must not be used on modern Wi-Fi.
 Modern RF surveys do not automatically tune or modify configuration.
-Security-profile creation/removal/modern assignment remain unimplemented;
-the inspection tools are implemented independently of those write operations.
+
+## Manage security profiles
+
+Use `set_wireless_security_profile(interface_name, security_profile)` to assign a
+named profile. The tool checks the interface and profile before writing and
+verifies the assignment afterwards. Changing authentication may disconnect clients.
+Inspect overrides with `get_wireless_interface` before relying on inherited settings.
 
 See the [official MikroTik Wi-Fi documentation](https://manual.mikrotik.com/docs/wireless/wifi/).
 

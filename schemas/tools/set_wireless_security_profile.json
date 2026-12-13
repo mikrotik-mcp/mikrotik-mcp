@@ -4,10 +4,12 @@
   "type": "object",
   "properties": {
     "interface_name": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^\\S+$"
     },
     "security_profile": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": ["interface_name", "security_profile"],

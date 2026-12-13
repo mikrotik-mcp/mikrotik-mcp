@@ -21,7 +21,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [List Wi-Fi Security Profiles (Modern and Legacy)](#list_wireless_security_profiles)
 - [Get Wi-Fi Security Profile (Modern and Legacy)](#get_wireless_security_profile)
 - [Remove Wireless Security Profile (Not Implemented)](#remove_wireless_security_profile)
-- [Assign Security Profile to Wireless Interface (Not Implemented)](#set_wireless_security_profile)
+- [Assign a Wi-Fi Security Profile](#set_wireless_security_profile)
 - [Create Wireless Access List Entry (Legacy v6 Only — Not Implemented)](#create_wireless_access_list)
 - [List Wireless Access List Entries (Legacy v6 Only — Not Implemented)](#list_wireless_access_list)
 - [Remove Wireless Access List Entry (Legacy v6 Only — Not Implemented)](#remove_wireless_access_list_entry)
@@ -218,14 +218,14 @@ Not implemented: deleting modern wifi/wifiwave2 security or legacy wireless secu
 
 ## set_wireless_security_profile
 
-**Assign Security Profile to Wireless Interface (Not Implemented)** · Risk: **write**
+**Assign a Wi-Fi Security Profile** · Risk: **write-idempotent**
 
-Not implemented: assigning a modern wifi/wifiwave2 security profile. For legacy wireless only, update_wireless_interface supports security_profile. Use get_wireless_interface and get_wireless_security_profile to inspect settings without changes.
+Assign an existing named security profile to one Wi-Fi or legacy wireless interface. This can disconnect clients. Check effective settings with get_wireless_interface.
 
-| Parameter          | Required | Definition          |
-| ------------------ | -------- | ------------------- |
-| `interface_name`   | Yes      | `{"type":"string"}` |
-| `security_profile` | Yes      | `{"type":"string"}` |
+| Parameter          | Required | Definition                             |
+| ------------------ | -------- | -------------------------------------- |
+| `interface_name`   | Yes      | `{"type":"string","pattern":"^\\S+$"}` |
+| `security_profile` | Yes      | `{"type":"string","minLength":1}`      |
 
 ## create_wireless_access_list
 

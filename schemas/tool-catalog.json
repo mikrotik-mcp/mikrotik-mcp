@@ -6125,22 +6125,25 @@
     },
     {
       "name": "set_wireless_security_profile",
-      "title": "Assign Security Profile to Wireless Interface (Not Implemented)",
-      "risk": "write",
+      "title": "Assign a Wi-Fi Security Profile",
+      "risk": "write-idempotent",
       "annotations": {
         "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Not implemented: assigning a modern wifi/wifiwave2 security profile. For legacy wireless only, update_wireless_interface supports security_profile. Use get_wireless_interface and get_wireless_security_profile to inspect settings without changes.",
+      "description": "Assign an existing named security profile to one Wi-Fi or legacy wireless interface. This can disconnect clients. Check effective settings with get_wireless_interface.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "interface_name": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "security_profile": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": ["interface_name", "security_profile"],
