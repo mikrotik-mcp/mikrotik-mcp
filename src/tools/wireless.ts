@@ -14,6 +14,7 @@ import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import {
   looksLikeError,
+  extractCreatedId,
   isEmpty,
   Cmd,
   quoteValue,
@@ -836,19 +837,35 @@ For legacy systems:
 
   defineTool({
     name: "create_wireless_access_list",
-    title: "Create Wireless Access List Entry (Legacy v6 Only — Not Implemented)",
+    title: "Add a Wi-Fi Access Rule",
     annotations: WRITE,
     description:
-      "Stub for creating a `/interface wireless access-list` MAC-address filtering entry — a RouterOS v6 concept. " +
-      "On RouterOS v7 devices always returns a not-supported message; use firewall rules or other access-control methods instead. " +
-      "On v6 also not implemented. " +
-      "For v7 client filtering use create_filter_rule targeting the wireless interface.",
-    async handler(_a, ctx) {
-      const interfaceType = await detectWirelessInterfaceType(ctx);
-      if (interfaceType && V7_WIFI.includes(interfaceType)) {
-        return "Access lists are configured differently in RouterOS v7.x. Use firewall rules or other access control methods.";
-      }
-      return "Legacy access list creation not implemented in this version.";
+      "Append a MAC-specific accept or reject rule to /interface wifi access-list or legacy wireless. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
+    inputSchema: {
+      mac: z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i),
+      action: z.enum(["accept", "reject"]),
+      interface: interfaceName().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      const path = await detectWirelessInterfaceType(ctx);
+      if (!path) return "Error: No wireless interface support detected on this device.";
+      const cmd = new Cmd(`${path} access-list add`)
+        .set("mac-address", a.mac.toUpperCase())
+        .opt("interface", a.interface)
+        .opt("comment", a.comment)
+        .bool("disabled", a.disabled);
+      if (V7_WIFI.includes(path)) cmd.set("action", a.action);
+      else cmd.bool("authentication", a.action === "accept");
+      const result = await executeMikrotikCommand(
+        new Cmd(":put").raw(`[${cmd.build()}]`).build(),
+        ctx,
+      );
+      const id = extractCreatedId(result);
+      if (looksLikeError(result) || !id)
+        return "Error: Access rule creation not confirmed. Inspect list_wireless_access_list before retrying.";
+      return `Wi-Fi access rule created: ${id}`;
     },
   }),
 

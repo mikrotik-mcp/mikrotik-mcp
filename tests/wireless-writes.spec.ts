@@ -139,3 +139,27 @@ test("legacy access rules use authentication and forwarding", async () => {
   expect(await run("list_wireless_access_list")).toContain("No matching");
   expect(command.mock.calls.at(-1)?.[0]).toContain("proplist=authentication,forwarding");
 });
+
+test.each([true, false])("creates an exact MAC access rule, modern=%s", async (modern) => {
+  if (!modern)
+    command
+      .mockResolvedValueOnce("bad command name wifi")
+      .mockResolvedValueOnce("bad command name wifiwave2");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
+  expect(
+    await run("create_wireless_access_list", {
+      mac: "aa:bb:cc:dd:ee:ff",
+      action: "reject",
+      comment: "Guest rule",
+    }),
+  ).toContain("*F");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    modern ? 'comment="Guest rule" action=reject]' : 'comment="Guest rule" authentication=no]',
+  );
+});
+test("rejects malformed MACs before issuing a command", async () => {
+  await expect(
+    run("create_wireless_access_list", { mac: "aa;invalid", action: "reject" }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});

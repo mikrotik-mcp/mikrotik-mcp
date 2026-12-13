@@ -6169,17 +6169,37 @@
     },
     {
       "name": "create_wireless_access_list",
-      "title": "Create Wireless Access List Entry (Legacy v6 Only — Not Implemented)",
+      "title": "Add a Wi-Fi Access Rule",
       "risk": "write",
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Stub for creating a `/interface wireless access-list` MAC-address filtering entry — a RouterOS v6 concept. On RouterOS v7 devices always returns a not-supported message; use firewall rules or other access-control methods instead. On v6 also not implemented. For v7 client filtering use create_filter_rule targeting the wireless interface.",
+      "description": "Append a MAC-specific accept or reject rule to /interface wifi access-list or legacy wireless. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {},
+        "properties": {
+          "mac": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["accept", "reject"]
+          },
+          "interface": {
+            "type": "string",
+            "pattern": "^\\S+$"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["mac", "action"],
         "additionalProperties": false
       }
     },

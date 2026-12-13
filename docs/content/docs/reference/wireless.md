@@ -22,7 +22,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Get Wi-Fi Security Profile (Modern and Legacy)](#get_wireless_security_profile)
 - [Remove a Wi-Fi Security Profile](#remove_wireless_security_profile)
 - [Assign a Wi-Fi Security Profile](#set_wireless_security_profile)
-- [Create Wireless Access List Entry (Legacy v6 Only — Not Implemented)](#create_wireless_access_list)
+- [Add a Wi-Fi Access Rule](#create_wireless_access_list)
 - [List Wi-Fi Access Rules](#list_wireless_access_list)
 - [Remove Wireless Access List Entry (Legacy v6 Only — Not Implemented)](#remove_wireless_access_list_entry)
 - [Update Wireless Interface Settings](#update_wireless_interface)
@@ -232,11 +232,17 @@ Assign an existing named security profile to one Wi-Fi or legacy wireless interf
 
 ## create_wireless_access_list
 
-**Create Wireless Access List Entry (Legacy v6 Only — Not Implemented)** · Risk: **write**
+**Add a Wi-Fi Access Rule** · Risk: **write**
 
-Stub for creating a `/interface wireless access-list` MAC-address filtering entry — a RouterOS v6 concept. On RouterOS v7 devices always returns a not-supported message; use firewall rules or other access-control methods instead. On v6 also not implemented. For v7 client filtering use create_filter_rule targeting the wireless interface.
+Append a MAC-specific accept or reject rule to /interface wifi access-list or legacy wireless. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.
 
-No tool-specific parameters.
+| Parameter   | Required | Definition                                                       |
+| ----------- | -------- | ---------------------------------------------------------------- |
+| `mac`       | Yes      | `{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}` |
+| `action`    | Yes      | `{"type":"string","enum":["accept","reject"]}`                   |
+| `interface` | No       | `{"type":"string","pattern":"^\\S+$"}`                           |
+| `comment`   | No       | `{"type":"string"}`                                              |
+| `disabled`  | No       | `{"type":"boolean"}`                                             |
 
 ## list_wireless_access_list
 

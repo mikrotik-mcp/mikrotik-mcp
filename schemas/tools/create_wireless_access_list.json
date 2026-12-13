@@ -2,6 +2,26 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "create_wireless_access_list",
   "type": "object",
-  "properties": {},
+  "properties": {
+    "mac": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["accept", "reject"]
+    },
+    "interface": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    }
+  },
+  "required": ["mac", "action"],
   "additionalProperties": false
 }

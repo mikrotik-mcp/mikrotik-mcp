@@ -151,3 +151,8 @@ the removal. Verify other dependencies before deleting a shared preset.
 `mac` and `interface` filters are exact. A modern rule has an action. A legacy
 rule has separate authentication and forwarding fields. The registration table
 lists connected clients and cannot establish which rules are configured.
+
+`create_wireless_access_list` appends one rule for an exact colon-separated
+`mac`. Supply `action` as `accept` or `reject`. Limit scope with `interface`.
+An earlier matching rule can override the appended rule. A returned ID confirms
+creation only. Check rule order and the actual client state separately.
