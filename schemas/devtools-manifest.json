@@ -2295,7 +2295,8 @@
         "list_sniffer_packets",
         "list_sniffer_hosts",
         "list_sniffer_protocols",
-        "list_sniffer_connections"
+        "list_sniffer_connections",
+        "quick_sniffer"
       ]
     },
     {
@@ -12687,6 +12688,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "quick_sniffer",
+      "module": "tool-sniffer",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "start_packet_capture",

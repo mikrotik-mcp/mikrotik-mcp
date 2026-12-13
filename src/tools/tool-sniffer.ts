@@ -1,7 +1,7 @@
+import { DANGEROUS, WRITE_IDEMPOTENT, WRITE, READ, defineTool } from "../core/registry";
 /** Packet sniffer — `/tool sniffer`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, WRITE, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
@@ -262,6 +262,42 @@ export const snifferTools: ToolModule = [
       return isEmpty(result)
         ? "No sniffer connections found."
         : `SNIFFER CONNECTIONS:\n\n${result}`;
+    },
+  }),
+  defineTool({
+    name: "quick_sniffer",
+
+    title: "Read a short interface traffic sample",
+    annotations: DANGEROUS,
+    description:
+      "Brief /tool sniffer quick diagnostic for one authorized interface. Returns only timing, direction, protocol and size metadata. One to ten seconds, at most 50 displayed rows. No payload, files, streaming or persistent configuration changes.",
+    inputSchema: {
+      interface: z
+        .string()
+        .trim()
+        .min(1)
+        .max(80)
+        .refine((v) => !/[,*]/.test(v) && v.toLowerCase() !== "all", "Choose one interface"),
+      seconds: z.number().int().min(1).max(10).default(3),
+      rows: z.number().int().min(1).max(50).default(20),
+      direction: z.enum(["rx", "tx", "any"]).default("any"),
+      confirm: z.boolean(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Confirm sampling this interface.";
+      const check = new Cmd("/interface print count-only where").set("name", a.interface);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: Expected one matching interface.";
+      const cmd = new Cmd("/tool sniffer quick")
+        .set("interface", a.interface)
+        .set("duration", `${a.seconds}s`)
+        .set("rows", a.rows)
+        .set("proplist", "interface,time,dir,protocol,size")
+        .raw("without-paging");
+      if (a.direction !== "any") cmd.set("direction", a.direction);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: (a.seconds + 5) * 1000 });
+      if (looksLikeError(raw)) return "Error: Unable to sample traffic.";
+      return isEmpty(raw) ? "No traffic observed in this sample." : raw;
     },
   }),
 ];

@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1246,
+  "toolCount": 1247,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1665,7 +1665,8 @@
         "list_sniffer_packets",
         "list_sniffer_hosts",
         "list_sniffer_protocols",
-        "list_sniffer_connections"
+        "list_sniffer_connections",
+        "quick_sniffer"
       ]
     },
     {

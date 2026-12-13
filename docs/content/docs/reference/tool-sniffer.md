@@ -14,6 +14,7 @@ description: "Packet capture: settings, start/stop/save, captured hosts/protocol
 - [List Sniffer Observed Hosts](#list_sniffer_hosts)
 - [List Sniffer Protocol Distribution](#list_sniffer_protocols)
 - [List Sniffer Observed Connections](#list_sniffer_connections)
+- [Read a short interface traffic sample](#quick_sniffer)
 
 ## get_sniffer_settings
 
@@ -120,3 +121,17 @@ No tool-specific parameters.
 Lists connection pairs (src/dst address and port tuples) observed by the packet sniffer (`/tool sniffer connection print`) — use to identify active or recent flows at a session level. For individual packet detail use list_sniffer_packets; for per-host byte/packet aggregates use list_sniffer_hosts; for protocol breakdown use list_sniffer_protocols. Requires an active or recently stopped sniffer session started with start_sniffer.
 
 No tool-specific parameters.
+
+## quick_sniffer
+
+**Read a short interface traffic sample** · Risk: **dangerous**
+
+Brief /tool sniffer quick diagnostic for one authorized interface. Returns only timing, direction, protocol and size metadata. One to ten seconds, at most 50 displayed rows. No payload, files, streaming or persistent configuration changes.
+
+| Parameter   | Required | Definition                                                   |
+| ----------- | -------- | ------------------------------------------------------------ |
+| `interface` | Yes      | `{"type":"string","minLength":1,"maxLength":80}`             |
+| `seconds`   | Yes      | `{"default":3,"type":"integer","minimum":1,"maximum":10}`    |
+| `rows`      | Yes      | `{"default":20,"type":"integer","minimum":1,"maximum":50}`   |
+| `direction` | Yes      | `{"default":"any","type":"string","enum":["rx","tx","any"]}` |
+| `confirm`   | Yes      | `{"type":"boolean"}`                                         |

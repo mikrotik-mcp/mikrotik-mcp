@@ -436,6 +436,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("tool sniffer quick", "quick_sniffer");
 tableRoutes.set("ip ipsec active-peers kill-connections", "disconnect_all_ipsec_peers");
 tableRoutes.set("system package apply-changes", "apply_routeros_package_changes");
 tableRoutes.set("system package unschedule", "schedule_routeros_package");
