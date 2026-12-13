@@ -3,15 +3,23 @@ title: "Logs"
 description: "Follow RouterOS messages over WebSocket and search across routers"
 ---
 
-![A Terminal-style search for uplink and a five-minute timeline across four simulated routers](/screenshots/logs.jpg)
+![A Terminal-style search for uplink and four synchronized traces from simulated routers](/screenshots/logs.jpg)
 
 ## Follow several routers
 
-Open **Router configuration → Logs** (`#logs`). The default router connects immediately. Select more routers or choose **All**. **None** disconnects every source and clears the view. **Reload routers** refreshes the available devices and reopens selected streams. With more than five routers you can search the picker by name.
+Open **Router configuration → Logs** (`#logs`). The default router connects immediately. Select more routers or choose **All**. **None** disconnects every source and clears the view. **Reload routers** refreshes the available devices and reopens selected streams. With more than five configured routers, search for unselected routers by name below the traces.
 
 Each selected router has a WebSocket. The server opens a shared SSH `/log print follow-only show-ids without-paging` stream per router, reads the latest 200 entries once and reconciles messages received during that read. New entries arrive in small batches without periodic HTTP requests or repeated SSH reads. A background tab stays subscribed. Leaving Logs closes its subscriptions.
 
-The number next to a router counts buffered messages before filtering. The bars below it show the severity of its last 24 messages, newest on the right. **Activity** groups buffered entries from all selected routers into five-second bars over five minutes, ending at the last update. Amber shows warnings and red includes errors and critical events. Select a bar to isolate its five seconds. Select it again or clear the time chip to restore the full range.
+## Compare routers over time
+
+Each selected router has a trace on the same clock. Its colour also marks its messages in **Stream**. The number beside the router counts buffered messages in the displayed interval, before search or filters. Higher peaks indicate more messages. Amber points indicate warnings. Red points indicate errors or critical messages and take precedence over amber within the same interval.
+
+- **5 min** shows 60 five-second intervals ending with the most recent update. **Buffer** scales the same 60 intervals to include the oldest timestamp in the loaded history. Quiet sources can open in **Buffer** automatically. Neither option requests more data.
+- Move over a trace to see how many messages each router recorded in the same interval. Hover or focus a message in **Stream** to locate its timestamp and highlight its router.
+- Click an interval or drag in either direction to filter messages from every selected router. The scale stays fixed while you drag, even if a new message arrives. Click the selected time chip to clear it.
+- With a trace focused, use the left and right arrow keys to move, Enter or Space to select, and Escape to clear the selection.
+- **Compact** shortens the traces and shows a single line per ordinary message. Open a row for the full text or choose **Expand** to restore the usual spacing.
 
 ## Search like Terminal
 

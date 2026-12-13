@@ -2553,11 +2553,12 @@
       "reviewedSources": [
         "ui/observability/logs.tsx",
         "ui/observability/logs-lib.ts",
+        "ui/observability/log-timeline.tsx",
         "ui/observability/find-pattern.ts",
         "src/observability/logs-live.ts",
         "src/observability/logs-routes.ts"
       ],
-      "reviewScope": "Multi-router WebSocket follow, reconnect, timeline, Terminal search, filters, earlier pages, access, retention, message details and NDJSON export."
+      "reviewScope": "Multi-router WebSocket follow, reconnect, synchronized traces, time selection, compact mode, Terminal search, filters, earlier pages, access, retention, message details and NDJSON export."
     },
     {
       "id": "routeros-inventory",
