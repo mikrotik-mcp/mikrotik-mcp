@@ -49,6 +49,7 @@
     "terminal",
     "scripts",
     "routeros-inventory",
+    "routeros-operations",
     "address-lists",
     "files",
     "plan",

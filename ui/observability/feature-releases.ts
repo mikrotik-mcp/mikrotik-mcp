@@ -9,6 +9,7 @@ export const FEATURE_RELEASES: Record<ViewId, string | null> = {
   terminal: "6.15.0",
   scripts: null,
   "routeros-inventory": null,
+  "routeros-operations": null,
   "address-lists": null,
   files: "6.16.0",
   bandwidth: "6.10.0",

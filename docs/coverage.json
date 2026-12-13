@@ -2,7 +2,7 @@
   "version": "6.41.0",
   "toolCount": 1312,
   "moduleCount": 191,
-  "dashboardCount": 56,
+  "dashboardCount": 57,
   "modules": [
     {
       "slug": "client-check",
@@ -2555,6 +2555,18 @@
         "src/observability/routeros-routes.ts"
       ],
       "reviewScope": "Menu and router selection, safe projections, pagination and row details."
+    },
+    {
+      "id": "routeros-operations",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Synthetic router data only. Applied the screenshot privacy mask and checked the capture.",
+      "reviewedSources": [
+        "ui/observability/routeros-operations.tsx",
+        "src/observability/routeros-routes.ts"
+      ],
+      "reviewScope": "Module and tool search, parameter form, inspection results and call correlation."
     },
     {
       "id": "address-lists",

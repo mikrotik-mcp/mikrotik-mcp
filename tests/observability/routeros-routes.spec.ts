@@ -76,3 +76,20 @@ test("reject disabled modules, unlisted tools, invalid targets, oversized input 
   expect((await call(read)).status).toBe(403);
   expect(command).not.toHaveBeenCalled();
 });
+
+test("exposes enabled inspection forms and keeps file previews under dashboard.files", async () => {
+  configure({ dashboard: { files: false }, readOnly: true });
+  const catalog = await call();
+  expect(catalog.operations).toHaveLength(15);
+  expect(catalog.operations.every((item: { risk: string }) => item.risk === "READ")).toBe(true);
+  expect(
+    (await call({ ...read, tool: "preview_router_file", args: { mode: "tree" } })).status,
+  ).toBe(403);
+  const url = new URL("https://lab.invalid/api/routeros/schema?tool=inspect_routeros_command");
+  const response = await routerosRoutes(new Request(url), url);
+  expect((await response.json()).properties.path.type).toBe("string");
+  command.mockResolvedValue("dns");
+  const result = await call({ ...read, tool: "inspect_routeros_command", args: { path: "/ip" } });
+  expect(result.text).toContain("dns");
+  expect(command.mock.calls[0]?.[0]).toContain("request=child");
+});

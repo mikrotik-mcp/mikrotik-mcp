@@ -4,7 +4,16 @@ import { api, postJson } from "./api";
 import { MonitorEmpty, MonitorButton } from "./monitoring-ui";
 import "./monitoring.css";
 
+import type { Risk } from "./types";
+export interface Operation {
+  name: string;
+  title: string;
+  description: string;
+  risk: Risk;
+  module: string;
+}
 export interface RouterosCatalog {
+  operations: Operation[];
   routers: string[];
   defaultRouter: string;
   tables: string[];

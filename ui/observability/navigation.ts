@@ -4,6 +4,7 @@ export type ViewId =
   | "terminal"
   | "scripts"
   | "routeros-inventory"
+  | "routeros-operations"
   | "address-lists"
   | "files"
   | "bandwidth"
@@ -159,6 +160,11 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     id: "routeros-inventory",
     label: "RouterOS Inventory",
     sub: "Browse RouterOS tables and settings by menu",
+  },
+  {
+    id: "routeros-operations",
+    label: "RouterOS Operations",
+    sub: "Find and run a scoped RouterOS operation",
   },
   {
     id: "address-lists",

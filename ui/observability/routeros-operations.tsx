@@ -1,0 +1,225 @@
+import { useEffect, useState } from "react";
+import { Play, RotateCcw } from "lucide-react";
+import { api } from "./api";
+import { CopyButton, Select } from "./kit";
+import {
+  MonitorButton,
+  MonitorEmpty,
+  MonitorNote,
+  MonitorPanel,
+  MonitorSearch,
+  PageIntro,
+  RiskBadge,
+  RouterPicker,
+} from "./monitoring-ui";
+import { RouterosWorkspace, runRouteros } from "./routeros";
+import type { Operation, RouterosCatalog, RouterosResult } from "./routeros";
+import { RouterosFields } from "./routeros-fields";
+import type { FormSchema, Values } from "./routeros-fields";
+
+export function RouterosOperationsView() {
+  return (
+    <RouterosWorkspace>
+      {(catalog, device, select) => (
+        <Operations catalog={catalog} device={device} select={select} />
+      )}
+    </RouterosWorkspace>
+  );
+}
+
+function Operations({
+  catalog,
+  device,
+  select,
+}: {
+  catalog: RouterosCatalog;
+  device: string;
+  select: (v: string) => void;
+}) {
+  const { operations } = catalog;
+  const [query, search] = useState("");
+  const [group, filter] = useState("");
+  const [choice, choose] = useState(operations[0]?.name);
+  const modules = [...new Set(operations.map((t) => t.module))].sort();
+  const results = operations.filter(
+    (t) =>
+      (!group || t.module === group) &&
+      [t.module, t.title, t.name].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const op = operations.find((t) => t.name === choice);
+  return (
+    <div className="flex min-w-0 flex-col gap-[18px]">
+      <PageIntro
+        eyebrow="Router configuration"
+        verdict="RouterOS Operations"
+        lead="Inspect the selected router with a scoped MCP tool."
+        actions={
+          <RouterPicker
+            value={device}
+            onChange={select}
+            routers={catalog.routers}
+            defaultRouter={catalog.defaultRouter}
+          />
+        }
+      />
+      <div className="grid min-w-0 items-start gap-[18px] lg:grid-cols-[minmax(290px,2fr)_minmax(0,3fr)]">
+        <MonitorPanel title="Operations" extra={`${results.length} of ${operations.length}`}>
+          <div className="flex min-w-0 flex-col gap-3">
+            <MonitorSearch
+              label="Search operations"
+              value={query}
+              onChange={search}
+              placeholder="Search title, tool or module"
+            />
+            <Select
+              label="Module"
+              value={group}
+              onChange={filter}
+              placeholder="All modules"
+              options={[
+                { label: "All modules", value: "" },
+                ...modules.map((value) => ({ value, label: value })),
+              ]}
+            />
+            {!results.length && <MonitorEmpty compact title="No matching operations" />}
+            <div className="flex max-h-[34vh] flex-col gap-1 overflow-y-auto lg:max-h-[52vh]">
+              {results.map((t) => (
+                <button
+                  type="button"
+                  className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-transparent p-3 text-left hover:bg-accent aria-pressed:border-border aria-pressed:bg-accent"
+                  key={t.name}
+                  aria-pressed={t.name === choice}
+                  onClick={() => choose(t.name)}
+                >
+                  <span className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span className="truncate">{t.module}</span>
+                    <RiskBadge risk={t.risk} short />
+                  </span>
+                  <span className="text-sm font-medium">{t.title}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </MonitorPanel>
+        {op ? (
+          <OperationForm key={JSON.stringify([device, op.name])} op={op} device={device} />
+        ) : (
+          <MonitorEmpty title="No enabled operations">
+            Check the module filters in Config.
+          </MonitorEmpty>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function OperationForm({ op, device }: { op: Operation; device: string }) {
+  const [schema, setSchema] = useState<FormSchema>();
+  const [values, setValues] = useState<Values>({});
+  const [result, setResult] = useState<RouterosResult>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void api<FormSchema>(`/api/routeros/schema?tool=${encodeURIComponent(op.name)}`, ctrl.signal)
+      .then((data) => {
+        if (!ctrl.signal.aborted) setSchema(data);
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setFailed(true);
+      });
+    return () => ctrl.abort();
+  }, [op.name]);
+  async function run() {
+    setBusy(true);
+    setResult(undefined);
+    setResult(await runRouteros(device, op.name, values));
+    setBusy(false);
+  }
+  const missing = schema?.required?.some(
+    (key) =>
+      key !== "device" &&
+      values[key] === undefined &&
+      schema.properties[key]?.default === undefined,
+  );
+  return (
+    <div className="flex min-w-0 flex-col gap-[18px]">
+      <MonitorPanel
+        title={op.title}
+        description={<span className="break-all font-mono">{op.name}</span>}
+        extra={<RiskBadge risk={op.risk} />}
+      >
+        <div className="flex min-w-0 flex-col gap-4">
+          <p className="text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+            {op.description}
+          </p>
+          {failed ? (
+            <MonitorNote tone="bad">
+              Operation unavailable. Check enabled modules and router support.
+            </MonitorNote>
+          ) : !schema ? (
+            <MonitorEmpty compact title="Loading parameters…" />
+          ) : (
+            <>
+              <fieldset disabled={busy} className="min-w-0">
+                <RouterosFields
+                  schema={schema}
+                  values={values}
+                  onChange={(v) => {
+                    setValues(v);
+                    setResult(undefined);
+                  }}
+                />
+              </fieldset>
+              <div className="flex flex-wrap justify-end gap-2">
+                <MonitorButton
+                  disabled={busy}
+                  variant="ghost"
+                  icon={<RotateCcw size={14} />}
+                  onClick={() => {
+                    setValues({});
+                    setResult(undefined);
+                  }}
+                >
+                  Reset
+                </MonitorButton>
+                <MonitorButton
+                  variant="primary"
+                  icon={<Play size={14} />}
+                  disabled={busy || missing}
+                  onClick={() => void run()}
+                >
+                  {busy ? "Running…" : "Run inspection"}
+                </MonitorButton>
+              </div>
+            </>
+          )}
+        </div>
+      </MonitorPanel>
+      {result && (
+        <MonitorPanel
+          title={result.error ? "Operation failed" : "Result"}
+          description={device}
+          extra={result.text && <CopyButton text={result.text} />}
+        >
+          <div className="flex flex-col gap-3" role="status">
+            {result.error ? (
+              <MonitorNote tone="bad">{result.error}</MonitorNote>
+            ) : (
+              <pre className="max-h-96 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {result.text || "No output."}
+              </pre>
+            )}
+            {result.callId && (
+              <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                Call ID <code className="break-all">{result.callId}</code>
+                <CopyButton text={result.callId} />
+                {result.recorded === false && "History not saved"}
+              </div>
+            )}
+          </div>
+        </MonitorPanel>
+      )}
+    </div>
+  );
+}

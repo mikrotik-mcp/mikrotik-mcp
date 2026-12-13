@@ -131,6 +131,7 @@ import { useLiveStream, useReveals } from "./hooks";
 import { DriftView } from "./drift";
 import { RouterScripts } from "./router-scripts";
 import { RouterosInventoryView } from "./routeros-inventory";
+import { RouterosOperationsView } from "./routeros-operations";
 import { AddressListsView } from "./address-lists";
 import { FilesView } from "./files";
 import { TerminalView } from "./terminal";
@@ -515,6 +516,13 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
     tips: [
       "Choose a router and read a snapshot. Filtering searches the current page.",
       "Open a row to inspect fields and copy its internal ID.",
+    ],
+  },
+  "routeros-operations": {
+    what: "Find and run a scoped RouterOS operation.",
+    tips: [
+      "Search by tool name or module and select the target router.",
+      "Check the returned call ID in the activity feed when recording is enabled.",
     ],
   },
   "address-lists": {
@@ -1026,6 +1034,9 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
     ),
     scripts: <path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-15-2 20" />,
     "routeros-inventory": <path d="M3 4h18v16H3zM3 9h18M3 14h18M9 9v11" />,
+    "routeros-operations": (
+      <path d="M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z" />
+    ),
     "address-lists": <path d="M4 6h16M4 12h16M4 18h16M8 4v16" />,
     files: (
       <>
@@ -1981,6 +1992,7 @@ function App(): ReactNode {
                 {view === "terminal" && <TerminalView />}
                 {view === "scripts" && <RouterScripts />}
                 {view === "routeros-inventory" && <RouterosInventoryView />}
+                {view === "routeros-operations" && <RouterosOperationsView />}
                 {view === "address-lists" && <AddressListsView />}
                 {view === "files" && <FilesView />}
 

@@ -80,6 +80,7 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
       "files",
       "scripts",
       "routeros-inventory",
+      "routeros-operations",
       "address-lists",
       "explain",
       "plan",
