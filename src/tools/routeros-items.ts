@@ -1,9 +1,10 @@
+import { redactSecrets } from "../utils";
 import { listItemIds } from "./_resolve-rule-id";
 /** Fixed RouterOS table operations. No arbitrary menus, selectors or CLI fragments. */
 import { z } from "zod";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
-import { DESTRUCTIVE, defineTool } from "../core/registry";
+import { READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import type { ToolContext } from "../core/context";
 
@@ -138,6 +139,46 @@ const moveInput = {
   before_id: stableId,
   confirm: z.boolean(),
 };
+const monitorInput = {
+  menu: z.enum([
+    "/interface/bridge",
+    "/interface/bridge/msti",
+    "/interface/bridge/port",
+    "/interface/bridge/port/mst-override",
+    "/interface/l2tp-client",
+    "/interface/l2tp-ether",
+    "/interface/l2tp-server",
+    "/interface/macsec",
+    "/interface/ovpn-server",
+    "/interface/ppp-client",
+    "/interface/ppp-server",
+    "/interface/pppoe-server",
+    "/interface/pptp-client",
+    "/interface/pptp-server",
+    "/interface/sstp-client",
+    "/interface/sstp-server",
+    "/interface/vpls",
+    "/interface/wireless/nstreme-dual",
+    "/interface/wireless/wds",
+    "/ip/dhcp-relay",
+    "/ip/traffic-flow",
+    "/ipv6/dhcp-relay",
+    "/queue",
+    "/radius",
+    "/radius/incoming",
+    "/system/resource",
+    "/user-manager",
+    "/user-manager/user",
+  ]),
+  id: stableId.optional(),
+};
+const singletonMenus = new Set<string>([
+  "/ip/traffic-flow",
+  "/queue",
+  "/radius/incoming",
+  "/system/resource",
+  "/user-manager",
+]);
 export const itemTools: ToolModule = [
   defineTool({
     name: "set_routeros_item_enabled",
@@ -192,6 +233,30 @@ export const itemTools: ToolModule = [
       return (await position()) === "adjacent"
         ? "New order verified."
         : "Error: Order not confirmed. Inspect before retrying.";
+    },
+  }),
+  defineTool({
+    name: "monitor_routeros_item",
+
+    title: "Read one RouterOS monitor snapshot",
+    annotations: READ,
+    description:
+      "Read one bounded monitor once sample. Omit id for /ip/traffic-flow, /queue, /radius/incoming, /system/resource, /user-manager. For all other supported menus provide exactly one .id. For an OpenVPN client use monitor_ovpn_client.",
+    inputSchema: monitorInput,
+    async handler({ menu, id }, ctx) {
+      const path = cliMenu(menu);
+      const cmd = new Cmd(`${path} monitor`);
+      if (singletonMenus.has(menu)) {
+        if (id !== undefined) return "Error: This menu takes no item ID.";
+      } else {
+        if (!id || (await countById(path, id, ctx)) !== 1)
+          return "Error: A unique item ID is required.";
+        cmd.set("numbers", id);
+      }
+      const result = await executeMikrotikCommand(cmd.raw("once").build(), ctx, { maxMs: 10000 });
+      return looksLikeError(result) || !result.trim()
+        ? "Error: RouterOS returned no usable monitor sample."
+        : redactSecrets(result);
     },
   }),
 ];

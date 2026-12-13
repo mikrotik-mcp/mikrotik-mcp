@@ -45,3 +45,19 @@ test("does not reorder missing IDs or a matching pair", async () => {
   expect(await run("move_routeros_item", input)).toContain("already");
   expect(command).toHaveBeenCalledTimes(2);
 });
+
+test("monitor once distinguishes a global sample from a table row", async () => {
+  command.mockResolvedValueOnce("cpu-load: 4%");
+  expect(await run("monitor_routeros_item", { menu: "/system/resource" })).toContain("4%");
+  expect(command.mock.calls[0]?.[0]).toBe("/system resource monitor once");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("status: connected");
+  expect(
+    await run("monitor_routeros_item", { menu: "/interface/l2tp-client", id: "*B" }),
+  ).toContain("connected");
+  expect(command.mock.calls[2]?.[0]).toBe("/interface l2tp-client monitor numbers=*B once");
+});
+test("rejects a missing row selector or extraneous global selector before device access", async () => {
+  for (const item of [{ menu: "/interface/bridge" }, { menu: "/queue", id: "*2" }])
+    expect(await run("monitor_routeros_item", item)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});

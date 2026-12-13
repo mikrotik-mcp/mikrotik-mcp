@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "monitor_routeros_item",
+  "type": "object",
+  "properties": {
+    "menu": {
+      "type": "string",
+      "enum": [
+        "/interface/bridge",
+        "/interface/bridge/msti",
+        "/interface/bridge/port",
+        "/interface/bridge/port/mst-override",
+        "/interface/l2tp-client",
+        "/interface/l2tp-ether",
+        "/interface/l2tp-server",
+        "/interface/macsec",
+        "/interface/ovpn-server",
+        "/interface/ppp-client",
+        "/interface/ppp-server",
+        "/interface/pppoe-server",
+        "/interface/pptp-client",
+        "/interface/pptp-server",
+        "/interface/sstp-client",
+        "/interface/sstp-server",
+        "/interface/vpls",
+        "/interface/wireless/nstreme-dual",
+        "/interface/wireless/wds",
+        "/ip/dhcp-relay",
+        "/ip/traffic-flow",
+        "/ipv6/dhcp-relay",
+        "/queue",
+        "/radius",
+        "/radius/incoming",
+        "/system/resource",
+        "/user-manager",
+        "/user-manager/user"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$",
+      "description": "Stable .id from a fresh device listing, never a row number"
+    }
+  },
+  "required": ["menu"],
+  "additionalProperties": false
+}
