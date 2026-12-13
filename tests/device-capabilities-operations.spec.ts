@@ -21,6 +21,40 @@ test("inspects commands as comma-separated paths, without executing the operatio
     "/console inspect request=child path=ip,firewall,address-list,add without-paging",
   );
 });
+test.each(["/interface/dot1x/server/active", "/ip proxy cache-contents"])(
+  "qualifies advertised creation commands for runtime rows at %s",
+  async (path) => {
+    const menu = "TYPE   NAME    NODE-TYPE\nchild  add     cmd";
+    const args = "self   add        cmd\nchild  copy-from  arg";
+    for (const [suffix, reply] of [
+      ["", menu],
+      ["/add", args],
+    ] as const) {
+      command.mockResolvedValueOnce(reply);
+      const result = await run("inspect_routeros_command", { path: path + suffix });
+      expect(result).toContain(reply);
+      expect(result).toContain("rejected add copy-from");
+      expect(result).toContain("7.25.3");
+    }
+    expect(command.mock.calls.map(([text]) => text)).toEqual(
+      ["", ",add"].map(
+        (suffix) =>
+          `/console inspect request=child path=${path.slice(1).replaceAll(/[ /]/g, ",")}${suffix} without-paging`,
+      ),
+    );
+  },
+);
+
+test.each([
+  ["/ip/proxy/cache-contents", "child  print  cmd"],
+  ["/interface/dot1x/server/active/add", "self  add  cmd\nchild  address  arg"],
+  ["/ip/proxy/cache-contents/print", "child  add  cmd"],
+  ["/ip/firewall/address-list/add", "child  copy-from  arg"],
+])("leaves unrelated inspection results intact at %s", async (path, reply) => {
+  command.mockResolvedValueOnce(reply);
+  expect(await run("inspect_routeros_command", { path })).toBe(reply);
+});
+
 test("rejects script syntax and assignment in inspection inputs", async () => {
   for (const path of ["/ip; /quit", "/ip/../user", "/ip firewall print where name=x"]) {
     const result = await run("inspect_routeros_command", { path }).catch(() => "Error:");

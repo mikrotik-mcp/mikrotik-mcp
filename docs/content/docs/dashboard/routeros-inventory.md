@@ -17,6 +17,8 @@ The table shows up to 25 rows at a time. **Total rows** covers the whole table. 
 
 Select **Settings** and choose a menu such as **IPsec**. Open a property to inspect its value. Both views show selected fields and omit credentials. They cannot substitute for a configuration backup.
 
+Active 802.1X sessions and proxy cache objects appear when the router authenticates a client or caches a response. The inventory can show these rows. Copying an ID in the dashboard only puts the value on the clipboard. RouterOS advertised `add copy-from` for both tables but rejected every copy on ARM64 CHR 7.24.8, 7.25.3 and 7.26rc2. See the [runtime table tests](/docs/guides/routeros-tool-selection#how-to-interpret-copy-from-on-runtime-tables).
+
 The server checks module availability and access when reading. A listed menu may require a package, specific hardware or different RouterOS privileges. A failed refresh leaves the previous snapshot visible with an error. Read-only mode supports both views.
 
 ## Act on a snapshot

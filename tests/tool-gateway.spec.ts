@@ -177,6 +177,15 @@ test.each([
   expect(result).toContain("Inspection only");
   expect(result).not.toMatch(/Best match|private-input|run_routeros_command/);
 });
+test.each(["/interface/dot1x/server/active/add", "/ip proxy cache-contents add"])(
+  "explains the populated CHR copy result for %s",
+  async (query) => {
+    const result = await run("find_tools", { query: `${query} copy-from=*123` });
+    expect(result).toContain("rejected add copy-from");
+    expect(result).toContain("read_routeros_table");
+    expect(result).not.toContain("*123");
+  },
+);
 test("inspection hints respect module filters", async () => {
   const context = createContext();
   const result = await tool("find_tools").handler(

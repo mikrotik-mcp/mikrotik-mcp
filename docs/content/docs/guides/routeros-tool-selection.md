@@ -133,6 +133,20 @@ With an authenticated EAP-PEAP client on a second virtual port and a local RADIU
 
 With a cacheable response from a local HTTP server, the proxy cache contained one object. Both the explicit live ID and the ID returned by `find` produced error (3) on `add copy-from`. The original entry remained the only row. After caching another file, the inventory reader returned two distinct IDs on separate one-row pages and an empty third page. This menu uses an ID filter on the router because `from` interrupted reads of populated cache entries on CHR 7.25.3. The projection omits URLs.
 
+### How to interpret `copy-from` on runtime tables
+
+We tested each populated table on three isolated ARM64 CHR builds. Each test used the internal ID, the result of `find` and row number `0` in separate attempts. All 18 attempts returned code 3. The original IDs and row counts stayed unchanged.
+
+| RouterOS | Active 802.1X sessions | Proxy cache contents |
+| -------- | ---------------------- | -------------------- |
+| 7.24.8   | 3 copies rejected      | 3 copies rejected    |
+| 7.25.3   | 3 copies rejected      | 3 copies rejected    |
+| 7.26rc2  | 3 copies rejected      | 3 copies rejected    |
+
+For these two paths, `inspect_routeros_command` preserves the device listing and adds the test result when the listing advertises `add` or its `copy-from` argument. Inspection sends one read request and never attempts a copy. `find_tools` gives the same context for the corresponding `add` queries. Other menus and releases may behave differently.
+
+### Other inspection tools
+
 For traffic diagnostics, read existing stream statistics. For compliance reviews, `list_calea_rules` reads firewall and bridge rule state and counters. These inspection tools do not generate packets or configure interception. The legacy radio counter tool does not save captures or enumerate stations.
 
 ## Check the target before maintenance

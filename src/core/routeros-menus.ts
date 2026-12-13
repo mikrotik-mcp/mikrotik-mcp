@@ -208,6 +208,14 @@ export const inventoryFields = {
   "/tool/traffic-generator/stats/stream": "rx-rate,tx-rate",
   "/user-manager/attribute": "default,name,value-type",
 } as const;
+/** RouterOS advertises add even when populated runtime tables reject copies. */
+export const runtimeCopyMenus = [
+  "/interface/dot1x/server/active",
+  "/ip/proxy/cache-contents",
+] as const satisfies readonly (keyof typeof inventoryFields)[];
+export const runtimeCopyNote =
+  "These rows reflect runtime state. ARM64 CHR 7.24.8, 7.25.3 and 7.26rc2 rejected add copy-from with a valid source (code 3).";
+
 export const stateMenus = [
   "/app",
   "/caps-man/actual-interface-configuration",

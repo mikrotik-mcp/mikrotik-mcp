@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Cmd, looksLikeError, isEmpty } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
+import { runtimeCopyMenus, runtimeCopyNote } from "../core/routeros-menus";
 /**
  * Device Capabilities — what this router can actually do.
  *
@@ -178,9 +179,17 @@ export const capabilityTools: ToolModule = [
       if (looksLikeError(result))
         return "Error: Could not inspect this path. Check version, packages and access.";
       if (isEmpty(result)) return "No child items returned for this path.";
-      return result.length > 16000
-        ? `${result.slice(0, 16000)}\n[Truncated. Inspect a narrower path.]`
-        : result;
+      const listing =
+        result.length > 16000
+          ? `${result.slice(0, 16000)}\n[Truncated. Inspect a narrower path.]`
+          : result;
+      const path = `/${parts.join("/").toLowerCase()}`;
+      const advertised = runtimeCopyMenus.some(
+        (menu) =>
+          (path === menu && /^\s*child\s+add\s+cmd\b/m.test(listing)) ||
+          (path === `${menu}/add` && /^\s*child\s+copy-from\s+arg\b/m.test(listing)),
+      );
+      return advertised ? `${listing}\n\n${runtimeCopyNote}` : listing;
     },
   }),
 ];

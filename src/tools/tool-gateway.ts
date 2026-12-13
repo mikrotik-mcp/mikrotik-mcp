@@ -36,6 +36,7 @@ import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-sea
 import { fuseRanks, semanticRank } from "../core/tool-semantic";
 import type { SemanticDoc } from "../core/tool-semantic";
 import { tryResolveDeviceName } from "../core/runtime";
+import { runtimeCopyMenus, runtimeCopyNote } from "../core/routeros-menus";
 import { evaluateAccess, getAccessPolicy } from "../core/access";
 import { getEventStore } from "../observability/recorder";
 import { redactAuditText } from "../observability/event";
@@ -222,12 +223,8 @@ function describeParams(
 // Menu trees also advertise runtime rows and actions without a scoped executor.
 // Do not promote lexical neighbours to executors or echo supplied parameters.
 const inspectionOnly = new Map<string, [string, string, string]>();
-for (const path of ["/interface/dot1x/server/active", "/ip/proxy/cache-contents"])
-  inspectionOnly.set(`${path}/add`, [
-    "The documented rows are runtime state. No supported creation fields are known.",
-    "read_routeros_table",
-    path,
-  ]);
+for (const path of runtimeCopyMenus)
+  inspectionOnly.set(`${path}/add`, [runtimeCopyNote, "read_routeros_table", path]);
 for (const path of ["/interface/bridge/calea/add", "/ip/firewall/calea/add", "/tool/calea/add"])
   inspectionOnly.set(path, [
     "Interception setup is outside the scoped tools.",
