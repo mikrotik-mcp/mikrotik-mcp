@@ -120,3 +120,31 @@ Use `reset_routeros_counters` with scope `item` for one switch port or rule. Cap
 On a supported RouterBOARD use `read_routeros_settings` with `/system/swos` to check the management address and access restrictions. This view does not change the active boot OS. On RouterOS builds that expose `/tool/apptraffic/stats/categories`, use `read_routeros_table` for traffic totals and hourly counters. For `/zerotier/peer/hint`, inspect the instance, peer identity and current endpoints before changing addresses or the disabled flag with `edit_routeros_item`.
 
 The supported fields follow the CLI reference for [SwOS](https://manual.mikrotik.com/docs/cli-reference/system/swos/), [application categories](https://manual.mikrotik.com/docs/cli-reference/tool/apptraffic/stats/categories/) and [ZeroTier hints](https://manual.mikrotik.com/docs/cli-reference/zerotier/peer/hint/). Verify the target model and release before use.
+
+## Check the scope of a search result
+
+Search with a path and verb when you know both. For example, `/zerotier/peer/hint` suggests a table read, while `/zerotier/peer/hint/set` selects the field editor. A search for the switch QoS menu leads to the table reader. Choose its `/interface/ethernet/switch/qos/profile` or `/interface/ethernet/switch/qos/port` subtable. Always check the server's enabled modules and read-only policy.
+
+If `find_tools` reports **Inspection only**, the suggested tool can help you check state. It cannot execute the requested change. For example, the CLI reference describes [active 802.1X sessions](https://manual.mikrotik.com/docs/cli-reference/interface/dot1x/server/active/) and [cached proxy objects](https://manual.mikrotik.com/docs/cli-reference/ip/proxy/cache-contents/) using read-only fields. A generic `add` entry in command discovery does not establish a supported way to create a runtime row. Use `read_routeros_table` for these views.
+
+For traffic diagnostics, read existing stream statistics. For compliance reviews, `list_calea_rules` reads firewall and bridge rule state and counters. These inspection tools do not generate packets or configure interception. The legacy radio counter tool does not save captures or enumerate stations.
+
+## Check the target before maintenance
+
+| Task                                      | Tool                             | What to verify                                                                                                                                                          |
+| ----------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Review pending package changes            | `apply_routeros_package_changes` | Read `get_installed_packages` first. Compare the entire scheduled set and confirm the reboot window. Reconcile installed versions after reconnecting.                   |
+| Prepare Netinstall or request a downgrade | `request_routeros_installation`  | Distinguish the cache operation from installation. Verify the target version, client identity, backups and physical recovery access. Installation can erase the target. |
+| Prepare a native app                      | `prepare_routeros_app`           | The setup path configures disk and network settings. The add path creates a disabled app. Review the selected bridge and address before enabling it.                    |
+| Trust an SSH host                         | `pin_router_ssh_host`            | Obtain the Ed25519 SHA256 fingerprint independently. This adds a pin for an outbound router connection and leaves existing pins alone.                                  |
+| Sign in a guest                           | `redeem_hotspot_voucher`         | Confirm the guest's consent, IP, MAC and locally generated batch. A failed verification can follow a successful sign-in. Check active sessions before retrying.         |
+| Reset synthetic test logs                 | `reset_diagnostic_log_fixture`   | Only the detached `mcp-fixture` memory buffer with the expected number of exact synthetic messages qualifies. Production logs are outside this workflow.                |
+
+An accepted maintenance request can still fail on the device. Wait for the expected state and inspect it before issuing another command. The offline tests use simulated router responses. Hardware support, installed packages, permissions and device mode vary by router.
+
+## Limit radio and sensor data
+
+- `decode_bluetooth_sensor_sample` uses one supplied advertisement. The dashboard omits the original bytes and the tool returns selected numerical metrics.
+- `read_modbus_holding_registers` reads one through eight registers. Match the instrument's register map, unit and transport before a read.
+- `test_lora_lab_transmitter` requests one fixed marker on a shielded bench. Confirm the approved channel and RF setup with the operator. Verify actual reception separately.
+- `measure_legacy_radio_counters` requires a single test channel, headers-only mode, no file or streaming and an empty buffer. Sampling can interrupt service and leave metadata in radio memory. Use `test_wireless_alignment_audio` only when someone onsite expects the sound.
