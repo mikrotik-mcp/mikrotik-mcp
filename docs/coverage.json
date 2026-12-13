@@ -2564,9 +2564,11 @@
       "privacyCheck": "Synthetic router data only. Applied the screenshot privacy mask and checked the capture.",
       "reviewedSources": [
         "ui/observability/routeros-operations.tsx",
+        "ui/observability/routeros-fields.tsx",
+        "ui/observability/routeros-activity.ts",
         "src/observability/routeros-routes.ts"
       ],
-      "reviewScope": "Module and tool search, typed parameters, inspection results, masked reviews and one-use confirmations."
+      "reviewScope": "Module and tool search, typed parameters, inspection results, masked reviews, one-use confirmations and failure details."
     },
     {
       "id": "address-lists",

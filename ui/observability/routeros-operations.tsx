@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Play, RotateCcw } from "lucide-react";
 import { api } from "./api";
 import { DetailList, CopyButton, Select } from "./kit";
 import {
+  Metric,
+  MetricStrip,
+  StatusBadge,
   MonitorButton,
   MonitorEmpty,
   MonitorNote,
@@ -17,17 +20,101 @@ import type { Operation, RouterosCatalog, RouterosResult } from "./routeros";
 import { RouterosFields } from "./routeros-fields";
 import type { FormSchema, Values } from "./routeros-fields";
 
-export function RouterosOperationsView() {
+import { ms, clock } from "./format";
+import type { ToolEvent } from "./types";
+import { routerosActivity } from "./routeros-activity";
+
+interface ActivityProps {
+  events: ToolEvent[];
+  onOpen: (e: ToolEvent) => void;
+}
+
+function RouterActivity({
+  catalog,
+  device,
+  events,
+  onOpen,
+}: { catalog: RouterosCatalog; device: string } & ActivityProps) {
+  const [errorsOnly, filter] = useState(false);
+  const activity = useMemo(() => {
+    const tools = new Set(catalog.operations.map((t) => t.name));
+    if (catalog.tables.length) tools.add("read_routeros_table");
+    if (catalog.settings.length) tools.add("read_routeros_settings");
+    return routerosActivity(events, device, tools);
+  }, [catalog, device, events]);
+  const { reads, changes, errors, latest, failures } = activity;
+  const rows = errorsOnly ? failures : latest;
+  return (
+    <MonitorPanel
+      title="Recent activity"
+      description={`${device} · Inventory and operations in the loaded feed`}
+      extra={
+        <MonitorButton
+          size="sm"
+          variant={errorsOnly ? "glass" : "ghost"}
+          aria-pressed={errorsOnly}
+          onClick={() => filter(!errorsOnly)}
+        >
+          {errorsOnly ? "Show all" : "Errors only"}
+        </MonitorButton>
+      }
+    >
+      <div className="flex min-w-0 flex-col gap-3">
+        <MetricStrip label="Router calls" minCell={112}>
+          <Metric label="Reads" value={reads} tone="brand" />
+          <Metric label="Other calls" value={changes} hint="Includes active tests" />
+          <Metric label="Errors" value={errors} tone={errors ? "bad" : "default"} />
+        </MetricStrip>
+        {!rows.length ? (
+          <MonitorEmpty
+            compact
+            title={errorsOnly ? "No matching failures" : "No matching calls in the loaded feed"}
+          />
+        ) : (
+          rows.map((e) => (
+            <button
+              type="button"
+              key={e.id}
+              onClick={() => onOpen(e)}
+              className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg p-2 text-left text-xs hover:bg-accent"
+            >
+              <StatusBadge tone={e.isError ? "bad" : "good"}>
+                {e.isError ? "Error" : "OK"}
+              </StatusBadge>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="truncate font-mono">{e.tool}</span>
+                <span className="text-muted-foreground">
+                  {clock(e.ts)} · {ms(e.durationMs)}
+                </span>
+              </span>
+              <RiskBadge risk={e.risk} short />
+            </button>
+          ))
+        )}
+      </div>
+    </MonitorPanel>
+  );
+}
+
+export function RouterosOperationsView({ events, onOpen }: ActivityProps) {
   return (
     <RouterosWorkspace>
       {(catalog, device, select) => (
-        <Operations catalog={catalog} device={device} select={select} />
+        <Operations
+          events={events}
+          onOpen={onOpen}
+          catalog={catalog}
+          device={device}
+          select={select}
+        />
       )}
     </RouterosWorkspace>
   );
 }
 
 function Operations({
+  events,
+  onOpen,
   catalog,
   device,
   select,
@@ -35,7 +122,7 @@ function Operations({
   catalog: RouterosCatalog;
   device: string;
   select: (v: string) => void;
-}) {
+} & ActivityProps) {
   const { operations } = catalog;
   const [query, search] = useState("");
   const [risk, setRisk] = useState("");
@@ -114,13 +201,22 @@ function Operations({
             </div>
           </div>
         </MonitorPanel>
-        {op ? (
-          <OperationForm key={JSON.stringify([device, op.name])} op={op} device={device} />
-        ) : (
-          <MonitorEmpty title="No enabled operations">
-            Check the module filters in Config.
-          </MonitorEmpty>
-        )}
+        <div className="grid min-w-0 gap-[18px]">
+          {op ? (
+            <OperationForm key={JSON.stringify([device, op.name])} op={op} device={device} />
+          ) : (
+            <MonitorEmpty title="No enabled operations">
+              Check the module filters in Config.
+            </MonitorEmpty>
+          )}
+          <RouterActivity
+            key={device}
+            catalog={catalog}
+            device={device}
+            events={events}
+            onOpen={onOpen}
+          />
+        </div>
       </div>
     </div>
   );

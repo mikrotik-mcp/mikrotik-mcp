@@ -1992,7 +1992,9 @@ function App(): ReactNode {
                 {view === "terminal" && <TerminalView />}
                 {view === "scripts" && <RouterScripts />}
                 {view === "routeros-inventory" && <RouterosInventoryView />}
-                {view === "routeros-operations" && <RouterosOperationsView />}
+                {view === "routeros-operations" && (
+                  <RouterosOperationsView events={feed} onOpen={openDetail} />
+                )}
                 {view === "address-lists" && <AddressListsView />}
                 {view === "files" && <FilesView />}
 

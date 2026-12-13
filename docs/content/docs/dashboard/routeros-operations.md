@@ -33,3 +33,9 @@ Choose **Requires review** to see actions that can change state or run an active
 5. Check the result and read the affected state again. If the connection drops, verify the outcome before submitting another change.
 
 For example, to edit one DNS forwarder, choose **Edit** for the relevant RouterOS item, select `/ip/dns/forwarders`, enter its stable ID and choose the properties to update. The form only offers properties supported for that menu. Enter the tool's target confirmation exactly as directed and review the change. Use [RouterOS Inventory](/docs/dashboard/routeros-inventory) to refresh the table afterward.
+
+## Investigate recent activity
+
+**Recent activity** uses the dashboard feed for the selected router. It includes calls to the enabled inventory and operations tools from both MCP clients and the dashboard. It does not poll the device. Counts cover only the events currently loaded, so pausing the feed, retention and recording settings affect what appears.
+
+**Reads** and **Other calls** count attempts, including active tests in the second group. **Errors** is a subset of those attempts. A review without execution creates no tool call. Choose **Errors only** for the three latest matching failures. Select a call to inspect its recorded details, then use **Show all** to return to the three latest calls.
