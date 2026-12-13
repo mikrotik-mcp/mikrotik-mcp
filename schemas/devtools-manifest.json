@@ -2526,7 +2526,8 @@
         "remove_user_ssh_key",
         "get_user_aaa",
         "update_user_aaa",
-        "maintain_router_user"
+        "maintain_router_user",
+        "pin_router_ssh_host"
       ]
     },
     {
@@ -13850,6 +13851,14 @@
     },
     {
       "name": "maintain_router_user",
+      "module": "users",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "pin_router_ssh_host",
       "module": "users",
       "group": "System & Ops",
       "noDevice": false,

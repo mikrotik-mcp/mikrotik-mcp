@@ -438,6 +438,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("ip ssh known-hosts add", "pin_router_ssh_host");
 tableRoutes.set("tool netinstall devices install", "request_routeros_installation");
 tableRoutes.set("tool netinstall cache add", "request_routeros_installation");
 tableRoutes.set("system package downgrade", "request_routeros_installation");

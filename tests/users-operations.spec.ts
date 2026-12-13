@@ -38,3 +38,38 @@ test.each(["expire-password", "import-private-key"])(
     );
   },
 );
+
+test("known hosts checks the wire type and SHA256 fingerprint before any I/O", async () => {
+  const data = `${String.fromCharCode(0, 0, 0, 11)}ssh-ed25519${String.fromCharCode(0, 0, 0, 32)}${"x".repeat(32)}`;
+  const digest = new Uint8Array(
+    await crypto.subtle.digest(
+      "SHA-256",
+      Uint8Array.from(data, (x) => x.charCodeAt(0)),
+    ),
+  );
+  const input = {
+    host: "192.0.2.1",
+    confirm_host: "192.0.2.1",
+    public_key: `ssh-ed25519 ${btoa(data)}`,
+    expected_fingerprint: `SHA256:${btoa(String.fromCharCode(...digest)).slice(0, -1)}`,
+  };
+  expect(
+    await run("pin_router_ssh_host", {
+      ...input,
+      expected_fingerprint: `SHA256:${"a".repeat(43)}`,
+    }),
+  ).toMatch(/^Error/);
+  expect(
+    await run("pin_router_ssh_host", { ...input, public_key: `ssh-ed25519 ${"a".repeat(68)}` }),
+  ).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await run("pin_router_ssh_host", input)).toMatch(/^Error/);
+  expect(await run("pin_router_ssh_host", input)).toContain("verified");
+  expect(command.mock.calls[2]?.[0]).toContain("/ip ssh known-hosts add host=192.0.2.1");
+  expect(command.mock.calls[3]?.[0]).toContain("fingerprint=");
+});

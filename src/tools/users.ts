@@ -666,4 +666,46 @@ export const userTools: ToolModule = [
       }
     },
   }),
+  defineTool({
+    name: "pin_router_ssh_host",
+
+    title: "Pin a verified Ed25519 host key for router SSH clients",
+    annotations: DANGEROUS,
+    description:
+      "Add a public Ed25519 host key to RouterOS known hosts for one IPv4 or IPv6 address. Obtain the expected SHA256 fingerprint independently from the host owner. Never replaces existing pins or changes local account keys.",
+    inputSchema: {
+      host: z.union([z.ipv4(), z.ipv6()]),
+      public_key: z.string().regex(/^ssh-ed25519 [A-Za-z0-9+/]{68}$/),
+      expected_fingerprint: z.string().regex(/^SHA256:[A-Za-z0-9+/]{43}$/),
+      confirm_host: z.string(),
+    },
+    async handler(a, ctx) {
+      if (a.host !== a.confirm_host) return "Error: Confirm the exact address.";
+      const bytes = Uint8Array.from(atob(a.public_key.slice("ssh-ed25519 ".length)), (x) =>
+        x.charCodeAt(0),
+      );
+      const prefix = `${String.fromCharCode(0, 0, 0, 11)}ssh-ed25519${String.fromCharCode(0, 0, 0, 32)}`;
+      if (bytes.length !== 51 || String.fromCharCode(...bytes.slice(0, 19)) !== prefix)
+        return "Error: Invalid Ed25519 public key.";
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      const fingerprint = `SHA256:${btoa(String.fromCharCode(...digest)).replace(/=+$/, "")}`;
+      if (fingerprint !== a.expected_fingerprint) return "Error: Host key fingerprint mismatch.";
+      const check = new Cmd("/ip ssh known-hosts print count-only where").set("host", a.host);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+        return "Error: Existing or unavailable host entry. No change.";
+      const cmd = new Cmd("/ip ssh known-hosts add").set("host", a.host).set("key", a.public_key);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (
+        looksLikeError(result) ||
+        (
+          await executeMikrotikCommand(
+            check.raw("and").set("fingerprint", fingerprint).build(),
+            ctx,
+          )
+        ).trim() !== "1"
+      )
+        return "Error: Host key not verified. Inspect known hosts before retrying.";
+      return "Pinned host key fingerprint verified.";
+    },
+  }),
 ];
