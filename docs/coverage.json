@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1235,
+  "toolCount": 1236,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1240,7 +1240,8 @@
         "get_ipsec_active_peers",
         "get_ipsec_installed_sa",
         "flush_ipsec_installed_sa",
-        "get_ipsec_statistics"
+        "get_ipsec_statistics",
+        "update_ipsec_policy"
       ]
     },
     {

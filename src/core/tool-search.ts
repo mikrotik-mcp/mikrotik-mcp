@@ -436,6 +436,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("ip ipsec policy set", "update_ipsec_policy");
 function registerMenus(menus: readonly string[], verb: string, tool: string) {
   for (const path of menus) tableRoutes.set(`${path.slice(1).replaceAll("/", " ")} ${verb}`, tool);
 }

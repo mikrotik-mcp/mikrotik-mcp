@@ -1,3 +1,11 @@
+import {
+  DANGEROUS,
+  WRITE_IDEMPOTENT,
+  WRITE,
+  READ,
+  DESTRUCTIVE,
+  defineTool,
+} from "../core/registry";
 /**
  * IPsec (IKEv1 + IKEv2) — `/ip ipsec`.
  *
@@ -8,7 +16,6 @@
 import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
 
@@ -901,6 +908,71 @@ export const ipsecTools: ToolModule = [
       ctx.info("Getting IPsec statistics");
       const result = await executeMikrotikCommand("/ip ipsec statistics print", ctx);
       return isEmpty(result) ? "No IPsec statistics available." : `IPSEC STATISTICS:\n\n${result}`;
+    },
+  }),
+  defineTool({
+    name: "update_ipsec_policy",
+
+    title: "Edit one IPsec policy",
+    annotations: DANGEROUS,
+    description:
+      "Edit traffic selectors, peer, proposal, group, SA endpoints and action for one policy. Changes can interrupt an active VPN. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      confirm: z.boolean(),
+      unset: z.array(z.literal("comment")).max(1).optional(),
+      peer: z.string().min(1).optional(),
+      src_address: z.union([z.cidrv4(), z.cidrv6()]).optional(),
+      dst_address: z.union([z.cidrv4(), z.cidrv6()]).optional(),
+      src_port: z.number().int().min(0).max(65535).optional(),
+      dst_port: z.number().int().min(0).max(65535).optional(),
+      protocol: z.string().min(1).optional(),
+      action: z.enum(["encrypt", "discard", "none"]).optional(),
+      level: z.enum(["require", "unique", "use"]).optional(),
+      tunnel: z.boolean().optional(),
+      sa_src_address: z.union([z.ipv4(), z.ipv6()]).optional(),
+      sa_dst_address: z.union([z.ipv4(), z.ipv6()]).optional(),
+      proposal: z.string().min(1).optional(),
+      ipsec_protocols: z.string().min(1).optional(),
+      template: z.boolean().optional(),
+      group: z.string().min(1).optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Explicit confirmation required.";
+      if (a.unset?.length && a.comment !== undefined)
+        return "Error: Cannot set and clear the comment together.";
+
+      const cmd = new Cmd("/ip ipsec policy set").set("numbers", a.id);
+      const before = cmd.build();
+      if (a.peer !== undefined) cmd.set("peer", a.peer);
+      if (a.src_address !== undefined) cmd.set("src-address", a.src_address);
+      if (a.dst_address !== undefined) cmd.set("dst-address", a.dst_address);
+      if (a.src_port !== undefined) cmd.set("src-port", a.src_port);
+      if (a.dst_port !== undefined) cmd.set("dst-port", a.dst_port);
+      if (a.protocol !== undefined) cmd.set("protocol", a.protocol);
+      if (a.action !== undefined) cmd.set("action", a.action);
+      if (a.level !== undefined) cmd.set("level", a.level);
+      if (a.tunnel !== undefined) cmd.bool("tunnel", a.tunnel);
+      if (a.sa_src_address !== undefined) cmd.set("sa-src-address", a.sa_src_address);
+      if (a.sa_dst_address !== undefined) cmd.set("sa-dst-address", a.sa_dst_address);
+      if (a.proposal !== undefined) cmd.set("proposal", a.proposal);
+      if (a.ipsec_protocols !== undefined) cmd.set("ipsec-protocols", a.ipsec_protocols);
+      if (a.template !== undefined) cmd.bool("template", a.template);
+      if (a.group !== undefined) cmd.set("group", a.group);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
+      cmd.unset(a.unset);
+      if (cmd.build() === before) return "Error: No changes requested.";
+      const check = new Cmd("/ip ipsec policy print count-only where").set(".id", a.id).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Row missing or inaccessible.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Edit unconfirmed. Refresh the table before retrying.";
+      return "Edit accepted. Read the row again to confirm effective values.";
     },
   }),
 ];

@@ -1718,7 +1718,8 @@
         "get_ipsec_active_peers",
         "get_ipsec_installed_sa",
         "flush_ipsec_installed_sa",
-        "get_ipsec_statistics"
+        "get_ipsec_statistics",
+        "update_ipsec_policy"
       ]
     },
     {
@@ -9878,6 +9879,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "update_ipsec_policy",
+      "module": "ipsec",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "create_ppp_profile",
