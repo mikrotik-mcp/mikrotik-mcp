@@ -1,3 +1,4 @@
+import { listItemIds } from "./_resolve-rule-id";
 /** Fixed RouterOS table operations. No arbitrary menus, selectors or CLI fragments. */
 import { z } from "zod";
 import { Cmd, looksLikeError } from "../core/routeros";
@@ -91,6 +92,52 @@ const stateInput = {
   enabled: z.boolean(),
   confirm: z.boolean(),
 };
+const moveInput = {
+  menu: z.enum([
+    "/caps-man/access-list",
+    "/caps-man/provisioning",
+    "/interface/bridge/filter",
+    "/interface/bridge/nat",
+    "/interface/bridge/port",
+    "/interface/wifi/access-list",
+    "/interface/wifi/provisioning",
+    "/interface/wireguard/peers",
+    "/interface/wireless/access-list",
+    "/interface/wireless/channels",
+    "/interface/wireless/connect-list",
+    "/ip/dns/static",
+    "/ip/hotspot/ip-binding",
+    "/ip/hotspot/walled-garden",
+    "/ip/hotspot/walled-garden/ip",
+    "/ip/ipsec/policy",
+    "/ip/proxy/cache",
+    "/ip/proxy/direct",
+    "/ip/socks/access",
+    "/ip/tftp",
+    "/ip/vrf",
+    "/mpls/interface",
+    "/mpls/ldp/accept-filter",
+    "/mpls/ldp/advertise-filter",
+    "/queue/simple",
+    "/radius",
+    "/routing/bfd/configuration",
+    "/routing/bgp/evpn",
+    "/routing/filter/community-ext-list",
+    "/routing/filter/community-large-list",
+    "/routing/filter/community-list",
+    "/routing/filter/num-list",
+    "/routing/filter/rule",
+    "/routing/filter/select-rule",
+    "/routing/isis/interface-template",
+    "/routing/ospf/interface-template",
+    "/routing/pimsm/igmp-interface-template",
+    "/routing/pimsm/interface-template",
+    "/routing/rule",
+  ]),
+  id: stableId,
+  before_id: stableId,
+  confirm: z.boolean(),
+};
 export const itemTools: ToolModule = [
   defineTool({
     name: "set_routeros_item_enabled",
@@ -114,6 +161,37 @@ export const itemTools: ToolModule = [
       return (await countById(path, a.id, ctx, !a.enabled)) === 1
         ? "Entry state verified."
         : "Error: State change unconfirmed. Refresh before retrying.";
+    },
+  }),
+  defineTool({
+    name: "move_routeros_item",
+
+    title: "Move a RouterOS Entry Before Another",
+    annotations: DESTRUCTIVE,
+    description:
+      "Reorder one item using two stable IDs from the same supported ordered table. Covers simple queues, DNS static, bridge ports, VRFs, routing rules and filters, IPsec policies, Wi-Fi access lists and more. Can change policy precedence. Verifies adjacency after moving.",
+    inputSchema: moveInput,
+    async handler(input, ctx) {
+      const a = z.object(moveInput).parse(input);
+      if (!a.confirm || a.id.toUpperCase() === a.before_id.toUpperCase())
+        return "Error: Confirm two distinct IDs.";
+      const path = cliMenu(a.menu);
+      const position = async () => {
+        const ids = (await listItemIds(path, ctx)).map((s) => s.toUpperCase());
+        const from = ids.indexOf(a.id.toUpperCase()),
+          to = ids.indexOf(a.before_id.toUpperCase());
+        if (from < 0 || to < 0) return "missing";
+        return from + 1 === to ? "adjacent" : "different";
+      };
+      const initial = await position();
+      if (initial === "missing") return "Error: An ID is missing. Refresh the table.";
+      if (initial === "adjacent") return "Order already correct.";
+      const cmd = new Cmd(`${path} move`).set("numbers", a.id).set("destination", a.before_id);
+      if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+        return "Error: RouterOS rejected the move.";
+      return (await position()) === "adjacent"
+        ? "New order verified."
+        : "Error: Order not confirmed. Inspect before retrying.";
     },
   }),
 ];

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1223,
+  "toolCount": 1224,
   "tools": [
     {
       "name": "create_client_check",
@@ -2991,6 +2991,82 @@
           }
         },
         "required": ["menu", "id", "enabled", "confirm"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "move_routeros_item",
+      "title": "Move a RouterOS Entry Before Another",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reorder one item using two stable IDs from the same supported ordered table. Covers simple queues, DNS static, bridge ports, VRFs, routing rules and filters, IPsec policies, Wi-Fi access lists and more. Can change policy precedence. Verifies adjacency after moving.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "menu": {
+            "type": "string",
+            "enum": [
+              "/caps-man/access-list",
+              "/caps-man/provisioning",
+              "/interface/bridge/filter",
+              "/interface/bridge/nat",
+              "/interface/bridge/port",
+              "/interface/wifi/access-list",
+              "/interface/wifi/provisioning",
+              "/interface/wireguard/peers",
+              "/interface/wireless/access-list",
+              "/interface/wireless/channels",
+              "/interface/wireless/connect-list",
+              "/ip/dns/static",
+              "/ip/hotspot/ip-binding",
+              "/ip/hotspot/walled-garden",
+              "/ip/hotspot/walled-garden/ip",
+              "/ip/ipsec/policy",
+              "/ip/proxy/cache",
+              "/ip/proxy/direct",
+              "/ip/socks/access",
+              "/ip/tftp",
+              "/ip/vrf",
+              "/mpls/interface",
+              "/mpls/ldp/accept-filter",
+              "/mpls/ldp/advertise-filter",
+              "/queue/simple",
+              "/radius",
+              "/routing/bfd/configuration",
+              "/routing/bgp/evpn",
+              "/routing/filter/community-ext-list",
+              "/routing/filter/community-large-list",
+              "/routing/filter/community-list",
+              "/routing/filter/num-list",
+              "/routing/filter/rule",
+              "/routing/filter/select-rule",
+              "/routing/isis/interface-template",
+              "/routing/ospf/interface-template",
+              "/routing/pimsm/igmp-interface-template",
+              "/routing/pimsm/interface-template",
+              "/routing/rule"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "before_id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "required": ["menu", "id", "before_id", "confirm"],
         "additionalProperties": false
       }
     },

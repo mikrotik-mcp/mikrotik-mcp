@@ -31,3 +31,17 @@ test("item state changes reject unlisted menus and unsafe IDs, and skip repeated
   expect(await run("set_routeros_item_enabled", input)).toContain("already");
   expect(command).toHaveBeenCalledTimes(2);
 });
+
+test("moves an entry immediately before an existing anchor and verifies the new order", async () => {
+  const input = { menu: "/routing/rule", id: "*B", before_id: "*1", confirm: true };
+  command.mockResolvedValueOnce("*1\n*B").mockResolvedValueOnce("").mockResolvedValueOnce("*B\n*1");
+  expect(await run("move_routeros_item", input)).toContain("verified");
+  expect(command.mock.calls[1]?.[0]).toBe("/routing rule move numbers=*B destination=*1");
+});
+test("does not reorder missing IDs or a matching pair", async () => {
+  const input = { menu: "/queue/simple", id: "*A", before_id: "*F", confirm: true };
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("*A\n*F");
+  expect(await run("move_routeros_item", input)).toContain("missing");
+  expect(await run("move_routeros_item", input)).toContain("already");
+  expect(command).toHaveBeenCalledTimes(2);
+});

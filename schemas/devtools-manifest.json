@@ -227,7 +227,7 @@
       "group": "System & Ops",
       "description": "Operate on explicitly supported RouterOS tables using stable device IDs and scoped validation.",
       "alwaysOn": false,
-      "tools": ["set_routeros_item_enabled"]
+      "tools": ["set_routeros_item_enabled", "move_routeros_item"]
     },
     {
       "slug": "raw-command",
@@ -3553,6 +3553,14 @@
     },
     {
       "name": "set_routeros_item_enabled",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "move_routeros_item",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,
