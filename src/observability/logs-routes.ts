@@ -6,6 +6,7 @@ import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { getConfig, listDevices } from "../core/runtime";
 import { selectToolModules } from "../tools";
 import { redactAuditText } from "./event";
+import { validLogReader, logReaderPaused, setLogReaderPaused, trackLogRead } from "./log-readers";
 
 // CHR rejects "from" on /log. Select only the last IDs on the router, including
 // the case where there is exactly one record, without accepting a CLI filter.
@@ -90,6 +91,24 @@ export function logSources() {
 
 /** Return one independent snapshot per device. No search terms or log bodies enter the event store. */
 export async function logsRoutes(req: Request, url: URL) {
+  if (url.pathname === "/api/logs/pause") {
+    if (req.method !== "POST") return reply({ error: "Only POST is supported." }, 405);
+    if (
+      !req.headers.get("content-type")?.startsWith("application/json") ||
+      req.headers.get("sec-fetch-site") === "cross-site"
+    )
+      return reply({ error: "Expected a dashboard JSON request." }, 403);
+    const input = z
+      .strictObject({
+        reader: z.string().refine(validLogReader),
+        paused: z.boolean(),
+      })
+      .safeParse(await req.json().catch(() => null));
+    if (!input.success) return reply({ error: "Invalid log reader control." }, 400);
+    const { reader, paused } = input.data;
+    setLogReaderPaused(reader, paused);
+    return reply({ paused });
+  }
   if (req.method !== "GET") return reply({ error: "Only GET is supported." }, 405);
   const routers = logSources();
   if (url.pathname === "/api/logs/routers") {
@@ -102,13 +121,25 @@ export async function logsRoutes(req: Request, url: URL) {
   const before = url.searchParams.get("before");
   if (before !== null && !/^\*[A-Fa-f0-9]{1,16}$/.test(before))
     return reply({ error: "Invalid log entry ID." }, 400);
+  const reader = url.searchParams.get("reader") ?? undefined;
+  if (reader !== undefined && !validLogReader(reader))
+    return reply({ error: "Invalid log reader." }, 400);
+  if (logReaderPaused(reader)) return reply({ error: "Log reader paused." }, 409);
   const ctx = createContext(undefined, device);
   ctx.risk = "READ";
+  const pause = new AbortController();
+  const untrack = trackLogRead(reader, () => pause.abort());
+  const signal = reader ? AbortSignal.any([req.signal, pause.signal]) : req.signal;
   let raw: string;
   try {
-    raw = await executeMikrotikCommand(logPage(before), ctx, { maxMs: 12000, signal: req.signal });
+    signal.throwIfAborted();
+    raw = await executeMikrotikCommand(logPage(before), ctx, { maxMs: 12000, signal });
+    signal.throwIfAborted();
   } catch {
+    if (pause.signal.aborted) return reply({ error: "Log reader paused." }, 409);
     return reply({ error: "Could not read logs. Check the router connection." }, 502);
+  } finally {
+    untrack();
   }
   if (!logSources().includes(device)) return reply({ error: "Router access changed." }, 403);
   try {

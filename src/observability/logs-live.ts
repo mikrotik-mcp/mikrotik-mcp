@@ -4,6 +4,7 @@ import { Cmd } from "../core/routeros";
 import { isMacTelnetDevice } from "../core/transport";
 import { getDevice, onConfigChanged } from "../core/runtime";
 import { logPage, logSources, normalizeLog, parseLogSnapshot } from "./logs-routes";
+import { logReaderPaused, trackLogRead } from "./log-readers";
 
 type Snapshot = ReturnType<typeof parseLogSnapshot>;
 type Viewer = {
@@ -147,9 +148,13 @@ onConfigChanged(() => {
   for (const feed of feeds.values()) feed.stop(feed.allowed() ? 1012 : 1008);
 });
 
-export function subscribeLogs(device: string, ws: Viewer) {
+export function subscribeLogs(device: string, ws: Viewer, reader?: string) {
   if (!logSources().includes(device)) {
     ws.close(1008, "Log access unavailable");
+    return () => {};
+  }
+  if (logReaderPaused(reader)) {
+    ws.close(4001, "Log reader paused");
     return () => {};
   }
   if (isMacTelnetDevice(getDevice(device))) {
@@ -158,9 +163,17 @@ export function subscribeLogs(device: string, ws: Viewer) {
   }
   const feed = feeds.get(device) ?? new LogFeed(device);
   feed.viewers.add(ws);
+  const untrack = trackLogRead(reader, () => {
+    // Drop the subscription before closing the socket, even for suspended tabs.
+    feed.remove(ws);
+    ws.close(4001, "Log reader paused");
+  });
   if (!feeds.has(device)) {
     feeds.set(device, feed);
     void feed.start();
   } else if (feed.latest) feed.send(ws, JSON.stringify({ type: "snapshot", ...feed.latest }));
-  return () => feed.remove(ws);
+  return () => {
+    untrack();
+    feed.remove(ws);
+  };
 }

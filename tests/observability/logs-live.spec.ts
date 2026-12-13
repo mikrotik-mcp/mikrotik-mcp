@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { MikrotikConfigSchema } from "../../src/config";
 import { setConfig } from "../../src/core/runtime";
+import { setLogReaderPaused } from "../../src/observability/log-readers";
 import { subscribeLogs } from "../../src/observability/logs-live";
 
 const command = vi.hoisted(() => vi.fn());
@@ -27,7 +28,7 @@ function viewer() {
   return { send: vi.fn((_text: string) => 1), close: vi.fn(), getBufferedAmount: () => 0 };
 }
 const time = "2026-12-14 08:04:40";
-function start() {
+function start(reader?: string) {
   vi.useFakeTimers();
   command.mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce(
     JSON.stringify({
@@ -37,7 +38,7 @@ function start() {
     }),
   );
   const a = viewer(),
-    stop = subscribeLogs("east", a);
+    stop = subscribeLogs("east", a, reader);
   const { onData, signal, follow } = command.mock.calls[0][2];
   expect(follow).toBe(true);
   expect(command.mock.calls[0][0]).toContain("follow-only show-ids");
@@ -151,4 +152,48 @@ test("a corrupt record is not silently treated as a buffer eviction", () => {
   const { a, onData } = start();
   onData("3600\r\n\r*1 missing timestamp\r\n");
   expect(a.close).toHaveBeenCalledWith(1011, expect.any(String));
+});
+
+test("server pause aborts follow and seed across tabs and rejects stale subscriptions", async () => {
+  const reader = "a".repeat(32);
+  const { a, stop, signal, onData } = start(reader);
+  const b = viewer();
+  const leave = subscribeLogs("east", b, reader);
+  onData("0\r\n");
+  const seed = command.mock.calls[1][2].signal;
+  expect(seed.aborted).toBe(false);
+  setLogReaderPaused(reader, true);
+  expect(signal.aborted).toBe(true);
+  expect(seed.aborted).toBe(true);
+  for (const ws of [a, b]) expect(ws.close).toHaveBeenCalledWith(4001, expect.any(String));
+  onData(`*2 ${time} system,info late\r\n`);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(a.send).not.toHaveBeenCalled();
+  expect(b.send).not.toHaveBeenCalled();
+  const stale = viewer();
+  subscribeLogs("east", stale, reader);
+  expect(stale.close).toHaveBeenCalledWith(4001, expect.any(String));
+  setLogReaderPaused(reader, false);
+  expect(command).toHaveBeenCalledTimes(2);
+  command.mockClear();
+  const resumed = start(reader);
+  stop();
+  leave();
+  expect(resumed.signal.aborted).toBe(false);
+  resumed.stop();
+  expect(resumed.signal.aborted).toBe(true);
+});
+
+test("pause preserves a different browser's subscription to the same router", () => {
+  const reader = "b".repeat(32);
+  const { signal, stop } = start(reader);
+  const other = viewer();
+  const leave = subscribeLogs("east", other, "c".repeat(32));
+  setLogReaderPaused(reader, true);
+  stop();
+  expect(signal.aborted).toBe(false);
+  expect(other.close).not.toHaveBeenCalled();
+  leave();
+  expect(signal.aborted).toBe(true);
+  setLogReaderPaused(reader, false);
 });

@@ -106,3 +106,49 @@ test("uses a bounded ID cursor for earlier pages, never a caller-provided expres
   expect(command.mock.calls[0]?.[0]).toContain('[:find $ids [:toid "*7A"]]');
   expect((await get("?device=east&before=*1")).status).toBe(409);
 });
+
+function control(reader: string, paused: unknown, site = "same-origin") {
+  const url = new URL("https://dashboard.invalid/api/logs/pause");
+  return logsRoutes(
+    new Request(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "sec-fetch-site": site },
+      body: JSON.stringify({ reader, paused }),
+    }),
+    url,
+  );
+}
+
+test("pause cancels pending history, drops late results and blocks new reads until resumed", async () => {
+  const reader = "a".repeat(32);
+  const path = `?device=east&before=*5&reader=${reader}`;
+  let finish!: (raw: string) => void;
+  command.mockReturnValueOnce(
+    new Promise<string>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const pending = get(path);
+  const signal = command.mock.calls[0][2].signal;
+  expect(signal.aborted).toBe(false);
+  expect(await (await control(reader, true)).json()).toEqual({ paused: true });
+  expect(signal.aborted).toBe(true);
+  finish(sample);
+  expect((await pending).status).toBe(409);
+  expect((await get(path)).status).toBe(409);
+  expect(command).toHaveBeenCalledOnce();
+  expect(await (await control(reader, false)).json()).toEqual({ paused: false });
+  command.mockResolvedValueOnce(sample);
+  expect((await get(path)).status).toBe(200);
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("pause controls reject invalid and cross-site requests without router access", async () => {
+  const reader = "b".repeat(32);
+  expect((await get("/pause")).status).toBe(405);
+  expect((await control(reader, true, "cross-site")).status).toBe(403);
+  expect((await control(reader, "false")).status).toBe(400);
+  expect((await control("", true)).status).toBe(400);
+  expect((await get("?device=east&reader=bad")).status).toBe(400);
+  expect(command).not.toHaveBeenCalled();
+});

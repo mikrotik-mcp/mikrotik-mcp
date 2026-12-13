@@ -64,6 +64,7 @@ import { createContext } from "../core/context";
 import { investigationRoutes } from "./investigation-routes";
 import { homeRoutes } from "./home-routes";
 import { subscribeLogs } from "./logs-live";
+import { validLogReader } from "./log-readers";
 import { logsRoutes } from "./logs-routes";
 import { closeFileSessions, createFilesRoutes, filesAccess } from "./files-routes";
 import { setJobsFile } from "./files-schedules";
@@ -241,6 +242,7 @@ const SERVER_TAG = "mikrotik-mcp";
 
 interface SocketData {
   logs?: string;
+  logReader?: string;
   unsub?: () => void;
   /** Set when this socket is a traffic stream (`?traffic=<device>`), else a tool feed. */
   traffic?: string;
@@ -1946,7 +1948,10 @@ export async function runDashboard(
     if (url.pathname === "/api/logs/live" && req.method === "GET") {
       const logs = url.searchParams.get("device");
       if (!logs) return json({ error: "device required" }, 400);
-      if (srv.upgrade(req, { data: { logs } })) return undefined as unknown as Response;
+      const logReader = url.searchParams.get("reader") ?? undefined;
+      if (logReader !== undefined && !validLogReader(logReader))
+        return json({ error: "Invalid log reader." }, 400);
+      if (srv.upgrade(req, { data: { logs, logReader } })) return undefined as unknown as Response;
       return new Response("WebSocket upgrade failed", { status: 400 });
     }
     // Live stream — Bun-native WebSocket (preferred). One endpoint serves two
@@ -2026,7 +2031,11 @@ export async function runDashboard(
     if (scriptsResponse) return scriptsResponse;
     const addressListResp = await addressListRoutes(req, url);
     if (addressListResp) return addressListResp;
-    if (url.pathname === "/api/logs" || url.pathname === "/api/logs/routers")
+    if (
+      url.pathname === "/api/logs" ||
+      url.pathname === "/api/logs/routers" ||
+      url.pathname === "/api/logs/pause"
+    )
       return logsRoutes(req, url);
     const filesResp = await filesRoutes(req, url);
     if (filesResp) return filesResp;
@@ -2475,7 +2484,7 @@ export async function runDashboard(
       ...dashboardSocketLifecycle,
       open(ws: ServerWebSocket<SocketData>) {
         if (ws.data.logs !== undefined) {
-          ws.data.unsub = subscribeLogs(ws.data.logs, ws);
+          ws.data.unsub = subscribeLogs(ws.data.logs, ws, ws.data.logReader);
           return;
         }
         if (ws.data.traffic !== undefined) {
