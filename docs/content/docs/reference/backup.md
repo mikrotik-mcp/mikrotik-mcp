@@ -16,6 +16,7 @@ description: "Binary backups, text exports, file transfer and restore."
 - [Import RouterOS Configuration Script](#import_configuration)
 - [Remove File from Device](#remove_file)
 - [Get Backup File Details](#backup_info)
+- [Create an empty file or directory](#create_router_file)
 
 ## list_files
 
@@ -143,3 +144,14 @@ Returns detailed metadata for a specific file on the device filesystem including
 | Parameter  | Required | Definition          |
 | ---------- | -------- | ------------------- |
 | `filename` | Yes      | `{"type":"string"}` |
+
+## create_router_file
+
+**Create an empty file or directory** · Risk: **write**
+
+Create a new empty file or directory with /file add. Use a relative RouterOS path and an existing parent directory. Rejects existing paths and does not upload data. Use upload_file for content.
+
+| Parameter | Required | Definition                                                                                                                                                                           |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`    | Yes      | Relative file or directory name, e.g. flash/reports `{"type":"string","minLength":1,"maxLength":240,"pattern":"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}` |
+| `type`    | Yes      | `{"type":"string","enum":["directory","file"]}`                                                                                                                                      |

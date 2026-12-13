@@ -548,4 +548,34 @@ export const backupTools: ToolModule = [
       return `BACKUP FILE DETAILS:\n\n${result}`;
     },
   }),
+  defineTool({
+    name: "create_router_file",
+
+    title: "Create an empty file or directory",
+    annotations: WRITE,
+    description:
+      "Create a new empty file or directory with /file add. Use a relative RouterOS path and an existing parent directory. Rejects existing paths and does not upload data. Use upload_file for content.",
+    inputSchema: {
+      name: z
+        .string()
+        .min(1)
+        .max(240)
+        .regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/)
+        .describe("Relative file or directory name, e.g. flash/reports"),
+      type: z.enum(["directory", "file"]),
+    },
+    async handler({ name, type }, ctx) {
+      const count = new Cmd("/file print count-only where").set("name", name).build();
+      if ((await executeMikrotikCommand(count, ctx)).trim() !== "0")
+        return "Error: Path already exists or could not be checked.";
+      const result = await executeMikrotikCommand(
+        new Cmd("/file add").set("name", name).set("type", type).build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: RouterOS rejected file creation.";
+      if ((await executeMikrotikCommand(count, ctx)).trim() !== "1")
+        return "Error: Creation could not be verified. Check list_files before retrying.";
+      return `Created and verified ${type} at ${name}`;
+    },
+  }),
 ];
