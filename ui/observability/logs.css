@@ -137,10 +137,6 @@
   .log-controls {
     width: 100%;
   }
-  .log-search {
-    flex: 1 1 230px;
-    min-width: 0;
-  }
   .log-item {
     position: relative;
   }
@@ -255,9 +251,6 @@
     .log-filters {
       padding-inline: 12px;
     }
-    .log-search {
-      flex-basis: 100%;
-    }
     .log-choices {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -272,5 +265,60 @@
     .log-source strong {
       font-size: 12px;
     }
+  }
+}
+
+.term-findb.log-find {
+  position: static;
+  z-index: auto;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 5px;
+  background: var(--glass-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.log-find .term-findb-f {
+  flex: 1 1 175px;
+  min-width: 0;
+}
+.log-find button {
+  cursor: pointer;
+}
+.log-find .term-ib[data-on="true"] {
+  background: var(--sig-soft);
+  color: var(--success);
+}
+.log-view .log-item[data-hit] {
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+  box-shadow: inset 3px 0 var(--warning);
+}
+.log-view .log-item[data-hit] .log-message > span {
+  display: block;
+}
+.log-item[data-hit] mark {
+  background: color-mix(in srgb, var(--warning) 60%, transparent);
+}
+.log-list {
+  max-height: clamp(390px, 58vh, 800px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.log-list .monitor-thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-2);
+}
+@container logs (max-width:650px) {
+  .log-find .term-findb-f {
+    flex-basis: calc(100% - 64px);
+  }
+
+  .log-find .c {
+    min-width: 54px;
+  }
+  .log-find .term-ib {
+    height: 32px;
+    width: 32px;
   }
 }

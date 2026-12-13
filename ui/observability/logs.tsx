@@ -3,6 +3,10 @@ import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
   Copy,
+  ChevronDown,
+  ChevronUp,
+  Filter,
+  X,
   Download,
   History,
   Pause,
@@ -12,7 +16,9 @@ import {
   Star,
 } from "lucide-react";
 import { api, withToken } from "./api";
-import { Checkbox, DetailList, RowDrawer } from "./kit";
+import { buildPattern, findMatches } from "./find-pattern";
+import type { FindOptions } from "./find-pattern";
+import { SearchInput, Checkbox, DetailList, RowDrawer } from "./kit";
 import {
   MonitorButton,
   MonitorEmpty,
@@ -21,7 +27,7 @@ import {
   MonitorSelect,
   PageIntro,
 } from "./monitoring-ui";
-import { appendEarlier, levels, matchLogs, mergeLogs, followLogs } from "./logs-lib";
+import { matchesEntry, appendEarlier, levels, matchLogs, mergeLogs, followLogs } from "./logs-lib";
 import type { BufferState, LogRow, Snapshot } from "./logs-lib";
 import "./logs.css";
 
@@ -69,19 +75,17 @@ function download(rows: LogRow[]) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function highlighted(message: string, query: string) {
-  const needle = query.trim();
-  if (!needle) return message;
-  const index = message.toLowerCase().indexOf(needle.toLowerCase());
-  return index < 0 ? (
-    message
-  ) : (
-    <>
-      {message.slice(0, index)}
-      <mark>{message.slice(index, index + needle.length)}</mark>
-      {message.slice(index + needle.length)}
-    </>
-  );
+function highlighted(message: string, pattern: RegExp | null) {
+  if (!pattern) return message;
+  const marks = findMatches(message, pattern, 500);
+  if (!marks.length) return message;
+  let start = 0;
+  const result = [];
+  for (const [a, b] of marks) {
+    result.push(message.slice(start, a), <mark key={a}>{message.slice(a, b)}</mark>);
+    start = b;
+  }
+  return [...result, message.slice(start)];
 }
 
 interface Workspace {
@@ -293,7 +297,39 @@ export function LogsView() {
     reload,
   } = useSources();
   const [routerQuery, findRouter] = useState("");
-  const [query, search] = useState("");
+  const [query, setQuery] = useState("");
+  const [options, setOptions] = useState<FindOptions>({
+    matchCase: false,
+    words: false,
+    regex: false,
+  });
+  const [filter, setFilter] = useState(true);
+  const [anchor, jump] = useState("");
+  const field = useRef<HTMLDivElement>(null);
+  const search = (value: string) => {
+    jump("");
+    setQuery(value);
+  };
+  const pattern = useMemo(() => buildPattern(query, options), [query, options]);
+  const regex = pattern === "invalid" ? null : pattern;
+  useEffect(() => {
+    function focus(event: KeyboardEvent) {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "f" &&
+        !event.altKey &&
+        !detail
+      ) {
+        const input = field.current?.querySelector("input");
+        if (!input) return;
+        event.preventDefault();
+        input.focus();
+        input.select();
+      }
+    }
+    window.addEventListener("keydown", focus);
+    return () => window.removeEventListener("keydown", focus);
+  }, [detail]);
   const [topic, setTopic] = useState("");
   const [level, setLevel] = useState("");
   const [windowMinutes, setWindow] = useState("0");
@@ -310,11 +346,24 @@ export function LogsView() {
     [data, selected],
   );
   const topics = useMemo(() => Array.from(new Set(all.flatMap((row) => row.topics))).sort(), [all]);
-  const matches = useMemo(() => {
+  const base = useMemo(() => {
     const since = Number(windowMinutes) ? last - Number(windowMinutes) * 60000 : 0;
-    const rows = matchLogs(all, { query, level, topic, since, starred }, stars);
+    const rows = matchLogs(all, { query: "", level, topic, since, starred }, stars);
     return reverse ? rows.reverse() : rows;
-  }, [all, query, level, topic, last, windowMinutes, reverse, starred, stars]);
+  }, [all, level, topic, last, windowMinutes, reverse, starred, stars]);
+  const hits = useMemo(
+    () => (regex ? base.filter((row) => matchesEntry(row, regex)) : []),
+    [base, regex],
+  );
+  const matches = filter && query ? hits : base;
+  const position = Math.max(
+    0,
+    hits.findIndex((row) => row.key === anchor),
+  );
+  const active = hits[position]?.key;
+  const step = (delta: number) => {
+    if (hits.length) jump(hits[(position + delta + hits.length) % hits.length]!.key);
+  };
   const at = matches.findIndex((row) => row.key === detail);
   const current = matches[at];
   const filtered = Boolean(query || topic || level || starred || windowMinutes !== "0");
@@ -380,7 +429,7 @@ export function LogsView() {
             </MonitorButton>
             <MonitorButton
               icon={<Download />}
-              disabled={!matches.length}
+              disabled={!matches.length || pattern === "invalid"}
               onClick={() => download(matches)}
               title="Download filtered logs as NDJSON"
             >
@@ -498,23 +547,112 @@ export function LogsView() {
           }
         >
           <div className="log-filters">
-            <MonitorSearch
-              label="Search logs"
-              placeholder="Search messages, topics or routers"
-              value={query}
-              onChange={search}
-              className="log-search"
-            />
-            <MonitorButton
-              icon={<Star fill={starred ? "currentColor" : "none"} />}
-              size="sm"
-              aria-pressed={starred}
-              variant={starred ? "primary" : "glass"}
-              onClick={() => onlyStars(!starred)}
+            <div
+              className="term-findb log-find"
+              role="search"
+              data-invalid={pattern === "invalid" || undefined}
             >
-              Starred {stars.size}
-            </MonitorButton>
+              <div ref={field} className="term-findb-f">
+                <SearchInput
+                  size="sm"
+                  mono
+                  invalid={pattern === "invalid"}
+                  value={query}
+                  placeholder="Find in logs"
+                  spellCheck={false}
+                  label="Find in logs"
+                  onChange={search}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      step(event.shiftKey ? -1 : 1);
+                    }
+                    if (event.key === "Escape") search("");
+                  }}
+                />
+              </div>
+              <span
+                className="c"
+                title="Matching entries"
+                data-empty={(Boolean(query) && !hits.length) || undefined}
+              >
+                {pattern === "invalid"
+                  ? "bad pattern"
+                  : `${hits.length ? position + 1 : 0} / ${hits.length}`}
+              </span>
+              {(
+                [
+                  ["matchCase", "Aa", "Match case"],
+                  ["words", "W", "Whole words"],
+                  ["regex", ".*", "Regular expression"],
+                ] as const
+              ).map(([name, label, title]) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="o"
+                  title={title}
+                  aria-label={title}
+                  aria-pressed={options[name]}
+                  onClick={() => {
+                    jump("");
+                    setOptions((old) => ({ ...old, [name]: !old[name] }));
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="term-ib"
+                title="Show only matching entries"
+                aria-label="Show only matching entries"
+                aria-pressed={filter}
+                data-on={filter || undefined}
+                onClick={() => setFilter(!filter)}
+              >
+                <Filter size={14} />
+              </button>
+              <button
+                type="button"
+                className="term-ib"
+                title="Previous (Shift+Enter)"
+                aria-label="Previous"
+                disabled={!hits.length}
+                onClick={() => step(-1)}
+              >
+                <ChevronUp size={15} />
+              </button>
+              <button
+                type="button"
+                className="term-ib"
+                title="Next (Enter)"
+                aria-label="Next"
+                disabled={!hits.length}
+                onClick={() => step(1)}
+              >
+                <ChevronDown size={15} />
+              </button>
+              <button
+                type="button"
+                className="term-ib"
+                title="Clear (Esc)"
+                aria-label="Clear search"
+                onClick={() => search("")}
+              >
+                <X size={15} />
+              </button>
+            </div>
             <div className="log-controls">
+              <MonitorButton
+                icon={<Star fill={starred ? "currentColor" : "none"} />}
+                size="sm"
+                aria-pressed={starred}
+                variant={starred ? "primary" : "glass"}
+                onClick={() => onlyStars(!starred)}
+              >
+                Starred {stars.size}
+              </MonitorButton>
               <MonitorSelect
                 label="Severity"
                 value={level || "any"}
@@ -566,7 +704,9 @@ export function LogsView() {
               key={JSON.stringify([selected, query, topic, level, windowMinutes, starred, reverse])}
               matches={matches}
               stars={stars}
-              query={query}
+              pattern={regex}
+              active={active}
+              anchor={anchor}
               current={current}
               toggleStar={toggleStar}
               selectRow={selectRow}
@@ -618,7 +758,7 @@ export function LogsView() {
           }}
         >
           <p className="log-body" dir="auto">
-            {highlighted(current.message, query)}
+            {highlighted(current.message, regex)}
           </p>
           <DetailList
             items={[
@@ -669,19 +809,34 @@ export function LogsView() {
 function LogList({
   matches,
   stars,
-  query,
+  pattern,
+  active,
+  anchor,
   current,
   toggleStar,
   selectRow,
 }: {
   matches: LogRow[];
   stars: Set<string>;
-  query: string;
+  pattern: RegExp | null;
+  active?: string;
+  anchor: string;
   current: LogRow | undefined;
   toggleStar: (key: string) => void;
   selectRow: (key: string) => void;
 }) {
   const [maxRows, show] = useState(100);
+  const selected = useRef<HTMLDivElement>(null);
+  const count = Math.max(maxRows, matches.findIndex((row) => row.key === active) + 1);
+  useEffect(() => {
+    if (selected.current) {
+      const list = selected.current.parentElement!;
+      const box = selected.current.getBoundingClientRect(),
+        bounds = list.getBoundingClientRect();
+      if (box.top < bounds.top + 36 || box.bottom > bounds.bottom)
+        list.scrollTop += box.top - bounds.top - list.clientHeight / 2;
+    }
+  }, [anchor, pattern]);
   return (
     <div className="log-list">
       <div className="log-columns monitor-thead">
@@ -690,8 +845,13 @@ function LogList({
         <span>Level</span>
         <span>Message</span>
       </div>
-      {matches.slice(0, maxRows).map((row) => (
-        <div key={row.key} className="log-item">
+      {matches.slice(0, count).map((row) => (
+        <div
+          key={row.key}
+          className="log-item"
+          data-hit={active === row.key || undefined}
+          ref={active === row.key ? selected : null}
+        >
           <button
             className="log-columns monitor-row"
             data-selected={current === row || undefined}
@@ -702,14 +862,19 @@ function LogList({
               <small>{row.timestamp === null ? "Router time" : date.format(row.timestamp)}</small>
             </span>
             <span className="log-device" title={row.device}>
-              {row.device}
+              {highlighted(row.device, pattern)}
             </span>
             <span className="log-level" data-level={row.level}>
-              {row.level}
+              {highlighted(row.level, pattern)}
             </span>
             <span className="log-message">
-              <small>{row.topics.filter((t) => !levels.some((l) => l === t)).join(" · ")}</small>
-              <span dir="auto">{highlighted(row.message, query)}</span>
+              <small>
+                {highlighted(
+                  row.topics.filter((t) => !levels.some((l) => l === t)).join(" · "),
+                  pattern,
+                )}
+              </small>
+              <span dir="auto">{highlighted(row.message, pattern)}</span>
             </span>
           </button>
           <button
@@ -722,9 +887,9 @@ function LogList({
           </button>
         </div>
       ))}
-      {matches.length > maxRows && (
+      {matches.length > count && (
         <div className="flex justify-center p-3">
-          <MonitorButton onClick={() => show((n) => n + 100)}>Show more</MonitorButton>
+          <MonitorButton onClick={() => show(count + 100)}>Show more</MonitorButton>
         </div>
       )}
     </div>

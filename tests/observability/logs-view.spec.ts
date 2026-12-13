@@ -1,5 +1,12 @@
+import { buildPattern } from "../../ui/observability/find-pattern";
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { appendEarlier, mergeLogs, matchLogs, followLogs } from "../../ui/observability/logs-lib";
+import {
+  matchesEntry,
+  appendEarlier,
+  mergeLogs,
+  matchLogs,
+  followLogs,
+} from "../../ui/observability/logs-lib";
 import type { Snapshot, BufferState } from "../../ui/observability/logs-lib";
 
 const sample = (id: number, topics = ["system", "info"]) => ({
@@ -113,4 +120,17 @@ test("earlier pages extend search without disturbing the live head or duplicatin
   expect(first.older).toBe(false);
   expect(first.rows.at(-1)!.id).toBe("*0");
   expect(mergeLogs("east", first, batch(206, 200), 12).rows).toHaveLength(406);
+});
+test("terminal search counts matching rows across fields, skipping zero-width regexes", () => {
+  const [row] = mergeLogs("east", undefined, batch(0, 1), 0).rows;
+  for (const [query, expected] of [
+    ["Upl.nk", true],
+    ["uplink", false],
+    ["ea", false],
+    ["system", true],
+    ["(?=Uplink)", false],
+  ] as const) {
+    const pattern = buildPattern(query, { matchCase: true, words: true, regex: true });
+    expect(pattern instanceof RegExp && matchesEntry(row, pattern)).toBe(expected);
+  }
 });

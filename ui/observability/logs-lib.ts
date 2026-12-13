@@ -1,3 +1,4 @@
+import { findMatches } from "./find-pattern";
 import type { parseLogSnapshot } from "../../src/observability/logs-routes";
 
 export type Snapshot = ReturnType<typeof parseLogSnapshot>;
@@ -69,7 +70,7 @@ export interface Filters {
   starred: boolean;
 }
 
-/** All filters apply to the same merged set. Search text stays local and literal. */
+/** All filters apply to the same merged set. Search text stays in the browser. */
 export function matchLogs(rows: LogRow[], filters: Filters, stars: ReadonlySet<string>) {
   const q = filters.query.trim().toLowerCase();
   return rows
@@ -79,10 +80,7 @@ export function matchLogs(rows: LogRow[], filters: Filters, stars: ReadonlySet<s
         (!filters.topic || r.topics.includes(filters.topic)) &&
         (!filters.since || (r.timestamp !== null && r.timestamp >= filters.since)) &&
         (!filters.starred || stars.has(r.key)) &&
-        (!q ||
-          [r.device, r.message, r.time, ...r.topics].some((text) =>
-            text.toLowerCase().includes(q),
-          )),
+        (!q || matchesEntry(r, q)),
     )
     .sort((a, b) => (b.timestamp ?? -Infinity) - (a.timestamp ?? -Infinity));
 }
@@ -137,4 +135,13 @@ export function followLogs(connect: () => WebSocket, receive: (event: FeedEvent)
     clearTimeout(retry);
     socket.close();
   };
+}
+
+/** Count entries, even if the same pattern occurs in multiple fields. */
+export function matchesEntry(row: LogRow, pattern: RegExp | string) {
+  return [row.device, row.time, ...row.topics, row.message].some((text) =>
+    typeof pattern === "string"
+      ? text.toLowerCase().includes(pattern)
+      : findMatches(text, pattern, 1).length > 0,
+  );
 }
