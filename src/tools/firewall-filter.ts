@@ -437,9 +437,19 @@ export const firewallFilterTools: ToolModule = [
       "its chain, action, matchers and comment. Use get_firewall_rule_counters for stable .ids and packet/byte counters. This is the " +
       "accept/drop decision table, NOT NAT (address translation), mangle (marking) or raw " +
       "(pre-conntrack); for IPv6 use list_ipv6_filter_rules. Optional filters narrow by chain, " +
-      "action, src/dst address, protocol or interface, or to only disabled/invalid/dynamic rules.",
+      "action, src/dst address, protocol, exact src/dst port fields or interface, or to only disabled/invalid/dynamic rules.",
     inputSchema: {
       chain_filter: z.string().optional(),
+      src_port_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact src-port field as printed, including any lists or ranges"),
+      dst_port_filter: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact dst-port field as printed, including any lists or ranges"),
       action_filter: z.string().optional(),
       src_address_filter: z.string().optional(),
       dst_address_filter: z.string().optional(),
@@ -482,11 +492,14 @@ export const firewallFilterTools: ToolModule = [
         ctx,
       );
 
+      if (looksLikeError(raw)) return "Error: Filter rule listing failed.";
       const protocolWanted = a.protocol_filter?.toLowerCase();
       const interfaceWanted = a.interface_filter?.toLowerCase();
       const result =
-        protocolWanted || interfaceWanted
+        protocolWanted || interfaceWanted || a.src_port_filter || a.dst_port_filter
           ? filterDetailBlocks(raw, (row) => {
+              if (a.src_port_filter && row["src-port"] !== a.src_port_filter) return false;
+              if (a.dst_port_filter && row["dst-port"] !== a.dst_port_filter) return false;
               if (protocolWanted && (row.protocol ?? "").toLowerCase() !== protocolWanted) {
                 return false;
               }

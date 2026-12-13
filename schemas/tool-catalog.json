@@ -20337,13 +20337,23 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists IPv4 firewall FILTER rules (`/ip firewall filter`) in chain/match order — each with its chain, action, matchers and comment. Use get_firewall_rule_counters for stable .ids and packet/byte counters. This is the accept/drop decision table, NOT NAT (address translation), mangle (marking) or raw (pre-conntrack); for IPv6 use list_ipv6_filter_rules. Optional filters narrow by chain, action, src/dst address, protocol or interface, or to only disabled/invalid/dynamic rules.",
+      "description": "Lists IPv4 firewall FILTER rules (`/ip firewall filter`) in chain/match order — each with its chain, action, matchers and comment. Use get_firewall_rule_counters for stable .ids and packet/byte counters. This is the accept/drop decision table, NOT NAT (address translation), mangle (marking) or raw (pre-conntrack); for IPv6 use list_ipv6_filter_rules. Optional filters narrow by chain, action, src/dst address, protocol, exact src/dst port fields or interface, or to only disabled/invalid/dynamic rules.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "chain_filter": {
             "type": "string"
+          },
+          "src_port_filter": {
+            "description": "Exact src-port field as printed, including any lists or ranges",
+            "type": "string",
+            "minLength": 1
+          },
+          "dst_port_filter": {
+            "description": "Exact dst-port field as printed, including any lists or ranges",
+            "type": "string",
+            "minLength": 1
           },
           "action_filter": {
             "type": "string"

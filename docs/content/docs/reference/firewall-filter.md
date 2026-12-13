@@ -97,11 +97,13 @@ Creates an IPv4 firewall FILTER rule (`/ip firewall filter`) — the accept/drop
 
 **List Firewall Filter Rules** · Risk: **read**
 
-Lists IPv4 firewall FILTER rules (`/ip firewall filter`) in chain/match order — each with its chain, action, matchers and comment. Use get_firewall_rule_counters for stable .ids and packet/byte counters. This is the accept/drop decision table, NOT NAT (address translation), mangle (marking) or raw (pre-conntrack); for IPv6 use list_ipv6_filter_rules. Optional filters narrow by chain, action, src/dst address, protocol or interface, or to only disabled/invalid/dynamic rules.
+Lists IPv4 firewall FILTER rules (`/ip firewall filter`) in chain/match order — each with its chain, action, matchers and comment. Use get_firewall_rule_counters for stable .ids and packet/byte counters. This is the accept/drop decision table, NOT NAT (address translation), mangle (marking) or raw (pre-conntrack); for IPv6 use list_ipv6_filter_rules. Optional filters narrow by chain, action, src/dst address, protocol, exact src/dst port fields or interface, or to only disabled/invalid/dynamic rules.
 
 | Parameter            | Required | Definition                                                                                                          |
 | -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
 | `chain_filter`       | No       | `{"type":"string"}`                                                                                                 |
+| `src_port_filter`    | No       | Exact src-port field as printed, including any lists or ranges `{"type":"string","minLength":1}`                    |
+| `dst_port_filter`    | No       | Exact dst-port field as printed, including any lists or ranges `{"type":"string","minLength":1}`                    |
 | `action_filter`      | No       | `{"type":"string"}`                                                                                                 |
 | `src_address_filter` | No       | `{"type":"string"}`                                                                                                 |
 | `dst_address_filter` | No       | `{"type":"string"}`                                                                                                 |
