@@ -86,3 +86,45 @@ test("file preview refuses traversal and unrelated mode arguments", async () => 
     auditOutput("invoke_tool", { name: "preview_router_file" }, "sensitive output", false),
   ).not.toContain("sensitive output");
 });
+
+test.each(["upload", "download", "remove"])(
+  "cloud %s has no implicit replace or restore",
+  async (action) => {
+    const input = {
+      action,
+      id: action === "upload" ? undefined : "*B",
+      cloud_name: action === "upload" ? "new" : undefined,
+      file: action === "remove" ? undefined : "local.backup",
+      backup_verified: true,
+      confirm_target:
+        action === "remove"
+          ? "remove *B"
+          : action === "upload"
+            ? "upload new local.backup"
+            : "download *B local.backup",
+    };
+    expect(await run("manage_cloud_backup", { ...input, confirm_target: "other" })).toMatch(
+      /^Error/,
+    );
+    if (action === "remove")
+      expect(await run("manage_cloud_backup", { ...input, backup_verified: false })).toMatch(
+        /^Error/,
+      );
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce(action === "upload" ? "0" : "1");
+    if (action !== "remove") command.mockResolvedValueOnce(action === "upload" ? "1" : "0");
+    command
+      .mockResolvedValueOnce("secret-download-key=private")
+      .mockResolvedValueOnce(action === "remove" ? "0" : "1");
+    const result = await run("manage_cloud_backup", input);
+    expect(result).toContain("verified");
+    expect(result).not.toContain("private");
+    const suffix =
+      action === "upload"
+        ? "upload-file action=upload name=new src-file=local.backup"
+        : action === "remove"
+          ? "remove-file number=*B"
+          : "download-file number=*B action=download dst-file=local";
+    expect(command.mock.calls.at(-2)?.[0]).toBe(`/system backup cloud ${suffix}`);
+  },
+);

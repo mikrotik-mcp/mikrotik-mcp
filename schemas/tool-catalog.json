@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1271,
+  "toolCount": 1272,
   "tools": [
     {
       "name": "create_client_check",
@@ -43937,6 +43937,47 @@
           }
         },
         "required": ["mode"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_cloud_backup",
+      "title": "Transfer or remove one encrypted MikroTik cloud backup",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Upload an existing encrypted root .backup to MikroTik cloud storage under a new name, download one owned cloud backup by ID to a new local file without applying it, or remove one by ID after independent backup verification. Requires explicit approval of transfer or deletion. Never returns download keys. Check storage and permissions first.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["upload", "download", "remove"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "cloud_name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,60}$"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,60}\\.backup$"
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces."
+          },
+          "backup_verified": {
+            "type": "boolean"
+          }
+        },
+        "required": ["action", "confirm_target"],
         "additionalProperties": false
       }
     },

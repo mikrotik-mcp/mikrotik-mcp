@@ -19,6 +19,7 @@ description: "Binary backups, text exports, file transfer and restore."
 - [Create an empty file or directory](#create_router_file)
 - [Copy or rename a file on the router](#manage_router_file)
 - [Preview public text files or a directory listing](#preview_router_file)
+- [Transfer or remove one encrypted MikroTik cloud backup](#manage_cloud_backup)
 
 ## list_files
 
@@ -184,3 +185,18 @@ Read a bounded head, tail or byte range of a known non-sensitive text file in th
 | `lines`    | No       | `{"type":"integer","minimum":1,"maximum":50}`                                             |
 | `offset`   | No       | `{"type":"integer","minimum":0,"maximum":2147483647}`                                     |
 | `bytes`    | No       | `{"type":"integer","minimum":1,"maximum":4096}`                                           |
+
+## manage_cloud_backup
+
+**Transfer or remove one encrypted MikroTik cloud backup** · Risk: **dangerous**
+
+Upload an existing encrypted root .backup to MikroTik cloud storage under a new name, download one owned cloud backup by ID to a new local file without applying it, or remove one by ID after independent backup verification. Requires explicit approval of transfer or deletion. Never returns download keys. Check storage and permissions first.
+
+| Parameter         | Required | Definition                                                                                                         |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `action`          | Yes      | `{"type":"string","enum":["upload","download","remove"]}`                                                          |
+| `id`              | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                  |
+| `cloud_name`      | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}$"}`                                                              |
+| `file`            | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.backup$"}`                                                     |
+| `confirm_target`  | Yes      | Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces. `{"type":"string"}` |
+| `backup_verified` | No       | `{"type":"boolean"}`                                                                                               |

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_cloud_backup",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["upload", "download", "remove"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "cloud_name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,60}$"
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,60}\\.backup$"
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces."
+    },
+    "backup_verified": {
+      "type": "boolean"
+    }
+  },
+  "required": ["action", "confirm_target"],
+  "additionalProperties": false
+}

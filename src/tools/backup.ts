@@ -686,4 +686,75 @@ export const backupTools: ToolModule = [
       });
     },
   }),
+  defineTool({
+    name: "manage_cloud_backup",
+
+    title: "Transfer or remove one encrypted MikroTik cloud backup",
+    annotations: DANGEROUS,
+    description:
+      "Upload an existing encrypted root .backup to MikroTik cloud storage under a new name, download one owned cloud backup by ID to a new local file without applying it, or remove one by ID after independent backup verification. Requires explicit approval of transfer or deletion. Never returns download keys. Check storage and permissions first.",
+    inputSchema: {
+      action: z.enum(["upload", "download", "remove"]),
+      id: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional(),
+      cloud_name: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,60}$/)
+        .optional(),
+      file: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,60}\.backup$/)
+        .optional(),
+      confirm_target: z
+        .string()
+        .describe(
+          "Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces.",
+        ),
+      backup_verified: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      const action = z.enum(["upload", "download", "remove"]).parse(a.action);
+      const upload = action === "upload",
+        remove = action === "remove";
+      if (
+        upload !== (a.cloud_name !== undefined) ||
+        upload === (a.id !== undefined) ||
+        remove === (a.file !== undefined)
+      )
+        return "Error: Verify file, cloud name and ID for this action.";
+      if (
+        a.confirm_target !== [action, a.cloud_name ?? a.id, a.file].filter(Boolean).join(" ") ||
+        (remove && !a.backup_verified)
+      )
+        return "Error: Confirm the exact transfer or verified removal.";
+      const remote = new Cmd("/system backup cloud print count-only where").set(
+        upload ? "name" : ".id",
+        a.cloud_name ?? a.id,
+      );
+      const local = a.file
+        ? new Cmd("/file print count-only where").set("name", a.file)
+        : undefined;
+      if ((await executeMikrotikCommand(remote.build(), ctx)).trim() !== (upload ? "0" : "1"))
+        return "Error: Remote backup conflict or missing ID.";
+      if (
+        local &&
+        (await executeMikrotikCommand(local.build(), ctx)).trim() !== (upload ? "1" : "0")
+      )
+        return "Error: Local backup conflict or missing file.";
+      const cmd = new Cmd(`/system backup cloud ${action}-file`);
+      if (upload) cmd.set("action", "upload").set("name", a.cloud_name).set("src-file", a.file);
+      else {
+        cmd.set("number", a.id);
+        if (!remove) cmd.set("action", "download").set("dst-file", a.file.slice(0, -7));
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+      if (looksLikeError(result)) return "Error: Cloud operation rejected. Inspect backup status.";
+      const check = action === "download" ? local! : remote;
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== (remove ? "0" : "1"))
+        return "Error: Cloud operation unconfirmed. Verify state before retrying.";
+      return "Backup entry change verified. File integrity and restore readiness require separate verification.";
+    },
+  }),
 ];

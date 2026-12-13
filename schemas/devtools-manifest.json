@@ -2561,7 +2561,8 @@
         "backup_info",
         "create_router_file",
         "manage_router_file",
-        "preview_router_file"
+        "preview_router_file",
+        "manage_cloud_backup"
       ]
     },
     {
@@ -13923,6 +13924,14 @@
     },
     {
       "name": "preview_router_file",
+      "module": "backup",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_cloud_backup",
       "module": "backup",
       "group": "System & Ops",
       "noDevice": false,
