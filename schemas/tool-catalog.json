@@ -6042,22 +6042,38 @@
     },
     {
       "name": "create_wireless_security_profile",
-      "title": "Create Wireless Security Profile (Not Implemented)",
+      "title": "Create a Wi-Fi Security Profile",
       "risk": "write",
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Not implemented: creating modern wifi/wifiwave2 security or legacy wireless security-profiles presets. For read-only security inspection use list_wireless_security_profiles, get_wireless_security_profile and get_wireless_interface.",
+      "description": "Create a named personal Wi-Fi profile without assigning it. Modern Wi-Fi supports WPA2, WPA3 or mixed PSK. Legacy wireless supports WPA2 only. Use set_wireless_security_profile to assign it.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "passphrase": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 63,
+            "pattern": "^[ -~]+$",
+            "description": "8–63 printable ASCII characters"
+          },
+          "authentication": {
+            "default": "wpa2-psk",
+            "type": "string",
+            "enum": ["wpa2-psk", "wpa3-psk", "wpa2-psk,wpa3-psk"]
+          },
+          "comment": {
             "type": "string"
           }
         },
-        "required": ["name"],
+        "required": ["name", "passphrase", "authentication"],
         "additionalProperties": false
       }
     },

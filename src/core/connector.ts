@@ -1,3 +1,4 @@
+import { redactSecrets } from "../utils/redact-secrets";
 import type { SFTPWrapper } from "ssh2";
 /**
  * The single choke point through which every tool talks to the device.
@@ -55,7 +56,9 @@ async function tryRest(
   // enabled-but-never-used transport impossible to diagnose.
   const fallback = (reason: string): null => {
     if (ctx) ctx.restFallback = reason;
-    logger.debug(`[rest] falling back to SSH for '${command}' on '${name}': ${reason}`);
+    logger.debug(
+      `[rest] falling back to SSH for '${redactSecrets(containerCommandForLog(command))}' on '${name}': ${reason}`,
+    );
     return null;
   };
 
@@ -179,12 +182,16 @@ export async function executeMikrotikCommand(
   // command errors (syntax/failure) come back as normal output and are handled
   // by each tool via looksLikeError().
   if ((safe.isActive || safe.requiresRecovery) && !bypassesSafeMode(command, ctx)) {
-    ctx.info(`[${deviceName}] Executing (safe mode): ${containerCommandForLog(command)}`);
+    ctx.info(
+      `[${deviceName}] Executing (safe mode): ${redactSecrets(containerCommandForLog(command))}`,
+    );
     // Safe Mode holds a persistent interactive SSH session — never REST.
     ctx.transport = "ssh";
     return answered(await safe.execute(command), ctx.device);
   }
-  ctx.info(`[${deviceName}] Executing MikroTik command: ${containerCommandForLog(command)}`);
+  ctx.info(
+    `[${deviceName}] Executing MikroTik command: ${redactSecrets(containerCommandForLog(command))}`,
+  );
   return answered(await runOnce(command, ctx.device, opts, ctx), ctx.device);
 }
 

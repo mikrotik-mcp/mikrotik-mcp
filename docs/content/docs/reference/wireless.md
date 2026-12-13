@@ -17,7 +17,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Get Wireless Registration Table (Connected Clients)](#get_wireless_registration_table)
 - [List Wi-Fi Radios and Hardware Capabilities](#list_wifi_radios)
 - [Check Wireless Support and Detected Interface Type](#check_wireless_support)
-- [Create Wireless Security Profile (Not Implemented)](#create_wireless_security_profile)
+- [Create a Wi-Fi Security Profile](#create_wireless_security_profile)
 - [List Wi-Fi Security Profiles (Modern and Legacy)](#list_wireless_security_profiles)
 - [Get Wi-Fi Security Profile (Modern and Legacy)](#get_wireless_security_profile)
 - [Remove Wireless Security Profile (Not Implemented)](#remove_wireless_security_profile)
@@ -180,13 +180,16 @@ No tool-specific parameters.
 
 ## create_wireless_security_profile
 
-**Create Wireless Security Profile (Not Implemented)** · Risk: **write**
+**Create a Wi-Fi Security Profile** · Risk: **write**
 
-Not implemented: creating modern wifi/wifiwave2 security or legacy wireless security-profiles presets. For read-only security inspection use list_wireless_security_profiles, get_wireless_security_profile and get_wireless_interface.
+Create a named personal Wi-Fi profile without assigning it. Modern Wi-Fi supports WPA2, WPA3 or mixed PSK. Legacy wireless supports WPA2 only. Use set_wireless_security_profile to assign it.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter        | Required | Definition                                                                                            |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `name`           | Yes      | `{"type":"string","minLength":1}`                                                                     |
+| `passphrase`     | Yes      | 8–63 printable ASCII characters `{"type":"string","minLength":8,"maxLength":63,"pattern":"^[ -~]+$"}` |
+| `authentication` | Yes      | `{"default":"wpa2-psk","type":"string","enum":["wpa2-psk","wpa3-psk","wpa2-psk,wpa3-psk"]}`           |
+| `comment`        | No       | `{"type":"string"}`                                                                                   |
 
 ## list_wireless_security_profiles
 

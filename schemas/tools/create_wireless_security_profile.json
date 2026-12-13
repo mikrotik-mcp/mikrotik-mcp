@@ -4,9 +4,25 @@
   "type": "object",
   "properties": {
     "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "passphrase": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 63,
+      "pattern": "^[ -~]+$",
+      "description": "8–63 printable ASCII characters"
+    },
+    "authentication": {
+      "default": "wpa2-psk",
+      "type": "string",
+      "enum": ["wpa2-psk", "wpa3-psk", "wpa2-psk,wpa3-psk"]
+    },
+    "comment": {
       "type": "string"
     }
   },
-  "required": ["name"],
+  "required": ["name", "passphrase", "authentication"],
   "additionalProperties": false
 }

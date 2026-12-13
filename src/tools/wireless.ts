@@ -661,14 +661,46 @@ For legacy systems:
 
   defineTool({
     name: "create_wireless_security_profile",
-    title: "Create Wireless Security Profile (Not Implemented)",
+    title: "Create a Wi-Fi Security Profile",
     annotations: WRITE,
     description:
-      "Not implemented: creating modern wifi/wifiwave2 security or legacy wireless security-profiles presets. " +
-      "For read-only security inspection use list_wireless_security_profiles, get_wireless_security_profile and get_wireless_interface.",
-    inputSchema: { name: z.string() },
-    async handler() {
-      return "Error: Security profile creation is not implemented. Use list_wireless_security_profiles or get_wireless_security_profile for read-only inspection.";
+      "Create a named personal Wi-Fi profile without assigning it. Modern Wi-Fi supports WPA2, WPA3 or mixed PSK. Legacy wireless supports WPA2 only. Use set_wireless_security_profile to assign it.",
+    inputSchema: {
+      name: z.string().trim().min(1),
+      passphrase: z
+        .string()
+        .min(8)
+        .max(63)
+        .regex(/^[ -~]+$/)
+        .describe("8–63 printable ASCII characters"),
+      authentication: z.enum(["wpa2-psk", "wpa3-psk", "wpa2-psk,wpa3-psk"]).default("wpa2-psk"),
+      comment: z.string().optional(),
+    },
+    async handler(a, ctx) {
+      const path = await detectWirelessInterfaceType(ctx);
+      if (!path) return "Error: No wireless interface support detected on this device.";
+      const modern = V7_WIFI.includes(path);
+      if (!modern && a.authentication !== "wpa2-psk")
+        return "Error: Legacy wireless only supports WPA2 for this tool.";
+      const menu = modern ? `${path} security` : `${path} security-profiles`;
+      const check = new Cmd(`${menu} print count-only where`).set("name", a.name).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "0")
+        return "Error: Profile name already used or availability could not be verified.";
+      const cmd = new Cmd(`${menu} add`)
+        .set("name", a.name)
+        .set("authentication-types", a.authentication)
+        .opt("comment", a.comment);
+      if (modern) cmd.set("passphrase", a.passphrase);
+      else cmd.set("mode", "dynamic-keys").set("wpa2-pre-shared-key", a.passphrase);
+      try {
+        const response = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(response)) return "Error: RouterOS rejected Wi-Fi profile creation.";
+      } catch {
+        return "Error: Wi-Fi profile creation was interrupted. Check the profile before retrying.";
+      }
+      return (await executeMikrotikCommand(check, ctx)).trim() === "1"
+        ? "Wi-Fi security profile created."
+        : "Error: Wi-Fi profile creation not confirmed. Inspect before retrying.";
     },
   }),
 

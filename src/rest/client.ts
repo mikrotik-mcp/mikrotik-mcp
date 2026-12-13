@@ -1,3 +1,4 @@
+import { redactSecrets } from "../utils/redact-secrets";
 /**
  * RouterOS REST client (RouterOS 7.9+).
  *
@@ -211,7 +212,7 @@ export class MikroTikRestClient {
     try {
       return toConsoleText(JSON.parse(text), req);
     } catch {
-      logger.debug(`[rest] non-JSON response for ${command}; passing through`);
+      logger.debug(`[rest] non-JSON response for ${redactSecrets(command)}; passing through`);
       return text;
     }
   }

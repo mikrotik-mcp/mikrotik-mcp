@@ -135,3 +135,8 @@ Limits to know:
   carried over; the plan names them. Certificates are set by hand.
 - In the wifi driver a CAP always bridges traffic itself. A legacy setup that
   sent client traffic through the manager changes its traffic path.
+
+Use `create_wireless_security_profile` with a unique `name` and an 8–63 character
+printable ASCII `passphrase`. The default authentication is `wpa2-psk`. Modern
+drivers also accept `wpa3-psk` and `wpa2-psk,wpa3-psk`. Legacy drivers reject
+those choices. Creation leaves interface assignments unchanged.

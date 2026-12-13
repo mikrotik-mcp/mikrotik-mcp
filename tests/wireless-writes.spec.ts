@@ -46,3 +46,57 @@ test("assignment fails closed on a missing profile or failed readback", async ()
     .mockResolvedValueOnce("0");
   expect(await run("set_wireless_security_profile", input)).toContain("not confirmed");
 });
+
+test.each([true, false])(
+  "creates a named PSK profile and verifies it, modern=%s",
+  async (modern) => {
+    if (!modern)
+      command
+        .mockResolvedValueOnce("bad command name wifi")
+        .mockResolvedValueOnce("bad command name wifiwave2");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    const result = await run("create_wireless_security_profile", {
+      name: "guest wifi",
+      passphrase: "random sample",
+    });
+    expect(result).toContain("created");
+    expect(result).not.toContain("random sample");
+    expect(command.mock.calls.at(-2)?.[0]).toContain(
+      modern
+        ? 'wifi security add name="guest wifi" authentication-types=wpa2-psk passphrase="random sample"'
+        : 'wireless security-profiles add name="guest wifi" authentication-types=wpa2-psk mode=dynamic-keys wpa2-pre-shared-key="random sample"',
+    );
+  },
+);
+test("rejects duplicate names, unsupported authentication and short secrets before writing", async () => {
+  const input = { name: "guest", passphrase: "random sample" };
+  await expect(
+    run("create_wireless_security_profile", { ...input, passphrase: "short" }),
+  ).rejects.toThrow();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await run("create_wireless_security_profile", input)).toContain("already used");
+  command
+    .mockResolvedValueOnce("bad command name wifi")
+    .mockResolvedValueOnce("bad command name wifiwave2")
+    .mockResolvedValueOnce("1");
+  expect(
+    await run("create_wireless_security_profile", { ...input, authentication: "wpa3-psk" }),
+  ).toContain("Legacy");
+  expect(command.mock.calls.every(([cmd]) => !cmd.includes(" add"))).toBe(true);
+});
+test("never echoes a secret in a RouterOS error", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("failure: random sample");
+  const result = await run("create_wireless_security_profile", {
+    name: "office",
+    passphrase: "random sample",
+  });
+  expect(result).toContain("Error:");
+  expect(result).not.toContain("random sample");
+});
