@@ -39,3 +39,5 @@ For example, to edit one DNS forwarder, choose **Edit** for the relevant RouterO
 **Recent activity** uses the dashboard feed for the selected router. It includes calls to the enabled inventory and operations tools from both MCP clients and the dashboard. It does not poll the device. Counts cover only the events currently loaded, so pausing the feed, retention and recording settings affect what appears.
 
 **Reads** and **Other calls** count attempts, including active tests in the second group. **Errors** is a subset of those attempts. A review without execution creates no tool call. Choose **Errors only** for the three latest matching failures. Select a call to inspect its recorded details, then use **Show all** to return to the three latest calls.
+
+For **Add row**, **Edit row** and **Edit settings** from Inventory, enter a value for every selected property. Creation and settings changes require the exact menu. Editing a row requires the menu, a space and its internal ID. An incomplete target cannot receive a review token. In the standalone form, omitting properties still lets you inspect supported fields without changing the router.

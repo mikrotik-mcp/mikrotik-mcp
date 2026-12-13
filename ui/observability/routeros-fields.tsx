@@ -182,7 +182,7 @@ function Properties({
         options={names.map((value) => ({ value, label: value }))}
         onChange={(next) => {
           setChosen(next);
-          const kept = Object.fromEntries(Object.entries(values).filter(([k]) => next.includes(k)));
+          const kept = Object.fromEntries(next.map((k) => [k, values[k]]));
           onChange(next.length ? kept : undefined);
         }}
       />

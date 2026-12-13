@@ -191,3 +191,31 @@ test("snapshot actions respect menu support and current write permissions", asyn
   configure({ readOnly: true });
   expect(await actions("/ip/dns/forwarders")).toEqual([]);
 });
+
+test("menu-only discovery remains valid but changes require the matching target before review", async () => {
+  const menu = "/ip/dns/forwarders";
+  const base = { device: "lab", tool: "edit_routeros_item" };
+  const input = { menu, reason: "Change a lab forwarder" };
+  expect((await review({ ...base, args: input })).confirmation).toBeTruthy();
+  const edit = { ...input, id: "*2", properties: { name: "lab" } };
+  for (const confirm_target of [undefined, menu, `${menu} *1`])
+    expect((await review({ ...base, args: { ...edit, confirm_target } })).status).toBe(400);
+  expect(
+    (await review({ ...base, args: { ...edit, confirm_target: `${menu} *2` } })).confirmation,
+  ).toBeTruthy();
+  for (const [tool, path, properties] of [
+    ["add_routeros_item", menu, { name: "lab" }],
+    ["configure_routeros_settings", "/ip/ipsec/settings", { accounting: false }],
+  ] as const) {
+    const args = { ...input, menu: path, properties };
+    expect((await review({ ...base, tool, args })).status).toBe(400);
+    expect(
+      (await review({ ...base, tool, args: { ...args, confirm_menu: path, properties: {} } }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await review({ ...base, tool, args: { ...args, confirm_menu: path } })).confirmation,
+    ).toBeTruthy();
+  }
+  expect(command).not.toHaveBeenCalled();
+});

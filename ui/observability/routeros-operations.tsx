@@ -275,12 +275,30 @@ export function OperationForm({
     }
     setBusy(false);
   }
-  const missing = schema?.required?.some(
-    (key) =>
-      key !== "device" &&
-      values[key] === undefined &&
-      schema.properties[key]?.default === undefined,
-  );
+  // Menus opened from a snapshot are edits. Standalone tools may still
+  // request a menu-only field preview without providing a confirmation.
+  const editing =
+    schema?.menuFields && (fixed.menu !== undefined || values.properties !== undefined);
+  const required = [...(schema?.required ?? [])];
+  if (editing) {
+    required.push("properties");
+    if (op.name === "edit_routeros_item") required.push("id", "confirm_target");
+    else required.push("confirm_menu");
+  }
+  const properties = values.properties as Values | undefined;
+  const incomplete =
+    editing &&
+    (!properties ||
+      !Object.keys(properties).length ||
+      Object.values(properties).some((v) => v === undefined));
+  const missing =
+    incomplete ||
+    required.some(
+      (key) =>
+        key !== "device" &&
+        values[key] === undefined &&
+        schema?.properties[key]?.default === undefined,
+    );
   return (
     <div className="flex min-w-0 flex-col gap-[18px]">
       <MonitorPanel
@@ -331,6 +349,7 @@ export function OperationForm({
                   key={reset}
                   schema={{
                     ...schema,
+                    required,
                     properties: Object.fromEntries(
                       Object.entries(schema.properties).filter(
                         ([key]) => !Object.hasOwn(fixed, key),
