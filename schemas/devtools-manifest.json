@@ -2086,7 +2086,8 @@
         "update_system_gps",
         "list_system_ups",
         "add_system_ups",
-        "remove_system_ups"
+        "remove_system_ups",
+        "manage_iot_mqtt_session"
       ]
     },
     {
@@ -11991,6 +11992,14 @@
     },
     {
       "name": "remove_system_ups",
+      "module": "iot-telemetry",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_iot_mqtt_session",
       "module": "iot-telemetry",
       "group": "System & Ops",
       "noDevice": false,

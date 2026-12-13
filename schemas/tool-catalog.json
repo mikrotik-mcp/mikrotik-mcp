@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1267,
+  "toolCount": 1268,
   "tools": [
     {
       "name": "create_client_check",
@@ -37682,6 +37682,47 @@
           }
         },
         "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_iot_mqtt_session",
+      "title": "Manage one configured MQTT broker session",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Connect or disconnect one configured broker, or subscribe or unsubscribe a single exact topic. Wildcards and forced subscription are excluded. Review any existing broker event scripts first. No publish or payload inspection.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "broker": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["connect", "disconnect", "subscribe", "unsubscribe"]
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_./-]+$"
+          },
+          "qos": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat action, broker and applicable topic separated by spaces."
+          }
+        },
+        "required": ["broker", "action", "confirm_target"],
         "additionalProperties": false
       }
     },

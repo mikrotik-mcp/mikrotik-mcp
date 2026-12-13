@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_iot_mqtt_session",
+  "type": "object",
+  "properties": {
+    "broker": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["connect", "disconnect", "subscribe", "unsubscribe"]
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9_./-]+$"
+    },
+    "qos": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat action, broker and applicable topic separated by spaces."
+    }
+  },
+  "required": ["broker", "action", "confirm_target"],
+  "additionalProperties": false
+}

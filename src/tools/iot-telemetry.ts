@@ -1,8 +1,15 @@
+import {
+  DANGEROUS,
+  DESTRUCTIVE,
+  READ,
+  WRITE,
+  WRITE_IDEMPOTENT,
+  defineTool,
+} from "../core/registry";
 /** IoT, LoRa, GPS & UPS — `/iot`, `/lora`, `/system gps`, `/system ups`. */
 import { z } from "zod";
 import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
-import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted } from "../core/routeros";
 
@@ -260,6 +267,49 @@ export const iotTelemetryTools: ToolModule = [
       );
       if (looksLikeError(result)) return `Failed to remove UPS: ${result}`;
       return `UPS '${a.name}' removed successfully.`;
+    },
+  }),
+  defineTool({
+    name: "manage_iot_mqtt_session",
+
+    title: "Manage one configured MQTT broker session",
+    annotations: DANGEROUS,
+    description:
+      "Connect or disconnect one configured broker, or subscribe or unsubscribe a single exact topic. Wildcards and forced subscription are excluded. Review any existing broker event scripts first. No publish or payload inspection.",
+    inputSchema: {
+      broker: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/),
+      action: z.enum(["connect", "disconnect", "subscribe", "unsubscribe"]),
+      topic: z
+        .string()
+        .min(1)
+        .max(200)
+        .regex(/^[A-Za-z0-9_./-]+$/)
+        .optional(),
+      qos: z.number().int().min(0).max(2).optional(),
+      confirm_target: z
+        .string()
+        .describe("Repeat action, broker and applicable topic separated by spaces."),
+    },
+    async handler(a, ctx) {
+      const action = z.enum(["connect", "disconnect", "subscribe", "unsubscribe"]).parse(a.action);
+      const subscription = action === "subscribe" || action === "unsubscribe";
+      if (
+        subscription !== (a.topic !== undefined) ||
+        (action !== "subscribe" && a.qos !== undefined)
+      )
+        return "Error: Only subscription actions require a topic. QoS applies at subscribe.";
+      if (a.confirm_target !== [action, a.broker, a.topic].filter(Boolean).join(" "))
+        return "Error: Confirm action and broker.";
+      const count = new Cmd("/iot mqtt brokers print count-only where").set("name", a.broker);
+      if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
+        return "Error: Expected one configured broker.";
+      const cmd = new Cmd(`/iot mqtt ${action}`)
+        .set("broker", a.broker)
+        .opt("topic", a.topic)
+        .opt("qos", a.qos);
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 });
+      if (looksLikeError(result)) return "Error: MQTT operation rejected.";
+      return "Request accepted. Verify connection or subscription status.";
     },
   }),
 ];

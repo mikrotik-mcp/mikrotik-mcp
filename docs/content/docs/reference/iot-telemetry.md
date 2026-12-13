@@ -15,6 +15,7 @@ description: "MQTT/Bluetooth/GPIO/Modbus IoT, LoRaWAN gateways, GPS coordinates,
 - [List & Monitor System UPS Units](#list_system_ups)
 - [Add System UPS Monitor](#add_system_ups)
 - [Remove System UPS](#remove_system_ups)
+- [Manage one configured MQTT broker session](#manage_iot_mqtt_session)
 
 ## list_iot_mqtt_brokers
 
@@ -129,3 +130,17 @@ Removes a UPS entry (`/system ups remove [find name=...]`).
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `name`    | Yes      | `{"type":"string"}` |
+
+## manage_iot_mqtt_session
+
+**Manage one configured MQTT broker session** · Risk: **dangerous**
+
+Connect or disconnect one configured broker, or subscribe or unsubscribe a single exact topic. Wildcards and forced subscription are excluded. Review any existing broker event scripts first. No publish or payload inspection.
+
+| Parameter        | Required | Definition                                                                          |
+| ---------------- | -------- | ----------------------------------------------------------------------------------- |
+| `broker`         | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9._-]{1,64}$"}`                              |
+| `action`         | Yes      | `{"type":"string","enum":["connect","disconnect","subscribe","unsubscribe"]}`       |
+| `topic`          | No       | `{"type":"string","minLength":1,"maxLength":200,"pattern":"^[A-Za-z0-9_./-]+$"}`    |
+| `qos`            | No       | `{"type":"integer","minimum":0,"maximum":2}`                                        |
+| `confirm_target` | Yes      | Repeat action, broker and applicable topic separated by spaces. `{"type":"string"}` |

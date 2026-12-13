@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1267,
+  "toolCount": 1268,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1536,7 +1536,8 @@
         "update_system_gps",
         "list_system_ups",
         "add_system_ups",
-        "remove_system_ups"
+        "remove_system_ups",
+        "manage_iot_mqtt_session"
       ]
     },
     {
