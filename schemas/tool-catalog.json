@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1248,
+  "toolCount": 1249,
   "tools": [
     {
       "name": "create_client_check",
@@ -3516,6 +3516,78 @@
           }
         },
         "required": ["menu", "id", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_routeros_item_action",
+      "title": "Request one named RouterOS maintenance action",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Operate on a single existing row. Supports fixed package, disk, wireless, certificate, access, DHCP, interface and routing actions. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "/app/cleanup",
+              "/app/restart",
+              "/app/update",
+              "/caps-man/radio/provision",
+              "/caps-man/remote-cap/provision",
+              "/caps-man/remote-cap/upgrade",
+              "/certificate/acme-renew",
+              "/certificate/issued-revoke",
+              "/certificate/scep-renew",
+              "/certificate/scep-server/ra/renew",
+              "/disk/btrfs/filesystem/balance-cancel",
+              "/disk/btrfs/filesystem/replace-cancel",
+              "/disk/btrfs/filesystem/scrub-cancel",
+              "/disk/btrfs/filesystem/scrub-start",
+              "/disk/raid-scrub",
+              "/disk/raid-scrub-cancel",
+              "/disk/trim",
+              "/interface/blink",
+              "/interface/ethernet/blink",
+              "/interface/ethernet/reset-mac-address",
+              "/interface/wifi/capsman/remote-cap/provision",
+              "/interface/wifi/capsman/remote-cap/upgrade",
+              "/interface/wifi/radio/provision",
+              "/interface/wifi/reset-mac-address",
+              "/interface/wireless/reset-configuration",
+              "/interface/wireless/reset-mac-address",
+              "/ip/dhcp-client/release",
+              "/ip/dhcp-server/alert/reset-alert",
+              "/ip/dhcp-server/lease/check-status",
+              "/ip/dhcp-server/lease/send-reconfigure",
+              "/ip/hotspot/reset-html",
+              "/ip/ipsec/mode-config/disable",
+              "/ip/ipsec/mode-config/enable",
+              "/ip/kid-control/resume",
+              "/ipv6/dhcp-server/binding/make-static",
+              "/ipv6/dhcp-server/binding/send-reconfigure",
+              "/routing/bgp/session/stop",
+              "/system/package/local-update/download",
+              "/user-manager/session/close-session"
+            ],
+            "description": "Exact slash-separated RouterOS action path. Each action operates on one selected item."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "confirm_target": {
+            "description": "Repeat the exact action path, a space and the item ID. Omit for a target preview.",
+            "type": "string"
+          }
+        },
+        "required": ["action", "id"],
         "additionalProperties": false
       }
     },

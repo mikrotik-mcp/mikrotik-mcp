@@ -74,3 +74,9 @@ Use `add_routeros_item` with the menu alone to inspect its creation fields. Chec
 ## Container diagnostics
 
 `exec_container_command` runs one predefined program inside a trusted, running image with a five-second timeout. Choose uptime, architecture, UTC clock or root filesystem usage. Images without the corresponding executable may fail. Output is bounded and should be treated as untrusted. This tool cannot run arbitrary shell input. Use `update_container_env` to change one environment entry after checking shared-list consumers. It never restarts the container or reads the value back.
+
+## Single-item maintenance
+
+`run_routeros_item_action` accepts only the enumerated action paths and a stable row ID. For example, `/interface/ethernet/blink` identifies a physical port. Supply the action and ID without `confirm_target` first. The tool checks the row on the selected router without starting the requested operation. After operator review, confirm the action path and ID separated by a space. The registry also requests a reason.
+
+Some actions can interrupt traffic, invalidate a certificate, replace settings or start long-running disk work. An accepted request is not a completion signal. Inspect the corresponding status before requesting another action, especially after an interrupted session.

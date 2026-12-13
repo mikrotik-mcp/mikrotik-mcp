@@ -1,4 +1,5 @@
 import {
+  itemActions,
   removableMenus,
   counterMenus,
   allCounterMenus,
@@ -78,6 +79,18 @@ const removalInput = {
     ),
 };
 
+const itemActionInput = {
+  action: z
+    .enum(itemActions)
+    .describe(
+      "Exact slash-separated RouterOS action path. Each action operates on one selected item.",
+    ),
+  id: stableId,
+  confirm_target: z
+    .string()
+    .optional()
+    .describe("Repeat the exact action path, a space and the item ID. Omit for a target preview."),
+};
 export const itemTools: ToolModule = [
   defineTool({
     name: "set_routeros_item_enabled",
@@ -210,6 +223,29 @@ export const itemTools: ToolModule = [
       return (await countById(path, id, ctx)) === 0
         ? "Removal verified."
         : "Error: Removal unconfirmed. Refresh the table before any retry.";
+    },
+  }),
+  defineTool({
+    name: "run_routeros_item_action",
+    title: "Request one named RouterOS maintenance action",
+    annotations: DANGEROUS,
+    description:
+      "Operate on a single existing row. Supports fixed package, disk, wireless, certificate, access, DHCP, interface and routing actions. Actions may disrupt service, overwrite configuration or revoke access. Omit confirm_target to check the selected action and ID without executing the action. Verify the device and row before confirming. No bulk selectors.",
+    inputSchema: itemActionInput,
+    async handler(input, ctx) {
+      const { action, id, confirm_target } = z.object(itemActionInput).parse(input);
+      const target = `${action} ${id}`;
+      if (confirm_target !== undefined && confirm_target !== target)
+        return "Error: Action confirmation does not match the selected target.";
+      const path = cliMenu(action.slice(0, action.lastIndexOf("/")));
+      if ((await countById(path, id, ctx)) !== 1)
+        return "Error: Expected one accessible row. Refresh the table.";
+      if (confirm_target === undefined)
+        return `Target present. No action performed. Review the effect before confirming ${target}.`;
+      const cmd = new Cmd(cliMenu(action)).set("numbers", id);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+      if (looksLikeError(raw)) return "Error: RouterOS rejected the item action.";
+      return `Request accepted for ${target}. Refresh the affected menu to verify completion. Do not retry an uncertain action automatically.`;
     },
   }),
 ];

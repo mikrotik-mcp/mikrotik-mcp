@@ -1,6 +1,7 @@
 import {
   stateMenus,
   moveMenus,
+  itemActions,
   removableMenus,
   counterMenus,
   globalCounterMenus,
@@ -177,4 +178,38 @@ test("every ordered menu is discoverable and rejects cross-row ambiguity", async
     ).toMatch(/^Error/);
   }
   expect(command).not.toHaveBeenCalled();
+});
+
+test("item actions validate each exact path and restrict the command to the selected ID", async () => {
+  for (const action of itemActions) {
+    const input = { action, id: "*2" };
+    const path = `/${action.slice(1).replaceAll("/", " ")}`;
+    expect(cliToolForQuery(action)).toBe("run_routeros_item_action");
+    command.mockClear();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("");
+    expect(await run("run_routeros_item_action", input)).toContain("No action");
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(
+      await run("run_routeros_item_action", { ...input, confirm_target: `${action} *2` }),
+    ).toContain("accepted");
+    expect(command.mock.calls[0]?.[0]).toBe(
+      `${path.slice(0, path.lastIndexOf(" "))} print count-only where .id=*2`,
+    );
+    expect(command.mock.calls[2]?.[0]).toBe(`${path} numbers=*2`);
+  }
+});
+test("item maintenance rejects changed targets, unknown paths and stale rows", async () => {
+  const input = {
+    action: "/ip/dhcp-client/release",
+    id: "*A",
+    confirm_target: "/ip/dhcp-client/release *A",
+  };
+  await expect(
+    run("run_routeros_item_action", { ...input, action: "/system/reboot" }),
+  ).rejects.toThrow();
+  expect(await run("run_routeros_item_action", { ...input, id: "*B" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("run_routeros_item_action", input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
 });
