@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "diagnose_routeros_item",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "/disk/monitor-traffic",
+        "/disk/smart-info",
+        "/file/sync/monitor",
+        "/interface/bonding/monitor-slaves",
+        "/caps-man/radio/hw-info",
+        "/caps-man/interface/hw-info",
+        "/caps-man/interface/possible-channels",
+        "/interface/lte/show-capabilities",
+        "/interface/ppp-client/info",
+        "/interface/lte/cell-monitor",
+        "/interface/wireless/align/monitor"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$",
+      "description": "Stable .id from a fresh device listing, never a row number"
+    }
+  },
+  "required": ["action", "id"],
+  "additionalProperties": false
+}

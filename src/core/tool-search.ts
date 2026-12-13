@@ -438,6 +438,17 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("interface wireless align monitor", "diagnose_routeros_item");
+tableRoutes.set("interface lte cell-monitor", "diagnose_routeros_item");
+tableRoutes.set("interface ppp-client info", "diagnose_routeros_item");
+tableRoutes.set("interface lte show-capabilities", "diagnose_routeros_item");
+tableRoutes.set("caps-man interface possible-channels", "diagnose_routeros_item");
+tableRoutes.set("caps-man interface hw-info", "diagnose_routeros_item");
+tableRoutes.set("caps-man radio hw-info", "diagnose_routeros_item");
+tableRoutes.set("interface bonding monitor-slaves", "diagnose_routeros_item");
+tableRoutes.set("file sync monitor", "diagnose_routeros_item");
+tableRoutes.set("disk smart-info", "diagnose_routeros_item");
+tableRoutes.set("disk monitor-traffic", "diagnose_routeros_item");
 tableRoutes.set("container shell", "exec_container_command");
 tableRoutes.set("tool sniffer quick", "quick_sniffer");
 tableRoutes.set("ip ipsec active-peers kill-connections", "disconnect_all_ipsec_peers");

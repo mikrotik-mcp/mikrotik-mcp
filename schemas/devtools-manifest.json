@@ -234,7 +234,8 @@
         "reset_routeros_counters",
         "remove_routeros_item",
         "run_routeros_item_action",
-        "run_routeros_service_action"
+        "run_routeros_service_action",
+        "diagnose_routeros_item"
       ]
     },
     {
@@ -3642,6 +3643,14 @@
     },
     {
       "name": "run_routeros_service_action",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "diagnose_routeros_item",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,

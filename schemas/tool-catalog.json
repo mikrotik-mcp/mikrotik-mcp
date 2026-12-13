@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1250,
+  "toolCount": 1251,
   "tools": [
     {
       "name": "create_client_check",
@@ -3642,6 +3642,46 @@
           }
         },
         "required": ["action"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "diagnose_routeros_item",
+      "title": "Read one device diagnostic sample",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read bounded disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. No modem commands or scans. May require specific drivers.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "/disk/monitor-traffic",
+              "/disk/smart-info",
+              "/file/sync/monitor",
+              "/interface/bonding/monitor-slaves",
+              "/caps-man/radio/hw-info",
+              "/caps-man/interface/hw-info",
+              "/caps-man/interface/possible-channels",
+              "/interface/lte/show-capabilities",
+              "/interface/ppp-client/info",
+              "/interface/lte/cell-monitor",
+              "/interface/wireless/align/monitor"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          }
+        },
+        "required": ["action", "id"],
         "additionalProperties": false
       }
     },

@@ -101,6 +101,38 @@ const serviceActionInput = {
     .optional()
     .describe("Repeat the exact operation after operator approval. Omit for a local preview."),
 };
+const snapshotCommands = {
+  "/disk/monitor-traffic": ["numbers", "once"],
+  "/disk/smart-info": ["numbers", "duration=2s"],
+  "/file/sync/monitor": ["numbers", "once"],
+  "/interface/bonding/monitor-slaves": ["bond", "once"],
+  "/caps-man/radio/hw-info": ["number", ""],
+  "/caps-man/interface/hw-info": ["interface", ""],
+  "/caps-man/interface/possible-channels": ["interface", ""],
+  "/interface/lte/show-capabilities": ["number", ""],
+  "/interface/ppp-client/info": ["number", "once proplist=manufacturer,model,revision"],
+  "/interface/lte/cell-monitor": ["number", "duration=3s proplist=band,rsrp,rsrq,rssi"],
+  "/interface/wireless/align/monitor": [
+    "interface",
+    "duration=3s proplist=avg-rxq,last-rx,last-tx,rxq,txq",
+  ],
+} as const;
+const snapshotInput = {
+  action: z.enum([
+    "/disk/monitor-traffic",
+    "/disk/smart-info",
+    "/file/sync/monitor",
+    "/interface/bonding/monitor-slaves",
+    "/caps-man/radio/hw-info",
+    "/caps-man/interface/hw-info",
+    "/caps-man/interface/possible-channels",
+    "/interface/lte/show-capabilities",
+    "/interface/ppp-client/info",
+    "/interface/lte/cell-monitor",
+    "/interface/wireless/align/monitor",
+  ]),
+  id: stableId,
+};
 export const itemTools: ToolModule = [
   defineTool({
     name: "set_routeros_item_enabled",
@@ -276,6 +308,32 @@ export const itemTools: ToolModule = [
       if (looksLikeError(raw))
         return "Error: RouterOS rejected the service operation. Verify device support and permissions.";
       return `Request accepted for ${action}. Verify service status before retrying.${action === "/system/rtrace/start" ? " Stop tracing with /system/rtrace/stop as soon as the diagnostic window ends." : ""}`;
+    },
+  }),
+  defineTool({
+    name: "diagnose_routeros_item",
+
+    title: "Read one device diagnostic sample",
+    annotations: READ,
+    description:
+      "Read bounded disk traffic or SMART, file sync status, bonding slave status, CAPsMAN hardware or available channels, LTE capabilities or signal levels, wireless alignment quality or PPP modem model. Use a fresh .id from the corresponding menu. No modem commands or scans. May require specific drivers.",
+    inputSchema: snapshotInput,
+    async handler(input, ctx) {
+      const { action, id } = z.object(snapshotInput).parse(input);
+      const menu = cliMenu(
+        action === "/interface/wireless/align/monitor"
+          ? "/interface/wireless"
+          : action.slice(0, action.lastIndexOf("/")),
+      );
+      if ((await countById(menu, id, ctx)) !== 1)
+        return "Error: Expected one diagnostic target. Refresh the table.";
+      const [selector, flags] = snapshotCommands[action];
+      const cmd = new Cmd(cliMenu(action)).set(selector, id);
+      if (flags) cmd.raw(flags);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 12000 });
+      if (!raw.trim() || looksLikeError(raw))
+        return "Error: No usable diagnostic sample. Check device support.";
+      return redactSecrets(raw).slice(0, 8192);
     },
   }),
 ];
