@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1297,
+  "toolCount": 1298,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1950,7 +1950,8 @@
         "add_disk",
         "eject_disk",
         "remove_disk",
-        "manage_btrfs_filesystem"
+        "manage_btrfs_filesystem",
+        "check_router_storage"
       ]
     },
     {

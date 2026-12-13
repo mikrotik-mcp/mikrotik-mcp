@@ -14,6 +14,7 @@ description: "Storage management (`/disk`): list/get disks, format (filesystem/p
 - [Eject Removable Disk](#eject_disk)
 - [Remove a Virtual Disk Entry](#remove_disk)
 - [Manage a selected Btrfs filesystem](#manage_btrfs_filesystem)
+- [Check a known NVMe controller or copy a small test file range](#check_router_storage)
 
 ## list_disks
 
@@ -133,3 +134,14 @@ Add an empty disk, remove a member by Btrfs device ID, replace a member with an 
 | `data_usage`      | No       | `{"type":"integer","minimum":1,"maximum":100}`                                             |
 | `confirm_target`  | No       | `{"type":"string"}`                                                                        |
 | `backup_verified` | No       | `{"type":"boolean"}`                                                                       |
+
+## check_router_storage
+
+**Check a known NVMe controller or copy a small test file range** · Risk: **dangerous**
+
+Count responses from one authorized NVMe discovery controller on port 4420, or copy a bounded prefix between two prepared local scratch files. The copy overwrites only the selected destination range. No raw device writes, IP ranges or subsystem identifiers returned.
+
+| Parameter        | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`        | Yes      | `{"oneOf":[{"type":"object","properties":{"action":{"type":"string","const":"nvme"},"address":{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},"host_nqn":{"type":"string","pattern":"^nqn\\.[A-Za-z0-9._:-]{5,200}$"}},"required":["action","address","host_nqn"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"copy"},"source":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.scratch$"},"destination":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.scratch$"},"bytes":{"type":"integer","minimum":1,"maximum":1048576}},"required":["action","source","destination","bytes"],"additionalProperties":false}]}` |
+| `confirm_target` | Yes      | Repeat nvme and address, or copy, source, destination and byte count separated by spaces. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |

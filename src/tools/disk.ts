@@ -392,4 +392,73 @@ export const diskTools: ToolModule = [
       return "Request accepted. Check device membership and balance or replace status before any further operation.";
     },
   }),
+  defineTool({
+    name: "check_router_storage",
+
+    title: "Check a known NVMe controller or copy a small test file range",
+    annotations: DANGEROUS,
+    description:
+      "Count responses from one authorized NVMe discovery controller on port 4420, or copy a bounded prefix between two prepared local scratch files. The copy overwrites only the selected destination range. No raw device writes, IP ranges or subsystem identifiers returned.",
+    inputSchema: {
+      request: z.discriminatedUnion("action", [
+        z.strictObject({
+          action: z.literal("nvme"),
+          address: z.ipv4(),
+          host_nqn: z.string().regex(/^nqn\.[A-Za-z0-9._:-]{5,200}$/),
+        }),
+        z.strictObject({
+          action: z.literal("copy"),
+          source: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.scratch$/),
+          destination: z.string().regex(/^[A-Za-z0-9_-]{1,60}\.scratch$/),
+          bytes: z.number().int().min(1).max(1048576),
+        }),
+      ]),
+      confirm_target: z
+        .string()
+        .describe(
+          "Repeat nvme and address, or copy, source, destination and byte count separated by spaces.",
+        ),
+    },
+    async handler(a, ctx) {
+      const r = a.request;
+      if (r.action === "nvme") {
+        if (a.confirm_target !== `nvme ${r.address}`)
+          return "Error: Confirm the authorized controller.";
+        const query = new Cmd("/disk nvme-discover")
+          .set("address", r.address)
+          .set("port", 4420)
+          .set("host-name", r.host_nqn)
+          .set("duration", "3s")
+          .raw("as-value");
+        const cmd = new Cmd(`:local rows [${query.build()}]; :put [:len $rows]`);
+        const raw = (await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 })).trim();
+        if (commandUnsupported(raw) || !/^\d{1,8}$/.test(raw))
+          return "Error: No verified NVMe metrics.";
+        return JSON.stringify({ responses: Number(raw) });
+      }
+      if (
+        r.source === r.destination ||
+        a.confirm_target !== ["copy", r.source, r.destination, r.bytes].join(" ")
+      )
+        return "Error: Confirm two distinct files and the byte limit.";
+      for (const f of [r.source, r.destination]) {
+        const file = new Cmd("/file print count-only where")
+          .set("name", f)
+          .raw(`and type!=directory and type!=disk and size>=${r.bytes}`);
+        const slot = new Cmd("/disk print count-only where").set("slot", f);
+        if (
+          (await executeMikrotikCommand(file.build(), ctx)).trim() !== "1" ||
+          (await executeMikrotikCommand(slot.build(), ctx)).trim() !== "0"
+        )
+          return "Error: Need two preallocated scratch files without device name conflicts.";
+      }
+      const cmd = new Cmd("/disk copy")
+        .set("src", r.source)
+        .set("dst", r.destination)
+        .set("size", r.bytes);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 15000 });
+      if (commandUnsupported(raw) || looksLikeError(raw)) return "Error: Storage copy rejected.";
+      return "Copy requested. Verify destination contents independently.";
+    },
+  }),
 ];

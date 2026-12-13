@@ -2664,7 +2664,8 @@
         "add_disk",
         "eject_disk",
         "remove_disk",
-        "manage_btrfs_filesystem"
+        "manage_btrfs_filesystem",
+        "check_router_storage"
       ]
     },
     {
@@ -14459,6 +14460,14 @@
     },
     {
       "name": "manage_btrfs_filesystem",
+      "module": "disk",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "check_router_storage",
       "module": "disk",
       "group": "System & Ops",
       "noDevice": false,

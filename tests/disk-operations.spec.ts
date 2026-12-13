@@ -42,3 +42,26 @@ test.each([
     );
   },
 );
+
+test("storage copy is restricted to two preallocated files with no matching slot", async () => {
+  const input = {
+    request: { action: "copy", source: "a.scratch", destination: "b.scratch", bytes: 512 },
+    confirm_target: "copy a.scratch b.scratch 512",
+  };
+  await expect(
+    run("check_router_storage", { ...input, request: { ...input.request, destination: "usb1" } }),
+  ).rejects.toThrow();
+  for (const n of ["1", "1", "1", "0", "1", "0", ""]) command.mockResolvedValueOnce(n);
+  expect(await run("check_router_storage", input)).toMatch(/^Error/);
+  expect(await run("check_router_storage", input)).toContain("requested");
+  expect(command.mock.calls.at(-1)?.[0]).toBe("/disk copy src=a.scratch dst=b.scratch size=512");
+});
+test("NVMe health returns only the response count", async () => {
+  const input = {
+    request: { action: "nvme", address: "192.0.2.1", host_nqn: "nqn.2025-01.example:lab" },
+    confirm_target: "nvme 192.0.2.1",
+  };
+  command.mockResolvedValueOnce("2").mockResolvedValueOnce("nqn.private");
+  expect(await run("check_router_storage", input)).toContain("responses");
+  expect(await run("check_router_storage", input)).toMatch(/^Error/);
+});
