@@ -326,3 +326,30 @@ describe("container secret boundaries", () => {
     expect(event.input).toContain("TOKEN");
   });
 });
+
+test("env edits resolve one ID, omit secrets from read-back and never restart", async () => {
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  const result = await run("update_container_env", {
+    list: "app",
+    key: "TOKEN",
+    value: "sensitive",
+    confirm: true,
+  });
+  expect(result).toContain("Value omitted");
+  expect(result).not.toContain("sensitive");
+  expect(calls()[1]).toBe("/container envs set numbers=*A value=sensitive");
+  expect(calls()[2]).toBe("/container envs print count-only where .id=*A");
+  expect(calls()).toHaveLength(3);
+  expect(containerCommandForLog(calls()[1]!)).not.toContain("sensitive");
+});
+test("env edits reject ambiguous IDs and collisions before writing", async () => {
+  const input = { id: "*A", value: "", confirm: true };
+  for (const patch of [{ confirm: false }, { key: "x" }, { new_list: "next" }])
+    expect(await run("update_container_env", { ...input, ...patch })).toMatch(/^Error/);
+  expect(calls()).toHaveLength(0);
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1");
+  expect(await run("update_container_env", { ...input, new_list: "app", new_key: "B" })).toContain(
+    "Destination",
+  );
+  expect(calls().some((x) => x.includes("envs set"))).toBe(false);
+});

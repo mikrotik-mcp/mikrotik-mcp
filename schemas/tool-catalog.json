@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1238,
+  "toolCount": 1239,
   "tools": [
     {
       "name": "create_client_check",
@@ -44086,6 +44086,66 @@
           }
         },
         "required": ["list", "key", "value"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_container_env",
+      "title": "Edit one container environment entry",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Edit one environment variable selected by stable ID or unique list and key. Treat values as secrets. Confirm all consumers of the shared list. Optional move or rename requires both new_list and new_key. No implicit restart or value read-back.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable .id from fresh discovery; never a row number",
+            "type": "string",
+            "pattern": "^\\*[\\da-fA-F]+$"
+          },
+          "list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "new_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "new_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "unset": {
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "const": "comment"
+            }
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "required": ["confirm"],
         "additionalProperties": false
       }
     },

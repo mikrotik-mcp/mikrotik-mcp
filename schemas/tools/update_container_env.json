@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_container_env",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Stable .id from fresh discovery; never a row number",
+      "type": "string",
+      "pattern": "^\\*[\\da-fA-F]+$"
+    },
+    "list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "new_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "new_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "value": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "unset": {
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "const": "comment"
+      }
+    },
+    "confirm": {
+      "type": "boolean"
+    }
+  },
+  "required": ["confirm"],
+  "additionalProperties": false
+}

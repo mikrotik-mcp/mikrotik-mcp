@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1238,
+  "toolCount": 1239,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1910,6 +1910,7 @@
         "set_container_config",
         "list_container_envs",
         "add_container_env",
+        "update_container_env",
         "remove_container_env",
         "list_container_mounts",
         "add_container_mount",

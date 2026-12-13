@@ -20,6 +20,7 @@ description: "Shared container safety knowledge and exact-target OCI lifecycle (
 - [Set Container Global Config](#set_container_config)
 - [List Container Env Metadata](#list_container_envs)
 - [Add Container Env Variable](#add_container_env)
+- [Edit one container environment entry](#update_container_env)
 - [Remove Container Env Variable](#remove_container_env)
 - [List Container Mounts](#list_container_mounts)
 - [Add Container Mount](#add_container_mount)
@@ -244,6 +245,25 @@ Add a sensitive value to a named env list. Current CLI groups by list; check tar
 | `list`    | Yes      | `{"type":"string","minLength":1}` |
 | `key`     | Yes      | `{"type":"string","minLength":1}` |
 | `value`   | Yes      | `{"type":"string"}`               |
+
+## update_container_env
+
+**Edit one container environment entry** · Risk: **destructive**
+
+Edit one environment variable selected by stable ID or unique list and key. Treat values as secrets. Confirm all consumers of the shared list. Optional move or rename requires both new_list and new_key. No implicit restart or value read-back.
+
+| Parameter  | Required | Definition                                                                                            |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `id`       | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}` |
+| `list`     | No       | `{"type":"string","minLength":1}`                                                                     |
+| `key`      | No       | `{"type":"string","minLength":1}`                                                                     |
+| `new_list` | No       | `{"type":"string","minLength":1}`                                                                     |
+| `new_key`  | No       | `{"type":"string","minLength":1}`                                                                     |
+| `value`    | No       | `{"type":"string"}`                                                                                   |
+| `disabled` | No       | `{"type":"boolean"}`                                                                                  |
+| `comment`  | No       | `{"type":"string"}`                                                                                   |
+| `unset`    | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                           |
+| `confirm`  | Yes      | `{"type":"boolean"}`                                                                                  |
 
 ## remove_container_env
 

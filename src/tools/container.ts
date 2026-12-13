@@ -440,6 +440,70 @@ const deviceTools: ToolModule = [
     },
   }),
   defineTool({
+    name: "update_container_env",
+    title: "Edit one container environment entry",
+    annotations: DESTRUCTIVE,
+    description:
+      "Edit one environment variable selected by stable ID or unique list and key. Treat values as secrets. Confirm all consumers of the shared list. Optional move or rename requires both new_list and new_key. No implicit restart or value read-back.",
+    inputSchema: {
+      id: IDENTITY.id,
+      list: textValue.optional(),
+      key: textValue.optional(),
+      new_list: textValue.optional(),
+      new_key: textValue.optional(),
+      value: z.string().optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().optional(),
+      unset: z.array(z.literal("comment")).max(1).optional(),
+      confirm: z.boolean(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Confirm the change to the shared environment.";
+      if (a.id ? a.list !== undefined || a.key !== undefined : !a.list || !a.key)
+        return "Error: Select one ID or one list and key.";
+      if (Boolean(a.new_list) !== Boolean(a.new_key))
+        return "Error: Provide both destination list and key.";
+      if (a.unset?.length && a.comment !== undefined)
+        return "Error: Cannot set and clear the comment.";
+      if (
+        !a.new_list &&
+        a.value === undefined &&
+        a.comment === undefined &&
+        a.disabled === undefined &&
+        !a.unset?.length
+      )
+        return "Error: No changes requested.";
+      const id = await resolveContainerItem(
+        "/container envs",
+        a.id ? { ".id": a.id } : { list: a.list, key: a.key },
+        ctx,
+      );
+      if (a.new_list) {
+        const conflict = new Cmd("/container envs print count-only where")
+          .set("list", a.new_list)
+          .raw("and")
+          .set("key", a.new_key);
+        if ((await containerRead(conflict.build(), ctx)).trim() !== "0")
+          return "Error: Destination already exists or could not be checked.";
+      }
+      const cmd = new Cmd("/container envs set")
+        .set("numbers", id)
+        .opt("list", a.new_list)
+        .opt("key", a.new_key)
+        .bool("disabled", a.disabled);
+      if (a.value !== undefined) cmd.set("value", a.value);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      cmd.unset(a.unset);
+      await containerWrite(cmd.build(), ctx);
+      const check = new Cmd("/container envs print count-only where").set(".id", id);
+      if (a.new_list) check.raw("and").set("list", a.new_list).raw("and").set("key", a.new_key);
+      if (a.disabled !== undefined) check.raw("and").bool("disabled", a.disabled);
+      return (await containerReadBack(check.build(), ctx)).trim() === "1"
+        ? "Entry present after edit. Value omitted. No restart performed."
+        : "Error: Edit unconfirmed. Refresh environment metadata before retrying.";
+    },
+  }),
+  defineTool({
     name: "remove_container_env",
     title: "Remove Container Env Variable",
     annotations: DESTRUCTIVE,

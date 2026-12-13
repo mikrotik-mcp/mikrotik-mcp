@@ -2628,6 +2628,7 @@
         "set_container_config",
         "list_container_envs",
         "add_container_env",
+        "update_container_env",
         "remove_container_env",
         "list_container_mounts",
         "add_container_mount",
@@ -14136,6 +14137,18 @@
     },
     {
       "name": "add_container_env",
+      "module": "container",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": {
+        "packages": ["container"],
+        "deviceMode": "container",
+        "minVersion": "7.0"
+      },
+      "ui": null
+    },
+    {
+      "name": "update_container_env",
       "module": "container",
       "group": "System & Ops",
       "noDevice": false,
