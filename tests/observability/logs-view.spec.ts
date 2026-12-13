@@ -1,6 +1,7 @@
 import { buildPattern } from "../../ui/observability/find-pattern";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import {
+  activity,
   matchesEntry,
   appendEarlier,
   mergeLogs,
@@ -133,4 +134,21 @@ test("terminal search counts matching rows across fields, skipping zero-width re
     const pattern = buildPattern(query, { matchCase: true, words: true, regex: true });
     expect(pattern instanceof RegExp && matchesEntry(row, pattern)).toBe(expected);
   }
+});
+test("five-minute timeline aligns to wall time and separates warning and error counts", () => {
+  const [row] = mergeLogs("east", undefined, batch(0, 1), 0).rows;
+  const bins = activity(
+    [
+      row,
+      { ...row, level: "critical", timestamp: 300001 },
+      { ...row, level: "warning", timestamp: 299999 },
+      { ...row, timestamp: null },
+      { ...row, timestamp: 18000000 },
+    ],
+    300005,
+  );
+  expect(bins).toHaveLength(60);
+  expect(bins[59]).toMatchObject({ time: 300000, error: 1, total: 1 });
+  expect(bins[58].warning).toBe(1);
+  expect(bins.reduce((n, bin) => n + bin.total, 0)).toBe(2);
 });

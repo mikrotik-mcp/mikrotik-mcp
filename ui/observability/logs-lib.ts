@@ -145,3 +145,25 @@ export function matchesEntry(row: LogRow, pattern: RegExp | string) {
       : findMatches(text, pattern, 1).length > 0,
   );
 }
+
+/** Fixed five-second buckets keep a selection stable as newer messages arrive. */
+export function activity(rows: LogRow[], end: number) {
+  const last = Math.floor(end / 5000) * 5000;
+  const bins = Array.from({ length: 60 }, (_, i) => ({
+    time: last - (59 - i) * 5000,
+    normal: 0,
+    warning: 0,
+    error: 0,
+    total: 0,
+  }));
+  for (const row of rows) {
+    if (row.timestamp === null) continue;
+    const bin = bins[59 + Math.floor((row.timestamp - last) / 5000)];
+    if (!bin) continue;
+    bin.total++;
+    if (row.level === "warning") bin.warning++;
+    else if (row.level === "error" || row.level === "critical") bin.error++;
+    else bin.normal++;
+  }
+  return bins;
+}

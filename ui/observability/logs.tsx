@@ -27,7 +27,15 @@ import {
   MonitorSelect,
   PageIntro,
 } from "./monitoring-ui";
-import { matchesEntry, appendEarlier, levels, matchLogs, mergeLogs, followLogs } from "./logs-lib";
+import {
+  activity,
+  matchesEntry,
+  appendEarlier,
+  levels,
+  matchLogs,
+  mergeLogs,
+  followLogs,
+} from "./logs-lib";
 import type { BufferState, LogRow, Snapshot } from "./logs-lib";
 import "./logs.css";
 
@@ -346,11 +354,24 @@ export function LogsView() {
     [data, selected],
   );
   const topics = useMemo(() => Array.from(new Set(all.flatMap((row) => row.topics))).sort(), [all]);
+  const [slice, focusSlice] = useState<number | null>(null);
+  const bins = useMemo(() => activity(all, last), [all, last]);
+  const peak = Math.max(1, ...bins.map((bin) => bin.total));
+  const sum = (key: "warning" | "error" | "total") => bins.reduce((count, b) => count + b[key], 0);
   const base = useMemo(() => {
     const since = Number(windowMinutes) ? last - Number(windowMinutes) * 60000 : 0;
-    const rows = matchLogs(all, { query: "", level, topic, since, starred }, stars);
+    const rows = matchLogs(
+      slice === null
+        ? all
+        : all.filter(
+            (row) =>
+              row.timestamp !== null && row.timestamp >= slice && row.timestamp < slice + 5000,
+          ),
+      { query: "", level, topic, since, starred },
+      stars,
+    );
     return reverse ? rows.reverse() : rows;
-  }, [all, level, topic, last, windowMinutes, reverse, starred, stars]);
+  }, [all, slice, level, topic, last, windowMinutes, reverse, starred, stars]);
   const hits = useMemo(
     () => (regex ? base.filter((row) => matchesEntry(row, regex)) : []),
     [base, regex],
@@ -366,8 +387,11 @@ export function LogsView() {
   };
   const at = matches.findIndex((row) => row.key === detail);
   const current = matches[at];
-  const filtered = Boolean(query || topic || level || starred || windowMinutes !== "0");
+  const filtered = Boolean(
+    slice !== null || query || topic || level || starred || windowMinutes !== "0",
+  );
   const clear = () => {
+    focusSlice(null);
     search("");
     setTopic("");
     setLevel("");
@@ -438,6 +462,67 @@ export function LogsView() {
           </>
         }
       />
+      {all.length > 0 && bins[59]!.time > 0 && (
+        <div className="log-activity">
+          <div className="log-tally">
+            <span>Activity · 5 min</span>
+            <strong>
+              {sum("total").toLocaleString()}{" "}
+              <small>{sum("total") === 1 ? "event" : "events"}</small>
+            </strong>
+            <div>
+              <span data-level="warning">
+                {sum("warning")} {sum("warning") === 1 ? "warning" : "warnings"}
+              </span>{" "}
+              <span data-level="error">
+                {sum("error")} {sum("error") === 1 ? "error" : "errors"}
+              </span>
+            </div>
+          </div>
+          <div className="log-track">
+            <div
+              className="log-bars"
+              role="group"
+              aria-label="Buffered events by router time, five seconds per bar"
+            >
+              {bins.map((bin) => {
+                const label = `${clock.format(bin.time)} – ${clock.format(bin.time + 5000)} · ${bin.total} events · ${bin.warning} warnings · ${bin.error} errors`;
+                return (
+                  <button
+                    key={bin.time}
+                    type="button"
+                    disabled={!bin.total}
+                    title={label}
+                    aria-label={label}
+                    aria-pressed={slice === bin.time}
+                    onClick={() => focusSlice(slice === bin.time ? null : bin.time)}
+                  >
+                    {(["error", "warning", "normal"] as const).map(
+                      (key) =>
+                        bin[key] > 0 && (
+                          <i
+                            key={key}
+                            data-kind={key}
+                            style={{ height: `${(100 * bin[key]) / peak}%` }}
+                          />
+                        ),
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="log-axis">
+              <span>{clock.format(bins[0]!.time)}</span>
+              <span>
+                {slice === null
+                  ? "Select a bar to isolate 5s"
+                  : `Showing 5s · ${clock.format(slice)}`}
+              </span>
+              <span>{clock.format(bins[59]!.time + 5000)}</span>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="log-workspace">
         <MonitorPanel
           title="Routers"
@@ -683,6 +768,11 @@ export function LogsView() {
                 onChange={setWindow}
                 options={windows}
               />
+              {slice !== null && (
+                <MonitorButton size="sm" icon={<X />} onClick={() => focusSlice(null)}>
+                  {clock.format(slice)}
+                </MonitorButton>
+              )}
               {filtered && (
                 <MonitorButton variant="ghost" size="sm" onClick={clear}>
                   Reset

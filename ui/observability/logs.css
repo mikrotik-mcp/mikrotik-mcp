@@ -309,11 +309,135 @@
   z-index: 1;
   background: var(--surface-2);
 }
+.log-activity {
+  display: grid;
+  grid-template-columns: clamp(185px, 21%, 310px) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 15px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: linear-gradient(100deg, var(--sig-soft), transparent 42%), var(--glass);
+  font-variant-numeric: tabular-nums;
+}
+.log-tally {
+  display: grid;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.log-tally strong {
+  font-size: 26px;
+  line-height: 1.13;
+  color: var(--foreground);
+  letter-spacing: -0.04em;
+}
+.log-tally small {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  color: var(--muted-foreground);
+}
+.log-tally div {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+}
+.log-tally [data-level] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.log-tally [data-level]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--log-color);
+}
+.log-bars {
+  display: flex;
+  align-items: stretch;
+  height: 54px;
+  background: repeating-linear-gradient(
+    to top,
+    var(--line),
+    var(--line) 1px,
+    transparent 1px,
+    transparent 18px
+  );
+}
+.log-bars button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  cursor: crosshair;
+  border-radius: 5px;
+}
+.log-bars button:disabled {
+  cursor: default;
+}
+.log-bars button:disabled::after {
+  content: "";
+  width: 65%;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--line-2);
+}
+.log-bars button:is(:hover:enabled, [aria-pressed="true"]) {
+  background: var(--glass-2);
+  outline: 1px solid var(--sig);
+}
+.log-bars i {
+  display: block;
+  width: 70%;
+  min-height: 3px;
+  background: var(--sig);
+}
+.log-bars i:first-child {
+  border-radius: 4px 4px 0 0;
+}
+.log-bars i[data-kind="warning"] {
+  background: var(--warning);
+}
+.log-bars i[data-kind="error"] {
+  background: var(--destructive);
+}
+.log-axis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font: 11px var(--font-mt);
+}
+.log-axis span:nth-child(2) {
+  font-family: var(--font-sans);
+}
 @container logs (max-width:650px) {
+  .log-activity {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    gap: 12px;
+  }
+  .log-tally {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .log-tally strong {
+    grid-row: 1/3;
+    grid-column: 2;
+    font-size: 21px;
+  }
   .log-find .term-findb-f {
     flex-basis: calc(100% - 64px);
   }
-
+  .log-axis {
+    font-size: 10px;
+  }
   .log-find .c {
     min-width: 54px;
   }
