@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1309,
+  "toolCount": 1310,
   "tools": [
     {
       "name": "create_client_check",
@@ -9425,6 +9425,41 @@
           }
         },
         "required": ["id", "confirm_test_radio"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "save_lab_radio_headers",
+      "title": "Save one local header sample from an isolated test radio",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "On a dedicated, isolated bench with exclusive radio access, take one fresh headers-only sample and save it on the router. Requires no streaming, one channel, no file and an empty buffer. Rejects unrelated frames or an existing file. May interrupt the link. Headers contain sensitive metadata. Never downloads data or exports a previous capture.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "basename": {
+            "type": "string",
+            "pattern": "^lab-[a-z][a-z0-9-]{0,30}$",
+            "description": "New local file stem beginning with lab-. No path or extension."
+          },
+          "exclusive_lab": {
+            "type": "boolean",
+            "const": true
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat the isolated radio .id, space and file stem."
+          }
+        },
+        "required": ["id", "basename", "exclusive_lab", "confirm_target"],
         "additionalProperties": false
       }
     },

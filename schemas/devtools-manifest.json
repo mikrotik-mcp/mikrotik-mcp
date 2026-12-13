@@ -463,7 +463,8 @@
         "get_legacy_wireless_info",
         "test_wireless_alignment_audio",
         "measure_legacy_radio_counters",
-        "measure_legacy_channel_load"
+        "measure_legacy_channel_load",
+        "save_lab_radio_headers"
       ]
     },
     {
@@ -4767,6 +4768,14 @@
     },
     {
       "name": "measure_legacy_channel_load",
+      "module": "wireless",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "save_lab_radio_headers",
       "module": "wireless",
       "group": "Interfaces",
       "noDevice": false,

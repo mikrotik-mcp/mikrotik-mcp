@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1309,
+  "toolCount": 1310,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -341,7 +341,8 @@
         "get_legacy_wireless_info",
         "test_wireless_alignment_audio",
         "measure_legacy_radio_counters",
-        "measure_legacy_channel_load"
+        "measure_legacy_channel_load",
+        "save_lab_radio_headers"
       ]
     },
     {

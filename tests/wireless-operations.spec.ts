@@ -111,3 +111,45 @@ test("legacy airtime reads only a single on-channel bandwidth summary", async ()
     expect(result).not.toContain("private");
   }
 });
+
+test("local header samples require an empty buffer and an unused lab stem", async () => {
+  const name = "save_lab_radio_headers",
+    input = { id: "*A", basename: "lab-air", exclusive_lab: true, confirm_target: "*A lab-air" };
+  for (const basename of ["../lab-sample", "lab-test;quit", "lab-capture.pcap", "flash/lab-data"])
+    await expect(run(name, { ...input, basename })).rejects.toThrow();
+  expect(await run(name, { ...input, id: "*B" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("false");
+  expect(await run(name, input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
+  const check = command.mock.calls[0]![0];
+  expect(check).toContain("get only-headers] = true");
+  expect(check).toContain("get streaming-enabled] = false");
+  expect(check).toContain("get multiple-channels] = false");
+  expect(check).toContain("get file-name");
+  expect(check).toContain("packet print count-only] = 0");
+  expect(check).toContain("name=lab-air.pcap");
+  expect(check).not.toContain("sniffer save");
+  command.mockResolvedValueOnce("true").mockResolvedValueOnce("failure: private");
+  const failure = await run(name, input);
+  expect(failure).toMatch(/^Error/);
+  expect(failure).not.toContain("private");
+  command
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("processed-packets: 3\nlab-saved")
+    .mockResolvedValueOnce("0");
+  expect(await run(name, input)).toMatch(/^Error/);
+  command
+    .mockResolvedValueOnce("true")
+    .mockResolvedValueOnce("lab-saved")
+    .mockResolvedValueOnce("1");
+  expect(await run(name, input)).toContain("Verified");
+  const script = command.mock.calls.at(-2)![0];
+  expect(script).toContain("sniffer sniff interface=*A proplist=processed-packets once");
+  expect(script).toContain("where interface=$labName and (src=$labMac or dst=$labMac)");
+  expect(script).toContain("$labCount <= 128");
+  expect(script.indexOf("sniffer save file-name=lab-air")).toBeGreaterThan(
+    script.indexOf("src=$labMac"),
+  );
+  expect(command.mock.calls.at(-1)![0]).toContain("name=lab-air.pcapng");
+});

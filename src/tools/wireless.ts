@@ -1430,4 +1430,70 @@ For legacy systems:
       return `Channel utilization: ${metrics[1]}%\nBandwidth: ${metrics[2]}`;
     },
   }),
+  defineTool({
+    name: "save_lab_radio_headers",
+
+    title: "Save one local header sample from an isolated test radio",
+    annotations: DANGEROUS,
+    description:
+      "On a dedicated, isolated bench with exclusive radio access, take one fresh headers-only sample and save it on the router. Requires no streaming, one channel, no file and an empty buffer. Rejects unrelated frames or an existing file. May interrupt the link. Headers contain sensitive metadata. Never downloads data or exports a previous capture.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      basename: z
+        .string()
+        .regex(/^lab-[a-z][a-z0-9-]{0,30}$/)
+        .describe("New local file stem beginning with lab-. No path or extension."),
+      exclusive_lab: z.literal(true),
+      confirm_target: z.string().describe("Repeat the isolated radio .id, space and file stem."),
+    },
+    async handler(a, ctx) {
+      if (a.confirm_target !== `${a.id} ${a.basename}`)
+        return "Error: Confirm the radio and local file stem.";
+      const radio = new Cmd("/interface wireless find where")
+        .set(".id", a.id)
+        .raw("and disabled=no")
+        .build();
+      const files = new Cmd("/file print count-only where")
+        .set("name", a.basename)
+        .raw("or")
+        .set("name", `${a.basename}.pcap`)
+        .raw("or")
+        .set("name", `${a.basename}.pcapng`)
+        .raw("or")
+        .set("name", `${a.basename}.cap`)
+        .build();
+      const safe =
+        "([/interface wireless sniffer get only-headers] = true) && ([/interface wireless sniffer get streaming-enabled] = false) && ([/interface wireless sniffer get multiple-channels] = false) && ([:len [/interface wireless sniffer get file-name]] = 0)";
+      const count = "/interface wireless sniffer packet print count-only";
+      const ready = new Cmd(":put").raw(
+        `(([:len [${radio}]] = 1) && ([${files}] = 0) && (${safe}) && ([${count}] = 0))`,
+      );
+      if ((await executeMikrotikCommand(ready.build(), ctx)).trim() !== "true")
+        return "Error: Verify the radio, new file stem, single channel, header-only settings and empty buffer.";
+      const once = new Cmd("/interface wireless sniffer sniff")
+        .set("interface", a.id)
+        .set("proplist", "processed-packets")
+        .raw("once")
+        .build();
+      const save = new Cmd("/interface wireless sniffer save").set("file-name", a.basename).build();
+      // Recheck on-device around the one-shot sample. Do not fetch addresses or frame contents.
+      const request = new Cmd(":local labRadio")
+        .raw(`[${radio}];`)
+        .raw(`:if (([:len $labRadio] = 1) && (${safe}) && ([${count}] = 0)) do={`)
+        .raw(
+          ":local labName [/interface wireless get $labRadio name]; :local labMac [/interface wireless get $labRadio mac-address];",
+        )
+        .raw(`${once}; :local labCount [${count}];`)
+        .raw(
+          `:if ((${safe}) && ($labCount > 0) && ($labCount <= 128) && ([:len [:tostr $labMac]] > 0) && ([${count} where interface=$labName and (src=$labMac or dst=$labMac)] = $labCount) && ([${files}] = 0) && ([${count}] = $labCount)) do={`,
+        )
+        .raw(`${save}; :put "lab-saved" } }`);
+      const raw = await executeMikrotikCommand(request.build(), ctx, { maxMs: 8000 });
+      if (looksLikeError(raw) || !raw.split(/\r?\n/).some((line) => line.trim() === "lab-saved"))
+        return "Error: Sample not confirmed. Inspect the buffer and local files before retrying.";
+      if ((await executeMikrotikCommand(files, ctx)).trim() !== "1")
+        return "Error: Could not verify the new local file. Inspect storage before retrying.";
+      return `Verified a local radio header sample with stem ${a.basename}. Restrict access to the file and remove it when finished.`;
+    },
+  }),
 ];

@@ -244,11 +244,6 @@ for (const path of ["/interface/bridge/calea/add", "/ip/firewall/calea/add", "/t
     path === "/tool/calea/add" ? "read_routeros_table" : "list_calea_rules",
     path === "/tool/calea/add" ? "/tool/calea" : "",
   ]);
-inspectionOnly.set("/interface/wireless/sniffer/save", [
-  "The contents of an existing capture cannot be verified for export.",
-  "read_routeros_table",
-  "/interface/wireless/sniffer/packet",
-]);
 
 function inspectionHint(query: string, ctx: ToolContext): string | undefined {
   const q = query.trim().toLowerCase();

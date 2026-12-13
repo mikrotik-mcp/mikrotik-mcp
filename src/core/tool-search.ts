@@ -438,6 +438,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("interface wireless sniffer save", "save_lab_radio_headers");
 tableRoutes.set("interface wireless snooper snoop", "measure_legacy_channel_load");
 tableRoutes.set("ip firewall calea print", "list_calea_rules");
 tableRoutes.set("interface bridge calea print", "list_calea_rules");

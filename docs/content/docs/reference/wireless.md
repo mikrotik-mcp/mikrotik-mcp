@@ -32,6 +32,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Test legacy wireless alignment audio](#test_wireless_alignment_audio)
 - [Measure legacy wireless processing counters](#measure_legacy_radio_counters)
 - [Measure load on the current legacy wireless channel](#measure_legacy_channel_load)
+- [Save one local header sample from an isolated test radio](#save_lab_radio_headers)
 
 ## create_wireless_interface
 
@@ -387,3 +388,16 @@ Take one local bandwidth and airtime sample on an authorized legacy test radio. 
 | -------------------- | -------- | ------------------------------------------------------------------------ |
 | `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                        |
 | `confirm_test_radio` | Yes      | Repeat the stable .id of your authorized test radio. `{"type":"string"}` |
+
+## save_lab_radio_headers
+
+**Save one local header sample from an isolated test radio** · Risk: **dangerous**
+
+On a dedicated, isolated bench with exclusive radio access, take one fresh headers-only sample and save it on the router. Requires no streaming, one channel, no file and an empty buffer. Rejects unrelated frames or an existing file. May interrupt the link. Headers contain sensitive metadata. Never downloads data or exports a previous capture.
+
+| Parameter        | Required | Definition                                                                                                                |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                         |
+| `basename`       | Yes      | New local file stem beginning with lab-. No path or extension. `{"type":"string","pattern":"^lab-[a-z][a-z0-9-]{0,30}$"}` |
+| `exclusive_lab`  | Yes      | `{"type":"boolean","const":true}`                                                                                         |
+| `confirm_target` | Yes      | Repeat the isolated radio .id, space and file stem. `{"type":"string"}`                                                   |
