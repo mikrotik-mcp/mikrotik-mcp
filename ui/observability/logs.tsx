@@ -18,25 +18,17 @@ import {
 import { api, withToken } from "./api";
 import { buildPattern, findMatches } from "./find-pattern";
 import type { FindOptions } from "./find-pattern";
-import { SearchInput, Checkbox, DetailList, RowDrawer } from "./kit";
+import { SearchInput, DetailList, RowDrawer } from "./kit";
 import {
   MonitorButton,
   MonitorEmpty,
   MonitorPanel,
-  MonitorSearch,
   MonitorSelect,
   PageIntro,
 } from "./monitoring-ui";
-import {
-  activity,
-  matchesEntry,
-  appendEarlier,
-  levels,
-  matchLogs,
-  mergeLogs,
-  followLogs,
-} from "./logs-lib";
-import type { BufferState, LogRow, Snapshot } from "./logs-lib";
+import { matchesEntry, appendEarlier, levels, matchLogs, mergeLogs, followLogs } from "./logs-lib";
+import type { BufferState, LogRow, Snapshot, LogRange } from "./logs-lib";
+import { LogTimeline, traceColor } from "./log-timeline";
 import "./logs.css";
 
 interface Sources {
@@ -304,7 +296,6 @@ export function LogsView() {
     pause,
     reload,
   } = useSources();
-  const [routerQuery, findRouter] = useState("");
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<FindOptions>({
     matchCase: false,
@@ -354,10 +345,7 @@ export function LogsView() {
     [data, selected],
   );
   const topics = useMemo(() => Array.from(new Set(all.flatMap((row) => row.topics))).sort(), [all]);
-  const [slice, focusSlice] = useState<number | null>(null);
-  const bins = useMemo(() => activity(all, last), [all, last]);
-  const peak = Math.max(1, ...bins.map((bin) => bin.total));
-  const sum = (key: "warning" | "error" | "total") => bins.reduce((count, b) => count + b[key], 0);
+  const [slice, focusSlice] = useState<LogRange | null>(null);
   const base = useMemo(() => {
     const since = Number(windowMinutes) ? last - Number(windowMinutes) * 60000 : 0;
     const rows = matchLogs(
@@ -365,7 +353,7 @@ export function LogsView() {
         ? all
         : all.filter(
             (row) =>
-              row.timestamp !== null && row.timestamp >= slice && row.timestamp < slice + 5000,
+              row.timestamp !== null && row.timestamp >= slice.start && row.timestamp < slice.end,
           ),
       { query: "", level, topic, since, starred },
       stars,
@@ -462,153 +450,20 @@ export function LogsView() {
           </>
         }
       />
-      {all.length > 0 && bins[59]!.time > 0 && (
-        <div className="log-activity">
-          <div className="log-tally">
-            <span>Activity · 5 min</span>
-            <strong>
-              {sum("total").toLocaleString()}{" "}
-              <small>{sum("total") === 1 ? "event" : "events"}</small>
-            </strong>
-            <div>
-              <span data-level="warning">
-                {sum("warning")} {sum("warning") === 1 ? "warning" : "warnings"}
-              </span>{" "}
-              <span data-level="error">
-                {sum("error")} {sum("error") === 1 ? "error" : "errors"}
-              </span>
-            </div>
-          </div>
-          <div className="log-track">
-            <div
-              className="log-bars"
-              role="group"
-              aria-label="Buffered events by router time, five seconds per bar"
-            >
-              {bins.map((bin) => {
-                const label = `${clock.format(bin.time)} – ${clock.format(bin.time + 5000)} · ${bin.total} events · ${bin.warning} warnings · ${bin.error} errors`;
-                return (
-                  <button
-                    key={bin.time}
-                    type="button"
-                    disabled={!bin.total}
-                    title={label}
-                    aria-label={label}
-                    aria-pressed={slice === bin.time}
-                    onClick={() => focusSlice(slice === bin.time ? null : bin.time)}
-                  >
-                    {(["error", "warning", "normal"] as const).map(
-                      (key) =>
-                        bin[key] > 0 && (
-                          <i
-                            key={key}
-                            data-kind={key}
-                            style={{ height: `${(100 * bin[key]) / peak}%` }}
-                          />
-                        ),
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="log-axis">
-              <span>{clock.format(bins[0]!.time)}</span>
-              <span>
-                {slice === null
-                  ? "Select a bar to isolate 5s"
-                  : `Showing 5s · ${clock.format(slice)}`}
-              </span>
-              <span>{clock.format(bins[59]!.time + 5000)}</span>
-            </div>
-          </div>
-        </div>
-      )}
+      <LogTimeline
+        routers={routers}
+        selected={selected}
+        data={data}
+        all={all}
+        last={last}
+        paused={paused}
+        select={select}
+        toggle={toggle}
+        reload={reload}
+        range={slice}
+        onRange={focusSlice}
+      />
       <div className="log-workspace">
-        <MonitorPanel
-          title="Routers"
-          flush
-          extra={
-            <MonitorButton
-              size="sm"
-              variant="ghost"
-              aria-label="Reload routers"
-              title="Reload routers"
-              icon={<RefreshCw />}
-              onClick={reload}
-            />
-          }
-        >
-          <div className="log-sources">
-            {routers.length > 5 && (
-              <MonitorSearch
-                label="Find a router"
-                placeholder="Find router"
-                value={routerQuery}
-                onChange={findRouter}
-              />
-            )}
-            <div className="log-picker">
-              <span>{selected.length} selected</span>
-              <button onClick={() => select(routers)}>All</button>
-              <button onClick={() => select([])}>None</button>
-            </div>
-            <div className="log-choices">
-              {routers
-                .filter((name) => name.toLowerCase().includes(routerQuery.trim().toLowerCase()))
-                .map((name) => {
-                  const active = selected.includes(name);
-                  const source = data.get(name);
-                  const recent = source?.rows.slice(0, 24).reverse() ?? [];
-                  return (
-                    <label className="log-source" key={name} data-on={active}>
-                      <Checkbox
-                        checked={active}
-                        onCheckedChange={() => toggle(name)}
-                        aria-label={name}
-                      />
-                      <strong title={name}>{name}</strong>
-                      {active && (
-                        <small>
-                          {source?.error
-                            ? "Offline"
-                            : source?.updated
-                              ? source.rows.length
-                              : paused
-                                ? "Paused"
-                                : "…"}
-                        </small>
-                      )}
-                      {active && recent.length > 0 && (
-                        <span
-                          className="log-pulse"
-                          aria-label="Recent severity, newest on the right"
-                          title="Last 24 messages · newest on the right"
-                        >
-                          {recent.map((r) => (
-                            <i key={r.key} data-level={r.level} />
-                          ))}
-                        </span>
-                      )}
-                      {active && source?.error && (
-                        <span className="log-failure">
-                          {source.error}
-                          {source.updated ? ` Last success ${clock.format(source.updated)}.` : ""}
-                        </span>
-                      )}
-                      {active && source?.historyError && (
-                        <span className="log-failure">{source.historyError}</span>
-                      )}
-                      {active && source?.gap && (
-                        <span className="log-failure">
-                          Buffer changed. Some messages may be missing.
-                        </span>
-                      )}
-                    </label>
-                  );
-                })}
-            </div>
-          </div>
-        </MonitorPanel>
         <MonitorPanel
           flush
           title="Router messages"
@@ -768,11 +623,6 @@ export function LogsView() {
                 onChange={setWindow}
                 options={windows}
               />
-              {slice !== null && (
-                <MonitorButton size="sm" icon={<X />} onClick={() => focusSlice(null)}>
-                  {clock.format(slice)}
-                </MonitorButton>
-              )}
               {filtered && (
                 <MonitorButton variant="ghost" size="sm" onClick={clear}>
                   Reset
@@ -792,6 +642,7 @@ export function LogsView() {
           {matches.length ? (
             <LogList
               key={JSON.stringify([selected, query, topic, level, windowMinutes, starred, reverse])}
+              routers={routers}
               matches={matches}
               stars={stars}
               pattern={regex}
@@ -897,6 +748,7 @@ export function LogsView() {
 }
 
 function LogList({
+  routers,
   matches,
   stars,
   pattern,
@@ -906,6 +758,7 @@ function LogList({
   toggleStar,
   selectRow,
 }: {
+  routers: string[];
   matches: LogRow[];
   stars: Set<string>;
   pattern: RegExp | null;
@@ -939,6 +792,7 @@ function LogList({
         <div
           key={row.key}
           className="log-item"
+          style={traceColor(routers.indexOf(row.device))}
           data-hit={active === row.key || undefined}
           ref={active === row.key ? selected : null}
         >

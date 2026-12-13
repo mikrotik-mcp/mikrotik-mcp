@@ -2,6 +2,8 @@ import { buildPattern } from "../../ui/observability/find-pattern";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import {
   activity,
+  historyStep,
+  logRange,
   matchesEntry,
   appendEarlier,
   mergeLogs,
@@ -151,4 +153,20 @@ test("five-minute timeline aligns to wall time and separates warning and error c
   expect(bins[59]).toMatchObject({ time: 300000, error: 1, total: 1 });
   expect(bins[58].warning).toBe(1);
   expect(bins.reduce((n, bin) => n + bin.total, 0)).toBe(2);
+});
+
+test("the full-buffer scale keeps the oldest boundary and aligns all router lanes", () => {
+  const [row] = mergeLogs("east", undefined, batch(0, 1), 0).rows;
+  const end = 59000349;
+  const step = historyStep([row, { ...row, timestamp: null }], end);
+  const left = activity([row], end, step);
+  const right = activity([{ ...row, timestamp: end }], end, step);
+  expect(left[0].total).toBe(1);
+  expect(right[59].total).toBe(1);
+  expect(left.map((b) => b.time)).toEqual(right.map((b) => b.time));
+});
+test("dragging either direction selects the same whole intervals including the final bin", () => {
+  expect(logRange(10000, 25000, 5000)).toEqual({ start: 10000, end: 30000 });
+  expect(logRange(25000, 10000, 5000)).toEqual({ start: 10000, end: 30000 });
+  expect(logRange(25000, 25000, 5000)).toEqual({ start: 25000, end: 30000 });
 });

@@ -146,11 +146,11 @@ export function matchesEntry(row: LogRow, pattern: RegExp | string) {
   );
 }
 
-/** Fixed five-second buckets keep a selection stable as newer messages arrive. */
-export function activity(rows: LogRow[], end: number) {
-  const last = Math.floor(end / 5000) * 5000;
+/** Shared bucket boundaries align every router on the same axis. */
+export function activity(rows: LogRow[], end: number, step = 5000) {
+  const last = Math.floor(end / step) * step;
   const bins = Array.from({ length: 60 }, (_, i) => ({
-    time: last - (59 - i) * 5000,
+    time: last - (59 - i) * step,
     normal: 0,
     warning: 0,
     error: 0,
@@ -158,7 +158,7 @@ export function activity(rows: LogRow[], end: number) {
   }));
   for (const row of rows) {
     if (row.timestamp === null) continue;
-    const bin = bins[59 + Math.floor((row.timestamp - last) / 5000)];
+    const bin = bins[59 + Math.floor((row.timestamp - last) / step)];
     if (!bin) continue;
     bin.total++;
     if (row.level === "warning") bin.warning++;
@@ -166,4 +166,18 @@ export function activity(rows: LogRow[], end: number) {
     else bin.normal++;
   }
   return bins;
+}
+
+export type LogRange = { start: number; end: number };
+
+/** Choose a common bucket width that includes the oldest known event, even at a boundary. */
+export function historyStep(rows: LogRow[], end: number) {
+  let oldest = end;
+  for (const row of rows) if (row.timestamp !== null) oldest = Math.min(oldest, row.timestamp);
+  return Math.max(1000, Math.ceil((end - oldest) / 59000) * 1000);
+}
+
+/** Convert the user's inclusive gesture to a half-open interval of absolute timestamps. */
+export function logRange(a: number, b: number, step: number): LogRange {
+  return { start: Math.min(a, b), end: Math.max(a, b) + step };
 }

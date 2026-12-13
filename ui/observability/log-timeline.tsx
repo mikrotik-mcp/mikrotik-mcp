@@ -1,0 +1,369 @@
+import { memo, useId, useMemo, useState } from "react";
+import type { CSSProperties, PointerEvent } from "react";
+import { AudioLines, RefreshCw, Router, TriangleAlert, OctagonAlert, X } from "lucide-react";
+import { Checkbox } from "./kit";
+import { MonitorSearch, MonitorButton } from "./monitoring-ui";
+import { activity, historyStep, logRange } from "./logs-lib";
+import type { LogRow, BufferState, LogRange } from "./logs-lib";
+
+type Bins = ReturnType<typeof activity>;
+const time = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+const fullTime = new Intl.DateTimeFormat("en-GB", {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+const colors = [
+  "var(--sig)",
+  "var(--chart-1)",
+  "var(--track-lilac)",
+  "var(--track-sky)",
+  "var(--track-rose)",
+  "var(--track-lime)",
+];
+export function traceColor(index: number) {
+  return { "--trace": colors[index % colors.length] } as CSSProperties;
+}
+
+/** One crest per non-empty interval. Root scaling keeps isolated messages visible during a burst. */
+const Wave = memo(({ bins, peak }: { bins: Bins; peak: number }) => {
+  const id = useId();
+  const heights = bins.map((b) => (b.total ? 6 + Math.sqrt(b.total / peak) * 27 : 0));
+  const path = heights.reduce((line, h, i) => {
+    const x = i * 12 + 6;
+    const valley = 40 - Math.min(h, heights[i + 1] ?? 0) * 0.62;
+    const previous = 40 - Math.min(h, heights[i - 1] ?? 0) * 0.62;
+    return `${line} C${x - 3} ${previous} ${x - 3} ${40 - h} ${x} ${40 - h} S${x + 3} ${valley} ${x + 6} ${valley}`;
+  }, "M0 40");
+  return (
+    <svg className="lt-wave" viewBox="0 0 720 46" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+          <stop stopColor="currentColor" stopOpacity=".85" />
+          <stop offset="1" stopColor="currentColor" stopOpacity=".06" />
+        </linearGradient>
+      </defs>
+      <path d={`${path} V41 H0 Z`} fill={`url(#${id})`} />
+      <path
+        d={path}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      {bins.map((b, i) =>
+        b.error || b.warning ? (
+          <circle
+            key={b.time}
+            cx={i * 12 + 6}
+            cy={40 - heights[i]!}
+            r={b.error ? 3.3 : 2.6}
+            fill={b.error ? "var(--destructive)" : "var(--warning)"}
+            stroke="var(--surface-2)"
+            strokeWidth="1.1"
+          />
+        ) : null,
+      )}
+    </svg>
+  );
+});
+
+type TimelineProps = {
+  routers: string[];
+  selected: string[];
+  data: Map<string, BufferState>;
+  all: LogRow[];
+  last: number;
+  paused: boolean;
+  select: (names: string[]) => void;
+  toggle: (name: string) => void;
+  reload: () => void;
+  range: LogRange | null;
+  onRange: (range: LogRange | null) => void;
+};
+
+/** Compare independent streams without starting extra router reads. */
+export function LogTimeline({
+  routers,
+  selected,
+  data,
+  all,
+  last,
+  paused,
+  select,
+  toggle,
+  reload,
+  range,
+  onRange,
+}: TimelineProps) {
+  const [mode, showHistory] = useState<boolean>();
+  // A quiet router may have hours of messages but none in the last five minutes.
+  const history =
+    mode ??
+    (all.length > 0 &&
+      !all.some(
+        (row) =>
+          row.timestamp !== null && row.timestamp >= last - 295000 && row.timestamp <= last + 5000,
+      ));
+  const [search, find] = useState("");
+  const [cursor, point] = useState<number | null>(null);
+  const [drag, begin] = useState<{ index: number; last: number; step: number } | null>(null);
+  const end = drag?.last ?? last;
+  const step = drag?.step ?? (history ? historyStep(all, end) : 5000);
+  const bins = useMemo(() => activity(all, end, step), [all, end, step]);
+  const lanes = useMemo(
+    () =>
+      routers.flatMap((name, index) =>
+        selected.includes(name)
+          ? [{ name, index, points: activity(data.get(name)?.rows ?? [], end, step) }]
+          : [],
+      ),
+    [routers, selected, data, end, step],
+  );
+  const peak = lanes.reduce(
+    (maximum, lane) => Math.max(maximum, ...lane.points.map((b) => b.total)),
+    1,
+  );
+  const inactive = routers.filter(
+    (name) => !selected.includes(name) && name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const start = bins[0]!.time;
+  const current = cursor === null ? null : bins[cursor];
+  const focus = drag && current ? logRange(bins[drag.index]!.time, current.time, step) : range;
+  const sum = (key: "warning" | "error" | "total") => bins.reduce((count, b) => count + b[key], 0);
+  function pick(event: PointerEvent<HTMLDivElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return Math.max(0, Math.min(59, Math.floor((60 * (event.clientX - rect.left)) / rect.width)));
+  }
+  function apply(next: LogRange) {
+    onRange(range?.start === next.start && range.end === next.end ? null : next);
+  }
+  const percentage = (value: number) =>
+    Math.max(0, Math.min(100, ((value - start) / step / 60) * 100));
+  const label = (index: number) => {
+    const bin = bins[index]!;
+    return `${fullTime.format(bin.time)} · ${bin.total} events, ${bin.warning} warnings, ${bin.error} errors`;
+  };
+  return (
+    <section className="lt" aria-label="Router activity">
+      <header className="lt-head">
+        <h2>
+          <AudioLines size={17} />
+          Activity
+        </h2>
+        <div className="lt-totals">
+          <strong>{sum("total").toLocaleString()} events</strong>
+          <span>
+            <TriangleAlert size={13} />
+            {sum("warning")} {sum("warning") === 1 ? "warning" : "warnings"}
+          </span>
+          <span>
+            <OctagonAlert size={13} />
+            {sum("error")} {sum("error") === 1 ? "error" : "errors"}
+          </span>
+        </div>
+        <div className="lt-mode">
+          {[false, true].map((value) => (
+            <button
+              key={String(value)}
+              aria-pressed={history === value}
+              onClick={() => {
+                showHistory(value);
+                onRange(null);
+                point(null);
+              }}
+            >
+              {value ? "Buffer" : "5 min"}
+            </button>
+          ))}
+        </div>
+      </header>
+      <div className="lt-grid lt-scale">
+        <div className="lt-tools">
+          <span>
+            {selected.length}/{routers.length} {routers.length === 1 ? "router" : "routers"}
+          </span>
+          <button
+            onClick={() => {
+              find("");
+              select(routers);
+            }}
+          >
+            All
+          </button>
+          <button
+            onClick={() => {
+              find("");
+              onRange(null);
+              select([]);
+            }}
+          >
+            None
+          </button>
+          <MonitorButton
+            size="sm"
+            variant="ghost"
+            aria-label="Reload routers"
+            title="Reload routers"
+            icon={<RefreshCw />}
+            onClick={reload}
+          />
+        </div>
+        <div className="lt-ruler">
+          {last > 0 &&
+            [0, 10, 20, 30, 40, 50, 60].map((i) => (
+              <span key={i} title={fullTime.format(start + i * step)}>
+                {time.format(start + i * step)}
+              </span>
+            ))}
+        </div>
+      </div>
+      <div className="lt-tracks" data-single={lanes.length === 1}>
+        {lanes.map(({ name, index, points }) => {
+          const source = data.get(name);
+          const count = points.reduce((n, b) => n + b.total, 0);
+          return (
+            <div key={name} className="lt-grid lt-track" style={traceColor(index)}>
+              <label className="lt-label">
+                <Checkbox checked onCheckedChange={() => toggle(name)} aria-label={name} />
+                <Router size={16} />
+                <strong title={name}>{name}</strong>
+                <small title="Events in the displayed interval">
+                  {source?.error ? "Offline" : paused ? "Paused" : source?.updated ? count : "…"}
+                </small>
+              </label>
+              <div
+                className="lt-plot"
+                role="slider"
+                aria-label={`Select a time across routers from ${name}`}
+                aria-valuemin={0}
+                aria-valuemax={59}
+                aria-valuenow={cursor ?? 59}
+                aria-valuetext={label(cursor ?? 59)}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                    e.preventDefault();
+                    point(
+                      Math.max(0, Math.min(59, (cursor ?? 59) + (e.key === "ArrowLeft" ? -1 : 1))),
+                    );
+                  } else if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    const at = bins[cursor ?? 59]!.time;
+                    apply(logRange(at, at, step));
+                  } else if (e.key === "Escape") {
+                    onRange(null);
+                    point(null);
+                  }
+                }}
+                onBlur={() => {
+                  if (!drag) point(null);
+                }}
+                onPointerDown={(e) => {
+                  if (!last) return;
+                  if (!e.isPrimary || e.button !== 0) return;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  const i = pick(e);
+                  point(i);
+                  begin({ index: i, last, step });
+                }}
+                onPointerMove={(e) => {
+                  if (last && e.isPrimary) point(pick(e));
+                }}
+                onPointerLeave={() => {
+                  if (!drag) point(null);
+                }}
+                onLostPointerCapture={() => begin(null)}
+                onPointerCancel={() => {
+                  begin(null);
+                  point(null);
+                }}
+                onPointerUp={(e) => {
+                  if (!drag || !e.isPrimary) return;
+                  const i = pick(e);
+                  apply(logRange(bins[drag.index]!.time, bins[i]!.time, step));
+                  begin(null);
+                  point(null);
+                }}
+              >
+                <Wave bins={points} peak={peak} />
+                {focus && (
+                  <div
+                    className="lt-selection"
+                    style={{
+                      left: `${percentage(focus.start)}%`,
+                      width: `${percentage(focus.end) - percentage(focus.start)}%`,
+                    }}
+                  />
+                )}
+                {cursor !== null && (
+                  <div className="lt-cursor" style={{ left: `${((cursor + 0.5) / 60) * 100}%` }}>
+                    <b>{points[cursor]!.total}</b>
+                  </div>
+                )}
+              </div>
+              {source && (source.error || source.gap || source.historyError) && (
+                <div className="lt-alert">
+                  {source.error}
+                  {source.error && source.updated
+                    ? ` Last success ${time.format(source.updated)}. `
+                    : ""}
+                  {source.historyError}
+                  {source.gap ? " Buffer changed. Some messages may be missing." : ""}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {selected.length < routers.length && (
+        <div className="lt-add">
+          {routers.length > 5 && (
+            <MonitorSearch
+              label="Find a router"
+              placeholder="Find router"
+              value={search}
+              onChange={find}
+            />
+          )}
+          {inactive.map((name) => (
+            <label key={name}>
+              <Checkbox
+                checked={false}
+                aria-label={name}
+                onCheckedChange={() => {
+                  find("");
+                  toggle(name);
+                }}
+              />
+              {name}
+            </label>
+          ))}
+        </div>
+      )}
+      {selected.length > 0 && (
+        <footer className="lt-foot">
+          {range && (
+            <button onClick={() => onRange(null)}>
+              <X size={12} />
+              {time.format(range.start)} – {time.format(range.end)}
+            </button>
+          )}
+          <span>{current ? label(cursor!) : "Drag across the traces to filter time"}</span>
+          <span>
+            {history ? "Buffered history" : "Last 5 minutes"} · {step / 1000}s intervals
+          </span>
+        </footer>
+      )}
+    </section>
+  );
+}
