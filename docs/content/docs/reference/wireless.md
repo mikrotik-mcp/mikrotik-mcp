@@ -20,7 +20,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Create a Wi-Fi Security Profile](#create_wireless_security_profile)
 - [List Wi-Fi Security Profiles (Modern and Legacy)](#list_wireless_security_profiles)
 - [Get Wi-Fi Security Profile (Modern and Legacy)](#get_wireless_security_profile)
-- [Remove Wireless Security Profile (Not Implemented)](#remove_wireless_security_profile)
+- [Remove a Wi-Fi Security Profile](#remove_wireless_security_profile)
 - [Assign a Wi-Fi Security Profile](#set_wireless_security_profile)
 - [Create Wireless Access List Entry (Legacy v6 Only — Not Implemented)](#create_wireless_access_list)
 - [List Wireless Access List Entries (Legacy v6 Only — Not Implemented)](#list_wireless_access_list)
@@ -211,13 +211,13 @@ Reads one named modern wifi/wifiwave2 security profile or legacy wireless securi
 
 ## remove_wireless_security_profile
 
-**Remove Wireless Security Profile (Not Implemented)** · Risk: **destructive**
+**Remove a Wi-Fi Security Profile** · Risk: **destructive**
 
-Not implemented: deleting modern wifi/wifiwave2 security or legacy wireless security-profiles presets. Use list_wireless_security_profiles or get_wireless_security_profile for read-only inspection.
+Remove one named modern or legacy Wi-Fi security profile after checking direct interface assignments. Detach it from interfaces and configuration presets first. RouterOS may reject referenced profiles.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                        |
+| --------- | -------- | --------------------------------- |
+| `name`    | Yes      | `{"type":"string","minLength":1}` |
 
 ## set_wireless_security_profile
 

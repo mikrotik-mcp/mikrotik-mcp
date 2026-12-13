@@ -100,3 +100,21 @@ test("never echoes a secret in a RouterOS error", async () => {
   expect(result).toContain("Error:");
   expect(result).not.toContain("random sample");
 });
+
+test("removes a profile only after checking both modern reference types", async () => {
+  for (const value of ["1", "1", "0", "0", "", "0"]) command.mockResolvedValueOnce(value);
+  expect(await run("remove_wireless_security_profile", { name: "guest wifi" })).toContain(
+    "removed",
+  );
+  expect(command.mock.calls.at(-2)?.[0]).toBe(
+    '/interface wifi security remove [find name="guest wifi"]',
+  );
+});
+test.each(["1", "failure: no permission"])(
+  "refuses removal when the configuration reference check returns %s",
+  async (value) => {
+    for (const reply of ["1", "1", "0", value]) command.mockResolvedValueOnce(reply);
+    expect(await run("remove_wireless_security_profile", { name: "guest" })).toContain("Error:");
+    expect(command.mock.calls.some(([cmd]) => cmd.includes(" remove"))).toBe(false);
+  },
+);

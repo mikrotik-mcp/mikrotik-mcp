@@ -140,3 +140,7 @@ Use `create_wireless_security_profile` with a unique `name` and an 8–63 charac
 printable ASCII `passphrase`. The default authentication is `wpa2-psk`. Modern
 drivers also accept `wpa3-psk` and `wpa2-psk,wpa3-psk`. Legacy drivers reject
 those choices. Creation leaves interface assignments unchanged.
+
+`remove_wireless_security_profile(name)` checks for a unique match, direct
+interface references and modern configuration references. Failed checks stop
+the removal. Verify other dependencies before deleting a shared preset.

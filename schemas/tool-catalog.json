@@ -6119,20 +6119,21 @@
     },
     {
       "name": "remove_wireless_security_profile",
-      "title": "Remove Wireless Security Profile (Not Implemented)",
+      "title": "Remove a Wi-Fi Security Profile",
       "risk": "destructive",
       "annotations": {
         "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Not implemented: deleting modern wifi/wifiwave2 security or legacy wireless security-profiles presets. Use list_wireless_security_profiles or get_wireless_security_profile for read-only inspection.",
+      "description": "Remove one named modern or legacy Wi-Fi security profile after checking direct interface assignments. Detach it from interfaces and configuration presets first. RouterOS may reject referenced profiles.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": ["name"],

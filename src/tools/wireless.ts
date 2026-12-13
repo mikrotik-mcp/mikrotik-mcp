@@ -756,14 +756,40 @@ For legacy systems:
 
   defineTool({
     name: "remove_wireless_security_profile",
-    title: "Remove Wireless Security Profile (Not Implemented)",
+    title: "Remove a Wi-Fi Security Profile",
     annotations: DESTRUCTIVE,
     description:
-      "Not implemented: deleting modern wifi/wifiwave2 security or legacy wireless security-profiles presets. " +
-      "Use list_wireless_security_profiles or get_wireless_security_profile for read-only inspection.",
-    inputSchema: { name: z.string() },
-    async handler() {
-      return "Error: Security profile removal is not implemented. Use get_wireless_security_profile for read-only inspection.";
+      "Remove one named modern or legacy Wi-Fi security profile after checking direct interface assignments. Detach it from interfaces and configuration presets first. RouterOS may reject referenced profiles.",
+    inputSchema: { name: z.string().trim().min(1) },
+    async handler(a, ctx) {
+      const path = await detectWirelessInterfaceType(ctx);
+      if (!path) return "Error: No wireless interface support detected on this device.";
+      const modern = V7_WIFI.includes(path);
+      const menu = modern ? `${path} security` : `${path} security-profiles`;
+      const check = new Cmd(`${menu} print count-only where`).set("name", a.name).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Could not identify a unique Wi-Fi security profile.";
+      const used = new Cmd(`${path} print count-only where`)
+        .set(modern ? "security" : "security-profile", a.name)
+        .build();
+      if ((await executeMikrotikCommand(used, ctx)).trim() !== "0")
+        return "Error: Profile assigned to an interface or usage check failed.";
+      if (modern) {
+        const configs = new Cmd(`${path} configuration print count-only where`)
+          .set("security", a.name)
+          .build();
+        if ((await executeMikrotikCommand(configs, ctx)).trim() !== "0")
+          return "Error: Profile referenced by a configuration or usage check failed.";
+      }
+      const find = new Cmd("find").set("name", a.name).build();
+      const result = await executeMikrotikCommand(
+        new Cmd(`${menu} remove`).raw(`[${find}]`).build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: RouterOS rejected Wi-Fi profile removal.";
+      return (await executeMikrotikCommand(check, ctx)).trim() === "0"
+        ? "Wi-Fi security profile removed."
+        : "Error: Profile removal not confirmed.";
     },
   }),
 
