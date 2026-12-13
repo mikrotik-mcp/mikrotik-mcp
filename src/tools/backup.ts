@@ -578,4 +578,51 @@ export const backupTools: ToolModule = [
       return `Created and verified ${type} at ${name}`;
     },
   }),
+  defineTool({
+    name: "manage_router_file",
+
+    title: "Copy or rename a file on the router",
+    annotations: DANGEROUS,
+    description:
+      "Copy or rename a single existing file in the router root. Omit confirm_target to preview. Uses conservative names and refuses directories, startup scripts, packages and existing destinations. Changes no file contents. Verify sufficient free space first.",
+    inputSchema: {
+      action: z.enum(["copy", "rename"]),
+      source: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/),
+      destination: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/),
+      confirm_target: z
+        .string()
+        .optional()
+        .describe("Repeat action, source and destination separated by spaces."),
+    },
+    async handler(a, ctx) {
+      const target = [a.action, a.source, a.destination].join(" ");
+      if (
+        a.source === a.destination ||
+        [a.source, a.destination].some((s) => /\.(?:auto\.rsc|npk|fwf|dpk)$/i.test(s))
+      )
+        return "Error: Select distinct data files.";
+      if (a.confirm_target !== undefined && a.confirm_target !== target)
+        return "Error: Confirmation does not match.";
+      const count = async (name: string, fileOnly = false) => {
+        const cmd = new Cmd("/file print count-only where").set("name", name);
+        if (fileOnly) cmd.raw("and type!=directory and type!=disk");
+        return (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+      };
+      if ((await count(a.source, true)) !== "1" || (await count(a.destination)) !== "0")
+        return "Error: Cannot verify source or destination is occupied.";
+      if (!a.confirm_target) return `Preview only. Confirm ${target}.`;
+      const copy = a.action === "copy";
+      const cmd = new Cmd(copy ? "/file copy" : "/file set")
+        .set(copy ? "number" : "numbers", a.source)
+        .set("name", a.destination);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx);
+      if (
+        looksLikeError(raw) ||
+        (await count(a.destination, true)) !== "1" ||
+        (await count(a.source)) !== (copy ? "1" : "0")
+      )
+        return "Error: File operation unconfirmed. Verify both names before retrying.";
+      return "Verified source and destination file names.";
+    },
+  }),
 ];

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_router_file",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["copy", "rename"]
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"
+    },
+    "destination": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"
+    },
+    "confirm_target": {
+      "description": "Repeat action, source and destination separated by spaces.",
+      "type": "string"
+    }
+  },
+  "required": ["action", "source", "destination"],
+  "additionalProperties": false
+}

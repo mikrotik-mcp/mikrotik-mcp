@@ -17,6 +17,7 @@ description: "Binary backups, text exports, file transfer and restore."
 - [Remove File from Device](#remove_file)
 - [Get Backup File Details](#backup_info)
 - [Create an empty file or directory](#create_router_file)
+- [Copy or rename a file on the router](#manage_router_file)
 
 ## list_files
 
@@ -155,3 +156,16 @@ Create a new empty file or directory with /file add. Use a relative RouterOS pat
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `name`    | Yes      | Relative file or directory name, e.g. flash/reports `{"type":"string","minLength":1,"maxLength":240,"pattern":"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}` |
 | `type`    | Yes      | `{"type":"string","enum":["directory","file"]}`                                                                                                                                      |
+
+## manage_router_file
+
+**Copy or rename a file on the router** · Risk: **dangerous**
+
+Copy or rename a single existing file in the router root. Omit confirm_target to preview. Uses conservative names and refuses directories, startup scripts, packages and existing destinations. Changes no file contents. Verify sufficient free space first.
+
+| Parameter        | Required | Definition                                                                     |
+| ---------------- | -------- | ------------------------------------------------------------------------------ |
+| `action`         | Yes      | `{"type":"string","enum":["copy","rename"]}`                                   |
+| `source`         | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`             |
+| `destination`    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"}`             |
+| `confirm_target` | No       | Repeat action, source and destination separated by spaces. `{"type":"string"}` |

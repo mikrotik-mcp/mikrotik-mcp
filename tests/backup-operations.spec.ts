@@ -25,3 +25,36 @@ test("rejects traversal and refuses to replace an existing file", async () => {
   expect(await run("create_router_file", { name: "a.txt", type: "file" })).toContain("Error:");
   expect(command).toHaveBeenCalledTimes(1);
 });
+
+test.each(["copy", "rename"])(
+  "local file %s checks for conflicts and verifies the result",
+  async (action) => {
+    const input = {
+      source: "old.txt",
+      destination: "new.txt",
+      action,
+      confirm_target: `${action} old.txt new.txt`,
+    };
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+    expect(await run("manage_router_file", input)).toMatch(/^Error/);
+    expect(command).toHaveBeenCalledTimes(2);
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(action === "copy" ? "1" : "0");
+    expect(await run("manage_router_file", input)).toContain("Verified");
+    expect(command.mock.calls[4]?.[0]).toBe(
+      `/file ${action === "copy" ? "copy number" : "set numbers"}=old.txt name=new.txt`,
+    );
+  },
+);
+test("local file operations refuse script activation and paths", async () => {
+  const input = { action: "copy", source: "old.txt", destination: "start.auto.rsc" };
+  expect(await run("manage_router_file", input)).toMatch(/^Error/);
+  await expect(
+    run("manage_router_file", { ...input, destination: "../new.txt" }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});

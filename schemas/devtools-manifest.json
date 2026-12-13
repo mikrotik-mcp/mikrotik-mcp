@@ -2550,7 +2550,8 @@
         "import_configuration",
         "remove_file",
         "backup_info",
-        "create_router_file"
+        "create_router_file",
+        "manage_router_file"
       ]
     },
     {
@@ -13854,6 +13855,14 @@
     },
     {
       "name": "create_router_file",
+      "module": "backup",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_router_file",
       "module": "backup",
       "group": "System & Ops",
       "noDevice": false,

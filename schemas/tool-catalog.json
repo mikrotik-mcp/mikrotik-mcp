@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1262,
+  "toolCount": 1263,
   "tools": [
     {
       "name": "create_client_check",
@@ -43643,6 +43643,40 @@
           }
         },
         "required": ["name", "type"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_router_file",
+      "title": "Copy or rename a file on the router",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Copy or rename a single existing file in the router root. Omit confirm_target to preview. Uses conservative names and refuses directories, startup scripts, packages and existing destinations. Changes no file contents. Verify sufficient free space first.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["copy", "rename"]
+          },
+          "source": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"
+          },
+          "destination": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$"
+          },
+          "confirm_target": {
+            "description": "Repeat action, source and destination separated by spaces.",
+            "type": "string"
+          }
+        },
+        "required": ["action", "source", "destination"],
         "additionalProperties": false
       }
     },
