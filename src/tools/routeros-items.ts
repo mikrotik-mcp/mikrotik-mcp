@@ -168,6 +168,44 @@ const hardwareInput = {
     .optional()
     .describe("Required for repair or modem upgrades. Confirm backups and a recovery plan."),
 };
+const signalCommands = {
+  "/interface/wifi/spectral-history": ["/interface/wifi", "number", "freq,dbm,interference"],
+  "/interface/wifi/spectral-scan": ["/interface/wifi", "number", "freq,magn,peak,interference"],
+  "/interface/wireless/spectral-history": [
+    "/interface/wireless",
+    "number",
+    "freq,avg,min,max,peak",
+  ],
+  "/interface/wireless/spectral-scan": ["/interface/wireless", "number", "freq,dbm,interference"],
+  "/caps-man/interface/scan": ["/caps-man/interface", "interface", "channel,nf,sig,snr"],
+  "/interface/lte/scan": ["/interface/lte", "number", "access-technology,rsrp,rsrq,rssi"],
+  "/interface/ppp-client/scan": [
+    "/interface/ppp-client",
+    "number",
+    "access-technology,signal-strength",
+  ],
+  "/interface/wifi/sniffer": ["/interface/wifi", "number", "size,type"],
+  "/interface/wireless/snooper/flat-snoop": [
+    "/interface/wireless",
+    "interface",
+    "channel,signal-strength",
+  ],
+} as const;
+const signalInput = {
+  action: z.enum([
+    "/interface/wifi/spectral-history",
+    "/interface/wifi/spectral-scan",
+    "/interface/wireless/spectral-history",
+    "/interface/wireless/spectral-scan",
+    "/caps-man/interface/scan",
+    "/interface/lte/scan",
+    "/interface/ppp-client/scan",
+    "/interface/wifi/sniffer",
+    "/interface/wireless/snooper/flat-snoop",
+  ]),
+  id: stableId,
+  confirm_target: z.string().describe("Repeat the action and interface .id separated by a space."),
+};
 export const itemTools: ToolModule = [
   defineTool({
     name: "set_routeros_item_enabled",
@@ -398,6 +436,33 @@ export const itemTools: ToolModule = [
       if (looksLikeError(raw))
         return "Error: Hardware task rejected. Inspect status and prerequisites.";
       return `Request accepted. Verify completion before retrying. ${redactSecrets(raw).slice(0, 4096)}`;
+    },
+  }),
+  defineTool({
+    name: "sample_routeros_radio",
+
+    title: "Sample spectrum or signal quality on one radio",
+    annotations: DANGEROUS,
+    description:
+      "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. On authorized equipment only. May temporarily disconnect the radio or mobile modem. No SSIDs, station addresses, packet bytes, file output, streaming or custom filters requested. Driver support varies.",
+    inputSchema: signalInput,
+    async handler(input, ctx) {
+      const { action, id, confirm_target } = z.object(signalInput).parse(input);
+      if (confirm_target !== `${action} ${id}`) return "Error: Confirm action and interface.";
+      const [menu, selector, fields] = signalCommands[action];
+      if ((await countById(cliMenu(menu), id, ctx)) !== 1)
+        return "Error: Expected one radio interface.";
+      const cmd = new Cmd(cliMenu(action))
+        .set(selector, id)
+        .set("duration", "3s")
+        .set("proplist", fields);
+      if (!action.endsWith("spectral-history")) cmd.raw("without-paging");
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      if (looksLikeError(raw) || !raw.trim())
+        return "Error: No measurements. Verify driver and device support.";
+      if (/(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|\b(?:ssid|address|raw|payload)\b/i.test(raw))
+        return "Error: Unexpected identifying fields in sample.";
+      return redactSecrets(raw).slice(0, 4096);
     },
   }),
 ];

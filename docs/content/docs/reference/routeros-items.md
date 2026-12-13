@@ -14,6 +14,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 - [Request a router-wide service operation](#run_routeros_service_action)
 - [Read one device diagnostic sample](#diagnose_routeros_item)
 - [Request maintenance on a specific device component](#run_routeros_hardware_task)
+- [Sample spectrum or signal quality on one radio](#sample_routeros_radio)
 
 ## set_routeros_item_enabled
 
@@ -123,3 +124,15 @@ Operate on one disk, UPS, Ethernet port, CAPsMAN interface or modem. Preview by 
 | `id`              | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                                                      |
 | `confirm_target`  | No       | After review, repeat the action path, a space and the ID. `{"type":"string"}`                                                                                                                                                                                                     |
 | `backup_verified` | No       | Required for repair or modem upgrades. Confirm backups and a recovery plan. `{"type":"boolean"}`                                                                                                                                                                                  |
+
+## sample_routeros_radio
+
+**Sample spectrum or signal quality on one radio** · Risk: **dangerous**
+
+Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. On authorized equipment only. May temporarily disconnect the radio or mobile modem. No SSIDs, station addresses, packet bytes, file output, streaming or custom filters requested. Driver support varies.
+
+| Parameter        | Required | Definition                                                                                                                                                                                                                                                                                                                  |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`         | Yes      | `{"type":"string","enum":["/interface/wifi/spectral-history","/interface/wifi/spectral-scan","/interface/wireless/spectral-history","/interface/wireless/spectral-scan","/caps-man/interface/scan","/interface/lte/scan","/interface/ppp-client/scan","/interface/wifi/sniffer","/interface/wireless/snooper/flat-snoop"]}` |
+| `id`             | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                                                                                                |
+| `confirm_target` | Yes      | Repeat the action and interface .id separated by a space. `{"type":"string"}`                                                                                                                                                                                                                                               |

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1269,
+  "toolCount": 1270,
   "tools": [
     {
       "name": "create_client_check",
@@ -3808,6 +3808,47 @@
           }
         },
         "required": ["action", "id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sample_routeros_radio",
+      "title": "Sample spectrum or signal quality on one radio",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Collect up to three seconds of signal measurements, spectrum or frame size/type metadata on a confirmed local interface. On authorized equipment only. May temporarily disconnect the radio or mobile modem. No SSIDs, station addresses, packet bytes, file output, streaming or custom filters requested. Driver support varies.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "/interface/wifi/spectral-history",
+              "/interface/wifi/spectral-scan",
+              "/interface/wireless/spectral-history",
+              "/interface/wireless/spectral-scan",
+              "/caps-man/interface/scan",
+              "/interface/lte/scan",
+              "/interface/ppp-client/scan",
+              "/interface/wifi/sniffer",
+              "/interface/wireless/snooper/flat-snoop"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat the action and interface .id separated by a space."
+          }
+        },
+        "required": ["action", "id", "confirm_target"],
         "additionalProperties": false
       }
     },

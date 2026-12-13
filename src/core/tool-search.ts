@@ -438,6 +438,15 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("interface wireless snooper flat-snoop", "sample_routeros_radio");
+tableRoutes.set("interface wifi sniffer", "sample_routeros_radio");
+tableRoutes.set("interface ppp-client scan", "sample_routeros_radio");
+tableRoutes.set("interface lte scan", "sample_routeros_radio");
+tableRoutes.set("caps-man interface scan", "sample_routeros_radio");
+tableRoutes.set("interface wireless spectral-scan", "sample_routeros_radio");
+tableRoutes.set("interface wireless spectral-history", "sample_routeros_radio");
+tableRoutes.set("interface wifi spectral-scan", "sample_routeros_radio");
+tableRoutes.set("interface wifi spectral-history", "sample_routeros_radio");
 tableRoutes.set("iot bluetooth connections unsubscribe", "manage_bluetooth_peripheral");
 tableRoutes.set("iot bluetooth connections subscribe", "manage_bluetooth_peripheral");
 tableRoutes.set("iot bluetooth connections write-no-resp", "manage_bluetooth_peripheral");

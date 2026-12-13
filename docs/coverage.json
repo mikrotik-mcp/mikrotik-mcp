@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1269,
+  "toolCount": 1270,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -171,7 +171,8 @@
         "run_routeros_item_action",
         "run_routeros_service_action",
         "diagnose_routeros_item",
-        "run_routeros_hardware_task"
+        "run_routeros_hardware_task",
+        "sample_routeros_radio"
       ]
     },
     {

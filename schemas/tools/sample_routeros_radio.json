@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sample_routeros_radio",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "/interface/wifi/spectral-history",
+        "/interface/wifi/spectral-scan",
+        "/interface/wireless/spectral-history",
+        "/interface/wireless/spectral-scan",
+        "/caps-man/interface/scan",
+        "/interface/lte/scan",
+        "/interface/ppp-client/scan",
+        "/interface/wifi/sniffer",
+        "/interface/wireless/snooper/flat-snoop"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$",
+      "description": "Stable .id from a fresh device listing, never a row number"
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat the action and interface .id separated by a space."
+    }
+  },
+  "required": ["action", "id", "confirm_target"],
+  "additionalProperties": false
+}

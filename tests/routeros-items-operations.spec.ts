@@ -97,3 +97,28 @@ test("repair and modem upgrades require an explicit recovery check", async () =>
   }
   expect(command).not.toHaveBeenCalled();
 });
+
+test.each([
+  "/interface/wifi/spectral-history",
+  "/interface/wifi/spectral-scan",
+  "/interface/wireless/spectral-history",
+  "/interface/wireless/spectral-scan",
+  "/caps-man/interface/scan",
+  "/interface/lte/scan",
+  "/interface/ppp-client/scan",
+  "/interface/wifi/sniffer",
+  "/interface/wireless/snooper/flat-snoop",
+])("radio measurement %s is short and excludes identifying fields", async (action) => {
+  const input = { action, id: "*2", confirm_target: `${action} *2` };
+  expect(await run("sample_routeros_radio", { ...input, id: "*3" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("signal -60")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("SSID=private");
+  expect(await run("sample_routeros_radio", input)).toBe("signal -60");
+  expect(command.mock.calls[1]?.[0]).toContain("duration=3s proplist=");
+  expect(command.mock.calls[1]?.[0]).not.toMatch(/raw|address|ssid|file=|stream-/);
+  expect(await run("sample_routeros_radio", input)).toMatch(/^Error/);
+});

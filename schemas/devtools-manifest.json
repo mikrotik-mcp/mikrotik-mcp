@@ -241,7 +241,8 @@
         "run_routeros_item_action",
         "run_routeros_service_action",
         "diagnose_routeros_item",
-        "run_routeros_hardware_task"
+        "run_routeros_hardware_task",
+        "sample_routeros_radio"
       ]
     },
     {
@@ -3699,6 +3700,14 @@
     },
     {
       "name": "run_routeros_hardware_task",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "sample_routeros_radio",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,
