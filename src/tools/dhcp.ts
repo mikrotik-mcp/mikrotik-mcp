@@ -1,7 +1,7 @@
+import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 /** DHCP servers, networks, and address pools — `/ip dhcp-server` and `/ip pool`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
@@ -340,6 +340,55 @@ export const dhcpTools: ToolModule = [
       return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1"
         ? `DHCP alert verified: ${result}`
         : "Error: DHCP alert not verified. Refresh before retrying.";
+    },
+  }),
+  defineTool({
+    name: "update_dhcp_alert",
+
+    title: "Edit a DHCP alert",
+    annotations: DANGEROUS,
+    description:
+      "Change the monitored interface, timeout or trusted server MACs without modifying the on-alert script. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      confirm: z.boolean(),
+      unset: z.array(z.literal("comment")).max(1).optional(),
+      interface: z.string().min(1).max(128).optional(),
+      alert_timeout: z
+        .string()
+        .regex(/^(?:none|[1-9][0-9]{0,5}[smhd])$/)
+        .optional(),
+      valid_server: z
+        .string()
+        .regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?:,(?:[0-9a-f]{2}:){5}[0-9a-f]{2}){0,127}$/i)
+        .optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().max(512).optional(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Explicit confirmation required.";
+      if (a.unset?.length && a.comment !== undefined)
+        return "Error: Cannot set and clear the comment together.";
+
+      const cmd = new Cmd("/ip dhcp-server alert set").set("numbers", a.id);
+      const before = cmd.build();
+      if (a.interface !== undefined) cmd.set("interface", a.interface);
+      if (a.alert_timeout !== undefined) cmd.set("alert-timeout", a.alert_timeout);
+      if (a.valid_server !== undefined) cmd.set("valid-server", a.valid_server);
+      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      cmd.unset(a.unset);
+      if (cmd.build() === before) return "Error: No changes requested.";
+      const check = new Cmd("/ip dhcp-server alert print count-only where")
+        .set(".id", a.id)
+        .build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Row missing or inaccessible.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Edit unconfirmed. Refresh the table before retrying.";
+      return "Edit accepted. Read the row again to confirm effective values.";
     },
   }),
 ];

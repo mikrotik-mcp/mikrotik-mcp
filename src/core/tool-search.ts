@@ -438,6 +438,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("ip dhcp-server alert set", "update_dhcp_alert");
 tableRoutes.set("interface wireless align monitor", "diagnose_routeros_item");
 tableRoutes.set("interface lte cell-monitor", "diagnose_routeros_item");
 tableRoutes.set("interface ppp-client info", "diagnose_routeros_item");

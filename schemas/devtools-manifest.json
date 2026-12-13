@@ -738,7 +738,8 @@
         "create_dhcp_pool",
         "remove_dhcp_server",
         "list_dhcp_networks",
-        "add_dhcp_alert"
+        "add_dhcp_alert",
+        "update_dhcp_alert"
       ]
     },
     {
@@ -5781,6 +5782,14 @@
     },
     {
       "name": "add_dhcp_alert",
+      "module": "dhcp",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_dhcp_alert",
       "module": "dhcp",
       "group": "Addressing & Routing",
       "noDevice": false,

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_dhcp_alert",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "confirm": {
+      "type": "boolean"
+    },
+    "unset": {
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "const": "comment"
+      }
+    },
+    "interface": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "alert_timeout": {
+      "type": "string",
+      "pattern": "^(?:none|[1-9][0-9]{0,5}[smhd])$"
+    },
+    "valid_server": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?:,(?:[0-9a-f]{2}:){5}[0-9a-f]{2}){0,127}$"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string",
+      "maxLength": 512
+    }
+  },
+  "required": ["id", "confirm"],
+  "additionalProperties": false
+}

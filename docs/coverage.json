@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1251,
+  "toolCount": 1252,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -528,7 +528,8 @@
         "create_dhcp_pool",
         "remove_dhcp_server",
         "list_dhcp_networks",
-        "add_dhcp_alert"
+        "add_dhcp_alert",
+        "update_dhcp_alert"
       ]
     },
     {

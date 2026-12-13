@@ -13,6 +13,7 @@ description: "DHCP servers, networks and pools (`/ip dhcp-server`)."
 - [Remove DHCP Server Instance](#remove_dhcp_server)
 - [List IPv4 DHCP Networks](#list_dhcp_networks)
 - [Create a DHCP server alert](#add_dhcp_alert)
+- [Edit a DHCP alert](#update_dhcp_alert)
 
 ## create_dhcp_server
 
@@ -140,3 +141,20 @@ Create a DHCP server alert on one interface. Set an optional list of trusted ser
 | `alert_timeout` | No       | `{"type":"string","minLength":1}`                                                                                     |
 | `disabled`      | Yes      | `{"default":false,"type":"boolean"}`                                                                                  |
 | `comment`       | No       | `{"type":"string"}`                                                                                                   |
+
+## update_dhcp_alert
+
+**Edit a DHCP alert** · Risk: **dangerous**
+
+Change the monitored interface, timeout or trusted server MACs without modifying the on-alert script. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
+
+| Parameter       | Required | Definition                                                                                                 |
+| --------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `id`            | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                          |
+| `confirm`       | Yes      | `{"type":"boolean"}`                                                                                       |
+| `unset`         | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}`                                |
+| `interface`     | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                          |
+| `alert_timeout` | No       | `{"type":"string","pattern":"^(?:none\|[1-9][0-9]{0,5}[smhd])$"}`                                          |
+| `valid_server`  | No       | `{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?:,(?:[0-9a-f]{2}:){5}[0-9a-f]{2}){0,127}$"}` |
+| `disabled`      | No       | `{"type":"boolean"}`                                                                                       |
+| `comment`       | No       | `{"type":"string","maxLength":512}`                                                                        |

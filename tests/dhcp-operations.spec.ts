@@ -48,3 +48,33 @@ test("an invalid alert ID is never reused as selector", async () => {
   expect(await run("add_dhcp_alert", { interface: "lan" })).toContain("unconfirmed");
   expect(command).toHaveBeenCalledTimes(1);
 });
+
+test("update_dhcp_alert scopes a patch to the confirmed ID without defaults", async () => {
+  const input = { id: "*B", confirm: true };
+  expect(await run("update_dhcp_alert", input)).toMatch(/^Error/);
+  expect(await run("update_dhcp_alert", { ...input, comment: "x", confirm: false })).toMatch(
+    /^Error/,
+  );
+  expect(await run("update_dhcp_alert", { ...input, comment: "x", unset: ["comment"] })).toMatch(
+    /^Error/,
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(
+    await run("update_dhcp_alert", { ...input, alert_timeout: "10m", disabled: false }),
+  ).toContain("accepted");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    "/ip dhcp-server alert set numbers=*B alert-timeout=10m disabled=no",
+  );
+  expect(command.mock.calls[0]?.[0]).toBe(command.mock.calls[2]?.[0]);
+});
+test("update_dhcp_alert stops on missing targets and RouterOS rejection", async () => {
+  const input = { id: "*B", confirm: true, unset: ["comment"] };
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("failure: no permissions");
+  expect(await run("update_dhcp_alert", input)).toMatch(/^Error/);
+  expect(await run("update_dhcp_alert", input)).toContain("rejected");
+  expect(command.mock.calls[2]?.[0]).toBe("/ip dhcp-server alert set numbers=*B !comment");
+});
