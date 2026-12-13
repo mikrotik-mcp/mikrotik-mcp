@@ -6,6 +6,7 @@
  * This raw escape hatch skips all of that and runs an unvalidated CLI string,
  * so a fallback needs a concrete capability gap or a confirmed tool defect.
  */
+import { cliToolForQuery } from "../core/tool-search";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, WRITE, defineTool } from "../core/registry";
@@ -249,7 +250,9 @@ const DEDICATED_TOOL_HINTS: Array<{ pattern: RegExp; tools: string[] }> = [
       "list_containers",
       "get_container",
       "add_container",
-      "set_container",
+      "update_container",
+      "start_container",
+      "stop_container",
       "remove_container",
     ],
   },
@@ -257,12 +260,16 @@ const DEDICATED_TOOL_HINTS: Array<{ pattern: RegExp; tools: string[] }> = [
 
 export function dedicatedToolHintForCommand(command: string): string | undefined {
   const trimmed = command.trim();
+  const preferred = cliToolForQuery(trimmed);
   for (const entry of DEDICATED_TOOL_HINTS) {
     if (entry.pattern.test(trimmed)) {
-      return `Hint: dedicated MCP tool(s) exist for this command — prefer ${entry.tools.join(", ")} via invoke_tool instead of run_routeros_command.`;
+      const tools = preferred
+        ? [preferred, ...entry.tools.filter((t) => t !== preferred)]
+        : entry.tools;
+      return `Hint: dedicated MCP tool(s) exist for this command — prefer ${tools.join(", ")} via invoke_tool instead of run_routeros_command.`;
     }
   }
-  return undefined;
+  return preferred ? `Hint: use ${preferred} via invoke_tool for this operation.` : undefined;
 }
 
 export const rawCommandTools: ToolModule = [

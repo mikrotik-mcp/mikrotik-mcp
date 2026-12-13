@@ -384,11 +384,78 @@ function domainFactor(entry: IndexedEntry, qTokens: Set<string>): number {
 }
 
 /**
+ * A CLI path is a stronger signal than a word in a migration guide or a
+ * dashboard title. Only recognize fixed operations. Never parse filter values,
+ * treat a write as a read, or invent an entry outside the indexed catalog.
+ */
+const CLI_TOOLS = new Map<string, string>([
+  ["interface print", "list_interfaces"],
+  ["interface ethernet monitor", "monitor_ethernet_interface"],
+  ["interface wifi monitor", "get_wireless_interface_status"],
+  ["interface wifi access-list print", "list_wireless_access_list"],
+  ["interface wifi access-list add", "create_wireless_access_list"],
+  ["interface wifi access-list remove", "remove_wireless_access_list_entry"],
+  ["interface wifi security print", "list_wireless_security_profiles"],
+  ["interface wifi security add", "create_wireless_security_profile"],
+  ["interface wifi security remove", "remove_wireless_security_profile"],
+  ["interface ovpn-client monitor", "monitor_ovpn_client"],
+  ["system script job print", "list_script_jobs"],
+  ["system script job remove", "stop_script_job"],
+  ["ip firewall connection print", "list_firewall_connections"],
+  ["ip firewall mangle print", "list_mangle_rules"],
+  ["ip firewall filter print", "list_filter_rules"],
+  ["ip firewall nat print", "list_nat_rules"],
+  ["ip firewall raw print", "list_raw_rules"],
+  ["ip dhcp-server network print", "list_dhcp_networks"],
+  ["tool netwatch set", "update_netwatch"],
+  ["tool fetch", "fetch_from_router"],
+  ["certificate export-certificate", "export_certificate"],
+  ["user-manager profile-limitation print", "list_user_manager_profile_limitations"],
+  ["user-manager profile-limitation add", "add_user_manager_profile_limitation"],
+]);
+
+export function cliToolForQuery(query: string): string | undefined {
+  const q = query.trim().toLowerCase();
+  if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
+  const words = q.slice(1).split(/[ /\t]+/, 16);
+  if (words[0] === "interface" && ["wireless", "wlan", "wifiwave2"].includes(words[1] ?? "")) {
+    words[1] = "wifi";
+    if (words[2] === "security-profiles") words[2] = "security";
+  }
+  const action = words.findIndex((w) =>
+    [
+      "print",
+      "monitor",
+      "set",
+      "add",
+      "remove",
+      "reset-counters",
+      "reset-counters-all",
+      "fetch",
+      "export-certificate",
+    ].includes(w),
+  );
+  if (action < 0) return undefined;
+  const path = words.slice(0, action + 1).join(" ");
+  const args = words.slice(action + 1);
+  const where = args.indexOf("where");
+  const flags = where < 0 ? args : args.slice(0, where);
+  const stats = flags.includes("stats") || flags.includes("stats-detail");
+  if (path === "interface print" && stats) return "get_interface_stats";
+  if (/^ip(?:v6)? firewall (?:filter|mangle|nat|raw) reset-counters(?:-all)?$/.test(path))
+    return "reset_firewall_rule_counters";
+  if (stats && /^ip(?:v6)? firewall (?:filter|mangle|nat|raw) print$/.test(path))
+    return "get_firewall_rule_counters";
+  return CLI_TOOLS.get(path);
+}
+
+/**
  * Rank the index against `query`, returning the top `limit` tools by score.
  * Deterministic: equal scores keep catalog order. Tools scoring ≤0 are dropped.
  */
 export function searchToolIndex(index: ToolSearchIndex, query: string, limit = 8): ScoredTool[] {
   const qRaw = query.trim().toLowerCase();
+  const cliTool = cliToolForQuery(query);
   const qList = queryWords(query, index.df);
   if (qList.length === 0) return [];
   // Two words that the catalog writes as one ("shut down" for `shutdown`,
@@ -450,6 +517,7 @@ export function searchToolIndex(index: ToolSearchIndex, query: string, limit = 8
     s *= domainFactor(entry, qTokens);
     // A short request with no verb ("fw rules", "users") most often asks to see things.
     if (verbless && /^(?:list|show)_/.test(entry.name)) s *= 1.25;
+    if (name === cliTool) s += 1000;
     return { entry, s, i };
   });
 
