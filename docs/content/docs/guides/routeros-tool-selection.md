@@ -114,3 +114,9 @@ Credential-bearing menus expose selected non-secret settings only. Traffic gener
 ## Switch counter resets
 
 Use `reset_routeros_counters` with scope `item` for one switch port or rule. Capture the old counters first. Read the device-specific [switch port](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/reset-counters/) and [rule](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/rule/reset-counters/) requirements. The tool does not fall back to a switch-wide reset if the chip rejects the selected ID.
+
+## SwOS, application categories and ZeroTier hints
+
+On a supported RouterBOARD use `read_routeros_settings` with `/system/swos` to check the management address and access restrictions. This view does not change the active boot OS. On RouterOS builds that expose `/tool/apptraffic/stats/categories`, use `read_routeros_table` for traffic totals and hourly counters. For `/zerotier/peer/hint`, inspect the instance, peer identity and current endpoints before changing addresses or the disabled flag with `edit_routeros_item`.
+
+The supported fields follow the CLI reference for [SwOS](https://manual.mikrotik.com/docs/cli-reference/system/swos/), [application categories](https://manual.mikrotik.com/docs/cli-reference/tool/apptraffic/stats/categories/) and [ZeroTier hints](https://manual.mikrotik.com/docs/cli-reference/zerotier/peer/hint/). Verify the target model and release before use.

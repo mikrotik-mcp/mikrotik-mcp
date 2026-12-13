@@ -2748,6 +2748,8 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/tool/apptraffic/stats/categories",
+              "/zerotier/peer/hint",
               "/interface/ethernet/switch/egress-vlan-translation",
               "/interface/ethernet/switch/ingress-vlan-translation",
               "/interface/ethernet/switch/host",
@@ -2975,6 +2977,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/system/swos",
               "/cmr",
               "/interface/ethernet/poe/settings",
               "/interface/ethernet/switch/l3hw-settings",
@@ -4303,6 +4306,7 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/zerotier/peer/hint",
               "/app",
               "/file/sync",
               "/port/remote-access",

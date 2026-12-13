@@ -6,6 +6,8 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/tool/apptraffic/stats/categories",
+        "/zerotier/peer/hint",
         "/interface/ethernet/switch/egress-vlan-translation",
         "/interface/ethernet/switch/ingress-vlan-translation",
         "/interface/ethernet/switch/host",

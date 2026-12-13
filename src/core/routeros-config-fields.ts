@@ -158,6 +158,7 @@ export const globalSetFields: FieldMap = {
 };
 
 export const rowSetFields: FieldMap = {
+  "/zerotier/peer/hint": { values: "addresses", switches: "disabled" },
   // Restricted metadata and non-secret settings. No packet data or credential changes.
 
   "/app": {

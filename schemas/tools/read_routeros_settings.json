@@ -6,6 +6,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/system/swos",
         "/cmr",
         "/interface/ethernet/poe/settings",
         "/interface/ethernet/switch/l3hw-settings",

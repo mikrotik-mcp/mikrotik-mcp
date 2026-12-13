@@ -1,5 +1,8 @@
 /** Static menu allowlists shared by tool schemas and CLI discovery. */
 export const inventoryFields = {
+  "/tool/apptraffic/stats/categories":
+    "category,bytes-in,bytes-out,percent-in,percent-out,bytes-in-hour,bytes-out-hour",
+  "/zerotier/peer/hint": "instance,identity,addresses,disabled",
   // Optional hardware and package menus in the MikroTik CLI manual.
 
   "/interface/ethernet/switch/egress-vlan-translation":
@@ -582,6 +585,8 @@ export const removableMenus = [
 ] as const;
 
 export const settingsFields = {
+  "/system/swos":
+    "identity,address-acquisition-mode,static-ip-address,allow-from,allow-from-ports,allow-from-vlan",
   // Optional model-specific settings. Never return button scripts.
 
   "/cmr": "enabled",

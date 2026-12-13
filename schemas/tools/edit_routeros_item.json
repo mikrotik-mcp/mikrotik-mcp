@@ -6,6 +6,7 @@
     "menu": {
       "type": "string",
       "enum": [
+        "/zerotier/peer/hint",
         "/app",
         "/file/sync",
         "/port/remote-access",
