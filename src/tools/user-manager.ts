@@ -867,6 +867,76 @@ const userManagerToolsDefs: ToolModule = [
       return `Backup file verified: ${filename}. Protect the file as sensitive data.`;
     },
   }),
+  defineTool({
+    name: "prepare_user_manager_output",
+
+    title: "Prepare a User Manager report, voucher or disabled accounts",
+    annotations: DANGEROUS,
+    description:
+      "Generate a local report with uptime and traffic columns, one printable voucher for a verified user, or a batch of up to 20 disabled accounts with generated passwords. A voucher file contains credentials. Keep generated files private. No account activation or file content returned.",
+    inputSchema: {
+      request: z.discriminatedUnion("action", [
+        z.strictObject({ action: z.literal("report") }),
+        z.strictObject({
+          action: z.literal("voucher"),
+          id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+          user: z.string().min(1).max(64),
+          private_storage: z.literal(true),
+        }),
+        z.strictObject({
+          action: z.literal("batch"),
+          prefix: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,15}$/),
+          count: z.number().int().min(1).max(20),
+        }),
+      ]),
+      confirm_target: z
+        .string()
+        .describe(
+          "Repeat report, voucher ID username, or batch prefix count, separated by spaces.",
+        ),
+    },
+    async handler(a, ctx) {
+      const r = a.request;
+      const approval =
+        r.action === "report"
+          ? "report"
+          : r.action === "voucher"
+            ? ["voucher", r.id, r.user].join(" ")
+            : ["batch", r.prefix, r.count].join(" ");
+      if (a.confirm_target !== approval) return "Error: Confirm action and target.";
+      let cmd: Cmd;
+      if (r.action === "voucher") {
+        const check = new Cmd("/user-manager user print count-only where")
+          .set(".id", r.id)
+          .raw("and")
+          .set("name", r.user);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Verify the user and ID.";
+        cmd = new Cmd("/user-manager user generate-voucher")
+          .set("numbers", r.id)
+          .set("voucher-template", "printable_vouchers.html");
+      } else if (r.action === "batch") {
+        cmd = new Cmd("/user-manager user add-batch-users")
+          .set("username-prefix", r.prefix)
+          .set("number-of-users", r.count)
+          .set("username-length", 10)
+          .set("password-length", 16)
+          .set("password-characters", "uppercase,lowercase,numbers")
+          .bool("disabled", true);
+      } else {
+        cmd = new Cmd("/user-manager generate-report")
+          .set("columns", "uptime,download,upload")
+          .set("report-template", "report_default.html");
+      }
+      try {
+        const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+        if (looksLikeError(raw)) return "Error: User Manager request rejected.";
+        return "Request submitted. Check User Manager and protect any generated files.";
+      } catch {
+        return "Error: Unconfirmed request. Verify generated records or files before retrying.";
+      }
+    },
+  }),
 ];
 
 // User Manager ships as a separate, optional package.

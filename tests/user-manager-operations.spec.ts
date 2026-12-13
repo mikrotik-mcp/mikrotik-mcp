@@ -56,3 +56,24 @@ test("User Manager backups check a unique .umb file and never request overwrite"
   expect(command.mock.calls[2]?.[0]).toBe("/user-manager database save name=lab-backup");
   expect(command.mock.calls[3]?.[0]).toBe("/file print count-only where name=lab-backup.umb");
 });
+
+test.each([
+  [{ action: "report" }, "report", "generate-report columns=uptime,download,upload"],
+  [
+    { action: "voucher", id: "*A", user: "alice", private_storage: true },
+    "voucher *A alice",
+    "generate-voucher numbers=*A",
+  ],
+  [{ action: "batch", prefix: "staff", count: 2 }, "batch staff 2", "disabled=yes"],
+] as const)("User Manager %j suppresses raw results", async (request, confirm_target, expected) => {
+  expect(await run("prepare_user_manager_output", { request, confirm_target: "other" })).toMatch(
+    /^Error/,
+  );
+  expect(command).not.toHaveBeenCalled();
+  if (request.action === "voucher") command.mockResolvedValueOnce("1");
+  command.mockResolvedValueOnce("private-value");
+  const result = await run("prepare_user_manager_output", { request, confirm_target });
+  expect(result).toContain("submitted");
+  expect(result).not.toContain("private-value");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(expected);
+});

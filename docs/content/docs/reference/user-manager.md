@@ -30,6 +30,7 @@ description: "Built-in RADIUS server: users, profiles, routers (NAS), limitation
 - [List User Manager Profile Limitations](#list_user_manager_profile_limitations)
 - [Link a User Manager Limitation to a Profile](#add_user_manager_profile_limitation)
 - [Back up the User Manager database](#save_user_manager_database)
+- [Prepare a User Manager report, voucher or disabled accounts](#prepare_user_manager_output)
 
 ## get_user_manager_settings
 
@@ -343,3 +344,14 @@ Save the RADIUS User Manager database to a new .umb file on the router. This sen
 | --------- | -------- | ------------------------------------------------------ |
 | `name`    | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,100}$"}` |
 | `confirm` | Yes      | `{"type":"boolean"}`                                   |
+
+## prepare_user_manager_output
+
+**Prepare a User Manager report, voucher or disabled accounts** · Risk: **dangerous**
+
+Generate a local report with uptime and traffic columns, one printable voucher for a verified user, or a batch of up to 20 disabled accounts with generated passwords. A voucher file contains credentials. Keep generated files private. No account activation or file content returned.
+
+| Parameter        | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request`        | Yes      | `{"oneOf":[{"type":"object","properties":{"action":{"type":"string","const":"report"}},"required":["action"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"voucher"},"id":{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"},"user":{"type":"string","minLength":1,"maxLength":64},"private_storage":{"type":"boolean","const":true}},"required":["action","id","user","private_storage"],"additionalProperties":false},{"type":"object","properties":{"action":{"type":"string","const":"batch"},"prefix":{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_-]{0,15}$"},"count":{"type":"integer","minimum":1,"maximum":20}},"required":["action","prefix","count"],"additionalProperties":false}]}` |
+| `confirm_target` | Yes      | Repeat report, voucher ID username, or batch prefix count, separated by spaces. `{"type":"string"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

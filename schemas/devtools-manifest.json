@@ -1941,7 +1941,8 @@
         "list_user_manager_sessions",
         "list_user_manager_profile_limitations",
         "add_user_manager_profile_limitation",
-        "save_user_manager_database"
+        "save_user_manager_database",
+        "prepare_user_manager_output"
       ]
     },
     {
@@ -11318,6 +11319,16 @@
     },
     {
       "name": "save_user_manager_database",
+      "module": "user-manager",
+      "group": "AAA",
+      "noDevice": false,
+      "requires": {
+        "packages": ["user-manager"]
+      },
+      "ui": null
+    },
+    {
+      "name": "prepare_user_manager_output",
       "module": "user-manager",
       "group": "AAA",
       "noDevice": false,

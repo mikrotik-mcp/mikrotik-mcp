@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "prepare_user_manager_output",
+  "type": "object",
+  "properties": {
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "report"
+            }
+          },
+          "required": ["action"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "voucher"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^\\*[0-9A-Fa-f]+$"
+            },
+            "user": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "private_storage": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": ["action", "id", "user", "private_storage"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "batch"
+            },
+            "prefix": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}$"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "required": ["action", "prefix", "count"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat report, voucher ID username, or batch prefix count, separated by spaces."
+    }
+  },
+  "required": ["request", "confirm_target"],
+  "additionalProperties": false
+}
