@@ -998,4 +998,49 @@ export const ipsecTools: ToolModule = [
       return "Disconnection requested for all IPsec peers. Recheck active peers because tunnels can renegotiate immediately.";
     },
   }),
+  defineTool({
+    name: "update_ipsec_identity",
+
+    title: "Edit an IPsec identity",
+    annotations: DANGEROUS,
+    description:
+      "Change a peer, certificate binding, mode configuration or policy generation on one identity. Leaves authentication secrets unchanged. May break tunnel negotiation. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      confirm: z.boolean(),
+      unset: z.array(z.literal("comment")).max(1).optional(),
+      peer: z.string().min(1).max(128).optional(),
+      certificate: z.string().min(1).max(128).optional(),
+      remote_certificate: z.string().min(1).max(128).optional(),
+      mode_config: z.string().min(1).max(128).optional(),
+      generate_policy: z.enum(["no", "port-override", "port-strict"]).optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().max(512).optional(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Explicit confirmation required.";
+      if (a.unset?.length && a.comment !== undefined)
+        return "Error: Cannot set and clear the comment together.";
+
+      const cmd = new Cmd("/ip ipsec identity set").set("numbers", a.id);
+      const before = cmd.build();
+      if (a.peer !== undefined) cmd.set("peer", a.peer);
+      if (a.certificate !== undefined) cmd.set("certificate", a.certificate);
+      if (a.remote_certificate !== undefined) cmd.set("remote-certificate", a.remote_certificate);
+      if (a.mode_config !== undefined) cmd.set("mode-config", a.mode_config);
+      if (a.generate_policy !== undefined) cmd.set("generate-policy", a.generate_policy);
+      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      cmd.unset(a.unset);
+      if (cmd.build() === before) return "Error: No changes requested.";
+      const check = new Cmd("/ip ipsec identity print count-only where").set(".id", a.id).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Row missing or inaccessible.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Edit unconfirmed. Refresh the table before retrying.";
+      return "Edit accepted. Read the row again to confirm effective values.";
+    },
+  }),
 ];

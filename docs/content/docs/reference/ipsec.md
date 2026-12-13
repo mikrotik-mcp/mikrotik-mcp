@@ -32,6 +32,7 @@ description: "IPsec IKEv1/IKEv2: profiles, peers, identities, proposals, policie
 - [Get IPsec Subsystem Statistics](#get_ipsec_statistics)
 - [Edit one IPsec policy](#update_ipsec_policy)
 - [Disconnect all active IPsec peers](#disconnect_all_ipsec_peers)
+- [Edit an IPsec identity](#update_ipsec_identity)
 
 ## create_ipsec_profile
 
@@ -392,3 +393,22 @@ This RouterOS operation disconnects ALL remote IPsec peers. There is no single-p
 | ---------------- | -------- | -------------------------------------------------- |
 | `expected_count` | Yes      | `{"type":"integer","minimum":1,"maximum":1000000}` |
 | `confirm_all`    | Yes      | `{"type":"boolean","const":true}`                  |
+
+## update_ipsec_identity
+
+**Edit an IPsec identity** · Risk: **dangerous**
+
+Change a peer, certificate binding, mode configuration or policy generation on one identity. Leaves authentication secrets unchanged. May break tunnel negotiation. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.
+
+| Parameter            | Required | Definition                                                                  |
+| -------------------- | -------- | --------------------------------------------------------------------------- |
+| `id`                 | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                           |
+| `confirm`            | Yes      | `{"type":"boolean"}`                                                        |
+| `unset`              | No       | `{"maxItems":1,"type":"array","items":{"type":"string","const":"comment"}}` |
+| `peer`               | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
+| `certificate`        | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
+| `remote_certificate` | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
+| `mode_config`        | No       | `{"type":"string","minLength":1,"maxLength":128}`                           |
+| `generate_policy`    | No       | `{"type":"string","enum":["no","port-override","port-strict"]}`             |
+| `disabled`           | No       | `{"type":"boolean"}`                                                        |
+| `comment`            | No       | `{"type":"string","maxLength":512}`                                         |

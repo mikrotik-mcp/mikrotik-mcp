@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_ipsec_identity",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "confirm": {
+      "type": "boolean"
+    },
+    "unset": {
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "const": "comment"
+      }
+    },
+    "peer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "certificate": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "remote_certificate": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "mode_config": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "generate_policy": {
+      "type": "string",
+      "enum": ["no", "port-override", "port-strict"]
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string",
+      "maxLength": 512
+    }
+  },
+  "required": ["id", "confirm"],
+  "additionalProperties": false
+}

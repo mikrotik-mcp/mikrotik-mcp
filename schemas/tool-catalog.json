@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1252,
+  "toolCount": 1253,
   "tools": [
     {
       "name": "create_client_check",
@@ -29946,6 +29946,70 @@
           }
         },
         "required": ["expected_count", "confirm_all"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_ipsec_identity",
+      "title": "Edit an IPsec identity",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Change a peer, certificate binding, mode configuration or policy generation on one identity. Leaves authentication secrets unchanged. May break tunnel negotiation. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "unset": {
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "const": "comment"
+            }
+          },
+          "peer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "certificate": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "remote_certificate": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "mode_config": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "generate_policy": {
+            "type": "string",
+            "enum": ["no", "port-override", "port-strict"]
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": ["id", "confirm"],
         "additionalProperties": false
       }
     },
