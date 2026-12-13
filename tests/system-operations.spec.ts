@@ -48,3 +48,11 @@ test("package application requires reboot acknowledgement and the complete pendi
   expect(await run(apply, input)).toContain("requested");
   expect(command.mock.calls[2]?.[0]).toBe("/system package apply-changes");
 });
+
+test("direct package handler requires confirmation even without registry parsing", async () => {
+  const tool = moduleCatalog
+    .flatMap((m) => m.tools)
+    .find((t) => t.name === "apply_routeros_package_changes")!;
+  expect(await tool.handler({ packages: ["extra"] } as never, ctx)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+});

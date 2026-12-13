@@ -362,6 +362,7 @@ export const systemTools: ToolModule = [
       confirm_reboot: z.literal(true),
     },
     async handler(a, ctx) {
+      if (a.confirm_reboot !== true) return "Error: Confirm the reboot explicitly.";
       const read = new Cmd(
         ":foreach item in=[/system package find] do={ :if ([:len [/system package get $item scheduled]]>0) do={ :put [/system package get $item name] } }",
       );
@@ -372,7 +373,7 @@ export const systemTools: ToolModule = [
         .split(/\r?\n/)
         .map((x) => x.trim())
         .sort();
-      const expected = [...a.packages].sort();
+      const expected = [...(a.packages as string[])].sort();
       if (
         new Set(expected).size !== expected.length ||
         names.length !== expected.length ||
