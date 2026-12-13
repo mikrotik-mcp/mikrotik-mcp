@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "test_wireless_alignment_audio",
+  "type": "object",
+  "properties": {
+    "test_value": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "confirm_audible_test": {
+      "type": "boolean",
+      "const": true
+    }
+  },
+  "required": ["test_value", "confirm_audible_test"],
+  "additionalProperties": false
+}

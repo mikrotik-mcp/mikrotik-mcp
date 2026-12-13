@@ -1322,4 +1322,26 @@ For legacy systems:
       return raw;
     },
   }),
+  defineTool({
+    name: "test_wireless_alignment_audio",
+
+    title: "Test legacy wireless alignment audio",
+    annotations: WRITE,
+    description:
+      "Play one alignment audio test on a legacy wireless device with the wireless-rep package. Sends one numeric test value without changing antenna alignment or starting a scan. Confirm someone onsite expects the sound.",
+    inputSchema: {
+      test_value: z.number().int().min(1).max(10),
+      confirm_audible_test: z.literal(true),
+    },
+    async handler(a, ctx) {
+      const response = await executeMikrotikCommand(
+        new Cmd("/interface wireless align test-audio").set("test-value", a.test_value).build(),
+        ctx,
+        { maxMs: 5000 },
+      );
+      if (looksLikeError(response))
+        return "Error: Alignment audio test rejected. Verify legacy wireless-rep support.";
+      return "Alignment test requested. Confirm the sound onsite.";
+    },
+  }),
 ];

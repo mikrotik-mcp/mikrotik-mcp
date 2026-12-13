@@ -438,6 +438,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("interface wireless align test-audio", "test_wireless_alignment_audio");
 tableRoutes.set("certificate scep-server otp generate", "manage_local_certificate_access");
 tableRoutes.set("certificate card-reinstall", "manage_local_certificate_access");
 tableRoutes.set("certificate card-verify", "manage_local_certificate_access");

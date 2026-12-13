@@ -29,6 +29,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [List Wi-Fi Regulatory Countries](#list_wifi_countries)
 - [Read Wi-Fi radio regulatory ranges](#get_wifi_radio_reg_info)
 - [Read legacy wireless country and channel information](#get_legacy_wireless_info)
+- [Test legacy wireless alignment audio](#test_wireless_alignment_audio)
 
 ## create_wireless_interface
 
@@ -351,3 +352,14 @@ Read /interface wireless info on legacy drivers. List countries, obtain country 
 | `dfs_mode`       | No       | `{"type":"string","minLength":1}`                                                                                       |
 | `frequency_mode` | No       | `{"type":"string","minLength":1}`                                                                                       |
 | `installation`   | No       | `{"type":"string","minLength":1}`                                                                                       |
+
+## test_wireless_alignment_audio
+
+**Test legacy wireless alignment audio** · Risk: **write**
+
+Play one alignment audio test on a legacy wireless device with the wireless-rep package. Sends one numeric test value without changing antenna alignment or starting a scan. Confirm someone onsite expects the sound.
+
+| Parameter              | Required | Definition                                    |
+| ---------------------- | -------- | --------------------------------------------- |
+| `test_value`           | Yes      | `{"type":"integer","minimum":1,"maximum":10}` |
+| `confirm_audible_test` | Yes      | `{"type":"boolean","const":true}`             |

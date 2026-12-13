@@ -460,7 +460,8 @@
         "update_wireless_interface",
         "list_wifi_countries",
         "get_wifi_radio_reg_info",
-        "get_legacy_wireless_info"
+        "get_legacy_wireless_info",
+        "test_wireless_alignment_audio"
       ]
     },
     {
@@ -4741,6 +4742,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "test_wireless_alignment_audio",
+      "module": "wireless",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "tune_wifi_channel",

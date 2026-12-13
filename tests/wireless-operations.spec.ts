@@ -49,3 +49,15 @@ test("legacy wireless information is a bounded info lookup, including zero anten
     expect(command.mock.calls.at(-1)?.[0]).toBe(`/interface wireless info ${topic}${tail}`);
   }
 });
+
+test("alignment audio sends only the bounded test value", async () => {
+  const name = "test_wireless_alignment_audio";
+  await expect(run(name, { test_value: 4 })).rejects.toThrow();
+  await expect(run(name, { test_value: 123, confirm_audible_test: true })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("bad command name test-audio");
+  const input = { test_value: 2, confirm_audible_test: true };
+  expect(await run(name, input)).toContain("onsite");
+  expect(command.mock.calls[0]?.[0]).toBe("/interface wireless align test-audio test-value=2");
+  expect(await run(name, input)).toMatch(/^Error/);
+});
