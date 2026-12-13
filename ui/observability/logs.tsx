@@ -11,7 +11,7 @@ import {
   ScrollText,
   Star,
 } from "lucide-react";
-import { api } from "./api";
+import { api, withToken } from "./api";
 import { Checkbox, DetailList, RowDrawer } from "./kit";
 import {
   MonitorButton,
@@ -21,7 +21,7 @@ import {
   MonitorSelect,
   PageIntro,
 } from "./monitoring-ui";
-import { appendEarlier, levels, matchLogs, mergeLogs, pollLogs } from "./logs-lib";
+import { appendEarlier, levels, matchLogs, mergeLogs, followLogs } from "./logs-lib";
 import type { BufferState, LogRow, Snapshot } from "./logs-lib";
 import "./logs.css";
 
@@ -43,8 +43,6 @@ const windows = [
   { value: "60", label: "Last hour" },
   { value: "1440", label: "Last 24 hours" },
 ];
-const speeds = [5, 10, 30].map((v) => ({ value: String(v), label: `Every ${v}s` }));
-
 function download(rows: LogRow[]) {
   const file = new Blob(
     [
@@ -109,7 +107,7 @@ function denied(err: Error) {
   return "status" in err && (err.status === 401 || err.status === 403);
 }
 
-/** Stop work on hidden pages, navigation, pause and source changes. */
+/** Stop streams on navigation, pause and source changes. */
 function useSources() {
   const [catalog, setCatalog] = useState<Sources>();
   const [error, setError] = useState("");
@@ -177,15 +175,9 @@ function useSources() {
       }
     }
   }
-  const [speed, setSpeed] = useState("5");
+
   const [paused, pause] = useState(false);
-  const [hidden, hide] = useState(document.hidden);
   const [reload, retry] = useState(0);
-  useEffect(() => {
-    const visibility = () => hide(document.hidden);
-    document.addEventListener("visibilitychange", visibility);
-    return () => document.removeEventListener("visibilitychange", visibility);
-  }, []);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -209,29 +201,61 @@ function useSources() {
     );
     return () => controller.abort();
   }, [reload, select]);
+  // Adding a router must not reconnect the streams that are already open.
+  const streams = useRef(new Map<string, () => void>());
   useEffect(() => {
-    if (paused || hidden || error || !selected.length) return;
-    return pollLogs(
-      selected,
-      Number(speed) * 1000,
-      (name, signal) => api<Snapshot>(`/api/logs?device=${encodeURIComponent(name)}`, signal),
-      (device, result) => {
-        const now = Date.now();
-        update((old) => {
-          if (!old.selected.includes(device)) return old;
-          const prior = old.data.get(device);
-          const updated =
-            result instanceof Error
-              ? {
-                  ...(denied(result) ? { rows: [] } : (prior ?? { rows: [] })),
-                  error: result.message,
-                }
-              : mergeLogs(device, prior, result, now);
-          return retain(old, new Map(old.data).set(device, updated));
-        });
-      },
-    );
-  }, [selected, speed, paused, hidden, error]);
+    const active = streams.current;
+    return () => {
+      active.forEach((stop) => stop());
+      active.clear();
+    };
+  }, [reload]);
+  useEffect(() => {
+    const active = streams.current;
+    const wanted = paused || error ? [] : selected;
+    for (const [name, stop] of active)
+      if (!wanted.includes(name)) {
+        stop();
+        active.delete(name);
+      }
+    for (const device of wanted) {
+      if (active.has(device)) continue;
+      update((old) => {
+        const prior = old.data.get(device);
+        if (!prior) return old;
+        return {
+          ...old,
+          data: new Map(old.data).set(device, { ...prior, error: undefined, updated: undefined }),
+        };
+      });
+      const url = new URL(
+        withToken(`/api/logs/live?device=${encodeURIComponent(device)}`),
+        location.href,
+      );
+      url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      active.set(
+        device,
+        followLogs(
+          () => new WebSocket(url),
+          (result) => {
+            const now = Date.now();
+            update((old) => {
+              if (!old.selected.includes(device)) return old;
+              const prior = old.data.get(device);
+              const next =
+                result.type === "error"
+                  ? {
+                      ...(result.clear ? { rows: [] } : (prior ?? { rows: [] })),
+                      error: result.message,
+                    }
+                  : mergeLogs(device, prior, result, now, result.type === "append");
+              return retain(old, new Map(old.data).set(device, next));
+            });
+          },
+        ),
+      );
+    }
+  }, [selected, paused, error, reload]);
   return {
     catalog,
     error,
@@ -242,8 +266,7 @@ function useSources() {
     select,
     toggleStar,
     open,
-    speed,
-    setSpeed,
+
     paused,
     pause,
     reload: () => retry((n) => n + 1),
@@ -264,8 +287,7 @@ export function LogsView() {
     detail,
     open,
     toggleStar,
-    speed,
-    setSpeed,
+
     paused,
     pause,
     reload,
@@ -345,15 +367,9 @@ export function LogsView() {
           paused || !selected.length ? "default" : problems ? "warn" : healthy ? "good" : "brand"
         }
         title={status}
-        lead={`${healthy} of ${selected.length} routers reporting${last ? ` · Updated ${clock.format(last)}` : ""}`}
+        lead={`${healthy} of ${selected.length} routers · WebSocket${last ? ` · Updated ${clock.format(last)}` : ""}`}
         controls={
           <>
-            <MonitorSelect
-              label="Refresh interval"
-              value={speed}
-              onChange={setSpeed}
-              options={speeds}
-            />
             <MonitorButton
               icon={paused ? <Play /> : <Pause />}
               variant={paused ? "primary" : "glass"}
@@ -580,7 +596,7 @@ export function LogsView() {
               {!selected.length
                 ? "Select one or more routers to follow their logs."
                 : problems && !healthy
-                  ? "Check each router’s status. Live reads retry automatically."
+                  ? "Check the router status and SSH access."
                   : null}
             </MonitorEmpty>
           )}

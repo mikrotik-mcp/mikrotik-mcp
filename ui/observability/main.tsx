@@ -536,7 +536,7 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
   logs: {
     what: "Search recent RouterOS messages across the routers you select.",
     tips: [
-      "Each refresh reads up to 200 recent entries per router. The page keeps the latest 1,000 per source.",
+      "WebSocket streams new messages after the latest 200 per router. The page keeps 1,000 per source.",
       "Times use your browser’s zone and the router’s current UTC offset. Check the original time in message details.",
       "Pause to inspect a busy list. Changing pages clears the buffer and stars.",
     ],

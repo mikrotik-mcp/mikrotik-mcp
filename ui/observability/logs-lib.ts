@@ -13,17 +13,18 @@ export type BufferState = {
   historyError?: string;
 };
 
-/** Keep repeated messages with distinct RouterOS IDs and discard overlapping poll results. */
+/** Keep repeated messages with distinct RouterOS IDs and discard overlapping history and live results. */
 export function mergeLogs(
   device: string,
   previous: BufferState | undefined,
   data: Snapshot,
   now: number,
+  append = false,
 ): BufferState {
   const seen = new Set<string>();
   const rows: LogRow[] = [];
   for (const raw of data.rows.slice().reverse()) {
-    const key = JSON.stringify([device, raw.id, raw.time, raw.topics, raw.message]);
+    const key = JSON.stringify([device, raw.id, raw.time, raw.topics, raw.message.trimEnd()]);
     if (seen.has(key)) continue;
     seen.add(key);
     const level = levels.find((l) => raw.topics.includes(l)) ?? "other";
@@ -31,7 +32,8 @@ export function mergeLogs(
   }
   const prior = previous?.rows[0];
   const gap =
-    previous?.gap || Boolean(prior && data.total > data.rows.length && !seen.has(prior.key));
+    previous?.gap ||
+    Boolean(!append && prior && data.total > data.rows.length && !seen.has(prior.key));
   for (const row of previous?.rows ?? []) {
     if (rows.length >= 1000) break;
     if (!seen.has(row.key)) rows.push(row);
@@ -45,7 +47,7 @@ export function mergeLogs(
   };
 }
 
-/** Backfill without replacing a newer poll or pushing recent messages out of the window. */
+/** Backfill without replacing a newer event or pushing recent messages out of the window. */
 export function appendEarlier(device: string, previous: BufferState, data: Snapshot): BufferState {
   const page = mergeLogs(device, undefined, data, 0);
   const seen = new Set(previous.rows.map((r) => r.key));
@@ -85,47 +87,54 @@ export function matchLogs(rows: LogRow[], filters: Filters, stars: ReadonlySet<s
     .sort((a, b) => (b.timestamp ?? -Infinity) - (a.timestamp ?? -Infinity));
 }
 
-/** Poll routers independently with bounded concurrency. A slow source never starts a second request. */
-export function pollLogs(
-  devices: string[],
-  interval: number,
-  read: (device: string, signal: AbortSignal) => Promise<Snapshot>,
-  receive: (device: string, result: Snapshot | Error) => void,
-) {
-  const controller = new AbortController();
-  const pending = [...devices];
-  const timers = new Set<ReturnType<typeof setTimeout>>();
-  let active = 0;
-  function drain() {
-    while (active < 4 && pending.length && !controller.signal.aborted) {
-      const device = pending.shift()!;
-      active++;
-      void read(device, controller.signal)
-        .then(
-          (result) => {
-            if (!controller.signal.aborted) receive(device, result);
-          },
-          (err: unknown) => {
-            if (!controller.signal.aborted)
-              receive(device, err instanceof Error ? err : new Error("Log read failed."));
-          },
-        )
-        .finally(() => {
-          active--;
-          if (controller.signal.aborted) return;
-          const timer = setTimeout(() => {
-            timers.delete(timer);
-            pending.push(device);
-            drain();
-          }, interval);
-          timers.add(timer);
-          drain();
-        });
-    }
+type FeedEvent =
+  | ({ type: "snapshot" | "append" } & Snapshot)
+  | { type: "error"; message: string; clear: boolean };
+
+/** Reopen only after a disconnect. A healthy feed has no timer or HTTP fallback. */
+export function followLogs(connect: () => WebSocket, receive: (event: FeedEvent) => void) {
+  let closed = false;
+  let socket: WebSocket;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let delay = 1000;
+  function start() {
+    socket = connect();
+    socket.onmessage = (event) => {
+      if (closed) return;
+      let frame: FeedEvent;
+      try {
+        frame = JSON.parse(event.data);
+      } catch {
+        socket.close();
+        return;
+      }
+      if (frame.type === "snapshot" || frame.type === "append") {
+        delay = 1000;
+        receive(frame);
+      }
+    };
+    socket.onclose = ({ code }) => {
+      if (closed) return;
+      const clear = code === 1008;
+      const unsupported = code === 1003;
+      receive({
+        type: "error",
+        clear,
+        message: clear
+          ? "Access lost. Reload routers."
+          : unsupported
+            ? "Live logs require SSH."
+            : `Disconnected. Retrying in ${delay / 1000}s.`,
+      });
+      if (clear || unsupported) return;
+      retry = setTimeout(start, delay);
+      delay = Math.min(30000, delay * 2);
+    };
   }
-  drain();
+  start();
   return () => {
-    controller.abort();
-    timers.forEach(clearTimeout);
+    closed = true;
+    clearTimeout(retry);
+    socket.close();
   };
 }

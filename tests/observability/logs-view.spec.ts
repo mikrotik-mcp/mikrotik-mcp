@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { appendEarlier, mergeLogs, matchLogs, pollLogs } from "../../ui/observability/logs-lib";
+import { appendEarlier, mergeLogs, matchLogs, followLogs } from "../../ui/observability/logs-lib";
 import type { Snapshot, BufferState } from "../../ui/observability/logs-lib";
 
 const sample = (id: number, topics = ["system", "info"]) => ({
@@ -65,29 +65,39 @@ test("combines literal search, router, severity, topic, time and stars before ex
   expect(matchLogs(all, { ...filters, query: "west" }, starred)).toEqual(b.rows);
 });
 
-test("slow and failing routers do not stall peers, overlap polls or deliver stale results after pause", async () => {
+test("live deltas preserve history and do not imply a gap", () => {
+  const page = mergeLogs("east", undefined, batch(50, 200), 1);
+  const delta = mergeLogs("east", page, batch(250, 1), 2, true);
+  expect(delta.gap).toBeFalsy();
+  expect(delta.older).toBe(true);
+  expect(delta.rows).toHaveLength(201);
+});
+test("a healthy socket never polls, failures back off, and pause cancels retries", async () => {
   vi.useFakeTimers();
-  const slow = Promise.withResolvers<Snapshot>();
-  const ready = batch(0, 1);
-  const read = vi.fn(async (name: string, signal: AbortSignal) => {
-    if (signal.aborted) throw new Error("cancelled");
-    if (name === "slow") return slow.promise;
-    if (name === "down") throw new Error("offline");
-    return ready;
-  });
-  const receive = vi.fn();
-  const stop = pollLogs(["slow", "down", "a", "b", "c", "d"], 5000, read, receive);
-  expect(read).toHaveBeenCalledTimes(4);
-  await vi.advanceTimersByTimeAsync(5100);
-  expect(read.mock.calls.filter(([name]) => name === "slow")).toHaveLength(1);
-  expect(receive).toHaveBeenCalledWith("down", expect.any(Error));
-  expect(receive).toHaveBeenCalledWith("d", ready);
-  expect(receive).toHaveBeenCalledTimes(10);
+  const connect = vi.fn(() => ({ close: vi.fn() }) as unknown as WebSocket),
+    receive = vi.fn();
+  const stop = followLogs(connect, receive);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(connect).toHaveBeenCalledOnce();
+  const socket = connect.mock.results[0].value;
+  socket.onmessage({ data: JSON.stringify({ type: "snapshot", ...batch(0, 1) }) });
+  socket.onclose({ code: 1006 });
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(connect).toHaveBeenCalledTimes(2);
+  const second = connect.mock.results[1].value;
+  second.onclose({ code: 1006 });
   stop();
-  expect(read.mock.calls[0]?.[1].aborted).toBe(true);
-  slow.resolve(ready);
-  await vi.advanceTimersByTimeAsync(10000);
-  expect(receive).toHaveBeenCalledTimes(10);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(connect).toHaveBeenCalledTimes(2);
+  expect(receive).toHaveBeenCalledTimes(3);
+});
+test("revoked streams clear local data without retry", () => {
+  vi.useFakeTimers();
+  const socket = {} as WebSocket,
+    receive = vi.fn();
+  followLogs(() => socket, receive);
+  socket.onclose?.({ code: 1008 } as CloseEvent);
+  expect(receive).toHaveBeenCalledWith(expect.objectContaining({ clear: true }));
   expect(vi.getTimerCount()).toBe(0);
 });
 
