@@ -11,6 +11,7 @@ description: "Global IPv4 kernel settings: FastPath/FastTrack status and counter
 - [Update Firewall Connection Tracking Settings](#update_connection_tracking_settings)
 - [List Active Firewall Connections](#list_firewall_connections)
 - [List IPv6 Firewall Connections](#list_ipv6_firewall_connections)
+- [Remove a Tracked Firewall Connection](#remove_firewall_connections)
 
 ## get_ip_settings
 
@@ -132,3 +133,15 @@ Read /ipv6 firewall connection print with exact protocol, ports, TCP state, mark
 | `reply_dst_address_filter` | No       | Reply destination address pattern `{"type":"string"}`                                                   |
 | `seen_reply`               | No       | `{"type":"boolean"}`                                                                                    |
 | `assured`                  | No       | `{"type":"boolean"}`                                                                                    |
+
+## remove_firewall_connections
+
+**Remove a Tracked Firewall Connection** · Risk: **destructive**
+
+Remove exactly one live IPv4 or IPv6 connection tracking entry by stable .id. Obtain a fresh ID via list_firewall_connections or list_ipv6_firewall_connections with show_ids=true. May interrupt traffic, including management sessions. No bulk deletion.
+
+| Parameter       | Required | Definition                                                     |
+| --------------- | -------- | -------------------------------------------------------------- |
+| `family`        | Yes      | `{"type":"string","enum":["ipv4","ipv6"]}`                     |
+| `connection_id` | Yes      | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                 |
+| `confirm`       | Yes      | Explicitly confirm ending this connection `{"type":"boolean"}` |

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1220,
+  "toolCount": 1221,
   "tools": [
     {
       "name": "create_client_check",
@@ -9320,6 +9320,37 @@
           }
         },
         "required": ["fasttrack_only", "count_only", "limit", "show_ids", "detail"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_firewall_connections",
+      "title": "Remove a Tracked Firewall Connection",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Remove exactly one live IPv4 or IPv6 connection tracking entry by stable .id. Obtain a fresh ID via list_firewall_connections or list_ipv6_firewall_connections with show_ids=true. May interrupt traffic, including management sessions. No bulk deletion.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "string",
+            "enum": ["ipv4", "ipv6"]
+          },
+          "connection_id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-f]+$"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Explicitly confirm ending this connection"
+          }
+        },
+        "required": ["family", "connection_id", "confirm"],
         "additionalProperties": false
       }
     },

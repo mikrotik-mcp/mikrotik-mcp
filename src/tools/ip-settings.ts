@@ -2,7 +2,7 @@
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
+import { WRITE_IDEMPOTENT, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
@@ -275,6 +275,34 @@ export const ipSettingsTools: ToolModule = [
     inputSchema: { ...connectionFilters },
     async handler(a, ctx) {
       return readConnections("/ipv6", a, ctx);
+    },
+  }),
+  defineTool({
+    name: "remove_firewall_connections",
+    title: "Remove a Tracked Firewall Connection",
+    annotations: DESTRUCTIVE,
+    description:
+      "Remove exactly one live IPv4 or IPv6 connection tracking entry by stable .id. Obtain a fresh ID via list_firewall_connections or list_ipv6_firewall_connections with show_ids=true. May interrupt traffic, including management sessions. No bulk deletion.",
+    inputSchema: {
+      family: z.enum(["ipv4", "ipv6"]),
+      connection_id: z.string().regex(/^\*[0-9a-f]+$/i),
+      confirm: z.boolean().describe("Explicitly confirm ending this connection"),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm)
+        return "Error: Set confirm=true only after reviewing the selected connection.";
+      const path = a.family === "ipv6" ? "/ipv6 firewall connection" : "/ip firewall connection";
+      const check = new Cmd(`${path} print count-only where`).set(".id", a.connection_id).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Connection expired or unavailable. Refresh the table.";
+      const result = await executeMikrotikCommand(
+        new Cmd(`${path} remove`).set("numbers", a.connection_id).build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: RouterOS rejected connection removal.";
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "0")
+        return "Error: Connection removal not confirmed.";
+      return "The selected connection is absent. New traffic can create a new entry.";
     },
   }),
 ];

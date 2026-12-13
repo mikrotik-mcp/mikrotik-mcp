@@ -584,7 +584,8 @@
         "get_connection_tracking_settings",
         "update_connection_tracking_settings",
         "list_firewall_connections",
-        "list_ipv6_firewall_connections"
+        "list_ipv6_firewall_connections",
+        "remove_firewall_connections"
       ]
     },
     {
@@ -5063,6 +5064,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "remove_firewall_connections",
+      "module": "ip-settings",
+      "group": "Addressing & Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "create_ip_vrf",

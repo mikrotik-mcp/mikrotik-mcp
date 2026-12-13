@@ -27,3 +27,30 @@ test("rejects malformed or denied connection counts", async () => {
   for (const name of ["list_firewall_connections", "list_ipv6_firewall_connections"])
     expect(await run(name, { count_only: true })).toContain("Error:");
 });
+
+test.each(["ipv4", "ipv6"])("removes exactly one verified %s session", async (family) => {
+  const input = { family, connection_id: "*2A", confirm: true };
+  await expect(
+    run("remove_firewall_connections", { ...input, connection_id: "*1,*2" }),
+  ).rejects.toThrow();
+  expect(await run("remove_firewall_connections", { ...input, confirm: false })).toContain(
+    "Error:",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("remove_firewall_connections", input)).toContain("absent");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    `${family === "ipv6" ? "/ipv6" : "/ip"} firewall connection remove numbers=*2A`,
+  );
+});
+test("ignores an expired connection ID", async () => {
+  command.mockResolvedValueOnce("0");
+  expect(
+    await run("remove_firewall_connections", {
+      family: "ipv4",
+      connection_id: "*F",
+      confirm: true,
+    }),
+  ).toContain("expired");
+  expect(command).toHaveBeenCalledTimes(1);
+});

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "remove_firewall_connections",
+  "type": "object",
+  "properties": {
+    "family": {
+      "type": "string",
+      "enum": ["ipv4", "ipv6"]
+    },
+    "connection_id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-f]+$"
+    },
+    "confirm": {
+      "type": "boolean",
+      "description": "Explicitly confirm ending this connection"
+    }
+  },
+  "required": ["family", "connection_id", "confirm"],
+  "additionalProperties": false
+}
