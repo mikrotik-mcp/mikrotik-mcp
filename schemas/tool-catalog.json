@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1311,
+  "toolCount": 1312,
   "tools": [
     {
       "name": "create_client_check",
@@ -43173,6 +43173,32 @@
           }
         },
         "required": ["kind", "source_id", "name", "exclusive_lab", "confirm_copy"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "test_local_generator_fixture",
+      "title": "Run a one-frame generator self-test on an empty local bridge",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Check the local generator using only the pre-approved standard lab-selftest MAC fixture on mcp-bench. Requires an exclusive offline lab and the empty mcp-lab bridge. One 64-byte frame at one packet per second for at most one second. No streams, raw template, physical port, destination or rate input. Reports local generator counters only. Cannot measure path throughput.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "exclusive_lab": {
+            "type": "boolean",
+            "const": true
+          },
+          "confirm_fixture": {
+            "type": "string",
+            "const": "mcp-lab mcp-bench lab-selftest"
+          }
+        },
+        "required": ["exclusive_lab", "confirm_fixture"],
         "additionalProperties": false
       }
     },

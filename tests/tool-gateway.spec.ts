@@ -168,7 +168,6 @@ describe("invoke_tool", () => {
 test.each([
   "/interface/dot1x/server/active/add",
   "/ip proxy cache-contents add",
-  "/tool/traffic-generator/quick",
   "/interface bridge calea add",
   "/ip/firewall/calea/add",
   "/tool/calea/add",
@@ -216,3 +215,14 @@ test.each([
     expect(result).not.toContain("Inspection only");
   }
 });
+
+test.each(["/tool/traffic-generator/quick"])(
+  "CLI gateway routes local benchmark %s to a scoped executor",
+  async (path) => {
+    for (const query of [path, `/${path.slice(1).replaceAll("/", " ")}`]) {
+      const result = await run("find_tools", { query, limit: 1 });
+      expect(result).toContain("1. test_local_generator_fixture  [");
+      expect(result).not.toContain("Inspection only");
+    }
+  },
+);

@@ -55,3 +55,28 @@ test.each(["standard", "raw"])(
     expect(await run(tool, input)).toMatch(/^Error/);
   },
 );
+
+test("one-frame self-test requires an isolated bench and fixes the port, duration and size", async () => {
+  const tool = "test_local_generator_fixture",
+    input = { exclusive_lab: true, confirm_fixture: "mcp-lab mcp-bench lab-selftest" };
+  await expect(run(tool, { ...input, exclusive_lab: false })).rejects.toThrow();
+  await expect(run(tool, { ...input, confirm_fixture: "other" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  responses("1", "1");
+  expect(await run(tool, input)).toMatch(/^Error/);
+  expect(command.mock.calls.some(([s]) => s.includes(" quick "))).toBe(false);
+  responses(...isolated, "error: lab check failed");
+  expect(await run(tool, input)).toMatch(/^Error/);
+  responses(...isolated, "unexpected private text");
+  expect(await run(tool, input)).toMatch(/^Error/);
+  responses(...isolated, "Columns: TX-PACKET, RX-PACKET\nTX-PACKET RX-PACKET\n1 0");
+  expect(await run(tool, { ...input, pps: 500, port: "ether1" })).toContain("TX 1, RX 0");
+  const cmd = command.mock.calls.at(-1)![0];
+  expect(cmd).toContain("port=mcp-bench and comment=approved-offline-fixture and header-stack=mac");
+  expect(cmd).toContain("raw-packet-template print count-only where name=lab-selftest] = 0");
+  expect(cmd).toContain("bridge=mcp-lab or interface=mcp-lab] = 0");
+  expect(cmd).toContain(
+    "quick port=mcp-bench tx-template=lab-selftest packet-size=64 packet-count=1 pps=1 duration=1s proplist=tx-packet,rx-packet without-paging",
+  );
+  expect(cmd).not.toContain("ether1");
+});

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "test_local_generator_fixture",
+  "type": "object",
+  "properties": {
+    "exclusive_lab": {
+      "type": "boolean",
+      "const": true
+    },
+    "confirm_fixture": {
+      "type": "string",
+      "const": "mcp-lab mcp-bench lab-selftest"
+    }
+  },
+  "required": ["exclusive_lab", "confirm_fixture"],
+  "additionalProperties": false
+}

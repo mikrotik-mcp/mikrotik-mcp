@@ -342,4 +342,75 @@ export const trafficGeneratorTools: ToolModule = [
       return `Verified template ${a.name} on the local bench. No traffic started.`;
     },
   }),
+  defineTool({
+    name: "test_local_generator_fixture",
+
+    title: "Run a one-frame generator self-test on an empty local bridge",
+    annotations: DANGEROUS,
+    description:
+      "Check the local generator using only the pre-approved standard lab-selftest MAC fixture on mcp-bench. Requires an exclusive offline lab and the empty mcp-lab bridge. One 64-byte frame at one packet per second for at most one second. No streams, raw template, physical port, destination or rate input. Reports local generator counters only. Cannot measure path throughput.",
+    inputSchema: {
+      exclusive_lab: z.literal(true),
+      confirm_fixture: z.literal("mcp-lab mcp-bench lab-selftest"),
+    },
+    async handler(_a, ctx) {
+      if (!(await isolatedBench(ctx)))
+        return "Error: Expected an isolated local bench with no streams.";
+      const fixture = "lab-selftest";
+      const approved = new Cmd("/tool traffic-generator packet-template print count-only where")
+        .set("name", fixture)
+        .raw("and")
+        .set("port", labPort)
+        .raw("and")
+        .set("comment", labApproval)
+        .raw("and header-stack=mac")
+        .build();
+      const rawNames = new Cmd("/tool traffic-generator raw-packet-template print count-only where")
+        .set("name", fixture)
+        .build();
+      const binding = new Cmd("/tool traffic-generator port print count-only where")
+        .set("name", labPort)
+        .raw("and")
+        .set("interface", labBridge)
+        .build();
+      const ports = new Cmd("/interface bridge port print count-only where")
+        .set("bridge", labBridge)
+        .raw("or")
+        .set("interface", labBridge)
+        .build();
+      const sample = new Cmd("/tool traffic-generator quick")
+        .set("port", labPort)
+        .set("tx-template", fixture)
+        .set("packet-size", 64)
+        .set("packet-count", 1)
+        .set("pps", 1)
+        .set("duration", "1s")
+        .set("proplist", "tx-packet,rx-packet")
+        .raw("without-paging")
+        .build();
+      // Revalidate the exact on-device binding right at the point of use.
+      const cmd = new Cmd(":if").raw(
+        `(([${approved}] = 1) && ([${rawNames}] = 0) && ([${binding}] = 1) && ([${ports}] = 0) && ([/tool traffic-generator stream print count-only] = 0)) do={ ${sample} } else={ :error "lab check failed" }`,
+      );
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 5000 });
+      if (looksLikeError(result) || /lab check failed/i.test(result))
+        return "Error: Local benchmark rejected. Verify the approved fixture and lab isolation.";
+      const rows = result
+        .trim()
+        .split(/\r?\n/)
+        .map((x) => x.trim());
+      const index = rows.findLastIndex((x) => /^(?:#\s+)?TX-PACKET\s+RX-PACKET$/i.test(x));
+      const pair =
+        index < 0
+          ? undefined
+          : rows
+              .slice(index + 1)
+              .find((x) => /^(?:\d+\s+)?[01]\s+[01]$/.test(x))
+              ?.split(/\s+/)
+              .slice(-2);
+      if (!pair)
+        return "Error: No verified self-test counters. Inspect local status before retrying.";
+      return `Local fixture counters: TX ${pair[0]}, RX ${pair[1]}. No external connectivity tested.`;
+    },
+  }),
 ];

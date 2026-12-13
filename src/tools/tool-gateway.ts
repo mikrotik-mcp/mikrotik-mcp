@@ -228,12 +228,6 @@ for (const path of ["/interface/dot1x/server/active", "/ip/proxy/cache-contents"
     "read_routeros_table",
     path,
   ]);
-for (const path of ["/tool/traffic-generator/quick"])
-  inspectionOnly.set(path, [
-    "Live transmission is outside the template copy workflow.",
-    "read_routeros_table",
-    "/tool/traffic-generator/stats/stream",
-  ]);
 for (const path of ["/interface/bridge/calea/add", "/ip/firewall/calea/add", "/tool/calea/add"])
   inspectionOnly.set(path, [
     "Interception setup is outside the scoped tools.",

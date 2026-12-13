@@ -14,6 +14,7 @@ description: "Synthetic traffic: ports, streams and run control (`/tool traffic-
 - [Start Traffic Generator](#start_traffic_generator)
 - [Stop Traffic Generator](#stop_traffic_generator)
 - [Copy an approved traffic template inside a disconnected lab](#copy_lab_traffic_template)
+- [Run a one-frame generator self-test on an empty local bridge](#test_local_generator_fixture)
 
 ## add_traffic_generator_port
 
@@ -118,3 +119,14 @@ Add one standard or raw template by copying a pre-approved local fixture on the 
 | `name`          | Yes      | `{"type":"string","pattern":"^lab-[a-z][a-z0-9-]{0,30}$"}`                    |
 | `exclusive_lab` | Yes      | `{"type":"boolean","const":true}`                                             |
 | `confirm_copy`  | Yes      | Repeat kind, source .id and new name separated by spaces. `{"type":"string"}` |
+
+## test_local_generator_fixture
+
+**Run a one-frame generator self-test on an empty local bridge** · Risk: **dangerous**
+
+Check the local generator using only the pre-approved standard lab-selftest MAC fixture on mcp-bench. Requires an exclusive offline lab and the empty mcp-lab bridge. One 64-byte frame at one packet per second for at most one second. No streams, raw template, physical port, destination or rate input. Reports local generator counters only. Cannot measure path throughput.
+
+| Parameter         | Required | Definition                                                   |
+| ----------------- | -------- | ------------------------------------------------------------ |
+| `exclusive_lab`   | Yes      | `{"type":"boolean","const":true}`                            |
+| `confirm_fixture` | Yes      | `{"type":"string","const":"mcp-lab mcp-bench lab-selftest"}` |

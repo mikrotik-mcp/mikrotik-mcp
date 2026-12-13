@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1311,
+  "toolCount": 1312,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1766,7 +1766,8 @@
         "remove_traffic_generator_stream",
         "start_traffic_generator",
         "stop_traffic_generator",
-        "copy_lab_traffic_template"
+        "copy_lab_traffic_template",
+        "test_local_generator_fixture"
       ]
     },
     {
