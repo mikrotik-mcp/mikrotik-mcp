@@ -142,13 +142,21 @@ function nestedTool(tool: string, args: unknown) {
   return tool;
 }
 
+// Invalid fetch arguments may still be audited. Even an otherwise valid path
+// can contain a signed URL, so keep the method and source, never the URL.
+function auditInputFor(tool: string, args: unknown): unknown {
+  if (tool === "fetch_from_router" && args && typeof args === "object" && "url" in args)
+    return { ...args, url: REDACTED };
+  return redactContainerInput(tool, args);
+}
+
 /** Apply the underlying tool's field rules even to a recorded discovery wrapper. */
 export function auditArguments(tool: string, args: unknown, broad: boolean): unknown {
   const name = nestedTool(tool, args);
   if (name !== tool && args && typeof args === "object" && "arguments" in args) {
-    args = { ...args, arguments: redactContainerInput(name, args.arguments) };
+    args = { ...args, arguments: auditInputFor(name, args.arguments) };
   }
-  return redactValue(redactContainerInput(tool, args), broad);
+  return redactValue(auditInputFor(tool, args), broad);
 }
 
 export function auditOutput(tool: string, args: unknown, output: string, isError: boolean) {
@@ -156,6 +164,8 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
   const name = nestedTool(tool, args);
   if ((name === "get_tool_call" || name === "list_tool_calls") && !isError)
     return "History retrieved. Evidence is not duplicated in lookup history; inspect the requested call_id with get_tool_call to apply current access checks.";
+  if (name === "fetch_from_router" && isError)
+    return "Endpoint check failed. Details omitted from activity history.";
   if (name === "create_client_check")
     return "Client check created. Private invitation omitted from activity history.";
   if (/(?:^|_)container(?:_|$)/.test(name)) {

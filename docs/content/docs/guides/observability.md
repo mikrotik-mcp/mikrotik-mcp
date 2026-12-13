@@ -24,6 +24,8 @@ it records:
 
 ### Secrets are redacted
 
+For `fetch_from_router`, new activity records omit the entire URL and failure details, even for rejected input and calls through `invoke_tool`. A URL path can contain a signed link. The HTTP method and successful transfer summary remain available when body capture is enabled.
+
 The recorder masks known credential fields, including passwords, private keys,
 pre-shared keys, tokens and container environment values, before storing or
 streaming new events. This applies even when debugging with `redactInput=false`.
