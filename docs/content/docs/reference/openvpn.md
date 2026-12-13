@@ -22,6 +22,7 @@ description: "OpenVPN servers — legacy single + RouterOS 7.17 multi-server —
 - [Remove OpenVPN Client Interface](#remove_ovpn_client)
 - [Enable OpenVPN Client Interface](#enable_ovpn_client)
 - [Disable OpenVPN Client Interface](#disable_ovpn_client)
+- [Monitor an OpenVPN Client Once](#monitor_ovpn_client)
 
 ## analyze_ovpn_usage
 
@@ -288,3 +289,13 @@ Disable an active OpenVPN client interface by name (`/interface ovpn-client disa
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `name`    | Yes      | `{"type":"string"}` |
+
+## monitor_ovpn_client
+
+**Monitor an OpenVPN Client Once** · Risk: **read**
+
+Read one live /interface ovpn-client monitor once snapshot for a named outbound OpenVPN client, including status and negotiated connection details. Use get_ovpn_client for configuration or list_ovpn_sessions for inbound clients.
+
+| Parameter | Required | Definition                                                                    |
+| --------- | -------- | ----------------------------------------------------------------------------- |
+| `name`    | Yes      | Existing OpenVPN client interface name `{"type":"string","pattern":"^\\S+$"}` |

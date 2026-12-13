@@ -609,4 +609,25 @@ export const openvpnTools: ToolModule = [
       return `OpenVPN client '${a.name}' disabled successfully.`;
     },
   }),
+  defineTool({
+    name: "monitor_ovpn_client",
+    title: "Monitor an OpenVPN Client Once",
+    annotations: READ,
+    description:
+      "Read one live /interface ovpn-client monitor once snapshot for a named outbound OpenVPN client, including status and negotiated connection details. Use get_ovpn_client for configuration or list_ovpn_sessions for inbound clients.",
+    inputSchema: { name: interfaceName("Existing OpenVPN client interface name") },
+    async handler(a, ctx) {
+      const find = new Cmd("find").set("name", a.name).build();
+      const count = new Cmd("/interface ovpn-client print count-only where")
+        .set("name", a.name)
+        .build();
+      if ((await executeMikrotikCommand(count, ctx)).trim() !== "1")
+        return "Error: Could not identify a unique OpenVPN client.";
+      const cmd = new Cmd("/interface ovpn-client monitor").raw(`[${find}]`).raw("once");
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      if (looksLikeError(result) || isEmpty(result))
+        return "Error: No OpenVPN client status available.";
+      return redactSecrets(result);
+    },
+  }),
 ];

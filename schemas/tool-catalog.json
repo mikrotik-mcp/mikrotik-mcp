@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1208,
+  "toolCount": 1209,
   "tools": [
     {
       "name": "create_client_check",
@@ -29933,6 +29933,30 @@
         "properties": {
           "name": {
             "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "monitor_ovpn_client",
+      "title": "Monitor an OpenVPN Client Once",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read one live /interface ovpn-client monitor once snapshot for a named outbound OpenVPN client, including status and negotiated connection details. Use get_ovpn_client for configuration or list_ovpn_sessions for inbound clients.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Existing OpenVPN client interface name"
           }
         },
         "required": ["name"],

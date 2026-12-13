@@ -1775,7 +1775,8 @@
         "get_ovpn_client",
         "remove_ovpn_client",
         "enable_ovpn_client",
-        "disable_ovpn_client"
+        "disable_ovpn_client",
+        "monitor_ovpn_client"
       ]
     },
     {
@@ -10175,6 +10176,14 @@
     },
     {
       "name": "disable_ovpn_client",
+      "module": "openvpn",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "monitor_ovpn_client",
       "module": "openvpn",
       "group": "VPN & Tunneling",
       "noDevice": false,

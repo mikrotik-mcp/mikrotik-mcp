@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "monitor_ovpn_client",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Existing OpenVPN client interface name"
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}
