@@ -888,7 +888,7 @@ For legacy systems:
       const fields = V7_WIFI.includes(path)
         ? "action,interface,mac-address,disabled,signal-range,comment"
         : "authentication,forwarding,interface,mac-address,disabled,signal-range,comment";
-      const cmd = new Cmd(`${path} access-list print as-value`).set("proplist", fields);
+      const cmd = new Cmd(`${path} access-list print as-value`).set("proplist", `${fields},.id`);
       if (a.mac || a.interface)
         cmd
           .raw("where")

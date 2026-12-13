@@ -45,7 +45,7 @@ export const inventoryTools: ToolModule = [
       const find = new Cmd(`${base} find`).build();
       // Limit rows on the router. An empty "from" needs a guard because it can select all records.
       const read = new Cmd(`${base} print as-value`)
-        .set("proplist", fields)
+        .set("proplist", `${fields},.id`)
         .raw("from=$page")
         .build();
       const command = new Cmd(

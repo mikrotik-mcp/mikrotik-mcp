@@ -41,6 +41,7 @@ test("pages on-device and drops unexpected response fields", async () => {
   );
   const result = await run({ menu: "/ip/dns/forwarders", offset: 2, limit: 1 });
   expect(command.mock.calls[0]?.[0]).toContain("[:pick $ids 2 3]");
+  expect(command.mock.calls[0]?.[0]).toContain(",.id");
   expect(command.mock.calls[0]?.[0]).toContain("from=$page");
   expect(result).toContain('"next":3');
   expect(result).toContain("via-wan");
