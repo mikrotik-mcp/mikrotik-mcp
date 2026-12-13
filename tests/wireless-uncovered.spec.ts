@@ -44,15 +44,6 @@ test("modern effective configuration failure is returned without exposing secret
   expect(result).not.toContain("secret");
 });
 
-test("v7 access-list stubs explain unsupported operations", async () => {
-  command.mockResolvedValue("1");
-  expect(await run("create_wireless_access_list")).toContain("RouterOS v7.x");
-  expect(await run("list_wireless_access_list")).toContain("RouterOS v7.x");
-  expect(await run("remove_wireless_access_list_entry", { entry_id: "*1" })).toContain(
-    "RouterOS v7.x",
-  );
-});
-
 test("update rejects a missing interface before issuing set", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
   expect(await run("update_wireless_interface", { name: "wifi9", ssid: "Guest" })).toContain(

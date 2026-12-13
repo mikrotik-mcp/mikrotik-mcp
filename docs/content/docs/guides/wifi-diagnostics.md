@@ -144,3 +144,10 @@ those choices. Creation leaves interface assignments unchanged.
 `remove_wireless_security_profile(name)` checks for a unique match, direct
 interface references and modern configuration references. Failed checks stop
 the removal. Verify other dependencies before deleting a shared preset.
+
+## Client access rules
+
+`list_wireless_access_list` reads ordered rules and their internal IDs. Optional
+`mac` and `interface` filters are exact. A modern rule has an action. A legacy
+rule has separate authentication and forwarding fields. The registration table
+lists connected clients and cannot establish which rules are configured.

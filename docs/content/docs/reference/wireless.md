@@ -23,7 +23,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Remove a Wi-Fi Security Profile](#remove_wireless_security_profile)
 - [Assign a Wi-Fi Security Profile](#set_wireless_security_profile)
 - [Create Wireless Access List Entry (Legacy v6 Only — Not Implemented)](#create_wireless_access_list)
-- [List Wireless Access List Entries (Legacy v6 Only — Not Implemented)](#list_wireless_access_list)
+- [List Wi-Fi Access Rules](#list_wireless_access_list)
 - [Remove Wireless Access List Entry (Legacy v6 Only — Not Implemented)](#remove_wireless_access_list_entry)
 - [Update Wireless Interface Settings](#update_wireless_interface)
 - [List Wi-Fi Regulatory Countries](#list_wifi_countries)
@@ -240,11 +240,14 @@ No tool-specific parameters.
 
 ## list_wireless_access_list
 
-**List Wireless Access List Entries (Legacy v6 Only — Not Implemented)** · Risk: **read**
+**List Wi-Fi Access Rules** · Risk: **read**
 
-Stub for listing `/interface wireless access-list` entries — a RouterOS v6 MAC-based client filtering concept. On RouterOS v7 devices always returns a not-supported message; on v6 also not implemented. For connected client visibility use get_wireless_registration_table; for firewall-based access control use list_filter_rules.
+List ordered /interface wifi access-list or legacy wireless client access rules with stable IDs. Optional exact MAC and interface filters. This lists configured rules, not connected clients.
 
-No tool-specific parameters.
+| Parameter   | Required | Definition                                                       |
+| ----------- | -------- | ---------------------------------------------------------------- |
+| `mac`       | No       | `{"type":"string","pattern":"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}` |
+| `interface` | No       | `{"type":"string","pattern":"^\\S+$"}`                           |
 
 ## remove_wireless_access_list_entry
 

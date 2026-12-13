@@ -118,3 +118,24 @@ test.each(["1", "failure: no permission"])(
     expect(command.mock.calls.some(([cmd]) => cmd.includes(" remove"))).toBe(false);
   },
 );
+
+test("lists only selected access fields on modern Wi-Fi with stable IDs", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce(".id=*AA;action=reject");
+  expect(
+    await run("list_wireless_access_list", { mac: "aa:bb:cc:dd:ee:ff", interface: "wifi1" }),
+  ).toContain("*AA");
+  const cmd = command.mock.calls[1]![0];
+  expect(cmd).toContain(
+    "/interface wifi access-list print as-value proplist=action,interface,mac-address,disabled,signal-range,comment",
+  );
+  expect(cmd).toContain("where mac-address=AA:BB:CC:DD:EE:FF and interface=wifi1");
+});
+test("legacy access rules use authentication and forwarding", async () => {
+  command
+    .mockResolvedValueOnce("bad command name wifi")
+    .mockResolvedValueOnce("bad command name wifiwave2")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("");
+  expect(await run("list_wireless_access_list")).toContain("No matching");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("proplist=authentication,forwarding");
+});

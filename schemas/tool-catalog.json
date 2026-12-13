@@ -6185,18 +6185,27 @@
     },
     {
       "name": "list_wireless_access_list",
-      "title": "List Wireless Access List Entries (Legacy v6 Only — Not Implemented)",
+      "title": "List Wi-Fi Access Rules",
       "risk": "read",
       "annotations": {
         "readOnlyHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Stub for listing `/interface wireless access-list` entries — a RouterOS v6 MAC-based client filtering concept. On RouterOS v7 devices always returns a not-supported message; on v6 also not implemented. For connected client visibility use get_wireless_registration_table; for firewall-based access control use list_filter_rules.",
+      "description": "List ordered /interface wifi access-list or legacy wireless client access rules with stable IDs. Optional exact MAC and interface filters. This lists configured rules, not connected clients.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {},
+        "properties": {
+          "mac": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "interface": {
+            "type": "string",
+            "pattern": "^\\S+$"
+          }
+        },
         "additionalProperties": false
       }
     },

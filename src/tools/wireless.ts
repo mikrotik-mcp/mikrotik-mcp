@@ -854,18 +854,36 @@ For legacy systems:
 
   defineTool({
     name: "list_wireless_access_list",
-    title: "List Wireless Access List Entries (Legacy v6 Only — Not Implemented)",
+    title: "List Wi-Fi Access Rules",
     annotations: READ,
     description:
-      "Stub for listing `/interface wireless access-list` entries — a RouterOS v6 MAC-based client filtering concept. " +
-      "On RouterOS v7 devices always returns a not-supported message; on v6 also not implemented. " +
-      "For connected client visibility use get_wireless_registration_table; for firewall-based access control use list_filter_rules.",
-    async handler(_a, ctx) {
-      const interfaceType = await detectWirelessInterfaceType(ctx);
-      if (interfaceType && V7_WIFI.includes(interfaceType)) {
-        return "Access lists are configured differently in RouterOS v7.x. Check firewall rules or other access control configurations.";
-      }
-      return "Legacy access list listing not implemented in this version.";
+      "List ordered /interface wifi access-list or legacy wireless client access rules with stable IDs. Optional exact MAC and interface filters. This lists configured rules, not connected clients.",
+    inputSchema: {
+      mac: z
+        .string()
+        .regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i)
+        .optional(),
+      interface: interfaceName().optional(),
+    },
+    async handler(a, ctx) {
+      const path = await detectWirelessInterfaceType(ctx);
+      if (!path) return "Error: No wireless interface support detected on this device.";
+      const fields = V7_WIFI.includes(path)
+        ? "action,interface,mac-address,disabled,signal-range,comment"
+        : "authentication,forwarding,interface,mac-address,disabled,signal-range,comment";
+      const cmd = new Cmd(`${path} access-list print as-value`).set("proplist", fields);
+      if (a.mac || a.interface)
+        cmd
+          .raw("where")
+          .opt("mac-address", a.mac?.toUpperCase())
+          .raw(a.mac && a.interface ? "and" : undefined)
+          .opt("interface", a.interface);
+      const result = await executeMikrotikCommand(
+        new Cmd(":put").raw(`[${cmd.build()}]`).build(),
+        ctx,
+      );
+      if (looksLikeError(result)) return "Error: Failed to list wireless access rules.";
+      return isEmpty(result) ? "No matching wireless access rules." : redactSecrets(result);
     },
   }),
 
