@@ -21,10 +21,7 @@ export function ComboboxList({ children, ariaLabel = "Options", className }: Com
       id={context.listId}
       role="listbox"
       aria-label={ariaLabel}
-      className={cn(
-        "relative isolate max-h-64 overflow-y-auto overscroll-contain p-1.5 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden",
-        className,
-      )}
+      className={cn("relative isolate p-1.5", className)}
     >
       {children}
     </div>

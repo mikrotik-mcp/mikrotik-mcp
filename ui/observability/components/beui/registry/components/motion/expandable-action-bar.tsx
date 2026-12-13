@@ -1,4 +1,5 @@
 "use client";
+import { ScrollArea } from "@/components/ui/scroll-area";
 // beui.dev/components/blocks/expandable-action-bar
 
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
@@ -227,166 +228,172 @@ export function ExpandableActionBar({
         transition={ITEM_TRANSITION}
         className={cn("inline-flex max-w-full", classNames?.root, className)}
       >
-        <motion.div
-          ref={trackRef}
-          layout="size"
-          className={cn(
-            // Labelled actions can outgrow the space the bar sits in — the pill
-            // stays inside it and scrolls its rail rather than running off the
-            // edge, where the last action is unreachable.
-            "scrollbar-hide relative inline-flex max-w-full items-center overflow-x-auto overflow-y-hidden rounded-full border border-border bg-card/90 shadow-2xl backdrop-blur-xl",
-            SIZE_CLASS[size],
-            classNames?.track,
-          )}
-          transition={ITEM_TRANSITION}
+        <ScrollArea
+          type="auto"
+          orientation="horizontal"
+          className="min-w-0 max-w-full rounded-full"
         >
-          {items.map((item) => {
-            const isActive = item.active || activeId === item.id;
-            const isHighlighted = highlightId === item.id;
+          <motion.div
+            ref={trackRef}
+            layout="size"
+            className={cn(
+              // Labelled actions can outgrow the space the bar sits in — the pill
+              // stays inside it and scrolls its rail rather than running off the
+              // edge, where the last action is unreachable.
+              "relative flex w-max items-center rounded-full border border-border bg-card/90 shadow-2xl backdrop-blur-xl",
+              SIZE_CLASS[size],
+              classNames?.track,
+            )}
+            transition={ITEM_TRANSITION}
+          >
+            {items.map((item) => {
+              const isActive = item.active || activeId === item.id;
+              const isHighlighted = highlightId === item.id;
 
-            return (
-              <motion.button
-                key={item.id}
-                layout="position"
-                type="button"
-                disabled={item.disabled}
-                title={typeof item.label === "string" ? item.label : undefined}
-                aria-label={typeof item.label === "string" ? item.label : undefined}
-                onPointerEnter={(event: PointerEvent<HTMLButtonElement>) => {
-                  if (!hover.enter(event)) return;
-                  clearCollapseTimer();
-                  setHoveredId(item.id);
-                }}
-                onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
-                  tap.start(event, isExpanded);
-                }}
-                // A gesture the platform takes away sends no click, and a key
-                // press starts an activation that never had a pointer behind
-                // it: either one would otherwise leave the finger in place for
-                // the next click to spend.
-                onPointerCancel={tap.drop}
-                onKeyDown={tap.drop}
-                onClick={(event: MouseEvent<HTMLButtonElement>) => {
-                  if (event.detail > 0) event.currentTarget.blur();
-                  const gesture = tap.take();
-                  // Nothing reveals the labels to a finger, so the first tap
-                  // expands the bar and the next one runs the action. The bar
-                  // state is read from the gesture's start: a browser that
-                  // focuses the button on contact expands it mid-tap, and that
-                  // first tap would otherwise fire the action it was meant to
-                  // reveal. `tapExpanded` arms the second tap, so a controlled
-                  // bar that declines to expand still runs the action rather
-                  // than swallowing every tap.
-                  const firstTap =
-                    gesture !== null &&
-                    gesture.pointerType !== "mouse" &&
-                    !gesture.state &&
-                    !tapExpanded;
-                  if (firstTap && expandOnHover) {
-                    setTapExpanded(true);
-                    open();
+              return (
+                <motion.button
+                  key={item.id}
+                  layout="position"
+                  type="button"
+                  disabled={item.disabled}
+                  title={typeof item.label === "string" ? item.label : undefined}
+                  aria-label={typeof item.label === "string" ? item.label : undefined}
+                  onPointerEnter={(event: PointerEvent<HTMLButtonElement>) => {
+                    if (!hover.enter(event)) return;
+                    clearCollapseTimer();
                     setHoveredId(item.id);
-                    return;
-                  }
-                  item.onClick?.();
-                  onAction?.(item);
-                }}
-                whileTap={reduce || item.disabled ? undefined : { scale: 0.96 }}
-                transition={ITEM_TRANSITION}
-                className={cn(
-                  "relative isolate inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-medium text-muted-foreground outline-none transition-[color,background-color] duration-150 ease-out",
-                  "focus-visible:text-foreground disabled:pointer-events-none disabled:opacity-40",
-                  isHighlighted && "text-foreground",
-                  ITEM_SIZE_CLASS[size],
-                  classNames?.item,
-                  isActive && classNames?.activeItem,
-                )}
-              >
-                {isHighlighted ? (
-                  <motion.span
-                    layoutId="action-bar-highlight"
-                    className="absolute inset-0 -z-10 rounded-full bg-primary/[0.07]"
-                    transition={ITEM_TRANSITION}
-                  />
-                ) : null}
-
-                {renderItem ? (
-                  renderItem(item, { expanded: isExpanded, active: isActive })
-                ) : (
-                  <>
-                    <span
-                      className={cn(
-                        "inline-flex shrink-0 items-center justify-center",
-                        ICON_SIZE_CLASS[size],
-                        classNames?.icon,
-                      )}
-                    >
-                      {item.icon}
-                    </span>
-
+                  }}
+                  onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
+                    tap.start(event, isExpanded);
+                  }}
+                  // A gesture the platform takes away sends no click, and a key
+                  // press starts an activation that never had a pointer behind
+                  // it: either one would otherwise leave the finger in place for
+                  // the next click to spend.
+                  onPointerCancel={tap.drop}
+                  onKeyDown={tap.drop}
+                  onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                    if (event.detail > 0) event.currentTarget.blur();
+                    const gesture = tap.take();
+                    // Nothing reveals the labels to a finger, so the first tap
+                    // expands the bar and the next one runs the action. The bar
+                    // state is read from the gesture's start: a browser that
+                    // focuses the button on contact expands it mid-tap, and that
+                    // first tap would otherwise fire the action it was meant to
+                    // reveal. `tapExpanded` arms the second tap, so a controlled
+                    // bar that declines to expand still runs the action rather
+                    // than swallowing every tap.
+                    const firstTap =
+                      gesture !== null &&
+                      gesture.pointerType !== "mouse" &&
+                      !gesture.state &&
+                      !tapExpanded;
+                    if (firstTap && expandOnHover) {
+                      setTapExpanded(true);
+                      open();
+                      setHoveredId(item.id);
+                      return;
+                    }
+                    item.onClick?.();
+                    onAction?.(item);
+                  }}
+                  whileTap={reduce || item.disabled ? undefined : { scale: 0.96 }}
+                  transition={ITEM_TRANSITION}
+                  className={cn(
+                    "relative isolate inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-medium text-muted-foreground outline-none transition-[color,background-color] duration-150 ease-out",
+                    "focus-visible:text-foreground disabled:pointer-events-none disabled:opacity-40",
+                    isHighlighted && "text-foreground",
+                    ITEM_SIZE_CLASS[size],
+                    classNames?.item,
+                    isActive && classNames?.activeItem,
+                  )}
+                >
+                  {isHighlighted ? (
                     <motion.span
-                      aria-hidden={!isExpanded}
-                      animate={
-                        reduce
-                          ? {
-                              width: isExpanded ? "auto" : 0,
-                              opacity: isExpanded ? 1 : 0,
-                              marginLeft: isExpanded ? 8 : 0,
-                              x: 0,
-                              filter: "blur(0px)",
-                            }
-                          : {
-                              width: isExpanded ? "auto" : 0,
-                              opacity: isExpanded ? 1 : 0,
-                              x: isExpanded ? 0 : -4,
-                              marginLeft: isExpanded ? 8 : 0,
-                              filter: isExpanded ? "blur(0px)" : "blur(3px)",
-                            }
-                      }
-                      transition={reduce ? { duration: 0 } : LABEL_TRANSITION}
-                      className={cn(
-                        "inline-block overflow-hidden whitespace-nowrap",
-                        classNames?.label,
-                      )}
-                    >
-                      {item.label}
-                    </motion.span>
+                      layoutId="action-bar-highlight"
+                      className="absolute inset-0 -z-10 rounded-full bg-primary/[0.07]"
+                      transition={ITEM_TRANSITION}
+                    />
+                  ) : null}
 
-                    {item.shortcut ? (
-                      <motion.span
-                        aria-hidden={!isExpanded}
-                        animate={{
-                          width: isExpanded ? "auto" : 0,
-                          opacity: isExpanded ? 1 : 0,
-                          marginLeft: isExpanded ? 4 : 0,
-                        }}
-                        transition={LABEL_TRANSITION}
-                        className={cn(
-                          "hidden overflow-hidden whitespace-nowrap text-[10px] text-muted-foreground sm:inline-block",
-                          classNames?.shortcut,
-                        )}
-                      >
-                        {item.shortcut}
-                      </motion.span>
-                    ) : null}
-
-                    {item.badge ? (
+                  {renderItem ? (
+                    renderItem(item, { expanded: isExpanded, active: isActive })
+                  ) : (
+                    <>
                       <span
                         className={cn(
-                          "ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none text-primary-foreground",
-                          !isExpanded && "absolute right-0.5 top-0.5",
-                          classNames?.badge,
+                          "inline-flex shrink-0 items-center justify-center",
+                          ICON_SIZE_CLASS[size],
+                          classNames?.icon,
                         )}
                       >
-                        {item.badge}
+                        {item.icon}
                       </span>
-                    ) : null}
-                  </>
-                )}
-              </motion.button>
-            );
-          })}
-        </motion.div>
+
+                      <motion.span
+                        aria-hidden={!isExpanded}
+                        animate={
+                          reduce
+                            ? {
+                                width: isExpanded ? "auto" : 0,
+                                opacity: isExpanded ? 1 : 0,
+                                marginLeft: isExpanded ? 8 : 0,
+                                x: 0,
+                                filter: "blur(0px)",
+                              }
+                            : {
+                                width: isExpanded ? "auto" : 0,
+                                opacity: isExpanded ? 1 : 0,
+                                x: isExpanded ? 0 : -4,
+                                marginLeft: isExpanded ? 8 : 0,
+                                filter: isExpanded ? "blur(0px)" : "blur(3px)",
+                              }
+                        }
+                        transition={reduce ? { duration: 0 } : LABEL_TRANSITION}
+                        className={cn(
+                          "inline-block overflow-hidden whitespace-nowrap",
+                          classNames?.label,
+                        )}
+                      >
+                        {item.label}
+                      </motion.span>
+
+                      {item.shortcut ? (
+                        <motion.span
+                          aria-hidden={!isExpanded}
+                          animate={{
+                            width: isExpanded ? "auto" : 0,
+                            opacity: isExpanded ? 1 : 0,
+                            marginLeft: isExpanded ? 4 : 0,
+                          }}
+                          transition={LABEL_TRANSITION}
+                          className={cn(
+                            "hidden overflow-hidden whitespace-nowrap text-[10px] text-muted-foreground sm:inline-block",
+                            classNames?.shortcut,
+                          )}
+                        >
+                          {item.shortcut}
+                        </motion.span>
+                      ) : null}
+
+                      {item.badge ? (
+                        <span
+                          className={cn(
+                            "ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none text-primary-foreground",
+                            !isExpanded && "absolute right-0.5 top-0.5",
+                            classNames?.badge,
+                          )}
+                        >
+                          {item.badge}
+                        </span>
+                      ) : null}
+                    </>
+                  )}
+                </motion.button>
+              );
+            })}
+          </motion.div>
+        </ScrollArea>
       </motion.div>
     </LayoutGroup>
   );

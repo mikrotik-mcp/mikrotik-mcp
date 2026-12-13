@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { Fragment, useId, useMemo, useState } from "react";
 import { Asterisk, Check, Plus, Terminal, X } from "lucide-react";
 import { globMatch } from "../../src/core/tool-pattern";
@@ -130,56 +131,58 @@ export function AccessToolPicker({
             <span>{isGlob ? "PATTERN MATCHES" : "TOOL CATALOG"}</span>
             <span>{matches.length} tools</span>
           </div>
-          <ComboboxList ariaLabel={`${name} options`} className="access-tool-options">
-            {open && (
-              // Re-register this bounded result set in visible order when the
-              // query changes; the new glob action must also be first for keys.
-              <Fragment key={pattern}>
-                {validGlob && (
-                  <ComboboxItem
-                    key={`glob:${pattern}`}
-                    value={pattern}
-                    disabled={selected.has(pattern.toLowerCase())}
-                    textValue={`Add pattern ${pattern}`}
-                    className="access-tool-option access-glob-option"
-                  >
-                    <span className="access-tool-option-content">
-                      <Asterisk aria-hidden="true" />
-                      <span>
-                        <strong>{pattern}</strong>
-                        <small>Add glob rule · {matches.length} current matches</small>
+          <PanelScrollArea className="access-options-scroll" orientation="vertical">
+            <ComboboxList ariaLabel={`${name} options`} className="access-tool-options">
+              {open && (
+                // Re-register this bounded result set in visible order when the
+                // query changes; the new glob action must also be first for keys.
+                <Fragment key={pattern}>
+                  {validGlob && (
+                    <ComboboxItem
+                      key={`glob:${pattern}`}
+                      value={pattern}
+                      disabled={selected.has(pattern.toLowerCase())}
+                      textValue={`Add pattern ${pattern}`}
+                      className="access-tool-option access-glob-option"
+                    >
+                      <span className="access-tool-option-content">
+                        <Asterisk aria-hidden="true" />
+                        <span>
+                          <strong>{pattern}</strong>
+                          <small>Add glob rule · {matches.length} current matches</small>
+                        </span>
+                        <Plus aria-hidden="true" />
                       </span>
-                      <Plus aria-hidden="true" />
-                    </span>
-                  </ComboboxItem>
-                )}
-                {rows.map((tool) => (
-                  <ComboboxItem
-                    key={tool.name}
-                    value={tool.name}
-                    textValue={tool.name}
-                    disabled={selected.has(tool.name.toLowerCase())}
-                    className="access-tool-option"
-                  >
-                    <span className="access-tool-option-content">
-                      <Terminal aria-hidden="true" />
-                      <span>
-                        <strong>{tool.name}</strong>
-                        <small>
-                          {tool.risk.replaceAll("_", " ")}
-                          {tool.noDevice ? " · server tool" : ""}
-                        </small>
+                    </ComboboxItem>
+                  )}
+                  {rows.map((tool) => (
+                    <ComboboxItem
+                      key={tool.name}
+                      value={tool.name}
+                      textValue={tool.name}
+                      disabled={selected.has(tool.name.toLowerCase())}
+                      className="access-tool-option"
+                    >
+                      <span className="access-tool-option-content">
+                        <Terminal aria-hidden="true" />
+                        <span>
+                          <strong>{tool.name}</strong>
+                          <small>
+                            {tool.risk.replaceAll("_", " ")}
+                            {tool.noDevice ? " · server tool" : ""}
+                          </small>
+                        </span>
+                        {selected.has(tool.name.toLowerCase()) && <Check aria-hidden="true" />}
                       </span>
-                      {selected.has(tool.name.toLowerCase()) && <Check aria-hidden="true" />}
-                    </span>
-                  </ComboboxItem>
-                ))}
-              </Fragment>
-            )}
-            <ComboboxEmpty className="text-xs">
-              No tools match. Add a * pattern to cover future tools.
-            </ComboboxEmpty>
-          </ComboboxList>
+                    </ComboboxItem>
+                  ))}
+                </Fragment>
+              )}
+              <ComboboxEmpty className="text-xs">
+                No tools match. Add a * pattern to cover future tools.
+              </ComboboxEmpty>
+            </ComboboxList>
+          </PanelScrollArea>
           <div className="access-tool-menu-footer">
             {matches.length > RESULTS_LIMIT
               ? `First ${RESULTS_LIMIT} of ${matches.length} matches · type to narrow`

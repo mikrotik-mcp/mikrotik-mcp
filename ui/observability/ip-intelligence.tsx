@@ -154,9 +154,7 @@ function ProviderCard({ name, result }: { name: string; result: IpProviderResult
               <span>Original JSON · all fields</span>
               <span className="ipi-mono-mut">raw</span>
             </summary>
-            <ScrollArea className="h-64">
-              <JsonView value={result.data} />
-            </ScrollArea>
+            <JsonView value={result.data} maxHeight={256} />
           </details>
         </>
       )}

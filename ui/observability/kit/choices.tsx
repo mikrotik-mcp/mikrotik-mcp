@@ -2,6 +2,7 @@
  * Choices (Kit-Choices): checkbox, switch, radio cards, segmented control and
  * slider. Built on Radix for keyboard and screen reader behaviour.
  */
+import { PanelScrollArea } from "../dashboard-scroll";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { animate } from "animejs";
@@ -265,26 +266,28 @@ export function Segmented<V extends string>({
     return () => ro.disconnect();
   }, []);
   return (
-    <TogglePrimitive.Root
-      ref={root}
-      type="single"
-      value={value}
-      onValueChange={(v) => {
-        if (v) onChange(v as V);
-      }}
-      aria-label={label}
-      data-size={size}
-      className={cn("kit-seg", className)}
-    >
-      <span ref={pill} className="kit-seg-pill" aria-hidden="true" />
-      {options.map((o) => (
-        <TogglePrimitive.Item key={o.value} value={o.value} disabled={o.disabled}>
-          {o.icon}
-          {o.label}
-          {o.count != null && <span className="c">{o.count}</span>}
-        </TogglePrimitive.Item>
-      ))}
-    </TogglePrimitive.Root>
+    <PanelScrollArea className="w-fit max-w-full shrink-0" orientation="horizontal">
+      <TogglePrimitive.Root
+        ref={root}
+        type="single"
+        value={value}
+        onValueChange={(v) => {
+          if (v) onChange(v as V);
+        }}
+        aria-label={label}
+        data-size={size}
+        className={cn("kit-seg", className)}
+      >
+        <span ref={pill} className="kit-seg-pill" aria-hidden="true" />
+        {options.map((o) => (
+          <TogglePrimitive.Item key={o.value} value={o.value} disabled={o.disabled}>
+            {o.icon}
+            {o.label}
+            {o.count != null && <span className="c">{o.count}</span>}
+          </TogglePrimitive.Item>
+        ))}
+      </TogglePrimitive.Root>
+    </PanelScrollArea>
   );
 }
 

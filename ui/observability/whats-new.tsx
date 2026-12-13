@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, X } from "lucide-react";
@@ -23,7 +24,7 @@ export const MARKDOWN =
   "[&_li]:my-[3px] [&_li]:marker:text-brand " +
   "[&_img]:my-1.5 [&_img]:max-w-full [&_img]:rounded-md [&_img]:border [&_img]:border-border " +
   "[&_code]:rounded [&_code]:border [&_code]:border-border [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_code]:text-brand " +
-  "[&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:border [&_pre]:border-border [&_pre]:bg-background [&_pre]:p-3 " +
+  "[&_pre]:my-2 [&_pre]:whitespace-pre-wrap [&_pre]:rounded-md [&_pre]:border [&_pre]:border-border [&_pre]:bg-background [&_pre]:p-3 " +
   "[&_pre_code]:border-0 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-muted-foreground " +
   "[&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2 " +
   "[&_strong]:font-semibold [&_strong]:text-foreground " +
@@ -33,7 +34,7 @@ export const MARKDOWN =
   "[&_table]:w-full [&_table]:border-collapse [&_table]:font-mono [&_table]:text-xs " +
   "[&_th]:border-b [&_th]:border-border [&_th]:bg-muted [&_th]:px-3 [&_th]:py-[7px] [&_th]:text-left [&_th]:text-[11px] [&_th]:font-semibold [&_th]:tracking-wide [&_th]:text-foreground [&_th]:uppercase " +
   "[&_td]:border-b [&_td]:border-border [&_td]:px-3 [&_td]:py-[7px] [&_td]:text-muted-foreground " +
-  "[&_.wn-table-wrap]:my-2.5 [&_.wn-table-wrap]:overflow-x-auto [&_.wn-table-wrap]:rounded-md [&_.wn-table-wrap]:border [&_.wn-table-wrap]:border-border " +
+  "[&_.wn-table-wrap]:my-2.5 [&_.wn-table-wrap]:break-words [&_.wn-table-wrap]:rounded-md [&_.wn-table-wrap]:border [&_.wn-table-wrap]:border-border " +
   "[&_.wn-task]:-ml-[18px] [&_.wn-task]:list-none [&_.wn-check]:inline-block [&_.wn-check]:w-4 [&_.wn-task.done_.wn-check]:text-success";
 
 type Target = { installed: string; from?: string; available?: ReleasePayload };
@@ -248,38 +249,40 @@ export function WhatsNewModal({
             </Dialog.Close>
           </header>
           {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- delegated native Copy buttons */}
-          <div className="rn-scroll" tabIndex={-1} ref={bodyRef} onClick={copyCommand}>
-            {error ? (
-              <div role="status">
-                Couldn’t load the notes for v{version}.{" "}
-                <button
-                  className="rn-disclose"
-                  onClick={() => {
-                    setError(false);
-                    setRetry((n) => n + 1);
-                  }}
-                >
-                  Try again
-                </button>
-              </div>
-            ) : notes === undefined ? (
-              <p role="status">Loading release notes…</p>
-            ) : (
-              <>
-                {parsed.introHtml && <Markdown html={parsed.introHtml} />}
-                {parsed.sections.map((section, i) => (
-                  <Section
-                    key={section.id}
-                    section={section}
-                    fold={section.kind === "fixes" && i > 0}
-                  />
-                ))}
-                {!parsed.introHtml && !parsed.sections.length && (
-                  <p>No release notes have been published for v{version}.</p>
-                )}
-              </>
-            )}
-          </div>
+          <PanelScrollArea viewportProps={{ tabIndex: -1, ref: bodyRef }}>
+            <div className="rn-scroll" onClick={copyCommand}>
+              {error ? (
+                <div role="status">
+                  Couldn’t load the notes for v{version}.{" "}
+                  <button
+                    className="rn-disclose"
+                    onClick={() => {
+                      setError(false);
+                      setRetry((n) => n + 1);
+                    }}
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : notes === undefined ? (
+                <p role="status">Loading release notes…</p>
+              ) : (
+                <>
+                  {parsed.introHtml && <Markdown html={parsed.introHtml} />}
+                  {parsed.sections.map((section, i) => (
+                    <Section
+                      key={section.id}
+                      section={section}
+                      fold={section.kind === "fixes" && i > 0}
+                    />
+                  ))}
+                  {!parsed.introHtml && !parsed.sections.length && (
+                    <p>No release notes have been published for v{version}.</p>
+                  )}
+                </>
+              )}
+            </div>
+          </PanelScrollArea>
           <footer className="rn-footer">
             {notes?.url && (
               <a href={notes.url} target="_blank" rel="noopener noreferrer">

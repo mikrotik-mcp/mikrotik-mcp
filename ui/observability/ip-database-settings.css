@@ -154,13 +154,9 @@
   font-variant-numeric: tabular-nums;
 }
 .atlas-time-popup[data-slot="popover-content"] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: 14px;
   width: min(290px, calc(100vw - 24px));
   max-height: var(--radix-popover-content-available-height);
-  overflow: auto;
+  overflow: hidden;
   padding: 16px;
   border-radius: 16px;
   background-image: radial-gradient(

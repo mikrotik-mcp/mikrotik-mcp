@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import type { ReactNode } from "react";
 import { UnifiedDiff } from "./diff-view";
 
@@ -122,12 +123,11 @@ export function formatInputJson(raw: string, pretty: boolean): string {
 export function JsonView({ value, maxHeight }: { value: unknown; maxHeight?: number }): ReactNode {
   const json = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   return (
-    <pre
-      className="m-0 max-h-[40vh] overflow-auto rounded border border-border bg-background p-3 font-mono text-xs break-words whitespace-pre-wrap text-muted-foreground"
-      style={maxHeight ? { maxHeight } : undefined}
-    >
-      {highlightJson(json)}
-    </pre>
+    <PanelScrollArea className="max-h-[40vh]" style={maxHeight ? { maxHeight } : undefined}>
+      <pre className="m-0 rounded border border-border bg-background p-3 font-mono text-xs break-words whitespace-pre-wrap text-muted-foreground">
+        {highlightJson(json)}
+      </pre>
+    </PanelScrollArea>
   );
 }
 

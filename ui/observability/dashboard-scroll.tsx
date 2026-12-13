@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
 import type { ViewId } from "./navigation";
 
 /** Shared scroll surface for dashboard menus, tabs and portalled dialogs. */
@@ -23,5 +24,20 @@ export function DashboardMain({ view, ...props }: ComponentProps<"main"> & { vie
     >
       <main {...props} />
     </PageScrollArea>
+  );
+}
+
+/** Keep a bounded panel's scrollbars inside its flex or grid allocation. */
+export function PanelScrollArea({
+  className,
+  orientation = "both",
+  ...props
+}: ComponentProps<typeof ScrollArea>) {
+  return (
+    <PageScrollArea
+      className={cn("panel-scroll", className)}
+      orientation={orientation}
+      {...props}
+    />
   );
 }

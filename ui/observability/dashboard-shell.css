@@ -19,6 +19,18 @@
   min-height: 0;
   min-width: 0;
 }
+.panel-scroll {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.panel-scroll > [data-slot="scroll-area-viewport"] {
+  min-height: 0;
+  max-height: inherit;
+  height: auto;
+}
+.panel-scroll > [data-slot="scroll-area-viewport"] > div,
 .shell-page-viewport > div,
 .page-overlay-scroll > [data-slot="scroll-area-viewport"] > div,
 .page-tabs-scroll > [data-slot="scroll-area-viewport"] > div {
@@ -38,10 +50,6 @@
   height: auto;
   overscroll-behavior: contain;
 }
-.page-overlay-scroll :is(.kit-list, .kit-drawer-body, .monitor-dialog-scroll-body),
-.page-tabs-scroll :is(.monitor-tabs, .kit-drawer-tabs) {
-  overflow: visible;
-}
 .kit-ctx:has(> .page-overlay-scroll) {
   overflow: hidden;
 }
@@ -50,10 +58,6 @@
 }
 .shell-palette-scroll > [data-slot="scroll-area-viewport"] {
   max-height: min(480px, calc(100dvh - 240px));
-}
-.shell-palette-scroll .pal-g {
-  max-height: none;
-  overflow: visible;
 }
 :is(.sb, .hd, .pal, .pop, .fly) svg {
   width: 16px;
@@ -807,8 +811,6 @@ span.ri:hover {
 }
 .pal-g {
   position: relative;
-  max-height: min(480px, calc(100dvh - 240px));
-  overflow-y: auto;
   padding: 8px;
   display: flex;
   flex-direction: column;

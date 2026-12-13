@@ -74,9 +74,7 @@
   }
   .rn-scroll {
     min-height: 0;
-    overflow: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
     padding: 20px 26px 24px;
     font-size: 14px;
     line-height: 1.55;
@@ -327,7 +325,7 @@
     margin: 0;
     border-radius: 12px;
     box-shadow: inset 0 0 0 1px var(--line);
-    overflow-x: auto;
+    overflow-wrap: anywhere;
   }
   .rn-set table {
     width: 100%;
@@ -386,7 +384,7 @@
     flex: 1;
     min-width: 0;
     margin: 0;
-    overflow-x: auto;
+    overflow-wrap: anywhere;
   }
   .rn-cmd pre code {
     padding: 0;

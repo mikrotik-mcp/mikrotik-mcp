@@ -1,4 +1,5 @@
 "use client";
+import { ScrollArea } from "@/components/ui/scroll-area";
 // beui.dev/components/motion/select
 
 import { Check, ChevronDown } from "lucide-react";
@@ -532,10 +533,17 @@ export function SelectContent({ className, children }: SelectContentProps) {
         variants={ctx.reduce ? undefined : LIST_VARIANTS}
         initial={false}
         animate={open ? "show" : "hidden"}
-        className="grid w-max gap-1.5 overflow-y-auto overscroll-contain p-1.5"
-        style={{ maxHeight: position.maxHeight }}
+        className="w-max"
       >
-        {children}
+        <ScrollArea
+          type="auto"
+          viewportProps={{
+            style: { maxHeight: position.maxHeight },
+            className: "overscroll-contain",
+          }}
+        >
+          <div className="grid gap-1.5 p-1.5">{children}</div>
+        </ScrollArea>
       </motion.div>
     </motion.div>,
     portalTarget,

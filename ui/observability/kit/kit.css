@@ -255,10 +255,6 @@
     font-size: 14px;
     line-height: 21px;
     min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-2) transparent;
     outline: none;
   }
   .kit-search {
@@ -1036,8 +1032,6 @@
     border-radius: 12px;
     background: var(--glass);
     box-shadow: inset 0 0 0 1px var(--line);
-    overflow-x: auto;
-    scrollbar-width: none;
   }
   .kit-seg-pill {
     position: absolute;

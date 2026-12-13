@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { CopyButton } from "./atoms";
@@ -27,7 +28,7 @@ const KV_CELL = "border-b border-border/60 px-3.5 py-[7px] text-xs [overflow-wra
 const KV_K = cn(KV_CELL, "bg-muted/40 text-muted-foreground");
 const KV_V = cn(KV_CELL, "text-foreground");
 const BODY_PRE =
-  "m-0 max-h-[40vh] overflow-auto rounded border border-border bg-background p-3 font-mono text-xs break-words whitespace-pre-wrap";
+  "m-0 rounded border border-border bg-background p-3 font-mono text-xs break-words whitespace-pre-wrap";
 const SECTION_LABEL = "m-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
 
 // ── detail drawer ────────────────────────────────────────────────────────────
@@ -142,7 +143,9 @@ export function DetailDrawer({
         {event.error && (
           <>
             <h2 className={SECTION_LABEL}>ERROR</h2>
-            <pre className={cn(BODY_PRE, "text-destructive")}>{event.error}</pre>
+            <PanelScrollArea className="max-h-[40vh]">
+              <pre className={cn(BODY_PRE, "text-destructive")}>{event.error}</pre>
+            </PanelScrollArea>
           </>
         )}
         <div className="flex items-center gap-2.5">
@@ -168,42 +171,48 @@ export function DetailDrawer({
         {event.input ? (
           <JsonView value={formatInputJson(event.input, prettyInput)} />
         ) : (
-          <pre className={cn(BODY_PRE, "text-muted-foreground")}>—</pre>
+          <PanelScrollArea className="max-h-[40vh]">
+            <pre className={cn(BODY_PRE, "text-muted-foreground")}>—</pre>
+          </PanelScrollArea>
         )}
         <div className="flex items-center gap-2.5">
           <h2 className={SECTION_LABEL}>OUTPUT</h2>
           <span className="flex-1" />
           <CopyButton text={event.output} title="Copy output" />
         </div>
-        <pre className={cn(BODY_PRE, "text-muted-foreground")}>
-          {event.output ? highlightDeviceOutput(event.output) : "—"}
-        </pre>
+        <PanelScrollArea className="max-h-[40vh]">
+          <pre className={cn(BODY_PRE, "text-muted-foreground")}>
+            {event.output ? highlightDeviceOutput(event.output) : "—"}
+          </pre>
+        </PanelScrollArea>
         <h2 className={SECTION_LABEL}>Diagnostic timeline</h2>
         <p className="text-[11px] text-muted-foreground">
           Messages emitted during this call, not independent proof of router state.
         </p>
         {event.logs?.length ? (
-          <ol className="m-0 grid max-h-[35vh] gap-0 overflow-auto rounded-lg border border-border p-0 text-xs">
-            {event.logs.map((log, index) => (
-              <li
-                key={index}
-                className="grid grid-cols-[4.5rem_1fr] gap-3 border-b border-border/50 p-3 last:border-0"
-              >
-                <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
-                  +{ms(log.offsetMs)}
-                </span>
-                <pre
-                  className={cn(
-                    "m-0 whitespace-pre-wrap break-words font-mono text-[11px]",
-                    log.level === "error" ? "text-destructive" : "text-muted-foreground",
-                  )}
+          <PanelScrollArea className="max-h-[35vh]">
+            <ol className="m-0 grid gap-0 rounded-lg border border-border p-0 text-xs">
+              {event.logs.map((log, index) => (
+                <li
+                  key={index}
+                  className="grid grid-cols-[4.5rem_1fr] gap-3 border-b border-border/50 p-3 last:border-0"
                 >
-                  {log.level === "error" ? "Error · " : ""}
-                  {log.message}
-                </pre>
-              </li>
-            ))}
-          </ol>
+                  <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                    +{ms(log.offsetMs)}
+                  </span>
+                  <pre
+                    className={cn(
+                      "m-0 whitespace-pre-wrap break-words font-mono text-[11px]",
+                      log.level === "error" ? "text-destructive" : "text-muted-foreground",
+                    )}
+                  >
+                    {log.level === "error" ? "Error · " : ""}
+                    {log.message}
+                  </pre>
+                </li>
+              ))}
+            </ol>
+          </PanelScrollArea>
         ) : (
           <p className="text-xs text-muted-foreground">
             No diagnostic messages saved for this call.

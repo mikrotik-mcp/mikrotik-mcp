@@ -16,7 +16,7 @@
  * - Charts: `Sparkline`, `Ring`, `Donut` in signal-charts.tsx.
  */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { PageScrollArea } from "./dashboard-scroll";
+import { PanelScrollArea, PageScrollArea } from "./dashboard-scroll";
 import type {
   ButtonHTMLAttributes,
   CSSProperties,
@@ -615,25 +615,27 @@ export function Segmented<T extends string | number>({
     );
   };
   return (
-    <div className={cn("monitor-seg", className)} role="radiogroup" aria-label={label}>
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <button
-            key={String(o.value)}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            tabIndex={on ? 0 : -1}
-            className="monitor-seg-item"
-            onClick={() => onChange(o.value)}
-            onKeyDown={onKeyDown}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
+    <PanelScrollArea className="w-fit max-w-full" orientation="horizontal">
+      <div className={cn("monitor-seg", className)} role="radiogroup" aria-label={label}>
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <button
+              key={String(o.value)}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              tabIndex={on ? 0 : -1}
+              className="monitor-seg-item"
+              onClick={() => onChange(o.value)}
+              onKeyDown={onKeyDown}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    </PanelScrollArea>
   );
 }
 
@@ -881,9 +883,7 @@ export function MonitorDialog({
             )}
           </div>
           <PageScrollArea orientation="both" className="page-overlay-scroll">
-            <div className="monitor-dialog-scroll-body min-h-0 flex-1 overflow-y-auto">
-              {children}
-            </div>
+            <div className="monitor-dialog-scroll-body min-h-0 flex-1">{children}</div>
           </PageScrollArea>
           {footer != null && <div className="monitor-dialog-foot">{footer}</div>}
         </DialogPrimitive.Content>

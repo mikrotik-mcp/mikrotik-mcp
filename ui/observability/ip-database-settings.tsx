@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useState } from "react";
 import {
   Globe,
@@ -67,38 +68,42 @@ function DailyTimePicker({
         aria-label={`Daily check time in ${localZone}`}
         className="atlas-time-popup"
       >
-        <div className="atlas-clock-face" aria-hidden="true">
-          <i style={{ transform: `rotate(${hour * 30 + minute / 2}deg)` }} />
-          <i style={{ transform: `rotate(${minute * 6}deg)` }} />
-        </div>
-        <div className="atlas-time-readout">
-          <small>Daily check</small>
-          <strong>{value}</strong>
-          <small>{localZone}</small>
-        </div>
-        <Field label="Hour">
-          <NumberInput
-            value={hour}
-            min={0}
-            max={23}
-            onChange={(n) => {
-              if (n !== null && Number.isInteger(n)) change(n, minute);
-            }}
-          />
-        </Field>
-        <Field label="Minute">
-          <NumberInput
-            value={minute}
-            min={0}
-            max={59}
-            onChange={(n) => {
-              if (n !== null && Number.isInteger(n)) change(hour, n);
-            }}
-          />
-        </Field>
-        <MonitorButton className="atlas-time-done" onClick={() => setOpen(false)}>
-          Done
-        </MonitorButton>
+        <PanelScrollArea className="max-h-[calc(var(--radix-popover-content-available-height)-32px)]">
+          <div className="grid grid-cols-2 items-center gap-3.5">
+            <div className="atlas-clock-face" aria-hidden="true">
+              <i style={{ transform: `rotate(${hour * 30 + minute / 2}deg)` }} />
+              <i style={{ transform: `rotate(${minute * 6}deg)` }} />
+            </div>
+            <div className="atlas-time-readout">
+              <small>Daily check</small>
+              <strong>{value}</strong>
+              <small>{localZone}</small>
+            </div>
+            <Field label="Hour">
+              <NumberInput
+                value={hour}
+                min={0}
+                max={23}
+                onChange={(n) => {
+                  if (n !== null && Number.isInteger(n)) change(n, minute);
+                }}
+              />
+            </Field>
+            <Field label="Minute">
+              <NumberInput
+                value={minute}
+                min={0}
+                max={59}
+                onChange={(n) => {
+                  if (n !== null && Number.isInteger(n)) change(hour, n);
+                }}
+              />
+            </Field>
+            <MonitorButton className="atlas-time-done" onClick={() => setOpen(false)}>
+              Done
+            </MonitorButton>
+          </div>
+        </PanelScrollArea>
       </PopoverContent>
     </Popover>
   );

@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -73,7 +74,9 @@ export function Sheet({
           <SheetTitle>{title}</SheetTitle>
           {subtitle != null && <SheetDescription>{subtitle}</SheetDescription>}
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto p-4">{children}</div>
+        <PanelScrollArea className="flex-1" orientation="vertical">
+          <div className="flex-1 p-4">{children}</div>
+        </PanelScrollArea>
         {footer != null && <SheetFooter className="border-t">{footer}</SheetFooter>}
       </SheetContent>
     </UiSheet>
