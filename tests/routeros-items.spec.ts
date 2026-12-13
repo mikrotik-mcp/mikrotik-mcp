@@ -263,3 +263,10 @@ test("bare menus never shadow submenus, explicit commands or unknown operations"
   expect(cliToolForQuery("/tool/netwatch/disable")).toBe("update_netwatch");
   expect(cliToolForQuery("/tool/netwatch/disable; /quit")).toBeUndefined();
 });
+
+test("switch QoS and peer hints default to inspection only", () => {
+  expect(cliToolForQuery("/interface/ethernet/switch/qos")).toBe("read_routeros_table");
+  expect(cliToolForQuery("/interface/ethernet/switch/qos/port/print")).toBe("read_routeros_table");
+  expect(cliToolForQuery("/zerotier/peer/hint")).toBe("read_routeros_table");
+  expect(cliToolForQuery("/zerotier/peer/hint/set")).toBe("edit_routeros_item");
+});

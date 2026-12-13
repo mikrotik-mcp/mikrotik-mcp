@@ -444,7 +444,7 @@ tableRoutes.set("tool netwatch enable", "update_netwatch");
 const menuDefaults = new Map<string, string>([
   ["interface ethernet poe", "manage_poe_port"],
   ["zerotier controller member", "manage_zerotier_member"],
-  ["zerotier peer hint", "edit_routeros_item"],
+  ["interface ethernet switch qos", "read_routeros_table"],
 ]);
 for (const [fields, name] of [
   [settingsFields, "read_routeros_settings"],
