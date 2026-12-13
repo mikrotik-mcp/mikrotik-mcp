@@ -1,4 +1,4 @@
-import { globalSetFields } from "../src/core/routeros-config-fields";
+import { rowSetFields, globalSetFields } from "../src/core/routeros-config-fields";
 import type { FieldList } from "../src/core/routeros-config-fields";
 import { cliToolForQuery } from "../src/core/tool-search";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
@@ -75,4 +75,54 @@ test("settings preserve explicit false values and fail closed on device rejectio
     }),
   ).toMatch(/^Error/);
   expect(command.mock.calls[0]?.[0]).toBe("/ip nat-pmp set enabled=no");
+});
+
+test("every supported table edit binds exactly one present row and one selected field", async () => {
+  for (const [menu, spec] of Object.entries(rowSetFields)) {
+    command.mockClear();
+    const preview = await run("edit_routeros_item", { menu });
+    expect(JSON.parse(preview as string).menu).toBe(menu);
+    expect(command).not.toHaveBeenCalled();
+    const { properties, expected } = sample(spec);
+    expect(cliToolForQuery(`${menu}/set`)).toBe("edit_routeros_item");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    expect(
+      await run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties }),
+    ).toContain("accepted");
+    const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+    const check = `${path} print count-only where .id=*A`;
+    expect(command.mock.calls.map(([text]) => text)).toEqual([
+      check,
+      `${path} set numbers=*A ${expected}`,
+      check,
+    ]);
+  }
+});
+test("row edits reject stale IDs, selectors, credentials and script hooks", async () => {
+  const base = { menu: "/ip/dhcp-server", id: "*A", confirm_target: "/ip/dhcp-server *A" };
+  for (const properties of [
+    { numbers: "*B" },
+    { password: "x" },
+    { "lease-script": "x" },
+    { "copy-from": "*A" },
+    { name: "test", bogus: true },
+  ])
+    expect(await run("edit_routeros_item", { ...base, properties })).toMatch(/^Error/);
+  const properties = { comment: "lab" };
+  expect(await run("edit_routeros_item", { ...base, id: "*B", properties })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("edit_routeros_item", { ...base, properties })).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(1);
+});
+test("property values are quoted and a failed post-check is explicit", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  const result = await run("edit_routeros_item", {
+    menu: "/ip/arp",
+    id: "*3",
+    confirm_target: "/ip/arp *3",
+    properties: { comment: "example; $var" },
+  });
+  expect(result).toContain("Refresh");
+  expect(command.mock.calls[1]?.[0]).toContain('comment="example; \\$var"');
 });

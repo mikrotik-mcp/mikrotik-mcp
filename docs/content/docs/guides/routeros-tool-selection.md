@@ -62,3 +62,7 @@ These mappings describe supported operations, not every possible CLI argument. C
 ## Configure a settings menu
 
 `configure_routeros_settings` uses the selected menu's field list. Omit `properties` to see the accepted names without sending a command. For example, `/user/settings` exposes the category and length requirements for new passwords. A settings change requires a reason and a matching `confirm_menu`. Provide booleans for `switches` and scalar strings or numbers for `values`. The server rejects the entire request if any field is invalid. The router validates device-specific values and combinations. Read the settings again after the change. Never include secret material or script source in property values.
+
+## Edit one table row
+
+Use `edit_routeros_item` with only the slash-separated menu to inspect its fields. For example, `/ip/arp` accepts selected ARP attributes. To write, include a fresh `id`, a nonempty `properties` object and `confirm_target` containing the menu, one space and the ID. Review the device and any downstream managed router. The tool checks the row before and after the edit. The second check proves the row is still present. Read it again to verify effective values, especially where RouterOS normalizes addresses, durations or defaults.

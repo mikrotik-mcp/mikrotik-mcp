@@ -1,9 +1,10 @@
+import { rowSetFields, globalSetFields } from "../core/routeros-config-fields";
+import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { DANGEROUS, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { globalSetFields } from "../core/routeros-config-fields";
 import type { FieldMap, FieldList } from "../core/routeros-config-fields";
 
 function menuOf(map: FieldMap) {
@@ -56,6 +57,20 @@ const settingsInput = {
     .describe("Repeat the exact menu path to confirm this operation."),
 };
 
+const stableId = z.string().regex(/^\*[0-9A-Fa-f]+$/);
+const rowInput = {
+  menu: menuOf(rowSetFields),
+  id: stableId.optional().describe("Stable .id, required for changes."),
+  properties,
+  confirm_target: z
+    .string()
+    .optional()
+    .describe("Confirm by repeating the menu, a space and the stable ID."),
+};
+async function exists(path: string, id: string, ctx: ToolContext) {
+  const count = new Cmd(`${path} print count-only where`).set(".id", id);
+  return (await executeMikrotikCommand(count.build(), ctx)).trim() === "1";
+}
 export const routerConfigTools: ToolModule = [
   defineTool({
     name: "configure_routeros_settings",
@@ -77,6 +92,32 @@ export const routerConfigTools: ToolModule = [
       return looksLikeError(result)
         ? "Error: RouterOS rejected the settings."
         : "Settings accepted. Read the menu again to verify effective values.";
+    },
+  }),
+  defineTool({
+    name: "edit_routeros_item",
+
+    title: "Edit one existing RouterOS configuration row",
+    annotations: DANGEROUS,
+    description:
+      "Edit only selected properties of one row in a supported menu. Supply only menu for the accepted field names. Check the router and stable .id, then confirm the exact pair. Can disrupt forwarding, services and management access. Excludes free-form scripts and credentials.",
+    inputSchema: rowInput,
+    async handler(input, ctx) {
+      const { menu, id, properties: changes, confirm_target } = z.object(rowInput).parse(input);
+      const spec = rowSetFields[menu]!;
+      if (changes === undefined) return preview(menu, spec);
+      if (!id || confirm_target !== `${menu} ${id}`)
+        return "Error: Confirm the exact menu and row ID.";
+      const path = cli(menu);
+      const cmd = new Cmd(`${path} set`).set("numbers", id);
+      const problem = applyFields(cmd, spec, changes);
+      if (problem) return problem;
+      if (!(await exists(path, id, ctx))) return "Error: Expected a single accessible row.";
+      const raw = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
+      if (!(await exists(path, id, ctx)))
+        return "Error: Row unavailable after edit. Refresh before retrying.";
+      return "Edit accepted. Row still present. Read the row to check effective values.";
     },
   }),
 ];

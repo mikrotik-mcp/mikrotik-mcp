@@ -241,7 +241,7 @@
       "group": "System & Ops",
       "description": "Menu-specific fields and confirmed RouterOS configuration changes. Inspect the permitted fields before choosing values.",
       "alwaysOn": false,
-      "tools": ["configure_routeros_settings"]
+      "tools": ["configure_routeros_settings", "edit_routeros_item"]
     },
     {
       "slug": "raw-command",
@@ -3619,6 +3619,14 @@
     },
     {
       "name": "configure_routeros_settings",
+      "module": "routeros-config",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "edit_routeros_item",
       "module": "routeros-config",
       "group": "System & Ops",
       "noDevice": false,
