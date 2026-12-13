@@ -21,6 +21,7 @@ description: "Identity, resources, health, clock/NTP, packages, reboot/shutdown.
 - [Reboot System](#reboot_system)
 - [Shutdown System](#shutdown_system)
 - [Schedule or cancel one RouterOS package change](#schedule_routeros_package)
+- [Apply pending RouterOS package changes and reboot](#apply_routeros_package_changes)
 
 ## get_system_identity
 
@@ -169,3 +170,14 @@ Schedule enable, disable or uninstall on one named RouterOS package. Use unsched
 | `name`           | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}`            |
 | `action`         | Yes      | `{"type":"string","enum":["enable","disable","uninstall","unschedule"]}`     |
 | `confirm_target` | Yes      | Repeat the action and package name separated by a space. `{"type":"string"}` |
+
+## apply_routeros_package_changes
+
+**Apply pending RouterOS package changes and reboot** · Risk: **dangerous**
+
+Apply pending package changes and REBOOT. Read get_installed_packages first. Confirm the full set of package names scheduled for changes, the target router, a maintenance window and a recovery path. An SSH disconnect is not proof of success. Recheck installed packages after reconnecting.
+
+| Parameter        | Required | Definition                                                                                                             |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `packages`       | Yes      | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}}` |
+| `confirm_reboot` | Yes      | `{"type":"boolean","const":true}`                                                                                      |

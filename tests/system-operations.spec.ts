@@ -35,3 +35,16 @@ test("rejects unconfirmed or ambiguous package changes", async () => {
   expect(await run("schedule_routeros_package", input)).toMatch(/^Error/);
   expect(command).toHaveBeenCalledTimes(1);
 });
+
+test("package application requires reboot acknowledgement and the complete pending set", async () => {
+  const apply = "apply_routeros_package_changes";
+  const input = { packages: ["extra", "wifi-qcom"], confirm_reboot: true };
+  await expect(run(apply, { ...input, confirm_reboot: false })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("extra");
+  expect(await run(apply, input)).toContain("differs");
+  expect(command).toHaveBeenCalledTimes(1);
+  command.mockResolvedValueOnce("wifi-qcom\r\nextra\r\n").mockResolvedValueOnce("");
+  expect(await run(apply, input)).toContain("requested");
+  expect(command.mock.calls[2]?.[0]).toBe("/system package apply-changes");
+});

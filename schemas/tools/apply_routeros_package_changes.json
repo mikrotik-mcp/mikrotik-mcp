@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "apply_routeros_package_changes",
+  "type": "object",
+  "properties": {
+    "packages": {
+      "minItems": 1,
+      "maxItems": 128,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+      }
+    },
+    "confirm_reboot": {
+      "type": "boolean",
+      "const": true
+    }
+  },
+  "required": ["packages", "confirm_reboot"],
+  "additionalProperties": false
+}

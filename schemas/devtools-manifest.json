@@ -1996,7 +1996,8 @@
         "get_system_history",
         "reboot_system",
         "shutdown_system",
-        "schedule_routeros_package"
+        "schedule_routeros_package",
+        "apply_routeros_package_changes"
       ]
     },
     {
@@ -11476,6 +11477,14 @@
     },
     {
       "name": "schedule_routeros_package",
+      "module": "system",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "apply_routeros_package_changes",
       "module": "system",
       "group": "System & Ops",
       "noDevice": false,

@@ -347,4 +347,45 @@ export const systemTools: ToolModule = [
       return `Package request accepted. No reboot requested. Check the scheduled field before proceeding.\n${result}`;
     },
   }),
+  defineTool({
+    name: "apply_routeros_package_changes",
+
+    title: "Apply pending RouterOS package changes and reboot",
+    annotations: DANGEROUS,
+    description:
+      "Apply pending package changes and REBOOT. Read get_installed_packages first. Confirm the full set of package names scheduled for changes, the target router, a maintenance window and a recovery path. An SSH disconnect is not proof of success. Recheck installed packages after reconnecting.",
+    inputSchema: {
+      packages: z
+        .array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/))
+        .min(1)
+        .max(128),
+      confirm_reboot: z.literal(true),
+    },
+    async handler(a, ctx) {
+      const read = new Cmd(
+        ":foreach item in=[/system package find] do={ :if ([:len [/system package get $item scheduled]]>0) do={ :put [/system package get $item name] } }",
+      );
+      const raw = await executeMikrotikCommand(read.build(), ctx);
+      if (looksLikeError(raw) || isEmpty(raw)) return "Error: Unable to confirm pending packages.";
+      const names = raw
+        .trim()
+        .split(/\r?\n/)
+        .map((x) => x.trim())
+        .sort();
+      const expected = [...a.packages].sort();
+      if (
+        new Set(expected).size !== expected.length ||
+        names.length !== expected.length ||
+        names.some((name, i) => name !== expected[i])
+      )
+        return "Error: Pending package list differs. Review installed packages again.";
+      const result = await executeMikrotikCommand(
+        new Cmd("/system package apply-changes").build(),
+        ctx,
+      );
+      if (looksLikeError(result))
+        return "Error: Applying package changes failed. Check router status.";
+      return "Package application and reboot requested. Reconnect and verify installed versions and enabled state.";
+    },
+  }),
 ];

@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1244,
+  "toolCount": 1245,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1462,7 +1462,8 @@
         "get_system_history",
         "reboot_system",
         "shutdown_system",
-        "schedule_routeros_package"
+        "schedule_routeros_package",
+        "apply_routeros_package_changes"
       ]
     },
     {

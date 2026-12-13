@@ -436,6 +436,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("system package apply-changes", "apply_routeros_package_changes");
 tableRoutes.set("system package unschedule", "schedule_routeros_package");
 tableRoutes.set("system package uninstall", "schedule_routeros_package");
 tableRoutes.set("system package disable", "schedule_routeros_package");
