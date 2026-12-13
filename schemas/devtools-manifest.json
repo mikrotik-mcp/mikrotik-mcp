@@ -2622,6 +2622,7 @@
       "alwaysOn": false,
       "tools": [
         "get_routeros_container_guide",
+        "exec_container_command",
         "list_veth_interfaces",
         "create_veth_interface",
         "remove_veth_interface",
@@ -14040,6 +14041,18 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "exec_container_command",
+      "module": "container",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": {
+        "packages": ["container"],
+        "deviceMode": "container",
+        "minVersion": "7.0"
+      },
+      "ui": null
     },
     {
       "name": "list_veth_interfaces",

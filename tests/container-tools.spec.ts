@@ -353,3 +353,21 @@ test("env edits reject ambiguous IDs and collisions before writing", async () =>
   );
   expect(calls().some((x) => x.includes("envs set"))).toBe(false);
 });
+
+test("container diagnostic has no arbitrary commands, shell input or implicit starts", async () => {
+  const input = { id: "*A", diagnostic: "architecture", confirm: true };
+  await expect(run("exec_container_command", { ...input, diagnostic: "env" })).rejects.toThrow();
+  expect(await run("exec_container_command", { ...input, confirm: false })).toMatch(/^Error/);
+  expect(calls()).toHaveLength(0);
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1").mockResolvedValueOnce("aarch64");
+  expect(await run("exec_container_command", input)).toBe("aarch64");
+  expect(calls()[2]).toBe('/container shell *A no-sh cmd="uname -m" timeout=5s');
+  expect(calls()).toHaveLength(3);
+});
+test("container diagnostic stops before execution on a stopped target", async () => {
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("0");
+  expect(
+    await run("exec_container_command", { id: "*A", diagnostic: "storage", confirm: true }),
+  ).toContain("running");
+  expect(calls()).toHaveLength(2);
+});

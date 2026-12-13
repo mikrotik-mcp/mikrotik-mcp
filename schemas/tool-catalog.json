@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1247,
+  "toolCount": 1248,
   "tools": [
     {
       "name": "create_client_check",
@@ -43759,6 +43759,46 @@
           }
         },
         "required": ["topic"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "exec_container_command",
+      "title": "Run a fixed diagnostic inside a container",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable .id from fresh discovery; never a row number",
+            "type": "string",
+            "pattern": "^\\*[\\da-fA-F]+$"
+          },
+          "name": {
+            "description": "Exact unique container name",
+            "type": "string",
+            "minLength": 1
+          },
+          "tag": {
+            "description": "Exact unique image tag, not a regex; prefer id when images are shared",
+            "type": "string",
+            "minLength": 1
+          },
+          "diagnostic": {
+            "type": "string",
+            "enum": ["uptime", "architecture", "utc", "storage"]
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "required": ["diagnostic", "confirm"],
         "additionalProperties": false
       }
     },

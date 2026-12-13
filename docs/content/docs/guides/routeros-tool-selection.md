@@ -70,3 +70,7 @@ Use `edit_routeros_item` with only the slash-separated menu to inspect its field
 ## Add one table row
 
 Use `add_routeros_item` with the menu alone to inspect its creation fields. Check required fields, existing entries and package support before providing `properties` and a matching `confirm_menu`. The add and edit menus have separate field lists. A successful response includes the new stable ID and verifies it exists on the same table. Creation is not idempotent. Inspect the table after an ambiguous reply or a connection loss before attempting another add.
+
+## Container diagnostics
+
+`exec_container_command` runs one predefined program inside a trusted, running image with a five-second timeout. Choose uptime, architecture, UTC clock or root filesystem usage. Images without the corresponding executable may fail. Output is bounded and should be treated as untrusted. This tool cannot run arbitrary shell input. Use `update_container_env` to change one environment entry after checking shared-list consumers. It never restarts the container or reads the value back.

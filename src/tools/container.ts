@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Cmd, quoteValue } from "../core/routeros";
 import { interfaceName } from "../core/schema";
 import {
+  DANGEROUS,
   READ,
   WRITE,
   WRITE_IDEMPOTENT,
@@ -128,7 +129,46 @@ const detailCommand = (id: string): string =>
   new Cmd("/container print").raw("detail where").set(".id", id).build();
 const vethAddress = z.union([z.cidrv4(), z.cidrv6()]);
 
+const diagnostics = {
+  uptime: "uptime",
+  architecture: "uname -m",
+  utc: "date -u",
+  storage: "df -h /",
+} as const;
+const diagnosticInput = {
+  ...IDENTITY,
+  diagnostic: z.enum(["uptime", "architecture", "utc", "storage"]),
+  confirm: z.boolean(),
+};
 const deviceTools: ToolModule = [
+  defineTool({
+    name: "exec_container_command",
+    title: "Run a fixed diagnostic inside a container",
+    annotations: DANGEROUS,
+    description:
+      "Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.",
+    inputSchema: diagnosticInput,
+    async handler(input, ctx) {
+      const a = z.object(diagnosticInput).strict().parse(input);
+      if (!a.confirm) return "Error: Confirm the container and diagnostic.";
+      const id = await target(a, ctx);
+      const running = new Cmd("/container print count-only where")
+        .set(".id", id)
+        .raw("and")
+        .set("status", "running");
+      if ((await containerRead(running.build(), ctx)).trim() !== "1")
+        return "Error: Select one running container.";
+      const cmd = new Cmd("/container shell")
+        .raw(id)
+        .raw("no-sh")
+        .set("cmd", diagnostics[a.diagnostic])
+        .set("timeout", "5s");
+      const result = await containerRead(cmd.build(), ctx);
+      if (!result.trim() || result.length > 4096)
+        return "Error: Empty or excessive diagnostic output.";
+      return redactContainerText(result);
+    },
+  }),
   defineTool({
     name: "list_veth_interfaces",
     title: "List Container VETH Interfaces",

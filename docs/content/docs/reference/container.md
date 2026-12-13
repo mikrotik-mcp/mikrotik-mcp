@@ -6,6 +6,7 @@ description: "Shared container safety knowledge and exact-target OCI lifecycle (
 ## Tools
 
 - [Get RouterOS Container Guide](#get_routeros_container_guide)
+- [Run a fixed diagnostic inside a container](#exec_container_command)
 - [List Container VETH Interfaces](#list_veth_interfaces)
 - [Create a Container VETH Interface](#create_veth_interface)
 - [Remove Container VETH Interface](#remove_veth_interface)
@@ -35,6 +36,20 @@ Read shared version-aware container knowledge: prerequisites, image compatibilit
 | Parameter | Required | Definition                                                                                                                        |
 | --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `topic`   | Yes      | `{"default":"all","type":"string","enum":["all","prerequisites","images","networking","lifecycle","security","troubleshooting"]}` |
+
+## exec_container_command
+
+**Run a fixed diagnostic inside a container** · Risk: **dangerous**
+
+Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.
+
+| Parameter    | Required | Definition                                                                                              |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------- |
+| `id`         | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`   |
+| `name`       | No       | Exact unique container name `{"type":"string","minLength":1}`                                           |
+| `tag`        | No       | Exact unique image tag, not a regex; prefer id when images are shared `{"type":"string","minLength":1}` |
+| `diagnostic` | Yes      | `{"type":"string","enum":["uptime","architecture","utc","storage"]}`                                    |
+| `confirm`    | Yes      | `{"type":"boolean"}`                                                                                    |
 
 ## list_veth_interfaces
 

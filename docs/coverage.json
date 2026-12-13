@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1247,
+  "toolCount": 1248,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1904,6 +1904,7 @@
       "slug": "container",
       "tools": [
         "get_routeros_container_guide",
+        "exec_container_command",
         "list_veth_interfaces",
         "create_veth_interface",
         "remove_veth_interface",
