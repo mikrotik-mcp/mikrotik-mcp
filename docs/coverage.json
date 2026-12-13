@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1231,
+  "toolCount": 1232,
   "moduleCount": 190,
   "dashboardCount": 55,
   "modules": [
@@ -153,7 +153,7 @@
     },
     {
       "slug": "routeros-inventory",
-      "tools": ["read_routeros_table"]
+      "tools": ["read_routeros_table", "read_routeros_settings"]
     },
     {
       "slug": "routeros-items",

@@ -539,3 +539,49 @@ export const removableMenus = [
   "/user-manager/user/group",
   "/user/ssh-keys/private",
 ] as const;
+
+export const settingsFields = {
+  "/app/settings":
+    "assumed-download-path,assumed-lan-bridge,assumed-media-path,assumed-router-ip,auto-update,certificate,certificate-status,disk,download-path,lan-bridge,media-path,router-ip,show-in-webfig",
+  "/caps-man/aaa": "called-format,interim-update,mac-caching,mac-format,mac-mode",
+  "/console/settings": "log-script-errors,sanitize-names,tab-width",
+  "/disk/settings":
+    "auto-media-interface,auto-media-sharing,auto-smb-sharing,default-mount-point-template",
+  "/file/rsync-daemon": "enabled",
+  "/interface/lte/settings":
+    "esim-channel,firmware-path,info-polling-interval,link-recovery-timer,mode",
+  "/interface/wifi/radio/settings": "external-antenna,wifi-band",
+  "/interface/wireless/align":
+    "active-mode,audio-max,audio-min,audio-monitor,filter-mac,frame-size,frames-per-second,receive-all,ssid-all",
+  "/interface/wireless/sniffer":
+    "channel-time,file-limit,file-name,memory-limit,multiple-channels,only-headers,receive-errors,streaming-enabled,streaming-max-rate,streaming-server",
+  "/interface/wireless/snooper": "channel-time,multiple-channels,receive-errors",
+  "/iot/lora/traffic/options": "crc-errors,pckt-limit",
+  "/iot/wiliot": "advertiser,features,gateway-id,scanner,server,spoof-gps,status,type,wi-fi",
+  "/iot/wiliot/options": "pckt-limit",
+  "/ip/dhcp-server/config": "accounting,interim-update,store-leases-disk",
+  "/ip/ipsec/settings": "accounting,ddos-cookie-threshold,interim-update,xauth-use-radius",
+  "/ip/nat-pmp": "enabled",
+  "/ip/proxy/inserts": "denied,errors,no-memory,successes,too-large",
+  "/ip/proxy/lookups": "denied,expired,no-expiration-info,non-cacheable,not-found,successes",
+  "/ip/proxy/refreshes":
+    "config-max-fresh,expired,heuristic,other,request-max-age,response-max-age",
+  "/ip/service/webserver":
+    "acme-plain,crl-plain,graphs-plain,graphs-secure,index-plain,index-secure,rest-plain,rest-secure,scep-plain,webfig-plain,webfig-secure",
+  "/ip/tftp/settings": "max-block-size,vrf",
+  "/ip/traffic-flow/ipfix":
+    "bytes,dst-address,dst-address-mask,dst-mac-address,dst-port,first-forwarded,gateway,icmp-code,icmp-type,igmp-type,in-interface,ip-header-length,ip-total-length,ipv6-flow-label,is-multicast,last-forwarded,nat-dst-address,nat-dst-port,nat-events,nat-src-address,nat-src-port,out-interface,packets,protocol,src-address,src-address-mask,src-mac-address,src-port,sys-init-time,tcp-ack-num,tcp-flags,tcp-seq-num,tcp-window-size,tos,ttl,udp-length",
+  "/ipv6/nd/prefix/default": "autonomous,dhcp6-pd-preferred,preferred-lifetime,valid-lifetime",
+  "/ipv6/nd/settings": "router-advertisement-ignored-options,router-advertisement-route-distance",
+  "/system/clock/manual": "dst-delta,dst-end,dst-start,time-zone",
+  "/system/console/screen": "blank-interval,line-count",
+  "/system/package/local-update/mirror":
+    "check-interval,enabled,primary-server,secondary-server,software-id",
+  "/system/resource/hardware/usb-settings": "authorization",
+  "/system/rtrace": "state",
+  "/tool/netinstall/settings": "cache-directory",
+  "/tool/traffic-generator":
+    "latency-distribution-max,latency-distribution-measure-interval,latency-distribution-samples,measure-out-of-order,running,stats-samples-to-keep,test-id",
+  "/user-manager/advanced": "paypal-allow,paypal-currency,paypal-use-sandbox",
+  "/user-manager/database": "db-path,db-size,found-legacy-db-path,free-disk-space",
+} as const;

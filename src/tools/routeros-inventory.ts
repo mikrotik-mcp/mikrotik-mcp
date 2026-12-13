@@ -7,7 +7,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 
-import { inventoryFields } from "../core/routeros-menus";
+import { settingsFields, inventoryFields } from "../core/routeros-menus";
 export { inventoryFields };
 type Menu = keyof typeof inventoryFields;
 const menus = Object.keys(inventoryFields) as [Menu, ...Menu[]];
@@ -17,6 +17,14 @@ const inventoryInput = {
   offset: z.number().int().min(0).max(1000000).default(0),
   limit: z.number().int().min(1).max(100).default(25),
   count_only: z.boolean().default(false),
+};
+const settingsInput = {
+  menu: z.enum(
+    Object.keys(settingsFields) as [
+      keyof typeof settingsFields,
+      ...(keyof typeof settingsFields)[],
+    ],
+  ),
 };
 export const inventoryTools: ToolModule = [
   defineTool({
@@ -80,6 +88,38 @@ export const inventoryTools: ToolModule = [
         });
       } catch {
         return "Error: Unrecognized inventory reply. Check RouterOS JSON support.";
+      }
+    },
+  }),
+  defineTool({
+    name: "read_routeros_settings",
+    title: "Read one RouterOS settings menu",
+    annotations: READ,
+    description:
+      "Read selected properties and status of a supported singleton, including DHCP server defaults, IPsec settings, User Manager database usage, proxy statistics, clock, Wi-Fi and storage. No table selector. Passwords and credentials are omitted.",
+    inputSchema: settingsInput,
+    async handler(input, ctx) {
+      const { menu } = z.object(settingsInput).parse(input);
+      const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+      const fields = settingsFields[menu].split(",");
+      // Project on the device so unselected settings never cross the transport.
+      const names = fields.map((k) => `"${k}"`).join(";");
+      const read = new Cmd(`${path} print as-value`).build();
+      const command = new Cmd(
+        `:do { :local values [${read}]; :local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($values->$field)]!="nil") do={ :set ($selected->$field) ($values->$field) } }; :put [:serialize to=json options=json.no-string-conversion value=$selected] }`,
+      );
+      const raw = await executeMikrotikCommand(command.build(), ctx, { maxMs: 10000 });
+      if (looksLikeError(raw))
+        return "Error: Settings unavailable. Check router version and privileges.";
+      try {
+        const result = z.record(z.string(), z.unknown()).parse(JSON.parse(raw));
+        const values = Object.fromEntries(
+          Object.entries(result).filter(([k]) => fields.includes(k)),
+        );
+        if (!Object.keys(values).length) return "Error: No supported settings returned.";
+        return JSON.stringify({ menu, values });
+      } catch {
+        return "Error: Expected RouterOS JSON settings.";
       }
     },
   }),

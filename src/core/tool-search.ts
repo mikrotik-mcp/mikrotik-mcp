@@ -7,6 +7,7 @@ import {
   moveMenus,
   monitorMenus,
   inventoryFields,
+  settingsFields,
 } from "./routeros-menus";
 /**
  * Lexical tool search — the retrieval half of the tool gateway.
@@ -437,6 +438,7 @@ const tableRoutes = new Map<string, string>();
 function registerMenus(menus: readonly string[], verb: string, tool: string) {
   for (const path of menus) tableRoutes.set(`${path.slice(1).replaceAll("/", " ")} ${verb}`, tool);
 }
+registerMenus(Object.keys(settingsFields), "print", "read_routeros_settings");
 registerMenus(Object.keys(inventoryFields), "print", "read_routeros_table");
 registerMenus(stateMenus, "enable", "set_routeros_item_enabled");
 registerMenus(stateMenus, "disable", "set_routeros_item_enabled");

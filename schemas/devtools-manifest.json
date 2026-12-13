@@ -219,7 +219,7 @@
       "group": "Discovery & Meta",
       "description": "Paged inventory of selected RouterOS v7 table fields. Each menu has a fixed projection and requires the corresponding device package.",
       "alwaysOn": false,
-      "tools": ["read_routeros_table"]
+      "tools": ["read_routeros_table", "read_routeros_settings"]
     },
     {
       "slug": "routeros-items",
@@ -3555,6 +3555,14 @@
     },
     {
       "name": "read_routeros_table",
+      "module": "routeros-inventory",
+      "group": "Discovery & Meta",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "read_routeros_settings",
       "module": "routeros-inventory",
       "group": "Discovery & Meta",
       "noDevice": false,
