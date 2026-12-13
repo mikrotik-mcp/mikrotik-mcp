@@ -3679,7 +3679,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Run one fixed global operation for package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, User Manager, Netinstall or IoT. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
+      "description": "Run one fixed global operation for package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads exclude beta and never request a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3687,6 +3687,10 @@
           "action": {
             "type": "string",
             "enum": [
+              "/dude/vacuum-db",
+              "/iot/wiliot/disable",
+              "/iot/wiliot/enable",
+              "/system/package/local-update/download-all",
               "/certificate/crl/download",
               "/certificate/crl/flush",
               "/iot/bluetooth/connections/async-data/clear",

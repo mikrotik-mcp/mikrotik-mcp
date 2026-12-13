@@ -682,6 +682,10 @@ export const itemActions = [
 ] as const;
 
 export const serviceActions = [
+  "/dude/vacuum-db",
+  "/iot/wiliot/disable",
+  "/iot/wiliot/enable",
+  "/system/package/local-update/download-all",
   "/certificate/crl/download",
   "/certificate/crl/flush",
   "/iot/bluetooth/connections/async-data/clear",

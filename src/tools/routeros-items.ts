@@ -368,14 +368,17 @@ export const itemTools: ToolModule = [
     title: "Request a router-wide service operation",
     annotations: DANGEROUS,
     description:
-      "Run one fixed global operation for package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, User Manager, Netinstall or IoT. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
+      "Run one fixed global operation for package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, Dude database vacuum, User Manager, Netinstall or IoT (including Wiliot). Local package downloads exclude beta and never request a reboot. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
     inputSchema: serviceActionInput,
     async handler(input, ctx) {
       const { action, confirm_action } = z.object(serviceActionInput).parse(input);
       if (confirm_action === undefined)
         return `Preview only. ${action} applies to the whole service on the selected device. Settings or records may be lost. Verify backups, scope and maintenance window before confirming.`;
       if (confirm_action !== action) return "Error: Repeat the exact action path.";
-      const raw = await executeMikrotikCommand(new Cmd(cliMenu(action)).build(), ctx, {
+      const cmd = new Cmd(cliMenu(action));
+      if (action === "/system/package/local-update/download-all")
+        cmd.bool("download-beta", false).bool("reboot-after-download", false);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, {
         maxMs: 30000,
       });
       if (looksLikeError(raw))

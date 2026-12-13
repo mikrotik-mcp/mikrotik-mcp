@@ -228,7 +228,11 @@ test("global service operations require a matching preview path and never forwar
     const result = await run("run_routeros_service_action", { action, confirm_action: action });
     expect(result).toContain("accepted");
     expect(result).not.toContain("private-info");
-    expect(command.mock.calls[0]?.[0]).toBe(`/${action.slice(1).replaceAll("/", " ")}`);
+    const suffix =
+      action === "/system/package/local-update/download-all"
+        ? " download-beta=no reboot-after-download=no"
+        : "";
+    expect(command.mock.calls[0]?.[0]).toBe(`/${action.slice(1).replaceAll("/", " ")}${suffix}`);
   }
 });
 test("no arbitrary or reboot commands through service actions", async () => {
