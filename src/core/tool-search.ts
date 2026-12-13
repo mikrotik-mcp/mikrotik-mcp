@@ -438,6 +438,21 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("tool netwatch disable", "update_netwatch");
+tableRoutes.set("tool netwatch enable", "update_netwatch");
+// A bare menu is a discovery query. Never let a menu default consume a verb or a sub-menu.
+const menuDefaults = new Map<string, string>([
+  ["interface ethernet poe", "manage_poe_port"],
+  ["zerotier controller member", "manage_zerotier_member"],
+  ["zerotier peer hint", "edit_routeros_item"],
+]);
+for (const [fields, name] of [
+  [settingsFields, "read_routeros_settings"],
+  [inventoryFields, "read_routeros_table"],
+] as const) {
+  for (const path of Object.keys(fields))
+    menuDefaults.set(path.slice(1).replaceAll("/", " "), name);
+}
 tableRoutes.set("interface wireless align test-audio", "test_wireless_alignment_audio");
 tableRoutes.set("certificate scep-server otp generate", "manage_local_certificate_access");
 tableRoutes.set("certificate card-reinstall", "manage_local_certificate_access");
@@ -684,7 +699,9 @@ export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
   const words = q.slice(1).split(/[ /\t]+/, 16);
-  for (let n = 1; n <= words.length; n++) {
+  const menu = menuDefaults.get(words.join(" "));
+  if (menu) return menu;
+  for (let n = words.length; n >= 1; n--) {
     const match = tableRoutes.get(words.slice(0, n).join(" "));
     if (match) return match;
   }

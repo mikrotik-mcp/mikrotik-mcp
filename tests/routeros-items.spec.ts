@@ -252,3 +252,14 @@ test("no arbitrary or reboot commands through service actions", async () => {
     /^Error/,
   );
 });
+
+test("bare menus never shadow submenus, explicit commands or unknown operations", () => {
+  expect(cliToolForQuery("/system/routerboard/settings")).toBe("read_routeros_settings");
+  expect(cliToolForQuery("/interface ethernet switch vlan")).toBe("read_routeros_table");
+  expect(cliToolForQuery("/interface ethernet poe")).toBe("manage_poe_port");
+  expect(cliToolForQuery("/interface ethernet poe settings")).toBe("read_routeros_settings");
+  expect(cliToolForQuery("/interface ethernet poe settings unknown")).toBeUndefined();
+  expect(cliToolForQuery("/tool netwatch enable *1")).toBe("update_netwatch");
+  expect(cliToolForQuery("/tool/netwatch/disable")).toBe("update_netwatch");
+  expect(cliToolForQuery("/tool/netwatch/disable; /quit")).toBeUndefined();
+});
