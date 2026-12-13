@@ -1,17 +1,51 @@
+import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 /**
  * Traffic generator — `/tool traffic-generator`.
  *
- * Covers ports and streams plus run control (start/stop). Packet-templates and
- * the interactive `monitor`/`quick` live stats are intentionally not wrapped:
- * templates need full per-header definitions and the live stats stream
- * continuously, neither of which suits a one-shot tool call.
+ * Template copies stay on a dedicated local test bridge. No user-defined frame data.
  */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
+import type { ToolContext } from "../core/context";
+const labPort = "mcp-bench";
+const labBridge = "mcp-lab";
+const labApproval = "approved-offline-fixture";
+
+// Refuse a bridge with forwarding paths or existing streams. No fallback to a physical port.
+async function isolatedBench(ctx: ToolContext): Promise<boolean> {
+  const checks = [
+    [
+      new Cmd("/interface bridge print count-only where")
+        .set("name", labBridge)
+        .raw("and disabled=no and")
+        .set("comment", labApproval),
+      "1",
+    ],
+    [
+      new Cmd("/interface bridge port print count-only where")
+        .set("bridge", labBridge)
+        .raw("or")
+        .set("interface", labBridge),
+      "0",
+    ],
+    [new Cmd("/ip address print count-only where").set("interface", labBridge), "0"],
+    [
+      new Cmd("/tool traffic-generator port print count-only where")
+        .set("name", labPort)
+        .raw("and")
+        .set("interface", labBridge)
+        .raw("and disabled=no and invalid=no"),
+      "1",
+    ],
+    [new Cmd("/tool traffic-generator stream print count-only"), "0"],
+  ] as const;
+  for (const [cmd, want] of checks)
+    if ((await executeMikrotikCommand(cmd.build(), ctx)).trim() !== want) return false;
+  return true;
+}
 export const trafficGeneratorTools: ToolModule = [
   // ── Ports ───────────────────────────────────────────────────────────────────
   defineTool({
@@ -257,6 +291,55 @@ export const trafficGeneratorTools: ToolModule = [
       const result = await executeMikrotikCommand("/tool traffic-generator stop", ctx);
       if (looksLikeError(result)) return `Failed to stop traffic generator: ${result}`;
       return "Traffic generator stopped.";
+    },
+  }),
+  defineTool({
+    name: "copy_lab_traffic_template",
+
+    title: "Copy an approved traffic template inside a disconnected lab",
+    annotations: DANGEROUS,
+    description:
+      "Add one standard or raw template by copying a pre-approved local fixture on the mcp-bench generator port of the empty mcp-lab bridge. Bridge and source must have comment approved-offline-fixture. Use an exclusive lab with no streams. No custom headers, payloads, destinations or packet transmission. Requires RouterOS copy-from support.",
+    inputSchema: {
+      kind: z.enum(["standard", "raw"]),
+      source_id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      name: z.string().regex(/^lab-[a-z][a-z0-9-]{0,30}$/),
+      exclusive_lab: z.literal(true),
+      confirm_copy: z
+        .string()
+        .describe("Repeat kind, source .id and new name separated by spaces."),
+    },
+    async handler(a, ctx) {
+      if (a.confirm_copy !== [a.kind, a.source_id, a.name].join(" "))
+        return "Error: Confirm template kind, source and new name.";
+      const menu =
+        a.kind === "standard"
+          ? "/tool traffic-generator packet-template"
+          : "/tool traffic-generator raw-packet-template";
+      if (!(await isolatedBench(ctx)))
+        return "Error: Expected the dedicated, disconnected traffic lab with no streams.";
+      const source = new Cmd(`${menu} print count-only where`)
+        .set(".id", a.source_id)
+        .raw("and")
+        .set("port", labPort)
+        .raw("and")
+        .set("comment", labApproval);
+      if ((await executeMikrotikCommand(source.build(), ctx)).trim() !== "1")
+        return "Error: Expected one approved local template.";
+      const target = new Cmd(`${menu} print count-only where`).set("name", a.name);
+      if ((await executeMikrotikCommand(target.build(), ctx)).trim() !== "0")
+        return "Error: Verify the new name is unused.";
+      const copy = new Cmd(`${menu} add`)
+        .set("copy-from", a.source_id)
+        .set("name", a.name)
+        .set("port", labPort)
+        .set("comment", "offline-copy");
+      const raw = await executeMikrotikCommand(copy.build(), ctx);
+      if (looksLikeError(raw)) return "Error: RouterOS rejected the template copy.";
+      target.raw("and").set("port", labPort).raw("and").set("comment", "offline-copy");
+      if ((await executeMikrotikCommand(target.build(), ctx)).trim() !== "1")
+        return "Error: Could not verify the local copy. Inspect the template list before retrying.";
+      return `Verified template ${a.name} on the local bench. No traffic started.`;
     },
   }),
 ];

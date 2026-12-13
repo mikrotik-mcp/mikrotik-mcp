@@ -228,13 +228,9 @@ for (const path of ["/interface/dot1x/server/active", "/ip/proxy/cache-contents"
     "read_routeros_table",
     path,
   ]);
-for (const path of [
-  "/tool/traffic-generator/quick",
-  "/tool/traffic-generator/packet-template/add",
-  "/tool/traffic-generator/raw-packet-template/add",
-])
+for (const path of ["/tool/traffic-generator/quick"])
   inspectionOnly.set(path, [
-    "Packet generation and template creation are outside the scoped tools.",
+    "Live transmission is outside the template copy workflow.",
     "read_routeros_table",
     "/tool/traffic-generator/stats/stream",
   ]);

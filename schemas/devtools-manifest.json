@@ -2419,7 +2419,8 @@
         "list_traffic_generator_streams",
         "remove_traffic_generator_stream",
         "start_traffic_generator",
-        "stop_traffic_generator"
+        "stop_traffic_generator",
+        "copy_lab_traffic_template"
       ]
     },
     {
@@ -13368,6 +13369,14 @@
     },
     {
       "name": "stop_traffic_generator",
+      "module": "tool-traffic-generator",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "copy_lab_traffic_template",
       "module": "tool-traffic-generator",
       "group": "Tools",
       "noDevice": false,

@@ -169,8 +169,6 @@ test.each([
   "/interface/dot1x/server/active/add",
   "/ip proxy cache-contents add",
   "/tool/traffic-generator/quick",
-  "/tool traffic-generator packet-template add",
-  "/tool/traffic-generator/raw-packet-template/add",
   "/interface bridge calea add",
   "/ip/firewall/calea/add",
   "/tool/calea/add",
@@ -204,6 +202,17 @@ test("CLI gateway routes sniffer/save to its scoped executor", async () => {
   for (const query of ["/interface/wireless/sniffer/save", "/interface wireless sniffer save"]) {
     const result = await run("find_tools", { query, limit: 1 });
     expect(result).toContain("1. save_lab_radio_headers  [");
+    expect(result).not.toContain("Inspection only");
+  }
+});
+
+test.each([
+  "/tool/traffic-generator/packet-template/add",
+  "/tool/traffic-generator/raw-packet-template/add",
+])("CLI gateway routes local benchmark %s to a scoped executor", async (path) => {
+  for (const query of [path, `/${path.slice(1).replaceAll("/", " ")}`]) {
+    const result = await run("find_tools", { query, limit: 1 });
+    expect(result).toContain("1. copy_lab_traffic_template  [");
     expect(result).not.toContain("Inspection only");
   }
 });

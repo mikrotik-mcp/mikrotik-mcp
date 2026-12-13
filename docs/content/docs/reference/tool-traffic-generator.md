@@ -13,6 +13,7 @@ description: "Synthetic traffic: ports, streams and run control (`/tool traffic-
 - [Remove Traffic Generator Stream](#remove_traffic_generator_stream)
 - [Start Traffic Generator](#start_traffic_generator)
 - [Stop Traffic Generator](#stop_traffic_generator)
+- [Copy an approved traffic template inside a disconnected lab](#copy_lab_traffic_template)
 
 ## add_traffic_generator_port
 
@@ -103,3 +104,17 @@ Starts the traffic generator (`/tool traffic-generator start`) — begins transm
 Stops a running traffic generator (`/tool traffic-generator stop`) — halts all active stream transmission immediately. Use when a timed run (start_traffic_generator with duration) needs to be aborted early, or when the generator was started without a duration limit.
 
 No tool-specific parameters.
+
+## copy_lab_traffic_template
+
+**Copy an approved traffic template inside a disconnected lab** · Risk: **dangerous**
+
+Add one standard or raw template by copying a pre-approved local fixture on the mcp-bench generator port of the empty mcp-lab bridge. Bridge and source must have comment approved-offline-fixture. Use an exclusive lab with no streams. No custom headers, payloads, destinations or packet transmission. Requires RouterOS copy-from support.
+
+| Parameter       | Required | Definition                                                                    |
+| --------------- | -------- | ----------------------------------------------------------------------------- |
+| `kind`          | Yes      | `{"type":"string","enum":["standard","raw"]}`                                 |
+| `source_id`     | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                             |
+| `name`          | Yes      | `{"type":"string","pattern":"^lab-[a-z][a-z0-9-]{0,30}$"}`                    |
+| `exclusive_lab` | Yes      | `{"type":"boolean","const":true}`                                             |
+| `confirm_copy`  | Yes      | Repeat kind, source .id and new name separated by spaces. `{"type":"string"}` |
