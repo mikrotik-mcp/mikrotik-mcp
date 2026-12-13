@@ -102,7 +102,9 @@ async function runOnce(
   // REST first when the device opts in. Writes never reach this while Safe Mode
   // is open: executeMikrotikCommand routes them to the Safe Mode shell first,
   // which is what keeps Safe Mode SSH-only. Reads may run here in parallel.
-  if (isRestDevice(dc)) {
+  // A continuous read owns its channel until the last viewer leaves.
+  if (opts?.follow && isMacTelnetDevice(dc)) throw new Error("Live logs require SSH.");
+  if (!opts?.follow && isRestDevice(dc)) {
     const out = await tryRest(command, dc, name, ctx);
     if (out !== null) return out;
   }
@@ -110,7 +112,7 @@ async function runOnce(
 
   // Use the persistent connection pool for SSH devices when pooling is enabled.
   // MAC-Telnet has no SSH transport to pool; the one-shot path handles it.
-  if (!isMacTelnetDevice(dc) && isPoolEnabled()) {
+  if (!opts?.follow && !isMacTelnetDevice(dc) && isPoolEnabled()) {
     return runPooled(command, name, opts);
   }
 

@@ -15,7 +15,7 @@ const read = new Cmd("/log print as-value")
   .raw("where .id in $page")
   .build();
 /** Anchor older pages to a row ID so incoming events cannot shift the page boundary. */
-function logPage(before: string | null) {
+export function logPage(before: string | null) {
   const end = before ? `[:find $ids [:toid ${quoted(before)}]]` : "[:len $ids]";
   return new Cmd(
     [
@@ -47,21 +47,20 @@ const snapshot = z.object({
 /** Convert the router's wall clock to an instant before merging different sites. */
 export function parseLogSnapshot(raw: string) {
   const { rows, total, offset } = snapshot.parse(JSON.parse(raw));
+  return { total, rows: rows.map((row) => normalizeLog(row, offset)) };
+}
+
+export function normalizeLog(row: z.infer<typeof snapshot>["rows"][number], offset: number) {
+  const ms = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?$/.test(row.time)
+    ? Date.parse(`${row.time.replace(" ", "T")}Z`) - offset * 1000
+    : Number.NaN;
+  const topics = Array.isArray(row.topics) ? row.topics : row.topics.split(",");
   return {
-    total,
-    rows: rows.map((row) => {
-      const ms = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?$/.test(row.time)
-        ? Date.parse(`${row.time.replace(" ", "T")}Z`) - offset * 1000
-        : Number.NaN;
-      const topics = Array.isArray(row.topics) ? row.topics : row.topics.split(",");
-      return {
-        id: row[".id"],
-        time: row.time,
-        timestamp: Number.isFinite(ms) ? ms : null,
-        topics: topics.map((topic) => topic.trim()).filter(Boolean),
-        message: redactAuditText(row.message),
-      };
-    }),
+    id: row[".id"],
+    time: row.time,
+    timestamp: Number.isFinite(ms) ? ms : null,
+    topics: topics.map((topic) => topic.trim()).filter(Boolean),
+    message: redactAuditText(row.message),
   };
 }
 
@@ -69,8 +68,8 @@ function reply(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-/** Check the same device, module and read scope as get_logs on every poll. */
-function sources() {
+/** Check the same device, module and read scope as get_logs for history and live connections. */
+export function logSources() {
   const cfg = getConfig();
   const enabled = selectToolModules(cfg.tools).some((group) =>
     group.some((t) => t.name === "get_logs"),
@@ -92,7 +91,7 @@ function sources() {
 /** Return one independent snapshot per device. No search terms or log bodies enter the event store. */
 export async function logsRoutes(req: Request, url: URL) {
   if (req.method !== "GET") return reply({ error: "Only GET is supported." }, 405);
-  const routers = sources();
+  const routers = logSources();
   if (url.pathname === "/api/logs/routers") {
     const current = getConfig().defaultDevice;
     return reply({ routers, defaultRouter: routers.includes(current) ? current : routers[0] });
@@ -111,7 +110,7 @@ export async function logsRoutes(req: Request, url: URL) {
   } catch {
     return reply({ error: "Could not read logs. Check the router connection." }, 502);
   }
-  if (!sources().includes(device)) return reply({ error: "Router access changed." }, 403);
+  if (!logSources().includes(device)) return reply({ error: "Router access changed." }, 403);
   try {
     if (raw.trim() === "expired")
       return reply({ error: "Older entries have left the router buffer." }, 409);

@@ -63,6 +63,7 @@ import { DashboardInputError, readOperationBody } from "./bounded-request";
 import { createContext } from "../core/context";
 import { investigationRoutes } from "./investigation-routes";
 import { homeRoutes } from "./home-routes";
+import { subscribeLogs } from "./logs-live";
 import { logsRoutes } from "./logs-routes";
 import { closeFileSessions, createFilesRoutes, filesAccess } from "./files-routes";
 import { setJobsFile } from "./files-schedules";
@@ -239,6 +240,7 @@ const SERVER_TAG = "mikrotik-mcp";
 // ── GitHub release check (shared via ../core/update-check) ───────────────────
 
 interface SocketData {
+  logs?: string;
   unsub?: () => void;
   /** Set when this socket is a traffic stream (`?traffic=<device>`), else a tool feed. */
   traffic?: string;
@@ -1941,6 +1943,12 @@ export async function runDashboard(
       if (!device) return json({ error: "device required" }, 400);
       return interfaceStatsResponse(req, device);
     }
+    if (url.pathname === "/api/logs/live" && req.method === "GET") {
+      const logs = url.searchParams.get("device");
+      if (!logs) return json({ error: "device required" }, 400);
+      if (srv.upgrade(req, { data: { logs } })) return undefined as unknown as Response;
+      return new Response("WebSocket upgrade failed", { status: 400 });
+    }
     // Live stream — Bun-native WebSocket (preferred). One endpoint serves two
     // channels: `?traffic=<device>` is the Clients-page traffic feed, otherwise
     // it's the tool-event feed. `open()` branches on `ws.data.traffic`.
@@ -2466,6 +2474,10 @@ export async function runDashboard(
     websocket: {
       ...dashboardSocketLifecycle,
       open(ws: ServerWebSocket<SocketData>) {
+        if (ws.data.logs !== undefined) {
+          ws.data.unsub = subscribeLogs(ws.data.logs, ws);
+          return;
+        }
         if (ws.data.traffic !== undefined) {
           // Traffic channel: push each broadcast sample for the chosen device.
           ws.data.unsub = subscribeTraffic(ws.data.traffic, (sample) => {

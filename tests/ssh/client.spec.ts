@@ -203,3 +203,22 @@ test("a finished transfer gives its result once and leaves nothing behind", asyn
   expect(s.connection.listenerCount("error")).toBe(0);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+test("continuous follow survives idle periods and releases the channel without accumulating output", async () => {
+  vi.useFakeTimers();
+  const s = session(),
+    controller = new AbortController(),
+    onData = vi.fn();
+  const result = s.client.run("/log print follow-only", {
+    follow: true,
+    signal: controller.signal,
+    onData,
+  });
+  await vi.advanceTimersByTimeAsync(300000);
+  s.channel.emit("data", Buffer.from("one"));
+  expect(onData).toHaveBeenCalledWith("one");
+  controller.abort();
+  expect(await result).toBe("");
+  expect(s.channel.close).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});

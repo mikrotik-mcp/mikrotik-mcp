@@ -103,6 +103,8 @@ export function decodeOutput(data: Buffer): string {
 
 /** Options for one command. `onData` and `signal` serve a live terminal. */
 export interface RunOptions {
+  /** A continuous read must supply both a consumer and a cancellation signal. */
+  follow?: boolean;
   /** Stop the command after this long and return what it printed. */
   maxMs?: number;
   /** Receives stdout as it arrives. The full output is still returned. */
@@ -441,6 +443,7 @@ export class MikroTikSSHClient {
       let idleTimer: ReturnType<typeof setTimeout> | undefined;
       let hardTimer: ReturnType<typeof setTimeout> | undefined;
       let unwatch = (): void => {};
+      const following = Boolean(opts.follow && opts.signal && opts.onData);
       const live = opts.onData ? new TextDecoder("utf-8") : undefined;
       const clearTimers = (): void => {
         opts.signal?.removeEventListener("abort", onAbort);
@@ -506,7 +509,7 @@ export class MikroTikSSHClient {
         // Re-armed on every chunk, so a slow-but-streaming command (a large
         // `/export`) is never cut off while it is actively producing output.
         const armIdle = (): void => {
-          if (settled) return;
+          if (settled || following) return;
           if (idleTimer) clearTimeout(idleTimer);
           idleTimer = setTimeout(() => {
             fail(
@@ -538,7 +541,7 @@ export class MikroTikSSHClient {
               /* channel already closing */
             }
           }, opts.maxMs);
-        } else {
+        } else if (!following) {
           // No caller-supplied cap: enforce the absolute deadline. Unlike the
           // idle watchdog this is armed ONCE and never re-armed, so a command
           // that trickles output forever still terminates. It FAILS rather than
@@ -585,13 +588,13 @@ export class MikroTikSSHClient {
           })
           .on("data", (d: Buffer) => {
             if (settled) return;
-            stdout.push(d);
+            if (!following) stdout.push(d);
             if (live) opts.onData?.(live.decode(d, { stream: true }));
             armIdle();
           })
           .stderr.on("data", (d: Buffer) => {
             if (settled) return;
-            stderrBuf.push(d);
+            if (!following) stderrBuf.push(d);
             armIdle();
           });
       };
