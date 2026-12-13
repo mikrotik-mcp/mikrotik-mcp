@@ -365,6 +365,8 @@ export const monitorMenus = [
 ] as const;
 
 export const counterMenus = [
+  "/interface/ethernet/switch/port",
+  "/interface/ethernet/switch/rule",
   "/disk",
   "/disk/btrfs/filesystem",
   "/interface/bridge/calea",

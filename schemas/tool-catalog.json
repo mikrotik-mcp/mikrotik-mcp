@@ -3343,7 +3343,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Discard counters on one row, all rows of a supported table or a global relay/RADIUS counter. Read values first. Global menus: /ip/dhcp-relay, /ipv6/dhcp-relay, /radius/incoming. Use reset_firewall_rule_counters for IP firewall rules and reset_interface_counters for generic interfaces.",
+      "description": "Discard counters on one row (including supported switch ports and switch rules), all rows of a supported table or a global relay/RADIUS counter. Read values first. Global menus: /ip/dhcp-relay, /ipv6/dhcp-relay, /radius/incoming. Use reset_firewall_rule_counters for IP firewall rules and reset_interface_counters for generic interfaces.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3351,6 +3351,8 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/interface/ethernet/switch/port",
+              "/interface/ethernet/switch/rule",
               "/disk",
               "/disk/btrfs/filesystem",
               "/interface/bridge/calea",

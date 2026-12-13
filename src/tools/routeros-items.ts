@@ -292,7 +292,7 @@ export const itemTools: ToolModule = [
     title: "Reset selected RouterOS counters",
     annotations: DESTRUCTIVE,
     description:
-      "Discard counters on one row, all rows of a supported table or a global relay/RADIUS counter. Read values first. Global menus: /ip/dhcp-relay, /ipv6/dhcp-relay, /radius/incoming. Use reset_firewall_rule_counters for IP firewall rules and reset_interface_counters for generic interfaces.",
+      "Discard counters on one row (including supported switch ports and switch rules), all rows of a supported table or a global relay/RADIUS counter. Read values first. Global menus: /ip/dhcp-relay, /ipv6/dhcp-relay, /radius/incoming. Use reset_firewall_rule_counters for IP firewall rules and reset_interface_counters for generic interfaces.",
     inputSchema: counterInput,
     async handler(input, ctx) {
       const { menu, scope, id, confirm } = z.object(counterInput).parse(input);
