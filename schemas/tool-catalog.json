@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1264,
+  "toolCount": 1265,
   "tools": [
     {
       "name": "create_client_check",
@@ -44704,6 +44704,40 @@
           }
         },
         "required": ["topic"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "maintain_container",
+      "title": "Run, signal, update or archive an existing container",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without committing root changes. Images may be sensitive. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[\\da-fA-F]+$"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["run", "kill", "update", "save"]
+          },
+          "archive": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,60}\\.tar$"
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat action and ID, then the archive name for save, separated by spaces."
+          }
+        },
+        "required": ["id", "action", "confirm_target"],
         "additionalProperties": false
       }
     },

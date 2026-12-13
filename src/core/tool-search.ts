@@ -438,6 +438,10 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("container save", "maintain_container");
+tableRoutes.set("container update", "maintain_container");
+tableRoutes.set("container kill", "maintain_container");
+tableRoutes.set("container run", "maintain_container");
 tableRoutes.set("file recursive-print", "preview_router_file");
 tableRoutes.set("file read", "preview_router_file");
 tableRoutes.set("file tail", "preview_router_file");

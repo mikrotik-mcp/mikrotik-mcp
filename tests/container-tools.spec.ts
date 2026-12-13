@@ -371,3 +371,48 @@ test("container diagnostic stops before execution on a stopped target", async ()
   ).toContain("running");
   expect(calls()).toHaveLength(2);
 });
+
+test.each(["run", "kill", "update", "save"])(
+  "container maintenance restricts %s arguments and target state",
+  async (action) => {
+    const archive = action === "save" ? "image.tar" : undefined;
+    const input = {
+      action,
+      id: "*A",
+      archive,
+      confirm_target: [action, "*A", archive].filter(Boolean).join(" "),
+    };
+    exec
+      .mockResolvedValueOnce("1\n*A")
+      .mockResolvedValueOnce(action === "kill" ? "1" : "confirmed-stopped");
+    if (archive) exec.mockResolvedValueOnce("0");
+    exec.mockResolvedValueOnce("");
+    expect(await run("maintain_container", input)).toContain("accepted");
+    const suffix = archive
+      ? " file=image.tar"
+      : action === "kill"
+        ? " signal=15-SIGTERM"
+        : action === "run"
+          ? " detach"
+          : "";
+    expect(calls().at(-1)).toBe(`/container ${action} number=*A${suffix}`);
+  },
+);
+test("container maintenance refuses overwrite, unknown state and stale approval", async () => {
+  const input = {
+    action: "save",
+    id: "*A",
+    archive: "image.tar",
+    confirm_target: "save *A image.tar",
+  };
+  expect(await run("maintain_container", { ...input, id: "*B" })).toMatch(/^Error/);
+  expect(exec).not.toHaveBeenCalled();
+  exec
+    .mockResolvedValueOnce("1\n*A")
+    .mockResolvedValueOnce("confirmed-stopped")
+    .mockResolvedValueOnce("1");
+  expect(await run("maintain_container", input)).toMatch(/^Error/);
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("unknown");
+  await expect(run("maintain_container", input)).rejects.toThrow(/not confirmed/);
+  expect(calls().some((s) => s.startsWith("/container save"))).toBe(false);
+});

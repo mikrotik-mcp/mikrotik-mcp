@@ -140,7 +140,55 @@ const diagnosticInput = {
   diagnostic: z.enum(["uptime", "architecture", "utc", "storage"]),
   confirm: z.boolean(),
 };
+
 const deviceTools: ToolModule = [
+  defineTool({
+    name: "maintain_container",
+    title: "Run, signal, update or archive an existing container",
+    annotations: DANGEROUS,
+    description:
+      "Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without committing root changes. Images may be sensitive. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.",
+    inputSchema: {
+      id: IDENTITY.id.unwrap(),
+      action: z.enum(["run", "kill", "update", "save"]),
+      archive: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,60}\.tar$/)
+        .optional(),
+      confirm_target: z
+        .string()
+        .describe("Repeat action and ID, then the archive name for save, separated by spaces."),
+    },
+    async handler(a, ctx) {
+      const action = z.enum(["run", "kill", "update", "save"]).parse(a.action);
+      if ((action === "save") !== (a.archive !== undefined))
+        return "Error: Supply an archive only for save.";
+      if (a.confirm_target !== [action, a.id, a.archive].filter(Boolean).join(" "))
+        return "Error: Confirm the exact container operation.";
+      const id = await target({ id: a.id }, ctx);
+      const cmd = new Cmd(`/container ${action}`).set("number", id);
+      if (action === "kill") {
+        const state = new Cmd("/container print count-only where")
+          .set(".id", id)
+          .raw("and status=running");
+        if ((await containerRead(state.build(), ctx)).trim() !== "1")
+          return "Error: Require one running container.";
+        cmd.set("signal", "15-SIGTERM");
+      } else {
+        await requireStopped(id, ctx);
+        if (action === "run") cmd.raw("detach");
+        if (action === "save") {
+          const exists = new Cmd("/file print count-only where").set("name", a.archive);
+          if ((await containerRead(exists.build(), ctx)).trim() !== "0")
+            return "Error: Cannot verify an unused archive name.";
+          cmd.set("file", a.archive);
+        }
+      }
+      await containerWrite(cmd.build(), ctx);
+      return "Request accepted. Check the container or archive before retrying.";
+    },
+  }),
+
   defineTool({
     name: "exec_container_command",
     title: "Run a fixed diagnostic inside a container",

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "maintain_container",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[\\da-fA-F]+$"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["run", "kill", "update", "save"]
+    },
+    "archive": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,60}\\.tar$"
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat action and ID, then the archive name for save, separated by spaces."
+    }
+  },
+  "required": ["id", "action", "confirm_target"],
+  "additionalProperties": false
+}

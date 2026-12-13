@@ -6,6 +6,7 @@ description: "Shared container safety knowledge and exact-target OCI lifecycle (
 ## Tools
 
 - [Get RouterOS Container Guide](#get_routeros_container_guide)
+- [Run, signal, update or archive an existing container](#maintain_container)
 - [Run a fixed diagnostic inside a container](#exec_container_command)
 - [List Container VETH Interfaces](#list_veth_interfaces)
 - [Create a Container VETH Interface](#create_veth_interface)
@@ -36,6 +37,19 @@ Read shared version-aware container knowledge: prerequisites, image compatibilit
 | Parameter | Required | Definition                                                                                                                        |
 | --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `topic`   | Yes      | `{"default":"all","type":"string","enum":["all","prerequisites","images","networking","lifecycle","security","troubleshooting"]}` |
+
+## maintain_container
+
+**Run, signal, update or archive an existing container** · Risk: **dangerous**
+
+Operate on a trusted container by fresh ID. Run starts a stopped container with existing image settings detached. Kill sends SIGTERM only to a running container. Update uses the configured source. Save writes a new root .tar archive without committing root changes. Images may be sensitive. Verify storage, image trust and recovery. No command, entrypoint, TTY or user overrides.
+
+| Parameter        | Required | Definition                                                                                     |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `id`             | Yes      | `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                              |
+| `action`         | Yes      | `{"type":"string","enum":["run","kill","update","save"]}`                                      |
+| `archive`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.tar$"}`                                    |
+| `confirm_target` | Yes      | Repeat action and ID, then the archive name for save, separated by spaces. `{"type":"string"}` |
 
 ## exec_container_command
 
