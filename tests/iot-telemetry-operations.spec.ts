@@ -34,3 +34,39 @@ test.each(["connect", "disconnect", "subscribe", "unsubscribe"])(
     );
   },
 );
+
+test.each(["connect", "disconnect", "read", "write", "write-no-resp", "subscribe", "unsubscribe"])(
+  "Bluetooth %s scopes every operation to a configured target",
+  async (action) => {
+    const uuid = action.endsWith("connect") ? undefined : "2A19";
+    const type = action.endsWith("subscribe") ? "notification" : undefined;
+    const data_hex = action.startsWith("write") ? "00" : undefined;
+    const input = {
+      action,
+      peripheral: "sensor",
+      uuid,
+      type,
+      data_hex,
+      confirm_target: [action, "sensor", uuid].filter(Boolean).join(" "),
+    };
+    if (data_hex) expect(await run("manage_bluetooth_peripheral", input)).toMatch(/^Error/);
+    expect(await run("manage_bluetooth_peripheral", { ...input, peripheral: "other" })).toMatch(
+      /^Error/,
+    );
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("private");
+    const result = await run("manage_bluetooth_peripheral", { ...input, confirm_write: true });
+    expect(result).toContain(action === "read" ? "untrusted_value" : "accepted");
+    expect(command.mock.calls[1]?.[0]).toBe(
+      `/iot bluetooth connections ${action} pdev=sensor${uuid ? " uuid=2A19" : ""}${type ? " type=notification" : ""}${data_hex ? " data-hex=00" : ""}`,
+    );
+    const { auditArguments, auditOutput } = await import("../src/observability/event");
+    expect(auditOutput("manage_bluetooth_peripheral", input, "private", false)).not.toContain(
+      "private",
+    );
+    if (data_hex)
+      expect(
+        JSON.stringify(auditArguments("manage_bluetooth_peripheral", input, false)),
+      ).not.toContain("00");
+  },
+);

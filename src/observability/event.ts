@@ -145,6 +145,13 @@ function nestedTool(tool: string, args: unknown) {
 // Invalid fetch arguments may still be audited. Even an otherwise valid path
 // can contain a signed URL, so keep the method and source, never the URL.
 function auditInputFor(tool: string, args: unknown): unknown {
+  if (
+    tool === "manage_bluetooth_peripheral" &&
+    args &&
+    typeof args === "object" &&
+    "data_hex" in args
+  )
+    return { ...args, data_hex: REDACTED };
   if (tool === "upload_file" && args && typeof args === "object" && "content_base64" in args)
     return { ...args, content_base64: REDACTED };
   if (tool === "fetch_from_router" && args && typeof args === "object" && "url" in args)
@@ -166,6 +173,8 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
   const name = nestedTool(tool, args);
   if ((name === "get_tool_call" || name === "list_tool_calls") && !isError)
     return "History retrieved. Evidence is not duplicated in lookup history; inspect the requested call_id with get_tool_call to apply current access checks.";
+  if (name === "manage_bluetooth_peripheral")
+    return "Peripheral response omitted from activity history.";
   if (name === "preview_router_file") return "File preview omitted from activity history.";
   if (name === "download_file" || name === "upload_file")
     return isError

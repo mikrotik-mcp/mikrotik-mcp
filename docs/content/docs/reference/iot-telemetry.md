@@ -16,6 +16,7 @@ description: "MQTT/Bluetooth/GPIO/Modbus IoT, LoRaWAN gateways, GPS coordinates,
 - [Add System UPS Monitor](#add_system_ups)
 - [Remove System UPS](#remove_system_ups)
 - [Manage one configured MQTT broker session](#manage_iot_mqtt_session)
+- [Manage a configured Bluetooth peripheral](#manage_bluetooth_peripheral)
 
 ## list_iot_mqtt_brokers
 
@@ -144,3 +145,19 @@ Connect or disconnect one configured broker, or subscribe or unsubscribe a singl
 | `topic`          | No       | `{"type":"string","minLength":1,"maxLength":200,"pattern":"^[A-Za-z0-9_./-]+$"}`    |
 | `qos`            | No       | `{"type":"integer","minimum":0,"maximum":2}`                                        |
 | `confirm_target` | Yes      | Repeat action, broker and applicable topic separated by spaces. `{"type":"string"}` |
+
+## manage_bluetooth_peripheral
+
+**Manage a configured Bluetooth peripheral** · Risk: **dangerous**
+
+Use only an authorized, preconfigured peripheral by exact name. Connect, disconnect, read one characteristic, subscribe or unsubscribe to notifications or indications, or write up to 20 bytes to a reviewed characteristic. Check the device specification first. No discovery, pairing or automated retries. Reads return a bounded value to the client only. Write without response cannot verify delivery.
+
+| Parameter        | Required | Definition                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `peripheral`     | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_.-]{1,64}$"}`                                                                            |
+| `action`         | Yes      | `{"type":"string","enum":["connect","disconnect","read","write","write-no-resp","subscribe","unsubscribe"]}`                      |
+| `uuid`           | No       | `{"type":"string","pattern":"^(?:[A-Fa-f0-9]{4}\|[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12})$"}` |
+| `type`           | No       | `{"type":"string","enum":["indication","notification"]}`                                                                          |
+| `data_hex`       | No       | `{"type":"string","pattern":"^(?:[a-fA-F0-9]{2}){1,20}$"}`                                                                        |
+| `confirm_write`  | No       | `{"type":"boolean"}`                                                                                                              |
+| `confirm_target` | Yes      | Repeat action, peripheral and applicable UUID separated by spaces. `{"type":"string"}`                                            |

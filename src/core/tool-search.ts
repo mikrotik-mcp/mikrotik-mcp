@@ -438,6 +438,13 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("iot bluetooth connections unsubscribe", "manage_bluetooth_peripheral");
+tableRoutes.set("iot bluetooth connections subscribe", "manage_bluetooth_peripheral");
+tableRoutes.set("iot bluetooth connections write-no-resp", "manage_bluetooth_peripheral");
+tableRoutes.set("iot bluetooth connections write", "manage_bluetooth_peripheral");
+tableRoutes.set("iot bluetooth connections read", "manage_bluetooth_peripheral");
+tableRoutes.set("iot bluetooth connections disconnect", "manage_bluetooth_peripheral");
+tableRoutes.set("iot bluetooth connections connect", "manage_bluetooth_peripheral");
 tableRoutes.set("iot mqtt unsubscribe", "manage_iot_mqtt_session");
 tableRoutes.set("iot mqtt subscribe", "manage_iot_mqtt_session");
 tableRoutes.set("iot mqtt disconnect", "manage_iot_mqtt_session");

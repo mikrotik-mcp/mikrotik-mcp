@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1268,
+  "toolCount": 1269,
   "tools": [
     {
       "name": "create_client_check",
@@ -37723,6 +37723,59 @@
           }
         },
         "required": ["broker", "action", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_bluetooth_peripheral",
+      "title": "Manage a configured Bluetooth peripheral",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Use only an authorized, preconfigured peripheral by exact name. Connect, disconnect, read one characteristic, subscribe or unsubscribe to notifications or indications, or write up to 20 bytes to a reviewed characteristic. Check the device specification first. No discovery, pairing or automated retries. Reads return a bounded value to the client only. Write without response cannot verify delivery.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "peripheral": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "connect",
+              "disconnect",
+              "read",
+              "write",
+              "write-no-resp",
+              "subscribe",
+              "unsubscribe"
+            ]
+          },
+          "uuid": {
+            "type": "string",
+            "pattern": "^(?:[A-Fa-f0-9]{4}|[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12})$"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["indication", "notification"]
+          },
+          "data_hex": {
+            "type": "string",
+            "pattern": "^(?:[a-fA-F0-9]{2}){1,20}$"
+          },
+          "confirm_write": {
+            "type": "boolean"
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat action, peripheral and applicable UUID separated by spaces."
+          }
+        },
+        "required": ["peripheral", "action", "confirm_target"],
         "additionalProperties": false
       }
     },

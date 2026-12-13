@@ -312,4 +312,86 @@ export const iotTelemetryTools: ToolModule = [
       return "Request accepted. Verify connection or subscription status.";
     },
   }),
+  defineTool({
+    name: "manage_bluetooth_peripheral",
+
+    title: "Manage a configured Bluetooth peripheral",
+    annotations: DANGEROUS,
+    description:
+      "Use only an authorized, preconfigured peripheral by exact name. Connect, disconnect, read one characteristic, subscribe or unsubscribe to notifications or indications, or write up to 20 bytes to a reviewed characteristic. Check the device specification first. No discovery, pairing or automated retries. Reads return a bounded value to the client only. Write without response cannot verify delivery.",
+    inputSchema: {
+      peripheral: z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/),
+      action: z.enum([
+        "connect",
+        "disconnect",
+        "read",
+        "write",
+        "write-no-resp",
+        "subscribe",
+        "unsubscribe",
+      ]),
+      uuid: z
+        .string()
+        .regex(
+          /^(?:[A-Fa-f0-9]{4}|[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12})$/,
+        )
+        .optional(),
+      type: z.enum(["indication", "notification"]).optional(),
+      data_hex: z
+        .string()
+        .regex(/^(?:[a-fA-F0-9]{2}){1,20}$/)
+        .optional(),
+      confirm_write: z.boolean().optional(),
+      confirm_target: z
+        .string()
+        .describe("Repeat action, peripheral and applicable UUID separated by spaces."),
+    },
+    async handler(a, ctx) {
+      const action = z
+        .enum([
+          "connect",
+          "disconnect",
+          "read",
+          "write",
+          "write-no-resp",
+          "subscribe",
+          "unsubscribe",
+        ])
+        .parse(a.action);
+      const write = action === "write" || action === "write-no-resp";
+      if (
+        !action.endsWith("connect") !== (a.uuid !== undefined) ||
+        action.endsWith("subscribe") !== (a.type !== undefined) ||
+        write !== (a.data_hex !== undefined)
+      )
+        return "Error: Check the fields required by this operation.";
+      if (
+        a.confirm_target !== [action, a.peripheral, a.uuid].filter(Boolean).join(" ") ||
+        (write && !a.confirm_write)
+      )
+        return "Error: Confirm target and any write.";
+      const count = new Cmd("/iot bluetooth peripheral-devices print count-only where").set(
+        "name",
+        a.peripheral,
+      );
+      if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
+        return "Error: Expected one configured peripheral.";
+      const cmd = new Cmd(`/iot bluetooth connections ${action}`)
+        .set("pdev", a.peripheral)
+        .opt("uuid", a.uuid)
+        .opt("type", a.type)
+        .opt("data-hex", a.data_hex);
+      try {
+        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+        if (looksLikeError(result)) return "Error: Peripheral request rejected.";
+        if (action === "read")
+          return result.trim()
+            ? JSON.stringify({ untrusted_value: result.slice(0, 512) })
+            : "Error: No value returned.";
+        return "Request accepted. Verify peripheral state independently.";
+      } catch {
+        return "Error: Peripheral request outcome unknown. Do not retry automatically.";
+      }
+    },
+  }),
 ];

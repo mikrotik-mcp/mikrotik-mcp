@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1268,
+  "toolCount": 1269,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1537,7 +1537,8 @@
         "list_system_ups",
         "add_system_ups",
         "remove_system_ups",
-        "manage_iot_mqtt_session"
+        "manage_iot_mqtt_session",
+        "manage_bluetooth_peripheral"
       ]
     },
     {
