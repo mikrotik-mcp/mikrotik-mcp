@@ -15,6 +15,8 @@ const feeds = new Map<string, LogFeed>();
 const follow = new Cmd(
   ":put [/system clock get gmt-offset]; /log print follow-only show-ids without-paging",
 ).build();
+// When /log rotates, RouterOS emits the expired ID alone before the new row.
+const evictionPattern = /^\r*(\*[\da-f]{1,16})[ \t]*$/i;
 const linePattern =
   /^\r*([*][\da-f]+)\s+(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?)\s+(\S+)(?: (.*))?$/i;
 
@@ -104,6 +106,17 @@ class LogFeed {
         if (!/^-?\d+$/.test(line.trim()) || Math.abs(Number(line)) > 86400) return this.stop(1011);
         this.offset = Number(line);
         void this.seed();
+        continue;
+      }
+      const expired = evictionPattern.exec(line);
+      if (expired) {
+        // The initial snapshot already accounts for earlier removals. Keep the
+        // server cache current for new tabs without purging browser history.
+        if (this.latest) {
+          const index = this.latest.rows.findIndex((row) => row.id === expired[1]);
+          if (index >= 0) this.latest.rows.splice(index, 1);
+          this.latest.total = Math.max(this.latest.rows.length, this.latest.total - 1);
+        }
         continue;
       }
       const m = linePattern.exec(line);

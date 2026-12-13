@@ -99,3 +99,56 @@ test("a slow consumer is disconnected without stopping other viewers", async () 
   expect(signal.aborted).toBe(false);
   expect(b.send).toHaveBeenCalledOnce();
 });
+
+test("rotation markers split across SSH chunks keep a full router buffer streaming", async () => {
+  const { a, onData, signal, stop } = start();
+  onData("3600\r\n");
+  await vi.advanceTimersByTimeAsync(1);
+  // A full buffer reports the removed ID without a timestamp or a message.
+  onData("\r*1 ");
+  onData("\r");
+  onData(`\n\r*AB12 ${time} system,info replacement\r\n`);
+  await vi.advanceTimersByTimeAsync(40);
+  expect(signal.aborted).toBe(false);
+  expect(a.close).not.toHaveBeenCalled();
+  expect(a.send).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(a.send.mock.calls[1][0])).toMatchObject({
+    type: "append",
+    total: 1,
+    rows: [{ id: "*AB12", message: "replacement" }],
+  });
+  const b = viewer();
+  const leave = subscribeLogs("east", b);
+  expect(JSON.parse(b.send.mock.calls[0][0])).toMatchObject({
+    type: "snapshot",
+    total: 1,
+    rows: [{ id: "*AB12" }],
+  });
+  expect(command).toHaveBeenCalledTimes(2);
+  leave();
+  stop();
+});
+
+test("rotation during startup and bursts of expired IDs never become log messages", async () => {
+  const { a, onData, signal, stop } = start();
+  onData("3600\r\n\r*FF01 \r\n");
+  await vi.advanceTimersByTimeAsync(40);
+  onData("\r*1 \r\n\r*FF02\r\n");
+  await vi.advanceTimersByTimeAsync(40);
+  expect(a.send).toHaveBeenCalledOnce();
+  expect(signal.aborted).toBe(false);
+  onData(`\r*FF03 ${time} script,info next\r\n`);
+  await vi.advanceTimersByTimeAsync(40);
+  expect(JSON.parse(a.send.mock.calls[1][0])).toMatchObject({
+    type: "append",
+    total: 1,
+    rows: [{ id: "*FF03" }],
+  });
+  stop();
+});
+
+test("a corrupt record is not silently treated as a buffer eviction", () => {
+  const { a, onData } = start();
+  onData("3600\r\n\r*1 missing timestamp\r\n");
+  expect(a.close).toHaveBeenCalledWith(1011, expect.any(String));
+});

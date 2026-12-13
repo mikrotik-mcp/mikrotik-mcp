@@ -46,7 +46,8 @@ Press **Ctrl+F** or **⌘F** to focus **Find in logs**. Search checks the messag
 
 - **Load earlier** explicitly requests up to 200 preceding entries per eligible router. **Show more** reveals another 100 loaded results. The browser retains up to 1,000 entries per router. Stars disappear when entries leave this buffer, when you deselect a router or when you leave Logs.
 - A disconnected source retains its last successful results and retries independently after 1, 2, 4, 8, 16 and then 30 seconds. A new snapshot reconciles the buffered entries. A device access denial clears its data and stops retries. If a reverse proxy blocks WebSocket upgrades, enable them for `/api/logs/live`.
-- Pausing, reconnecting or a busy router rotating records can leave gaps. If a new full page misses the previous head, check the router’s gap warning. Once the router discards a boundary record, an earlier page may be unavailable. Use a dedicated log archive for continuous retention.
+- When a full RouterOS buffer replaces its oldest entry, the live stream stays connected. Expiry notices update the server cache without adding empty messages or deleting entries already visible in your browser.
+- Pausing or losing the connection while the router rotates records can leave gaps. If a new full page misses the previous head, check the router’s gap warning. Once the router discards a boundary record, an earlier page may be unavailable. Use a dedicated log archive for continuous retention.
 - The combined view uses the UTC offset at connection time. Clock drift, time zone changes and daylight saving transitions can affect historical ordering. Reconnect after changing the router clock. Unrecognised timestamps are excluded from relative time filters.
 
 ## Access and privacy
