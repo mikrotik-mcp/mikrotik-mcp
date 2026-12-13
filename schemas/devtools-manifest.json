@@ -2639,7 +2639,8 @@
         "share_disk",
         "add_disk",
         "eject_disk",
-        "remove_disk"
+        "remove_disk",
+        "manage_btrfs_filesystem"
       ]
     },
     {
@@ -14232,6 +14233,14 @@
     },
     {
       "name": "remove_disk",
+      "module": "disk",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_btrfs_filesystem",
       "module": "disk",
       "group": "System & Ops",
       "noDevice": false,

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1272,
+  "toolCount": 1273,
   "tools": [
     {
       "name": "create_client_check",
@@ -44931,6 +44931,52 @@
           }
         },
         "required": ["slot"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_btrfs_filesystem",
+      "title": "Manage a selected Btrfs filesystem",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Add an empty disk, remove a member by Btrfs device ID, replace a member with an empty disk, or start a data balance. Requires a verified external backup. Confirm membership, available space, redundancy and physical slot first. Omit confirm_target to check the targets without modifying them. No formatting, automatic retries or RAID conversion.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["add-device", "remove-device", "replace-device", "balance-start"]
+          },
+          "new_slot": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+          },
+          "member_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "data_usage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "confirm_target": {
+            "type": "string"
+          },
+          "backup_verified": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "action"],
         "additionalProperties": false
       }
     },

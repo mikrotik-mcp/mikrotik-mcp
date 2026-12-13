@@ -13,6 +13,7 @@ description: "Storage management (`/disk`): list/get disks, format (filesystem/p
 - [Add a Virtual Disk (RAID / rsync / RAM)](#add_disk)
 - [Eject Removable Disk](#eject_disk)
 - [Remove a Virtual Disk Entry](#remove_disk)
+- [Manage a selected Btrfs filesystem](#manage_btrfs_filesystem)
 
 ## list_disks
 
@@ -116,3 +117,19 @@ Delete a virtual disk entry (`/disk remove [find slot=...]`) — for software RA
 | Parameter | Required | Definition                                      |
 | --------- | -------- | ----------------------------------------------- |
 | `slot`    | Yes      | Virtual disk slot to remove `{"type":"string"}` |
+
+## manage_btrfs_filesystem
+
+**Manage a selected Btrfs filesystem** · Risk: **dangerous**
+
+Add an empty disk, remove a member by Btrfs device ID, replace a member with an empty disk, or start a data balance. Requires a verified external backup. Confirm membership, available space, redundancy and physical slot first. Omit confirm_target to check the targets without modifying them. No formatting, automatic retries or RAID conversion.
+
+| Parameter         | Required | Definition                                                                                 |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `id`              | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                          |
+| `action`          | Yes      | `{"type":"string","enum":["add-device","remove-device","replace-device","balance-start"]}` |
+| `new_slot`        | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                          |
+| `member_id`       | No       | `{"type":"integer","minimum":1,"maximum":4294967295}`                                      |
+| `data_usage`      | No       | `{"type":"integer","minimum":1,"maximum":100}`                                             |
+| `confirm_target`  | No       | `{"type":"string"}`                                                                        |
+| `backup_verified` | No       | `{"type":"boolean"}`                                                                       |

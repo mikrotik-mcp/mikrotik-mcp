@@ -438,6 +438,10 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("disk btrfs filesystem balance-start", "manage_btrfs_filesystem");
+tableRoutes.set("disk btrfs filesystem replace-device", "manage_btrfs_filesystem");
+tableRoutes.set("disk btrfs filesystem remove-device", "manage_btrfs_filesystem");
+tableRoutes.set("disk btrfs filesystem add-device", "manage_btrfs_filesystem");
 tableRoutes.set("system backup cloud remove-file", "manage_cloud_backup");
 tableRoutes.set("system backup cloud download-file", "manage_cloud_backup");
 tableRoutes.set("system backup cloud upload-file", "manage_cloud_backup");
