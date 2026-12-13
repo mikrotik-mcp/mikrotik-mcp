@@ -1,0 +1,48 @@
+---
+title: "Choose a RouterOS tool"
+description: "Find a dedicated operation from a CLI path, read bounded tables and verify scoped changes."
+---
+
+Start with `find_tools`. Enter a single RouterOS path such as `/interface bridge monitor` or `/ip/firewall/filter/print`. Leave out argument values, URLs and credentials. Use `describe_tool` to check the selected tool's input schema, then `invoke_tool` to run it. Discovery ranks available tools and does not execute the command.
+
+## Read a supported table
+
+The following example is an input to `invoke_tool`.
+
+```json
+{
+  "name": "read_routeros_table",
+  "arguments": { "menu": "/ip/dns/forwarders", "offset": 0, "limit": 25 }
+}
+```
+
+The [inventory reference](/docs/reference/routeros-inventory) describes the menu selector. Use the exact slash-separated spelling from its enum. Results include a field list, rows, a total and a next offset. Stop when `next` is null. Use `count_only` to skip row retrieval. The maximum page size is 100. Pages are separate snapshots, so refresh after a change.
+
+The tool returns a fixed selection of fields for each table. Missing columns do not prove that the underlying setting is empty. The page reader needs RouterOS scripting and JSON serialization support. Device model, version, privileges and installed packages can limit the available menus. Use `inspect_routeros_command` to list children at a path without running the target operation.
+
+## Select and verify one row
+
+The [item tools](/docs/reference/routeros-items) have separate menu lists. A readable table may not support changing its rows. Obtain a fresh stable `.id` from the device and check the row before acting. A printed row number can refer to a different item after sorting.
+
+- `monitor_routeros_item` returns a single sample. Omit the ID for global monitors, including `/system/resource` and `/queue`. For outbound OpenVPN use `monitor_ovpn_client` with the exact interface name.
+- `set_routeros_item_enabled` takes an ID and a desired state. It checks the current state and reads it back.
+- `move_routeros_item` takes an ID and a distinct `before_id`. It checks that both exist and verifies the resulting order.
+
+The two changes require `confirm: true`. Confirm with the operator before any disruptive action. If verification fails, read the current state before retrying. Other sessions can modify the table between requests.
+
+## Common workflows
+
+| Task                   | Tools and boundaries                                                                                                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wi-Fi policy           | [Wi-Fi diagnostics](/docs/guides/wifi-diagnostics) covers personal profiles, assignment and client access rules. Delete a profile only after releasing its references.                                                                                        |
+| Interfaces             | `list_interfaces` accepts `exact_name`, `detail` and `show_ids`. Use `get_interface_stats` for traffic. `reset_interface_counters` targets one confirmed ID. `update_interface` edits the name, MTU and comment where supported.                              |
+| VPN                    | `update_ovpn_client` edits specified settings on one named client. Check the tunnel with `monitor_ovpn_client`. A change can interrupt the management connection.                                                                                             |
+| Firewall               | `list_filter_rules` and `list_mangle_rules` compare complete port fields. A filter of `443` does not match `443,8443`. Use `get_firewall_rule_counters` before `reset_firewall_rule_counters`. Resetting all rows discards the whole table's counter history. |
+| Tracked connections    | Use `list_firewall_connections` or `list_ipv6_firewall_connections` with `show_ids`. `remove_firewall_connections` ends one confirmed entry in the chosen family.                                                                                             |
+| Probes and addressing  | `list_dhcp_networks` reads network settings. `update_netwatch` requires a unique host. Existing scripts may run when a probe is enabled.                                                                                                                      |
+| Endpoint health        | `fetch_from_router` checks GET or HEAD status for an authorized HTTP(S) endpoint. HTTPS validates the certificate. No credentials, query, redirects, file or body retrieval. [Activity history](/docs/guides/observability) omits this URL.                   |
+| Files and certificates | `create_router_file` creates an empty file or directory at an unused relative path. `export_certificate` exports a public PEM certificate only.                                                                                                               |
+| Script execution       | Use `list_script_jobs` and `stop_script_job` to manage an active execution independently of its saved script.                                                                                                                                                 |
+| User Manager           | `list_user_manager_profile_limitations` and `add_user_manager_profile_limitation` handle links between profiles and limitations.                                                                                                                              |
+
+These mappings describe supported operations, not every possible CLI argument. Check the [tool reference](/docs/reference) for exact parameters and risk annotations. When a package or permission is missing, a raw command does not supply it.
