@@ -27,6 +27,7 @@ description: "Wi-Fi SSID/security profiles, non-disruptive runtime channel monit
 - [Remove a Wi-Fi Access Rule](#remove_wireless_access_list_entry)
 - [Update Wireless Interface Settings](#update_wireless_interface)
 - [List Wi-Fi Regulatory Countries](#list_wifi_countries)
+- [Read Wi-Fi radio regulatory ranges](#get_wifi_radio_reg_info)
 
 ## create_wireless_interface
 
@@ -320,3 +321,14 @@ Lists all available regulatory country codes for wireless configuration (`<auto-
 | Parameter | Required | Definition                                                                      |
 | --------- | -------- | ------------------------------------------------------------------------------- |
 | `search`  | No       | Optional search string to filter countries by name or code. `{"type":"string"}` |
+
+## get_wifi_radio_reg_info
+
+**Read Wi-Fi radio regulatory ranges** · Risk: **read**
+
+Read the radio frequency ranges for a country on a specific modern Wi-Fi radio. Use list_wifi_radios first. This does not change the country or transmit settings.
+
+| Parameter | Required | Definition                                                                                                                                             |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `radio`   | Yes      | Current radio number or stable ID `{"anyOf":[{"type":"integer","minimum":0,"maximum":9007199254740991},{"type":"string","pattern":"^\\*[0-9a-f]+$"}]}` |
+| `country` | Yes      | `{"type":"string","minLength":1,"maxLength":100}`                                                                                                      |

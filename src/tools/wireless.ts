@@ -1238,4 +1238,27 @@ For legacy systems:
       );
     },
   }),
+  defineTool({
+    name: "get_wifi_radio_reg_info",
+
+    title: "Read Wi-Fi radio regulatory ranges",
+    annotations: READ,
+    description:
+      "Read the radio frequency ranges for a country on a specific modern Wi-Fi radio. Use list_wifi_radios first. This does not change the country or transmit settings.",
+    inputSchema: {
+      radio: z
+        .union([z.number().int().min(0), z.string().regex(/^\*[0-9a-f]+$/i)])
+        .describe("Current radio number or stable ID"),
+      country: z.string().trim().min(1).max(100),
+    },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/interface wifi radio reg-info")
+        .set("number", a.radio)
+        .set("country", a.country);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      if (looksLikeError(raw) || isEmpty(raw) || commandUnsupported(raw))
+        return "Error: Regulatory data unavailable. Check radio, driver and country.";
+      return raw;
+    },
+  }),
 ];

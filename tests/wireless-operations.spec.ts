@@ -1,0 +1,28 @@
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { z } from "zod";
+import type { ToolContext } from "../src/core/context";
+import { moduleCatalog } from "../src/tools";
+
+const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
+vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+const ctx: ToolContext = { device: "test", info: vi.fn(), error: vi.fn() };
+const run = async (name: string, input: Record<string, unknown> = {}) => {
+  const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
+  return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
+};
+beforeEach(() => command.mockReset());
+
+test("reads regulatory data for radio zero and quotes the country", async () => {
+  command.mockResolvedValueOnce("ranges: 2402-2482");
+  expect(await run("get_wifi_radio_reg_info", { radio: 0, country: "United Kingdom" })).toContain(
+    "ranges",
+  );
+  expect(command.mock.calls[0]?.[0]).toBe(
+    '/interface wifi radio reg-info number=0 country="United Kingdom"',
+  );
+  await expect(
+    run("get_wifi_radio_reg_info", { radio: "[find]", country: "test" }),
+  ).rejects.toThrow();
+  command.mockResolvedValueOnce("failure: no matching radio");
+  expect(await run("get_wifi_radio_reg_info", { radio: "*A", country: "test" })).toMatch(/^Error/);
+});
