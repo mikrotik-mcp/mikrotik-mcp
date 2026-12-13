@@ -11,6 +11,7 @@ description: "ZeroTier instances, network interfaces, peers, and self-hosted con
 - [Update ZeroTier Interface](#update_zerotier_interface)
 - [Remove ZeroTier Interface](#remove_zerotier_interface)
 - [List ZeroTier Self-Hosted Controller & Members](#list_zerotier_controller)
+- [Change one ZeroTier controller member](#manage_zerotier_member)
 
 ## list_zerotier
 
@@ -91,3 +92,16 @@ Lists self-hosted ZeroTier controller networks and authorized members (`/zerotie
 | Parameter        | Required | Definition          |
 | ---------------- | -------- | ------------------- |
 | `network_filter` | No       | `{"type":"string"}` |
+
+## manage_zerotier_member
+
+**Change one ZeroTier controller member** · Risk: **dangerous**
+
+Authorize or deauthorize a single existing ZeroTier member. Confirm the network ID and the 10-digit ZeroTier node address after checking list_zerotier_controller. May grant or interrupt network access.
+
+| Parameter        | Required | Definition                                                                                       |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `network`        | Yes      | `{"type":"string","pattern":"^[a-fA-F0-9]{16}$"}`                                                |
+| `address`        | Yes      | `{"type":"string","pattern":"^[a-fA-F0-9]{10}$"}`                                                |
+| `authorized`     | Yes      | `{"type":"boolean"}`                                                                             |
+| `confirm_target` | Yes      | Repeat authorize or revoke, network ID and node address separated by spaces. `{"type":"string"}` |

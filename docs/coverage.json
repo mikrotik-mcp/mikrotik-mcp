@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1259,
+  "toolCount": 1260,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -378,7 +378,8 @@
         "add_zerotier_interface",
         "update_zerotier_interface",
         "remove_zerotier_interface",
-        "list_zerotier_controller"
+        "list_zerotier_controller",
+        "manage_zerotier_member"
       ]
     },
     {

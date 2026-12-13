@@ -528,7 +528,8 @@
         "add_zerotier_interface",
         "update_zerotier_interface",
         "remove_zerotier_interface",
-        "list_zerotier_controller"
+        "list_zerotier_controller",
+        "manage_zerotier_member"
       ]
     },
     {
@@ -4931,6 +4932,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "manage_zerotier_member",
+      "module": "zerotier",
+      "group": "VPN",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "list_switches",

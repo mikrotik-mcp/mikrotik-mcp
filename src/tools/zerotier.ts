@@ -1,7 +1,14 @@
+import {
+  DANGEROUS,
+  DESTRUCTIVE,
+  READ,
+  WRITE,
+  WRITE_IDEMPOTENT,
+  defineTool,
+} from "../core/registry";
 /** ZeroTier SD-WAN — `/zerotier` & `/zerotier interface` & `/zerotier controller`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { interfaceName, portNumber, routeDistance, unsetProperties } from "../core/schema";
@@ -192,6 +199,44 @@ export const zerotierTools: ToolModule = [
         ctx,
       );
       return `ZEROTIER CONTROLLER:\n\n${isEmpty(ctrl) ? "(none)" : ctrl}\n\nMEMBERS:\n\n${isEmpty(members) ? "(none)" : members}`;
+    },
+  }),
+  defineTool({
+    name: "manage_zerotier_member",
+
+    title: "Change one ZeroTier controller member",
+    annotations: DANGEROUS,
+    description:
+      "Authorize or deauthorize a single existing ZeroTier member. Confirm the network ID and the 10-digit ZeroTier node address after checking list_zerotier_controller. May grant or interrupt network access.",
+    inputSchema: {
+      network: z.string().regex(/^[a-fA-F0-9]{16}$/),
+      address: z.string().regex(/^[a-fA-F0-9]{10}$/),
+      authorized: z.boolean(),
+      confirm_target: z
+        .string()
+        .describe("Repeat authorize or revoke, network ID and node address separated by spaces."),
+    },
+    async handler(a, ctx) {
+      const target = `${a.authorized ? "authorize" : "revoke"} ${a.network} ${a.address}`;
+      if (a.confirm_target !== target)
+        return "Error: Review and confirm the exact authorization change.";
+      const where = new Cmd("where")
+        .set("network", a.network)
+        .raw("and")
+        .set("zt-address", a.address)
+        .build();
+      const count = new Cmd("/zerotier controller member print count-only").raw(where);
+      if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
+        return "Error: Expected one controller member.";
+      const cmd = new Cmd("/zerotier controller member set")
+        .raw(`[find ${where}]`)
+        .bool("authorized", a.authorized);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Member authorization change rejected.";
+      const post = count.raw("and").bool("authorized", a.authorized);
+      if ((await executeMikrotikCommand(post.build(), ctx)).trim() !== "1")
+        return "Error: Could not verify member authorization.";
+      return "Member authorization verified.";
     },
   }),
 ];
