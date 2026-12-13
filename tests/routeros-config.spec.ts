@@ -1,4 +1,4 @@
-import { rowSetFields, globalSetFields } from "../src/core/routeros-config-fields";
+import { rowAddFields, rowSetFields, globalSetFields } from "../src/core/routeros-config-fields";
 import type { FieldList } from "../src/core/routeros-config-fields";
 import { cliToolForQuery } from "../src/core/tool-search";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
@@ -125,4 +125,49 @@ test("property values are quoted and a failed post-check is explicit", async () 
   });
   expect(result).toContain("Refresh");
   expect(command.mock.calls[1]?.[0]).toContain('comment="example; \\$var"');
+});
+
+test("all creation menus discover their own fields and check the returned stable ID", async () => {
+  for (const [menu, spec] of Object.entries(rowAddFields)) {
+    command.mockClear();
+    const preview = await run("add_routeros_item", { menu });
+    expect(JSON.parse(preview as string).menu).toBe(menu);
+    expect(command).not.toHaveBeenCalled();
+    const { properties, expected } = sample(spec);
+    expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
+      "verified *F",
+    );
+    const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+    expect(command.mock.calls.map(([text]) => text)).toEqual([
+      `:put [${path} add ${expected}]`,
+      `${path} print count-only where .id=*F`,
+    ]);
+  }
+});
+test("no creation on missing confirmation or foreign selectors, no retry after unexpected output", async () => {
+  const menu = "/ip/dns/forwarders";
+  const base = {
+    menu,
+    confirm_menu: menu,
+    properties: { name: "lab", "dns-servers": "192.0.2.1" },
+  };
+  for (const properties of [
+    {},
+    { "copy-from": "*C" },
+    { numbers: "*F" },
+    { name: "x", script: "abc" },
+  ]) {
+    expect(await run("add_routeros_item", { ...base, properties })).toMatch(/^Error/);
+  }
+  expect(await run("add_routeros_item", { ...base, confirm_menu: "/other" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  for (const reply of ["", "failure: exists", "*A;", "*A *B"]) {
+    command.mockResolvedValueOnce(reply);
+    expect(await run("add_routeros_item", base)).toMatch(/^Error/);
+  }
+  expect(command).toHaveBeenCalledTimes(4);
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("0");
+  expect(await run("add_routeros_item", base)).toContain("unconfirmed");
 });

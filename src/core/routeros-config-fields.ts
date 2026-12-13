@@ -973,3 +973,506 @@ export const rowSetFields: FieldMap = {
     values: "attributes comment inner-auths name outer-auths",
   },
 };
+
+export const rowAddFields: FieldMap = {
+  "/caps-man/access-list": {
+    values:
+      "action allow-signal-out-of-range ap-tx-limit client-tx-limit comment interface mac-address mac-address-mask signal-range ssid-regexp time vlan-id vlan-mode",
+    switches: "client-to-client-forwarding disabled radius-accounting",
+  },
+  "/caps-man/channel": {
+    values:
+      "band comment control-channel-width extension-channel frequency name reselect-interval secondary-frequency tx-power",
+    switches: "save-selected skip-dfs-channels",
+  },
+  "/caps-man/configuration": {
+    values:
+      "channel channel.band channel.control-channel-width channel.extension-channel channel.frequency channel.reselect-interval channel.secondary-frequency channel.tx-power comment country datapath datapath.arp datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.l2mtu datapath.mtu datapath.openflow-switch datapath.vlan-id datapath.vlan-mode disconnect-timeout distance frame-lifetime guard-interval hw-protection-mode hw-protection-threshold hw-retries installation keepalive-frames load-balancing-group max-sta-count mode multicast-helper name rates rates.basic rates.ht-basic-mcs rates.ht-supported-mcs rates.supported rates.vht-basic-mcs rates.vht-supported-mcs rx-chains security security.authentication-types security.eap-methods security.encryption security.group-encryption security.group-key-update security.tls-certificate security.tls-mode ssid tx-chains",
+    switches:
+      "channel.save-selected channel.skip-dfs-channels datapath.client-to-client-forwarding datapath.local-forwarding hide-ssid security.disable-pmkid security.eap-radius-accounting",
+  },
+  "/caps-man/datapath": {
+    values:
+      "arp bridge bridge-cost bridge-horizon comment interface-list l2mtu mtu name openflow-switch vlan-id vlan-mode",
+    switches: "client-to-client-forwarding local-forwarding",
+  },
+  "/caps-man/interface": {
+    values:
+      "arp arp-timeout channel channel.band channel.control-channel-width channel.extension-channel channel.frequency channel.reselect-interval channel.secondary-frequency channel.tx-power comment configuration configuration.country configuration.disconnect-timeout configuration.distance configuration.frame-lifetime configuration.guard-interval configuration.hw-protection-mode configuration.hw-protection-threshold configuration.hw-retries configuration.installation configuration.keepalive-frames configuration.load-balancing-group configuration.max-sta-count configuration.mode configuration.multicast-helper configuration.rx-chains configuration.ssid configuration.tx-chains datapath datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.vlan-id datapath.vlan-mode l2mtu mac-address master-interface mtu name radio-mac radio-name rates rates.basic rates.ht-basic-mcs rates.ht-supported-mcs rates.supported rates.vht-basic-mcs rates.vht-supported-mcs security security.authentication-types security.eap-methods security.encryption security.group-encryption security.group-key-update security.tls-certificate security.tls-mode",
+    switches:
+      "channel.save-selected channel.skip-dfs-channels configuration.hide-ssid datapath.client-to-client-forwarding datapath.local-forwarding disable-running-check disabled security.disable-pmkid security.eap-radius-accounting",
+  },
+  "/caps-man/manager/interface": {
+    values: "comment interface",
+    switches: "disabled forbid",
+  },
+  "/caps-man/provisioning": {
+    values:
+      "action comment common-name-regexp hw-supported-modes identity-regexp ip-address-ranges master-configuration name-format name-prefix radio-mac slave-configurations",
+    switches: "disabled",
+  },
+  "/caps-man/rates": {
+    values:
+      "basic comment ht-basic-mcs ht-supported-mcs name supported vht-basic-mcs vht-supported-mcs",
+  },
+  "/caps-man/security": {
+    values:
+      "authentication-types comment eap-methods encryption group-encryption group-key-update name tls-certificate tls-mode",
+    switches: "disable-pmkid eap-radius-accounting",
+  },
+  "/certificate/scep-server": {
+    values: "ca-cert days-valid next-ca-cert path request-lifetime",
+    switches: "disabled",
+  },
+  "/certificate/scep-server/ra": {
+    values:
+      "ca-identity fingerprint-algorithm name ra-path ra-transaction-lifetime server-url template",
+    switches: "disabled",
+  },
+  "/disk/btrfs/subvolume": {
+    values: "fs mountpoint name parent",
+    switches: "mount read-only",
+  },
+  "/disk/btrfs/transfer": {
+    values: "fs send-parent send-subvolumes ssh-address ssh-port ssh-receive-mount ssh-user type",
+  },
+  "/dude/agent": {
+    values: "comment name",
+  },
+  "/dude/device": {
+    values: "comment name",
+  },
+  "/dude/device-type": {
+    values: "comment name",
+  },
+  "/dude/notification": {
+    values: "comment name",
+  },
+  "/dude/probe": {
+    values: "comment name",
+  },
+  "/dude/ros/address": {
+    values: "address broadcast comment device interface netmask network",
+    switches: "disabled",
+  },
+  "/dude/ros/arp": {
+    values: "address comment device interface mac-address",
+    switches: "disabled published",
+  },
+  "/dude/ros/lease": {
+    values:
+      "address address-lists client-id comment device dhcp-option dhcp-option-set insert-queue-before lease-time mac-address rate-limit server",
+    switches: "always-broadcast block-access disabled use-src-mac",
+  },
+  "/dude/ros/queue": {
+    values:
+      "bucket-size burst-limit burst-threshold burst-time comment device dst limit-at max-limit name packet-marks parent priority queue target time total-bucket-size total-burst-limit total-burst-threshold total-burst-time total-limit-at total-max-limit total-priority total-queue",
+    switches: "disabled",
+  },
+  "/dude/ros/route": {
+    values:
+      "bgp-as-path bgp-communities bgp-local-pref bgp-med bgp-origin bgp-prepend check-gateway comment device distance dst-address gateway pref-src route-tag routing-mark scope target-scope type vrf-interface",
+    switches: "bgp-atomic-aggregate disabled",
+  },
+  "/dude/service": {
+    values: "comment name",
+  },
+  "/interface/bridge/host": {
+    values: "bridge comment interface mac-address vid",
+    switches: "disabled",
+  },
+  "/interface/bridge/mdb": {
+    values: "bridge comment group interface vid",
+    switches: "disabled",
+  },
+  "/interface/bridge/msti": {
+    values: "bridge comment identifier priority vlan-mapping",
+    switches: "disabled",
+  },
+  "/interface/bridge/port/mst-override": {
+    values: "comment identifier interface internal-path-cost priority",
+    switches: "disabled",
+  },
+  "/interface/l2tp-ether": {
+    values:
+      "circuit-id comment connect-to cookie-length digest-hash l2tp-proto-version local-address local-session-id local-tunnel-id mac-address mtu name peer-cookie remote-session-id remote-tunnel-id send-cookie",
+    switches: "allow-fast-path disabled unmanaged-mode use-ipsec use-l2-specific-sublayer",
+  },
+  "/interface/l2tp-server": {
+    values: "comment name user",
+    switches: "disabled",
+  },
+  "/interface/list": {
+    values: "comment exclude include name",
+  },
+  "/interface/list/member": {
+    values: "comment interface list",
+    switches: "disabled",
+  },
+  "/interface/macsec": {
+    values: "cak ckn comment interface mtu name profile",
+    switches: "disabled",
+  },
+  "/interface/mesh": {
+    values:
+      "admin-mac arp arp-timeout comment hwmp-default-hoplimit hwmp-prep-lifetime hwmp-preq-retries hwmp-preq-waiting-time hwmp-rann-interval hwmp-rann-lifetime hwmp-rann-propagation-delay mtu name",
+    switches:
+      "auto-mac disabled hwmp-preq-destination-only hwmp-preq-reply-and-forward mesh-portal reoptimize-paths",
+  },
+  "/interface/mesh/port": {
+    values: "comment hello-interval interface mesh path-cost port-type",
+    switches: "disabled",
+  },
+  "/interface/ovpn-server": {
+    values: "comment name user",
+    switches: "disabled",
+  },
+  "/interface/ppp-client": {
+    values:
+      "allow apn comment data-channel default-route-distance info-channel keepalive-timeout max-mru max-mtu modem-init mrru name network-mode phone port profile remote-address user",
+    switches: "add-default-route dial-on-demand disabled null-modem use-peer-dns",
+  },
+  "/interface/ppp-server": {
+    values:
+      "authentication comment data-channel max-mru max-mtu modem-init mrru name port profile ring-count",
+    switches: "disabled null-modem",
+  },
+  "/interface/pppoe-server": {
+    values: "comment name service user",
+    switches: "disabled",
+  },
+  "/interface/pptp-server": {
+    values: "comment name user",
+    switches: "disabled",
+  },
+  "/interface/sstp-server": {
+    values: "comment name user",
+    switches: "disabled",
+  },
+  "/interface/vpls": {
+    values:
+      "arp arp-timeout bridge bridge-cost bridge-horizon bridge-pvid cisco-static-id comment mac-address mtu name peer pw-control-word pw-l2mtu pw-type vpls-id",
+    switches: "disable-running-check disabled",
+  },
+  "/interface/vxlan/vteps": {
+    values: "comment interface remote-ip",
+    switches: "disabled",
+  },
+  "/interface/wifi/aaa": {
+    values:
+      "called-format calling-format comment interim-update mac-caching name nas-identifier username-format",
+    switches: "disabled",
+  },
+  "/interface/wifi/channel": {
+    values:
+      "band comment frequency name reselect-interval reselect-time secondary-frequency skip-dfs-channels width",
+    switches: "afc deprioritize-unii-3-4 disabled preamble-puncturing",
+  },
+  "/interface/wifi/configuration": {
+    values:
+      "aaa aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format antenna-gain beacon-interval chains channel channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment country datapath datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id distance dtim-period hw-protection-mode installation interworking interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load manager max-clients mode multicast-enhance name qos-classifier security security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time tx-chains tx-power",
+    switches:
+      "channel.afc channel.deprioritize-unii-3-4 channel.preamble-puncturing datapath.client-isolation disabled hide-ssid interworking.esr interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.uesa interworking.wan-at-capacity interworking.wan-symmetric security.disable-pmkid security.eap-accounting security.ft security.ft-over-ds security.ft-preserve-vlanid station-roaming steering.2g-probe-delay steering.rrm steering.wnm",
+  },
+  "/interface/wifi/datapath": {
+    values:
+      "bridge bridge-cost bridge-horizon comment interface-list name openflow-switch traffic-processing vlan-id",
+    switches: "client-isolation disabled",
+  },
+  "/interface/wifi/interworking": {
+    values:
+      "3gpp-info 3gpp-info-raw authentication-types comment connection-capabilities domain-names hessid ipv4-availability ipv6-availability name network-type operational-classes operator-names realms realms-raw roaming-ois venue venue-names wan-downlink wan-downlink-load wan-measurement-duration wan-status wan-uplink wan-uplink-load",
+    switches: "disabled esr hotspot20 hotspot20-dgaf internet uesa wan-at-capacity wan-symmetric",
+  },
+  "/interface/wifi/network": {
+    values:
+      "aaa.called-format aaa.calling-format aaa.interim-update aaa.mac-caching aaa.nas-identifier aaa.username-format beacon-interval comment datapath.bridge datapath.bridge-cost datapath.bridge-horizon datapath.interface-list datapath.openflow-switch datapath.traffic-processing datapath.vlan-id dtim-period hw-protection-mode interworking.3gpp-info interworking.3gpp-info-raw interworking.authentication-types interworking.connection-capabilities interworking.domain-names interworking.hessid interworking.ipv4-availability interworking.ipv6-availability interworking.network-type interworking.operational-classes interworking.operator-names interworking.realms interworking.realms-raw interworking.roaming-ois interworking.venue interworking.venue-names interworking.wan-downlink interworking.wan-downlink-load interworking.wan-measurement-duration interworking.wan-status interworking.wan-uplink interworking.wan-uplink-load labels max-clients mode multicast-enhance qos-classifier security.authentication-types security.beacon-protection security.connect-group security.connect-priority security.dh-groups security.eap-anonymous-identity security.eap-certificate-mode security.eap-methods security.eap-tls-certificate security.eap-username security.encryption security.ft-mobility-domain security.ft-nas-identifier security.ft-r0-key-lifetime security.ft-reassociation-deadline security.group-encryption security.group-key-update security.management-encryption security.management-protection security.owe-transition-interface security.sae-anti-clogging-threshold security.sae-max-failure-rate security.sae-pwe security.wps ssid steering.neighbor-group steering.transition-request-count steering.transition-request-period steering.transition-threshold steering.transition-threshold-time steering.transition-time",
+    switches:
+      "datapath.client-isolation disabled hide-ssid interworking.esr interworking.hotspot20 interworking.hotspot20-dgaf interworking.internet interworking.uesa interworking.wan-at-capacity interworking.wan-symmetric mlo security.disable-pmkid security.eap-accounting security.ft security.ft-over-ds security.ft-preserve-vlanid station-roaming steering.2g-probe-delay steering.rrm steering.wnm",
+  },
+  "/interface/wifi/network/radio": {
+    values:
+      "channel.band channel.frequency channel.reselect-interval channel.reselect-time channel.secondary-frequency channel.skip-dfs-channels channel.width comment configuration.antenna-gain configuration.chains configuration.country configuration.distance configuration.installation configuration.tx-chains configuration.tx-power extra-labels labels security.authentication-types",
+    switches: "channel.afc channel.deprioritize-unii-3-4 channel.preamble-puncturing disabled",
+  },
+  "/interface/wifi/provisioning": {
+    values:
+      "action address-ranges comment common-name-regexp identity-regexp master-configuration multi-link-mode name-format radio-mac slave-configurations slave-name-format supported-bands supported-hw-caps",
+    switches: "disabled",
+  },
+  "/interface/wifi/steering": {
+    values:
+      "comment name neighbor-group transition-request-count transition-request-period transition-threshold transition-threshold-time transition-time",
+    switches: "2g-probe-delay disabled rrm wnm",
+  },
+  "/interface/wireless/channels": {
+    values: "band comment extension-channel frequency list name width",
+    switches: "disabled",
+  },
+  "/interface/wireless/connect-list": {
+    values:
+      "3gpp allow-signal-out-of-range area-prefix comment interface interworking iw-asra iw-authentication-types iw-connection-capabilities iw-esr iw-hessid iw-hotspot20 iw-hotspot20-dgaf iw-internet iw-ipv4-availability iw-ipv6-availability iw-network-type iw-realms iw-roaming-ois iw-uesa iw-venue mac-address security-profile signal-range ssid wireless-protocol",
+    switches: "connect disabled",
+  },
+  "/interface/wireless/interworking-profiles": {
+    values:
+      "3gpp-info 3gpp-raw authentication-types comment connection-capabilities domain-names hessid ipv4-availability ipv6-availability name network-type operational-classes operator-names realms realms-raw roaming-ois venue venue-names wan-downlink wan-downlink-load wan-measurement-duration wan-status wan-uplink wan-uplink-load",
+    switches: "asra esr hotspot20 hotspot20-dgaf internet uesa wan-at-capacity wan-symmetric",
+  },
+  "/interface/wireless/nstreme-dual": {
+    values:
+      "arp arp-timeout comment framer-limit framer-policy ht-channel-width ht-guard-interval ht-rates ht-streams l2mtu mtu name rates-b remote-mac rx-band rx-channel-width rx-frequency rx-radio tx-band tx-channel-width tx-frequency tx-radio",
+    switches: "disable-csma disable-running-check disabled",
+  },
+  "/interface/wireless/wds": {
+    values: "arp arp-timeout comment l2mtu master-interface mtu name wds-address",
+    switches: "disable-running-check disabled",
+  },
+  "/interface/xfrm": {
+    values: "comment mtu name",
+    switches: "disabled",
+  },
+  "/iot/bluetooth/advertisers/ad-structures": {
+    values: "data name type",
+  },
+  "/iot/bluetooth/whitelist": {
+    values: "address address-type comment device",
+    switches: "disabled",
+  },
+  "/iot/lora/joineui": {
+    values: "joineuis name type",
+    switches: "logging",
+  },
+  "/iot/lora/netid": {
+    values: "name netids type",
+    switches: "logging",
+  },
+  "/iot/lora/servers": {
+    values: "address certificate down-port interval joineui name netid port protocol up-port",
+    switches: "ssl",
+  },
+  "/iot/mqtt/subscriptions": {
+    values: "broker qos topic",
+  },
+  "/ip/arp": {
+    values: "address comment interface mac-address",
+    switches: "disabled published",
+  },
+  "/ip/dhcp-client/option": {
+    values: "code comment name value",
+  },
+  "/ip/dhcp-server/lease": {
+    values:
+      "address address-lists agent-circuit-id agent-remote-id client-id comment dhcp-option dhcp-option-set insert-queue-before lease-time mac-address parent-queue queue-type rate-limit routes server",
+    switches: "allow-dual-stack-queue always-broadcast block-access disabled use-src-mac",
+  },
+  "/ip/dhcp-server/matcher": {
+    values: "address-pool code comment matching-type name option-set server value",
+    switches: "disabled",
+  },
+  "/ip/dhcp-server/option": {
+    values: "code comment name value",
+    switches: "force",
+  },
+  "/ip/dhcp-server/option/sets": {
+    values: "comment name options",
+  },
+  "/ip/dns/forwarders": {
+    values: "comment dns-servers doh-servers name",
+    switches: "disabled verify-doh-cert",
+  },
+  "/ip/firewall/layer7-protocol": {
+    values: "comment name regexp",
+  },
+  "/ip/hotspot/ip-binding": {
+    values: "address comment mac-address server to-address type",
+    switches: "disabled",
+  },
+  "/ip/hotspot/user/profile": {
+    values:
+      "address-list address-pool advertise-interval advertise-timeout advertise-url idle-timeout incoming-filter incoming-packet-mark insert-queue-before keepalive-timeout mac-cookie-timeout name open-status-page outgoing-filter outgoing-packet-mark parent-queue queue-type rate-limit session-timeout shared-users status-autorefresh",
+    switches: "add-mac-cookie advertise transparent-proxy",
+  },
+  "/ip/hotspot/walled-garden/ip": {
+    values:
+      "action comment dst-address dst-address-list dst-host dst-port protocol server src-address src-address-list",
+    switches: "disabled",
+  },
+  "/ip/ipsec/mode-config": {
+    values:
+      "address address-pool address-prefix-length connection-mark name split-dns split-include src-address-list static-dns use-responder-dns",
+    switches: "responder system-dns",
+  },
+  "/ip/ipsec/policy/group": {
+    values: "comment interface name",
+  },
+  "/ip/kid-control": {
+    values:
+      "fri mon name rate-limit sat sun thu tue tur-fri tur-mon tur-sat tur-sun tur-thu tur-tue tur-wed wed",
+    switches: "disabled",
+  },
+  "/ip/kid-control/device": {
+    values: "mac-address name user",
+    switches: "disabled",
+  },
+  "/ip/nat-pmp/interfaces": {
+    values: "forced-ip interface type",
+    switches: "disabled",
+  },
+  "/ip/packing": {
+    values: "aggregated-size interface packing unpacking",
+    switches: "disabled",
+  },
+  "/ip/proxy/cache": {
+    values: "action comment dst-address dst-host dst-port local-port method path src-address",
+    switches: "disabled",
+  },
+  "/ip/proxy/direct": {
+    values: "action comment dst-address dst-host dst-port local-port method path src-address",
+    switches: "disabled",
+  },
+  "/ip/reverse-proxy": {
+    values: "certificate comment ip-address port sni vrf",
+    switches: "disabled",
+  },
+  "/ip/socks/access": {
+    values: "action comment dst-address dst-port src-address src-port",
+    switches: "disabled",
+  },
+  "/ip/socksify": {
+    values: "comment connection-timeout name port socks5-port socks5-server socks5-user",
+    switches: "disabled",
+  },
+  "/ip/upnp/interfaces": {
+    values: "forced-ip interface type",
+    switches: "disabled",
+  },
+  "/ipv6/dhcp-client/option": {
+    values: "code comment name value",
+  },
+  "/ipv6/dhcp-relay/option": {
+    values: "code comment name value",
+    switches: "only-if-mac-available",
+  },
+  "/ipv6/dhcp-server/option/sets": {
+    values: "comment name options",
+  },
+  "/ipv6/nd/proxy": {
+    values: "address comment interface",
+    switches: "disabled",
+  },
+  "/ipv6/neighbor": {
+    values: "address comment interface mac-address",
+    switches: "disabled",
+  },
+  "/mpls/ldp/accept-filter": {
+    values: "comment neighbor prefix vrf",
+    switches: "accept disabled",
+  },
+  "/mpls/ldp/advertise-filter": {
+    values: "comment neighbor prefix vrf",
+    switches: "advertise disabled",
+  },
+  "/mpls/mangle": {
+    values: "chain comment exp set-exp set-mark",
+    switches: "disabled",
+  },
+  "/mpls/traffic-eng/interface": {
+    values:
+      "bandwidth blockade-k-factor comment down-flood-thresholds igp-flood-period interface k-factor refresh-time resource-class te-metric up-flood-thresholds",
+    switches: "disabled use-udp",
+  },
+  "/mpls/traffic-eng/path": {
+    values:
+      "affinity-exclude affinity-include-all affinity-include-any comment holding-priority hops name reoptimize-interval setup-priority",
+    switches: "disabled record-route use-cspf",
+  },
+  "/mpls/traffic-eng/tunnel": {
+    values:
+      "affinity-exclude affinity-include-all affinity-include-any auto-bandwidth-avg-interval auto-bandwidth-range auto-bandwidth-reserve auto-bandwidth-update-interval bandwidth bandwidth-limit comment from-address holding-priority name primary-path primary-retry-interval reoptimize-interval secondary-paths setup-priority to-address vrf",
+    switches: "disabled record-route secondary-standby",
+  },
+  "/openflow": {
+    values: "certificate comment controllers datapath-id name passive-port verify-peer version",
+    switches: "disabled isolate-controllers",
+  },
+  "/openflow/port": {
+    values: "comment interface port-id switch",
+    switches: "disabled",
+  },
+  "/routing/bgp/evpn": {
+    values: "comment export.route-targets import.route-targets instance name rd vni vrf",
+    switches: "disabled",
+  },
+  "/routing/bgp/instance": {
+    values: "as cluster-id comment multipath name router-id routing-table vrf",
+    switches: "always-compare-med disabled ignore-as-path-len",
+  },
+  "/routing/bgp/vpls": {
+    values:
+      "bridge bridge-cost bridge-horizon bridge-pvid cisco-id comment export-route-targets import-route-targets interface-list local-pref name pw-control-word pw-l2mtu pw-type rd site-id vrf",
+    switches: "disabled",
+  },
+  "/routing/bgp/vpn": {
+    values:
+      "comment export.filter-chain export.filter-select export.redistribute export.route-targets import.filter-chain import.route-targets instance label-allocation-policy name route-distinguisher vrf",
+    switches: "disabled",
+  },
+  "/routing/filter/community-ext-list": {
+    values: "comment communities list regexp",
+    switches: "disabled",
+  },
+  "/routing/filter/community-large-list": {
+    values: "comment communities list regexp",
+    switches: "disabled",
+  },
+  "/routing/filter/community-list": {
+    values: "comment communities list regexp",
+    switches: "disabled",
+  },
+  "/routing/filter/select-rule": {
+    values:
+      "chain comment do-group-num do-group-prfx do-jump do-select-num do-select-prfx do-take do-where",
+    switches: "disabled",
+  },
+  "/routing/ospf/interface": {
+    values:
+      "address area auth auth-id comment cost dead-interval hello-interval instance-id interface passive priority retransmit-interval transmit-delay type vlink-neighbor-id vlink-transit-area",
+    switches: "disabled use-bfd",
+  },
+  "/routing/ospf/static-neighbor": {
+    values: "address area comment instance-id poll-interval",
+    switches: "disabled",
+  },
+  "/routing/pimsm/bsr/candidate": {
+    values: "address hash-mask-length instance priority scope4 scope6",
+    switches: "disabled",
+  },
+  "/routing/pimsm/bsr/rp-candidate": {
+    values: "address group holdtime instance priority",
+    switches: "disabled",
+  },
+  "/routing/pimsm/igmp-interface-template": {
+    values:
+      "instance interfaces last-member-query-interval query-interval query-response-interval robustness",
+    switches: "disabled",
+  },
+  "/system/console": {
+    values: "channel port term",
+    switches: "disabled",
+  },
+  "/system/leds": {
+    values: "color interface leds modem-signal-threshold type",
+    switches: "disabled",
+  },
+  "/system/ntp/client/servers": {
+    values: "address comment max-poll min-poll",
+    switches: "disabled iburst",
+  },
+  "/user-manager/attribute": {
+    values: "name packet-types type-id value-type vendor-id",
+  },
+  "/user-manager/user/group": {
+    values: "attributes comment inner-auths name outer-auths",
+  },
+};

@@ -66,3 +66,7 @@ These mappings describe supported operations, not every possible CLI argument. C
 ## Edit one table row
 
 Use `edit_routeros_item` with only the slash-separated menu to inspect its fields. For example, `/ip/arp` accepts selected ARP attributes. To write, include a fresh `id`, a nonempty `properties` object and `confirm_target` containing the menu, one space and the ID. Review the device and any downstream managed router. The tool checks the row before and after the edit. The second check proves the row is still present. Read it again to verify effective values, especially where RouterOS normalizes addresses, durations or defaults.
+
+## Add one table row
+
+Use `add_routeros_item` with the menu alone to inspect its creation fields. Check required fields, existing entries and package support before providing `properties` and a matching `confirm_menu`. The add and edit menus have separate field lists. A successful response includes the new stable ID and verifies it exists on the same table. Creation is not idempotent. Inspect the table after an ambiguous reply or a connection loss before attempting another add.

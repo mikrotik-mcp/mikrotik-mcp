@@ -1,4 +1,4 @@
-import { rowSetFields, globalSetFields } from "../core/routeros-config-fields";
+import { rowAddFields, rowSetFields, globalSetFields } from "../core/routeros-config-fields";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { Cmd, looksLikeError } from "../core/routeros";
@@ -71,6 +71,12 @@ async function exists(path: string, id: string, ctx: ToolContext) {
   const count = new Cmd(`${path} print count-only where`).set(".id", id);
   return (await executeMikrotikCommand(count.build(), ctx)).trim() === "1";
 }
+
+const createInput = {
+  menu: menuOf(rowAddFields),
+  properties,
+  confirm_menu: z.string().optional().describe("Repeat the selected menu to confirm creation."),
+};
 export const routerConfigTools: ToolModule = [
   defineTool({
     name: "configure_routeros_settings",
@@ -118,6 +124,34 @@ export const routerConfigTools: ToolModule = [
       if (!(await exists(path, id, ctx)))
         return "Error: Row unavailable after edit. Refresh before retrying.";
       return "Edit accepted. Row still present. Read the row to check effective values.";
+    },
+  }),
+  defineTool({
+    name: "add_routeros_item",
+
+    title: "Create a single RouterOS configuration row",
+    annotations: DANGEROUS,
+    description:
+      "Create one record in a supported menu such as a DNS forwarder, DHCP option, bridge VLAN or routing table entry. Supply only menu for the allowed fields. Check required fields and avoid duplicates before confirming. Does not accept command text, copy-from or arbitrary selectors.",
+    inputSchema: createInput,
+    async handler(input, ctx) {
+      const { menu, properties: changes, confirm_menu } = z.object(createInput).parse(input);
+      const spec = rowAddFields[menu]!;
+      if (changes === undefined) return preview(menu, spec);
+      if (confirm_menu !== menu) return "Error: Confirm the exact menu before adding a row.";
+      const path = cli(menu);
+      const cmd = new Cmd(`${path} add`);
+      const problem = applyFields(cmd, spec, changes);
+      if (problem) return problem;
+      const reply = (
+        await executeMikrotikCommand(new Cmd(":put").raw(`[${cmd.build()}]`).build(), ctx)
+      ).trim();
+      if (looksLikeError(reply))
+        return "Error: RouterOS rejected creation. Check the table before retrying.";
+      const id = stableId.safeParse(reply);
+      if (!id.success || !(await exists(path, id.data, ctx)))
+        return "Error: Creation unconfirmed. Check the table before retrying to avoid duplicates.";
+      return `Created and verified ${id.data} in ${menu}.`;
     },
   }),
 ];
