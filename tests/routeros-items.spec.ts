@@ -1,4 +1,5 @@
 import {
+  stateMenus,
   removableMenus,
   counterMenus,
   globalCounterMenus,
@@ -146,4 +147,23 @@ test("removal requires a bound confirmation, rejects selectors and fails closed 
   expect(await run("remove_routeros_item", input)).toContain("rejected");
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
   expect(await run("remove_routeros_item", input)).toContain("unconfirmed");
+});
+
+test("every state action checks the ID and resulting disabled flag on its exact menu", async () => {
+  for (const menu of stateMenus) {
+    for (const enabled of [false, true]) {
+      command.mockClear();
+      const action = enabled ? "enable" : "disable";
+      const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+      expect(cliToolForQuery(`${menu}/${action}`)).toBe("set_routeros_item_enabled");
+      for (const reply of ["1", "0", "", "1"]) command.mockResolvedValueOnce(reply);
+      expect(
+        await run("set_routeros_item_enabled", { menu, id: "*2", enabled, confirm: true }),
+      ).toContain("verified");
+      expect(command.mock.calls[2]?.[0]).toBe(`${path} ${action} numbers=*2`);
+      expect(command.mock.calls[3]?.[0]).toBe(
+        `${path} print count-only where .id=*2 and disabled=${enabled ? "no" : "yes"}`,
+      );
+    }
+  }
 });

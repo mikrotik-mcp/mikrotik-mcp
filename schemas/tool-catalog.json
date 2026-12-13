@@ -3010,7 +3010,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Toggle one entry in a supported menu, including interface lists, Wi-Fi access rules, DNS adlists, DHCP servers, routing and IP services. Confirm the ID, device and menu first. Changes can interrupt connectivity. Checks disabled state before and after the operation.",
+      "description": "Toggle one entry in a supported menu, including interface lists, Wi-Fi access rules, DNS adlists, DHCP servers, routing and IP services. Confirm the ID, device and menu first. For Dude-managed rows also check the downstream device. Service and provisioning changes may affect other hosts. Changes can interrupt connectivity. Checks disabled state before and after the operation.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3018,6 +3018,24 @@
           "menu": {
             "type": "string",
             "enum": [
+              "/app",
+              "/caps-man/actual-interface-configuration",
+              "/certificate/scep-server",
+              "/certificate/scep-server/ra",
+              "/dude/ros/address",
+              "/dude/ros/arp",
+              "/dude/ros/interface",
+              "/dude/ros/lease",
+              "/dude/ros/queue",
+              "/dude/ros/route",
+              "/file/sync",
+              "/interface/wifi/security/multi-passphrase",
+              "/iot/modbus/security-rules",
+              "/ip/socks/users",
+              "/port/remote-access",
+              "/system/keymat-provider",
+              "/tool/calea",
+              "/tool/netinstall",
               "/caps-man/interface",
               "/caps-man/manager/interface",
               "/interface/bridge/msti",

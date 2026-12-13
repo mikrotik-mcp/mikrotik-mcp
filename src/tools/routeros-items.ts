@@ -85,7 +85,7 @@ export const itemTools: ToolModule = [
     title: "Enable or Disable a RouterOS Table Entry",
     annotations: DESTRUCTIVE,
     description:
-      "Toggle one entry in a supported menu, including interface lists, Wi-Fi access rules, DNS adlists, DHCP servers, routing and IP services. Confirm the ID, device and menu first. Changes can interrupt connectivity. Checks disabled state before and after the operation.",
+      "Toggle one entry in a supported menu, including interface lists, Wi-Fi access rules, DNS adlists, DHCP servers, routing and IP services. Confirm the ID, device and menu first. For Dude-managed rows also check the downstream device. Service and provisioning changes may affect other hosts. Changes can interrupt connectivity. Checks disabled state before and after the operation.",
     inputSchema: stateInput,
     async handler(input, ctx) {
       const a = z.object(stateInput).parse(input);

@@ -25,7 +25,7 @@ The tool returns a fixed selection of fields for each table. For example, `/user
 The [item tools](/docs/reference/routeros-items) have separate menu lists. A readable table may not support changing its rows. Obtain a fresh stable `.id` from the device and check the row before acting. A printed row number can refer to a different item after sorting.
 
 - `monitor_routeros_item` returns a single sample. Omit the ID for global monitors, including `/system/resource` and `/queue`. For outbound OpenVPN use `monitor_ovpn_client` with the exact interface name.
-- `set_routeros_item_enabled` takes an ID and a desired state. It checks the current state and reads it back.
+- `set_routeros_item_enabled` takes an ID and a desired state. It checks the current state and reads it back. For `/dude/ros` records, verify the downstream device. Review service dependencies before enabling sync, provisioning or remote access. The item tool does not schedule RouterOS package changes.
 - `move_routeros_item` takes an ID and a distinct `before_id`. It checks that both exist and verifies the resulting order.
 
 The two changes require `confirm: true`. Confirm with the operator before any disruptive action. If verification fails, read the current state before retrying. Other sessions can modify the table between requests.
