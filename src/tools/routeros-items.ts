@@ -1,4 +1,5 @@
 import {
+  serviceActions,
   itemActions,
   removableMenus,
   counterMenus,
@@ -90,6 +91,15 @@ const itemActionInput = {
     .string()
     .optional()
     .describe("Repeat the exact action path, a space and the item ID. Omit for a target preview."),
+};
+const serviceActionInput = {
+  action: z
+    .enum(serviceActions)
+    .describe("Exact RouterOS operation path. Affects the service across the selected router."),
+  confirm_action: z
+    .string()
+    .optional()
+    .describe("Repeat the exact operation after operator approval. Omit for a local preview."),
 };
 export const itemTools: ToolModule = [
   defineTool({
@@ -246,6 +256,26 @@ export const itemTools: ToolModule = [
       const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
       if (looksLikeError(raw)) return "Error: RouterOS rejected the item action.";
       return `Request accepted for ${target}. Refresh the affected menu to verify completion. Do not retry an uncertain action automatically.`;
+    },
+  }),
+  defineTool({
+    name: "run_routeros_service_action",
+    title: "Request a router-wide service operation",
+    annotations: DANGEROUS,
+    description:
+      "Run one fixed global operation for package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, User Manager, Netinstall or IoT. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
+    inputSchema: serviceActionInput,
+    async handler(input, ctx) {
+      const { action, confirm_action } = z.object(serviceActionInput).parse(input);
+      if (confirm_action === undefined)
+        return `Preview only. ${action} applies to the whole service on the selected device. Settings or records may be lost. Verify backups, scope and maintenance window before confirming.`;
+      if (confirm_action !== action) return "Error: Repeat the exact action path.";
+      const raw = await executeMikrotikCommand(new Cmd(cliMenu(action)).build(), ctx, {
+        maxMs: 30000,
+      });
+      if (looksLikeError(raw))
+        return "Error: RouterOS rejected the service operation. Verify device support and permissions.";
+      return `Request accepted for ${action}. Verify service status before retrying.${action === "/system/rtrace/start" ? " Stop tracing with /system/rtrace/stop as soon as the diagnostic window ends." : ""}`;
     },
   }),
 ];

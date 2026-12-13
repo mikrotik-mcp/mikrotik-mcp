@@ -1,6 +1,7 @@
 import {
   stateMenus,
   moveMenus,
+  serviceActions,
   itemActions,
   removableMenus,
   counterMenus,
@@ -212,4 +213,38 @@ test("item maintenance rejects changed targets, unknown paths and stale rows", a
   command.mockResolvedValueOnce("0");
   expect(await run("run_routeros_item_action", input)).toMatch(/^Error/);
   expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("global service operations require a matching preview path and never forward output", async () => {
+  for (const action of serviceActions) {
+    expect(cliToolForQuery(action)).toBe("run_routeros_service_action");
+    command.mockClear();
+    expect(await run("run_routeros_service_action", { action })).toContain("Preview only");
+    expect(await run("run_routeros_service_action", { action, confirm_action: "other" })).toMatch(
+      /^Error/,
+    );
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("private-info");
+    const result = await run("run_routeros_service_action", { action, confirm_action: action });
+    expect(result).toContain("accepted");
+    expect(result).not.toContain("private-info");
+    expect(command.mock.calls[0]?.[0]).toBe(`/${action.slice(1).replaceAll("/", " ")}`);
+  }
+});
+test("no arbitrary or reboot commands through service actions", async () => {
+  for (const action of [
+    "/system/reboot",
+    "/system/package/downgrade",
+    "/ip/proxy/clear-cache; /undo",
+  ]) {
+    await expect(
+      run("run_routeros_service_action", { action, confirm_action: action }),
+    ).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+  const action = "/ip/dns/adlist/reload";
+  command.mockResolvedValueOnce("failure: no permissions");
+  expect(await run("run_routeros_service_action", { action, confirm_action: action })).toMatch(
+    /^Error/,
+  );
 });

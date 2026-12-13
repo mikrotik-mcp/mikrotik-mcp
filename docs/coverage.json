@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1249,
+  "toolCount": 1250,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -163,7 +163,8 @@
         "monitor_routeros_item",
         "reset_routeros_counters",
         "remove_routeros_item",
-        "run_routeros_item_action"
+        "run_routeros_item_action",
+        "run_routeros_service_action"
       ]
     },
     {

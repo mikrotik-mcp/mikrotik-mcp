@@ -80,3 +80,9 @@ Use `add_routeros_item` with the menu alone to inspect its creation fields. Chec
 `run_routeros_item_action` accepts only the enumerated action paths and a stable row ID. For example, `/interface/ethernet/blink` identifies a physical port. Supply the action and ID without `confirm_target` first. The tool checks the row on the selected router without starting the requested operation. After operator review, confirm the action path and ID separated by a space. The registry also requests a reason.
 
 Some actions can interrupt traffic, invalidate a certificate, replace settings or start long-running disk work. An accepted request is not a completion signal. Inspect the corresponding status before requesting another action, especially after an interrupted session.
+
+## Router-wide service operations
+
+Use `run_routeros_service_action` with an enumerated action such as `/ip/dns/adlist/reload`. Omitting `confirm_action` previews the scope locally without contacting the router. To proceed, select the device again, provide the reason and repeat the complete path in `confirm_action`. Use a service-specific tool when only one item should change.
+
+Clearing an IoT buffer affects all stored entries in that buffer. Reset operations can restore defaults across the selected service. Back up configurations before resets. Limit system tracing to an approved diagnostic window, stop it explicitly with `/system/rtrace/stop` and keep any trace files private. A timeout leaves completion uncertain.

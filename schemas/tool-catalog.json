@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1249,
+  "toolCount": 1250,
   "tools": [
     {
       "name": "create_client_check",
@@ -3588,6 +3588,60 @@
           }
         },
         "required": ["action", "id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_routeros_service_action",
+      "title": "Request a router-wide service operation",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Run one fixed global operation for package sources, NTP, tracing, CRLs, MPLS, DNS, routing, proxy, TR-069, User Manager, Netinstall or IoT. No filters. Clear, flush and reset can discard all entries or settings. Tracing may collect sensitive diagnostics until stopped. Review service impact and backup first. Omit confirm_action for preview.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "/certificate/crl/download",
+              "/certificate/crl/flush",
+              "/iot/bluetooth/connections/async-data/clear",
+              "/iot/bluetooth/scanners/advertisements/clear",
+              "/iot/lora/reset-devices",
+              "/iot/lora/servers/reset-servers",
+              "/iot/lora/traffic/clear",
+              "/iot/mqtt/subscriptions/recv/clear",
+              "/iot/wiliot/bluetooth-traffic/clear",
+              "/iot/wiliot/clear",
+              "/iot/wiliot/mqtt-traffic/clear",
+              "/iot/wiliot/servers/defaults",
+              "/ip/dns/adlist/reload",
+              "/ip/proxy/clear-cache",
+              "/ip/proxy/reset-html",
+              "/mpls/traffic-eng/tunnel/reoptimize",
+              "/routing/filter/sync",
+              "/system/ntp/client/reset-freq-drift",
+              "/system/package/local-update/mirror/force-check",
+              "/system/package/local-update/refresh",
+              "/system/package/update/cancel",
+              "/system/rtrace/start",
+              "/system/rtrace/stop",
+              "/tool/netinstall/devices/clear",
+              "/tr069-client/reset-tr069-config",
+              "/user-manager/database/optimize-db"
+            ],
+            "description": "Exact RouterOS operation path. Affects the service across the selected router."
+          },
+          "confirm_action": {
+            "description": "Repeat the exact operation after operator approval. Omit for a local preview.",
+            "type": "string"
+          }
+        },
+        "required": ["action"],
         "additionalProperties": false
       }
     },

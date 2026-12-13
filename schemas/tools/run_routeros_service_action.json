@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "run_routeros_service_action",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "/certificate/crl/download",
+        "/certificate/crl/flush",
+        "/iot/bluetooth/connections/async-data/clear",
+        "/iot/bluetooth/scanners/advertisements/clear",
+        "/iot/lora/reset-devices",
+        "/iot/lora/servers/reset-servers",
+        "/iot/lora/traffic/clear",
+        "/iot/mqtt/subscriptions/recv/clear",
+        "/iot/wiliot/bluetooth-traffic/clear",
+        "/iot/wiliot/clear",
+        "/iot/wiliot/mqtt-traffic/clear",
+        "/iot/wiliot/servers/defaults",
+        "/ip/dns/adlist/reload",
+        "/ip/proxy/clear-cache",
+        "/ip/proxy/reset-html",
+        "/mpls/traffic-eng/tunnel/reoptimize",
+        "/routing/filter/sync",
+        "/system/ntp/client/reset-freq-drift",
+        "/system/package/local-update/mirror/force-check",
+        "/system/package/local-update/refresh",
+        "/system/package/update/cancel",
+        "/system/rtrace/start",
+        "/system/rtrace/stop",
+        "/tool/netinstall/devices/clear",
+        "/tr069-client/reset-tr069-config",
+        "/user-manager/database/optimize-db"
+      ],
+      "description": "Exact RouterOS operation path. Affects the service across the selected router."
+    },
+    "confirm_action": {
+      "description": "Repeat the exact operation after operator approval. Omit for a local preview.",
+      "type": "string"
+    }
+  },
+  "required": ["action"],
+  "additionalProperties": false
+}

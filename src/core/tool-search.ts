@@ -1,5 +1,6 @@
 import { rowAddFields, rowSetFields, globalSetFields } from "./routeros-config-fields";
 import {
+  serviceActions,
   itemActions,
   removableMenus,
   counterMenus,
@@ -482,6 +483,8 @@ registerMenus(Object.keys(rowAddFields), "add", "add_routeros_item");
 
 for (const path of itemActions)
   tableRoutes.set(path.slice(1).replaceAll("/", " "), "run_routeros_item_action");
+for (const path of serviceActions)
+  tableRoutes.set(path.slice(1).replaceAll("/", " "), "run_routeros_service_action");
 export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
