@@ -1,8 +1,15 @@
+import {
+  DANGEROUS,
+  WRITE_IDEMPOTENT,
+  WRITE,
+  READ,
+  DESTRUCTIVE,
+  defineTool,
+} from "../core/registry";
 /** Routing filters — `/routing filter rule`, `select-rule`, `num-list` (RouterOS v7). */
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
   yesno,
@@ -279,6 +286,59 @@ export const routingFilterTools: ToolModule = [
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to remove num-list entry: ${result}`;
       return `Num-list entry '${a.entry_id}' removed successfully.`;
+    },
+  }),
+  defineTool({
+    name: "review_routing_filter",
+
+    title: "Test an AS path or prepare a prefix filter in a new chain",
+    annotations: DANGEROUS,
+    description:
+      "Test a numeric AS path expression, or create one accept or reject prefix rule in a new mcp-review- chain using the RouterOS filter wizard. Wizard changes configuration. Confirm the chain is unused and unreferenced first. No routing protocol attachments or raw rule strings.",
+    inputSchema: {
+      request: z.discriminatedUnion("operation", [
+        z.strictObject({
+          operation: z.literal("test"),
+          path: z.array(z.number().int().min(1).max(4294967295)).min(1).max(64),
+          regexp: z
+            .string()
+            .min(1)
+            .max(128)
+            .regex(/^[0-9 ^$.*+?()|[\]{}-]+$/),
+        }),
+        z.strictObject({
+          operation: z.literal("wizard"),
+          chain: z.string().regex(/^mcp-review-[a-z0-9-]{1,32}$/),
+          action: z.enum(["accept", "reject"]),
+          prefix: z.union([z.cidrv4(), z.cidrv6()]),
+          confirm_unused_chain: z.string(),
+        }),
+      ]),
+    },
+    async handler(a, ctx) {
+      const r = a.request;
+      if (r.operation === "test") {
+        const cmd = new Cmd("/routing filter test-as-path-regexp")
+          .set("regexp", r.regexp)
+          .set("as-path", r.path.join(","));
+        const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 5000 });
+        return looksLikeError(raw) || !raw.trim()
+          ? "Error: No usable expression result."
+          : raw.slice(0, 512);
+      }
+      if (r.confirm_unused_chain !== r.chain) return "Error: Confirm an unused chain.";
+      const count = new Cmd("/routing filter rule print count-only where").set("chain", r.chain);
+      if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== "0")
+        return "Error: Chain already populated or unavailable.";
+      const cmd = new Cmd("/routing filter filter-wizard")
+        .set("chain", r.chain)
+        .set("afi", r.prefix.includes(":") ? "ipv6" : "ip")
+        .set("dst", r.prefix)
+        .set("action", r.action);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(raw) || (await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
+        return "Error: Filter not confirmed. Inspect the chain before retrying.";
+      return "One rule present. Review the generated condition before attaching the chain.";
     },
   }),
 ];

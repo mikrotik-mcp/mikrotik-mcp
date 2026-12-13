@@ -1124,7 +1124,8 @@
         "list_routing_filter_select_rules",
         "list_routing_filter_num_lists",
         "add_routing_filter_num_list",
-        "remove_routing_filter_num_list"
+        "remove_routing_filter_num_list",
+        "review_routing_filter"
       ]
     },
     {
@@ -7427,6 +7428,14 @@
     },
     {
       "name": "remove_routing_filter_num_list",
+      "module": "routing-filter",
+      "group": "Dynamic Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "review_routing_filter",
       "module": "routing-filter",
       "group": "Dynamic Routing",
       "noDevice": false,

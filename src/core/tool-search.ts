@@ -438,6 +438,8 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("routing filter test-as-path-regexp", "review_routing_filter");
+tableRoutes.set("routing filter filter-wizard", "review_routing_filter");
 tableRoutes.set("user-manager user add-batch-users", "prepare_user_manager_output");
 tableRoutes.set("user-manager user generate-voucher", "prepare_user_manager_output");
 tableRoutes.set("user-manager generate-report", "prepare_user_manager_output");

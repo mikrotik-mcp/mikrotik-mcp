@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1293,
+  "toolCount": 1294,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -814,7 +814,8 @@
         "list_routing_filter_select_rules",
         "list_routing_filter_num_lists",
         "add_routing_filter_num_list",
-        "remove_routing_filter_num_list"
+        "remove_routing_filter_num_list",
+        "review_routing_filter"
       ]
     },
     {
