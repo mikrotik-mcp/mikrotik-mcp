@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cycle_usb_bus_power",
+  "type": "object",
+  "properties": {
+    "menu": {
+      "type": "string",
+      "enum": ["/system/resource/hardware/usb-power-reset", "/system/routerboard/usb/power-reset"]
+    },
+    "bus": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat full menu path, bus and seconds separated by spaces."
+    },
+    "disks_safe": {
+      "type": "boolean",
+      "const": true
+    }
+  },
+  "required": ["menu", "bus", "seconds", "confirm_target", "disks_safe"],
+  "additionalProperties": false
+}

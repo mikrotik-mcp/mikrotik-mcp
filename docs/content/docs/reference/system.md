@@ -22,6 +22,7 @@ description: "Identity, resources, health, clock/NTP, packages, reboot/shutdown.
 - [Shutdown System](#shutdown_system)
 - [Schedule or cancel one RouterOS package change](#schedule_routeros_package)
 - [Apply pending RouterOS package changes and reboot](#apply_routeros_package_changes)
+- [Power-cycle one USB bus](#cycle_usb_bus_power)
 
 ## get_system_identity
 
@@ -181,3 +182,17 @@ Apply pending package changes and REBOOT. Read get_installed_packages first. Con
 | ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `packages`       | Yes      | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"}}` |
 | `confirm_reboot` | Yes      | `{"type":"boolean","const":true}`                                                                                      |
+
+## cycle_usb_bus_power
+
+**Power-cycle one USB bus** · Risk: **dangerous**
+
+Reset power to one selected USB bus on supported hardware. All attached storage and modems on the bus can lose power. Verify an independent management route and unmount disks first. Select the supported menu explicitly. No fallback or automatic retry.
+
+| Parameter        | Required | Definition                                                                                                     |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `menu`           | Yes      | `{"type":"string","enum":["/system/resource/hardware/usb-power-reset","/system/routerboard/usb/power-reset"]}` |
+| `bus`            | Yes      | `{"type":"integer","minimum":0,"maximum":255}`                                                                 |
+| `seconds`        | Yes      | `{"type":"integer","minimum":1,"maximum":10}`                                                                  |
+| `confirm_target` | Yes      | Repeat full menu path, bus and seconds separated by spaces. `{"type":"string"}`                                |
+| `disks_safe`     | Yes      | `{"type":"boolean","const":true}`                                                                              |

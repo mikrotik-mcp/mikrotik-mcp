@@ -438,6 +438,8 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("system routerboard usb power-reset", "cycle_usb_bus_power");
+tableRoutes.set("system resource hardware usb-power-reset", "cycle_usb_bus_power");
 tableRoutes.set("interface wireless snooper flat-snoop", "sample_routeros_radio");
 tableRoutes.set("interface wifi sniffer", "sample_routeros_radio");
 tableRoutes.set("interface ppp-client scan", "sample_routeros_radio");

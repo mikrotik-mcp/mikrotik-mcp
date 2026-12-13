@@ -56,3 +56,19 @@ test("direct package handler requires confirmation even without registry parsing
   expect(await tool.handler({ packages: ["extra"] } as never, ctx)).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
 });
+
+test.each(["/system/resource/hardware/usb-power-reset", "/system/routerboard/usb/power-reset"])(
+  "USB reset binds %s, bus and duration without retry",
+  async (menu) => {
+    const input = { menu, bus: 1, seconds: 3, disks_safe: true, confirm_target: `${menu} 1 3` };
+    expect(await run("cycle_usb_bus_power", { ...input, bus: 2 })).toMatch(/^Error/);
+    await expect(run("cycle_usb_bus_power", { ...input, seconds: 0 })).rejects.toThrow();
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("failure: no permissions");
+    expect(await run("cycle_usb_bus_power", input)).toMatch(/^Error/);
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command.mock.calls[0]?.[0]).toBe(
+      `/${menu.slice(1).replaceAll("/", " ")} bus=1 duration=3s`,
+    );
+  },
+);

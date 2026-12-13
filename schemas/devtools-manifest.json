@@ -2020,7 +2020,8 @@
         "reboot_system",
         "shutdown_system",
         "schedule_routeros_package",
-        "apply_routeros_package_changes"
+        "apply_routeros_package_changes",
+        "cycle_usb_bus_power"
       ]
     },
     {
@@ -11654,6 +11655,14 @@
     },
     {
       "name": "apply_routeros_package_changes",
+      "module": "system",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "cycle_usb_bus_power",
       "module": "system",
       "group": "System & Ops",
       "noDevice": false,

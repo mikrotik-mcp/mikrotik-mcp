@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1270,
+  "toolCount": 1271,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1486,7 +1486,8 @@
         "reboot_system",
         "shutdown_system",
         "schedule_routeros_package",
-        "apply_routeros_package_changes"
+        "apply_routeros_package_changes",
+        "cycle_usb_bus_power"
       ]
     },
     {
