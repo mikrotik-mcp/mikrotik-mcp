@@ -1567,7 +1567,8 @@
         "remove_certificate",
         "import_certificate",
         "export_certificate",
-        "request_certificate_operation"
+        "request_certificate_operation",
+        "manage_local_certificate_access"
       ]
     },
     {
@@ -9363,6 +9364,14 @@
     },
     {
       "name": "request_certificate_operation",
+      "module": "certificate",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_local_certificate_access",
       "module": "certificate",
       "group": "Security",
       "noDevice": false,

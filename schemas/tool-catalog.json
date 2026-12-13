@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1301,
+  "toolCount": 1302,
   "tools": [
     {
       "name": "create_client_check",
@@ -28298,6 +28298,81 @@
           }
         },
         "required": ["request", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_local_certificate_access",
+      "title": "Check an attached certificate card or issue a local SCEP challenge",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Verify a known PIN once on an owned attached smart card, request card reinstall after recovery review, or create one SCEP challenge for 1 to 10 minutes. A wrong PIN can lock the card. Do not retry. The SCEP password stays on the router for secure local distribution. Use a trusted client and omit secrets from the reason.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "card-verify"
+                  },
+                  "pin_secret": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4,16}$"
+                  }
+                },
+                "required": ["action", "pin_secret"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "card-reinstall"
+                  },
+                  "pin_secret": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4,16}$"
+                  },
+                  "recovery_verified": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": ["action", "pin_secret", "recovery_verified"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "const": "scep-otp"
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  }
+                },
+                "required": ["action", "minutes"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "confirm_action": {
+            "type": "string"
+          }
+        },
+        "required": ["request", "confirm_action"],
         "additionalProperties": false
       }
     },

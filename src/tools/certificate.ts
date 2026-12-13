@@ -428,4 +428,53 @@ export const certificateTools: ToolModule = [
       }
     },
   }),
+  defineTool({
+    name: "manage_local_certificate_access",
+
+    title: "Check an attached certificate card or issue a local SCEP challenge",
+    annotations: DANGEROUS,
+    description:
+      "Verify a known PIN once on an owned attached smart card, request card reinstall after recovery review, or create one SCEP challenge for 1 to 10 minutes. A wrong PIN can lock the card. Do not retry. The SCEP password stays on the router for secure local distribution. Use a trusted client and omit secrets from the reason.",
+    inputSchema: {
+      request: z.discriminatedUnion("action", [
+        z.strictObject({
+          action: z.literal("card-verify"),
+          pin_secret: z.string().regex(/^[0-9]{4,16}$/),
+        }),
+        z.strictObject({
+          action: z.literal("card-reinstall"),
+          pin_secret: z.string().regex(/^[0-9]{4,16}$/),
+          recovery_verified: z.literal(true),
+        }),
+        z.strictObject({ action: z.literal("scep-otp"), minutes: z.number().int().min(1).max(10) }),
+      ]),
+      confirm_action: z.string(),
+    },
+    async handler(a, ctx) {
+      const r = a.request;
+      if (a.confirm_action !== r.action) return "Error: Confirm the exact certificate action.";
+      try {
+        const otp = r.action === "scep-otp";
+        const cmd = otp
+          ? new Cmd("/certificate scep-server otp generate").set("minutes-valid", r.minutes)
+          : new Cmd(
+              r.action === "card-verify"
+                ? "/certificate card-verify"
+                : "/certificate card-reinstall",
+            ).set("pin", r.pin_secret);
+        const check = otp
+          ? new Cmd(`:local challenge [${cmd.build()}]; :put [:len ($challenge->"password")]`)
+          : cmd;
+        const result = await executeMikrotikCommand(check.build(), ctx, { maxMs: 15000 });
+        if (looksLikeError(result)) return "Error: Certificate operation declined. Do not retry.";
+        if (otp)
+          return /^[1-9][0-9]{0,2}$/.test(result.trim())
+            ? "Challenge generated. Use the local SCEP OTP table for secure distribution."
+            : "Error: Challenge generation unconfirmed. Verify locally before retrying.";
+        return "Card request accepted. Verify local card state.";
+      } catch {
+        return "Error: Certificate action unconfirmed. Do not retry.";
+      }
+    },
+  }),
 ];

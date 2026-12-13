@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_local_certificate_access",
+  "type": "object",
+  "properties": {
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "card-verify"
+            },
+            "pin_secret": {
+              "type": "string",
+              "pattern": "^[0-9]{4,16}$"
+            }
+          },
+          "required": ["action", "pin_secret"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "card-reinstall"
+            },
+            "pin_secret": {
+              "type": "string",
+              "pattern": "^[0-9]{4,16}$"
+            },
+            "recovery_verified": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": ["action", "pin_secret", "recovery_verified"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "scep-otp"
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            }
+          },
+          "required": ["action", "minutes"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "confirm_action": {
+      "type": "string"
+    }
+  },
+  "required": ["request", "confirm_action"],
+  "additionalProperties": false
+}

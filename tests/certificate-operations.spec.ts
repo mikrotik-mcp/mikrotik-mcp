@@ -93,3 +93,33 @@ test("SCEP grants stop on a changed fingerprint", async () => {
   ).toMatch(/^Error/);
   expect(command).toHaveBeenCalledTimes(1);
 });
+
+test.each(["card-verify", "card-reinstall"])(
+  "card operation %s never retries or echoes a PIN",
+  async (action) => {
+    const request =
+      action === "card-verify"
+        ? { action, pin_secret: "1234" }
+        : { action, pin_secret: "1234", recovery_verified: true };
+    command.mockRejectedValueOnce(new Error("pin=1234"));
+    const result = await run("manage_local_certificate_access", {
+      request,
+      confirm_action: action,
+    });
+    expect(result).toMatch(/^Error/);
+    expect(result).not.toContain("1234");
+    expect(command).toHaveBeenCalledTimes(1);
+    const { auditArguments } = await import("../src/observability/event");
+    expect(
+      JSON.stringify(auditArguments("manage_local_certificate_access", { request }, false)),
+    ).not.toContain("1234");
+  },
+);
+test("SCEP challenge returns only a local issuance acknowledgement", async () => {
+  const input = { request: { action: "scep-otp", minutes: 5 }, confirm_action: "scep-otp" };
+  command.mockResolvedValueOnce("16").mockResolvedValueOnce("private");
+  expect(await run("manage_local_certificate_access", input)).toContain("generated");
+  expect(command.mock.calls[0]?.[0]).toContain("otp generate minutes-valid=5");
+  expect(command.mock.calls[0]?.[0]).toContain(":put [:len");
+  expect(await run("manage_local_certificate_access", input)).toMatch(/^Error/);
+});
