@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1236,
+  "toolCount": 1237,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -721,7 +721,8 @@
         "get_ipv6_route",
         "remove_ipv6_route",
         "enable_ipv6_route",
-        "disable_ipv6_route"
+        "disable_ipv6_route",
+        "update_ipv6_route"
       ]
     },
     {

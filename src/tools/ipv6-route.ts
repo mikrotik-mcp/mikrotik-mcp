@@ -1,8 +1,15 @@
+import {
+  DANGEROUS,
+  WRITE_IDEMPOTENT,
+  WRITE,
+  READ,
+  DESTRUCTIVE,
+  defineTool,
+} from "../core/registry";
 /** IPv6 routing table — `/ipv6 route`. */
 import { parseItemId } from "./_resolve-rule-id";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
   yesno,
@@ -288,6 +295,59 @@ export const ipv6RouteTools: ToolModule = [
     inputSchema: { route_id: z.string() },
     async handler(a, ctx) {
       return setIpv6RouteDisabled(a.route_id, true, ctx);
+    },
+  }),
+  defineTool({
+    name: "update_ipv6_route",
+
+    title: "Edit an IPv6 static route",
+    annotations: DANGEROUS,
+    description:
+      "Update the destination, next hop, routing table, distance and flags on one IPv6 route. Verify management reachability before editing. Confirm a fresh stable .id. Only supplied properties change. Clear the comment with unset.",
+    inputSchema: {
+      id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+      confirm: z.boolean(),
+      unset: z.array(z.literal("comment")).max(1).optional(),
+      dst_address: z.cidrv6().optional(),
+      gateway: z.string().min(1).optional(),
+      routing_table: z.string().min(1).optional(),
+      pref_src: z.ipv6().optional(),
+      distance: z.number().int().min(1).max(255).optional(),
+      scope: z.number().int().min(0).max(255).optional(),
+      target_scope: z.number().int().min(0).max(255).optional(),
+      check_gateway: z.enum(["arp", "bfd", "none", "ping"]).optional(),
+      vrf_interface: z.string().min(1).optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Explicit confirmation required.";
+      if (a.unset?.length && a.comment !== undefined)
+        return "Error: Cannot set and clear the comment together.";
+
+      const cmd = new Cmd("/ipv6 route set").set("numbers", a.id);
+      const before = cmd.build();
+      if (a.dst_address !== undefined) cmd.set("dst-address", a.dst_address);
+      if (a.gateway !== undefined) cmd.set("gateway", a.gateway);
+      if (a.routing_table !== undefined) cmd.set("routing-table", a.routing_table);
+      if (a.pref_src !== undefined) cmd.set("pref-src", a.pref_src);
+      if (a.distance !== undefined) cmd.set("distance", a.distance);
+      if (a.scope !== undefined) cmd.set("scope", a.scope);
+      if (a.target_scope !== undefined) cmd.set("target-scope", a.target_scope);
+      if (a.check_gateway !== undefined) cmd.set("check-gateway", a.check_gateway);
+      if (a.vrf_interface !== undefined) cmd.set("vrf-interface", a.vrf_interface);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
+      cmd.unset(a.unset);
+      if (cmd.build() === before) return "Error: No changes requested.";
+      const check = new Cmd("/ipv6 route print count-only where").set(".id", a.id).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Row missing or inaccessible.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the edit.";
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Edit unconfirmed. Refresh the table before retrying.";
+      return "Edit accepted. Read the row again to confirm effective values.";
     },
   }),
 ];

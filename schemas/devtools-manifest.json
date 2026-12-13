@@ -1003,7 +1003,8 @@
         "get_ipv6_route",
         "remove_ipv6_route",
         "enable_ipv6_route",
-        "disable_ipv6_route"
+        "disable_ipv6_route",
+        "update_ipv6_route"
       ]
     },
     {
@@ -6814,6 +6815,14 @@
     },
     {
       "name": "disable_ipv6_route",
+      "module": "ipv6-route",
+      "group": "IPv6",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_ipv6_route",
       "module": "ipv6-route",
       "group": "IPv6",
       "noDevice": false,
