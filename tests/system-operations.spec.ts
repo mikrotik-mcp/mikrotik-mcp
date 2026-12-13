@@ -94,3 +94,30 @@ test("history commands refuse missing state", async () => {
   expect(await run("apply_routeros_history_step", { action: "undo" })).toMatch(/^Error/);
   expect(command).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+  "/disk/scan",
+  "/system/check-installation",
+  "/system/check-disk",
+  "/system/sup-output",
+  "/routing/nexthop/dump-dot",
+])("diagnostic %s is bound to the confirmed action", async (action) => {
+  const support = action === "/system/sup-output";
+  const filename = support ? "lab.rif" : undefined;
+  const input = { action, filename, confirm_target: action + (support ? " lab.rif" : "") };
+  expect(await run("run_routeros_health_check", { ...input, confirm_target: "other" })).toMatch(
+    /^Error/,
+  );
+  if (action === "/system/check-disk")
+    expect(await run("run_routeros_health_check", input)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  if (support) command.mockResolvedValueOnce("0");
+  command.mockResolvedValueOnce("ok");
+  if (support) command.mockResolvedValueOnce("1");
+  expect(
+    await run("run_routeros_health_check", { ...input, maintenance_window: true }),
+  ).not.toMatch(/^Error/);
+  expect(command.mock.calls[support ? 1 : 0]?.[0]).toBe(
+    `/${action.slice(1).replaceAll("/", " ")}${support ? " name=lab.rif" : ""}`,
+  );
+});

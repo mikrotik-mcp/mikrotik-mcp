@@ -438,6 +438,11 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("routing nexthop dump-dot", "run_routeros_health_check");
+tableRoutes.set("system sup-output", "run_routeros_health_check");
+tableRoutes.set("system check-disk", "run_routeros_health_check");
+tableRoutes.set("system check-installation", "run_routeros_health_check");
+tableRoutes.set("disk scan", "run_routeros_health_check");
 tableRoutes.set("app setup", "prepare_routeros_app");
 tableRoutes.set("app add", "prepare_routeros_app");
 tableRoutes.set("interface lte esim provision", "provision_lte_profile");

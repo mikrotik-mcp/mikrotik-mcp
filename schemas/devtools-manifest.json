@@ -2032,7 +2032,8 @@
         "schedule_routeros_package",
         "apply_routeros_package_changes",
         "cycle_usb_bus_power",
-        "apply_routeros_history_step"
+        "apply_routeros_history_step",
+        "run_routeros_health_check"
       ]
     },
     {
@@ -11767,6 +11768,14 @@
     },
     {
       "name": "apply_routeros_history_step",
+      "module": "system",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "run_routeros_health_check",
       "module": "system",
       "group": "System & Ops",
       "noDevice": false,

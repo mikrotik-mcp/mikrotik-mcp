@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "run_routeros_health_check",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "/disk/scan",
+        "/system/check-installation",
+        "/system/check-disk",
+        "/system/sup-output",
+        "/routing/nexthop/dump-dot"
+      ]
+    },
+    "filename": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,60}\\.rif$"
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat action path and applicable filename separated by a space."
+    },
+    "maintenance_window": {
+      "type": "boolean"
+    }
+  },
+  "required": ["action", "confirm_target"],
+  "additionalProperties": false
+}

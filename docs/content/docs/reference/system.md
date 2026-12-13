@@ -24,6 +24,7 @@ description: "Identity, resources, health, clock/NTP, packages, reboot/shutdown.
 - [Apply pending RouterOS package changes and reboot](#apply_routeros_package_changes)
 - [Power-cycle one USB bus](#cycle_usb_bus_power)
 - [Review or apply one RouterOS history step](#apply_routeros_history_step)
+- [Request an installation, disk or routing diagnostic](#run_routeros_health_check)
 
 ## get_system_identity
 
@@ -208,3 +209,16 @@ Undo or redo one step in the current RouterOS history. Review get_system_history
 | ---------- | -------- | ---------------------------------------------- |
 | `action`   | Yes      | `{"type":"string","enum":["undo","redo"]}`     |
 | `approval` | No       | `{"type":"string","pattern":"^[a-f0-9]{64}$"}` |
+
+## run_routeros_health_check
+
+**Request an installation, disk or routing diagnostic** · Risk: **dangerous**
+
+Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.
+
+| Parameter            | Required | Definition                                                                                                                                   |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`             | Yes      | `{"type":"string","enum":["/disk/scan","/system/check-installation","/system/check-disk","/system/sup-output","/routing/nexthop/dump-dot"]}` |
+| `filename`           | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.rif$"}`                                                                                  |
+| `confirm_target`     | Yes      | Repeat action path and applicable filename separated by a space. `{"type":"string"}`                                                         |
+| `maintenance_window` | No       | `{"type":"boolean"}`                                                                                                                         |

@@ -6,6 +6,7 @@
  * explicit `confirm=true` guard before they touch the device.
  */
 import { z } from "zod";
+import { redactSecrets } from "../utils";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -475,6 +476,67 @@ export const systemTools: ToolModule = [
       );
       if (looksLikeError(result)) return "Error: History operation rejected.";
       return "One history step requested. Inspect current state before further changes.";
+    },
+  }),
+  defineTool({
+    name: "run_routeros_health_check",
+
+    title: "Request an installation, disk or routing diagnostic",
+    annotations: DANGEROUS,
+    description:
+      "Rescan local storage, check installation or disk, request a nexthop graph, or create one local support file. Disk checking can disrupt service. Confirm maintenance access. Diagnostic files can contain private information. Never uploads files. Read results are limited to 4096 characters.",
+    inputSchema: {
+      action: z.enum([
+        "/disk/scan",
+        "/system/check-installation",
+        "/system/check-disk",
+        "/system/sup-output",
+        "/routing/nexthop/dump-dot",
+      ]),
+      filename: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,60}\.rif$/)
+        .optional(),
+      confirm_target: z
+        .string()
+        .describe("Repeat action path and applicable filename separated by a space."),
+      maintenance_window: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      const action = z
+        .enum([
+          "/disk/scan",
+          "/system/check-installation",
+          "/system/check-disk",
+          "/system/sup-output",
+          "/routing/nexthop/dump-dot",
+        ])
+        .parse(a.action);
+      const support = action === "/system/sup-output";
+      if (
+        support !== (a.filename !== undefined) ||
+        a.confirm_target !== [action, a.filename].filter(Boolean).join(" ")
+      )
+        return "Error: Confirm the diagnostic and any file name.";
+      if (action === "/system/check-disk" && !a.maintenance_window)
+        return "Error: Verify the maintenance window.";
+      const file = support
+        ? new Cmd("/file print count-only where").set("name", a.filename)
+        : undefined;
+      if (file && (await executeMikrotikCommand(file.build(), ctx)).trim() !== "0")
+        return "Error: Support filename unavailable.";
+      const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`).opt("name", a.filename);
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+      if (looksLikeError(raw))
+        return "Error: Diagnostic rejected. Check permissions and package support.";
+      if (file) {
+        if ((await executeMikrotikCommand(file.build(), ctx)).trim() !== "1")
+          return "Error: Support file unconfirmed. Verify files before retrying.";
+        return "Support file present. Keep the file private.";
+      }
+      return raw.trim()
+        ? redactSecrets(raw).slice(0, 4096)
+        : "Request submitted. Inspect status separately.";
     },
   }),
 ];
