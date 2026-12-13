@@ -15,6 +15,7 @@ description: "Filter rules and a guided basic setup (`/ip firewall filter`)."
 - [Enable Firewall Filter Rule](#enable_filter_rule)
 - [Disable Firewall Filter Rule](#disable_filter_rule)
 - [Create Basic Firewall Setup](#create_basic_firewall_setup)
+- [Reset Firewall Rule Counters](#reset_firewall_rule_counters)
 
 ## get_firewall_rule_counters
 
@@ -231,3 +232,16 @@ Disables one IPv4 firewall FILTER rule (`/ip firewall filter`) by id WITHOUT del
 Appends a starter set of IPv4 input-chain FILTER rules (`/ip firewall filter`): accept established/related, drop invalid, accept ICMP, and a management allow — a safe baseline for a fresh router. DANGEROUS: adds several live rules at once and is NOT idempotent (running twice duplicates them). Ensure a management-allow rule precedes any drop, or you can lock yourself out — prefer plan_changes/apply_plan (Safe Mode) to stage it safely.
 
 No tool-specific parameters.
+
+## reset_firewall_rule_counters
+
+**Reset Firewall Rule Counters** · Risk: **destructive**
+
+Reset packet and byte counters for one stable rule_id or explicitly all rules in one IPv4 or IPv6 firewall table. Read get_firewall_rule_counters first. Lost measurements cannot be restored. Rules and traffic are unchanged.
+
+| Parameter | Required | Definition                                                                                       |
+| --------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `family`  | Yes      | `{"type":"string","enum":["ipv4","ipv6"]}`                                                       |
+| `table`   | Yes      | `{"type":"string","enum":["filter","mangle","nat","raw"]}`                                       |
+| `rule_id` | No       | `{"type":"string","pattern":"^\\*[0-9a-f]+$"}`                                                   |
+| `all`     | Yes      | Explicitly reset every counter in this table. Omit rule_id. `{"default":false,"type":"boolean"}` |

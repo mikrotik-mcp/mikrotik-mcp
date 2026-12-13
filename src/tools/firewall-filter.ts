@@ -789,4 +789,39 @@ export const firewallFilterTools: ToolModule = [
       return `BASIC FIREWALL SETUP RESULTS:\n\n${results.join("\n")}`;
     },
   }),
+  defineTool({
+    name: "reset_firewall_rule_counters",
+    title: "Reset Firewall Rule Counters",
+    annotations: DESTRUCTIVE,
+    description:
+      "Reset packet and byte counters for one stable rule_id or explicitly all rules in one IPv4 or IPv6 firewall table. Read get_firewall_rule_counters first. Lost measurements cannot be restored. Rules and traffic are unchanged.",
+    inputSchema: {
+      family: z.enum(["ipv4", "ipv6"]),
+      table: z.enum(["filter", "mangle", "nat", "raw"]),
+      rule_id: z
+        .string()
+        .regex(/^\*[0-9a-f]+$/i)
+        .optional(),
+      all: z
+        .boolean()
+        .default(false)
+        .describe("Explicitly reset every counter in this table. Omit rule_id."),
+    },
+    async handler(a, ctx) {
+      if (Boolean(a.rule_id) === a.all) return "Error: Specify exactly one rule_id or all=true.";
+      const path = `${a.family === "ipv6" ? "/ipv6" : "/ip"} firewall ${a.table}`;
+      const cmd = new Cmd(path + (a.all ? " reset-counters-all" : " reset-counters"));
+      if (a.rule_id) {
+        const count = await executeMikrotikCommand(
+          new Cmd(`${path} print count-only where`).set(".id", a.rule_id).build(),
+          ctx,
+        );
+        if (count.trim() !== "1") return "Error: Rule not found or verification failed.";
+        cmd.set("numbers", a.rule_id);
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected counter reset.";
+      return "RouterOS accepted the reset. Counters may increase immediately. Read get_firewall_rule_counters for current values.";
+    },
+  }),
 ];

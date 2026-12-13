@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1211,
+  "toolCount": 1212,
   "tools": [
     {
       "name": "create_client_check",
@@ -20087,6 +20087,42 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "reset_firewall_rule_counters",
+      "title": "Reset Firewall Rule Counters",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reset packet and byte counters for one stable rule_id or explicitly all rules in one IPv4 or IPv6 firewall table. Read get_firewall_rule_counters first. Lost measurements cannot be restored. Rules and traffic are unchanged.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "string",
+            "enum": ["ipv4", "ipv6"]
+          },
+          "table": {
+            "type": "string",
+            "enum": ["filter", "mangle", "nat", "raw"]
+          },
+          "rule_id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-f]+$"
+          },
+          "all": {
+            "default": false,
+            "description": "Explicitly reset every counter in this table. Omit rule_id.",
+            "type": "boolean"
+          }
+        },
+        "required": ["family", "table", "all"],
         "additionalProperties": false
       }
     },

@@ -1209,7 +1209,8 @@
         "move_filter_rule",
         "enable_filter_rule",
         "disable_filter_rule",
-        "create_basic_firewall_setup"
+        "create_basic_firewall_setup",
+        "reset_firewall_rule_counters"
       ]
     },
     {
@@ -7710,6 +7711,14 @@
     },
     {
       "name": "create_basic_firewall_setup",
+      "module": "firewall-filter",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "reset_firewall_rule_counters",
       "module": "firewall-filter",
       "group": "Security",
       "noDevice": false,

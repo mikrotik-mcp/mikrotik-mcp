@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "reset_firewall_rule_counters",
+  "type": "object",
+  "properties": {
+    "family": {
+      "type": "string",
+      "enum": ["ipv4", "ipv6"]
+    },
+    "table": {
+      "type": "string",
+      "enum": ["filter", "mangle", "nat", "raw"]
+    },
+    "rule_id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-f]+$"
+    },
+    "all": {
+      "default": false,
+      "description": "Explicitly reset every counter in this table. Omit rule_id.",
+      "type": "boolean"
+    }
+  },
+  "required": ["family", "table", "all"],
+  "additionalProperties": false
+}
