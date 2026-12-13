@@ -90,9 +90,6 @@
 }
 
 /* ── Tables: real table markup laid out as the boards' grid rows ──────────── */
-.aaa-scroll {
-  overflow-x: auto;
-}
 .aaa-table,
 .aaa-table thead,
 .aaa-table tbody {

@@ -9,6 +9,7 @@
  * schema-driven {@link EntityManager}: a table with a row menu, and an add/edit
  * dialog. RADIUS-incoming (CoA) and UM global settings are singleton forms.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -863,162 +864,164 @@ function EntityManager({
           <MonitorEmpty compact title={filter ? "No rows match the filter." : config.empty} />
         ) : (
           <>
-            <div className="aaa-scroll">
-              <table className="aaa-table">
-                <thead>
-                  <tr className="monitor-thead" style={grid}>
-                    {config.columns.map((c) => (
-                      <th key={c.key}>{c.label}</th>
-                    ))}
-                    {showCounters && (
-                      <>
-                        <th>Total connected</th>
-                        <th title="Start of the latest retained accounting session · router local time">
-                          Last connection
-                        </th>
-                        <th>↓ Download</th>
-                        <th>↑ Upload</th>
-                        <th>Status</th>
-                      </>
-                    )}
-                    <th>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((r) => {
-                    const id = r[config.idKey];
-                    const off = isDisabled(r);
-                    const counter = counters.rows.get(r.name);
-                    const cells = (
-                      <>
-                        {config.columns.map((c) => (
-                          <td
-                            key={c.key}
-                            data-col={c.key}
-                            title={c.key === "_status" ? undefined : (r[c.key] ?? "")}
-                            className={
-                              c.key === config.columns[0].key ? "aaa-cell-main" : undefined
-                            }
-                          >
-                            {c.key === "_status" ? (
-                              <StatusBadge tone={off ? "default" : "good"} dot={false}>
-                                {off ? "disabled" : "enabled"}
-                              </StatusBadge>
-                            ) : showCounters && c.key === "name" ? (
-                              <span className="aaa-two">
-                                <span className="p">{r.name}</span>
-                                <span className="aaa-sub">
-                                  {counter?.active == null
-                                    ? "Connection count unknown"
-                                    : `${counter.active} active connection${counter.active === 1 ? "" : "s"}`}
-                                </span>
-                              </span>
-                            ) : config.slug === "um-limitations" &&
-                              (c.key === "rate-limit-rx" || c.key === "rate-limit-tx") ? (
-                              <span className="aaa-mono">{limitationRate(r[c.key])}</span>
-                            ) : c.key === config.columns[0].key ? (
-                              <span className="p">{r[c.key] ?? ""}</span>
-                            ) : (
-                              (r[c.key] ?? "")
-                            )}
-                          </td>
-                        ))}
-                        {showCounters && (
-                          <>
-                            <td title="Cumulative accounted connection time across this user's sessions">
-                              <span className="aaa-mono">
-                                {counter?.seconds == null ? "—" : connectionTime(counter.seconds)}
-                              </span>
-                            </td>
-                            <td title="Latest retained session start · router local time (not browser time)">
-                              {counter?.lastConnection ? (
+            <PanelScrollArea orientation="horizontal">
+              <div className="aaa-scroll">
+                <table className="aaa-table">
+                  <thead>
+                    <tr className="monitor-thead" style={grid}>
+                      {config.columns.map((c) => (
+                        <th key={c.key}>{c.label}</th>
+                      ))}
+                      {showCounters && (
+                        <>
+                          <th>Total connected</th>
+                          <th title="Start of the latest retained accounting session · router local time">
+                            Last connection
+                          </th>
+                          <th>↓ Download</th>
+                          <th>↑ Upload</th>
+                          <th>Status</th>
+                        </>
+                      )}
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((r) => {
+                      const id = r[config.idKey];
+                      const off = isDisabled(r);
+                      const counter = counters.rows.get(r.name);
+                      const cells = (
+                        <>
+                          {config.columns.map((c) => (
+                            <td
+                              key={c.key}
+                              data-col={c.key}
+                              title={c.key === "_status" ? undefined : (r[c.key] ?? "")}
+                              className={
+                                c.key === config.columns[0].key ? "aaa-cell-main" : undefined
+                              }
+                            >
+                              {c.key === "_status" ? (
+                                <StatusBadge tone={off ? "default" : "good"} dot={false}>
+                                  {off ? "disabled" : "enabled"}
+                                </StatusBadge>
+                              ) : showCounters && c.key === "name" ? (
                                 <span className="aaa-two">
-                                  <span className="aaa-mono-em">
-                                    {lastConnection(counter.lastConnection)[0]}
-                                  </span>
-                                  <span className="aaa-mono aaa-sub">
-                                    {lastConnection(counter.lastConnection)[1]}
+                                  <span className="p">{r.name}</span>
+                                  <span className="aaa-sub">
+                                    {counter?.active == null
+                                      ? "Connection count unknown"
+                                      : `${counter.active} active connection${counter.active === 1 ? "" : "s"}`}
                                   </span>
                                 </span>
+                              ) : config.slug === "um-limitations" &&
+                                (c.key === "rate-limit-rx" || c.key === "rate-limit-tx") ? (
+                                <span className="aaa-mono">{limitationRate(r[c.key])}</span>
+                              ) : c.key === config.columns[0].key ? (
+                                <span className="p">{r[c.key] ?? ""}</span>
                               ) : (
-                                <span className="aaa-sub">
-                                  {counters.data?.lastConnections?.status === "pending"
-                                    ? "Loading…"
-                                    : "Unknown"}
-                                </span>
+                                (r[c.key] ?? "")
                               )}
                             </td>
-                            <td title="Total bytes downloaded by this user">
-                              <span className="aaa-mono aaa-down">
-                                {counter?.download == null ? "—" : compactBytes(counter.download)}
-                              </span>
-                            </td>
-                            <td title="Total bytes uploaded by this user">
-                              <span className="aaa-mono aaa-up">
-                                {counter?.upload == null ? "—" : compactBytes(counter.upload)}
-                              </span>
-                            </td>
-                            <td>
-                              <StatusBadge tone={off ? "default" : "good"} dot={false}>
-                                {off ? "disabled" : "enabled"}
-                              </StatusBadge>
-                            </td>
-                          </>
-                        )}
-                      </>
-                    );
-                    const actions = rowActions(r);
-                    const label = rowLabel(r, config);
-                    return (
-                      <RowMenu
-                        key={showCounters ? `${device}:${id}` : id || label}
-                        title={showCounters ? r.name : label}
-                        sub={
-                          off ? "disabled" : config.toggle || showCounters ? "enabled" : undefined
-                        }
-                        onOpen={() => setInspect(id || label)}
-                        cells={Object.fromEntries(
-                          config.columns
-                            .filter((c) => c.key !== "_status")
-                            .map((c) => [
-                              c.key,
-                              {
-                                value: r[c.key] ?? "",
-                                search: r[c.key] ? () => setFilter(r[c.key]!) : undefined,
-                              },
-                            ]),
-                        )}
-                        copies={[{ label: "Name", value: label }]}
-                        row={r}
-                        actions={actions}
-                      >
-                        <tr
-                          className={cn("monitor-row", off && "aaa-off")}
-                          style={grid}
-                          tabIndex={0}
-                          data-selected={inspect === (id || label) || undefined}
-                          onClick={() => setInspect(id || label)}
-                          onKeyDown={(e) => {
-                            if (e.target !== e.currentTarget) return;
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              setInspect(id || label);
-                            }
-                          }}
+                          ))}
+                          {showCounters && (
+                            <>
+                              <td title="Cumulative accounted connection time across this user's sessions">
+                                <span className="aaa-mono">
+                                  {counter?.seconds == null ? "—" : connectionTime(counter.seconds)}
+                                </span>
+                              </td>
+                              <td title="Latest retained session start · router local time (not browser time)">
+                                {counter?.lastConnection ? (
+                                  <span className="aaa-two">
+                                    <span className="aaa-mono-em">
+                                      {lastConnection(counter.lastConnection)[0]}
+                                    </span>
+                                    <span className="aaa-mono aaa-sub">
+                                      {lastConnection(counter.lastConnection)[1]}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span className="aaa-sub">
+                                    {counters.data?.lastConnections?.status === "pending"
+                                      ? "Loading…"
+                                      : "Unknown"}
+                                  </span>
+                                )}
+                              </td>
+                              <td title="Total bytes downloaded by this user">
+                                <span className="aaa-mono aaa-down">
+                                  {counter?.download == null ? "—" : compactBytes(counter.download)}
+                                </span>
+                              </td>
+                              <td title="Total bytes uploaded by this user">
+                                <span className="aaa-mono aaa-up">
+                                  {counter?.upload == null ? "—" : compactBytes(counter.upload)}
+                                </span>
+                              </td>
+                              <td>
+                                <StatusBadge tone={off ? "default" : "good"} dot={false}>
+                                  {off ? "disabled" : "enabled"}
+                                </StatusBadge>
+                              </td>
+                            </>
+                          )}
+                        </>
+                      );
+                      const actions = rowActions(r);
+                      const label = rowLabel(r, config);
+                      return (
+                        <RowMenu
+                          key={showCounters ? `${device}:${id}` : id || label}
+                          title={showCounters ? r.name : label}
+                          sub={
+                            off ? "disabled" : config.toggle || showCounters ? "enabled" : undefined
+                          }
+                          onOpen={() => setInspect(id || label)}
+                          cells={Object.fromEntries(
+                            config.columns
+                              .filter((c) => c.key !== "_status")
+                              .map((c) => [
+                                c.key,
+                                {
+                                  value: r[c.key] ?? "",
+                                  search: r[c.key] ? () => setFilter(r[c.key]!) : undefined,
+                                },
+                              ]),
+                          )}
+                          copies={[{ label: "Name", value: label }]}
+                          row={r}
+                          actions={actions}
                         >
-                          {cells}
-                          <td className="aaa-cell-action">
-                            <RowMore />
-                          </td>
-                        </tr>
-                      </RowMenu>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          <tr
+                            className={cn("monitor-row", off && "aaa-off")}
+                            style={grid}
+                            tabIndex={0}
+                            data-selected={inspect === (id || label) || undefined}
+                            onClick={() => setInspect(id || label)}
+                            onKeyDown={(e) => {
+                              if (e.target !== e.currentTarget) return;
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setInspect(id || label);
+                              }
+                            }}
+                          >
+                            {cells}
+                            <td className="aaa-cell-action">
+                              <RowMore />
+                            </td>
+                          </tr>
+                        </RowMenu>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </PanelScrollArea>
             <div className="monitor-foot">
               <span>
                 {rows.length} {rows.length === 1 ? "row" : "rows"} · right-click a row for the same

@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useMemo, useState } from "react";
 import { api, postJson } from "./api";
 import { addressInterval, numeric } from "../../src/core/address-interval";
@@ -285,28 +286,30 @@ function Inventory({
           </fieldset>
           <fieldset className="patch-targets">
             <legend>Destination routers</legend>
-            <div className="patch-branches">
-              {devices.names
-                .filter((n) => n !== device)
-                .map((name) => (
-                  <div className="patch-branch" key={name} data-selected={targets.includes(name)}>
-                    <button
-                      type="button"
-                      aria-pressed={targets.includes(name)}
-                      disabled={locked}
-                      onClick={() =>
-                        setTargets((prev) =>
-                          prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name],
-                        )
-                      }
-                    >
-                      <Router size={19} />
-                      <span>{name}</span>
-                      <i>{targets.includes(name) ? <Check size={12} /> : <Plus size={12} />}</i>
-                    </button>
-                  </div>
-                ))}
-            </div>
+            <PanelScrollArea className="max-h-[174px]">
+              <div className="patch-branches">
+                {devices.names
+                  .filter((n) => n !== device)
+                  .map((name) => (
+                    <div className="patch-branch" key={name} data-selected={targets.includes(name)}>
+                      <button
+                        type="button"
+                        aria-pressed={targets.includes(name)}
+                        disabled={locked}
+                        onClick={() =>
+                          setTargets((prev) =>
+                            prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name],
+                          )
+                        }
+                      >
+                        <Router size={19} />
+                        <span>{name}</span>
+                        <i>{targets.includes(name) ? <Check size={12} /> : <Plus size={12} />}</i>
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </PanelScrollArea>
             {devices.names.length < 2 && <small>No other enabled router.</small>}
           </fieldset>
         </div>
@@ -458,23 +461,25 @@ function Inventory({
           >
             All entries <small>{rows.length.toLocaleString()}</small>
           </button>
-          <div className="addr-names">
-            {names.map((n) => (
-              <div key={n}>
-                <button
-                  className="addr-list"
-                  aria-pressed={list === n}
-                  onClick={() => {
-                    setList(n);
-                    setPage(0);
-                  }}
-                >
-                  <span>{n}</span>
-                  <small>{counts.get(n)?.toLocaleString()}</small>
-                </button>
-              </div>
-            ))}
-          </div>
+          <PanelScrollArea className="max-h-[55vh]">
+            <div className="addr-names">
+              {names.map((n) => (
+                <div key={n}>
+                  <button
+                    className="addr-list"
+                    aria-pressed={list === n}
+                    onClick={() => {
+                      setList(n);
+                      setPage(0);
+                    }}
+                  >
+                    <span>{n}</span>
+                    <small>{counts.get(n)?.toLocaleString()}</small>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </PanelScrollArea>
         </aside>
         <section className="monitor-panel addr-entries">
           <header>
@@ -526,88 +531,90 @@ function Inventory({
             />
           </div>
 
-          <div className="addr-scroll">
-            <table>
-              <thead>
-                <tr>
-                  {["Address", "List", "Comment", "State", ""].map((n) => (
-                    <th key={n}>{n}</th>
+          <PanelScrollArea orientation="horizontal">
+            <div className="addr-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {["Address", "List", "Comment", "State", ""].map((n) => (
+                      <th key={n}>{n}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.slice(current * 100, (current + 1) * 100).map((r) => (
+                    <RowMenu
+                      key={r[".id"]}
+                      title={r.address}
+                      sub={r.list}
+                      row={r}
+                      actions={
+                        on(r.dynamic)
+                          ? []
+                          : [
+                              {
+                                label: "Edit entry",
+                                disabled: locked,
+                                onSelect: () => {
+                                  setDeleting(null);
+                                  setDraft({
+                                    id: r[".id"],
+                                    list: r.list,
+                                    address: r.address,
+                                    comment: r.comment ?? "",
+                                    timeout: r.timeout ?? "",
+                                    disabled: on(r.disabled),
+                                  });
+                                },
+                              },
+                              {
+                                label: on(r.disabled) ? "Enable" : "Disable",
+                                disabled: locked,
+                                onSelect: () =>
+                                  void mutate({
+                                    action: on(r.disabled) ? "enable" : "disable",
+                                    id: r[".id"],
+                                  }),
+                              },
+                              {
+                                label: "Delete entry",
+                                danger: true,
+                                disabled: locked,
+                                onSelect: () => {
+                                  setDraft(null);
+                                  setDeleting(r);
+                                },
+                              },
+                            ]
+                      }
+                      onOpen={() => setInspect(r)}
+                    >
+                      <tr data-disabled={on(r.disabled) || undefined}>
+                        <td>
+                          <button onClick={() => setInspect(r)}>
+                            <code>{r.address}</code>
+                          </button>
+                        </td>
+                        <td>
+                          <span className="addr-tag">{r.list}</span>
+                        </td>
+                        <td className="addr-comment">{r.comment || "—"}</td>
+                        <td>
+                          <span className="addr-state" data-disabled={on(r.disabled)}>
+                            {on(r.disabled) ? "Disabled" : "Enabled"}
+                          </span>
+                          {on(r.dynamic) ? " · Dynamic" : ""}
+                        </td>
+                        <td>
+                          <RowMore />
+                        </td>
+                      </tr>
+                    </RowMenu>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.slice(current * 100, (current + 1) * 100).map((r) => (
-                  <RowMenu
-                    key={r[".id"]}
-                    title={r.address}
-                    sub={r.list}
-                    row={r}
-                    actions={
-                      on(r.dynamic)
-                        ? []
-                        : [
-                            {
-                              label: "Edit entry",
-                              disabled: locked,
-                              onSelect: () => {
-                                setDeleting(null);
-                                setDraft({
-                                  id: r[".id"],
-                                  list: r.list,
-                                  address: r.address,
-                                  comment: r.comment ?? "",
-                                  timeout: r.timeout ?? "",
-                                  disabled: on(r.disabled),
-                                });
-                              },
-                            },
-                            {
-                              label: on(r.disabled) ? "Enable" : "Disable",
-                              disabled: locked,
-                              onSelect: () =>
-                                void mutate({
-                                  action: on(r.disabled) ? "enable" : "disable",
-                                  id: r[".id"],
-                                }),
-                            },
-                            {
-                              label: "Delete entry",
-                              danger: true,
-                              disabled: locked,
-                              onSelect: () => {
-                                setDraft(null);
-                                setDeleting(r);
-                              },
-                            },
-                          ]
-                    }
-                    onOpen={() => setInspect(r)}
-                  >
-                    <tr data-disabled={on(r.disabled) || undefined}>
-                      <td>
-                        <button onClick={() => setInspect(r)}>
-                          <code>{r.address}</code>
-                        </button>
-                      </td>
-                      <td>
-                        <span className="addr-tag">{r.list}</span>
-                      </td>
-                      <td className="addr-comment">{r.comment || "—"}</td>
-                      <td>
-                        <span className="addr-state" data-disabled={on(r.disabled)}>
-                          {on(r.disabled) ? "Disabled" : "Enabled"}
-                        </span>
-                        {on(r.dynamic) ? " · Dynamic" : ""}
-                      </td>
-                      <td>
-                        <RowMore />
-                      </td>
-                    </tr>
-                  </RowMenu>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </tbody>
+              </table>
+            </div>
+          </PanelScrollArea>
           {loading ? <p>Reading {device}…</p> : !filtered.length && <p>No matching entries.</p>}
           <footer>
             <MonitorButton disabled={!current} onClick={() => setPage(current - 1)}>

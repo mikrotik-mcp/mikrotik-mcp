@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import { format, isValid, parseISO } from "date-fns";
 import type { KeyboardEvent, ReactNode } from "react";
@@ -602,59 +603,61 @@ export function UmReports({
                   title="Who's using the network"
                   description="Select a user to focus every report."
                 >
-                  <div ref={usersRef} className="um-user-list">
-                    {report.users.length ? (
-                      report.users.map((u, i) => (
-                        <RowMenu
-                          key={u.name}
-                          title={u.name}
-                          sub={`${num(u.sessions)} sessions in period · ${bytes(u.download + u.upload)}`}
-                          onOpen={() => setOpen({ list: "users", i })}
-                          cells={{
-                            user: {
-                              value: u.name,
-                              filter: () => focus(u.name),
-                              clearFilter: user ? () => focus("") : undefined,
-                            },
-                            bytes: { value: bytes(u.download + u.upload) },
-                          }}
-                          copies={[{ label: "User name", value: u.name }]}
-                          row={u}
-                        >
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            className="um-user-button"
-                            aria-pressed={user === u.name}
-                            onClick={() => focus(u.name)}
-                            onKeyDown={onEnter(() => focus(u.name))}
+                  <PanelScrollArea className="max-h-[318px]" orientation="vertical">
+                    <div ref={usersRef} className="um-user-list">
+                      {report.users.length ? (
+                        report.users.map((u, i) => (
+                          <RowMenu
+                            key={u.name}
+                            title={u.name}
+                            sub={`${num(u.sessions)} sessions in period · ${bytes(u.download + u.upload)}`}
+                            onOpen={() => setOpen({ list: "users", i })}
+                            cells={{
+                              user: {
+                                value: u.name,
+                                filter: () => focus(u.name),
+                                clearFilter: user ? () => focus("") : undefined,
+                              },
+                              bytes: { value: bytes(u.download + u.upload) },
+                            }}
+                            copies={[{ label: "User name", value: u.name }]}
+                            row={u}
                           >
-                            <span className="um-user-rank">{String(i + 1).padStart(2, "0")}</span>
-                            <span className="um-user-name" data-col="user">
-                              <span className="um-user-line">
-                                <span className="um-user-who">{u.name}</span>
-                                <span className="um-user-meta">
-                                  {u.active == null
-                                    ? "Monitor unavailable"
-                                    : u.active
-                                      ? `${u.active} active`
-                                      : "No active sessions"}{" "}
-                                  · {num(u.sessions)} in period
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              className="um-user-button"
+                              aria-pressed={user === u.name}
+                              onClick={() => focus(u.name)}
+                              onKeyDown={onEnter(() => focus(u.name))}
+                            >
+                              <span className="um-user-rank">{String(i + 1).padStart(2, "0")}</span>
+                              <span className="um-user-name" data-col="user">
+                                <span className="um-user-line">
+                                  <span className="um-user-who">{u.name}</span>
+                                  <span className="um-user-meta">
+                                    {u.active == null
+                                      ? "Monitor unavailable"
+                                      : u.active
+                                        ? `${u.active} active`
+                                        : "No active sessions"}{" "}
+                                    · {num(u.sessions)} in period
+                                  </span>
                                 </span>
+                                <Bar pct={((u.download + u.upload) / maxUserBytes) * 100} />
                               </span>
-                              <Bar pct={((u.download + u.upload) / maxUserBytes) * 100} />
-                            </span>
-                            <span className="um-user-bytes" data-col="bytes">
-                              {bytes(u.download + u.upload)}
-                            </span>
-                            <RowMore />
-                          </div>
-                        </RowMenu>
-                      ))
-                    ) : (
-                      <p className="monitor-hint">No configured or historical users.</p>
-                    )}
-                  </div>
+                              <span className="um-user-bytes" data-col="bytes">
+                                {bytes(u.download + u.upload)}
+                              </span>
+                              <RowMore />
+                            </div>
+                          </RowMenu>
+                        ))
+                      ) : (
+                        <p className="monitor-hint">No configured or historical users.</p>
+                      )}
+                    </div>
+                  </PanelScrollArea>
                 </MonitorPanel>
               </div>
               <div className="um-secondary-grid">
@@ -829,58 +832,60 @@ export function UmReports({
                     <ChevronRight aria-hidden="true" />
                     Daily data · table view
                   </summary>
-                  <div className="um-table-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th>Starts</th>
-                          <th>Download</th>
-                          <th>Upload</th>
-                          <th>Uptime</th>
-                          <th className="um-more" aria-label="Row actions" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {series.map((d, i) => (
-                          <RowMenu
-                            key={d.day}
-                            title={day(d.day, "EEE, MMM d, yyyy")}
-                            sub={`${num(d.sessions)} starts · ↓ ${bytes(d.download)} · ↑ ${bytes(d.upload)}`}
-                            onOpen={() => setOpen({ list: "daily", i })}
-                            cells={{
-                              date: {
-                                value: d.day,
-                                kind: "time",
-                                filter: () => onlyDay(d.day),
-                                clearFilter: from || to ? () => onlyDay("") : undefined,
-                              },
-                              starts: { value: num(d.sessions) },
-                              download: { value: bytes(d.download) },
-                              upload: { value: bytes(d.upload) },
-                              uptime: { value: duration(d.seconds), kind: "duration" },
-                            }}
-                            row={d}
-                          >
-                            <tr
-                              tabIndex={0}
-                              onClick={() => setOpen({ list: "daily", i })}
-                              onKeyDown={onEnter(() => setOpen({ list: "daily", i }))}
+                  <PanelScrollArea className="max-h-[280px]">
+                    <div className="um-table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Starts</th>
+                            <th>Download</th>
+                            <th>Upload</th>
+                            <th>Uptime</th>
+                            <th className="um-more" aria-label="Row actions" />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {series.map((d, i) => (
+                            <RowMenu
+                              key={d.day}
+                              title={day(d.day, "EEE, MMM d, yyyy")}
+                              sub={`${num(d.sessions)} starts · ↓ ${bytes(d.download)} · ↑ ${bytes(d.upload)}`}
+                              onOpen={() => setOpen({ list: "daily", i })}
+                              cells={{
+                                date: {
+                                  value: d.day,
+                                  kind: "time",
+                                  filter: () => onlyDay(d.day),
+                                  clearFilter: from || to ? () => onlyDay("") : undefined,
+                                },
+                                starts: { value: num(d.sessions) },
+                                download: { value: bytes(d.download) },
+                                upload: { value: bytes(d.upload) },
+                                uptime: { value: duration(d.seconds), kind: "duration" },
+                              }}
+                              row={d}
                             >
-                              <td data-col="date">{d.day}</td>
-                              <td data-col="starts">{num(d.sessions)}</td>
-                              <td data-col="download">{bytes(d.download)}</td>
-                              <td data-col="upload">{bytes(d.upload)}</td>
-                              <td data-col="uptime">{duration(d.seconds)}</td>
-                              <td className="um-more">
-                                <RowMore />
-                              </td>
-                            </tr>
-                          </RowMenu>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                              <tr
+                                tabIndex={0}
+                                onClick={() => setOpen({ list: "daily", i })}
+                                onKeyDown={onEnter(() => setOpen({ list: "daily", i }))}
+                              >
+                                <td data-col="date">{d.day}</td>
+                                <td data-col="starts">{num(d.sessions)}</td>
+                                <td data-col="download">{bytes(d.download)}</td>
+                                <td data-col="upload">{bytes(d.upload)}</td>
+                                <td data-col="uptime">{duration(d.seconds)}</td>
+                                <td className="um-more">
+                                  <RowMore />
+                                </td>
+                              </tr>
+                            </RowMenu>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </PanelScrollArea>
                 </details>
               </MonitorPanel>
             )}
@@ -904,53 +909,55 @@ export function UmReports({
                       )}
                     </summary>
                     {rows.length ? (
-                      <div className="um-table-scroll">
-                        <table>
-                          <thead>
-                            <tr>
-                              {columns(rows).map((k) => (
-                                <th key={k}>{k.replaceAll("-", " ")}</th>
-                              ))}
-                              <th className="um-more" aria-label="Row actions" />
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {rows.map((row, i) => (
-                              <RowMenu
-                                key={row[".id"] || i}
-                                title={invTitle(key, row, i)}
-                                sub={sourceNames[key]}
-                                onOpen={() => setOpen({ list: `inv:${key}`, i })}
-                                cells={Object.fromEntries(
-                                  columns(rows).map((k) => [k, { value: row[k] || "" }]),
-                                )}
-                                copies={[
-                                  ...(row[".id"]
-                                    ? [{ label: "Router ID", value: row[".id"] }]
-                                    : []),
-                                  ...(row.name ? [{ label: "Name", value: row.name }] : []),
-                                ]}
-                                row={row}
-                              >
-                                <tr
-                                  tabIndex={0}
-                                  onClick={() => setOpen({ list: `inv:${key}`, i })}
-                                  onKeyDown={onEnter(() => setOpen({ list: `inv:${key}`, i }))}
+                      <PanelScrollArea className="max-h-[280px]">
+                        <div className="um-table-scroll">
+                          <table>
+                            <thead>
+                              <tr>
+                                {columns(rows).map((k) => (
+                                  <th key={k}>{k.replaceAll("-", " ")}</th>
+                                ))}
+                                <th className="um-more" aria-label="Row actions" />
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {rows.map((row, i) => (
+                                <RowMenu
+                                  key={row[".id"] || i}
+                                  title={invTitle(key, row, i)}
+                                  sub={sourceNames[key]}
+                                  onOpen={() => setOpen({ list: `inv:${key}`, i })}
+                                  cells={Object.fromEntries(
+                                    columns(rows).map((k) => [k, { value: row[k] || "" }]),
+                                  )}
+                                  copies={[
+                                    ...(row[".id"]
+                                      ? [{ label: "Router ID", value: row[".id"] }]
+                                      : []),
+                                    ...(row.name ? [{ label: "Name", value: row.name }] : []),
+                                  ]}
+                                  row={row}
                                 >
-                                  {columns(rows).map((k) => (
-                                    <td key={k} data-col={k}>
-                                      {row[k] || "—"}
+                                  <tr
+                                    tabIndex={0}
+                                    onClick={() => setOpen({ list: `inv:${key}`, i })}
+                                    onKeyDown={onEnter(() => setOpen({ list: `inv:${key}`, i }))}
+                                  >
+                                    {columns(rows).map((k) => (
+                                      <td key={k} data-col={k}>
+                                        {row[k] || "—"}
+                                      </td>
+                                    ))}
+                                    <td className="um-more">
+                                      <RowMore />
                                     </td>
-                                  ))}
-                                  <td className="um-more">
-                                    <RowMore />
-                                  </td>
-                                </tr>
-                              </RowMenu>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                                  </tr>
+                                </RowMenu>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </PanelScrollArea>
                     ) : (
                       <p className="monitor-hint um-inv-empty">
                         {report.sources[key]?.available

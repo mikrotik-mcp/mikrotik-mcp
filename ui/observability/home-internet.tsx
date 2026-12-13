@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, SyntheticEvent } from "react";
 import {
@@ -710,12 +711,16 @@ function Workspace({ choice }: { choice: RouterChoice }) {
         />
         {p.commands.length > 0 && (
           <DetailBlock label="Commands" aside={String(p.commands.length)}>
-            <pre className="monitor-pre break-words">{p.commands.join("\n")}</pre>
+            <PanelScrollArea className="max-h-[360px]">
+              <pre className="monitor-pre break-words">{p.commands.join("\n")}</pre>
+            </PanelScrollArea>
           </DetailBlock>
         )}
         {p.undo.length > 0 && (
           <DetailBlock label="Undo" aside={String(p.undo.length)}>
-            <pre className="monitor-pre break-words">{p.undo.join("\n")}</pre>
+            <PanelScrollArea className="max-h-[360px]">
+              <pre className="monitor-pre break-words">{p.undo.join("\n")}</pre>
+            </PanelScrollArea>
           </DetailBlock>
         )}
       </RowDrawer>
@@ -1002,11 +1007,13 @@ function Workspace({ choice }: { choice: RouterChoice }) {
           )}
           <details className="home-commands">
             <summary>Exact RouterOS changes and rollback</summary>
-            <pre>
-              {preview.commands.join("\n")}
-              {"\n\n# Undo only this policy\n"}
-              {preview.undo.join("\n")}
-            </pre>
+            <PanelScrollArea orientation="horizontal">
+              <pre>
+                {preview.commands.join("\n")}
+                {"\n\n# Undo only this policy\n"}
+                {preview.undo.join("\n")}
+              </pre>
+            </PanelScrollArea>
           </details>
           <Checkbox
             tone="warn"

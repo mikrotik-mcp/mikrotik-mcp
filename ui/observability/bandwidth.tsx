@@ -3,6 +3,7 @@
  * history per test, retained runs, the test form in a drawer and a confirm
  * before any traffic starts.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -805,7 +806,7 @@ export function BandwidthView(): ReactNode {
 
       {filtered.length > 0 && (
         <MonitorPanel title="Retained runs" description="Source view, Mbps. Newest first." flush>
-          <div className="overflow-x-auto">
+          <PanelScrollArea orientation="horizontal">
             <table className="bw-table bw-runs">
               <thead>
                 <tr className="monitor-thead">
@@ -922,7 +923,7 @@ export function BandwidthView(): ReactNode {
                 })}
               </tbody>
             </table>
-          </div>
+          </PanelScrollArea>
         </MonitorPanel>
       )}
 

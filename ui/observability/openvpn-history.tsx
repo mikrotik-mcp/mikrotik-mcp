@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -134,55 +135,57 @@ function Breakdown({
   return (
     <MonitorPanel title={title} description="Top 20 · connections" className="ovpn-breakdown-panel">
       {rows.length ? (
-        <div className="ovpn-breakdown-list kit-tips">
-          {rows.map((row) => {
-            const label = kind === "network" ? row.detail || row.label : row.label;
-            const detail =
-              kind === "network"
-                ? row.label
-                : kind === "ip"
-                  ? row.detail || "Organization unavailable"
-                  : "";
-            const share = total ? Math.round((row.count / total) * 100) : 0;
-            return (
-              <div
-                className="ovpn-breakdown"
-                key={row.label}
-                {...tipProps(() => ({
-                  title: label,
-                  sub: detail || undefined,
-                  rows: [
-                    {
-                      label: "Connections",
-                      value: row.count.toLocaleString(),
-                      color: "var(--sig)",
-                    },
-                    { label: "Share", value: `${share}%` },
-                  ],
-                  foot: { label: "All in range", value: total.toLocaleString() },
-                }))}
-              >
-                <div className="ovpn-breakdown-line">
-                  {kind === "country" && <CountryFlag code={row.detail} />}
-                  <span className="ovpn-breakdown-label">{label}</span>
-                  <span className="ovpn-mono ovpn-tx ovpn-num">{row.count.toLocaleString()}</span>
-                  <span className="ovpn-mono ovpn-faint ovpn-share">{share}%</span>
-                </div>
-                <span
-                  className="monitor-bar ovpn-breakdown-bar"
-                  role="meter"
-                  aria-valuemin={0}
-                  aria-valuemax={Math.max(1, total)}
-                  aria-valuenow={row.count}
-                  aria-label={`${label}: ${row.count} connections`}
+        <PanelScrollArea className="max-h-[340px]" orientation="vertical">
+          <div className="ovpn-breakdown-list kit-tips">
+            {rows.map((row) => {
+              const label = kind === "network" ? row.detail || row.label : row.label;
+              const detail =
+                kind === "network"
+                  ? row.label
+                  : kind === "ip"
+                    ? row.detail || "Organization unavailable"
+                    : "";
+              const share = total ? Math.round((row.count / total) * 100) : 0;
+              return (
+                <div
+                  className="ovpn-breakdown"
+                  key={row.label}
+                  {...tipProps(() => ({
+                    title: label,
+                    sub: detail || undefined,
+                    rows: [
+                      {
+                        label: "Connections",
+                        value: row.count.toLocaleString(),
+                        color: "var(--sig)",
+                      },
+                      { label: "Share", value: `${share}%` },
+                    ],
+                    foot: { label: "All in range", value: total.toLocaleString() },
+                  }))}
                 >
-                  <span data-tone="good" style={{ width: `${(row.count / top) * 100}%` }} />
-                </span>
-                {detail && <span className="ovpn-sub">{detail}</span>}
-              </div>
-            );
-          })}
-        </div>
+                  <div className="ovpn-breakdown-line">
+                    {kind === "country" && <CountryFlag code={row.detail} />}
+                    <span className="ovpn-breakdown-label">{label}</span>
+                    <span className="ovpn-mono ovpn-tx ovpn-num">{row.count.toLocaleString()}</span>
+                    <span className="ovpn-mono ovpn-faint ovpn-share">{share}%</span>
+                  </div>
+                  <span
+                    className="monitor-bar ovpn-breakdown-bar"
+                    role="meter"
+                    aria-valuemin={0}
+                    aria-valuemax={Math.max(1, total)}
+                    aria-valuenow={row.count}
+                    aria-label={`${label}: ${row.count} connections`}
+                  >
+                    <span data-tone="good" style={{ width: `${(row.count / top) * 100}%` }} />
+                  </span>
+                  {detail && <span className="ovpn-sub">{detail}</span>}
+                </div>
+              );
+            })}
+          </div>
+        </PanelScrollArea>
       ) : (
         <p className="ovpn-sub">No connections in this selection.</p>
       )}
@@ -512,142 +515,149 @@ export function OpenVpnHistory({ device, controls }: { device: string; controls?
             }
             flush
           >
-            <div className="ovpn-journal-scroll">
-              <div ref={journalRef} role="table" aria-label="Connection journal">
-                <div role="row" className="monitor-thead ovpn-journal-grid">
-                  {[
-                    "User / source",
-                    "Network / country",
-                    "Download / upload",
-                    "Started ≈",
-                    "Last seen",
-                    "End detected",
-                    "Uptime",
-                  ].map((label) => (
-                    <span role="columnheader" key={label}>
-                      {label}
-                    </span>
-                  ))}
-                  <span role="columnheader" />
-                </div>
-                {data.sessions.map((session) => (
-                  <RowMenu
-                    key={session.id}
-                    title={session.user}
-                    sub={`${session.ip || "Unknown source"} · ${timestamp(session.started)}`}
-                    onOpen={() => setInspect(session.id)}
-                    cells={{
-                      user: {
-                        value: session.user,
-                        filter: () => filterUser(session.user),
-                        clearFilter: user ? () => filterUser("") : undefined,
-                      },
-                      network: { value: session.organization || session.asn },
-                      started: { value: timestamp(session.started), kind: "time" },
-                      lastSeen: { value: timestamp(session.lastSeen), kind: "time" },
-                      ended: { value: session.ended ? timestamp(session.ended) : "", kind: "time" },
-                      uptime: { value: connectionDuration(session.uptime), kind: "duration" },
-                    }}
-                    copies={[
-                      { label: "User name", value: session.user },
-                      ...(session.ip ? [{ label: "Source IP", value: session.ip }] : []),
-                      ...(session.tunnel ? [{ label: "Tunnel IP", value: session.tunnel }] : []),
-                    ]}
-                    row={session}
-                  >
-                    <div
-                      role="row"
-                      tabIndex={0}
-                      className="monitor-row ovpn-journal-grid ovpn-journal-row"
-                      data-selected={inspect === session.id || undefined}
-                      onClick={() => setInspect(session.id)}
-                      onKeyDown={(e) => {
-                        if (e.target !== e.currentTarget) return;
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setInspect(session.id);
-                        }
+            <PanelScrollArea orientation="horizontal">
+              <div className="ovpn-journal-scroll">
+                <div ref={journalRef} role="table" aria-label="Connection journal">
+                  <div role="row" className="monitor-thead ovpn-journal-grid">
+                    {[
+                      "User / source",
+                      "Network / country",
+                      "Download / upload",
+                      "Started ≈",
+                      "Last seen",
+                      "End detected",
+                      "Uptime",
+                    ].map((label) => (
+                      <span role="columnheader" key={label}>
+                        {label}
+                      </span>
+                    ))}
+                    <span role="columnheader" />
+                  </div>
+                  {data.sessions.map((session) => (
+                    <RowMenu
+                      key={session.id}
+                      title={session.user}
+                      sub={`${session.ip || "Unknown source"} · ${timestamp(session.started)}`}
+                      onOpen={() => setInspect(session.id)}
+                      cells={{
+                        user: {
+                          value: session.user,
+                          filter: () => filterUser(session.user),
+                          clearFilter: user ? () => filterUser("") : undefined,
+                        },
+                        network: { value: session.organization || session.asn },
+                        started: { value: timestamp(session.started), kind: "time" },
+                        lastSeen: { value: timestamp(session.lastSeen), kind: "time" },
+                        ended: {
+                          value: session.ended ? timestamp(session.ended) : "",
+                          kind: "time",
+                        },
+                        uptime: { value: connectionDuration(session.uptime), kind: "duration" },
                       }}
+                      copies={[
+                        { label: "User name", value: session.user },
+                        ...(session.ip ? [{ label: "Source IP", value: session.ip }] : []),
+                        ...(session.tunnel ? [{ label: "Tunnel IP", value: session.tunnel }] : []),
+                      ]}
+                      row={session}
                     >
-                      <span role="cell" data-col="user" className="ovpn-stack ovpn-stack-2">
-                        <button
-                          type="button"
-                          className="ovpn-history-user-link"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            filterUser(session.user);
-                          }}
-                        >
-                          {session.user}
-                        </button>
-                        <span className="ovpn-mono ovpn-mut ovpn-trunc">
-                          {session.ip || "Unknown source"} · tunnel{" "}
-                          {session.tunnel || "not reported"}
-                        </span>
-                      </span>
-                      <span role="cell" data-col="network" className="ovpn-stack ovpn-stack-2">
-                        <span className="ovpn-trunc">
-                          {session.organization || session.asn || "Unknown network"}
-                        </span>
-                        <span className="ovpn-sub ovpn-trunc">
-                          {session.countryCode && <CountryFlag code={session.countryCode} />}{" "}
-                          {session.country || "Unknown country"}
-                          {session.asn ? ` · ${session.asn}` : ""}
-                        </span>
-                      </span>
-                      <span role="cell" className="ovpn-stack ovpn-stack-2 ovpn-mono">
-                        <span className="ovpn-down">
-                          ↓{" "}
-                          {session.downloadBytes == null ? "—" : formatBytes(session.downloadBytes)}
-                          {" · "}
-                          <TrafficChange
-                            current={session.downloadBytes}
-                            previous={session.previousDownloadBytes}
-                          />
-                        </span>
-                        <span className="ovpn-up">
-                          ↑ {session.uploadBytes == null ? "—" : formatBytes(session.uploadBytes)}
-                          {" · "}
-                          <TrafficChange
-                            current={session.uploadBytes}
-                            previous={session.previousUploadBytes}
-                          />
-                        </span>
-                      </span>
-                      <span role="cell" data-col="started" className="ovpn-stack ovpn-stack-2">
-                        <span className="ovpn-mono">{timestamp(session.started)}</span>
-                        {!!session.uncertain && (
-                          <span className="ovpn-sub ovpn-warn-text">Timing uncertain</span>
-                        )}
-                        {coverage && session.started < coverage.first && (
-                          <span className="ovpn-sub ovpn-trunc">
-                            Already connected when recording began
+                      <div
+                        role="row"
+                        tabIndex={0}
+                        className="monitor-row ovpn-journal-grid ovpn-journal-row"
+                        data-selected={inspect === session.id || undefined}
+                        onClick={() => setInspect(session.id)}
+                        onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) return;
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setInspect(session.id);
+                          }
+                        }}
+                      >
+                        <span role="cell" data-col="user" className="ovpn-stack ovpn-stack-2">
+                          <button
+                            type="button"
+                            className="ovpn-history-user-link"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              filterUser(session.user);
+                            }}
+                          >
+                            {session.user}
+                          </button>
+                          <span className="ovpn-mono ovpn-mut ovpn-trunc">
+                            {session.ip || "Unknown source"} · tunnel{" "}
+                            {session.tunnel || "not reported"}
                           </span>
-                        )}
-                      </span>
-                      <span role="cell" data-col="lastSeen" className="ovpn-mono">
-                        {timestamp(session.lastSeen)}
-                      </span>
-                      <span role="cell" data-col="ended">
-                        {session.ended ? (
-                          <span className="ovpn-mono">{timestamp(session.ended)}</span>
-                        ) : stale ? (
-                          <span className="ovpn-mut">Unknown · collector delayed</span>
-                        ) : (
-                          <StatusBadge tone="good">Present at last read</StatusBadge>
-                        )}
-                      </span>
-                      <span role="cell" data-col="uptime" className="ovpn-mono">
-                        {connectionDuration(session.uptime)}
-                      </span>
-                      <span role="cell">
-                        <RowMore />
-                      </span>
-                    </div>
-                  </RowMenu>
-                ))}
+                        </span>
+                        <span role="cell" data-col="network" className="ovpn-stack ovpn-stack-2">
+                          <span className="ovpn-trunc">
+                            {session.organization || session.asn || "Unknown network"}
+                          </span>
+                          <span className="ovpn-sub ovpn-trunc">
+                            {session.countryCode && <CountryFlag code={session.countryCode} />}{" "}
+                            {session.country || "Unknown country"}
+                            {session.asn ? ` · ${session.asn}` : ""}
+                          </span>
+                        </span>
+                        <span role="cell" className="ovpn-stack ovpn-stack-2 ovpn-mono">
+                          <span className="ovpn-down">
+                            ↓{" "}
+                            {session.downloadBytes == null
+                              ? "—"
+                              : formatBytes(session.downloadBytes)}
+                            {" · "}
+                            <TrafficChange
+                              current={session.downloadBytes}
+                              previous={session.previousDownloadBytes}
+                            />
+                          </span>
+                          <span className="ovpn-up">
+                            ↑ {session.uploadBytes == null ? "—" : formatBytes(session.uploadBytes)}
+                            {" · "}
+                            <TrafficChange
+                              current={session.uploadBytes}
+                              previous={session.previousUploadBytes}
+                            />
+                          </span>
+                        </span>
+                        <span role="cell" data-col="started" className="ovpn-stack ovpn-stack-2">
+                          <span className="ovpn-mono">{timestamp(session.started)}</span>
+                          {!!session.uncertain && (
+                            <span className="ovpn-sub ovpn-warn-text">Timing uncertain</span>
+                          )}
+                          {coverage && session.started < coverage.first && (
+                            <span className="ovpn-sub ovpn-trunc">
+                              Already connected when recording began
+                            </span>
+                          )}
+                        </span>
+                        <span role="cell" data-col="lastSeen" className="ovpn-mono">
+                          {timestamp(session.lastSeen)}
+                        </span>
+                        <span role="cell" data-col="ended">
+                          {session.ended ? (
+                            <span className="ovpn-mono">{timestamp(session.ended)}</span>
+                          ) : stale ? (
+                            <span className="ovpn-mut">Unknown · collector delayed</span>
+                          ) : (
+                            <StatusBadge tone="good">Present at last read</StatusBadge>
+                          )}
+                        </span>
+                        <span role="cell" data-col="uptime" className="ovpn-mono">
+                          {connectionDuration(session.uptime)}
+                        </span>
+                        <span role="cell">
+                          <RowMore />
+                        </span>
+                      </div>
+                    </RowMenu>
+                  ))}
+                </div>
               </div>
-            </div>
+            </PanelScrollArea>
             {!data.sessions.length && (
               <p className="ovpn-sub ovpn-journal-empty">No matching sessions.</p>
             )}

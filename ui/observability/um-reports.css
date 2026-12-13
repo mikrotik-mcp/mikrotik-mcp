@@ -97,10 +97,6 @@
 }
 
 /* Who's using the network */
-.um-user-list {
-  max-height: 318px;
-  overflow-y: auto;
-}
 .um-user-button {
   display: grid;
   width: 100%;
@@ -323,8 +319,6 @@
   padding: 0 0 10px 26px;
 }
 .um-table-scroll {
-  max-height: 280px;
-  overflow: auto;
   margin: 6px 0 10px;
 }
 .um-table-scroll table {

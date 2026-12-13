@@ -338,10 +338,6 @@
 }
 
 /* Breakdown lists. */
-.ovpn-breakdown-list {
-  max-height: 340px;
-  overflow-y: auto;
-}
 .ovpn-breakdown {
   display: flex;
   flex-direction: column;
@@ -378,9 +374,6 @@
 }
 
 /* Connection journal. */
-.ovpn-journal-scroll {
-  overflow-x: auto;
-}
 .ovpn-journal-scroll > [role="table"] {
   min-width: 1100px;
 }

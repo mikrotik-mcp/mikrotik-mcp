@@ -4,6 +4,7 @@
  * while the model lets the packet through, pink into the router that drops it,
  * and dashed grey after it, where nothing was reached.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { HopEvidence, PathLeg, PathStatus } from "../../src/paths/types";
@@ -258,119 +259,127 @@ export function RoundTripLanes({
   }));
 
   return (
-    <div className="min-w-0 overflow-x-auto">
-      <div ref={box} className="min-w-[600px]">
-        <svg
-          viewBox={`0 0 ${width} ${H}`}
-          width="100%"
-          height={H}
-          role="img"
-          aria-label="Request and reply paths"
-          className="kit-tips block overflow-visible"
-        >
-          <text
-            x={0}
-            y={Y_REQ - 26}
-            fontSize={11}
-            letterSpacing=".1em"
-            fill={TITLE_COLOR[forward.status]}
+    <PanelScrollArea orientation="horizontal">
+      <div className="min-w-0">
+        <div ref={box} className="min-w-[600px]">
+          <svg
+            viewBox={`0 0 ${width} ${H}`}
+            width="100%"
+            height={H}
+            role="img"
+            aria-label="Request and reply paths"
+            className="kit-tips block overflow-visible"
           >
-            REQUEST → DESTINATION · {PATH_LABEL[forward.status].toUpperCase()}
-          </text>
-          <text
-            x={0}
-            y={Y_REP - 26}
-            fontSize={11}
-            letterSpacing=".1em"
-            fill={TITLE_COLOR[reverse.status]}
-          >
-            REPLY → CLIENT ·{" "}
-            {reverse.hops.length ? PATH_LABEL[reverse.status].toUpperCase() : "NOT EVALUATED"}
-          </text>
-          <Lane nodes={request} y={Y_REQ} arrows names={labels.map((l) => l.name)} lane="Request" />
-          {reverse.hops.length ? (
+            <text
+              x={0}
+              y={Y_REQ - 26}
+              fontSize={11}
+              letterSpacing=".1em"
+              fill={TITLE_COLOR[forward.status]}
+            >
+              REQUEST → DESTINATION · {PATH_LABEL[forward.status].toUpperCase()}
+            </text>
+            <text
+              x={0}
+              y={Y_REP - 26}
+              fontSize={11}
+              letterSpacing=".1em"
+              fill={TITLE_COLOR[reverse.status]}
+            >
+              REPLY → CLIENT ·{" "}
+              {reverse.hops.length ? PATH_LABEL[reverse.status].toUpperCase() : "NOT EVALUATED"}
+            </text>
             <Lane
-              nodes={reply}
-              y={Y_REP}
-              arrows={false}
-              names={reply.map((n, i) =>
-                i === 0 ? destination : i === reply.length - 1 ? client : (n.hop?.device ?? ""),
-              )}
-              lane="Reply"
+              nodes={request}
+              y={Y_REQ}
+              arrows
+              names={labels.map((l) => l.name)}
+              lane="Request"
             />
-          ) : (
-            <path
-              d={`M${EDGE} ${Y_REP} L${width - EDGE} ${Y_REP}`}
-              stroke={FAINT}
-              strokeWidth={2}
-              strokeOpacity={0.75}
-              strokeDasharray="5 5"
-            />
-          )}
-          {labels.map((l, i) => (
-            <g key={i}>
-              <text
-                x={l.x}
-                y={Y_REQ + 32}
-                textAnchor="middle"
-                fontSize={12}
-                fill="var(--foreground)"
-                style={MONO}
-              >
-                {l.name}
-              </text>
-              <text
-                x={l.x}
-                y={Y_REQ + 48}
-                textAnchor="middle"
-                fontSize={11}
-                fill="var(--muted-foreground)"
-                style={MONO}
-              >
-                {l.sub}
-              </text>
-            </g>
-          ))}
-          {request.map((n, i) => {
-            const rule = n.hop?.status === "blocked" ? stoppingRule(n.hop) : null;
-            return (
-              rule && (
+            {reverse.hops.length ? (
+              <Lane
+                nodes={reply}
+                y={Y_REP}
+                arrows={false}
+                names={reply.map((n, i) =>
+                  i === 0 ? destination : i === reply.length - 1 ? client : (n.hop?.device ?? ""),
+                )}
+                lane="Reply"
+              />
+            ) : (
+              <path
+                d={`M${EDGE} ${Y_REP} L${width - EDGE} ${Y_REP}`}
+                stroke={FAINT}
+                strokeWidth={2}
+                strokeOpacity={0.75}
+                strokeDasharray="5 5"
+              />
+            )}
+            {labels.map((l, i) => (
+              <g key={i}>
                 <text
-                  key={`req-rule-${i}`}
-                  x={n.x}
-                  y={Y_REQ + 64}
+                  x={l.x}
+                  y={Y_REQ + 32}
                   textAnchor="middle"
-                  fontSize={11}
-                  fill="var(--destructive)"
+                  fontSize={12}
+                  fill="var(--foreground)"
                   style={MONO}
                 >
-                  {rule}
+                  {l.name}
                 </text>
-              )
-            );
-          })}
-          {reply.map((n, i) => {
-            if (!n.hop) return null;
-            const rule = n.hop.status === "blocked" ? stoppingRule(n.hop) : null;
-            const text = [ownColumns ? n.hop.device : null, rule].filter(Boolean).join(" · ");
-            return (
-              text && (
                 <text
-                  key={`rep-${i}`}
-                  x={n.x}
-                  y={Y_REP + 34}
+                  x={l.x}
+                  y={Y_REQ + 48}
                   textAnchor="middle"
                   fontSize={11}
-                  fill={rule ? "var(--destructive)" : "var(--muted-foreground)"}
+                  fill="var(--muted-foreground)"
                   style={MONO}
                 >
-                  {text}
+                  {l.sub}
                 </text>
-              )
-            );
-          })}
-        </svg>
+              </g>
+            ))}
+            {request.map((n, i) => {
+              const rule = n.hop?.status === "blocked" ? stoppingRule(n.hop) : null;
+              return (
+                rule && (
+                  <text
+                    key={`req-rule-${i}`}
+                    x={n.x}
+                    y={Y_REQ + 64}
+                    textAnchor="middle"
+                    fontSize={11}
+                    fill="var(--destructive)"
+                    style={MONO}
+                  >
+                    {rule}
+                  </text>
+                )
+              );
+            })}
+            {reply.map((n, i) => {
+              if (!n.hop) return null;
+              const rule = n.hop.status === "blocked" ? stoppingRule(n.hop) : null;
+              const text = [ownColumns ? n.hop.device : null, rule].filter(Boolean).join(" · ");
+              return (
+                text && (
+                  <text
+                    key={`rep-${i}`}
+                    x={n.x}
+                    y={Y_REP + 34}
+                    textAnchor="middle"
+                    fontSize={11}
+                    fill={rule ? "var(--destructive)" : "var(--muted-foreground)"}
+                    style={MONO}
+                  >
+                    {text}
+                  </text>
+                )
+              );
+            })}
+          </svg>
+        </div>
       </div>
-    </div>
+    </PanelScrollArea>
   );
 }

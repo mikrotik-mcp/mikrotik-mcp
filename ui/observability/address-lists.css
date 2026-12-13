@@ -33,10 +33,6 @@
 .addr-page small {
   color: var(--muted-foreground);
 }
-.addr-names {
-  max-height: 55vh;
-  overflow: auto;
-}
 .addr-list {
   text-align: left;
   padding: 0.35rem;
@@ -60,9 +56,6 @@
   border-radius: 6px;
   padding: 0.45rem 0.65rem;
   color: var(--foreground);
-}
-.addr-scroll {
-  overflow: auto;
 }
 .addr-entries table {
   border-collapse: collapse;
@@ -515,10 +508,6 @@
   border-top: 1px dashed var(--wire);
 }
 .patch-chips,
-.patch-branches {
-  max-height: 174px;
-  overflow: auto;
-}
 .patch-chips {
   display: flex;
   align-content: flex-start;

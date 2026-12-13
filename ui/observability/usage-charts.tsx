@@ -9,6 +9,7 @@
  * Both fetch their own data from a passed `endpoint` and render hand-rolled SVG
  * (no chart dependency, so the bundle still inlines to one self-contained HTML).
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -297,63 +298,65 @@ export function Heatmap({ endpoint, label }: { endpoint: string; label?: string 
           {data ? `${data.total} total` : "…"}
         </span>
       </div>
-      <div className="overflow-x-auto pb-1">
-        <svg
-          className="kit-tips block"
-          viewBox={`0 0 ${leftPad + gridW} ${H}`}
-          width={leftPad + gridW}
-          height={H}
-          xmlns={SVG_NS}
-          role="img"
-          aria-label={`${label ?? "Connections"} per day over the last year`}
-        >
-          {monthLabels.map((m) => (
-            <text
-              key={`${m.col}-${m.text}`}
-              className="fill-muted-foreground text-[9px]"
-              x={leftPad + m.col * (CELL + GAP)}
-              y={11}
-            >
-              {m.text}
-            </text>
-          ))}
-          {["Mon", "Wed", "Fri"].map((d, i) => (
-            <text
-              key={d}
-              className="fill-muted-foreground text-[9px]"
-              x={0}
-              y={topPad + (i * 2 + 1) * (CELL + GAP) + CELL - 2}
-            >
-              {d}
-            </text>
-          ))}
-          {cells.map((c) => (
-            <rect
-              key={c.day}
-              className="cursor-pointer stroke-border/60 stroke-1 [transition:stroke_0.1s_ease] hover:stroke-foreground hover:stroke-[1.5px]"
-              style={{ fill: HEAT[level(c.count)] }}
-              x={leftPad + c.col * (CELL + GAP)}
-              y={topPad + c.row * (CELL + GAP)}
-              width={CELL}
-              height={CELL}
-              rx={2}
-              {...tipProps((): TipCard => ({
-                title: fmtFullDate(c.day),
-                rows: [
-                  {
-                    label: label ?? "Connections",
-                    value: c.count.toLocaleString(),
-                    color: HEAT[level(c.count)],
-                  },
-                  { label: "Busiest day", value: (data?.max ?? 0).toLocaleString() },
-                ],
-              }))}
-              // Only days with connections take a tab stop; a year of empty days would not.
-              tabIndex={c.count > 0 ? 0 : -1}
-            />
-          ))}
-        </svg>
-      </div>
+      <PanelScrollArea orientation="horizontal">
+        <div className="pb-1">
+          <svg
+            className="kit-tips block"
+            viewBox={`0 0 ${leftPad + gridW} ${H}`}
+            width={leftPad + gridW}
+            height={H}
+            xmlns={SVG_NS}
+            role="img"
+            aria-label={`${label ?? "Connections"} per day over the last year`}
+          >
+            {monthLabels.map((m) => (
+              <text
+                key={`${m.col}-${m.text}`}
+                className="fill-muted-foreground text-[9px]"
+                x={leftPad + m.col * (CELL + GAP)}
+                y={11}
+              >
+                {m.text}
+              </text>
+            ))}
+            {["Mon", "Wed", "Fri"].map((d, i) => (
+              <text
+                key={d}
+                className="fill-muted-foreground text-[9px]"
+                x={0}
+                y={topPad + (i * 2 + 1) * (CELL + GAP) + CELL - 2}
+              >
+                {d}
+              </text>
+            ))}
+            {cells.map((c) => (
+              <rect
+                key={c.day}
+                className="cursor-pointer stroke-border/60 stroke-1 [transition:stroke_0.1s_ease] hover:stroke-foreground hover:stroke-[1.5px]"
+                style={{ fill: HEAT[level(c.count)] }}
+                x={leftPad + c.col * (CELL + GAP)}
+                y={topPad + c.row * (CELL + GAP)}
+                width={CELL}
+                height={CELL}
+                rx={2}
+                {...tipProps((): TipCard => ({
+                  title: fmtFullDate(c.day),
+                  rows: [
+                    {
+                      label: label ?? "Connections",
+                      value: c.count.toLocaleString(),
+                      color: HEAT[level(c.count)],
+                    },
+                    { label: "Busiest day", value: (data?.max ?? 0).toLocaleString() },
+                  ],
+                }))}
+                // Only days with connections take a tab stop; a year of empty days would not.
+                tabIndex={c.count > 0 ? 0 : -1}
+              />
+            ))}
+          </svg>
+        </div>
+      </PanelScrollArea>
       <div className="mt-2 flex items-center gap-1 text-[11px] text-muted-foreground">
         Less
         {[0, 1, 2, 3, 4].map((l) => (

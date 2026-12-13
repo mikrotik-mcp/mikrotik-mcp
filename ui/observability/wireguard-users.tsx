@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { Copy, Download, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
@@ -360,114 +361,116 @@ function PeerWorkspace({
                 placeholder="Search name, interface, IP or comment"
               />
             </div>
-            <div className="wgu-scroll">
-              <table className="wgu-table">
-                <thead>
-                  <tr>
-                    {[
-                      "Peer / interface",
-                      "Tunnel address",
-                      "Received",
-                      "Sent",
-                      "Last handshake",
-                      "Access",
-                      "",
-                    ].map((h) => (
-                      <th key={h} scope="col">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((p) => (
-                    <RowMenu
-                      key={p.id}
-                      title={p.user}
-                      sub={p.interface}
-                      row={p}
-                      onOpen={() => setSelectedId(p.id)}
-                      copies={[{ label: "Tunnel address", value: p.address }]}
-                      actions={
-                        p.managed
-                          ? [
-                              {
-                                label: "Duplicate",
-                                icon: <Copy />,
-                                onSelect: () => openForm(p),
-                                disabled: busy,
-                              },
-                              {
-                                label: "Revoke access",
-                                icon: <Trash2 />,
-                                danger: true,
-                                onSelect: () => setConfirming(p.user),
-                                disabled: busy,
-                              },
-                            ]
-                          : []
-                      }
-                    >
-                      <tr>
-                        <th scope="row">
-                          <button
-                            type="button"
-                            className="wgu-peer"
-                            aria-label={`Inspect ${p.user}`}
-                            onClick={() => setSelectedId(p.id)}
-                          >
-                            {p.user}
-                          </button>
-                          <small>{interfaceLabels.get(p.interface) ?? p.interface}</small>
-                          {p.comment && <small dir="auto">{p.comment}</small>}
+            <PanelScrollArea orientation="horizontal">
+              <div className="wgu-scroll">
+                <table className="wgu-table">
+                  <thead>
+                    <tr>
+                      {[
+                        "Peer / interface",
+                        "Tunnel address",
+                        "Received",
+                        "Sent",
+                        "Last handshake",
+                        "Access",
+                        "",
+                      ].map((h) => (
+                        <th key={h} scope="col">
+                          {h}
                         </th>
-                        <td className="wgu-address" data-label="Tunnel address">
-                          {p.address || "—"}
-                        </td>
-                        <td data-label="Received">{trafficBytes(p.rx)}</td>
-                        <td data-label="Sent">{trafficBytes(p.tx)}</td>
-                        <td
-                          data-label="Last handshake"
-                          title={
-                            p.handshakeAt != null
-                              ? new Date(p.handshakeAt).toLocaleString()
-                              : undefined
-                          }
-                        >
-                          {handshake(p, data.observedAt)}
-                        </td>
-                        <td data-label="Access">
-                          <StatusBadge
-                            tone={
-                              p.disabled
-                                ? "default"
-                                : p.expired
-                                  ? "warn"
-                                  : p.managed
-                                    ? "good"
-                                    : "default"
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((p) => (
+                      <RowMenu
+                        key={p.id}
+                        title={p.user}
+                        sub={p.interface}
+                        row={p}
+                        onOpen={() => setSelectedId(p.id)}
+                        copies={[{ label: "Tunnel address", value: p.address }]}
+                        actions={
+                          p.managed
+                            ? [
+                                {
+                                  label: "Duplicate",
+                                  icon: <Copy />,
+                                  onSelect: () => openForm(p),
+                                  disabled: busy,
+                                },
+                                {
+                                  label: "Revoke access",
+                                  icon: <Trash2 />,
+                                  danger: true,
+                                  onSelect: () => setConfirming(p.user),
+                                  disabled: busy,
+                                },
+                              ]
+                            : []
+                        }
+                      >
+                        <tr>
+                          <th scope="row">
+                            <button
+                              type="button"
+                              className="wgu-peer"
+                              aria-label={`Inspect ${p.user}`}
+                              onClick={() => setSelectedId(p.id)}
+                            >
+                              {p.user}
+                            </button>
+                            <small>{interfaceLabels.get(p.interface) ?? p.interface}</small>
+                            {p.comment && <small dir="auto">{p.comment}</small>}
+                          </th>
+                          <td className="wgu-address" data-label="Tunnel address">
+                            {p.address || "—"}
+                          </td>
+                          <td data-label="Received">{trafficBytes(p.rx)}</td>
+                          <td data-label="Sent">{trafficBytes(p.tx)}</td>
+                          <td
+                            data-label="Last handshake"
+                            title={
+                              p.handshakeAt != null
+                                ? new Date(p.handshakeAt).toLocaleString()
+                                : undefined
                             }
                           >
-                            {p.disabled
-                              ? "Disabled"
-                              : p.expired
-                                ? "Expired"
-                                : p.expires
-                                  ? `Until ${p.expires}`
-                                  : p.managed
-                                    ? "Managed"
-                                    : "Router peer"}
-                          </StatusBadge>
-                        </td>
-                        <td>
-                          <RowMore />
-                        </td>
-                      </tr>
-                    </RowMenu>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                            {handshake(p, data.observedAt)}
+                          </td>
+                          <td data-label="Access">
+                            <StatusBadge
+                              tone={
+                                p.disabled
+                                  ? "default"
+                                  : p.expired
+                                    ? "warn"
+                                    : p.managed
+                                      ? "good"
+                                      : "default"
+                              }
+                            >
+                              {p.disabled
+                                ? "Disabled"
+                                : p.expired
+                                  ? "Expired"
+                                  : p.expires
+                                    ? `Until ${p.expires}`
+                                    : p.managed
+                                      ? "Managed"
+                                      : "Router peer"}
+                            </StatusBadge>
+                          </td>
+                          <td>
+                            <RowMore />
+                          </td>
+                        </tr>
+                      </RowMenu>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </PanelScrollArea>
             {!visible.length && (
               <MonitorEmpty compact title={query ? "No matching peers" : "No peers in this view"} />
             )}

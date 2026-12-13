@@ -99,9 +99,6 @@
   color: var(--muted-foreground);
   font: 0.75rem var(--font-mono);
 }
-.ifaces-group-rows {
-  overflow-x: auto;
-}
 @media (max-width: 767px) {
   .ifaces-groups {
     padding-inline: 0.5rem;

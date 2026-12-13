@@ -430,7 +430,7 @@
   margin: auto;
   width: min(560px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
-  overflow: auto;
+  overflow: hidden;
   padding: 0;
   border: 1px solid var(--input);
   border-radius: 18px;
@@ -542,8 +542,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  max-height: 94px;
-  overflow: auto;
   padding: 2px;
 }
 .site-list-choices:not(:empty) {

@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { AlertTriangle, Check, Plus, RefreshCw, Route, Shield, Target, Trash2 } from "lucide-react";
@@ -601,28 +602,30 @@ export function ServiceRoutingView() {
                 flush
               >
                 {policy.history.length ? (
-                  <ol className="m-0 max-h-[360px] list-none overflow-y-auto p-0">
-                    {[...policy.history]
-                      .sort((a, b) => b.at - a.at)
-                      .map((h, i) => (
-                        <li
-                          key={`${h.at}-${i}`}
-                          className="grid grid-cols-[52px_14px_minmax(0,1fr)] gap-2 border-t border-line px-[18px] py-2.5 text-[13px]"
-                        >
-                          <time
-                            className="font-mono text-[12px] text-muted-foreground"
-                            dateTime={new Date(h.at).toISOString()}
-                            title={new Date(h.at).toLocaleString()}
+                  <PanelScrollArea className="max-h-[360px]" orientation="vertical">
+                    <ol className="m-0 list-none p-0">
+                      {[...policy.history]
+                        .sort((a, b) => b.at - a.at)
+                        .map((h, i) => (
+                          <li
+                            key={`${h.at}-${i}`}
+                            className="grid grid-cols-[52px_14px_minmax(0,1fr)] gap-2 border-t border-line px-[18px] py-2.5 text-[13px]"
                           >
-                            {hhmm(h.at)}
-                          </time>
-                          <span className="flex justify-center pt-1.5">
-                            <StatusDot tone={i === 0 ? "good" : "default"} />
-                          </span>
-                          <span className="text-fg-secondary">{h.message}</span>
-                        </li>
-                      ))}
-                  </ol>
+                            <time
+                              className="font-mono text-[12px] text-muted-foreground"
+                              dateTime={new Date(h.at).toISOString()}
+                              title={new Date(h.at).toLocaleString()}
+                            >
+                              {hhmm(h.at)}
+                            </time>
+                            <span className="flex justify-center pt-1.5">
+                              <StatusDot tone={i === 0 ? "good" : "default"} />
+                            </span>
+                            <span className="text-fg-secondary">{h.message}</span>
+                          </li>
+                        ))}
+                    </ol>
+                  </PanelScrollArea>
                 ) : (
                   <MonitorEmpty compact title="Nothing decided yet" />
                 )}
@@ -880,9 +883,9 @@ export function ServiceRoutingView() {
               <span>{warning}</span>
             </Note>
           ))}
-          <pre className="monitor-pre max-h-[45vh] overflow-auto">
-            {policy?.plan?.commands.join("\n")}
-          </pre>
+          <PanelScrollArea className="max-h-[45vh]">
+            <pre className="monitor-pre">{policy?.plan?.commands.join("\n")}</pre>
+          </PanelScrollArea>
           <CheckRow checked={consent} onChange={setConsent}>
             I reviewed the scope, the shared-IP risk and these commands. Apply this exact preview
             with a backup and Safe Mode.

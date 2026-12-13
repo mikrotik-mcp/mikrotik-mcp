@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -580,165 +581,169 @@ export function RouterRoutingInventory({
         ) : (
           <div className="sr-inventory">
             <div className="flex min-w-0 flex-col">
-              <div className="overflow-x-auto" role="table" aria-label={groups[group].label}>
-                <div className={cn("monitor-thead min-w-[600px]", COLS)} role="row">
-                  <span role="columnheader">Order</span>
-                  {head.map((label) => (
-                    <span role="columnheader" key={label}>
-                      {label}
+              <PanelScrollArea orientation="horizontal">
+                <div role="table" aria-label={groups[group].label}>
+                  <div className={cn("monitor-thead min-w-[600px]", COLS)} role="row">
+                    <span role="columnheader">Order</span>
+                    {head.map((label) => (
+                      <span role="columnheader" key={label}>
+                        {label}
+                      </span>
+                    ))}
+                    <span role="columnheader">State</span>
+                    <span role="columnheader">
+                      <span className="sr-only">Details</span>
                     </span>
-                  ))}
-                  <span role="columnheader">State</span>
-                  <span role="columnheader">
-                    <span className="sr-only">Details</span>
-                  </span>
-                  <span role="columnheader" />
-                </div>
-                {filtered.slice(currentPage * 40, (currentPage + 1) * 40).map((entry) => {
-                  const r = entry.row,
-                    { match, target } = summary(entry),
-                    state = stateOf(entry);
-                  const comment =
-                    r.comment || (entry.section.startsWith("mangle") ? "No comment" : "");
-                  const isSelected =
-                    selected?.section === entry.section &&
-                    (selected.row === entry.row ||
-                      (!!r[".id"] && selected.row[".id"] === r[".id"]));
-                  const tableName = entry.section.startsWith("routes")
-                    ? r["routing-table"] || "main"
-                    : entry.section.startsWith("mangle")
-                      ? r.chain || "—"
-                      : entry.section === "rules"
-                        ? r.table || "—"
-                        : "—";
-                  const tableFilter =
-                    tableName !== "—" && tableNames.includes(tableName)
-                      ? () => {
-                          resetPage();
-                          setTable(tableName);
-                        }
-                      : undefined;
-                  return (
-                    <RowMenu
-                      key={`${entry.section}-${r[".id"] || r["#"]}`}
-                      title={match}
-                      sub={`${KIND[entry.section] ?? "rule"} #${r["#"]} · ${entry.family} · ${state.label}`}
-                      onOpen={() => inspect(entry)}
-                      cells={{
-                        order: { value: `#${r["#"]}` },
-                        match: {
-                          value: match,
-                          search: () => {
+                    <span role="columnheader" />
+                  </div>
+                  {filtered.slice(currentPage * 40, (currentPage + 1) * 40).map((entry) => {
+                    const r = entry.row,
+                      { match, target } = summary(entry),
+                      state = stateOf(entry);
+                    const comment =
+                      r.comment || (entry.section.startsWith("mangle") ? "No comment" : "");
+                    const isSelected =
+                      selected?.section === entry.section &&
+                      (selected.row === entry.row ||
+                        (!!r[".id"] && selected.row[".id"] === r[".id"]));
+                    const tableName = entry.section.startsWith("routes")
+                      ? r["routing-table"] || "main"
+                      : entry.section.startsWith("mangle")
+                        ? r.chain || "—"
+                        : entry.section === "rules"
+                          ? r.table || "—"
+                          : "—";
+                    const tableFilter =
+                      tableName !== "—" && tableNames.includes(tableName)
+                        ? () => {
                             resetPage();
-                            setQuery(match);
-                          },
-                        },
-                        action: { value: target },
-                        table: {
-                          value: tableName === "—" ? "" : tableName,
-                          filter: entry.section.startsWith("mangle") ? undefined : tableFilter,
-                          clearFilter:
-                            table !== "all"
-                              ? () => {
-                                  resetPage();
-                                  setTable("all");
-                                }
-                              : undefined,
-                        },
-                        state: { value: state.label, copy: false },
-                      }}
-                      copies={[
-                        { label: "Match", value: match },
-                        ...(r[".id"] ? [{ label: "Router ID", value: r[".id"] }] : []),
-                      ]}
-                      row={r}
-                    >
-                      <div
-                        role="row"
-                        tabIndex={0}
-                        className={cn("monitor-row min-w-[600px]", COLS)}
-                        data-selected={isSelected || undefined}
-                        data-failed={state.tone === "bad" || undefined}
-                        onClick={() => inspect(entry)}
-                        onKeyDown={(e) => {
-                          if (e.target !== e.currentTarget) return;
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            inspect(entry);
+                            setTable(tableName);
                           }
+                        : undefined;
+                    return (
+                      <RowMenu
+                        key={`${entry.section}-${r[".id"] || r["#"]}`}
+                        title={match}
+                        sub={`${KIND[entry.section] ?? "rule"} #${r["#"]} · ${entry.family} · ${state.label}`}
+                        onOpen={() => inspect(entry)}
+                        cells={{
+                          order: { value: `#${r["#"]}` },
+                          match: {
+                            value: match,
+                            search: () => {
+                              resetPage();
+                              setQuery(match);
+                            },
+                          },
+                          action: { value: target },
+                          table: {
+                            value: tableName === "—" ? "" : tableName,
+                            filter: entry.section.startsWith("mangle") ? undefined : tableFilter,
+                            clearFilter:
+                              table !== "all"
+                                ? () => {
+                                    resetPage();
+                                    setTable("all");
+                                  }
+                                : undefined,
+                          },
+                          state: { value: state.label, copy: false },
                         }}
+                        copies={[
+                          { label: "Match", value: match },
+                          ...(r[".id"] ? [{ label: "Router ID", value: r[".id"] }] : []),
+                        ]}
+                        row={r}
                       >
-                        <span role="cell" data-col="order" className="flex min-w-0 flex-col">
-                          <span className="font-mono text-[13px] text-fg-secondary">#{r["#"]}</span>
-                          <span className="text-[12px] leading-[17px] text-faint">
-                            {entry.family}
-                          </span>
-                        </span>
-                        <span
-                          role="cell"
-                          data-col="match"
-                          className="flex min-w-0 flex-col items-start gap-0.5"
+                        <div
+                          role="row"
+                          tabIndex={0}
+                          className={cn("monitor-row min-w-[600px]", COLS)}
+                          data-selected={isSelected || undefined}
+                          data-failed={state.tone === "bad" || undefined}
+                          onClick={() => inspect(entry)}
+                          onKeyDown={(e) => {
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              inspect(entry);
+                            }
+                          }}
                         >
+                          <span role="cell" data-col="order" className="flex min-w-0 flex-col">
+                            <span className="font-mono text-[13px] text-fg-secondary">
+                              #{r["#"]}
+                            </span>
+                            <span className="text-[12px] leading-[17px] text-faint">
+                              {entry.family}
+                            </span>
+                          </span>
                           <span
-                            className="max-w-full truncate font-mono text-[12px] font-medium text-foreground"
-                            title={match}
+                            role="cell"
+                            data-col="match"
+                            className="flex min-w-0 flex-col items-start gap-0.5"
                           >
-                            {match}
+                            <span
+                              className="max-w-full truncate font-mono text-[12px] font-medium text-foreground"
+                              title={match}
+                            >
+                              {match}
+                            </span>
+                            {r.dynamic === "yes" ? (
+                              <span className="monitor-chip">Dynamic</span>
+                            ) : (
+                              comment && (
+                                <span className="max-w-full truncate text-[12px] text-muted-foreground">
+                                  {comment}
+                                </span>
+                              )
+                            )}
                           </span>
-                          {r.dynamic === "yes" ? (
-                            <span className="monitor-chip">Dynamic</span>
-                          ) : (
-                            comment && (
-                              <span className="max-w-full truncate text-[12px] text-muted-foreground">
-                                {comment}
-                              </span>
-                            )
-                          )}
-                        </span>
-                        <span role="cell" data-col="action" className="min-w-0">
-                          <ActionCell
-                            entry={entry}
-                            target={entry.section.startsWith("rules") ? "" : target}
-                          />
-                        </span>
-                        <span
-                          role="cell"
-                          data-col="table"
-                          className="truncate font-mono text-[12px] text-fg-secondary"
-                        >
-                          {tableName}
-                        </span>
-                        <span
-                          role="cell"
-                          data-col="state"
-                          className="flex items-center gap-1.5 text-[12px]"
-                        >
-                          <StatusDot tone={state.tone} />
-                          {state.label}
-                        </span>
-                        <span role="cell" className="min-w-0">
-                          <MonitorButton
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Inspect ${match}`}
-                            aria-expanded={isSelected}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (isSelected) setSelected(undefined);
-                              else inspect(entry);
-                            }}
+                          <span role="cell" data-col="action" className="min-w-0">
+                            <ActionCell
+                              entry={entry}
+                              target={entry.section.startsWith("rules") ? "" : target}
+                            />
+                          </span>
+                          <span
+                            role="cell"
+                            data-col="table"
+                            className="truncate font-mono text-[12px] text-fg-secondary"
                           >
-                            Inspect
-                          </MonitorButton>
-                        </span>
-                        <span role="cell">
-                          <RowMore />
-                        </span>
-                      </div>
-                    </RowMenu>
-                  );
-                })}
-              </div>
+                            {tableName}
+                          </span>
+                          <span
+                            role="cell"
+                            data-col="state"
+                            className="flex items-center gap-1.5 text-[12px]"
+                          >
+                            <StatusDot tone={state.tone} />
+                            {state.label}
+                          </span>
+                          <span role="cell" className="min-w-0">
+                            <MonitorButton
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Inspect ${match}`}
+                              aria-expanded={isSelected}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (isSelected) setSelected(undefined);
+                                else inspect(entry);
+                              }}
+                            >
+                              Inspect
+                            </MonitorButton>
+                          </span>
+                          <span role="cell">
+                            <RowMore />
+                          </span>
+                        </div>
+                      </RowMenu>
+                    );
+                  })}
+                </div>
+              </PanelScrollArea>
               {!filtered.length && (
                 <MonitorEmpty
                   compact

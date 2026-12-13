@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { niceCeil, smoothPath } from "./kit/curve";
 import "./interfaces.css";
 import { LoadingState } from "./loading-state";
@@ -366,10 +367,12 @@ function ProtocolSection({
         </button>
       </h3>
       {open && (
-        <div className="ifaces-group-rows">
-          {columnHead}
-          {group.rows.map(renderRow)}
-        </div>
+        <PanelScrollArea orientation="horizontal">
+          <div className="ifaces-group-rows">
+            {columnHead}
+            {group.rows.map(renderRow)}
+          </div>
+        </PanelScrollArea>
       )}
     </section>
   );
@@ -859,26 +862,25 @@ function InterfaceMonitor({ device, picker }: { device: string; picker: ReactNod
             </span>
           </div>
           {matching.length ? (
-            <div
-              ref={tableRef}
-              className={layout === "table" ? "overflow-x-auto" : "ifaces-groups"}
-            >
-              {layout === "table" ? (
-                <>
-                  {columnHead}
-                  {shown.map(renderRow)}
-                </>
-              ) : (
-                matchingGroups.map((group) => (
-                  <ProtocolSection
-                    key={group.label}
-                    group={group}
-                    renderRow={renderRow}
-                    columnHead={columnHead}
-                  />
-                ))
-              )}
-            </div>
+            <PanelScrollArea orientation="horizontal">
+              <div ref={tableRef} className={layout === "table" ? undefined : "ifaces-groups"}>
+                {layout === "table" ? (
+                  <>
+                    {columnHead}
+                    {shown.map(renderRow)}
+                  </>
+                ) : (
+                  matchingGroups.map((group) => (
+                    <ProtocolSection
+                      key={group.label}
+                      group={group}
+                      renderRow={renderRow}
+                      columnHead={columnHead}
+                    />
+                  ))
+                )}
+              </div>
+            </PanelScrollArea>
           ) : (
             <div className="border-t border-line">
               <MonitorEmpty compact title={rows.length ? "No interfaces match" : "No interfaces"}>

@@ -3,6 +3,7 @@
  * the routers it crosses, and compare the request and reply paths in saved
  * configurations. Nothing here sends traffic or changes a router.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -668,7 +669,7 @@ export function RoundTripView(): ReactNode {
             <Leg title="Reply → client" leg={result.reverse} />
           </div>
           <MonitorPanel title="Saved configurations used" description={provenanceNote} flush>
-            <div className="overflow-x-auto">
+            <PanelScrollArea orientation="horizontal">
               <table className="rt-table">
                 <thead>
                   <tr className="monitor-thead">
@@ -743,7 +744,7 @@ export function RoundTripView(): ReactNode {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </PanelScrollArea>
           </MonitorPanel>
           {opened && (
             <RowDrawer

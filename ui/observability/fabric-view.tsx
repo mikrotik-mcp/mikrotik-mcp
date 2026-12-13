@@ -3,6 +3,7 @@
  * which bridge port. Reads /api/fabric, backed by the same analyzer the MCP
  * tools use (`src/core/l2-fabric.ts`), so the page never disagrees with a tool.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import "./monitoring.css";
 import "./fabric.css";
 import type { ReactNode } from "react";
@@ -345,7 +346,7 @@ export function FabricView(): ReactNode {
                 )}
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <PanelScrollArea orientation="horizontal">
                 <div ref={listRef} className="min-w-[720px]">
                   <div className={`monitor-thead ${PORT_COLS}`}>
                     <span>Port</span>
@@ -567,7 +568,7 @@ export function FabricView(): ReactNode {
                     );
                   })}
                 </div>
-              </div>
+              </PanelScrollArea>
             )}
             <div className="monitor-foot">
               <span>
@@ -722,132 +723,134 @@ function Faceplate({
   useStaggerIn(ref, ".fabric-plate-port", `${device}|${readAt ?? 0}`);
   const w = Math.max(1100, 48 + ports.length * (PORT_W + PORT_GAP) - PORT_GAP);
   return (
-    <div ref={ref} className="overflow-x-auto leading-[21px]">
-      <svg
-        viewBox={`0 0 ${w} ${PLATE_H}`}
-        width="100%"
-        height={PLATE_H}
-        className="kit-tips inline align-baseline"
-        style={{ minWidth: w > 1100 ? w * 0.75 : 640 }}
-        role="group"
-        aria-label="Occupied bridge ports and how many hosts sit behind each"
-      >
-        <rect
-          x="0.5"
-          y="0.5"
-          width={w - 1}
-          height={PLATE_H - 1}
-          rx="14"
-          fill="var(--surface-2)"
-          stroke="var(--line-2)"
-        />
-        <text x="24" y="30" fontSize="11" fill="var(--text-faint)" letterSpacing=".08em">
-          BRIDGE · {device}
-        </text>
-        {readAt != null && (
-          <>
-            <circle cx={w - 28} cy="26" r="3.5" fill="var(--sig)" />
-            <text
-              x={w - 40}
-              y="30"
-              textAnchor="end"
-              fontSize="11"
-              fill="var(--muted-foreground)"
-              fontFamily="Geist Mono, monospace"
-            >
-              read {hhmm(readAt)}
-            </text>
-          </>
-        )}
-        {ports.map((p, i) => {
-          const x = 24 + i * (PORT_W + PORT_GAP);
-          const col = ROLE_COLOR[p.role];
-          const lit = open.has(p.interface);
-          const n = p.hostCount;
-          return (
-            <g
-              key={p.interface}
-              className="fabric-plate-port"
-              aria-label={`${p.interface}: ${roleName(p.role)}, ${plural(n, "host", "hosts")}`}
-              {...tipProps(() => ({
-                title: p.interface,
-                sub: p.bridge,
-                led: KIT_TONE[ROLE_TONE[p.role]],
-                rows: [
-                  { label: "Role", value: roleName(p.role), color: col },
-                  { label: "Hosts", value: n },
-                  ...(p.peerIdentity ? [{ label: "Neighbour", value: p.peerIdentity }] : []),
-                  {
-                    label: "Unidentified",
-                    value: p.hosts.filter(unidentified).length,
-                  },
-                ],
-                action:
-                  onOpen && !lit
-                    ? { label: "Show hosts", onClick: () => onOpen(p.interface) }
-                    : undefined,
-              }))}
-            >
-              <rect
-                x={x}
-                y="46"
-                width={PORT_W}
-                height="82"
-                rx="10"
-                fill={col}
-                fillOpacity={lit ? 0.12 : 0.06}
-                stroke={col}
-                strokeOpacity={lit ? 0.9 : 0.35}
-              />
-              <rect
-                x={x + 12}
-                y="58"
-                width="30"
-                height="22"
-                rx="3"
-                fill="none"
-                stroke={col}
-                strokeWidth="1.4"
-              />
-              <rect x={x + 20} y="76" width="14" height="4" fill={col} />
+    <PanelScrollArea orientation="horizontal">
+      <div ref={ref} className="leading-[21px]">
+        <svg
+          viewBox={`0 0 ${w} ${PLATE_H}`}
+          width="100%"
+          height={PLATE_H}
+          className="kit-tips inline align-baseline"
+          style={{ minWidth: w > 1100 ? w * 0.75 : 640 }}
+          role="group"
+          aria-label="Occupied bridge ports and how many hosts sit behind each"
+        >
+          <rect
+            x="0.5"
+            y="0.5"
+            width={w - 1}
+            height={PLATE_H - 1}
+            rx="14"
+            fill="var(--surface-2)"
+            stroke="var(--line-2)"
+          />
+          <text x="24" y="30" fontSize="11" fill="var(--text-faint)" letterSpacing=".08em">
+            BRIDGE · {device}
+          </text>
+          {readAt != null && (
+            <>
+              <circle cx={w - 28} cy="26" r="3.5" fill="var(--sig)" />
               <text
-                x={x + 52}
-                y="68"
-                fontSize="12"
-                fontWeight="600"
-                fill="var(--foreground)"
-                fontFamily="Geist Mono, monospace"
-              >
-                {p.interface}
-              </text>
-              <text x={x + 52} y="82" fontSize="10" fill={col}>
-                {roleName(p.role)}
-                {p.peerIdentity ? ` · ${p.peerIdentity}` : ""}
-              </text>
-              {Array.from({ length: Math.min(n, 10) }, (_, j) => (
-                <circle
-                  key={j}
-                  cx={x + 16 + j * 11}
-                  cy="104"
-                  r="3.6"
-                  fill={col}
-                  fillOpacity={0.95}
-                />
-              ))}
-              <text
-                x={x + PORT_W - 12}
-                y="122"
+                x={w - 40}
+                y="30"
                 textAnchor="end"
                 fontSize="11"
                 fill="var(--muted-foreground)"
                 fontFamily="Geist Mono, monospace"
               >
-                {plural(n, "host", "hosts")}
+                read {hhmm(readAt)}
               </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
+            </>
+          )}
+          {ports.map((p, i) => {
+            const x = 24 + i * (PORT_W + PORT_GAP);
+            const col = ROLE_COLOR[p.role];
+            const lit = open.has(p.interface);
+            const n = p.hostCount;
+            return (
+              <g
+                key={p.interface}
+                className="fabric-plate-port"
+                aria-label={`${p.interface}: ${roleName(p.role)}, ${plural(n, "host", "hosts")}`}
+                {...tipProps(() => ({
+                  title: p.interface,
+                  sub: p.bridge,
+                  led: KIT_TONE[ROLE_TONE[p.role]],
+                  rows: [
+                    { label: "Role", value: roleName(p.role), color: col },
+                    { label: "Hosts", value: n },
+                    ...(p.peerIdentity ? [{ label: "Neighbour", value: p.peerIdentity }] : []),
+                    {
+                      label: "Unidentified",
+                      value: p.hosts.filter(unidentified).length,
+                    },
+                  ],
+                  action:
+                    onOpen && !lit
+                      ? { label: "Show hosts", onClick: () => onOpen(p.interface) }
+                      : undefined,
+                }))}
+              >
+                <rect
+                  x={x}
+                  y="46"
+                  width={PORT_W}
+                  height="82"
+                  rx="10"
+                  fill={col}
+                  fillOpacity={lit ? 0.12 : 0.06}
+                  stroke={col}
+                  strokeOpacity={lit ? 0.9 : 0.35}
+                />
+                <rect
+                  x={x + 12}
+                  y="58"
+                  width="30"
+                  height="22"
+                  rx="3"
+                  fill="none"
+                  stroke={col}
+                  strokeWidth="1.4"
+                />
+                <rect x={x + 20} y="76" width="14" height="4" fill={col} />
+                <text
+                  x={x + 52}
+                  y="68"
+                  fontSize="12"
+                  fontWeight="600"
+                  fill="var(--foreground)"
+                  fontFamily="Geist Mono, monospace"
+                >
+                  {p.interface}
+                </text>
+                <text x={x + 52} y="82" fontSize="10" fill={col}>
+                  {roleName(p.role)}
+                  {p.peerIdentity ? ` · ${p.peerIdentity}` : ""}
+                </text>
+                {Array.from({ length: Math.min(n, 10) }, (_, j) => (
+                  <circle
+                    key={j}
+                    cx={x + 16 + j * 11}
+                    cy="104"
+                    r="3.6"
+                    fill={col}
+                    fillOpacity={0.95}
+                  />
+                ))}
+                <text
+                  x={x + PORT_W - 12}
+                  y="122"
+                  textAnchor="end"
+                  fontSize="11"
+                  fill="var(--muted-foreground)"
+                  fontFamily="Geist Mono, monospace"
+                >
+                  {plural(n, "host", "hosts")}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </PanelScrollArea>
   );
 }

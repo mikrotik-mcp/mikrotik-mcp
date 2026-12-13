@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, RefreshCw } from "lucide-react";
 import type { AddressSetRevision, SetReference } from "../../src/address-sets/model";
@@ -283,17 +284,23 @@ export function AddressSets({
                   </b>{" "}
                   · {grouped(composition.addresses)} addresses
                 </span>
-                <div
-                  className="flex max-h-[120px] flex-wrap gap-1.5 overflow-y-auto"
-                  tabIndex={0}
-                  aria-label="Composed prefixes"
+                <PanelScrollArea
+                  className="max-h-[120px]"
+                  orientation="vertical"
+                  viewportProps={{ tabIndex: 0 }}
                 >
-                  {composition.prefixes.map((p) => (
-                    <span key={p} className="monitor-chip">
-                      {p}
-                    </span>
-                  ))}
-                </div>
+                  <div
+                    className="flex flex-wrap gap-1.5"
+
+                    aria-label="Composed prefixes"
+                  >
+                    {composition.prefixes.map((p) => (
+                      <span key={p} className="monitor-chip">
+                        {p}
+                      </span>
+                    ))}
+                  </div>
+                </PanelScrollArea>
               </div>
             )}
             <div className="flex flex-wrap gap-2">
@@ -416,22 +423,28 @@ export function AddressSets({
                       − {grouped(revision.delta.removedAddresses)} addresses
                     </span>
                   </div>
-                  <div
-                    className="flex max-h-[120px] flex-col gap-1 overflow-y-auto font-mono text-[12px]"
-                    tabIndex={0}
-                    aria-label="Coverage changes"
+                  <PanelScrollArea
+                    className="max-h-[120px]"
+                    orientation="vertical"
+                    viewportProps={{ tabIndex: 0 }}
                   >
-                    {revision.delta.added.map((p) => (
-                      <span key={`+${p}`} className="text-success">
-                        + {p}
-                      </span>
-                    ))}
-                    {revision.delta.removed.map((p) => (
-                      <span key={`-${p}`} className="text-destructive">
-                        − {p}
-                      </span>
-                    ))}
-                  </div>
+                    <div
+                      className="flex flex-col gap-1 font-mono text-[12px]"
+
+                      aria-label="Coverage changes"
+                    >
+                      {revision.delta.added.map((p) => (
+                        <span key={`+${p}`} className="text-success">
+                          + {p}
+                        </span>
+                      ))}
+                      {revision.delta.removed.map((p) => (
+                        <span key={`-${p}`} className="text-destructive">
+                          − {p}
+                        </span>
+                      ))}
+                    </div>
+                  </PanelScrollArea>
                 </div>
               )}
 
@@ -442,30 +455,36 @@ export function AddressSets({
                   value={search}
                   onChange={setSearch}
                 />
-                <div
-                  className="flex max-h-[216px] flex-col overflow-y-auto rounded-[10px] shadow-[inset_0_0_0_1px_var(--line)]"
-                  tabIndex={0}
-                  aria-label="Revision prefixes"
+                <PanelScrollArea
+                  className="max-h-[216px]"
+                  orientation="vertical"
+                  viewportProps={{ tabIndex: 0 }}
                 >
-                  {shownPrefixes.map((p, i) => (
-                    <div
-                      key={p}
-                      className={
-                        i
-                          ? "flex justify-between gap-3 border-t border-line px-3 py-1.5 text-[12px]"
-                          : "flex justify-between gap-3 px-3 py-1.5 text-[12px]"
-                      }
-                    >
-                      <span className="truncate font-mono text-fg-secondary">{p}</span>
-                      <span className="text-muted-foreground tabular-nums">{prefixSize(p)}</span>
-                    </div>
-                  ))}
-                  {!shownPrefixes.length && (
-                    <p className="px-3 py-1.5 text-[12px] text-muted-foreground">
-                      No prefix matches.
-                    </p>
-                  )}
-                </div>
+                  <div
+                    className="flex flex-col rounded-[10px] shadow-[inset_0_0_0_1px_var(--line)]"
+
+                    aria-label="Revision prefixes"
+                  >
+                    {shownPrefixes.map((p, i) => (
+                      <div
+                        key={p}
+                        className={
+                          i
+                            ? "flex justify-between gap-3 border-t border-line px-3 py-1.5 text-[12px]"
+                            : "flex justify-between gap-3 px-3 py-1.5 text-[12px]"
+                        }
+                      >
+                        <span className="truncate font-mono text-fg-secondary">{p}</span>
+                        <span className="text-muted-foreground tabular-nums">{prefixSize(p)}</span>
+                      </div>
+                    ))}
+                    {!shownPrefixes.length && (
+                      <p className="px-3 py-1.5 text-[12px] text-muted-foreground">
+                        No prefix matches.
+                      </p>
+                    )}
+                  </div>
+                </PanelScrollArea>
               </div>
 
               {revision.error && (
@@ -601,9 +620,11 @@ export function AddressSets({
             </div>
           </header>
           <div className="monitor-panel-body flex flex-col gap-4">
-            <pre className="monitor-pre max-h-[320px] overflow-auto">
-              {revision.plan.commands.map((cmd, i) => `${i + 1}  ${cmd}`).join("\n")}
-            </pre>
+            <PanelScrollArea className="max-h-[320px]">
+              <pre className="monitor-pre">
+                {revision.plan.commands.map((cmd, i) => `${i + 1}  ${cmd}`).join("\n")}
+              </pre>
+            </PanelScrollArea>
             <CheckRow checked={consent} disabled={busy} onChange={setConsent}>
               <span>
                 I reviewed these commands and want to{" "}

@@ -1,3 +1,4 @@
+import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { ConfigEditor } from "./config-editor";
@@ -62,41 +63,43 @@ export function ServiceProbesSettings({
               Close
             </MonitorButton>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {config ? (
-              <ConfigEditor
-                scope="serviceProbes"
-                initial={config}
-                onClose={onClose}
-                onReload={onReload}
-                closeRef={closeRef}
-              />
-            ) : (
-              <div className="monitor-dialog-body grid gap-3">
-                <p
-                  role={error ? "alert" : "status"}
-                  className={
-                    error ? "monitor-err text-[13px]" : "text-[13px] text-muted-foreground"
-                  }
-                >
-                  {error || "Loading the approved services…"}
-                </p>
-                <div className="flex gap-2">
-                  {error && (
-                    <MonitorButton
-                      size="sm"
-                      onClick={() => {
-                        setError("");
-                        setAttempt((n) => n + 1);
-                      }}
-                    >
-                      Retry
-                    </MonitorButton>
-                  )}
+          <PanelScrollArea className="flex-1" orientation="vertical">
+            <div className="min-h-0 flex-1">
+              {config ? (
+                <ConfigEditor
+                  scope="serviceProbes"
+                  initial={config}
+                  onClose={onClose}
+                  onReload={onReload}
+                  closeRef={closeRef}
+                />
+              ) : (
+                <div className="monitor-dialog-body grid gap-3">
+                  <p
+                    role={error ? "alert" : "status"}
+                    className={
+                      error ? "monitor-err text-[13px]" : "text-[13px] text-muted-foreground"
+                    }
+                  >
+                    {error || "Loading the approved services…"}
+                  </p>
+                  <div className="flex gap-2">
+                    {error && (
+                      <MonitorButton
+                        size="sm"
+                        onClick={() => {
+                          setError("");
+                          setAttempt((n) => n + 1);
+                        }}
+                      >
+                        Retry
+                      </MonitorButton>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          </PanelScrollArea>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

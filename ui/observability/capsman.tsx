@@ -8,6 +8,7 @@
  * AP, and client load per radio. Every write names the router, asks for
  * confirmation in a dialog first, and reloads the data afterwards.
  */
+import { PanelScrollArea } from "./dashboard-scroll";
 import { smoothPath } from "./kit/curve";
 import "./monitoring.css";
 import "./capsman.css";
@@ -950,7 +951,7 @@ function CapsmanFabric({
               </MonitorEmpty>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <PanelScrollArea orientation="horizontal">
               <div className="min-w-[520px]">
                 <div className="monitor-thead capsman-weak-cols">
                   <span>Client</span>
@@ -1069,7 +1070,7 @@ function CapsmanFabric({
                   );
                 })}
               </div>
-            </div>
+            </PanelScrollArea>
           )}
           <div className="monitor-foot">
             <span>
