@@ -17,6 +17,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 - [Sample spectrum or signal quality on one radio](#sample_routeros_radio)
 - [Temporarily pause a DNS adlist service or Kid Control entry](#pause_routeros_policy)
 - [Change the identity of one managed CAP](#rename_managed_cap)
+- [Request one local wireless association](#manage_radio_association)
 
 ## set_routeros_item_enabled
 
@@ -165,3 +166,20 @@ Set a managed access point identity via WiFi CAPsMAN or legacy CAPsMAN. Select t
 | `base_mac`   | Yes      | `{"type":"string","pattern":"^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"}`                                       |
 | `identity`   | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                                            |
 | `confirm`    | Yes      | `{"type":"boolean"}`                                                                                         |
+
+## manage_radio_association
+
+**Request one local wireless association** · Risk: **dangerous**
+
+Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. Repeater setup needs the MAC, SSID and passphrase. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.
+
+| Parameter          | Required | Definition                                                                                                                                                                                                                     |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `action`           | Yes      | `{"type":"string","enum":["/interface/wifi/wps-push-button","/interface/wifi/wps-client","/interface/wireless/wps-push-button","/interface/wireless/wps-client","/interface/wifi/roam","/interface/wireless/setup-repeater"]}` |
+| `id`               | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                   |
+| `mac`              | No       | `{"type":"string","pattern":"^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"}`                                                                                                                                                         |
+| `ssid`             | No       | `{"type":"string","minLength":1,"maxLength":32}`                                                                                                                                                                               |
+| `passphrase`       | No       | `{"type":"string","minLength":8,"maxLength":63}`                                                                                                                                                                               |
+| `profile`          | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                                                                                                                                                              |
+| `physical_pairing` | No       | `{"type":"boolean"}`                                                                                                                                                                                                           |
+| `confirm_target`   | Yes      | Repeat action and ID, then the AP MAC when applicable, separated by spaces. `{"type":"string"}`                                                                                                                                |

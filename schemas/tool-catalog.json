@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1277,
+  "toolCount": 1278,
   "tools": [
     {
       "name": "create_client_check",
@@ -3928,6 +3928,65 @@
           }
         },
         "required": ["controller", "id", "base_mac", "identity", "confirm"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_radio_association",
+      "title": "Request one local wireless association",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. Repeater setup needs the MAC, SSID and passphrase. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "/interface/wifi/wps-push-button",
+              "/interface/wifi/wps-client",
+              "/interface/wireless/wps-push-button",
+              "/interface/wireless/wps-client",
+              "/interface/wifi/roam",
+              "/interface/wireless/setup-repeater"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "mac": {
+            "type": "string",
+            "pattern": "^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"
+          },
+          "ssid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "passphrase": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 63
+          },
+          "profile": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+          },
+          "physical_pairing": {
+            "type": "boolean"
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat action and ID, then the AP MAC when applicable, separated by spaces."
+          }
+        },
+        "required": ["action", "id", "confirm_target"],
         "additionalProperties": false
       }
     },

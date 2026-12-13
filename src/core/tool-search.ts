@@ -438,6 +438,12 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("interface wireless setup-repeater", "manage_radio_association");
+tableRoutes.set("interface wifi roam", "manage_radio_association");
+tableRoutes.set("interface wireless wps-client", "manage_radio_association");
+tableRoutes.set("interface wireless wps-push-button", "manage_radio_association");
+tableRoutes.set("interface wifi wps-client", "manage_radio_association");
+tableRoutes.set("interface wifi wps-push-button", "manage_radio_association");
 tableRoutes.set("caps-man remote-cap set-identity", "rename_managed_cap");
 tableRoutes.set("interface wifi capsman remote-cap set-identity", "rename_managed_cap");
 tableRoutes.set("ip dns adlist pause", "pause_routeros_policy");

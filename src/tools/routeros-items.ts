@@ -206,6 +206,31 @@ const signalInput = {
   id: stableId,
   confirm_target: z.string().describe("Repeat the action and interface .id separated by a space."),
 };
+const pairingInput = {
+  action: z.enum([
+    "/interface/wifi/wps-push-button",
+    "/interface/wifi/wps-client",
+    "/interface/wireless/wps-push-button",
+    "/interface/wireless/wps-client",
+    "/interface/wifi/roam",
+    "/interface/wireless/setup-repeater",
+  ]),
+  id: stableId,
+  mac: z
+    .string()
+    .regex(/^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/)
+    .optional(),
+  ssid: z.string().min(1).max(32).optional(),
+  passphrase: z.string().min(8).max(63).optional(),
+  profile: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/)
+    .optional(),
+  physical_pairing: z.boolean().optional(),
+  confirm_target: z
+    .string()
+    .describe("Repeat action and ID, then the AP MAC when applicable, separated by spaces."),
+};
 export const itemTools: ToolModule = [
   defineTool({
     name: "set_routeros_item_enabled",
@@ -536,6 +561,60 @@ export const itemTools: ToolModule = [
       if ((await executeMikrotikCommand(post.build(), ctx)).trim() !== "1")
         return "Error: CAP identity unconfirmed. Recheck after provisioning before retrying.";
       return "CAP identity verified.";
+    },
+  }),
+  defineTool({
+    name: "manage_radio_association",
+
+    title: "Request one local wireless association",
+    annotations: DANGEROUS,
+    description:
+      "Coordinate push-button WPS on a trusted network, roam a WiFi station to its known AP or configure a legacy repeater. Requires physical_pairing for WPS. WPS client requires exact AP MAC, SSID and a new local profile name. Repeater setup needs the MAC, SSID and passphrase. May interrupt management or enable nearby enrollment. No PIN, retry loop or credential output.",
+    inputSchema: pairingInput,
+    async handler(input, ctx) {
+      const a = z.object(pairingInput).parse(input);
+      const { action, id } = a;
+      const push = action.endsWith("/wps-push-button");
+      const client = action.endsWith("/wps-client");
+      const repeater = action.endsWith("/setup-repeater");
+      if ((push || client) && !a.physical_pairing)
+        return "Error: Confirm a supervised physical pairing window.";
+      if (
+        push === (a.mac !== undefined) ||
+        (client || repeater) !== (a.ssid !== undefined) ||
+        repeater !== (a.passphrase !== undefined) ||
+        client !== (a.profile !== undefined)
+      )
+        return "Error: Verify fields for the requested association.";
+      if (a.confirm_target !== [action, id, a.mac].filter(Boolean).join(" "))
+        return "Error: Confirm exact action, radio and applicable MAC.";
+      const menu = cliMenu(action.slice(0, action.lastIndexOf("/")));
+      if ((await countById(menu, id, ctx)) !== 1) return "Error: Expected one radio.";
+      if (client) {
+        const check = new Cmd(
+          menu === "/interface wifi"
+            ? "/interface wifi security print count-only where"
+            : "/interface wireless security-profiles print count-only where",
+        ).set("name", a.profile!);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+          return "Error: Cannot verify a new profile name.";
+      }
+      try {
+        const cmd = new Cmd(cliMenu(action)).set(push ? "numbers" : "number", id);
+        if (!push) cmd.set(client ? "mac-address" : repeater ? "address" : "addr", a.mac!);
+        if (client || repeater)
+          cmd
+            .set("ssid", a.ssid!)
+            .opt("create-profile", a.profile)
+            .opt("passphrase", a.passphrase)
+            .set("proplist", "status")
+            .set("duration", "15s");
+        const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 20000 });
+        if (looksLikeError(result)) return "Error: Association request rejected.";
+        return "Request submitted. Verify actual association and close any enrollment window.";
+      } catch {
+        return "Error: Wireless request outcome unknown. Verify locally before retrying.";
+      }
     },
   }),
 ];

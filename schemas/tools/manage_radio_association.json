@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_radio_association",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "/interface/wifi/wps-push-button",
+        "/interface/wifi/wps-client",
+        "/interface/wireless/wps-push-button",
+        "/interface/wireless/wps-client",
+        "/interface/wifi/roam",
+        "/interface/wireless/setup-repeater"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$",
+      "description": "Stable .id from a fresh device listing, never a row number"
+    },
+    "mac": {
+      "type": "string",
+      "pattern": "^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"
+    },
+    "ssid": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "passphrase": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 63
+    },
+    "profile": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+    },
+    "physical_pairing": {
+      "type": "boolean"
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat action and ID, then the AP MAC when applicable, separated by spaces."
+    }
+  },
+  "required": ["action", "id", "confirm_target"],
+  "additionalProperties": false
+}

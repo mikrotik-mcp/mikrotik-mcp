@@ -173,3 +173,41 @@ test.each(["wifi", "legacy"])(
     );
   },
 );
+
+test.each([
+  "/interface/wifi/wps-push-button",
+  "/interface/wifi/wps-client",
+  "/interface/wireless/wps-push-button",
+  "/interface/wireless/wps-client",
+  "/interface/wifi/roam",
+  "/interface/wireless/setup-repeater",
+])(
+  "association %s enforces a supervised scope and suppresses returned credentials",
+  async (action) => {
+    const push = action.endsWith("button"),
+      client = action.endsWith("client"),
+      repeater = action.endsWith("repeater");
+    const mac = push ? undefined : "02:11:22:33:44:55";
+    const input = {
+      action,
+      id: "*A",
+      mac,
+      ssid: client || repeater ? "lab" : undefined,
+      passphrase: repeater ? "only-test" : undefined,
+      profile: client ? "new" : undefined,
+      confirm_target: [action, "*A", mac].filter(Boolean).join(" "),
+    };
+    if (push || client) expect(await run("manage_radio_association", input)).toMatch(/^Error/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1");
+    if (client) command.mockResolvedValueOnce("0");
+    command.mockResolvedValueOnce("passphrase=private");
+    const result = await run("manage_radio_association", { ...input, physical_pairing: true });
+    expect(result).not.toContain("private");
+    expect(result).toContain("submitted");
+    const cmd = command.mock.calls.at(-1)?.[0];
+    expect(cmd).toContain(push ? "numbers=*A" : "number=*A");
+    if (!push) expect(cmd).toContain(mac);
+    if (client || repeater) expect(cmd).toContain("proplist=status duration=15s");
+  },
+);
