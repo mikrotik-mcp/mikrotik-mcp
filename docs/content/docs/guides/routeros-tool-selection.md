@@ -58,3 +58,7 @@ These mappings describe supported operations, not every possible CLI argument. C
 ## Read global settings
 
 `read_routeros_settings` reads a single settings menu. For example, choose `/user-manager/database` for the database path, size and free disk space, or `/ip/proxy/lookups` for lookup totals. The router selects named properties before sending the response. The MCP server checks the returned keys again. A missing property may be unavailable on this version or excluded from the projection.
+
+## Configure a settings menu
+
+`configure_routeros_settings` uses the selected menu's field list. Omit `properties` to see the accepted names without sending a command. For example, `/user/settings` exposes the category and length requirements for new passwords. A settings change requires a reason and a matching `confirm_menu`. Provide booleans for `switches` and scalar strings or numbers for `values`. The server rejects the entire request if any field is invalid. The router validates device-specific values and combinations. Read the settings again after the change. Never include secret material or script source in property values.

@@ -20,6 +20,7 @@
     "investigations",
     "alerting",
     "routeros-items",
+    "routeros-config",
     "raw-command",
     "devices",
     "system",

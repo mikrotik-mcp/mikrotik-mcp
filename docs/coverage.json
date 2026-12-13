@@ -1,7 +1,7 @@
 {
   "version": "6.41.0",
-  "toolCount": 1232,
-  "moduleCount": 190,
+  "toolCount": 1233,
+  "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
     {
@@ -164,6 +164,10 @@
         "reset_routeros_counters",
         "remove_routeros_item"
       ]
+    },
+    {
+      "slug": "routeros-config",
+      "tools": ["configure_routeros_settings"]
     },
     {
       "slug": "raw-command",

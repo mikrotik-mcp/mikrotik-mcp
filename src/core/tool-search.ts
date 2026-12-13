@@ -1,3 +1,4 @@
+import { globalSetFields } from "./routeros-config-fields";
 import {
   removableMenus,
   counterMenus,
@@ -450,6 +451,8 @@ registerMenus(allCounterMenus, "reset-counters-all", "reset_routeros_counters");
 registerMenus(globalCounterMenus, "reset-counters", "reset_routeros_counters");
 
 registerMenus(removableMenus, "remove", "remove_routeros_item");
+
+registerMenus(Object.keys(globalSetFields), "set", "configure_routeros_settings");
 
 export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();

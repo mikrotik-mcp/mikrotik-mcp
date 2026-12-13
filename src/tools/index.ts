@@ -46,6 +46,7 @@ import { hardwarePartitionsTools } from "./hardware-partitions";
 import { iotTelemetryTools } from "./iot-telemetry";
 import { enterprisePackagesTools } from "./enterprise-packages";
 import { specialtyHardwareTools } from "./specialty-hardware";
+import { routerConfigTools } from "./routeros-config";
 import { itemTools } from "./routeros-items";
 import { inventoryTools } from "./routeros-inventory";
 import { rawCommandTools } from "./raw-command";
@@ -363,6 +364,14 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Operate on explicitly supported RouterOS tables using stable device IDs and scoped validation.",
     tools: itemTools,
+  },
+  {
+    label: "RouterOS Configuration",
+    slug: "routeros-config",
+    group: "System & Ops",
+    description:
+      "Menu-specific fields and confirmed RouterOS configuration changes. Inspect the permitted fields before choosing values.",
+    tools: routerConfigTools,
   },
   // ── Universal primitive (the reliable dispatcher for any RouterOS command) ─
   {

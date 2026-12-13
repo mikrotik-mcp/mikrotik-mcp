@@ -236,6 +236,14 @@
       ]
     },
     {
+      "slug": "routeros-config",
+      "label": "RouterOS Configuration",
+      "group": "System & Ops",
+      "description": "Menu-specific fields and confirmed RouterOS configuration changes. Inspect the permitted fields before choosing values.",
+      "alwaysOn": false,
+      "tools": ["configure_routeros_settings"]
+    },
+    {
       "slug": "raw-command",
       "label": "RouterOS CLI",
       "group": "System & Ops",
@@ -3604,6 +3612,14 @@
     {
       "name": "remove_routeros_item",
       "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "configure_routeros_settings",
+      "module": "routeros-config",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,

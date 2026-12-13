@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1232,
+  "toolCount": 1233,
   "tools": [
     {
       "name": "create_client_check",
@@ -3516,6 +3516,92 @@
           }
         },
         "required": ["menu", "id", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "configure_routeros_settings",
+      "title": "Configure a RouterOS singleton",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Change supported global settings, e.g. /user/settings, DHCP server defaults, SNMP, IPv6 ND, Wi-Fi CAP or bridge settings. First supply only menu to see the allowed properties without device I/O. Confirm the exact menu after operator review. May affect management access. Never put secrets in these fields.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "menu": {
+            "type": "string",
+            "enum": [
+              "/app/settings",
+              "/caps-man/aaa",
+              "/caps-man/manager",
+              "/console/settings",
+              "/disk/settings",
+              "/file/rsync-daemon",
+              "/interface/bridge/settings",
+              "/interface/lte/settings",
+              "/interface/wifi/cap",
+              "/interface/wifi/capsman",
+              "/interface/wifi/radio/settings",
+              "/interface/wireless/align",
+              "/interface/wireless/cap",
+              "/iot/lora/traffic/options",
+              "/iot/wiliot",
+              "/iot/wiliot/options",
+              "/ip/dhcp-server/config",
+              "/ip/ipsec/settings",
+              "/ip/nat-pmp",
+              "/ip/service/webserver",
+              "/ip/socks",
+              "/ip/tftp/settings",
+              "/ip/traffic-flow/ipfix",
+              "/ip/upnp",
+              "/ipv6/nd/prefix/default",
+              "/ipv6/nd/settings",
+              "/snmp",
+              "/system/clock/manual",
+              "/system/console/screen",
+              "/system/health",
+              "/system/package/local-update/mirror",
+              "/system/resource/hardware/usb-settings",
+              "/tool/graphing",
+              "/tool/traffic-generator",
+              "/user-manager/advanced",
+              "/user-manager/database",
+              "/user/settings"
+            ]
+          },
+          "properties": {
+            "description": "RouterOS field names and scalar values. Omit to inspect available fields. Use booleans for switches.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9.-]*$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 4096
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            }
+          },
+          "confirm_menu": {
+            "description": "Repeat the exact menu path to confirm this operation.",
+            "type": "string"
+          }
+        },
+        "required": ["menu"],
         "additionalProperties": false
       }
     },
