@@ -108,6 +108,41 @@ const provisionMenus = {
   socks: ["/ip/socks/users", "password"],
   package_source: ["/system/package/local-update/update-package-source", "password"],
 } as const;
+const serviceLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/);
+const stageServiceInput = {
+  request: z.discriminatedUnion("menu", [
+    z.strictObject({
+      menu: z.literal("/file/sync"),
+      address: z.ipv4(),
+      user: serviceLabel,
+      password: z.string().min(1).max(256),
+      local: serviceLabel,
+      remote: serviceLabel,
+    }),
+    z.strictObject({
+      menu: z.literal("/port/remote-access"),
+      port: serviceLabel,
+      local_address: z.ipv4(),
+      tcp_port: z.number().int().min(1024).max(65535),
+      client: z.ipv4(),
+    }),
+    z.strictObject({
+      menu: z.literal("/snmp/community"),
+      name: serviceLabel,
+      manager: z.ipv4(),
+      authentication_password: z.string().min(12).max(128),
+      encryption_password: z.string().min(12).max(128),
+    }),
+    z.strictObject({
+      menu: z.literal("/tool/netinstall"),
+      interface: serviceLabel,
+      mac: z.string().regex(/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i),
+      ip: z.ipv4(),
+      version: z.string().regex(/^7\.\d{1,3}(?:\.\d{1,3})?$/),
+    }),
+  ]),
+  confirm_menu: z.string(),
+};
 export const routerConfigTools: ToolModule = [
   defineTool({
     name: "configure_routeros_settings",
@@ -365,6 +400,86 @@ export const routerConfigTools: ToolModule = [
       if (looksLikeError(result) || (await count(check.raw("and disabled=yes"))) !== "1")
         return "Error: Creation unconfirmed. Check app inventory before retrying.";
       return "Disabled app verified. Review image and network access before activation.";
+    },
+  }),
+  defineTool({
+    name: "stage_routeros_service",
+
+    title: "Prepare a disabled service entry for review",
+    annotations: DANGEROUS,
+    description:
+      "Add one disabled file sync download, TCP serial service restricted to a single client, read-only private SNMPv3 community for one manager, or Netinstall rule bound to an exact interface and MAC. Check the target service, path, authentication and local access policies separately before enabling anything. No synchronization, listener activation, automatic reboot or installation requested.",
+    inputSchema: stageServiceInput,
+    async handler(input, ctx) {
+      const { request: r, confirm_menu } = z.object(stageServiceInput).parse(input);
+      if (confirm_menu !== r.menu) return "Error: Confirm the exact service menu.";
+      const menu = cli(r.menu);
+      const cmd = new Cmd(`${menu} add`).bool("disabled", true);
+      const check = new Cmd(`${menu} print count-only where`);
+      try {
+        switch (r.menu) {
+          case "/file/sync":
+            check.set("local-path", r.local);
+            cmd
+              .set("mode", "download")
+              .set("remote-address", r.address)
+              .set("local-path", r.local)
+              .set("remote-path", r.remote)
+              .set("user", r.user)
+              .set("password", r.password);
+            break;
+          case "/port/remote-access":
+            if (r.local_address === "0.0.0.0" || r.client === "0.0.0.0")
+              return "Error: Specify individual addresses.";
+            check.set("ip-port", r.tcp_port);
+            cmd
+              .set("port", r.port)
+              .set("protocol", "tcp-server")
+              .set("ip-port", r.tcp_port)
+              .set("local-address", r.local_address)
+              .set("remote-addresses", `${r.client}/32`);
+            break;
+          case "/snmp/community":
+            if (r.authentication_password === r.encryption_password)
+              return "Error: Use distinct authentication and encryption credentials.";
+            check.set("name", r.name);
+            cmd
+              .set("name", r.name)
+              .set("addresses", `${r.manager}/32`)
+              .set("security", "private")
+              .set("authentication-protocol", "SHA256")
+              .set("authentication-password", r.authentication_password)
+              .set("encryption-protocol", "AES")
+              .set("encryption-password", r.encryption_password)
+              .bool("read-access", true)
+              .bool("write-access", false);
+            break;
+          case "/tool/netinstall":
+            if ((Number.parseInt(r.mac.slice(0, 2), 16) & 1) !== 0 || r.mac === "00:00:00:00:00:00")
+              return "Error: Use one unicast hardware address.";
+            check.set("mac-address", r.mac);
+            cmd
+              .set("interface", r.interface)
+              .set("mac-address", r.mac)
+              .set("ip-range", r.ip)
+              .set("version", r.version)
+              .bool("auto-reboot", false)
+              .bool("install-once", true)
+              .bool("keep-old-configuration", true);
+            break;
+        }
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+          return "Error: Duplicate or inaccessible target.";
+        const raw = await executeMikrotikCommand(cmd.build(), ctx);
+        if (
+          !looksLikeError(raw) &&
+          (await executeMikrotikCommand(check.raw("and disabled=yes").build(), ctx)).trim() === "1"
+        )
+          return "Disabled service entry verified. Review configuration before any activation.";
+      } catch {
+        /* Suppress sensitive arguments from device errors. */
+      }
+      return "Error: Creation unconfirmed. Verify state before retrying.";
     },
   }),
 ];

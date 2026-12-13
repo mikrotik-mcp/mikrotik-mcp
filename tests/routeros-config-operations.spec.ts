@@ -161,3 +161,58 @@ test("native app generation only creates a disabled single service", async () =>
   expect(command.mock.calls[1]?.[0]).toContain("disabled=yes auto-update=no");
   expect(command.mock.calls[1]?.[0]).not.toContain("\n");
 });
+
+test.each([
+  [
+    {
+      menu: "/file/sync",
+      user: "lab",
+      password: "private",
+      address: "192.0.2.1",
+      local: "local",
+      remote: "remote",
+    },
+    "mode=download",
+  ],
+  [
+    {
+      menu: "/port/remote-access",
+      port: "serial0",
+      local_address: "192.0.2.1",
+      tcp_port: 5555,
+      client: "192.0.2.2",
+    },
+    "remote-addresses=192.0.2.2/32",
+  ],
+  [
+    {
+      menu: "/snmp/community",
+      name: "manager",
+      manager: "192.0.2.1",
+      authentication_password: "private-auth",
+      encryption_password: "private-encrypt",
+    },
+    "write-access=no",
+  ],
+  [
+    {
+      menu: "/tool/netinstall",
+      interface: "ether1",
+      mac: "02:11:22:33:44:55",
+      ip: "192.0.2.2",
+      version: "7.25.3",
+    },
+    "auto-reboot=no install-once=yes keep-old-configuration=yes",
+  ],
+] as const)("staged service %j cannot be created enabled", async (request, expected) => {
+  const input = { request, confirm_menu: request.menu };
+  await expect(
+    run("stage_routeros_service", { ...input, request: { ...request, disabled: false } }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("stage_routeros_service", input)).toContain("verified");
+  expect(command.mock.calls[1]?.[0]).toContain("add disabled=yes");
+  expect(command.mock.calls[1]?.[0]).toContain(expected);
+  expect(command.mock.calls[2]?.[0]).toContain("and disabled=yes");
+});

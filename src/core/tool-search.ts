@@ -438,6 +438,10 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("tool netinstall add", "stage_routeros_service");
+tableRoutes.set("snmp community add", "stage_routeros_service");
+tableRoutes.set("port remote-access add", "stage_routeros_service");
+tableRoutes.set("file sync add", "stage_routeros_service");
 tableRoutes.set("snmp send-trap", "check_snmp_health");
 tableRoutes.set("tool snmp-walk", "check_snmp_health");
 tableRoutes.set("tool snmp-get", "check_snmp_health");

@@ -263,7 +263,8 @@
         "add_routeros_item",
         "provision_routeros_credential",
         "configure_routeros_list_source",
-        "prepare_routeros_app"
+        "prepare_routeros_app",
+        "stage_routeros_service"
       ]
     },
     {
@@ -3825,6 +3826,14 @@
     },
     {
       "name": "prepare_routeros_app",
+      "module": "routeros-config",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "stage_routeros_service",
       "module": "routeros-config",
       "group": "System & Ops",
       "noDevice": false,

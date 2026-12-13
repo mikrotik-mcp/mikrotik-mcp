@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1291,
+  "toolCount": 1292,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -189,7 +189,8 @@
         "add_routeros_item",
         "provision_routeros_credential",
         "configure_routeros_list_source",
-        "prepare_routeros_app"
+        "prepare_routeros_app",
+        "stage_routeros_service"
       ]
     },
     {
