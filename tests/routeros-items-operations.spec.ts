@@ -122,3 +122,26 @@ test.each([
   expect(command.mock.calls[1]?.[0]).not.toMatch(/raw|address|ssid|file=|stream-/);
   expect(await run("sample_routeros_radio", input)).toMatch(/^Error/);
 });
+
+test("temporary policies distinguish service-wide and selected targets", async () => {
+  const input = {
+    action: "/ip/dns/adlist/pause",
+    minutes: 5,
+    confirm_target: "/ip/dns/adlist/pause global 5",
+  };
+  expect(await run("pause_routeros_policy", { ...input, id: "*A" })).toMatch(/^Error/);
+  expect(await run("pause_routeros_policy", { ...input, minutes: 6 })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await run("pause_routeros_policy", input)).toContain("accepted");
+  expect(
+    await run("pause_routeros_policy", {
+      action: "/ip/kid-control/pause",
+      id: "*A",
+      minutes: 5,
+      confirm_target: "/ip/kid-control/pause *A 5",
+    }),
+  ).toContain("accepted");
+  expect(command.mock.calls[0]?.[0]).toBe("/ip dns adlist pause duration=5m");
+  expect(command.mock.calls[2]?.[0]).toBe("/ip kid-control pause numbers=*A duration=5m");
+});

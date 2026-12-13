@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pause_routeros_policy",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["/ip/kid-control/pause", "/ip/dns/adlist/pause"]
+    },
+    "minutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "confirm_target": {
+      "type": "string",
+      "description": "Repeat action path, ID or global, and minutes separated by spaces."
+    }
+  },
+  "required": ["action", "minutes", "confirm_target"],
+  "additionalProperties": false
+}

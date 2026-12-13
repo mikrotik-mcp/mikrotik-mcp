@@ -468,4 +468,39 @@ export const itemTools: ToolModule = [
       return redactSecrets(raw).slice(0, 4096);
     },
   }),
+  defineTool({
+    name: "pause_routeros_policy",
+
+    title: "Temporarily pause a DNS adlist service or Kid Control entry",
+    annotations: DANGEROUS,
+    description:
+      "Pause DNS adlist processing globally or pause access for one selected Kid Control entry. Confirm the different effects before use. Limited to 1–60 minutes. Never pauses other rows by a filter.",
+    inputSchema: {
+      action: z.enum(["/ip/kid-control/pause", "/ip/dns/adlist/pause"]),
+      minutes: z.number().int().min(1).max(60),
+      id: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional(),
+      confirm_target: z
+        .string()
+        .describe("Repeat action path, ID or global, and minutes separated by spaces."),
+    },
+    async handler(a, ctx) {
+      const kid = a.action === "/ip/kid-control/pause";
+      if (
+        kid !== (a.id !== undefined) ||
+        a.confirm_target !== [a.action, a.id ?? "global", a.minutes].join(" ")
+      )
+        return "Error: Confirm scope and duration.";
+      if (kid && (await countById("/ip kid-control", a.id, ctx)) !== 1)
+        return "Error: Expected one Kid Control entry.";
+      const cmd = new Cmd(kid ? "/ip kid-control pause" : "/ip dns adlist pause")
+        .opt("numbers", a.id)
+        .set("duration", `${a.minutes}m`);
+      if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+        return "Error: Pause rejected.";
+      return "Pause accepted. Verify effective status and policy resumption after the interval.";
+    },
+  }),
 ];

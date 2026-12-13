@@ -15,6 +15,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 - [Read one device diagnostic sample](#diagnose_routeros_item)
 - [Request maintenance on a specific device component](#run_routeros_hardware_task)
 - [Sample spectrum or signal quality on one radio](#sample_routeros_radio)
+- [Temporarily pause a DNS adlist service or Kid Control entry](#pause_routeros_policy)
 
 ## set_routeros_item_enabled
 
@@ -136,3 +137,16 @@ Collect up to three seconds of signal measurements, spectrum or frame size/type 
 | `action`         | Yes      | `{"type":"string","enum":["/interface/wifi/spectral-history","/interface/wifi/spectral-scan","/interface/wireless/spectral-history","/interface/wireless/spectral-scan","/caps-man/interface/scan","/interface/lte/scan","/interface/ppp-client/scan","/interface/wifi/sniffer","/interface/wireless/snooper/flat-snoop"]}` |
 | `id`             | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                                                                                                                                                                                |
 | `confirm_target` | Yes      | Repeat the action and interface .id separated by a space. `{"type":"string"}`                                                                                                                                                                                                                                               |
+
+## pause_routeros_policy
+
+**Temporarily pause a DNS adlist service or Kid Control entry** · Risk: **dangerous**
+
+Pause DNS adlist processing globally or pause access for one selected Kid Control entry. Confirm the different effects before use. Limited to 1–60 minutes. Never pauses other rows by a filter.
+
+| Parameter        | Required | Definition                                                                             |
+| ---------------- | -------- | -------------------------------------------------------------------------------------- |
+| `action`         | Yes      | `{"type":"string","enum":["/ip/kid-control/pause","/ip/dns/adlist/pause"]}`            |
+| `minutes`        | Yes      | `{"type":"integer","minimum":1,"maximum":60}`                                          |
+| `id`             | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                      |
+| `confirm_target` | Yes      | Repeat action path, ID or global, and minutes separated by spaces. `{"type":"string"}` |
