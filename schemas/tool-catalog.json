@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1282,
+  "toolCount": 1283,
   "tools": [
     {
       "name": "create_client_check",
@@ -3987,6 +3987,48 @@
           }
         },
         "required": ["action", "id", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "check_qkd_provider",
+      "title": "Check a QKD provider without exporting keys",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Check the QKD store size for an SAE or exercise exactly one key request on an approved test provider. Test requests can consume a key and must not be retried automatically. Only a count leaves the router. No sharing, key export or automatic use. Use status for routine monitoring.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["status", "request-one", "request-by-id"]
+          },
+          "sae_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "key_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "confirm_consumption": {
+            "type": "boolean"
+          },
+          "confirm_target": {
+            "type": "string",
+            "description": "Repeat action, provider ID and any SAE or key ID separated by spaces."
+          }
+        },
+        "required": ["id", "action", "confirm_target"],
         "additionalProperties": false
       }
     },

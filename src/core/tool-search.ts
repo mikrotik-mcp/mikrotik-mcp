@@ -438,6 +438,9 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("system keymat-provider qkd-get-key-with-ids", "check_qkd_provider");
+tableRoutes.set("system keymat-provider qkd-get-key", "check_qkd_provider");
+tableRoutes.set("system keymat-provider qkd-get-status", "check_qkd_provider");
 tableRoutes.set(
   "interface ovpn-server server export-client-configuration",
   "transfer_local_vpn_profile",

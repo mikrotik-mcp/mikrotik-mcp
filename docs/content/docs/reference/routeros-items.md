@@ -18,6 +18,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 - [Temporarily pause a DNS adlist service or Kid Control entry](#pause_routeros_policy)
 - [Change the identity of one managed CAP](#rename_managed_cap)
 - [Request one local wireless association](#manage_radio_association)
+- [Check a QKD provider without exporting keys](#check_qkd_provider)
 
 ## set_routeros_item_enabled
 
@@ -183,3 +184,18 @@ Coordinate push-button WPS on a trusted network, roam a WiFi station to its know
 | `profile`          | No       | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                                                                                                                                                              |
 | `physical_pairing` | No       | `{"type":"boolean"}`                                                                                                                                                                                                           |
 | `confirm_target`   | Yes      | Repeat action and ID, then the AP MAC when applicable, separated by spaces. `{"type":"string"}`                                                                                                                                |
+
+## check_qkd_provider
+
+**Check a QKD provider without exporting keys** · Risk: **dangerous**
+
+Check the QKD store size for an SAE or exercise exactly one key request on an approved test provider. Test requests can consume a key and must not be retried automatically. Only a count leaves the router. No sharing, key export or automatic use. Use status for routine monitoring.
+
+| Parameter             | Required | Definition                                                                                                   |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `id`                  | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}` |
+| `action`              | Yes      | `{"type":"string","enum":["status","request-one","request-by-id"]}`                                          |
+| `sae_id`              | No       | `{"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"}`                                                     |
+| `key_id`              | No       | `{"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"}`                                                     |
+| `confirm_consumption` | No       | `{"type":"boolean"}`                                                                                         |
+| `confirm_target`      | Yes      | Repeat action, provider ID and any SAE or key ID separated by spaces. `{"type":"string"}`                    |

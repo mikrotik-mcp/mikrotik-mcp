@@ -211,3 +211,26 @@ test.each([
     if (client || repeater) expect(cmd).toContain("proplist=status duration=15s");
   },
 );
+
+test.each([
+  ["status", { sae_id: "peer" }, " peer", "qkd-get-status numbers=*A sae-id=peer"],
+  ["request-one", {}, "", "qkd-get-key numbers=*A number=1"],
+  ["request-by-id", { key_id: "key1" }, " key1", "qkd-get-key-with-ids numbers=*A key-ids=key1"],
+] as const)("QKD %s returns a counter only", async (action, options, suffix, expected) => {
+  const input = { action, id: "*A", ...options, confirm_target: `${action} *A${suffix}` };
+  if (action !== "status") expect(await run("check_qkd_provider", input)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("sensitive raw data");
+  expect(await run("check_qkd_provider", { ...input, confirm_consumption: true })).toContain(
+    "count",
+  );
+  expect(command.mock.calls[1]?.[0]).toContain(expected);
+  expect(command.mock.calls[1]?.[0]).not.toContain(":put $reply");
+  const error = await run("check_qkd_provider", { ...input, confirm_consumption: true });
+  expect(error).toMatch(/^Error/);
+  expect(error).not.toContain("sensitive");
+});

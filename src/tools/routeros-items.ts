@@ -617,4 +617,65 @@ export const itemTools: ToolModule = [
       }
     },
   }),
+  defineTool({
+    name: "check_qkd_provider",
+
+    title: "Check a QKD provider without exporting keys",
+    annotations: DANGEROUS,
+    description:
+      "Check the QKD store size for an SAE or exercise exactly one key request on an approved test provider. Test requests can consume a key and must not be retried automatically. Only a count leaves the router. No sharing, key export or automatic use. Use status for routine monitoring.",
+    inputSchema: {
+      id: stableId,
+      action: z.enum(["status", "request-one", "request-by-id"]),
+      sae_id: z
+        .string()
+        .regex(/^[A-Za-z0-9._:-]{1,128}$/)
+        .optional(),
+      key_id: z
+        .string()
+        .regex(/^[A-Za-z0-9._:-]{1,128}$/)
+        .optional(),
+      confirm_consumption: z.boolean().optional(),
+      confirm_target: z
+        .string()
+        .describe("Repeat action, provider ID and any SAE or key ID separated by spaces."),
+    },
+    async handler(a, ctx) {
+      const status = a.action === "status",
+        byId = a.action === "request-by-id";
+      if (
+        status !== (a.sae_id !== undefined) ||
+        byId !== (a.key_id !== undefined) ||
+        (!status && !a.confirm_consumption)
+      )
+        return "Error: Verify the request and confirm any consumption of key material.";
+      if (a.confirm_target !== [a.action, a.id, a.sae_id, a.key_id].filter(Boolean).join(" "))
+        return "Error: Confirm the exact provider request.";
+      if ((await countById("/system keymat-provider", a.id, ctx)) !== 1)
+        return "Error: Provider missing.";
+      const cmd = new Cmd(
+        status
+          ? "/system keymat-provider qkd-get-status"
+          : byId
+            ? "/system keymat-provider qkd-get-key-with-ids"
+            : "/system keymat-provider qkd-get-key",
+      ).set("numbers", a.id);
+      if (status) cmd.set("sae-id", a.sae_id);
+      else if (byId) cmd.set("key-ids", a.key_id);
+      else cmd.set("number", 1);
+      const count = status ? '($reply->"stored-key-count")' : '[:len ($reply->"keys")]';
+      const query = new Cmd(`:local reply [${cmd.build()}]; :put ${count}`);
+      try {
+        const raw = (await executeMikrotikCommand(query.build(), ctx, { maxMs: 15000 })).trim();
+        if (/^\d{1,10}$/.test(raw) && (status || raw === "1"))
+          return JSON.stringify({
+            metric: status ? "stored-key-count" : "test-keys-returned",
+            count: Number(raw),
+          });
+      } catch {
+        /* Suppress key responses, including any transport error. */
+      }
+      return "Error: No verified QKD count. Do not retry a key request automatically.";
+    },
+  }),
 ];
