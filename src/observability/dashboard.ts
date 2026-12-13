@@ -63,6 +63,7 @@ import { DashboardInputError, readOperationBody } from "./bounded-request";
 import { createContext } from "../core/context";
 import { investigationRoutes } from "./investigation-routes";
 import { homeRoutes } from "./home-routes";
+import { logsRoutes } from "./logs-routes";
 import { closeFileSessions, createFilesRoutes, filesAccess } from "./files-routes";
 import { setJobsFile } from "./files-schedules";
 import { setTrashDir } from "./files-trash";
@@ -2017,6 +2018,8 @@ export async function runDashboard(
     if (scriptsResponse) return scriptsResponse;
     const addressListResp = await addressListRoutes(req, url);
     if (addressListResp) return addressListResp;
+    if (url.pathname === "/api/logs" || url.pathname === "/api/logs/routers")
+      return logsRoutes(req, url);
     const filesResp = await filesRoutes(req, url);
     if (filesResp) return filesResp;
     if (url.pathname === "/api/client-checks/network" && req.method === "GET")
