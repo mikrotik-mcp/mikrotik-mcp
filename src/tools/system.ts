@@ -597,4 +597,102 @@ export const systemTools: ToolModule = [
       }
     },
   }),
+  defineTool({
+    name: "request_routeros_installation",
+
+    title: "Review a downgrade, Netinstall cache or selected installation",
+    annotations: DANGEROUS,
+    description:
+      "Prepare Netinstall cache for an architecture, request installation on one verified Netinstall client without automatic reboot, or request a local downgrade and reboot using verified uploaded packages. Installation can erase the target. Require explicit physical recovery and backups for installation or downgrade. Confirm the selected device and target version. A timeout or reboot prompt does not prove success.",
+    inputSchema: {
+      version: z.string().regex(/^7\.\d{1,3}(?:\.\d{1,3})?$/),
+      request: z.discriminatedUnion("action", [
+        z.strictObject({
+          action: z.literal("cache"),
+          arch: z.enum(["arm", "arm64", "mipsbe", "mmips", "ppc", "smips", "tile", "x86"]),
+        }),
+        z.strictObject({
+          action: z.literal("install"),
+          id: z.string().regex(/^\*[0-9A-Fa-f]+$/),
+          mac: z.string().regex(/^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/),
+          backup_verified: z.literal(true),
+          physical_recovery: z.literal(true),
+          confirm_erase: z.literal(true),
+        }),
+        z.strictObject({
+          action: z.literal("downgrade"),
+          packages: z
+            .array(z.string().regex(/^[A-Za-z0-9_.-]+\.npk$/))
+            .min(1)
+            .max(64),
+          backup_verified: z.literal(true),
+          physical_recovery: z.literal(true),
+          confirm_reboot: z.literal(true),
+        }),
+      ]),
+      confirm_target: z
+        .string()
+        .describe(
+          "Repeat action and version, then architecture for cache, ID and MAC for install, or reboot for downgrade. Separate with spaces.",
+        ),
+    },
+    async handler(a, ctx) {
+      const r = a.request;
+      const target = [
+        r.action,
+        a.version,
+        r.action === "cache" ? r.arch : r.action === "install" ? `${r.id} ${r.mac}` : "reboot",
+      ].join(" ");
+      if (a.confirm_target !== target) return "Error: Confirm the exact installation target.";
+      let cmd: Cmd;
+      if (r.action === "cache") {
+        cmd = new Cmd("/tool netinstall cache add").set("arch", r.arch).set("version", a.version);
+      } else if (r.action === "install") {
+        if (!r.backup_verified || !r.physical_recovery || !r.confirm_erase)
+          return "Error: Verify recovery and erase consent.";
+        const check = new Cmd("/tool netinstall devices print count-only where")
+          .set(".id", r.id)
+          .raw("and")
+          .set("mac-address", r.mac);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: Device ID and MAC do not match.";
+        cmd = new Cmd("/tool netinstall devices install")
+          .set("numbers", r.id)
+          .set("version", a.version)
+          .bool("auto-reboot", false);
+      } else {
+        if (!r.backup_verified || !r.physical_recovery || !r.confirm_reboot)
+          return "Error: Verify backups, recovery and reboot.";
+        const read = new Cmd(
+          '/file print as-value proplist=name where name~"[.]npk\\$"',
+        ).jsonResult(true);
+        const raw = await executeMikrotikCommand(read, ctx);
+        try {
+          const rows = z
+            .array(z.object({ name: z.string().min(1) }))
+            .min(1)
+            .max(64)
+            .parse(JSON.parse(raw));
+          const expected = new Set<string>(r.packages);
+          const valid = (s: string) =>
+            s.includes(`-${a.version}-`) || s.endsWith(`-${a.version}.npk`);
+          if (
+            expected.size !== r.packages.length ||
+            expected.size !== rows.length ||
+            new Set(rows.map((x) => x.name)).size !== rows.length ||
+            !rows.some((x) => x.name.startsWith("routeros-")) ||
+            rows.some((x) => !expected.has(x.name) || !valid(x.name))
+          )
+            return "Error: Package inventory or version mismatch.";
+        } catch {
+          return "Error: Cannot verify uploaded packages.";
+        }
+        cmd = new Cmd("/system package downgrade");
+      }
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
+      if (looksLikeError(raw))
+        return "Error: Installation request rejected. Inspect state before retrying.";
+      return "Request sent. Verify console prompts, boot state and installed version independently. Do not retry automatically.";
+    },
+  }),
 ];

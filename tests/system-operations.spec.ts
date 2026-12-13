@@ -153,3 +153,62 @@ test("renewal does not echo credential or transport failures", async () => {
   expect(result).not.toContain("private");
   expect(command).toHaveBeenCalledTimes(2);
 });
+
+test("downgrade refuses unreviewed packages or mixed versions", async () => {
+  const pkg = "routeros-7.20-arm64.npk";
+  const input = {
+    request: {
+      action: "downgrade",
+      packages: [pkg],
+      backup_verified: true,
+      physical_recovery: true,
+      confirm_reboot: true,
+    },
+    version: "7.20",
+    confirm_target: "downgrade 7.20 reboot",
+  };
+  await expect(
+    run("request_routeros_installation", {
+      ...input,
+      request: { ...input.request, confirm_reboot: false },
+    }),
+  ).rejects.toThrow();
+  command
+    .mockResolvedValueOnce(JSON.stringify([{ name: pkg }, { name: "extra-7.19.npk" }]))
+    .mockResolvedValueOnce(JSON.stringify([{ name: pkg }]));
+  expect(await run("request_routeros_installation", input)).toMatch(/^Error/);
+  command.mockResolvedValueOnce("");
+  expect(await run("request_routeros_installation", input)).toContain("sent");
+  expect(command.mock.calls[2]?.[0]).toBe("/system package downgrade");
+});
+test("Netinstall cache does not install and installation never enables auto-reboot", async () => {
+  const input = {
+    version: "7.25.3",
+    request: { action: "cache", arch: "arm64" },
+    confirm_target: "cache 7.25.3 arm64",
+  };
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("");
+  expect(await run("request_routeros_installation", input)).toContain("sent");
+  expect(command.mock.calls[0]?.[0]).toBe("/tool netinstall cache add arch=arm64 version=7.25.3");
+  const install = {
+    ...input,
+    request: {
+      action: "install",
+      id: "*A",
+      mac: "02:11:22:33:44:55",
+      backup_verified: true,
+      physical_recovery: true,
+      confirm_erase: true,
+    },
+    confirm_target: "install 7.25.3 *A 02:11:22:33:44:55",
+  };
+  expect(await run("request_routeros_installation", install)).toMatch(/^Error/);
+  expect(await run("request_routeros_installation", install)).toContain("sent");
+  expect(command.mock.calls[3]?.[0]).toBe(
+    "/tool netinstall devices install numbers=*A version=7.25.3 auto-reboot=no",
+  );
+});
