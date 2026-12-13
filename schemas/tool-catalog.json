@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1226,
+  "toolCount": 1227,
   "tools": [
     {
       "name": "create_client_check",
@@ -3502,6 +3502,32 @@
           }
         },
         "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "reset_interface_counters",
+      "title": "Reset counters on one interface",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reset traffic counters for one stable interface .id from list_interfaces with show_ids. Discards history for that interface. Confirm explicitly. Read fresh values with get_interface_stats.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "confirm"],
         "additionalProperties": false
       }
     },

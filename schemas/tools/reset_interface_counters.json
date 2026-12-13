@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "reset_interface_counters",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$"
+    },
+    "confirm": {
+      "type": "boolean"
+    }
+  },
+  "required": ["id", "confirm"],
+  "additionalProperties": false
+}

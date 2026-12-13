@@ -23,3 +23,13 @@ test("interface exact match, detail and IDs are opt in", async () => {
   );
   expect(command).toHaveBeenCalledTimes(2);
 });
+
+test("resets just one confirmed stable interface ID", async () => {
+  await expect(run("reset_interface_counters", { id: "all", confirm: true })).rejects.toThrow();
+  expect(await run("reset_interface_counters", { id: "*A", confirm: false })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  expect(await run("reset_interface_counters", { id: "*A", confirm: true })).toContain("Error:");
+  expect(await run("reset_interface_counters", { id: "*A", confirm: true })).toContain("accepted");
+  expect(command.mock.calls[2]?.[0]).toBe("/interface reset-counters numbers=*A");
+});

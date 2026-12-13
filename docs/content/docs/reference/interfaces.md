@@ -15,6 +15,7 @@ description: "Generic interface listing and enable/disable (`/interface`)."
 - [List Interface List Members](#list_interface_list_members)
 - [Enable a Network Interface](#enable_interface)
 - [Disable a Network Interface](#disable_interface)
+- [Reset counters on one interface](#reset_interface_counters)
 
 ## list_interfaces
 
@@ -128,3 +129,14 @@ Disable an active interface (`/interface disable [find name=<name>]`) so it stop
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `name`    | Yes      | `{"type":"string"}` |
+
+## reset_interface_counters
+
+**Reset counters on one interface** · Risk: **destructive**
+
+Reset traffic counters for one stable interface .id from list_interfaces with show_ids. Discards history for that interface. Confirm explicitly. Read fresh values with get_interface_stats.
+
+| Parameter | Required | Definition                                        |
+| --------- | -------- | ------------------------------------------------- |
+| `id`      | Yes      | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}` |
+| `confirm` | Yes      | `{"type":"boolean"}`                              |

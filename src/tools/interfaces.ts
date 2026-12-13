@@ -1,7 +1,7 @@
 /** Generic interfaces — `/interface`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
+import { DESTRUCTIVE, WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, whereClause, looksLikeError, isEmpty, quoted } from "../core/routeros";
 
@@ -327,6 +327,28 @@ export const interfaceTools: ToolModule = [
       return isEmpty(details)
         ? `Interface '${a.name}' not found.`
         : `Interface '${a.name}' disabled successfully:\n\n${details}`;
+    },
+  }),
+  defineTool({
+    name: "reset_interface_counters",
+
+    title: "Reset counters on one interface",
+    annotations: DESTRUCTIVE,
+    description:
+      "Reset traffic counters for one stable interface .id from list_interfaces with show_ids. Discards history for that interface. Confirm explicitly. Read fresh values with get_interface_stats.",
+    inputSchema: { id: z.string().regex(/^\*[0-9A-Fa-f]+$/), confirm: z.boolean() },
+    async handler({ id, confirm }, ctx) {
+      if (!confirm) return "Error: Confirm the loss of this interface’s counters.";
+      const count = new Cmd("/interface print count-only where").set(".id", id).build();
+      if ((await executeMikrotikCommand(count, ctx)).trim() !== "1")
+        return "Error: Expected one existing interface.";
+      const result = await executeMikrotikCommand(
+        new Cmd("/interface reset-counters").set("numbers", id).build(),
+        ctx,
+      );
+      return looksLikeError(result)
+        ? "Error: RouterOS rejected counter reset."
+        : `Counter reset accepted for ${id}. Traffic may increment counters immediately.`;
     },
   }),
 ];
