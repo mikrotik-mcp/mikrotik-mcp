@@ -48,6 +48,7 @@
     "---Router configuration---",
     "terminal",
     "scripts",
+    "routeros-inventory",
     "address-lists",
     "files",
     "plan",

@@ -74,6 +74,7 @@ import { workspaceRoutes } from "./workspace-routes";
 import { clientCheckRoutes } from "../client-check/routes";
 import { clientCheckNetwork } from "../client-check/network";
 import { serviceContractRoutes } from "./service-contract-routes";
+import { routerosRoutes } from "./routeros-routes";
 import { operationsRoutes } from "./operations-routes";
 import { openVpnRoutes } from "./openvpn-routes";
 import { startPortalBridge } from "../proxy-portal/bridge";
@@ -2025,6 +2026,7 @@ export async function runDashboard(
 
     const serviceContractResp = await serviceContractRoutes(req, url);
     if (serviceContractResp) return serviceContractResp;
+    if (url.pathname.startsWith("/api/routeros/")) return routerosRoutes(req, url);
     const operationsResp = await operationsRoutes(req, url);
     if (operationsResp) return operationsResp;
     const openVpnResp = await openVpnRoutes(req, url, openVpnHistory);

@@ -2,7 +2,7 @@
   "version": "6.41.0",
   "toolCount": 1312,
   "moduleCount": 191,
-  "dashboardCount": 55,
+  "dashboardCount": 56,
   "modules": [
     {
       "slug": "client-check",
@@ -2543,6 +2543,18 @@
         "src/observability/files-schedules.ts"
       ],
       "reviewScope": "Controls, keys, limits, safety rules and routes checked against source."
+    },
+    {
+      "id": "routeros-inventory",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Synthetic router data only. Applied the screenshot privacy mask and checked the capture.",
+      "reviewedSources": [
+        "ui/observability/routeros-inventory.tsx",
+        "src/observability/routeros-routes.ts"
+      ],
+      "reviewScope": "Menu and router selection, safe projections, pagination and row details."
     },
     {
       "id": "address-lists",

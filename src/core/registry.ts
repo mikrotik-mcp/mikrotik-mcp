@@ -136,7 +136,7 @@ export function isListedTool(server: McpServer, name: string): boolean {
   return boundOf(server).get(name)?.listed !== false;
 }
 
-function toolAccess(server: McpServer, surface: "full" | "core"): ToolAccess {
+export function toolAccess(server: McpServer, surface: "full" | "core"): ToolAccess {
   const bound = boundOf(server);
   return {
     run: (name, args) => bound.get(name)?.callback(args),

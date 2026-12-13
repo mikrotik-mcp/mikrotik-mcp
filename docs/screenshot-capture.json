@@ -480,6 +480,14 @@
       "width": 2380
     },
     {
+      "id": "routeros-inventory",
+      "fullPage": true,
+      "height": 1009,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 990
+    },
+    {
       "id": "address-lists",
       "fullPage": true,
       "height": 997,

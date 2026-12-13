@@ -12,7 +12,7 @@ test("grouped navigation preserves every page exactly once", () => {
   const ids = NAV_GROUPS.flatMap((group) => group.views);
   expect(new Set(ids).size).toBe(ids.length);
   expect([...ids].sort()).toEqual(VIEWS.map((view) => view.id).sort());
-  expect(VIEWS).toHaveLength(55);
+  expect(VIEWS).toHaveLength(56);
   expect(NAV_GROUPS).toHaveLength(8);
   expect(new Set(NAV_GROUPS.map((group) => group.id)).size).toBe(NAV_GROUPS.length);
   for (const group of NAV_GROUPS) {
@@ -68,7 +68,17 @@ const expectedSections: [string, ViewId[]][] = [
   ["security", ["attacks", "vulns", "policies"]],
   [
     "configuration",
-    ["terminal", "files", "scripts", "address-lists", "explain", "plan", "txn", "drift"],
+    [
+      "terminal",
+      "files",
+      "scripts",
+      "routeros-inventory",
+      "address-lists",
+      "explain",
+      "plan",
+      "txn",
+      "drift",
+    ],
   ],
   ["recovery", ["snapshots", "backups", "s3", "router-migration", "recovery-lab"]],
   ["workspace", ["prompts", "memory", "feedback", "modules", "access", "config", "releases"]],

@@ -3,6 +3,7 @@ import { NAVIGATION_SECTIONS, PAGE_SEARCH_TERMS } from "./navigation-sections";
 export type ViewId =
   | "terminal"
   | "scripts"
+  | "routeros-inventory"
   | "address-lists"
   | "files"
   | "bandwidth"
@@ -153,6 +154,11 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     id: "scripts",
     label: "Scripts",
     sub: "Router scripts, running jobs and environment variables",
+  },
+  {
+    id: "routeros-inventory",
+    label: "RouterOS Inventory",
+    sub: "Browse RouterOS tables and settings by menu",
   },
   {
     id: "address-lists",
