@@ -44,36 +44,38 @@ const Wave = memo(({ bins, peak }: { bins: Bins; peak: number }) => {
     return `${line} C${x - 3} ${previous} ${x - 3} ${40 - h} ${x} ${40 - h} S${x + 3} ${valley} ${x + 6} ${valley}`;
   }, "M0 40");
   return (
-    <svg className="lt-wave" viewBox="0 0 720 46" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop stopColor="currentColor" stopOpacity=".85" />
-          <stop offset="1" stopColor="currentColor" stopOpacity=".06" />
-        </linearGradient>
-      </defs>
-      <path d={`${path} V41 H0 Z`} fill={`url(#${id})`} />
-      <path
-        d={path}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.45"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-      {bins.map((b, i) =>
-        b.error || b.warning ? (
-          <circle
-            key={b.time}
-            cx={i * 12 + 6}
-            cy={40 - heights[i]!}
-            r={b.error ? 3.3 : 2.6}
-            fill={b.error ? "var(--destructive)" : "var(--warning)"}
-            stroke="var(--surface-2)"
-            strokeWidth="1.1"
+    <>
+      <svg className="lt-wave" viewBox="0 0 720 46" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+            <stop stopColor="currentColor" stopOpacity=".85" />
+            <stop offset="1" stopColor="currentColor" stopOpacity=".06" />
+          </linearGradient>
+        </defs>
+        <path d={`${path} V41 H0 Z`} fill={`url(#${id})`} />
+        <path
+          d={path}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.45"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      {bins.map((bin, i) =>
+        bin.error || bin.warning ? (
+          <i
+            key={bin.time}
+            className="lt-marker"
+            data-level={bin.error ? "error" : "warning"}
+            style={{
+              left: `${((i + 0.5) / 60) * 100}%`,
+              top: `${((40 - heights[i]!) / 46) * 100}%`,
+            }}
           />
         ) : null,
       )}
-    </svg>
+    </>
   );
 });
 
@@ -87,6 +89,7 @@ type TimelineProps = {
   select: (names: string[]) => void;
   toggle: (name: string) => void;
   reload: () => void;
+  preview: LogRow | null;
   range: LogRange | null;
   onRange: (range: LogRange | null) => void;
 };
@@ -102,6 +105,7 @@ export function LogTimeline({
   select,
   toggle,
   reload,
+  preview,
   range,
   onRange,
 }: TimelineProps) {
@@ -115,7 +119,7 @@ export function LogTimeline({
           row.timestamp !== null && row.timestamp >= last - 295000 && row.timestamp <= last + 5000,
       ));
   const [search, find] = useState("");
-  const [cursor, point] = useState<number | null>(null);
+  const [hover, point] = useState<number | null>(null);
   const [drag, begin] = useState<{ index: number; last: number; step: number } | null>(null);
   const end = drag?.last ?? last;
   const step = drag?.step ?? (history ? historyStep(all, end) : 5000);
@@ -137,6 +141,8 @@ export function LogTimeline({
     (name) => !selected.includes(name) && name.toLowerCase().includes(search.trim().toLowerCase()),
   );
   const start = bins[0]!.time;
+  const linked = preview?.timestamp == null ? -1 : Math.floor((preview.timestamp - start) / step);
+  const cursor = hover ?? (linked >= 0 && linked < 60 ? linked : null);
   const current = cursor === null ? null : bins[cursor];
   const focus = drag && current ? logRange(bins[drag.index]!.time, current.time, step) : range;
   const sum = (key: "warning" | "error" | "total") => bins.reduce((count, b) => count + b[key], 0);
@@ -232,7 +238,12 @@ export function LogTimeline({
           const source = data.get(name);
           const count = points.reduce((n, b) => n + b.total, 0);
           return (
-            <div key={name} className="lt-grid lt-track" style={traceColor(index)}>
+            <div
+              key={name}
+              className="lt-grid lt-track"
+              data-linked={preview?.device === name || undefined}
+              style={traceColor(index)}
+            >
               <label className="lt-label">
                 <Checkbox checked onCheckedChange={() => toggle(name)} aria-label={name} />
                 <Router size={16} />
@@ -358,7 +369,13 @@ export function LogTimeline({
               {time.format(range.start)} – {time.format(range.end)}
             </button>
           )}
-          <span>{current ? label(cursor!) : "Drag across the traces to filter time"}</span>
+          <span>
+            {current
+              ? label(cursor!)
+              : preview
+                ? "Outside this time window"
+                : "Drag across the traces to filter time"}
+          </span>
           <span>
             {history ? "Buffered history" : "Last 5 minutes"} · {step / 1000}s intervals
           </span>

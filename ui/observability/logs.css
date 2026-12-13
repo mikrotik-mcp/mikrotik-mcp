@@ -22,20 +22,16 @@
   }
   .log-view [data-level] {
     --log-color: var(--muted-foreground);
-    --log-height: 25%;
   }
   .log-view [data-level="critical"],
   .log-view [data-level="error"] {
     --log-color: var(--destructive);
-    --log-height: 100%;
   }
   .log-view [data-level="warning"] {
     --log-color: var(--warning);
-    --log-height: 75%;
   }
   .log-view [data-level="info"] {
     --log-color: var(--chart-1);
-    --log-height: 46%;
   }
   .log-filters,
   .log-controls {
@@ -54,7 +50,7 @@
     position: relative;
   }
   .log-columns {
-    grid-template-columns: 76px minmax(85px, 16%) 76px minmax(0, 1fr);
+    grid-template-columns: 116px minmax(90px, 14%) 90px minmax(78px, 11%) minmax(0, 1fr);
     padding-right: 44px;
   }
   .log-time {
@@ -62,10 +58,10 @@
     font-size: 12px;
     color: var(--text-secondary);
   }
-  .log-time small,
-  .log-message small {
-    display: block;
-    line-height: 1.55;
+  .log-time small {
+    font-size: 10px;
+    color: var(--muted-foreground);
+    margin-left: 7px;
   }
   .log-device {
     color: var(--foreground);
@@ -79,13 +75,6 @@
     font-size: 12px;
     font-weight: 550;
     text-transform: capitalize;
-  }
-  .log-level::before {
-    content: "";
-    height: 6px;
-    width: 6px;
-    background: currentColor;
-    border-radius: 50%;
   }
   .log-message {
     min-width: 0;
@@ -130,7 +119,7 @@
     color: var(--foreground);
     user-select: text;
   }
-  @container logs (max-width: 650px) {
+  @container logs (max-width: 730px) {
     .log-columns.monitor-thead {
       display: none;
     }
@@ -142,8 +131,11 @@
     .log-time small {
       display: none;
     }
+    .log-topic {
+      grid-column: 1/2;
+    }
     .log-message {
-      grid-column: 1/-1;
+      grid-column: 2/-1;
     }
     .log-star {
       top: 22px;
@@ -513,5 +505,190 @@
   }
   .lt-tracks[data-single="true"] .lt-plot {
     height: 70px;
+  }
+}
+.lt-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 100%;
+  width: 6px;
+  height: 6px;
+  pointer-events: none;
+  background: var(--log-color);
+  box-shadow:
+    0 0 0 1px var(--surface-2),
+    0 0 7px color-mix(in srgb, var(--log-color) 45%, transparent);
+}
+.lt-marker[data-level="error"] {
+  width: 7px;
+  height: 7px;
+}
+.lt-track[data-linked] {
+  background: color-mix(in srgb, var(--trace) 11%, transparent);
+}
+.lt-track[data-linked] .lt-label strong {
+  color: var(--trace);
+}
+.log-stream-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.log-stream-title svg {
+  color: var(--sig);
+}
+.log-workspace .monitor-panel-head {
+  padding: 12px 16px 9px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+}
+.log-workspace .monitor-panel-extra {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+.log-find-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.log-find-wrap .log-count {
+  font: 11px var(--font-mt);
+  white-space: nowrap;
+}
+.log-find-wrap .log-find {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+}
+.log-filters {
+  padding: 0 16px 10px;
+}
+.log-columns.monitor-row {
+  min-height: 40px;
+  padding-block: 6px;
+}
+.log-level {
+  border-radius: 6px;
+  padding: 2px 6px;
+  background: color-mix(in srgb, var(--log-color) 8%, transparent);
+  font-size: 11px;
+  line-height: 18px;
+}
+.log-level svg {
+  flex: none;
+}
+.log-topic {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font: 11px var(--font-mt);
+}
+.log-message {
+  font: 12px/1.6 var(--font-mt);
+}
+.log-item:hover {
+  background: color-mix(in srgb, var(--trace) 6%, transparent);
+}
+.log-view .log-item[data-hit] {
+  box-shadow: inset 3px 0 var(--warning);
+}
+.log-view[data-compact="true"] .lt-plot {
+  height: 30px;
+}
+.log-view[data-compact="true"] .lt-head {
+  padding-block: 5px;
+}
+.log-view[data-compact="true"] .lt-foot {
+  padding-block: 4px;
+}
+.log-view[data-compact="true"] .lt-marker {
+  height: 4px;
+  width: 4px;
+}
+.log-view[data-compact="true"] .monitor-row {
+  min-height: 30px;
+  padding-block: 3px;
+}
+.log-view[data-compact="true"] .log-item:not([data-hit]) .log-message > span {
+  -webkit-line-clamp: 1;
+}
+@container logs (min-width:751px) {
+  .log-view .monitor-head {
+    align-items: center;
+    padding-right: 42px;
+  }
+  .log-view .monitor-head-main {
+    flex-direction: row;
+    align-items: center;
+    gap: 18px;
+    flex-basis: auto;
+  }
+  .log-view .monitor-eyebrow {
+    display: none;
+  }
+  .log-view .monitor-status-sm {
+    font-size: 12px;
+  }
+  .log-view .monitor-head .monitor-icon-btn {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+@container logs (max-width:965px) {
+  .log-workspace .monitor-panel-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .log-workspace .monitor-panel-title {
+    display: none;
+  }
+  .log-find-wrap {
+    flex-wrap: wrap;
+  }
+  .log-find-wrap .log-find {
+    flex-basis: 100%;
+  }
+  .log-find-wrap .log-count {
+    margin-left: auto;
+  }
+}
+@container logs (max-width:730px) {
+  .log-columns.monitor-row {
+    padding: 10px 38px 10px 12px;
+    gap: 6px 9px;
+  }
+  .log-workspace .monitor-panel-head {
+    padding: 4px 10px 8px;
+  }
+  .log-item .log-star {
+    top: 20px;
+  }
+  .log-device {
+    font-size: 12px;
+  }
+  .log-time,
+  .log-topic {
+    font-size: 10px;
+  }
+  .log-topic {
+    max-width: 62px;
+    align-self: start;
+    margin-top: 3px;
+  }
+  .log-message {
+    font-size: 11px;
+  }
+  .log-level {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .lt-label svg:not(button svg) {
+    display: none;
   }
 }

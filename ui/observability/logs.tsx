@@ -3,6 +3,13 @@ import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
   Copy,
+  Terminal,
+  TriangleAlert,
+  OctagonAlert,
+  Info,
+  Bug,
+  ChevronsDownUp,
+  ChevronsUpDown,
   ChevronDown,
   ChevronUp,
   Filter,
@@ -42,6 +49,23 @@ const clock = new Intl.DateTimeFormat("en-GB", {
   hour12: false,
 });
 const date = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric" });
+const symbols = {
+  warning: TriangleAlert,
+  error: OctagonAlert,
+  critical: OctagonAlert,
+  info: Info,
+  debug: Bug,
+  other: Info,
+};
+function LogLevel({ row, pattern }: { row: LogRow; pattern: RegExp | null }) {
+  const Icon = symbols[row.level];
+  return (
+    <span className="log-level" data-level={row.level}>
+      <Icon size={13} />
+      {highlighted(row.level, pattern)}
+    </span>
+  );
+}
 const windows = [
   { value: "0", label: "All times" },
   { value: "5", label: "Last 5 min" },
@@ -296,6 +320,8 @@ export function LogsView() {
     pause,
     reload,
   } = useSources();
+  const [previewKey, preview] = useState("");
+  const [compact, condense] = useState(false);
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<FindOptions>({
     matchCase: false,
@@ -420,7 +446,7 @@ export function LogsView() {
           ? "Connecting"
           : "Live";
   return (
-    <div className="log-view">
+    <div className="log-view" data-compact={compact}>
       <PageIntro
         small
         live={status === "Live"}
@@ -428,9 +454,17 @@ export function LogsView() {
           paused || !selected.length ? "default" : problems ? "warn" : healthy ? "good" : "brand"
         }
         title={status}
-        lead={`${healthy} of ${selected.length} routers · WebSocket${last ? ` · Updated ${clock.format(last)}` : ""}`}
+        lead={`${healthy}/${selected.length} connected${last ? ` · Updated ${clock.format(last)}` : ""}`}
         controls={
           <>
+            <MonitorButton
+              icon={compact ? <ChevronsUpDown /> : <ChevronsDownUp />}
+              aria-pressed={compact}
+              onClick={() => condense(!compact)}
+              title="Toggle compact traces and rows"
+            >
+              {compact ? "Expand" : "Compact"}
+            </MonitorButton>
             <MonitorButton
               icon={paused ? <Play /> : <Pause />}
               variant={paused ? "primary" : "glass"}
@@ -460,15 +494,118 @@ export function LogsView() {
         select={select}
         toggle={toggle}
         reload={reload}
+        preview={previewKey ? (matches.find((row) => row.key === previewKey) ?? null) : null}
         range={slice}
         onRange={focusSlice}
       />
       <div className="log-workspace">
         <MonitorPanel
           flush
-          title="Router messages"
+          title={
+            <span className="log-stream-title">
+              <Terminal size={16} />
+              Stream
+            </span>
+          }
           extra={
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="log-find-wrap">
+              {" "}
+              <div
+                className="term-findb log-find"
+                role="search"
+                data-invalid={pattern === "invalid" || undefined}
+              >
+                <div ref={field} className="term-findb-f">
+                  <SearchInput
+                    size="sm"
+                    mono
+                    invalid={pattern === "invalid"}
+                    value={query}
+                    placeholder="Find in logs"
+                    spellCheck={false}
+                    label="Find in logs"
+                    onChange={search}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        step(event.shiftKey ? -1 : 1);
+                      }
+                      if (event.key === "Escape") search("");
+                    }}
+                  />
+                </div>
+                <span
+                  className="c"
+                  title="Matching entries"
+                  data-empty={(Boolean(query) && !hits.length) || undefined}
+                >
+                  {pattern === "invalid"
+                    ? "bad pattern"
+                    : `${hits.length ? position + 1 : 0} / ${hits.length}`}
+                </span>
+                {(
+                  [
+                    ["matchCase", "Aa", "Match case"],
+                    ["words", "W", "Whole words"],
+                    ["regex", ".*", "Regular expression"],
+                  ] as const
+                ).map(([name, label, title]) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="o"
+                    title={title}
+                    aria-label={title}
+                    aria-pressed={options[name]}
+                    onClick={() => {
+                      jump("");
+                      setOptions((old) => ({ ...old, [name]: !old[name] }));
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="term-ib"
+                  title="Show only matching entries"
+                  aria-label="Show only matching entries"
+                  aria-pressed={filter}
+                  data-on={filter || undefined}
+                  onClick={() => setFilter(!filter)}
+                >
+                  <Filter size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="term-ib"
+                  title="Previous (Shift+Enter)"
+                  aria-label="Previous"
+                  disabled={!hits.length}
+                  onClick={() => step(-1)}
+                >
+                  <ChevronUp size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="term-ib"
+                  title="Next (Enter)"
+                  aria-label="Next"
+                  disabled={!hits.length}
+                  onClick={() => step(1)}
+                >
+                  <ChevronDown size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="term-ib"
+                  title="Clear (Esc)"
+                  aria-label="Clear search"
+                  onClick={() => search("")}
+                >
+                  <X size={15} />
+                </button>
+              </div>
               {(earlier.length > 0 || loading) && (
                 <MonitorButton
                   size="sm"
@@ -487,102 +624,6 @@ export function LogsView() {
           }
         >
           <div className="log-filters">
-            <div
-              className="term-findb log-find"
-              role="search"
-              data-invalid={pattern === "invalid" || undefined}
-            >
-              <div ref={field} className="term-findb-f">
-                <SearchInput
-                  size="sm"
-                  mono
-                  invalid={pattern === "invalid"}
-                  value={query}
-                  placeholder="Find in logs"
-                  spellCheck={false}
-                  label="Find in logs"
-                  onChange={search}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      step(event.shiftKey ? -1 : 1);
-                    }
-                    if (event.key === "Escape") search("");
-                  }}
-                />
-              </div>
-              <span
-                className="c"
-                title="Matching entries"
-                data-empty={(Boolean(query) && !hits.length) || undefined}
-              >
-                {pattern === "invalid"
-                  ? "bad pattern"
-                  : `${hits.length ? position + 1 : 0} / ${hits.length}`}
-              </span>
-              {(
-                [
-                  ["matchCase", "Aa", "Match case"],
-                  ["words", "W", "Whole words"],
-                  ["regex", ".*", "Regular expression"],
-                ] as const
-              ).map(([name, label, title]) => (
-                <button
-                  key={name}
-                  type="button"
-                  className="o"
-                  title={title}
-                  aria-label={title}
-                  aria-pressed={options[name]}
-                  onClick={() => {
-                    jump("");
-                    setOptions((old) => ({ ...old, [name]: !old[name] }));
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="term-ib"
-                title="Show only matching entries"
-                aria-label="Show only matching entries"
-                aria-pressed={filter}
-                data-on={filter || undefined}
-                onClick={() => setFilter(!filter)}
-              >
-                <Filter size={14} />
-              </button>
-              <button
-                type="button"
-                className="term-ib"
-                title="Previous (Shift+Enter)"
-                aria-label="Previous"
-                disabled={!hits.length}
-                onClick={() => step(-1)}
-              >
-                <ChevronUp size={15} />
-              </button>
-              <button
-                type="button"
-                className="term-ib"
-                title="Next (Enter)"
-                aria-label="Next"
-                disabled={!hits.length}
-                onClick={() => step(1)}
-              >
-                <ChevronDown size={15} />
-              </button>
-              <button
-                type="button"
-                className="term-ib"
-                title="Clear (Esc)"
-                aria-label="Clear search"
-                onClick={() => search("")}
-              >
-                <X size={15} />
-              </button>
-            </div>
             <div className="log-controls">
               <MonitorButton
                 icon={<Star fill={starred ? "currentColor" : "none"} />}
@@ -642,6 +683,7 @@ export function LogsView() {
           {matches.length ? (
             <LogList
               key={JSON.stringify([selected, query, topic, level, windowMinutes, starred, reverse])}
+              preview={preview}
               routers={routers}
               matches={matches}
               stars={stars}
@@ -748,6 +790,7 @@ export function LogsView() {
 }
 
 function LogList({
+  preview,
   routers,
   matches,
   stars,
@@ -758,6 +801,7 @@ function LogList({
   toggleStar,
   selectRow,
 }: {
+  preview: (key: string) => void;
   routers: string[];
   matches: LogRow[];
   stars: Set<string>;
@@ -783,15 +827,20 @@ function LogList({
   return (
     <div className="log-list">
       <div className="log-columns monitor-thead">
-        <span>Time · local</span>
+        <span>Local time</span>
         <span>Router</span>
         <span>Level</span>
+        <span>Topic</span>
         <span>Message</span>
       </div>
       {matches.slice(0, count).map((row) => (
         <div
           key={row.key}
           className="log-item"
+          onMouseEnter={() => preview(row.key)}
+          onMouseLeave={() => preview("")}
+          onFocus={() => preview(row.key)}
+          onBlur={() => preview("")}
           style={traceColor(routers.indexOf(row.device))}
           data-hit={active === row.key || undefined}
           ref={active === row.key ? selected : null}
@@ -801,23 +850,21 @@ function LogList({
             data-selected={current === row || undefined}
             onClick={() => selectRow(row.key)}
           >
-            <span className="log-time">
+            <span className="log-time" title={row.time}>
               {row.timestamp === null ? row.time : clock.format(row.timestamp)}
               <small>{row.timestamp === null ? "Router time" : date.format(row.timestamp)}</small>
             </span>
             <span className="log-device" title={row.device}>
               {highlighted(row.device, pattern)}
             </span>
-            <span className="log-level" data-level={row.level}>
-              {highlighted(row.level, pattern)}
+            <LogLevel row={row} pattern={pattern} />
+            <span className="log-topic" title={row.topics.join(" · ")}>
+              {highlighted(
+                row.topics.filter((t) => !levels.some((l) => l === t)).join(" · ") || "—",
+                pattern,
+              )}
             </span>
             <span className="log-message">
-              <small>
-                {highlighted(
-                  row.topics.filter((t) => !levels.some((l) => l === t)).join(" · "),
-                  pattern,
-                )}
-              </small>
               <span dir="auto">{highlighted(row.message, pattern)}</span>
             </span>
           </button>
