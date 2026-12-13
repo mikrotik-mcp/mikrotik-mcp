@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1306,
+  "toolCount": 1307,
   "tools": [
     {
       "name": "create_client_check",
@@ -45348,6 +45348,33 @@
           }
         },
         "required": ["id", "confirm"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "reset_diagnostic_log_fixture",
+      "title": "Reset a detached synthetic log fixture",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Clear only the dedicated mcp-fixture memory action after a logging test. Requires comment 'MCP test fixture', no attached rules and only exact 'MCP diagnostic test' messages. Confirm the expected number of synthetic lines. Cannot target production logs, default buffers or arbitrary actions.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "expected_lines": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "confirm_fixture": {
+            "type": "string",
+            "const": "mcp-fixture"
+          }
+        },
+        "required": ["expected_lines", "confirm_fixture"],
         "additionalProperties": false
       }
     },

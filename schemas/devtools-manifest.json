@@ -2567,7 +2567,8 @@
         "add_logging_action",
         "list_logging_actions",
         "remove_logging_action",
-        "update_logging_rule"
+        "update_logging_rule",
+        "reset_diagnostic_log_fixture"
       ]
     },
     {
@@ -14072,6 +14073,14 @@
     },
     {
       "name": "update_logging_rule",
+      "module": "logging",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "reset_diagnostic_log_fixture",
       "module": "logging",
       "group": "System & Ops",
       "noDevice": false,

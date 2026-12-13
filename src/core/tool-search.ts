@@ -438,6 +438,7 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("system logging action clear", "reset_diagnostic_log_fixture");
 tableRoutes.set("iot lora send", "test_lora_lab_transmitter");
 tableRoutes.set("ip hotspot active login", "redeem_hotspot_voucher");
 tableRoutes.set("iot bluetooth decode-ad", "decode_bluetooth_sensor_sample");

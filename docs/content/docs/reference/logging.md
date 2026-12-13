@@ -12,6 +12,7 @@ description: "Logging rules + actions: where each topic is logged (`/system logg
 - [List System Logging Actions](#list_logging_actions)
 - [Remove System Logging Action](#remove_logging_action)
 - [Edit a logging rule](#update_logging_rule)
+- [Reset a detached synthetic log fixture](#reset_diagnostic_log_fixture)
 
 ## add_logging_rule
 
@@ -111,3 +112,14 @@ Edit topics, action, prefix or regex on a single existing logging rule. Check th
 | `regex`    | No       | `{"type":"string"}`                                                         |
 | `comment`  | No       | `{"type":"string"}`                                                         |
 | `disabled` | No       | `{"type":"boolean"}`                                                        |
+
+## reset_diagnostic_log_fixture
+
+**Reset a detached synthetic log fixture** · Risk: **dangerous**
+
+Clear only the dedicated mcp-fixture memory action after a logging test. Requires comment 'MCP test fixture', no attached rules and only exact 'MCP diagnostic test' messages. Confirm the expected number of synthetic lines. Cannot target production logs, default buffers or arbitrary actions.
+
+| Parameter         | Required | Definition                                     |
+| ----------------- | -------- | ---------------------------------------------- |
+| `expected_lines`  | Yes      | `{"type":"integer","minimum":1,"maximum":100}` |
+| `confirm_fixture` | Yes      | `{"type":"string","const":"mcp-fixture"}`      |

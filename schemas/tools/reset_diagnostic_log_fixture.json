@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "reset_diagnostic_log_fixture",
+  "type": "object",
+  "properties": {
+    "expected_lines": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "confirm_fixture": {
+      "type": "string",
+      "const": "mcp-fixture"
+    }
+  },
+  "required": ["expected_lines", "confirm_fixture"],
+  "additionalProperties": false
+}

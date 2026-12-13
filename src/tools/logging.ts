@@ -292,4 +292,46 @@ export const systemLoggingTools: ToolModule = [
       return "Edit accepted. Read the row again to confirm effective values.";
     },
   }),
+  defineTool({
+    name: "reset_diagnostic_log_fixture",
+
+    title: "Reset a detached synthetic log fixture",
+    annotations: DANGEROUS,
+    description:
+      "Clear only the dedicated mcp-fixture memory action after a logging test. Requires comment 'MCP test fixture', no attached rules and only exact 'MCP diagnostic test' messages. Confirm the expected number of synthetic lines. Cannot target production logs, default buffers or arbitrary actions.",
+    inputSchema: {
+      expected_lines: z.number().int().min(1).max(100),
+      confirm_fixture: z.literal("mcp-fixture"),
+    },
+    async handler(a, ctx) {
+      const target = "mcp-fixture";
+      const count = new Cmd("/log print count-only where").set("buffer", target).build();
+      const checks = [
+        [
+          new Cmd("/system logging action print count-only where")
+            .set("name", target)
+            .raw("and target=memory and default=no and")
+            .set("comment", "MCP test fixture")
+            .build(),
+          "1",
+        ],
+        [new Cmd("/system logging print count-only where").set("action", target).build(), "0"],
+        [count, String(a.expected_lines)],
+        [
+          new Cmd(count).raw("and").set("message", "MCP diagnostic test").build(),
+          String(a.expected_lines),
+        ],
+      ] as const;
+      for (const [query, expected] of checks)
+        if ((await executeMikrotikCommand(query, ctx)).trim() !== expected)
+          return "Error: Expected a detached fixture with only the confirmed synthetic messages.";
+      const raw = await executeMikrotikCommand(
+        new Cmd("/system logging action clear").set("action", target).build(),
+        ctx,
+      );
+      if (looksLikeError(raw) || (await executeMikrotikCommand(count, ctx)).trim() !== "0")
+        return "Error: Could not verify the diagnostic fixture reset.";
+      return "Verified the synthetic logging fixture is empty.";
+    },
+  }),
 ];

@@ -41,3 +41,28 @@ test("update_logging_rule stops on missing targets and RouterOS rejection", asyn
   expect(await run("update_logging_rule", input)).toContain("rejected");
   expect(command.mock.calls[2]?.[0]).toBe("/system logging set numbers=*B !comment");
 });
+
+test("fixture cleanup refuses other buffers, attached rules and mixed messages", async () => {
+  const name = "reset_diagnostic_log_fixture",
+    input = { expected_lines: 2, confirm_fixture: "mcp-fixture" };
+  await expect(run(name, { ...input, confirm_fixture: "memory" })).rejects.toThrow();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(await run(name, input)).toMatch(/^Error/);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce("1");
+  expect(await run(name, input)).toMatch(/^Error/);
+  expect(command.mock.calls.some(([s]) => s.includes("action clear"))).toBe(false);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(await run(name, input)).toContain("empty");
+  expect(command.mock.calls[9]?.[0]).toContain('message="MCP diagnostic test"');
+  expect(command.mock.calls[10]?.[0]).toBe("/system logging action clear action=mcp-fixture");
+});
