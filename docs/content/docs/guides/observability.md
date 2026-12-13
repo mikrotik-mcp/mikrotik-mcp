@@ -150,6 +150,12 @@ It is on by default and needs no token, so anyone who can open the dashboard can
 
 See the [files guide](/docs/guides/files).
 
+## Router logs
+
+Open [Logs](/docs/dashboard/logs) to inspect RouterOS messages. Each selected router has its own WebSocket, separate from the tool event stream. Enable WebSocket upgrades on reverse proxies. The server shares a continuous SSH follow command among viewers of the same router. It stops the command when the last viewer leaves.
+
+For local development, run `bun run start:all --dashboard --dashboard-port 9091 --config ./devices.json --mcp-port 8001` from the repository. The built dashboard is available at `http://127.0.0.1:9091/#logs`. Use `http://127.0.0.1:9191/#logs` for Vite hot reload. The MCP endpoint listens on port 8001 in this example.
+
 ## Run the dashboard on another machine
 
 `mikrotik-mcp dashboard --server <url>` serves the dashboard on a machine that
@@ -248,22 +254,25 @@ imported lazily — `bun:sqlite` is only loaded when the dashboard is enabled.
 
 The dashboard is backed by a small JSON API on the same port (handy for scripts):
 
-| Endpoint                                                             | Returns                                                             |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `GET /api/stats?window=<ms>&buckets=<n>`                             | Computed analytics over the window.                                 |
-| `GET /api/events?limit&offset&tool&risk&device&status&q&since&until` | Filtered, paginated events.                                         |
-| `GET /api/event/:id`                                                 | One saved event, subject to capture/redaction/truncation settings.  |
-| `GET /api/meta`                                                      | Filter facets (tools/devices), totals, live-client count.           |
-| `GET /api/devices`                                                   | Configured devices + SSH connectivity status + activity.            |
-| `GET /api/config`                                                    | Effective runtime config, secrets redacted.                         |
-| `POST /api/reload`                                                   | `{}` reloads config live; `{hard:true}` restarts the process.       |
-| `GET /api/releases`                                                  | Every published release + relation to the running version.          |
-| `POST /api/upgrade`                                                  | `{version}` installs that version globally, then self-restarts.     |
-| `GET /api/stream`                                                    | **WebSocket** — pushes `{type:"event", event}` for every new call.  |
-| `GET /api/sse`                                                       | **Server-Sent Events** — same event stream as a fallback transport. |
-| `GET /health`                                                        | Liveness probe (`OK`).                                              |
+| Endpoint                                                             | Returns                                                                                |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /api/stats?window=<ms>&buckets=<n>`                             | Computed analytics over the window.                                                    |
+| `GET /api/events?limit&offset&tool&risk&device&status&q&since&until` | Filtered, paginated events.                                                            |
+| `GET /api/event/:id`                                                 | One saved event, subject to capture/redaction/truncation settings.                     |
+| `GET /api/meta`                                                      | Filter facets (tools/devices), totals, live-client count.                              |
+| `GET /api/devices`                                                   | Configured devices + SSH connectivity status + activity.                               |
+| `GET /api/config`                                                    | Effective runtime config, secrets redacted.                                            |
+| `POST /api/reload`                                                   | `{}` reloads config live; `{hard:true}` restarts the process.                          |
+| `GET /api/releases`                                                  | Every published release + relation to the running version.                             |
+| `POST /api/upgrade`                                                  | `{version}` installs that version globally, then self-restarts.                        |
+| `GET /api/logs/routers`                                              | Routers permitted by the active log read scope and the default selection.              |
+| `GET /api/logs/live?device=...`                                      | **WebSocket** pushes a `snapshot` followed by `append` frames with `rows` and `total`. |
+| `GET /api/logs?device=...&before=...`                                | Read one page before a record ID. Omit `before` for a current snapshot.                |
+| `GET /api/stream`                                                    | **WebSocket** — pushes `{type:"event", event}` for every new call.                     |
+| `GET /api/sse`                                                       | **Server-Sent Events** — same event stream as a fallback transport.                    |
+| `GET /health`                                                        | Liveness probe (`OK`).                                                                 |
 
-The front-end connects over the Bun-native WebSocket by default and falls back
+The tool event feed connects over the Bun-native WebSocket by default and falls back
 to SSE automatically if the upgrade fails. All routes require the bearer token
 when one is configured (the WebSocket/SSE read it from `?token=`).
 
