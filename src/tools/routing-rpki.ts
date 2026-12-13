@@ -185,4 +185,33 @@ export const routingRpkiTools: ToolModule = [
       return `RPKI session '${a.session_id}' ${a.enabled ? "enabled" : "disabled"}.`;
     },
   }),
+  defineTool({
+    name: "query_rpki_prefix",
+
+    title: "Query an RPKI prefix or validate its origin AS",
+    annotations: READ,
+    description:
+      "Query local RPKI records for an IPv4 or IPv6 prefix in a named group. Supply origin_as to check origin validity instead. Exact matching applies only to queries. An empty result is not proof of validity.",
+    inputSchema: {
+      group: z.string().min(1).max(128),
+      prefix: z.union([z.cidrv4(), z.cidrv6()]),
+      origin_as: z.number().int().min(1).max(4294967295).optional(),
+      exact: z.boolean().default(false),
+    },
+    async handler(a, ctx) {
+      if (a.origin_as !== undefined && a.exact)
+        return "Error: exact is available only for queries.";
+      const cmd = new Cmd(
+        a.origin_as === undefined ? "/routing rpki rpki-query" : "/routing rpki rpki-check",
+      )
+        .set("group", a.group)
+        .set("prefix", a.prefix)
+        .opt("origin-as", a.origin_as);
+      if (a.exact) cmd.raw("exact");
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      if (looksLikeError(result))
+        return "Error: RPKI lookup failed. Verify group and router support.";
+      return result.trim().slice(0, 8192) || "No RPKI data returned.";
+    },
+  }),
 ];

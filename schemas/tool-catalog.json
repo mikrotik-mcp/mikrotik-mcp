@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1256,
+  "toolCount": 1257,
   "tools": [
     {
       "name": "create_client_check",
@@ -21620,6 +21620,53 @@
           }
         },
         "required": ["session_id", "enabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_rpki_prefix",
+      "title": "Query an RPKI prefix or validate its origin AS",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Query local RPKI records for an IPv4 or IPv6 prefix in a named group. Supply origin_as to check origin validity instead. Exact matching applies only to queries. An empty result is not proof of validity.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "prefix": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              }
+            ]
+          },
+          "origin_as": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "exact": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["group", "prefix", "exact"],
         "additionalProperties": false
       }
     },

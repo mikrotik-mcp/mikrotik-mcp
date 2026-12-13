@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1256,
+  "toolCount": 1257,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -898,7 +898,8 @@
         "add_rpki_session",
         "update_rpki_session",
         "remove_rpki_session",
-        "set_rpki_session_enabled"
+        "set_rpki_session_enabled",
+        "query_rpki_prefix"
       ]
     },
     {

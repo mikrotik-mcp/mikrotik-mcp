@@ -438,6 +438,8 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("routing rpki rpki-check", "query_rpki_prefix");
+tableRoutes.set("routing rpki rpki-query", "query_rpki_prefix");
 tableRoutes.set("interface lte esim set-nickname", "manage_lte_esim");
 tableRoutes.set("interface lte esim send-notifications", "manage_lte_esim");
 tableRoutes.set("interface lte esim refresh-profile-list", "manage_lte_esim");

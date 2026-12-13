@@ -1240,7 +1240,8 @@
         "add_rpki_session",
         "update_rpki_session",
         "remove_rpki_session",
-        "set_rpki_session_enabled"
+        "set_rpki_session_enabled",
+        "query_rpki_prefix"
       ]
     },
     {
@@ -7918,6 +7919,14 @@
     },
     {
       "name": "set_rpki_session_enabled",
+      "module": "routing-rpki",
+      "group": "Dynamic Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "query_rpki_prefix",
       "module": "routing-rpki",
       "group": "Dynamic Routing",
       "noDevice": false,
