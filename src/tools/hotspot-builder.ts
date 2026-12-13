@@ -459,4 +459,57 @@ export const hotspotBuilderTools: ToolModule = [
       return "Edit accepted. Read the row again to confirm effective values.";
     },
   }),
+  defineTool({
+    name: "redeem_hotspot_voucher",
+
+    title: "Sign in one consenting guest with a known HotSpot voucher",
+    annotations: DANGEROUS,
+    description:
+      "Redeem a single known, locally generated guest voucher on the guest's confirmed IPv4 and MAC address. Only supports the named batch from generate_hotspot_vouchers. Requires exactly one waiting host. Consumes the voucher's allowance. Never retry a rejected or uncertain login.",
+    inputSchema: {
+      ip: z.ipv4(),
+      mac: z.mac(),
+      batch: z.string().regex(BATCH),
+      voucher_password: z.string().regex(/^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$/),
+      confirm_guest: z.string().describe("Repeat the consenting guest's IPv4, a space and MAC."),
+    },
+    async handler(a, ctx) {
+      if (a.confirm_guest !== `${a.ip} ${a.mac}`) return "Error: Confirm the guest IP and MAC.";
+      const host = new Cmd("/ip hotspot host print count-only where")
+        .set("address", a.ip)
+        .raw("and")
+        .set("mac-address", a.mac)
+        .raw("and authorized=no and bypassed=no");
+      const voucher = new Cmd("/ip hotspot user print count-only where")
+        .set("comment", BATCH_TAG + a.batch)
+        .raw("and")
+        .set("name", a.voucher_password)
+        .raw("and disabled=no");
+      const login = new Cmd("/ip hotspot active login")
+        .set("ip", a.ip)
+        .set("mac-address", a.mac)
+        .set("user", a.voucher_password)
+        .set("password", a.voucher_password);
+      const verify = new Cmd("/ip hotspot active print count-only where")
+        .set("address", a.ip)
+        .raw("and")
+        .set("mac-address", a.mac)
+        .raw("and")
+        .set("user", a.voucher_password);
+      try {
+        for (const check of [host, voucher])
+          if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+            return "Error: Cannot confirm the guest and voucher. Check the batch and waiting hosts.";
+        const raw = await executeMikrotikCommand(login.build(), ctx);
+        if (
+          looksLikeError(raw) ||
+          (await executeMikrotikCommand(verify.build(), ctx)).trim() !== "1"
+        )
+          return "Error: Sign-in unconfirmed. Inspect active sessions before taking further action.";
+        return "Confirmed the guest's active HotSpot session.";
+      } catch {
+        return "Error: Unable to confirm the guest session. Check active sessions before taking further action.";
+      }
+    },
+  }),
 ];

@@ -12,6 +12,7 @@ description: "Stand up a guest hotspot with a captive portal (gateway, DHCP, /ip
 - [Rate-Limit the Hotspot Login](#protect_hotspot_login)
 - [Remove the Hotspot Login Rate Limit](#unprotect_hotspot_login)
 - [Edit a HotSpot user quota and profile](#update_hotspot_user)
+- [Sign in one consenting guest with a known HotSpot voucher](#redeem_hotspot_voucher)
 
 ## build_guest_hotspot
 
@@ -111,3 +112,17 @@ Set a user profile, server, byte quota or uptime limit. A quota of zero removes 
 | `limit_uptime`      | No       | `{"type":"string","pattern":"^[0-9]{1,6}[smhdw]$"}`                         |
 | `disabled`          | No       | `{"type":"boolean"}`                                                        |
 | `comment`           | No       | `{"type":"string","maxLength":512}`                                         |
+
+## redeem_hotspot_voucher
+
+**Sign in one consenting guest with a known HotSpot voucher** · Risk: **dangerous**
+
+Redeem a single known, locally generated guest voucher on the guest's confirmed IPv4 and MAC address. Only supports the named batch from generate_hotspot_vouchers. Requires exactly one waiting host. Consumes the voucher's allowance. Never retry a rejected or uncertain login.
+
+| Parameter          | Required | Definition                                                                                                                                                                   |
+| ------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ip`               | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+| `mac`              | Yes      | `{"type":"string","format":"mac","pattern":"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$\|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"}`                                                            |
+| `batch`            | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$"}`                                                                                                             |
+| `voucher_password` | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$"}`                                                                                                             |
+| `confirm_guest`    | Yes      | Repeat the consenting guest's IPv4, a space and MAC. `{"type":"string"}`                                                                                                     |

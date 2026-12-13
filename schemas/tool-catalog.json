@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1304,
+  "toolCount": 1305,
   "tools": [
     {
       "name": "create_client_check",
@@ -14635,6 +14635,46 @@
           }
         },
         "required": ["id", "confirm"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "redeem_hotspot_voucher",
+      "title": "Sign in one consenting guest with a known HotSpot voucher",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Redeem a single known, locally generated guest voucher on the guest's confirmed IPv4 and MAC address. Only supports the named batch from generate_hotspot_vouchers. Requires exactly one waiting host. Consumes the voucher's allowance. Never retry a rejected or uncertain login.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+          },
+          "mac": {
+            "type": "string",
+            "format": "mac",
+            "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+          },
+          "batch": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$"
+          },
+          "voucher_password": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$"
+          },
+          "confirm_guest": {
+            "type": "string",
+            "description": "Repeat the consenting guest's IPv4, a space and MAC."
+          }
+        },
+        "required": ["ip", "mac", "batch", "voucher_password", "confirm_guest"],
         "additionalProperties": false
       }
     },

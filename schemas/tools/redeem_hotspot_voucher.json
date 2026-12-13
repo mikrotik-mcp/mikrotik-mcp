@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "redeem_hotspot_voucher",
+  "type": "object",
+  "properties": {
+    "ip": {
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+    },
+    "mac": {
+      "type": "string",
+      "format": "mac",
+      "pattern": "^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    },
+    "batch": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$"
+    },
+    "voucher_password": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{0,24}[a-f0-9]{6}$"
+    },
+    "confirm_guest": {
+      "type": "string",
+      "description": "Repeat the consenting guest's IPv4, a space and MAC."
+    }
+  },
+  "required": ["ip", "mac", "batch", "voucher_password", "confirm_guest"],
+  "additionalProperties": false
+}

@@ -41,3 +41,39 @@ test("update_hotspot_user stops on missing targets and RouterOS rejection", asyn
   expect(await run("update_hotspot_user", input)).toContain("rejected");
   expect(command.mock.calls[2]?.[0]).toBe("/ip hotspot user set numbers=*B !comment");
 });
+
+test("voucher redemption requires a unique waiting guest and a local voucher, then verifies one session", async () => {
+  const name = "redeem_hotspot_voucher",
+    input = {
+      ip: "192.0.2.3",
+      mac: "02:11:22:33:44:55",
+      batch: "hotel",
+      voucher_password: "g012abc",
+      confirm_guest: "192.0.2.3 02:11:22:33:44:55",
+    };
+  expect(await run(name, { ...input, confirm_guest: "other" })).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run(name, input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("failure: g012abc");
+  expect(await run(name, input)).not.toContain(input.voucher_password);
+  expect(command).toHaveBeenCalledTimes(5);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await run(name, input)).toContain("Confirmed");
+  expect(command.mock.calls[5]?.[0]).toContain("authorized=no and bypassed=no");
+  expect(command.mock.calls[6]?.[0]).toContain('comment="voucher-batch: hotel"');
+  expect(command.mock.calls[7]?.[0]).toContain(
+    "/ip hotspot active login ip=192.0.2.3 mac-address=02:11:22:33:44:55 user=g012abc password=g012abc",
+  );
+  expect(command.mock.calls[8]?.[0]).toContain("/ip hotspot active print count-only");
+  const { auditArguments } = await import("../src/observability/event");
+  expect(JSON.stringify(auditArguments(name, input, false))).not.toContain(input.voucher_password);
+});
