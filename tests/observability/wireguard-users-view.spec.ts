@@ -13,13 +13,14 @@ vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }
 let host: HTMLElement;
 let root: Root;
 beforeEach(async () => {
+  const observedAt = Date.now();
   vi.mocked(api).mockImplementation(async (path: string) =>
     path.startsWith("/api/devices")
       ? { devices: [{ name: "home" }], defaultDevice: "home" }
       : {
           device: "home",
           interfaces: ["wg-a", "wg-rw"],
-          observedAt: Date.now(),
+          observedAt,
           interfaceOptions: [
             { name: "wg-a", endpoint: "vpn.example:51820", disabled: false },
             { name: "wg-rw", endpoint: "vpn.example:51821", disabled: false },
@@ -43,7 +44,7 @@ beforeEach(async () => {
               id: "b",
               rx: 256,
               tx: 1024,
-              handshakeAt: Date.now() - 45000,
+              handshakeAt: observedAt - 45000,
               managed: true,
               user: "alice-phone-2",
               interface: "wg-rw",
