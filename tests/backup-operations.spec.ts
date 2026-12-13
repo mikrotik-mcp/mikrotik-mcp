@@ -225,3 +225,25 @@ test("Back To Home confines the generated profile to a new router file", async (
   expect(command.mock.calls[4]?.[0]).toContain("contents=$profile");
   expect(command.mock.calls[4]?.[0]).not.toContain(":put");
 });
+
+test("tree preview on CHR bounds nested metadata and marks entries omitted on-device", async () => {
+  command
+    .mockResolvedValueOnce("bad command name recursive-print (line 1 column 7)")
+    .mockResolvedValueOnce("101\r\n 0 name=lab/example.txt type=.txt file size=13\r\n");
+  const data = JSON.parse((await run("preview_router_file", { mode: "tree" })) as string);
+  expect(data.untrusted_text).toContain("lab/example.txt");
+  expect(data.truncated).toBe(true);
+  const query = command.mock.calls[1]?.[0];
+  expect(query).toContain("proplist=name,type,size from=[:pick $ids 0 100]");
+  expect(query).not.toContain("contents");
+});
+test("tree fallback accepts an empty router but never retries denied operations", async () => {
+  command.mockResolvedValueOnce("bad command name recursive-print").mockResolvedValueOnce("0\r\n");
+  expect(JSON.parse((await run("preview_router_file", { mode: "tree" })) as string)).toMatchObject({
+    untrusted_text: "",
+    truncated: false,
+  });
+  command.mockResolvedValueOnce("failure: no permission");
+  expect(await run("preview_router_file", { mode: "tree" })).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(3);
+});

@@ -16,7 +16,15 @@ import {
 import { deviceDateStamp } from "../core/datestamp";
 import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoted, quoteValue, menuPath } from "../core/routeros";
+import {
+  Cmd,
+  isEmpty,
+  looksLikeError,
+  quoted,
+  quoteValue,
+  menuPath,
+  commandUnsupported,
+} from "../core/routeros";
 import { getDevice, resolveDeviceName } from "../core/runtime";
 import { deviceSlug } from "../core/slug";
 import { isMacTelnetDevice } from "../core/transport";
@@ -705,7 +713,25 @@ export const backupTools: ToolModule = [
             .set("chunk-size", a.bytes ?? 1024);
         else cmd.set("number", a.filename).set("n", a.lines ?? 10);
       }
-      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      let result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      let omitted = false;
+      if (tree && commandUnsupported(result) && result.includes("recursive-print")) {
+        // CHR 7.25.3 lists nested paths through /file print. Bound the fallback
+        // on the router, projecting only metadata, never file contents.
+        const listing = new Cmd("/file print terse without-paging")
+          .set("proplist", "name,type,size")
+          .raw("from=[:pick $ids 0 100]")
+          .build();
+        const fallback = new Cmd(
+          `:local ids [/file find]; :put [:len $ids]; :if ([:len $ids]>0) do={ ${listing} }`,
+        );
+        const raw = await executeMikrotikCommand(fallback.build(), ctx, { maxMs: 10000 });
+        const [count, ...lines] = raw.trim().split(/\r?\n/);
+        if (!count || !/^\d+$/.test(count) || (Number(count) > 0 && !lines.length))
+          return "Error: File listing unavailable.";
+        omitted = Number(count) > 100;
+        result = lines.join("\n");
+      }
       if (looksLikeError(result)) return "Error: File preview failed. Verify version and file.";
       if (/-----BEGIN [^-]*PRIVATE KEY-----/.test(result))
         return "Error: Refusing to display private material.";
@@ -713,7 +739,7 @@ export const backupTools: ToolModule = [
       return JSON.stringify({
         mode: a.mode,
         untrusted_text: safe.slice(0, 4096),
-        truncated: safe.length > 4096,
+        truncated: omitted || safe.length > 4096,
       });
     },
   }),

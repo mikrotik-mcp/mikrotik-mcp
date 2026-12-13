@@ -41,3 +41,5 @@ For example, to edit one DNS forwarder, choose **Edit** for the relevant RouterO
 **Reads** and **Other calls** count attempts, including active tests in the second group. **Errors** is a subset of those attempts. A review without execution creates no tool call. Choose **Errors only** for the three latest matching failures. Select a call to inspect its recorded details, then use **Show all** to return to the three latest calls.
 
 For **Add row**, **Edit row** and **Edit settings** from Inventory, enter a value for every selected property. Creation and settings changes require the exact menu. Editing a row requires the menu, a space and its internal ID. An incomplete target cannot receive a review token. In the standalone form, omitting properties still lets you inspect supported fields without changing the router.
+
+On CHR versions without `/file recursive-print`, **Preview public text files → tree** lists up to 100 paths, including nested files, with type and size. The result marks truncation when more entries exist or the text exceeds 4,096 characters. The fallback runs only for an unsupported command. A permission denial stops the request.
