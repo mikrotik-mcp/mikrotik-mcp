@@ -219,6 +219,58 @@ function describeParams(
   }));
 }
 
+// Menu trees also advertise runtime rows and actions without a scoped executor.
+// Do not promote lexical neighbours to executors or echo supplied parameters.
+const inspectionOnly = new Map<string, [string, string, string]>();
+for (const path of ["/interface/dot1x/server/active", "/ip/proxy/cache-contents"])
+  inspectionOnly.set(`${path}/add`, [
+    "The documented rows are runtime state. No supported creation fields are known.",
+    "read_routeros_table",
+    path,
+  ]);
+for (const path of [
+  "/tool/traffic-generator/quick",
+  "/tool/traffic-generator/packet-template/add",
+  "/tool/traffic-generator/raw-packet-template/add",
+])
+  inspectionOnly.set(path, [
+    "Packet generation and template creation are outside the scoped tools.",
+    "read_routeros_table",
+    "/tool/traffic-generator/stats/stream",
+  ]);
+for (const path of ["/interface/bridge/calea/add", "/ip/firewall/calea/add", "/tool/calea/add"])
+  inspectionOnly.set(path, [
+    "Interception setup is outside the scoped tools.",
+    path === "/tool/calea/add" ? "read_routeros_table" : "list_calea_rules",
+    path === "/tool/calea/add" ? "/tool/calea" : "",
+  ]);
+inspectionOnly.set("/interface/wireless/sniffer/save", [
+  "The contents of an existing capture cannot be verified for export.",
+  "read_routeros_table",
+  "/interface/wireless/sniffer/packet",
+]);
+inspectionOnly.set("/interface/wireless/snooper/snoop", [
+  "Unfiltered station enumeration is outside the scoped tools.",
+  "read_routeros_settings",
+  "/interface/wireless/snooper",
+]);
+
+function inspectionHint(query: string, ctx: ToolContext): string | undefined {
+  const q = query.trim().toLowerCase();
+  if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
+  const words = q.slice(1).split(/[ /\t]+/, 8);
+  for (let i = words.length; i > 0; i--) {
+    const path = `/${words.slice(0, i).join("/")}`;
+    const match = inspectionOnly.get(path);
+    if (!match) continue;
+    const [reason, tool, menu] = match;
+    const note = `No dedicated executor for ${path}. ${reason}`;
+    if (ctx.tools && ctx.tools.shape(tool) === undefined) return note;
+    return `${note} Inspection only: ${tool}${menu ? ` with menu ${menu}` : ""}. This cannot perform the requested action.`;
+  }
+  return undefined;
+}
+
 /** True when every letter of a request is Latin. The search index and the embedding model read English only. */
 const ALL_LATIN = /^[\p{Script=Latin}\P{L}]*$/u;
 
@@ -522,6 +574,8 @@ export const toolGatewayTools: ToolModule = [
     },
     async handler(a, ctx) {
       const { index, byName } = await gateway();
+      const hint = inspectionHint(a.query, ctx);
+      if (hint) return hint;
       const limit = a.limit ?? 8;
       const english = ALL_LATIN.test(a.query)
         ? ""

@@ -164,3 +164,32 @@ describe("invoke_tool", () => {
     expect(out).toMatch(/only available on a running MCP server/);
   });
 });
+
+test.each([
+  "/interface/dot1x/server/active/add",
+  "/ip proxy cache-contents add",
+  "/tool/traffic-generator/quick",
+  "/tool traffic-generator packet-template add",
+  "/tool/traffic-generator/raw-packet-template/add",
+  "/interface bridge calea add",
+  "/ip/firewall/calea/add",
+  "/tool/calea/add",
+  "/interface/wireless/sniffer/save",
+  "/interface wireless snooper snoop",
+])("inspections never impersonate a missing executor for %s", async (query) => {
+  const result = await run("find_tools", { query: `${query} name=private-input` });
+  expect(result).toContain("No dedicated executor");
+  expect(result).toContain("Inspection only");
+  expect(result).not.toMatch(/Best match|private-input|run_routeros_command/);
+});
+test("inspection hints respect module filters", async () => {
+  const context = createContext();
+  const result = await tool("find_tools").handler(
+    { query: "/ip proxy cache-contents add" },
+    {
+      ...context,
+      tools: { shape: () => undefined } as unknown as NonNullable<typeof context.tools>,
+    },
+  );
+  expect(result).not.toContain("read_routeros_table");
+});
