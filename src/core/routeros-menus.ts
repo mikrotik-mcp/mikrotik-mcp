@@ -269,3 +269,44 @@ export const monitorMenus = [
   "/user-manager",
   "/user-manager/user",
 ] as const;
+
+export const counterMenus = [
+  "/disk",
+  "/disk/btrfs/filesystem",
+  "/interface/bridge/calea",
+  "/interface/bridge/filter",
+  "/interface/bridge/nat",
+  "/interface/ethernet",
+  "/interface/wireless/nstreme-dual",
+  "/interface/wireless/registration-table",
+  "/iot/bluetooth",
+  "/ip/firewall/calea",
+  "/ip/hotspot/user",
+  "/ip/hotspot/walled-garden",
+  "/ip/kid-control/device",
+  "/ip/proxy/access",
+  "/ip/proxy/cache",
+  "/ip/proxy/direct",
+  "/mpls/mangle",
+  "/queue/simple",
+  "/queue/tree",
+  "/user-manager/router",
+] as const;
+export const allCounterMenus = [
+  "/interface/bridge/calea",
+  "/interface/bridge/filter",
+  "/interface/bridge/nat",
+  "/ip/firewall/calea",
+  "/ip/hotspot/walled-garden",
+  "/ip/proxy/access",
+  "/ip/proxy/cache",
+  "/ip/proxy/direct",
+  "/mpls/mangle",
+  "/queue/simple",
+  "/queue/tree",
+] as const;
+export const globalCounterMenus = [
+  "/ip/dhcp-relay",
+  "/ipv6/dhcp-relay",
+  "/radius/incoming",
+] as const;

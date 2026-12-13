@@ -1,4 +1,11 @@
-import { stateMenus, moveMenus, monitorMenus } from "../core/routeros-menus";
+import {
+  counterMenus,
+  allCounterMenus,
+  globalCounterMenus,
+  stateMenus,
+  moveMenus,
+  monitorMenus,
+} from "../core/routeros-menus";
 import { redactSecrets } from "../utils";
 import { listItemIds } from "./_resolve-rule-id";
 /** Fixed RouterOS table operations. No arbitrary menus, selectors or CLI fragments. */
@@ -46,6 +53,18 @@ const singletonMenus = new Set<string>([
   "/system/resource",
   "/user-manager",
 ]);
+
+const counterInput = {
+  menu: z.enum([...counterMenus, ...globalCounterMenus]),
+  scope: z
+    .enum(["item", "all", "global"])
+    .describe(
+      "item needs one stable ID. all requires a reset-counters-all action. global is limited to relay and incoming RADIUS totals.",
+    ),
+  id: stableId.optional(),
+  confirm: z.boolean(),
+};
+
 export const itemTools: ToolModule = [
   defineTool({
     name: "set_routeros_item_enabled",
@@ -124,6 +143,35 @@ export const itemTools: ToolModule = [
       return looksLikeError(result) || !result.trim()
         ? "Error: RouterOS returned no usable monitor sample."
         : redactSecrets(result);
+    },
+  }),
+  defineTool({
+    name: "reset_routeros_counters",
+
+    title: "Reset selected RouterOS counters",
+    annotations: DESTRUCTIVE,
+    description:
+      "Discard counters on one row, all rows of a supported table or a global relay/RADIUS counter. Read values first. Global menus: /ip/dhcp-relay, /ipv6/dhcp-relay, /radius/incoming. Use reset_firewall_rule_counters for IP firewall rules and reset_interface_counters for generic interfaces.",
+    inputSchema: counterInput,
+    async handler(input, ctx) {
+      const { menu, scope, id, confirm } = z.object(counterInput).parse(input);
+      if (!confirm) return "Error: Confirm the loss of counter history.";
+      const global = globalCounterMenus.some((x) => x === menu);
+      if (global !== (scope === "global") || (scope === "item") !== Boolean(id))
+        return "Error: Counter scope or ID does not match the menu.";
+      if (scope === "all" && !allCounterMenus.some((x) => x === menu))
+        return "Error: This menu does not support resetting all rows.";
+      const path = cliMenu(menu);
+      const cmd = new Cmd(path + (scope === "all" ? " reset-counters-all" : " reset-counters"));
+      if (id) {
+        if ((await countById(path, id, ctx)) !== 1)
+          return "Error: Could not identify the selected row.";
+        cmd.set("numbers", id);
+      }
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      return looksLikeError(result)
+        ? "Error: RouterOS rejected counter reset."
+        : "Counter reset accepted. Read counters again to check current traffic.";
     },
   }),
 ];

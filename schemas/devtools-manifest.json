@@ -227,7 +227,12 @@
       "group": "System & Ops",
       "description": "Operate on explicitly supported RouterOS tables using stable device IDs and scoped validation.",
       "alwaysOn": false,
-      "tools": ["set_routeros_item_enabled", "move_routeros_item", "monitor_routeros_item"]
+      "tools": [
+        "set_routeros_item_enabled",
+        "move_routeros_item",
+        "monitor_routeros_item",
+        "reset_routeros_counters"
+      ]
     },
     {
       "slug": "raw-command",
@@ -3573,6 +3578,14 @@
     },
     {
       "name": "monitor_routeros_item",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "reset_routeros_counters",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,

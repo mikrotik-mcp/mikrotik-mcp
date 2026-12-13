@@ -1,3 +1,5 @@
+import { counterMenus, globalCounterMenus, allCounterMenus } from "../src/core/routeros-menus";
+import { cliToolForQuery } from "../src/core/tool-search";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
@@ -60,4 +62,45 @@ test("rejects a missing row selector or extraneous global selector before device
   for (const item of [{ menu: "/interface/bridge" }, { menu: "/queue", id: "*2" }])
     expect(await run("monitor_routeros_item", item)).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
+});
+
+test("maps each counter menu to the correct scope and exact device command", async () => {
+  for (const [scope, menus, verb] of [
+    ["item", counterMenus, "reset-counters"],
+    ["all", allCounterMenus, "reset-counters-all"],
+    ["global", globalCounterMenus, "reset-counters"],
+  ] as const) {
+    for (const menu of menus) {
+      const path = `/${menu.slice(1).replaceAll("/", " ")} ${verb}`;
+      expect(cliToolForQuery(path)).toBe("reset_routeros_counters");
+      if (scope === "item") command.mockResolvedValueOnce("1");
+      command.mockResolvedValueOnce("");
+      expect(
+        await run("reset_routeros_counters", {
+          menu,
+          scope,
+          id: scope === "item" ? "*B" : undefined,
+          confirm: true,
+        }),
+      ).toContain("accepted");
+      expect(command.mock.calls.at(-1)?.[0]).toBe(path + (scope === "item" ? " numbers=*B" : ""));
+    }
+  }
+});
+test("counter reset never widens the target when parameters disagree", async () => {
+  const base = { menu: "/queue/tree", scope: "item", confirm: true };
+  for (const item of [
+    {},
+    { scope: "all", id: "*A" },
+    { scope: "global" },
+    { menu: "/radius/incoming", id: "*A" },
+    { menu: "/disk", scope: "all" },
+    { scope: "all", confirm: false },
+  ]) {
+    expect(await run("reset_routeros_counters", { ...base, ...item })).toMatch(/^Error/);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await run("reset_routeros_counters", { ...base, id: "*A" })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
 });

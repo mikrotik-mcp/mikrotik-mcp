@@ -46,3 +46,7 @@ The two changes require `confirm: true`. Confirm with the operator before any di
 | User Manager           | `list_user_manager_profile_limitations` and `add_user_manager_profile_limitation` handle links between profiles and limitations.                                                                                                                              |
 
 These mappings describe supported operations, not every possible CLI argument. Check the [tool reference](/docs/reference) for exact parameters and risk annotations. When a package or permission is missing, a raw command does not supply it.
+
+## Counter scope
+
+`reset_routeros_counters` requires explicit confirmation. Use `scope: "item"` with a fresh ID for a single queue, bridge rule, Ethernet port or other supported row. Only tables with a separate `reset-counters-all` action accept `scope: "all"`. Use `scope: "global"` for IPv4 or IPv6 DHCP relay and incoming RADIUS totals. Omit the ID for all-row and global resets. Counter values can increase immediately after a reset.

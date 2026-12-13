@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1229,
+  "toolCount": 1230,
   "moduleCount": 190,
   "dashboardCount": 55,
   "modules": [
@@ -157,7 +157,12 @@
     },
     {
       "slug": "routeros-items",
-      "tools": ["set_routeros_item_enabled", "move_routeros_item", "monitor_routeros_item"]
+      "tools": [
+        "set_routeros_item_enabled",
+        "move_routeros_item",
+        "monitor_routeros_item",
+        "reset_routeros_counters"
+      ]
     },
     {
       "slug": "raw-command",

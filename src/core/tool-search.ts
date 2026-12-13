@@ -1,4 +1,12 @@
-import { stateMenus, moveMenus, monitorMenus, inventoryFields } from "./routeros-menus";
+import {
+  counterMenus,
+  allCounterMenus,
+  globalCounterMenus,
+  stateMenus,
+  moveMenus,
+  monitorMenus,
+  inventoryFields,
+} from "./routeros-menus";
 /**
  * Lexical tool search — the retrieval half of the tool gateway.
  *
@@ -433,6 +441,10 @@ registerMenus(stateMenus, "enable", "set_routeros_item_enabled");
 registerMenus(stateMenus, "disable", "set_routeros_item_enabled");
 registerMenus(moveMenus, "move", "move_routeros_item");
 registerMenus(monitorMenus, "monitor", "monitor_routeros_item");
+
+registerMenus(counterMenus, "reset-counters", "reset_routeros_counters");
+registerMenus(allCounterMenus, "reset-counters-all", "reset_routeros_counters");
+registerMenus(globalCounterMenus, "reset-counters", "reset_routeros_counters");
 
 export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();

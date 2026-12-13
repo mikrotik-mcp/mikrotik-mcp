@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "reset_routeros_counters",
+  "type": "object",
+  "properties": {
+    "menu": {
+      "type": "string",
+      "enum": [
+        "/disk",
+        "/disk/btrfs/filesystem",
+        "/interface/bridge/calea",
+        "/interface/bridge/filter",
+        "/interface/bridge/nat",
+        "/interface/ethernet",
+        "/interface/wireless/nstreme-dual",
+        "/interface/wireless/registration-table",
+        "/iot/bluetooth",
+        "/ip/firewall/calea",
+        "/ip/hotspot/user",
+        "/ip/hotspot/walled-garden",
+        "/ip/kid-control/device",
+        "/ip/proxy/access",
+        "/ip/proxy/cache",
+        "/ip/proxy/direct",
+        "/mpls/mangle",
+        "/queue/simple",
+        "/queue/tree",
+        "/user-manager/router",
+        "/ip/dhcp-relay",
+        "/ipv6/dhcp-relay",
+        "/radius/incoming"
+      ]
+    },
+    "scope": {
+      "type": "string",
+      "enum": ["item", "all", "global"],
+      "description": "item needs one stable ID. all requires a reset-counters-all action. global is limited to relay and incoming RADIUS totals."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$",
+      "description": "Stable .id from a fresh device listing, never a row number"
+    },
+    "confirm": {
+      "type": "boolean"
+    }
+  },
+  "required": ["menu", "scope", "confirm"],
+  "additionalProperties": false
+}
