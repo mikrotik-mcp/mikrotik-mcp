@@ -176,9 +176,12 @@
 .log-item[data-hit] mark {
   background: color-mix(in srgb, var(--warning) 60%, transparent);
 }
-.log-list {
+.log-view [data-slot="scroll-area-viewport"] > div {
+  /* Radix's table wrapper would let long messages widen the grid. */
+  display: block !important;
+}
+.log-list > [data-slot="scroll-area-viewport"] {
   max-height: clamp(390px, 58vh, 800px);
-  overflow: auto;
   overscroll-behavior: contain;
 }
 .log-list .monitor-thead {
@@ -312,10 +315,8 @@
   justify-content: space-between;
   font: 10px var(--font-mt);
 }
-.lt-tracks {
+.lt-tracks > [data-slot="scroll-area-viewport"] {
   max-height: 286px;
-  overflow: auto;
-  scrollbar-width: thin;
 }
 .lt-track {
   border-top: 1px solid var(--line);
@@ -416,8 +417,9 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 9px 18px;
+}
+.lt-picker > [data-slot="scroll-area-viewport"] {
   max-height: 118px;
-  overflow: auto;
 }
 .lt-add label {
   cursor: pointer;

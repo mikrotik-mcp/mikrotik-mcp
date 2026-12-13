@@ -36,6 +36,7 @@ import {
 import { matchesEntry, appendEarlier, levels, matchLogs, mergeLogs, followLogs } from "./logs-lib";
 import type { BufferState, LogRow, Snapshot, LogRange } from "./logs-lib";
 import { LogTimeline, traceColor } from "./log-timeline";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import "./logs.css";
 
 interface Sources {
@@ -814,10 +815,11 @@ function LogList({
 }) {
   const [maxRows, show] = useState(100);
   const selected = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
   const count = Math.max(maxRows, matches.findIndex((row) => row.key === active) + 1);
   useEffect(() => {
-    if (selected.current) {
-      const list = selected.current.parentElement!;
+    const list = viewport.current;
+    if (selected.current && list) {
       const box = selected.current.getBoundingClientRect(),
         bounds = list.getBoundingClientRect();
       if (box.top < bounds.top + 36 || box.bottom > bounds.bottom)
@@ -825,7 +827,16 @@ function LogList({
     }
   }, [anchor, pattern]);
   return (
-    <div className="log-list">
+    <ScrollArea
+      type="auto"
+      className="log-list"
+      viewportProps={{
+        ref: viewport,
+        role: "region",
+        "aria-label": "Router messages",
+        tabIndex: 0,
+      }}
+    >
       <div className="log-columns monitor-thead">
         <span>Local time</span>
         <span>Router</span>
@@ -883,6 +894,6 @@ function LogList({
           <MonitorButton onClick={() => show(count + 100)}>Show more</MonitorButton>
         </div>
       )}
-    </div>
+    </ScrollArea>
   );
 }

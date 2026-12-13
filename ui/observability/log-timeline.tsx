@@ -1,6 +1,7 @@
 import { memo, useId, useMemo, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
 import { AudioLines, RefreshCw, Router, TriangleAlert, OctagonAlert, X } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "./kit";
 import { MonitorSearch, MonitorButton } from "./monitoring-ui";
 import { activity, historyStep, logRange } from "./logs-lib";
@@ -233,7 +234,12 @@ export function LogTimeline({
             ))}
         </div>
       </div>
-      <div className="lt-tracks" data-single={lanes.length === 1}>
+      <ScrollArea
+        type="auto"
+        className="lt-tracks"
+        data-single={lanes.length === 1}
+        viewportProps={{ role: "region", "aria-label": "Router traces" }}
+      >
         {lanes.map(({ name, index, points }) => {
           const source = data.get(name);
           const count = points.reduce((n, b) => n + b.total, 0);
@@ -335,31 +341,37 @@ export function LogTimeline({
             </div>
           );
         })}
-      </div>
+      </ScrollArea>
       {selected.length < routers.length && (
-        <div className="lt-add">
-          {routers.length > 5 && (
-            <MonitorSearch
-              label="Find a router"
-              placeholder="Find router"
-              value={search}
-              onChange={find}
-            />
-          )}
-          {inactive.map((name) => (
-            <label key={name}>
-              <Checkbox
-                checked={false}
-                aria-label={name}
-                onCheckedChange={() => {
-                  find("");
-                  toggle(name);
-                }}
+        <ScrollArea
+          type="auto"
+          className="lt-picker"
+          viewportProps={{ role: "region", "aria-label": "Available routers" }}
+        >
+          <div className="lt-add">
+            {routers.length > 5 && (
+              <MonitorSearch
+                label="Find a router"
+                placeholder="Find router"
+                value={search}
+                onChange={find}
               />
-              {name}
-            </label>
-          ))}
-        </div>
+            )}
+            {inactive.map((name) => (
+              <label key={name}>
+                <Checkbox
+                  checked={false}
+                  aria-label={name}
+                  onCheckedChange={() => {
+                    find("");
+                    toggle(name);
+                  }}
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+        </ScrollArea>
       )}
       {selected.length > 0 && (
         <footer className="lt-foot">
