@@ -9,6 +9,15 @@ import type { ToolModule } from "../core/registry";
 
 import { settingsFields, inventoryFields } from "../core/routeros-menus";
 export { inventoryFields };
+
+// On CHR 7.25.3 these tables reject from= or interrupt populated reads.
+// Filter by the already bounded set of internal IDs instead.
+const filterById = new Set<string>([
+  "/ip/proxy/cache-contents",
+  "/routing/route",
+  "/routing/stats/memory",
+  "/tool/traffic-generator/stats/latency-distribution",
+]);
 type Menu = keyof typeof inventoryFields;
 const menus = Object.keys(inventoryFields) as [Menu, ...Menu[]];
 
@@ -70,8 +79,7 @@ export const inventoryTools: ToolModule = [
       const read = new Cmd(`${base} print as-value`)
         // CHR emits .id implicitly for as-value. Listing it as a CLI value-name rejects nonempty pages.
         .set("proplist", fields)
-        // CHR 7.25.3 interrupts cache reads using from=. Filter by the already bounded ID page.
-        .raw(a.menu === "/ip/proxy/cache-contents" ? "where .id in $page" : "from=$page")
+        .raw(filterById.has(a.menu) ? "where .id in $page" : "from=$page")
         .build();
       const command = new Cmd(
         `:do { :local ids [${find}]; :local page [:pick $ids ${a.offset} ${end}]; :local rows [:toarray ""]; :if ([:len $page]>0) do={ :set rows [${read}] }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]}] }`,

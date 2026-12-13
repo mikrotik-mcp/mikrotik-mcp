@@ -164,3 +164,24 @@ test("proxy cache pages select the requested IDs and omit cached URIs", async ()
     });
   }
 });
+
+test.each([
+  ["/routing/route", "dst-address", "192.0.2.0/24"],
+  ["/routing/stats/memory", "name", "Forwarding path"],
+  ["/tool/traffic-generator/stats/latency-distribution", "latency", "16.0ns-32.0ns"],
+])("pages %s by ID because CHR rejects or interrupts from=", async (menu, field, value) => {
+  const row = { ".id": "*1", [field]: value };
+  for (const offset of [1, 2]) {
+    command.mockResolvedValueOnce(JSON.stringify({ total: 2, rows: offset === 1 ? [row] : [] }));
+    const result = await run({ menu, offset, limit: 1 });
+    const query = command.mock.calls.at(-1)?.[0];
+    expect(query).toContain(`[:pick $ids ${offset} ${offset + 1}]`);
+    expect(query).toContain("where .id in $page");
+    expect(query).not.toContain("from=$page");
+    expect(JSON.parse(result as string)).toMatchObject({
+      rows: offset === 1 ? [row] : [],
+      offset,
+      next: null,
+    });
+  }
+});

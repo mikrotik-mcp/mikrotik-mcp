@@ -26,3 +26,7 @@ For an editable menu such as **DNS forwarders**, choose **Add row** or open an e
 For a supported settings menu, choose **Edit settings**. Select the properties and supply their values. The form keeps the menu and any selected row ID fixed, including after **Reset**. It never fills in the operator confirmations. Follow the [review process](/docs/dashboard/routeros-operations) before submitting.
 
 Once a change is submitted, close the drawer and **Refresh** before acting again. This also applies if the response was lost. A failed refresh keeps the previous data visible and disables actions. Read-only servers omit change controls.
+
+## Page through live counters
+
+For **/routing/route**, **/routing/stats/memory**, proxy cache contents and the traffic generator latency distribution, the reader selects a bounded page by internal ID. This works on CHR 7.25.3 even when the menu rejects the usual row selector. Only reading the latency distribution is needed to inspect it. No traffic is generated.
