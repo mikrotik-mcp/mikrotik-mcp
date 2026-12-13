@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1276,
+  "toolCount": 1277,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -173,7 +173,8 @@
         "diagnose_routeros_item",
         "run_routeros_hardware_task",
         "sample_routeros_radio",
-        "pause_routeros_policy"
+        "pause_routeros_policy",
+        "rename_managed_cap"
       ]
     },
     {

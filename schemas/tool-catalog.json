@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1276,
+  "toolCount": 1277,
   "tools": [
     {
       "name": "create_client_check",
@@ -3890,6 +3890,44 @@
           }
         },
         "required": ["action", "minutes", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "rename_managed_cap",
+      "title": "Change the identity of one managed CAP",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Set a managed access point identity via WiFi CAPsMAN or legacy CAPsMAN. Select the controller type, a fresh remote CAP ID and its base MAC. A new identity may affect provisioning rules. Check both identifiers before confirming.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "controller": {
+            "type": "string",
+            "enum": ["wifi", "legacy"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$",
+            "description": "Stable .id from a fresh device listing, never a row number"
+          },
+          "base_mac": {
+            "type": "string",
+            "pattern": "^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"
+          },
+          "identity": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "required": ["controller", "id", "base_mac", "identity", "confirm"],
         "additionalProperties": false
       }
     },

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rename_managed_cap",
+  "type": "object",
+  "properties": {
+    "controller": {
+      "type": "string",
+      "enum": ["wifi", "legacy"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9A-Fa-f]+$",
+      "description": "Stable .id from a fresh device listing, never a row number"
+    },
+    "base_mac": {
+      "type": "string",
+      "pattern": "^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"
+    },
+    "identity": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+    },
+    "confirm": {
+      "type": "boolean"
+    }
+  },
+  "required": ["controller", "id", "base_mac", "identity", "confirm"],
+  "additionalProperties": false
+}

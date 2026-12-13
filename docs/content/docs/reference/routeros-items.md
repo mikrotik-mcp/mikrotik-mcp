@@ -16,6 +16,7 @@ description: "Operate on explicitly supported RouterOS tables using stable devic
 - [Request maintenance on a specific device component](#run_routeros_hardware_task)
 - [Sample spectrum or signal quality on one radio](#sample_routeros_radio)
 - [Temporarily pause a DNS adlist service or Kid Control entry](#pause_routeros_policy)
+- [Change the identity of one managed CAP](#rename_managed_cap)
 
 ## set_routeros_item_enabled
 
@@ -150,3 +151,17 @@ Pause DNS adlist processing globally or pause access for one selected Kid Contro
 | `minutes`        | Yes      | `{"type":"integer","minimum":1,"maximum":60}`                                          |
 | `id`             | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                      |
 | `confirm_target` | Yes      | Repeat action path, ID or global, and minutes separated by spaces. `{"type":"string"}` |
+
+## rename_managed_cap
+
+**Change the identity of one managed CAP** · Risk: **dangerous**
+
+Set a managed access point identity via WiFi CAPsMAN or legacy CAPsMAN. Select the controller type, a fresh remote CAP ID and its base MAC. A new identity may affect provisioning rules. Check both identifiers before confirming.
+
+| Parameter    | Required | Definition                                                                                                   |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `controller` | Yes      | `{"type":"string","enum":["wifi","legacy"]}`                                                                 |
+| `id`         | Yes      | Stable .id from a fresh device listing, never a row number `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}` |
+| `base_mac`   | Yes      | `{"type":"string","pattern":"^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"}`                                       |
+| `identity`   | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"}`                                            |
+| `confirm`    | Yes      | `{"type":"boolean"}`                                                                                         |

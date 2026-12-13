@@ -503,4 +503,39 @@ export const itemTools: ToolModule = [
       return "Pause accepted. Verify effective status and policy resumption after the interval.";
     },
   }),
+  defineTool({
+    name: "rename_managed_cap",
+
+    title: "Change the identity of one managed CAP",
+    annotations: DANGEROUS,
+    description:
+      "Set a managed access point identity via WiFi CAPsMAN or legacy CAPsMAN. Select the controller type, a fresh remote CAP ID and its base MAC. A new identity may affect provisioning rules. Check both identifiers before confirming.",
+    inputSchema: {
+      controller: z.enum(["wifi", "legacy"]),
+      id: stableId,
+      base_mac: z.string().regex(/^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/),
+      identity: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/),
+      confirm: z.boolean(),
+    },
+    async handler(a, ctx) {
+      if (!a.confirm) return "Error: Confirm the remote CAP identity.";
+      const wifi = a.controller === "wifi";
+      const path = wifi ? "/interface wifi capsman remote-cap" : "/caps-man remote-cap";
+      const check = new Cmd(`${path} print count-only where`)
+        .set(".id", a.id)
+        .raw("and")
+        .set("base-mac", a.base_mac.toUpperCase());
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+        return "Error: CAP ID and MAC did not match.";
+      const cmd = new Cmd(`${path} set-identity`)
+        .set("numbers", a.id)
+        .set(wifi ? "name" : "identity", a.identity);
+      if (looksLikeError(await executeMikrotikCommand(cmd.build(), ctx)))
+        return "Error: Identity change rejected.";
+      const post = check.raw("and").set("identity", a.identity);
+      if ((await executeMikrotikCommand(post.build(), ctx)).trim() !== "1")
+        return "Error: CAP identity unconfirmed. Recheck after provisioning before retrying.";
+      return "CAP identity verified.";
+    },
+  }),
 ];

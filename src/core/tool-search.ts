@@ -438,6 +438,8 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("caps-man remote-cap set-identity", "rename_managed_cap");
+tableRoutes.set("interface wifi capsman remote-cap set-identity", "rename_managed_cap");
 tableRoutes.set("ip dns adlist pause", "pause_routeros_policy");
 tableRoutes.set("ip kid-control pause", "pause_routeros_policy");
 tableRoutes.set("certificate crl set", "configure_routeros_list_source");

@@ -145,3 +145,31 @@ test("temporary policies distinguish service-wide and selected targets", async (
   expect(command.mock.calls[0]?.[0]).toBe("/ip dns adlist pause duration=5m");
   expect(command.mock.calls[2]?.[0]).toBe("/ip kid-control pause numbers=*A duration=5m");
 });
+
+test.each(["wifi", "legacy"])(
+  "CAP identity uses the %s controller syntax and matches both identifiers",
+  async (controller) => {
+    const input = {
+      controller,
+      id: "*A",
+      base_mac: "00:11:22:33:44:55",
+      identity: "floor2",
+      confirm: true,
+    };
+    command
+      .mockResolvedValueOnce("0")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    expect(await run("rename_managed_cap", input)).toMatch(/^Error/);
+    expect(await run("rename_managed_cap", input)).toContain("verified");
+    expect(command.mock.calls[2]?.[0]).toBe(
+      controller === "wifi"
+        ? "/interface wifi capsman remote-cap set-identity numbers=*A name=floor2"
+        : "/caps-man remote-cap set-identity numbers=*A identity=floor2",
+    );
+    expect(command.mock.calls[3]?.[0]).toContain(
+      "and base-mac=00:11:22:33:44:55 and identity=floor2",
+    );
+  },
+);

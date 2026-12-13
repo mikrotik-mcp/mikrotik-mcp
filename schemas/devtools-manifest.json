@@ -243,7 +243,8 @@
         "diagnose_routeros_item",
         "run_routeros_hardware_task",
         "sample_routeros_radio",
-        "pause_routeros_policy"
+        "pause_routeros_policy",
+        "rename_managed_cap"
       ]
     },
     {
@@ -3722,6 +3723,14 @@
     },
     {
       "name": "pause_routeros_policy",
+      "module": "routeros-items",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "rename_managed_cap",
       "module": "routeros-items",
       "group": "System & Ops",
       "noDevice": false,
