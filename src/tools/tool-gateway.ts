@@ -489,6 +489,7 @@ export const toolGatewayTools: ToolModule = [
       "ALWAYS call this tool FIRST before attempting any other tool. A tool that is not in your tool " +
       "list is NOT missing: this server has about a thousand tools and every one of them runs through " +
       "`invoke_tool`. Check the closest matches and their parameters before concluding a capability is missing.\n\n" +
+      "You can also search by RouterOS CLI path, e.g. '/interface bridge monitor'. Omit argument values and secrets. " +
       "Describe what you want to do in your own words, IN ENGLISH: the search reads English only, so " +
       "translate a request the user wrote in another language. E.g. 'block a LAN client by MAC', " +
       "'change the nameservers the router uses', 'import a TLS certificate', 'list DHCP leases', " +

@@ -9,6 +9,14 @@ const index = buildToolIndex(
   ),
 );
 test.each([
+  ["/ipv6/firewall/connection/print", "list_ipv6_firewall_connections"],
+  ["/ip firewall connection remove", "remove_firewall_connections"],
+  ["/console inspect request=child", "inspect_routeros_command"],
+  ["/interface wireless wds monitor once", "monitor_routeros_item"],
+  ["/system/resource/monitor", "monitor_routeros_item"],
+  ["/ip/dns/adlist/disable", "set_routeros_item_enabled"],
+  ["/routing rule move", "move_routeros_item"],
+  ["/container/layers/print", "read_routeros_table"],
   ["/interface print stats-detail where name=wan", "get_interface_stats"],
   ["/interface/print where name=stats", "list_interfaces"],
   ["/interface wifi monitor wifi1 once", "get_wireless_interface_status"],

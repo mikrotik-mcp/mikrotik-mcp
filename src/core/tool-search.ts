@@ -1,3 +1,4 @@
+import { stateMenus, moveMenus, monitorMenus, inventoryFields } from "./routeros-menus";
 /**
  * Lexical tool search — the retrieval half of the tool gateway.
  *
@@ -389,6 +390,10 @@ function domainFactor(entry: IndexedEntry, qTokens: Set<string>): number {
  * treat a write as a read, or invent an entry outside the indexed catalog.
  */
 const CLI_TOOLS = new Map<string, string>([
+  ["console inspect", "inspect_routeros_command"],
+  ["ipv6 firewall connection print", "list_ipv6_firewall_connections"],
+  ["ip firewall connection remove", "remove_firewall_connections"],
+  ["ipv6 firewall connection remove", "remove_firewall_connections"],
   ["interface print", "list_interfaces"],
   ["interface ethernet monitor", "monitor_ethernet_interface"],
   ["interface wifi monitor", "get_wireless_interface_status"],
@@ -414,10 +419,25 @@ const CLI_TOOLS = new Map<string, string>([
   ["user-manager profile-limitation add", "add_user_manager_profile_limitation"],
 ]);
 
+// Exact physical menu names must be checked before translating legacy WiFi aliases.
+const tableRoutes = new Map<string, string>();
+function registerMenus(menus: readonly string[], verb: string, tool: string) {
+  for (const path of menus) tableRoutes.set(`${path.slice(1).replaceAll("/", " ")} ${verb}`, tool);
+}
+registerMenus(Object.keys(inventoryFields), "print", "read_routeros_table");
+registerMenus(stateMenus, "enable", "set_routeros_item_enabled");
+registerMenus(stateMenus, "disable", "set_routeros_item_enabled");
+registerMenus(moveMenus, "move", "move_routeros_item");
+registerMenus(monitorMenus, "monitor", "monitor_routeros_item");
+
 export function cliToolForQuery(query: string): string | undefined {
   const q = query.trim().toLowerCase();
   if (!q.startsWith("/") || /[;\r\n]/.test(q)) return undefined;
   const words = q.slice(1).split(/[ /\t]+/, 16);
+  for (let n = 2; n <= words.length; n++) {
+    const match = tableRoutes.get(words.slice(0, n).join(" "));
+    if (match) return match;
+  }
   if (words[0] === "interface" && ["wireless", "wlan", "wifiwave2"].includes(words[1] ?? "")) {
     words[1] = "wifi";
     if (words[2] === "security-profiles") words[2] = "security";
@@ -433,6 +453,7 @@ export function cliToolForQuery(query: string): string | undefined {
       "reset-counters-all",
       "fetch",
       "export-certificate",
+      "inspect",
     ].includes(w),
   );
   if (action < 0) return undefined;
