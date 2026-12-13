@@ -20,6 +20,7 @@ description: "Binary backups, text exports, file transfer and restore."
 - [Copy or rename a file on the router](#manage_router_file)
 - [Preview public text files or a directory listing](#preview_router_file)
 - [Transfer or remove one encrypted MikroTik cloud backup](#manage_cloud_backup)
+- [Transfer a local Dude or User Manager database](#transfer_routeros_database)
 
 ## list_files
 
@@ -200,3 +201,16 @@ Upload an existing encrypted root .backup to MikroTik cloud storage under a new 
 | `file`            | No       | `{"type":"string","pattern":"^[A-Za-z0-9_-]{1,60}\\.backup$"}`                                                     |
 | `confirm_target`  | Yes      | Repeat action, cloud name (upload) or ID, then local file if applicable. Separate with spaces. `{"type":"string"}` |
 | `backup_verified` | No       | `{"type":"boolean"}`                                                                                               |
+
+## transfer_routeros_database
+
+**Transfer a local Dude or User Manager database** · Risk: **dangerous**
+
+Export or import a Dude .db, restore User Manager from .umb (replaces existing records), or migrate a legacy directory without overwrite. Use only a trusted local root file or directory. Omit confirm_target to check the file. Verify another backup and plan downtime before any import. Use save_user_manager_database for a User Manager backup.
+
+| Parameter         | Required | Definition                                                                                                                                |
+| ----------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`          | Yes      | `{"type":"string","enum":["/dude/export-db","/dude/import-db","/user-manager/database/load","/user-manager/database/migrate-legacy-db"]}` |
+| `path`            | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,80}(?:\\.(?:db\|umb))?$"}`                                                       |
+| `confirm_target`  | No       | `{"type":"string"}`                                                                                                                       |
+| `backup_verified` | No       | `{"type":"boolean"}`                                                                                                                      |

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "6.41.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1273,
+  "toolCount": 1274,
   "tools": [
     {
       "name": "create_client_check",
@@ -43978,6 +43978,43 @@
           }
         },
         "required": ["action", "confirm_target"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "transfer_routeros_database",
+      "title": "Transfer a local Dude or User Manager database",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Export or import a Dude .db, restore User Manager from .umb (replaces existing records), or migrate a legacy directory without overwrite. Use only a trusted local root file or directory. Omit confirm_target to check the file. Verify another backup and plan downtime before any import. Use save_user_manager_database for a User Manager backup.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "/dude/export-db",
+              "/dude/import-db",
+              "/user-manager/database/load",
+              "/user-manager/database/migrate-legacy-db"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,80}(?:\\.(?:db|umb))?$"
+          },
+          "confirm_target": {
+            "type": "string"
+          },
+          "backup_verified": {
+            "type": "boolean"
+          }
+        },
+        "required": ["action", "path"],
         "additionalProperties": false
       }
     },

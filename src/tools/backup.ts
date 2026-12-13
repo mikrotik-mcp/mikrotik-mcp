@@ -757,4 +757,59 @@ export const backupTools: ToolModule = [
       return "Backup entry change verified. File integrity and restore readiness require separate verification.";
     },
   }),
+  defineTool({
+    name: "transfer_routeros_database",
+
+    title: "Transfer a local Dude or User Manager database",
+    annotations: DANGEROUS,
+    description:
+      "Export or import a Dude .db, restore User Manager from .umb (replaces existing records), or migrate a legacy directory without overwrite. Use only a trusted local root file or directory. Omit confirm_target to check the file. Verify another backup and plan downtime before any import. Use save_user_manager_database for a User Manager backup.",
+    inputSchema: {
+      action: z.enum([
+        "/dude/export-db",
+        "/dude/import-db",
+        "/user-manager/database/load",
+        "/user-manager/database/migrate-legacy-db",
+      ]),
+      path: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}(?:\.(?:db|umb))?$/),
+      confirm_target: z.string().optional(),
+      backup_verified: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      const action = z
+        .enum([
+          "/dude/export-db",
+          "/dude/import-db",
+          "/user-manager/database/load",
+          "/user-manager/database/migrate-legacy-db",
+        ])
+        .parse(a.action);
+      const exporting = action === "/dude/export-db";
+      const migrate = action.endsWith("/migrate-legacy-db");
+      if (
+        migrate ? a.path.includes(".") : !a.path.endsWith(action.endsWith("/load") ? ".umb" : ".db")
+      )
+        return "Error: Check the database file type.";
+      const target = `${action} ${a.path}`;
+      if (
+        a.confirm_target !== undefined &&
+        (a.confirm_target !== target || (!exporting && !a.backup_verified))
+      )
+        return "Error: Verify the backup and confirm the exact transfer.";
+      const count = new Cmd("/file print count-only where").set("name", a.path);
+      if (migrate) count.raw("and type=directory");
+      if ((await executeMikrotikCommand(count.build(), ctx)).trim() !== (exporting ? "0" : "1"))
+        return "Error: Path absent or occupied.";
+      if (!a.confirm_target)
+        return `Preview only. Confirm ${target} after verifying database and backup state.`;
+      const field = action.startsWith("/dude") ? "backup-file" : migrate ? "database-path" : "name";
+      const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`).set(field, a.path);
+      if (migrate) cmd.bool("overwrite", false);
+      const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 60000 });
+      if (looksLikeError(result)) return "Error: Database transfer rejected.";
+      if (exporting && (await executeMikrotikCommand(count.build(), ctx)).trim() !== "1")
+        return "Error: Export unconfirmed. Verify files before retrying.";
+      return "Request accepted. Verify database integrity and service status before retrying.";
+    },
+  }),
 ];

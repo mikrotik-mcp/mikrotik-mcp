@@ -1,6 +1,6 @@
 {
   "version": "6.41.0",
-  "toolCount": 1273,
+  "toolCount": 1274,
   "moduleCount": 191,
   "dashboardCount": 55,
   "modules": [
@@ -1868,7 +1868,8 @@
         "create_router_file",
         "manage_router_file",
         "preview_router_file",
-        "manage_cloud_backup"
+        "manage_cloud_backup",
+        "transfer_routeros_database"
       ]
     },
     {

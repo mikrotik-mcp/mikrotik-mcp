@@ -438,6 +438,10 @@ const CLI_TOOLS = new Map<string, string>([
 
 // Exact physical menu names must be checked before translating legacy WiFi aliases.
 const tableRoutes = new Map<string, string>();
+tableRoutes.set("user-manager database migrate-legacy-db", "transfer_routeros_database");
+tableRoutes.set("user-manager database load", "transfer_routeros_database");
+tableRoutes.set("dude import-db", "transfer_routeros_database");
+tableRoutes.set("dude export-db", "transfer_routeros_database");
 tableRoutes.set("disk btrfs filesystem balance-start", "manage_btrfs_filesystem");
 tableRoutes.set("disk btrfs filesystem replace-device", "manage_btrfs_filesystem");
 tableRoutes.set("disk btrfs filesystem remove-device", "manage_btrfs_filesystem");

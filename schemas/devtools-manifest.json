@@ -2562,7 +2562,8 @@
         "create_router_file",
         "manage_router_file",
         "preview_router_file",
-        "manage_cloud_backup"
+        "manage_cloud_backup",
+        "transfer_routeros_database"
       ]
     },
     {
@@ -13933,6 +13934,14 @@
     },
     {
       "name": "manage_cloud_backup",
+      "module": "backup",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "transfer_routeros_database",
       "module": "backup",
       "group": "System & Ops",
       "noDevice": false,

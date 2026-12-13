@@ -128,3 +128,21 @@ test.each(["upload", "download", "remove"])(
     expect(command.mock.calls.at(-2)?.[0]).toBe(`/system backup cloud ${suffix}`);
   },
 );
+
+test.each([
+  ["/dude/export-db", "lab.db", "backup-file=lab.db"],
+  ["/dude/import-db", "old.db", "backup-file=old.db"],
+  ["/user-manager/database/load", "old.umb", "name=old.umb"],
+  ["/user-manager/database/migrate-legacy-db", "legacy", "database-path=legacy overwrite=no"],
+])("database %s checks path and confirmation", async (action, path, options) => {
+  const exporting = action === "/dude/export-db";
+  const input = { action, path, confirm_target: `${action} ${path}` };
+  if (!exporting) expect(await run("transfer_routeros_database", input)).toMatch(/^Error/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce(exporting ? "0" : "1").mockResolvedValueOnce("");
+  if (exporting) command.mockResolvedValueOnce("1");
+  expect(await run("transfer_routeros_database", { ...input, backup_verified: true })).toContain(
+    "accepted",
+  );
+  expect(command.mock.calls[1]?.[0]).toBe(`/${action.slice(1).replaceAll("/", " ")} ${options}`);
+});

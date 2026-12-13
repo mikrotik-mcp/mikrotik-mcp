@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "transfer_routeros_database",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "/dude/export-db",
+        "/dude/import-db",
+        "/user-manager/database/load",
+        "/user-manager/database/migrate-legacy-db"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,80}(?:\\.(?:db|umb))?$"
+    },
+    "confirm_target": {
+      "type": "string"
+    },
+    "backup_verified": {
+      "type": "boolean"
+    }
+  },
+  "required": ["action", "path"],
+  "additionalProperties": false
+}
