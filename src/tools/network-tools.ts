@@ -6,7 +6,7 @@
  * `count`/`duration` so they terminate instead of streaming indefinitely.
  */
 import { z } from "zod";
-import { portNumber } from "../core/schema";
+import { portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
 import { dnsResolveCommand } from "../core/dns-resolve";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -415,6 +415,51 @@ export const networkToolTools: ToolModule = [
         .split(/\r?\n/)
         .filter((line) => /^\s*(?:status|downloaded|total|duration|uploaded):/i.test(line))
         .join("\n");
+    },
+  }),
+  defineTool({
+    name: "update_netwatch",
+    title: "Update a Netwatch Probe",
+    annotations: WRITE,
+    description:
+      "Edit a single existing /tool netwatch probe by exact host. Set timing, source, port, comment or disabled. Enabling a probe may trigger its existing scripts. Refuses ambiguous hosts.",
+    inputSchema: {
+      unset: unsetProperties,
+      host: z.string().trim().min(1),
+      port: portNumber().optional(),
+      src_address: z.string().trim().min(1).optional(),
+      interval: z.string().trim().min(1).optional(),
+      timeout: z.string().trim().min(1).optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+    },
+    async handler(a, ctx) {
+      const find = new Cmd("find").set("host", a.host).build();
+      const cmd = new Cmd("/tool netwatch set").raw(`[${find}]`);
+      const before = cmd.build();
+      cmd
+        .opt("port", a.port)
+        .opt("src-address", a.src_address)
+        .opt("interval", a.interval)
+        .opt("timeout", a.timeout)
+        .bool("disabled", a.disabled);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
+      for (const raw of a.unset ?? []) {
+        const key = raw.replaceAll("-", "_");
+        if (
+          !["src_address", "port", "interval", "timeout", "comment"].includes(key) ||
+          a[key as keyof typeof a] !== undefined
+        )
+          return "Error: Unsupported or conflicting Netwatch unset field.";
+      }
+      cmd.unset(a.unset);
+      if (cmd.build() === before) return "Error: No changes requested.";
+      const check = new Cmd("/tool netwatch print count-only where").set("host", a.host).build();
+      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
+        return "Error: Expected one Netwatch entry for this host.";
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Netwatch update rejected.";
+      return "Netwatch update accepted. Verify with get_netwatch.";
     },
   }),
 ];

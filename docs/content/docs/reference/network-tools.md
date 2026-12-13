@@ -15,6 +15,7 @@ description: "ping, traceroute, bandwidth-test, DNS resolve, netwatch (`/tool`).
 - [Get Netwatch Entry Detail](#get_netwatch)
 - [Remove Netwatch Host Monitor Entry](#remove_netwatch)
 - [Check an HTTP Endpoint From the Router](#fetch_from_router)
+- [Update a Netwatch Probe](#update_netwatch)
 
 ## torch_interface
 
@@ -145,3 +146,20 @@ Run one bounded RouterOS /tool fetch GET or HEAD from the router. Reports transf
 | `url`         | Yes      | HTTP or HTTPS endpoint without embedded credentials, query or fragment `{"type":"string","maxLength":2048,"format":"uri"}`                                                                                      |
 | `method`      | Yes      | `{"default":"get","type":"string","enum":["get","head"]}`                                                                                                                                                       |
 | `src_address` | No       | Optional local IPv4 source address `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}` |
+
+## update_netwatch
+
+**Update a Netwatch Probe** · Risk: **write**
+
+Edit a single existing /tool netwatch probe by exact host. Set timing, source, port, comment or disabled. Enabling a probe may trigger its existing scripts. Refuses ambiguous hosts.
+
+| Parameter     | Required | Definition                                                                                                                                                                                                                                                   |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unset`       | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `host`        | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `port`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
+| `src_address` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `interval`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `timeout`     | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `comment`     | No       | `{"type":"string"}`                                                                                                                                                                                                                                          |
+| `disabled`    | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |

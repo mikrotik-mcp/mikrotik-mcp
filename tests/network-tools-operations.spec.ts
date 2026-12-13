@@ -36,3 +36,27 @@ test("fetch never reports a partial transfer as success", async () => {
   command.mockResolvedValueOnce("status: downloading");
   expect(await run("fetch_from_router", { url: "http://example.org" })).toContain("Error:");
 });
+
+test("updates a single Netwatch host with explicit false", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  await run("update_netwatch", { host: "example.org", disabled: false, interval: "30s" });
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    "/tool netwatch set [find host=example.org] interval=30s disabled=no",
+  );
+});
+test("rejects empty patches and ambiguous hosts", async () => {
+  const input = { host: "example.org" };
+  expect(await run("update_netwatch", input)).toContain("No changes");
+  command.mockResolvedValueOnce("2");
+  expect(await run("update_netwatch", { ...input, disabled: true })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
+test("allows clearing source address without conflicting changes", async () => {
+  const input = { host: "example.org", unset: ["src_address"] };
+  expect(await run("update_netwatch", { ...input, src_address: "192.0.2.3" })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+  await run("update_netwatch", input);
+  expect(command.mock.calls.at(-1)?.[0]).toContain("!src-address");
+});
