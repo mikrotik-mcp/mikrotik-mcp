@@ -87,7 +87,7 @@ export class Journal {
     private db: Database,
     private store: MemoryStore,
   ) {
-    db.transaction(() => db.exec(schema)).immediate();
+    db.transaction(() => db.run(schema)).immediate();
     {
       this.maintenance = setInterval(() => {
         if (settings().autoArchive)

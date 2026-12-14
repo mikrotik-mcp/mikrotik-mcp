@@ -21,7 +21,7 @@ import { notifyIndex } from "../embeddings/events";
 import { getMemoryStore } from "../memory/accessor";
 import { Batch, GoalEdit, Follow } from "../memory/journal";
 
-function version() {
+export function engineVersion() {
   return createHash("sha256").update(JSON.stringify(getConfig().memory)).digest("hex");
 }
 async function rebuildTools(force = false) {
@@ -66,7 +66,7 @@ export async function engineRoutes(
       const index = cfg.memory.enabled ? (await getMemoryStore()).index.status() : null;
       return json({
         engine: settings(),
-        version: version(),
+        version: engineVersion(),
         source: getConfigSource().fromFile ? "Config file" : "Runtime defaults / overrides",
         models: catalog(),
         index,
@@ -109,7 +109,7 @@ export async function engineRoutes(
       const update = changes.parse(data),
         before = settings();
       const store = cfg.memory.enabled ? await getMemoryStore() : null;
-      if (update.version !== version() || getConfig() !== cfg)
+      if (update.version !== engineVersion() || getConfig() !== cfg)
         return json({ error: "Settings changed. Reload before saving." }, 409);
       try {
         validateProviders(update.engine);
@@ -134,7 +134,7 @@ export async function engineRoutes(
         resetSemanticIndex();
         void rebuildTools().catch(notifyIndex);
       }
-      return json({ ok: true, version: version() });
+      return json({ ok: true, version: engineVersion() });
     }
     if (route === "models") {
       const { key, action } = modelAction.parse(data);

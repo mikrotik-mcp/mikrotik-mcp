@@ -17,7 +17,7 @@ export function portalWireguardSeries(
 }
 
 export function initializeWireguardHistory(db: Database) {
-  db.exec(`CREATE TABLE IF NOT EXISTS portal_wg_interval (
+  db.run(`CREATE TABLE IF NOT EXISTS portal_wg_interval (
     id INTEGER PRIMARY KEY, device TEXT NOT NULL, username TEXT NOT NULL,peer TEXT NOT NULL,
     ip TEXT, started INTEGER NOT NULL, lastSeen INTEGER NOT NULL, closed INTEGER NOT NULL,
     down INTEGER NOT NULL, up INTEGER NOT NULL);

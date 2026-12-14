@@ -301,7 +301,7 @@ test("upgrades intermediate on-disk portal resources once and preserves their ID
   const base = configured.dashboard.dbPath;
   await mkdir(`${base}.portal`, { mode: 0o700 });
   const db = new Database(join(`${base}.portal`, "accounts.sqlite"));
-  db.exec(`CREATE TABLE portal_resource(id TEXT PRIMARY KEY,device TEXT NOT NULL,username TEXT NOT NULL,protocol TEXT NOT NULL,label TEXT NOT NULL,state TEXT NOT NULL,createdAt INTEGER NOT NULL,expiresAt INTEGER,requestId TEXT NOT NULL,touched INTEGER NOT NULL,UNIQUE(device,username,requestId));
+  db.run(`CREATE TABLE portal_resource(id TEXT PRIMARY KEY,device TEXT NOT NULL,username TEXT NOT NULL,protocol TEXT NOT NULL,label TEXT NOT NULL,state TEXT NOT NULL,createdAt INTEGER NOT NULL,expiresAt INTEGER,requestId TEXT NOT NULL,touched INTEGER NOT NULL,UNIQUE(device,username,requestId));
  INSERT INTO portal_resource VALUES('test-id','home','alice','wireguard','Laptop','revoked',1,NULL,'test-request',1);`);
   db.close();
   const check = () =>

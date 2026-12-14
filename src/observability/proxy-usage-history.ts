@@ -95,7 +95,7 @@ export class ProxyUsageStore {
     db.run("PRAGMA busy_timeout=1000");
     db.run("PRAGMA journal_mode=WAL");
     this.sessions = new ProxySessionStore(db, maxEvents);
-    db.exec(`
+    db.run(`
       CREATE TABLE IF NOT EXISTS whatsapp_signal(
         device TEXT PRIMARY KEY, generation TEXT NOT NULL, sampledAt INTEGER NOT NULL,
         chatActive INTEGER NOT NULL, mediaActive INTEGER NOT NULL, chatUp INTEGER, mediaUp INTEGER);

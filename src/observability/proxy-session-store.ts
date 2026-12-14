@@ -19,7 +19,7 @@ export class ProxySessionStore {
     private readonly db: Database,
     private readonly maxEvents: number,
   ) {
-    db.exec(`
+    db.run(`
       CREATE TABLE IF NOT EXISTS proxy_audit_source(
         device TEXT,protocol TEXT,status TEXT NOT NULL,attempt INTEGER NOT NULL,sampledAt INTEGER,
         PRIMARY KEY(device,protocol));

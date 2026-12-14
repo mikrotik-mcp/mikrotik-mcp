@@ -73,7 +73,7 @@ async function open(path: string) {
   }
   const { Database } = await import("bun:sqlite");
   const db = new Database(path, { create: true });
-  db.exec(`
+  db.run(`
     PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS portal_principals (

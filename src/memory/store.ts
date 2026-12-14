@@ -6,6 +6,7 @@
  * `src/observability/store.ts`). The schema uses three core tables (entities,
  * observations, relations) plus a mutation activity log for the dashboard.
  */
+import { MemoryInsights } from "./insights";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Journal } from "./journal";
@@ -53,7 +54,8 @@ import type {
 export interface MemoryStore {
   readonly index: MemoryIndex;
   readonly journal: Journal;
-  search(input: RecallInput): Promise<MemoryRecall>;
+  readonly insights: MemoryInsights;
+  search(input: RecallInput, rerank?: boolean): Promise<MemoryRecall>;
   createEntities(
     entities: { name: string; entityType: string; observations?: string[] }[],
   ): Entity[];
@@ -202,6 +204,7 @@ class SqliteMemoryStore implements MemoryStore {
   private readonly db: Database;
   readonly index: MemoryIndex;
   readonly journal: Journal;
+  readonly insights: MemoryInsights;
   private lastActivityPrune = 0;
 
   constructor(db: Database, encoder?: ConstructorParameters<typeof MemoryIndex>[1]) {
@@ -214,6 +217,7 @@ class SqliteMemoryStore implements MemoryStore {
     this.migrateKnowledge();
     this.index = new MemoryIndex(db, encoder);
     this.journal = new Journal(db, this);
+    this.insights = new MemoryInsights(db, this);
     this.index.start();
   }
 
@@ -932,7 +936,7 @@ class SqliteMemoryStore implements MemoryStore {
   }
 
   /** Resolve the scope again after async inference so a revoked link cannot leak a match. */
-  async search(input: RecallInput): Promise<MemoryRecall> {
+  async search(input: RecallInput, rerank?: boolean): Promise<MemoryRecall> {
     const data = RecallSchema.parse(input);
     const begin = performance.now();
     const hybrid = data.query && data.mode !== "lexical" && settings().mode === "hybrid";
@@ -940,6 +944,7 @@ class SqliteMemoryStore implements MemoryStore {
       ? await this.index.nearest(
           data.query,
           data.entityName ? [...this.recallScope(data).scoped] : undefined,
+          rerank,
         )
       : null;
     const result = this.recall(data, nearest?.hits);
@@ -1006,7 +1011,10 @@ class SqliteMemoryStore implements MemoryStore {
     const rows = this.db
       .query(`SELECT o.id, ${rank} AS lexical_rank FROM observations o WHERE ${where}
       ORDER BY ${mandatory} DESC, o.pinned DESC, (o.kind = 'constraint') DESC, lexical_rank, o.confidence DESC, o.updated_at DESC, o.id DESC LIMIT 201`)
-      .all(...(match ? [match, ...params] : params), ...applicable) as { id: number }[];
+      .all(...(match ? [match, ...params] : params), ...applicable) as {
+      id: number;
+      lexical_rank?: number;
+    }[];
     const lexical = new Map(rows.map((r, i) => [r.id, i + 1]));
     const hitsById = new Map(candidates.map((v) => [v.id, v]));
     if (candidates.length) {
@@ -1028,7 +1036,7 @@ class SqliteMemoryStore implements MemoryStore {
         ?.slice(0, 16) ?? [];
     const ranked = rows
       .slice(0, 200 + candidates.length)
-      .map(({ id }) => {
+      .map(({ id, lexical_rank }) => {
         const fact = this.fact(id);
         const haystack = `${fact.entityName} ${fact.key ?? ""} ${fact.content}`.toLocaleLowerCase();
         const hits = tokens.filter((token) => haystack.includes(token)).length;
@@ -1080,6 +1088,16 @@ class SqliteMemoryStore implements MemoryStore {
           ...fact,
           reasons,
           score,
+          ...(data.explain
+            ? {
+                ranking: {
+                  score,
+                  bm25: -(lexical_rank ?? 0),
+                  vector: semantic?.similarity ?? 0,
+                  rerank: semantic?.rerank,
+                },
+              }
+            : {}),
           applicability,
           mandatory: applies && (fact.pinned || fact.kind === "constraint"),
         };

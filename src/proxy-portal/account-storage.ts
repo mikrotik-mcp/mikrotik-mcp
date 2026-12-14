@@ -61,7 +61,7 @@ async function openAccountDb(base: string) {
   const path = await privateDbPath(base);
   const db = new Database(path);
   try {
-    db.exec(`PRAGMA busy_timeout=1000;
+    db.run(`PRAGMA busy_timeout=1000;
       PRAGMA secure_delete=ON;
       CREATE TABLE IF NOT EXISTS portal_vpn_profile (
         device TEXT NOT NULL, username TEXT NOT NULL, protocol TEXT NOT NULL,

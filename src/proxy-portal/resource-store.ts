@@ -56,7 +56,7 @@ export function resourceDb<T>(run: (db: Database) => T) {
   return withAccountDb((db) => {
     if (!initialized.has(db)) {
       db.transaction(() => {
-        db.exec(`CREATE TABLE IF NOT EXISTS portal_resource (
+        db.run(`CREATE TABLE IF NOT EXISTS portal_resource (
         id TEXT PRIMARY KEY, device TEXT NOT NULL, username TEXT NOT NULL, protocol TEXT NOT NULL,
         label TEXT NOT NULL, state TEXT NOT NULL, createdAt INTEGER NOT NULL, expiresAt INTEGER,
         requestId TEXT NOT NULL, touched INTEGER NOT NULL, legacy INTEGER NOT NULL DEFAULT 0, identity TEXT, UNIQUE(device,username,requestId));
@@ -80,9 +80,9 @@ export function resourceDb<T>(run: (db: Database) => T) {
             .map((row) => row.name),
         );
         if (!columns.has("legacy"))
-          db.exec("ALTER TABLE portal_resource ADD COLUMN legacy INTEGER NOT NULL DEFAULT 0");
+          db.run("ALTER TABLE portal_resource ADD COLUMN legacy INTEGER NOT NULL DEFAULT 0");
         if (!columns.has("identity"))
-          db.exec("ALTER TABLE portal_resource ADD COLUMN identity TEXT");
+          db.run("ALTER TABLE portal_resource ADD COLUMN identity TEXT");
       }).immediate();
       initialized.add(db);
     }

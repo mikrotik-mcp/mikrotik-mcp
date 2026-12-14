@@ -30,7 +30,7 @@ const view = (bytes: Uint8Array) =>
   new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 /** A trigger makes every existing write path durable, including imports and cascades. */
 function schema(db: Database) {
-  db.exec(`CREATE TABLE IF NOT EXISTS embedding_generations(
+  db.run(`CREATE TABLE IF NOT EXISTS embedding_generations(
  id INTEGER PRIMARY KEY AUTOINCREMENT,profile TEXT NOT NULL,model TEXT NOT NULL,state TEXT NOT NULL UNIQUE);
  CREATE TABLE IF NOT EXISTS embedding_jobs(
  gen INTEGER NOT NULL REFERENCES embedding_generations(id) ON DELETE CASCADE,
@@ -52,7 +52,7 @@ function schema(db: Database) {
     ["insert", "INSERT"],
     ["update", "UPDATE OF revision,status,content"],
   ] as const) {
-    db.exec(`CREATE TRIGGER IF NOT EXISTS embed_${event} AFTER ${when} ON observations BEGIN
+    db.run(`CREATE TRIGGER IF NOT EXISTS embed_${event} AFTER ${when} ON observations BEGIN
  DELETE FROM memory_vectors WHERE id=new.id;
  DELETE FROM embedding_jobs WHERE id=new.id;
  DELETE FROM duplicate_candidates WHERE a=new.id OR b=new.id;
@@ -240,19 +240,56 @@ export class MemoryIndex {
       })
       .immediate();
   }
-  private duplicate(gen: number, job: Job, v: Float32Array) {
+  private duplicate(
+    gen: number,
+    job: Pick<Job, "id" | "entity_name" | "kind">,
+    v: Float32Array,
+    threshold = settings().duplicateThreshold,
+  ) {
     const rows = this.db
       .query(`SELECT v.id,v.data FROM memory_vectors v JOIN observations o ON o.id=v.id
  WHERE v.gen=? AND v.id<>? AND o.entity_name=? AND o.kind=? AND o.status='active' AND (o.expires_at IS NULL OR o.expires_at>?) ORDER BY v.id DESC LIMIT 300`)
       .all(gen, job.id, job.entity_name, job.kind, Date.now()) as Vector[];
     for (const row of rows) {
       const similarity = dot(v, view(row.data));
-      if (similarity >= settings().duplicateThreshold)
+      if (similarity >= threshold)
         this.db.run("INSERT OR IGNORE INTO duplicate_candidates(a,b,similarity) VALUES(?,?,?)", [
           Math.min(job.id, row.id),
           Math.max(job.id, row.id),
           similarity,
         ]);
+    }
+  }
+  private scanning = false;
+  /** Rescore active vectors without fetching a model or losing keep-both decisions. */
+  async rescan(threshold = settings().duplicateThreshold) {
+    const gen = this.serving();
+    if (!gen) throw new Error("Index not found. Build a memory index first.");
+    if (this.scanning) throw new Error("Duplicate review already running");
+    this.scanning = true;
+    try {
+      let last = 0;
+      const rows = this.db.query(
+        `SELECT v.id,v.revision,v.data,o.entity_name,o.kind FROM memory_vectors v JOIN observations o ON o.id=v.id AND v.revision=o.revision WHERE v.gen=? AND v.id>? AND o.status='active' AND (o.expires_at IS NULL OR o.expires_at>?) ORDER BY v.id LIMIT 24`,
+      );
+      for (;;) {
+        if (this.closed || this.serving()?.id !== gen.id)
+          throw new Error("Index changed since review");
+        const batch = rows.all(gen.id, last, Date.now()) as (Vector &
+          Pick<Job, "entity_name" | "kind">)[];
+        if (!batch.length) return;
+        this.db
+          .transaction(() => {
+            for (const row of batch) {
+              last = row.id;
+              this.duplicate(gen.id, row, view(row.data), threshold);
+            }
+          })
+          .immediate();
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    } finally {
+      this.scanning = false;
     }
   }
   async drain() {
@@ -352,7 +389,7 @@ export class MemoryIndex {
   }
 
   /** Filter access before computing nearest neighbors and re-check revision after inference. */
-  async nearest(query: string, scope: string[] | undefined) {
+  async nearest(query: string, scope: string[] | undefined, override?: boolean) {
     const gen = this.serving();
     if (!gen) return null;
     const begin = performance.now();
@@ -382,10 +419,10 @@ export class MemoryIndex {
       }
       if (this.closed) return null;
       if (
-        rerank &&
+        (override ?? rerank) &&
         hits.length > 1 &&
         installed("rerank") &&
-        hits[0].similarity - hits[1].similarity < 0.1
+        (override === true || hits[0].similarity - hits[1].similarity < 0.1)
       ) {
         const top = hits.slice(0, settings().rerankLimit);
         const texts = top.map(

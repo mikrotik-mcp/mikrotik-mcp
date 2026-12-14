@@ -172,6 +172,7 @@ export interface MemoryRecall {
   };
   items: (MemoryFact & {
     reasons: string[];
+    ranking?: { score: number; bm25: number; vector: number; rerank?: number };
     applicability: "applicable" | "related" | "library";
   })[];
   context: string;

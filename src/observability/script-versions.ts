@@ -26,7 +26,7 @@ export function observeScript(
     const dir = `${path}.script-history`;
     if (path !== ":memory:") mkdirSync(dir, { recursive: true, mode: 0o700 });
     db = new Database(path === ":memory:" ? path : join(dir, "history.db"), { create: true });
-    db.exec(
+    db.run(
       "CREATE TABLE IF NOT EXISTS versions (device TEXT, script_id TEXT, revision INTEGER, time INTEGER, body TEXT, PRIMARY KEY(device,script_id,revision))",
     );
     stores.set(path, db);

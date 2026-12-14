@@ -98,7 +98,7 @@ test("RADIUS history excludes local OpenVPN logins and can sum day buckets acros
     );
     expect(report.sessions.map((r) => r.id)).toEqual(["p1"]);
     expect(report.totals.connections).toBe(1);
-    db.exec(
+    db.run(
       "INSERT INTO ovpn_radius_usage VALUES('lab','alice',0,10,2,1),('lab','bob',0,8,7,1),('else','bob',0,100,100,1)",
     );
     expect(store.seriesForAccount("lab", null, 0, 50).series).toEqual([

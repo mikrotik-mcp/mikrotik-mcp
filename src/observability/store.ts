@@ -49,6 +49,8 @@ export interface EventStore {
   query(filter: EventFilter): ToolEvent[];
   /** Dashboard aggregations do not need captured commands, bodies or diagnostic logs. */
   summaries?(window: SummaryWindow): ToolEvent[];
+  /** Compact timing metadata for the memory performance and adherence views. */
+  timings?(since: number): Pick<ToolEvent, "ts" | "tool" | "durationMs" | "isError" | "risk">[];
   get(id: string): ToolEvent | null;
   /** Total rows currently stored. */
   total(): number;
@@ -212,6 +214,15 @@ class SqliteEventStore implements EventStore {
           bodyCaptured: e.bodyCaptured,
         }),
       });
+  }
+
+  timings(since: number) {
+    const rows = this.db
+      .query(
+        "SELECT ts,tool,risk,duration_ms AS durationMs,is_error AS failed FROM events WHERE ts>=? ORDER BY ts DESC",
+      )
+      .all(since) as { ts: number; tool: string; risk: Risk; durationMs: number; failed: number }[];
+    return rows.map(({ failed, ...row }) => ({ ...row, isError: !!failed }));
   }
 
   summaries({ since, limit = 200 }: SummaryWindow): ToolEvent[] {

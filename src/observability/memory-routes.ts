@@ -108,6 +108,12 @@ export async function memoryRoutes(req: Request, url: URL): Promise<Response | n
     if (!cfg.memory.enabled)
       return json({ error: "Knowledge memory is disabled. Enable it in Memory settings." }, 503);
     const store = await getMemoryStore();
+    if (p.startsWith("/api/memory/dashboard/")) {
+      if (configuring && req.method === "POST")
+        return json({ error: "Settings are changing. Retry shortly." }, 409);
+      const { memoryDashboard } = await import("./memory-dashboard");
+      return await memoryDashboard(req, url, store, body, json);
+    }
     if (p === "/api/memory/scope" && req.method === "GET")
       return json(store.scope(name.parse(url.searchParams.get("entityName"))));
     if (p === "/api/memory/scope" && req.method === "POST")
