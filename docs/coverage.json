@@ -2485,6 +2485,7 @@
         "src/embeddings/setup.ts",
         "src/embeddings/startup.ts",
         "src/embeddings/transfer.ts",
+        "src/embeddings/versions.ts",
         "ui/observability/memory-journal.tsx",
         "ui/observability/memory-explorer/explorer.tsx",
         "ui/observability/memory-explorer/navigation.tsx",

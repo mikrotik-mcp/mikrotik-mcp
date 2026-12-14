@@ -150,6 +150,15 @@ Install **MiniLM · Multilingual** for the default configuration, then choose **
 
 Pause, resume or cancel an index build. Failed batches back off and stop after four attempts. Use **Retry** after fixing the provider or files. Rebuild if a cancelled profile should run again. Releasing a worker frees its model until the next request. Removing files requires confirmation and leaves the knowledge database intact. If the requested profile is unavailable, inspect **Recall lab** for the actual retrieval path. Progress messages carry an invalidation signal only.
 
+#### Check versions and manage files
+
+Use **Check for updates** on one card or **Check all for updates** for the six local profiles. The host requests public repository metadata from [Hugging Face](https://huggingface.co/docs/hub/api) only when you ask. Disabling manual downloads also disables these checks. Results last until the host restarts.
+
+- **Installed** shows the local revision. **Pinned** shows the revision the project would install when no complete copy is present. Expand **Checked** to see full commit IDs and the upstream modification date.
+- **Latest** shows the repository head. **New revision** means that commit differs from the project pin. The change may affect documentation alone. The server requires a reviewed manifest with matching file hashes before using a new revision. A failed check leaves the latest version unknown.
+- **Re-download** fetches the same pinned revision into temporary storage. Allow enough free space for the second copy. The host checks file lengths and SHA-256 before switching. Cancelling or receiving a corrupt file keeps the previous copy in place.
+- **Remove** shows the repository and revision for confirmation. **Remove files** deletes only that revision, including an incomplete installation. Stored memories and other revisions remain. If the model is busy, wait for the batch or cancel the transfer first. Reinstall a required model to restore its features.
+
 See [engine settings and offline installation](/docs/guides/configuration#memory-engine) for model IDs, permissions and migration steps.
 
 ![Memory and catalog coverage, pending jobs and local model controls using sample data](/screenshots/memory-models.jpg)
