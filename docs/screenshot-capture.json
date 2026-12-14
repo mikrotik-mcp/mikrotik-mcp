@@ -352,6 +352,22 @@
       "width": 1542
     },
     {
+      "id": "memory-overview",
+      "fullPage": true,
+      "height": 1184,
+      "viewportHeight": 1184,
+      "width": 1144,
+      "scope": "Full workspace view without dashboard navigation"
+    },
+    {
+      "id": "memory-entities",
+      "fullPage": true,
+      "height": 1002,
+      "viewportHeight": 1002,
+      "width": 1144,
+      "scope": "Full workspace view without dashboard navigation"
+    },
+    {
       "id": "memory-adherence",
       "fullPage": true,
       "canvasCount": 0,
