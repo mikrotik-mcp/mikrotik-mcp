@@ -2218,7 +2218,7 @@ function App(): ReactNode {
                   ))}
 
                 {/* ── Memory ── */}
-                {view === "memory" && <MemoryView />}
+                {view === "memory" && <MemoryView initialSection="explorer" />}
                 {view === "feedback" && <FeedbackView />}
                 {view === "alerts" && <AlertsView />}
 

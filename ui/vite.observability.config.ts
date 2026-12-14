@@ -1,3 +1,4 @@
+import { memoryFrame } from "./memory-frame";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
@@ -24,6 +25,7 @@ export default defineConfig(async ({ command, mode, isSsrBuild }) => ({
   root: command === "serve" ? resolve(here, "observability") : here,
   base: "./",
   plugins: [
+    memoryFrame(here),
     tailwindcss(),
     // Never load DevFrame (or its server dependencies) for normal dev/builds.
     ...(command === "serve" && mode === "devtools"

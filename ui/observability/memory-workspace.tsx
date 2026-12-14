@@ -1,3 +1,4 @@
+import { MemoryExplorer } from "./memory-explorer/explorer";
 import { MemoryJournal } from "./memory-journal";
 import { MemoryEngine } from "./memory-engine";
 import { PanelScrollArea } from "./dashboard-scroll";
@@ -780,7 +781,9 @@ const STATE_OPTIONS: { value: StateFilter; label: string }[] = [
   { value: "all", label: "All" },
 ];
 
-export function MemoryView() {
+export function MemoryView({
+  initialSection = "library",
+}: { initialSection?: "library" | "explorer" } = {}) {
   const [config, setConfig] = useState<MemoryConfig | null>(null);
   const [summary, setSummary] = useState<{ stats: MemoryStats; health: MemoryHealth } | null>(null);
   const [entities, setEntities] = useState<{ items: Entity[]; total: number }>({
@@ -799,7 +802,8 @@ export function MemoryView() {
   const [page, setPage] = useState<MemoryPage | null>(null);
   const [activity, setActivity] = useState<MemoryActivityEntry[]>([]);
   const [version, setVersion] = useState(0);
-  const [tab, setTab] = useState("library");
+  const [tab, setTab] = useState<string>(initialSection);
+  const exploring = tab === "explorer";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -852,7 +856,7 @@ export function MemoryView() {
         const cfg = await api<MemoryConfig>("/api/memory/config", abort.signal);
         if (abort.signal.aborted) return;
         setConfig(cfg);
-        if (!cfg.enabled) {
+        if (!cfg.enabled || exploring) {
           setSummary(null);
           setPage(null);
           return;
@@ -901,7 +905,18 @@ export function MemoryView() {
     };
     void load();
     return () => abort.abort();
-  }, [search, state, kind, scopeFilter, offset, entity, subjectSearch, entityOffset, version]);
+  }, [
+    search,
+    state,
+    kind,
+    scopeFilter,
+    offset,
+    entity,
+    subjectSearch,
+    entityOffset,
+    version,
+    exploring,
+  ]);
   const revise = async (fact: MemoryFact, patch: object) => {
     if (busy) return;
     setBusy(true);
@@ -1008,6 +1023,7 @@ export function MemoryView() {
   const activityRow = activityOpen === undefined ? undefined : activity[activityOpen];
   const changeTab = (next: string) => {
     if (!enabled && next !== "library" && next !== "models" && next !== "settings") return;
+    if (exploring) refresh();
     setTab(next);
   };
 
@@ -1506,7 +1522,7 @@ export function MemoryView() {
         <div className="me-line">
           <h1 className="text-2xl font-semibold">Memory</h1>
           <div className="me-actions">
-            <span>{entity || "All entities"}</span>
+            <span>{exploring ? "All entities" : entity || "All entities"}</span>
             {tab === "sharing" && (
               <MonitorButton onClick={refresh} icon={<RefreshCw />}>
                 Refresh
@@ -1536,6 +1552,7 @@ export function MemoryView() {
         value={tab}
         onChange={changeTab}
         tabs={[
+          { value: "explorer", label: "Explorer" },
           {
             value: "library",
             label: "Knowledge library",
@@ -1549,6 +1566,7 @@ export function MemoryView() {
           { value: "settings", label: "Settings" },
         ]}
       />
+      {exploring && enabled && <MemoryExplorer />}
       {tab === "library" && (
         <section className="memory-library">
           {entitiesPanel}

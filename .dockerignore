@@ -15,6 +15,9 @@
 !LICENSE
 !src/
 !src/**
+!third-party/
+!third-party/memory-dashboard/
+!third-party/memory-dashboard/**
 !ui/
 !ui/**
 !scripts/
