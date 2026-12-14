@@ -711,12 +711,16 @@ Set `--tool-surface full` for a client that must see the whole list.
 
 ### Search by words and by meaning
 
-`find_tools` takes a request in the model's own words. It merges two rankings:
+`find_tools` combines text and semantic search. Text search recognizes common
+network terms in English and Persian. For example, `PPP over Ethernet` matches
+`PPPoE`, `virtual routing and forwarding` matches `VRF` and `تجمیع لینک` matches
+`bonding`. Adjacent words in tool names and plural requests for collections help
+distinguish a list from a single record.
 
-- **Words.** The request's words against tool names, titles and descriptions.
-- **Meaning.** When a multilingual model is installed, a local worker can also match
-  requests in other languages to English descriptions. An exact tool name takes
-  precedence. A suggested tool still requires the usual permissions and checks.
+The embedding model receives the original request. Exact tool names take priority.
+For recognized inspection requests, the gateway selects read-only tools from the
+available catalog. Search results still require the usual permissions and checks.
+Use a specific action and protocol for changes, such as `create a PPPoE client`.
 
 Install a model explicitly in **Memory → Models & indexes**. The default profile is
 multilingual MiniLM. Until an index is ready, the server keeps executing tools

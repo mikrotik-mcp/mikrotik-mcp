@@ -109,20 +109,26 @@ export async function rankTools(
   const depth = eligible ? index.n : 60;
   const lexical = searchToolIndex(index, query, depth);
   const near = lexical[0]?.name === query.trim() ? null : await semanticRank(query, depth);
+  const identified = query.trim().toLowerCase().replace(/\s+/g, "_");
+  const direct = (name: string | undefined) =>
+    name !== undefined && (name === identified || name === cliToolForQuery(query));
   if (!near) {
     const hits = (eligible ? lexical.filter((row) => eligible(row.name)) : lexical).slice(0, limit);
     return {
       hits,
-      sure: (hits[0]?.score ?? 0) >= 100,
+      sure: direct(hits[0]?.name),
       semantic: false,
     };
   }
-  const exact = (lexical[0]?.score ?? 0) >= 100 ? lexical[0]!.name : undefined;
+  const strong = (lexical[0]?.score ?? 0) >= 100 ? lexical[0]!.name : undefined;
+  // At a five-result cutoff, emphasize the leading positions of each ranking.
+  // A strong text match can lead the list without implying model agreement.
   const fused = fuseRanks(
     [lexical.slice(0, 60).map((h) => h.name), near.slice(0, 60).map((h) => h.name)],
     120,
+    4,
   );
-  const ordered = exact ? [exact, ...fused.filter((name) => name !== exact)] : fused;
+  const ordered = strong ? [strong, ...fused.filter((name) => name !== strong)] : fused;
   const names = eligible ? ordered.filter(eligible) : ordered;
   if (eligible && names.length < limit) {
     // A very small allowed catalog can be entirely outside both retrieval windows.
@@ -157,7 +163,7 @@ export async function rankTools(
     hits,
     sure:
       hits[0]?.name === ordered[0] &&
-      (exact !== undefined || (lexical[0]?.name === near[0]?.name && near[0] !== undefined)),
+      (direct(hits[0]?.name) || (lexical[0]?.name === near[0]?.name && near[0] !== undefined)),
     semantic: true,
   };
 }
@@ -608,7 +614,17 @@ export const toolGatewayTools: ToolModule = [
         cliToolForQuery(q) ?? (q.startsWith("/") ? cliToolForQuery(`${q} print`) : undefined);
       const reading = cli
         ? byName.get(cli)?.annotations.readOnlyHint === true
-        : /^(?:please[\s,]+)?(?:show|list|get|which|what|who|display|inspect|read)\b/i.test(q) ||
+        : /^(?:please[\s,]+)?(?:show|list|get|which|what|who|display|inspect|read|how (?:many|much|is|are))\b/i.test(
+            q,
+          ) ||
+          /^(?:on|in|from|to|for|at|under|through)\s+(?:which|what)\b/i.test(q) ||
+          /^(?:how\s+)?(?:can|could|would)\s+(?:you|i|we)\s+(?:please\s+)?(?:see|show|view|list|inspect|read|get|display)\b/i.test(
+            q,
+          ) ||
+          (/^(?:is|are|where)\s/i.test(q) &&
+            !/\b(?:add|change|set|configure|create|delete|enable|disable|remove|update|restart|reset|reboot|modify)\b/i.test(
+              q,
+            )) ||
           /^(?:لطفا[ً]?[\s،]+)?(?:نمایش|چه|لیست|مشاهده)(?:\s|‌|$)/u.test(q) ||
           /(?:نش(?:ان|ون) بده|نمایش بده|فهرست|وضعیت|چقدر|چیست|کدام|چه فایل|همتاهای|حساب‌های)/u.test(
             q,

@@ -186,6 +186,12 @@ test("restricted catalogs cannot starve the one allowed semantic match or sugges
 
 test.each([
   "Please show firewall rules",
+  "Can you please list firewall rules?",
+  "How can I see my firewall rules?",
+  "Are firewall rules enabled?",
+  "How many firewall rules are configured?",
+  "Where are the firewall rules?",
+  "On which interfaces are firewall rules applied?",
   "لطفاً لیست قوانین فایروال",
   "قوانین فایروال رو نشون بده",
   "/ip/firewall/filter/print",
@@ -222,4 +228,20 @@ test("an exact name cannot expose the parameters or run hint of a disabled tool"
   expect(result.names).not.toContain("list_routes");
   expect(result.text).not.toContain("Best match: list_routes");
   expect(result.text).not.toContain("run_routeros_command");
+});
+
+test("technical aliases affect only lexical scoring and never imply model agreement", async () => {
+  const catalog = await semanticDocs();
+  const target = "list_pppoe_clients";
+  const conflict = catalog.filter((t) => t.name === "list_routes" || t.name === target);
+  await startSemanticIndex(
+    conflict.sort((a, b) => Number(a.name === target) - Number(b.name === target)),
+  );
+  const query = "show all PPP-over-Ethernet clients";
+  encode.mockClear();
+  encode.mockResolvedValueOnce([basis(0)]);
+  const result = await lookup(query);
+  expect(encode).toHaveBeenCalledWith("mini", [query], "tools");
+  expect(result.names).toContain(target);
+  expect(result.text).not.toContain("Best match:");
 });
