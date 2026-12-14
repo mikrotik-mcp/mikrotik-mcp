@@ -80,7 +80,16 @@ test("Memory dashboard contract projects live knowledge, handles concurrency and
       n_results: 2,
       results: [{ bm25_score: expect.any(Number) }, {}],
     });
+    const preview = (await call("arcs?preview=1")) as { id: number }[];
+    expect(preview).toMatchObject([{ source: "preview", n_events: 2, entity: "lab" }]);
+    expect(await call("arcs")).toEqual([]);
+    const events = await call(`arc_events?source=preview&id=${preview[0].id}`);
+    expect(events).toHaveLength(2);
+    await call("arc_events?source=invalid&id=1", undefined, 400);
+    await call("arc_events?source=local&id=1&offset=-1", undefined, 400);
     await call("run", { cmd: "arcs" });
+    expect(await call("arcs?preview=1")).toMatchObject([{ source: "local", n_events: 2 }]);
+    expect(await call(`arc_events?source=local&id=${preview[0].id}`)).toEqual(events);
     expect(await call("arcs")).toMatchObject([{ n_events: 2 }]);
     await call("run", { cmd: "other" }, 400);
     await call("pin/1-1", {}, 403, "https://outside.example");
@@ -159,7 +168,13 @@ test("local narrative generation accepts only offered arcs and discards stale su
     expect(s.arcs()).toMatchObject([
       { title: "Fan inspection", summary: "Check the fan and sensor.", n_events: 2 },
     ]);
+    s.cluster();
+    expect(s.arcEvents("ollama", 1, 0)).toHaveLength(2);
+    expect(s.arcEvents("local", 1, 0)).toHaveLength(3);
+    expect(s.arcEvents("local", 1, 2)).toHaveLength(1);
     store.deleteObservations([{ entityName: "demo", observations: ["Check fan"] }]);
+    expect(s.arcEvents("ollama", 1, 0)).toHaveLength(0);
+    store.deleteObservations([{ entityName: "demo", observations: ["Other event"] }]);
     expect(s.arcs()).toHaveLength(0);
     await expect(s.narratives.generate(async () => "invalid json")).rejects.toThrow();
     expect(s.arcs()).toHaveLength(0);

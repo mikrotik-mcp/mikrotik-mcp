@@ -5,6 +5,14 @@ import { z } from "zod";
 
 const day = 86400000;
 const active = "o.status='active' AND (o.expires_at IS NULL OR o.expires_at>?)";
+// A preview must use exactly the same membership rules as the committed snapshot.
+const arcMembership = `WITH RECURSIVE tree(id,root) AS (
+ SELECT id,id FROM memory_events WHERE parent IS NULL UNION ALL
+ SELECT m.id,t.root FROM memory_events m JOIN tree t ON t.id=m.parent)
+ SELECT o.id observation_id,o.revision,
+ dense_rank() OVER(ORDER BY o.entity_name,CASE WHEN ev.parent IS NOT NULL OR EXISTS(SELECT 1 FROM memory_events c WHERE c.parent=ev.id) THEN tree.root ELSE strftime('%Y-%W',o.created_at/1000,'unixepoch') END) cluster
+ FROM observations o LEFT JOIN memory_events ev ON ev.rowid=(SELECT max(e.rowid) FROM memory_events e WHERE e.observation_id=o.id)
+ LEFT JOIN tree ON tree.id=ev.id WHERE ${active}`;
 const projection = `SELECT o.id, o.revision, o.entity_name name, en.entity_type kind, o.content,
  o.created_at/1000.0 timestamp, o.source, o.pinned, coalesce(ev.type,o.kind) event_type,
  coalesce(ev.importance,o.confidence) importance,ev.id journal, ev.parent, g.status goal_status,
@@ -290,28 +298,56 @@ export class MemoryInsights {
     return this.db
       .transaction(() => {
         this.db.run("DELETE FROM memory_arc_members");
-        this.db.run(
-          `WITH RECURSIVE tree(id,root) AS (
- SELECT id,id FROM memory_events WHERE parent IS NULL UNION ALL
- SELECT m.id,t.root FROM memory_events m JOIN tree t ON t.id=m.parent)
- INSERT INTO memory_arc_members SELECT o.id,o.revision,
- dense_rank() OVER(ORDER BY o.entity_name,CASE WHEN ev.parent IS NOT NULL OR EXISTS(SELECT 1 FROM memory_events c WHERE c.parent=ev.id) THEN tree.root ELSE strftime('%Y-%W',o.created_at/1000,'unixepoch') END)
- FROM observations o LEFT JOIN memory_events ev ON ev.rowid=(SELECT max(e.rowid) FROM memory_events e WHERE e.observation_id=o.id)
- LEFT JOIN tree ON tree.id=ev.id WHERE ${active}`,
-          [Date.now()],
-        );
+        this.db.run(`INSERT INTO memory_arc_members ${arcMembership}`, [Date.now()]);
         return this.arcs().length;
       })
       .immediate();
   }
-  arcs() {
-    const linked = this.db
-      .query(`SELECT cluster id,name||' · '||date(min(ts)/1000,'unixepoch') title,count(*) n_events,
+  arcs(preview = false) {
+    const now = Date.now();
+    const groups = (draft: boolean) =>
+      this.db
+        .query(`WITH members AS (${draft ? arcMembership : "SELECT * FROM memory_arc_members"})
+ SELECT cluster id,name entity,name||' · '||date(min(ts)/1000,'unixepoch') title,count(*) n_events,
+ min(ts) started,max(ts) ended,
  group_concat(CASE WHEN pos<=3 THEN substr(content,1,160) END,' → ') summary FROM
  (SELECT m.cluster,o.entity_name name,o.created_at ts,o.content,row_number() OVER(PARTITION BY m.cluster ORDER BY o.created_at,o.id) pos
- FROM memory_arc_members m JOIN observations o ON m.observation_id=o.id AND m.revision=o.revision WHERE ${active})
- GROUP BY cluster HAVING count(*)>=2 ORDER BY max(ts) DESC LIMIT 200`)
-      .all(Date.now());
-    return [...this.narratives.list(), ...linked];
+ FROM members m JOIN observations o ON m.observation_id=o.id AND m.revision=o.revision WHERE ${active})
+ GROUP BY cluster HAVING count(*)>=2 ORDER BY ended DESC,cluster LIMIT 200`)
+        .all(...(draft ? [now, now] : [now])) as {
+        id: number;
+        entity: string;
+        title: string;
+        summary: string;
+        n_events: number;
+        started: number;
+        ended: number;
+      }[];
+    const saved = groups(false);
+    const draft = preview && saved.length === 0;
+    return [
+      ...this.narratives.list().map((row) => ({ ...row, source: "ollama" })),
+      ...(draft ? groups(true) : saved).map((row) => ({
+        ...row,
+        source: draft ? "preview" : "local",
+      })),
+    ];
+  }
+
+  /** Resolve one page of an arc against the current active revisions. */
+  arcEvents(source: "preview" | "local" | "ollama", id: number, offset: number) {
+    const now = Date.now();
+    const members =
+      source === "preview"
+        ? arcMembership
+        : source === "local"
+          ? "SELECT * FROM memory_arc_members"
+          : "SELECT id observation_id,revision,arc cluster FROM narrative_links";
+    const rows = this.db
+      .query(`WITH members AS (${members})
+      ${projection} JOIN members m ON m.observation_id=o.id AND m.revision=o.revision
+      WHERE ${active} AND m.cluster=? ORDER BY o.created_at,o.id LIMIT 24 OFFSET ?`)
+      .all(...(source === "preview" ? [now] : []), now, id, offset) as Row[];
+    return rows.map(asEvent);
   }
 }

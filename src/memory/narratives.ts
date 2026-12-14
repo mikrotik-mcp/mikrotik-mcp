@@ -57,11 +57,11 @@ export class Narratives {
   }
   list() {
     return this.db
-      .query(`SELECT a.id,a.title,a.summary,a.entity,count(*) n_events FROM narrative_arcs a
+      .query(`SELECT a.id,a.title,a.summary,a.entity,count(*) n_events,min(o.created_at) started,max(o.created_at) ended FROM narrative_arcs a
  JOIN narrative_links m ON m.arc=a.id JOIN observations o ON o.id=m.id GROUP BY a.id
  HAVING min(CASE WHEN o.status='active' AND o.revision=m.revision AND (o.expires_at IS NULL OR o.expires_at>?) THEN 1 ELSE 0 END)=1
  ORDER BY a.id DESC LIMIT 200`)
-      .all(Date.now()) as Arc[];
+      .all(Date.now()) as (Arc & { n_events: number; started: number; ended: number })[];
   }
   private entries(arc: number) {
     return this.db
@@ -78,7 +78,7 @@ export class Narratives {
  WHERE o.created_at>=? AND o.status='active' AND (o.expires_at IS NULL OR o.expires_at>?)
  AND NOT EXISTS(SELECT 1 FROM narrative_links m WHERE m.id=o.id) ORDER BY o.created_at DESC,o.id DESC LIMIT 20`)
         .all(Date.now() - 60 * 86400000, Date.now()) as Entry[];
-      const groups = this.list(),
+      const groups: Arc[] = this.list(),
         added = new Map<Arc, Entry[]>();
       let next = -1;
       for (const entry of pending.reverse()) {

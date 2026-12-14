@@ -104,7 +104,20 @@ export async function memoryDashboard(
       case "lessons":
         return json(memory.lessons(days()));
       case "arcs":
-        return json(memory.arcs());
+        return json(memory.arcs(url.searchParams.get("preview") === "1"));
+      case "arc_events":
+        return json(
+          memory.arcEvents(
+            z.enum(["preview", "local", "ollama"]).parse(url.searchParams.get("source")),
+            num("id", 0, Number.MAX_SAFE_INTEGER),
+            z.coerce
+              .number()
+              .int()
+              .min(0)
+              .max(Number.MAX_SAFE_INTEGER)
+              .parse(url.searchParams.get("offset") ?? 0),
+          ),
+        );
       case "adherence":
         return json(adherence(getEventStore(), memory, days()));
       case "perf":
