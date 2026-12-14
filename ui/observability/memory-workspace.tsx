@@ -1,6 +1,7 @@
 import { MemoryNavigation, lastPage } from "./memory-explorer/navigation";
 import { MemoryExplorer, isExplorerView } from "./memory-explorer/explorer";
 import { MemoryJournal } from "./memory-journal";
+import { MemorySettings } from "./memory-settings";
 import { MemoryEngine } from "./memory-engine";
 import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
@@ -37,7 +38,7 @@ import type { Entity, Relation } from "../../src/memory/types";
 import type { MemoryActivityEntry, MemoryConfig, MemoryStats } from "./types";
 import { api, deleteJson } from "./api";
 import { CopyButton } from "./atoms";
-import { DetailList, Field, RowDrawer, RowMenu, RowMore, TextInput } from "./kit";
+import { DetailList, RowDrawer, RowMenu, RowMore } from "./kit";
 import type { RowDrawerProps, RowMenuProps } from "./kit";
 import { EntityEditor, MemoryEditor, saveMemory } from "./memory-editors";
 import { GRAPH_LIMIT, RelationGraph } from "./memory-graph";
@@ -52,7 +53,6 @@ import {
   MonitorPanel,
   MonitorSearch,
   MonitorSelect,
-  MonitorSwitch,
   Segmented,
   StatusBadge,
   StatusDot,
@@ -434,108 +434,6 @@ function FactDetail({
   );
 }
 
-function SwitchRow({
-  title,
-  sub,
-  checked,
-  onChange,
-  disabled,
-  label,
-}: {
-  title: string;
-  sub: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  disabled?: boolean;
-  label?: string;
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5">
-        <MonitorSwitch
-          checked={checked}
-          onChange={onChange}
-          disabled={disabled}
-          label={label ?? title}
-        />
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <b className="text-[13px] font-semibold text-foreground">{title}</b>
-        <span className="monitor-hint">{sub}</span>
-      </span>
-    </div>
-  );
-}
-
-function MemorySettings({ config, onSaved }: { config: MemoryConfig; onSaved: () => void }) {
-  const [path, setPath] = useState(config.dbPath);
-  const [enabled, setEnabled] = useState(config.enabled);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  return (
-    <MonitorPanel
-      title="Private by design."
-      description="Knowledge stays in SQLite on this MCP host. No embeddings API, cloud sync or external model is required."
-      className="max-w-[680px]"
-    >
-      <form
-        className="flex flex-col gap-3.5"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError("");
-          try {
-            await saveMemory("/api/memory/config", { dbPath: path, enabled });
-            onSaved();
-            toast.success("Memory settings saved");
-          } catch (e) {
-            setError(message(e));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <SwitchRow
-          title="Enable knowledge memory"
-          sub="Disabling keeps stored data but stops memory access."
-          checked={enabled}
-          onChange={setEnabled}
-          disabled={busy}
-        />
-        <Field label="Database path">
-          <TextInput
-            label="Database path"
-            mono
-            required
-            value={path}
-            disabled={busy}
-            onChange={setPath}
-          />
-        </Field>
-        <MonitorNote tone="warn">
-          Changing the path opens a different database; it does not move your existing knowledge.
-          Reconnect MCP clients after changing enablement so their instructions refresh.
-        </MonitorNote>
-        {error && (
-          <MonitorNote tone="bad" role="alert">
-            {error}
-          </MonitorNote>
-        )}
-        <div>
-          <MonitorButton
-            variant="primary"
-            type="submit"
-            disabled={busy || (path === config.dbPath && enabled === config.enabled)}
-            icon={<Check aria-hidden="true" />}
-          >
-            {busy ? "Saving…" : "Save settings"}
-          </MonitorButton>
-        </div>
-      </form>
-    </MonitorPanel>
-  );
-}
-
 const ENTITY_ICON: Record<string, typeof Server> = {
   router: Server,
   device: Server,
@@ -597,6 +495,7 @@ export function MemoryView({
   const shell = useRef<HTMLDivElement>(null);
   const [mapQuery, setMapQuery] = useState("");
   const exploring = isExplorerView(tab);
+  const configOnly = exploring || (tab === "settings" && config?.enabled !== false);
   useEffect(() => {
     const viewport = shell.current?.closest(".shell-page-viewport");
     if (viewport) viewport.scrollTop = 0;
@@ -666,7 +565,7 @@ export function MemoryView({
           setTab((current) =>
             ["models", "library", "settings"].includes(current) ? current : "settings",
           );
-        if (!cfg.enabled || exploring) {
+        if (!cfg.enabled || configOnly) {
           setSummary(null);
           setPage(null);
           return;
@@ -725,7 +624,7 @@ export function MemoryView({
     subjectSearch,
     entityOffset,
     version,
-    exploring,
+    configOnly,
   ]);
   const revise = async (fact: MemoryFact, patch: object) => {
     if (busy) return;
@@ -1252,8 +1151,8 @@ export function MemoryView({
       )}
       {config && !config.enabled && (
         <MonitorNote tone="warn">
-          Knowledge memory is disabled. Your stored data is preserved; enable it in Storage &amp;
-          engine to continue.
+          Knowledge memory is disabled. Your stored data is preserved. Enable memory in Settings to
+          continue.
         </MonitorNote>
       )}
       {tab === "library" && (
@@ -1369,9 +1268,6 @@ export function MemoryView({
         <MemoryJournal key={entity} entity={entity} onChange={refresh} />
       )}
       {tab === "models" && <MemoryEngine onSettings={() => setTab("settings")} />}
-      {tab === "settings" && config?.enabled && (
-        <MemoryEngine settings key={JSON.stringify(config)} />
-      )}
       {tab === "sharing" && (
         <MemorySharing
           key={entity}
@@ -1483,6 +1379,8 @@ export function MemoryView({
           <MemorySettings
             key={`${config.dbPath}:${config.enabled}`}
             config={config}
+            revision={version}
+            onModels={() => setTab("models")}
             onSaved={refresh}
           />
         ) : (

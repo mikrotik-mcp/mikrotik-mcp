@@ -13,7 +13,7 @@ Memory opens on **Map** and remembers the last view in this browser tab. The Mem
 
 - Type in **Search memory** from any view to open Map and filter entities by name. Use **Reset** to clear the search and map filters. Use **Knowledge library** to search the text of stored records.
 - Focus the vertical menu and use Up and Down to change views. Home and End jump to the first and last available views.
-- Below the divider, open **Knowledge library**, **Journal & review**, **Shared memory**, **Activity**, **Models & indexes** or **Storage & engine**. When memory is disabled, open **Storage & engine** to enable it.
+- Below the divider, open **Knowledge library**, **Journal & review**, **Shared memory**, **Activity** or **Models & indexes**. Use **Settings → Manage storage** to enable memory.
 
 All views share the dashboard session, light and dark themes, and colour palette. The dashboard bundles the interface and fonts locally. In **Entities** and **Performance**, scroll the table in either direction to reach additional rows or columns. The headings stay visible as you scroll.
 
@@ -34,7 +34,7 @@ All views share the dashboard session, light and dark themes, and colour palette
 | Performance | Compare call volume, latency and failures across all recorded MCP tools. Open a tool to inspect timings or switch to **Recent calls** and **Turns**.                                                                                                                                                                                                  |
 | Recall      | Compare keyword and hybrid rankings, inspect scores and preview the exact model context. Select a scope for device-specific results. Use **Debugger** to test reranking across the workspace.                                                                                                                                                         |
 | Errors      | Review failed memory calls and recent index, search and reranking failures over seven days. The local retrieval log keeps up to 500 entries without query text or provider response bodies.                                                                                                                                                           |
-| Settings    | Filter engine settings by name, reveal advanced fields, save a change or reset an override. Enabling cloud access requires confirmation. Storage and enablement are under **Storage & engine**.                                                                                                                                                       |
+| Settings    | Search engine settings, review pending changes or reset individual overrides. Use **Manage storage** to change the database path or enable memory.                                                                                                                                                                                                    |
 
 **Reading the map.** Node size reflects active mentions. Lines represent stored relations. Nearby nodes may be unrelated. The map shows up to 400 entities and checks for changes every five seconds while visible. The footer gives workspace totals and the number of clusters in the loaded graph. **Fit map** clears manual positions and zoom. **Reset** also clears filters.
 
@@ -273,7 +273,7 @@ This is local relevance sharing, not cloud synchronization, tenant isolation or 
 
 ### Activity and settings
 
-**Activity** lists the latest 50 knowledge changes. **Storage & engine** controls access and the database path. Disabling preserves data. Changing the path opens a different database; it does not move existing knowledge. Reconnect MCP clients after changing enablement so their instructions refresh.
+**Activity** lists the latest 50 knowledge changes. **Settings → Manage storage** controls access and the database path. Disabling preserves data. Changing the path opens a different database; it does not move existing knowledge. Reconnect MCP clients after changing enablement so their instructions refresh.
 
 ## Screen preview
 

@@ -9,7 +9,7 @@ import { Arcs } from "./arcs";
 import { Overview, Entities } from "./records";
 import { Lessons, Adherence, Duplicates } from "./review";
 import { Performance } from "./performance";
-import { Errors, Preferences } from "./insights";
+import { Errors } from "./insights";
 import { Recall } from "./recall";
 
 const views = {
@@ -24,7 +24,6 @@ const views = {
   perf: Performance,
   errors: Errors,
   ranking: Recall,
-  preferences: Preferences,
 };
 
 export function isExplorerView(tab: string): tab is keyof typeof views {

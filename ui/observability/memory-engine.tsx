@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   Box,
-  Check,
   Cpu,
   Database,
   Download,
@@ -18,14 +17,13 @@ import type { RevisionCheck } from "../../src/embeddings/versions";
 import type { Transfer } from "../../src/embeddings/transfer";
 import { labels, mb, Meter, SetupPanel } from "./memory-setup";
 import { api, withToken } from "./api";
-import { MemorySelect, saveMemory } from "./memory-editors";
-import { Field, NumberInput, tipProps } from "./kit";
+import { saveMemory } from "./memory-editors";
+import { tipProps } from "./kit";
 import {
   MonitorButton,
   MonitorDialog,
   MonitorNote,
   MonitorPanel,
-  MonitorSwitch,
   StatusBadge,
   Segmented,
 } from "./monitoring-ui";
@@ -78,26 +76,30 @@ export type Snapshot = {
 };
 export const options = (values: string[]) =>
   values.map((value) => ({ value, label: labels[value] ?? value.replaceAll("_", " ") }));
-const profiles = options(["mini", "mpnet", "bge", "english", "ollama", "openai"]);
 export const message = (e: unknown) => (e instanceof Error ? e.message : "Memory request failed");
 
 /** Fetch on mount and after invalidations only. Reconnect recovers missed changes. */
-export function useSnapshot<T>(path: string, live = true) {
+export function useSnapshot<T>(path: string | null, live = true, revision = 0) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
-  const seq = useRef(0);
-  const refresh = useCallback(async () => {
-    const n = ++seq.current;
-    try {
-      const state = await api<T>(`/api/memory/${path}`);
-      if (n === seq.current) {
+  const pending = useRef<AbortController | null>(null);
+  const cancel = useCallback(() => pending.current?.abort(), []);
+  const refresh = useCallback(() => {
+    if (!path) return Promise.resolve();
+    cancel();
+    const request = new AbortController();
+    pending.current = request;
+    return api<T>(`/api/memory/${path}`, request.signal).then(
+      (state) => {
+        if (request.signal.aborted) return;
         setData(state);
         setError("");
-      }
-    } catch (e) {
-      if (n === seq.current) setError(message(e));
-    }
-  }, [path]);
+      },
+      (e) => {
+        if (!request.signal.aborted) setError(message(e));
+      },
+    );
+  }, [path, cancel]);
   useEffect(() => {
     let closed = false,
       socket: WebSocket | undefined,
@@ -121,14 +123,14 @@ export function useSnapshot<T>(path: string, live = true) {
       };
     }
     void refresh();
-    if (live && typeof WebSocket !== "undefined") connect();
+    if (path && live && typeof WebSocket !== "undefined") connect();
     return () => {
       closed = true;
-      seq.current++;
+      cancel();
       clearTimeout(timer);
       socket?.close();
     };
-  }, [refresh, live]);
+  }, [refresh, live, path, revision, cancel]);
   return { data, error, refresh };
 }
 function Metric({ label, value }: { label: string; value: string | number }) {
@@ -244,14 +246,8 @@ export function MemoryStartup({
   );
 }
 
-export function MemoryEngine({
-  settings = false,
-  onSettings,
-}: {
-  settings?: boolean;
-  onSettings?: () => void;
-}) {
-  const { data, error, refresh } = useSnapshot<Snapshot>("engine", !settings);
+export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
+  const { data, error, refresh } = useSnapshot<Snapshot>("engine");
   const { busy, confirmation, confirmModel, tests, run } = useModelActions(data, refresh);
   const [checking, setChecking] = useState<LocalProfile | "all">();
   async function checkUpdates(key?: LocalProfile) {
@@ -275,7 +271,6 @@ export function MemoryEngine({
         {error || "Reading engine status…"}
       </MonitorPanel>
     );
-  if (settings) return <EngineForm data={data} refresh={refresh} />;
   const { engine, index, tools, models } = data;
   const active = index?.generations.find((x) => x.state === "active");
   const building = index?.generations.find((x) => ["building", "paused"].includes(x.state));
@@ -468,7 +463,7 @@ export function MemoryEngine({
             <small>
               {engine.downloads
                 ? "Compare with Hugging Face. Re-download keeps the pinned revision."
-                : "Enable manual downloads in Storage & engine for online checks."}
+                : "Enable manual downloads in Settings for online checks."}
             </small>
             <div className="me-actions" role="status">
               {current > 0 && <StatusBadge tone="good">{current} up to date</StatusBadge>}
@@ -738,124 +733,5 @@ function RevisionInfo({
         </details>
       )}
     </div>
-  );
-}
-
-const switches = [
-  ["downloads", "Allow manual downloads"],
-  ["rerank", "Rerank with MS MARCO"],
-  ["images", "Index images with CLIP"],
-  ["lessons", "Surface relevant lessons"],
-  ["autoRecord", "Record tool activity"],
-  ["autoArchive", "Archive stale activity hourly"],
-  ["allowCloudMemory", "Allow OpenAI for memory"],
-  ["allowCloudTools", "Allow OpenAI for tool search"],
-] as const;
-const numbers = [
-  ["batchSize", "Batch size", 1, 32],
-  ["workerLimit", "Model workers", 1, 4],
-  ["ramMB", "Load budget (MB, 0 = off)", 0, 65536],
-  ["activityLimit", "Tool activity rows", 100, 100000],
-  ["rerankLimit", "Rerank candidates", 2, 16],
-  ["timeoutMs", "Time budget (ms)", 100, 30000],
-  ["candidates", "Candidates", 5, 100],
-  ["graphDepth", "Graph depth", 0, 2],
-  ["minimumSimilarity", "Minimum match (%)", 0, 100],
-  ["duplicateThreshold", "Duplicate review (%)", 50, 100],
-  ["idleSeconds", "Unload after (s)", 30, 3600],
-  ["diskMB", "Model quota (MB)", 100, 32768],
-  ["retentionDays", "Activity age (days)", 7, 3650],
-] as const;
-function EngineForm({ data, refresh }: { data: Snapshot; refresh: () => Promise<void> }) {
-  const [draft, setDraft] = useState(data.engine);
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(data.engine);
-  function update(key: keyof EngineSettings, value: number | boolean | string) {
-    setDraft((x) => ({ ...x, [key]: value }));
-  }
-  return (
-    <MonitorPanel
-      title="Search & retention"
-      description={`${data.source} · ${dirty ? "Unsaved changes" : "Saved settings"}`}
-    >
-      <form
-        className="me-stack"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          try {
-            await saveMemory("/api/memory/engine", { engine: draft, version: data.version });
-            await refresh();
-            toast.success("Engine settings saved");
-          } catch (e) {
-            toast.error(message(e));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <div className="me-grid">
-          <MemorySelect
-            label="Memory profile"
-            value={draft.profile}
-            options={profiles}
-            onChange={(v) => update("profile", v)}
-          />
-          <MemorySelect
-            label="Tool profile"
-            value={draft.toolProfile}
-            options={profiles}
-            onChange={(v) => update("toolProfile", v)}
-          />
-          <MemorySelect
-            label="Retrieval"
-            value={draft.mode}
-            options={options(["hybrid", "lexical"])}
-            onChange={(v) => update("mode", v)}
-          />
-          {numbers.map(([key, label, min, max]) => {
-            const multiplier = label.includes("%") ? 100 : 1;
-            return (
-              <Field key={key} label={label}>
-                <NumberInput
-                  label={label}
-                  min={min}
-                  max={max}
-                  value={Math.round(draft[key] * multiplier)}
-                  onChange={(v) => update(key, (v ?? 0) / multiplier)}
-                />
-              </Field>
-            );
-          })}
-        </div>
-        <div className="me-grid">
-          {switches.map(([key, label]) => (
-            <div className="me-line" key={key}>
-              {label}
-              <MonitorSwitch label={label} checked={draft[key]} onChange={(v) => update(key, v)} />
-            </div>
-          ))}
-        </div>
-        <MonitorNote
-          tone={draft.profile === "openai" || draft.toolProfile === "openai" ? "warn" : undefined}
-        >
-          Changing profiles starts a separate index when the model is available. Install local
-          models in Models &amp; indexes. OpenAI sends selected content and queries off this host
-          using the server’s OPENAI_API_KEY. Ollama runs on loopback.
-        </MonitorNote>
-        <div className="me-actions">
-          <MonitorButton type="submit" variant="primary" icon={<Check />} disabled={busy || !dirty}>
-            Save engine settings
-          </MonitorButton>
-          <MonitorButton
-            type="button"
-            disabled={!dirty || busy}
-            onClick={() => setDraft(data.engine)}
-          >
-            Discard changes
-          </MonitorButton>
-        </div>
-      </form>
-    </MonitorPanel>
   );
 }

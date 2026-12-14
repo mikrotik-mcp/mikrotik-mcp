@@ -3,6 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { defaults } from "../../src/embeddings/settings";
 import { lastPage } from "../../ui/observability/memory-explorer/navigation";
 import { MemoryEngine, MemoryStartup } from "../../ui/observability/memory-engine";
 import { MemoryView } from "../../ui/observability/memory";
@@ -49,7 +50,7 @@ beforeEach(() => {
       return { enabled, dbPath: "/tmp/demo-memory.db", stats: null };
     if (path === "/api/memory/engine")
       return {
-        engine: { profile: "mini", toolProfile: "mini", mode: "hybrid" },
+        engine: { ...defaults, profile: "mini", toolProfile: "mini" },
         version: "demo",
         models: [],
         index: { generations: [], ready: false },
@@ -131,9 +132,128 @@ test("disabled memory remains configurable and never renders fabricated zero met
   await render();
   expect(host.textContent).toContain("Knowledge memory is disabled");
   expect(host.querySelector(".memory-health")!.textContent).toContain("—");
-  await click(button("Storage & engine"));
+  await click(button("Settings"));
+  await click(button("Manage storage"));
   expect(document.querySelector('[aria-label="Enable knowledge memory"]')).not.toBeNull();
   expect(api).toHaveBeenCalledTimes(1);
+  await click(document.querySelector<HTMLElement>('[aria-label="Enable knowledge memory"]')!);
+  await click(button("Save settings"));
+  expect(postJson).toHaveBeenCalledWith("/api/memory/config", {
+    enabled: true,
+    dbPath: "/tmp/demo-memory.db",
+  });
+});
+test("both legacy settings routes reopen the unified page", () => {
+  const key = "memory-section";
+  const old = sessionStorage.getItem(key);
+  try {
+    for (const value of ["settings", "preferences", "view:preferences", "view:settings"]) {
+      sessionStorage.setItem(key, value);
+      expect(lastPage()).toBe("settings");
+    }
+  } finally {
+    if (old === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, old);
+  }
+});
+test("settings expose each engine field once, find advanced keys and stage resets", async () => {
+  await render();
+  await click(button("Settings"));
+  expect(button("Storage & engine")).toBeUndefined();
+  expect(host.querySelectorAll(".mset-row")).toHaveLength(8);
+  const filter = host.querySelector<HTMLInputElement>('[aria-label="Filter preferences"]')!;
+  await fill(filter, "memory.diskMB");
+  expect(host.querySelectorAll(".mset-row")).toHaveLength(1);
+  expect(host.textContent).toContain("Model quota");
+  await fill(filter, "");
+  await click(host.querySelector<HTMLElement>('[aria-label="Show advanced"]')!);
+  const names = Array.from(host.querySelectorAll(".mset-label code"), (el) => el.textContent);
+  expect(names.sort()).toEqual(
+    Object.keys(defaults)
+      .map((k) => `memory.${k}`)
+      .sort(),
+  );
+  await click(host.querySelector<HTMLElement>('[aria-label="Reset Memory profile to bge"]')!);
+  expect(host.textContent).toContain("1 unsaved change");
+  await click(button("Discard changes"));
+  expect(button("Review changes")).toBeUndefined();
+  expect(postJson).not.toHaveBeenCalled();
+});
+test("engine changes survive filters and require review before a single versioned save", async () => {
+  await render();
+  await click(button("Settings"));
+  await click(host.querySelector<HTMLElement>('[aria-label="Rerank results"]')!);
+  await fill(
+    host.querySelector<HTMLInputElement>('[aria-label="Filter preferences"]')!,
+    "memory.allowCloudMemory",
+  );
+  await click(host.querySelector<HTMLElement>('[aria-label="OpenAI for memory"]')!);
+  await click(button("Review changes"));
+  expect(document.body.textContent).toContain("Enable cloud access");
+  expect(document.body.textContent).toContain("Rerank results");
+  await click(button("Cancel"));
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Review changes"));
+  await click(button("Save engine settings"));
+  expect(postJson).toHaveBeenCalledTimes(1);
+  expect(postJson).toHaveBeenCalledWith("/api/memory/engine", {
+    version: "demo",
+    engine: {
+      ...defaults,
+      profile: "mini",
+      toolProfile: "mini",
+      rerank: false,
+      allowCloudMemory: true,
+    },
+  });
+});
+test("engine review validates numeric fields and preserves drafts on version conflicts", async () => {
+  await render();
+  await click(button("Settings"));
+  await click(host.querySelector<HTMLElement>('[aria-label="Show advanced"]')!);
+  const workers = host.querySelector<HTMLInputElement>('[aria-label="Model workers"]')!;
+  await fill(workers, "2.5");
+  expect(button("Review changes").disabled).toBe(true);
+  await fill(workers, "3");
+  await click(host.querySelector<HTMLElement>('[aria-label="Increase Minimum match"]')!);
+  await click(button("Review changes"));
+  expect(document.body.textContent).toContain("35% → 36%");
+  vi.mocked(postJson).mockResolvedValueOnce({ error: "Settings changed. Reload before saving." });
+  await click(button("Save engine settings"));
+  expect(postJson).toHaveBeenCalledWith(
+    "/api/memory/engine",
+    expect.objectContaining({
+      version: "demo",
+      engine: expect.objectContaining({ workerLimit: 3, minimumSimilarity: 0.36 }),
+    }),
+  );
+  expect(document.body.textContent).toContain("Settings changed. Reload before saving.");
+  await click(button("Cancel"));
+  expect(workers.value).toBe("3");
+});
+test("refresh cancels a stale engine request without rebasing unsaved changes", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  let version = "first";
+  let signal: AbortSignal | undefined;
+  vi.mocked(api).mockImplementation(async (path, requestSignal) => {
+    if (path !== "/api/memory/engine") return original(path, requestSignal);
+    signal = requestSignal;
+    return { engine: defaults, version };
+  });
+  await render();
+  await click(button("Settings"));
+  const first = signal;
+  await click(host.querySelector<HTMLElement>('[aria-label="Rerank results"]')!);
+  version = "second";
+  await click(host.querySelector<HTMLElement>('[aria-label="Refresh"]')!);
+  expect(first?.aborted).toBe(true);
+  expect(signal?.aborted).toBe(false);
+  expect(button("Review changes").disabled).toBe(true);
+  expect(host.textContent).toContain("Settings changed elsewhere");
+  await click(button("Discard changes"));
+  await click(button("Knowledge library"));
+  expect(signal?.aborted).toBe(true);
+  expect(postJson).not.toHaveBeenCalled();
 });
 test("failed memory creation keeps the form and explains the error", async () => {
   await render();
@@ -321,7 +441,7 @@ test("verification outside Needs review does not advance to a different record",
 test("memory administration distinguishes unavailable vectors from an empty journal", async () => {
   await render();
   vi.stubGlobal("WebSocket", undefined);
-  await click(button("Storage & engine"));
+  await click(button("Settings"));
   await click(button("Models & indexes"));
   expect(host.textContent).toContain("Keyword search remains available");
   expect(host.textContent).toContain("Rebuild catalog");
@@ -509,7 +629,7 @@ test("the shell rail searches the map from every page and releases its portal on
   try {
     await act(async () => root.render(h(MemoryView, { rail })));
     expect(host.querySelector(".mx-nav")).toBeNull();
-    expect(rail.querySelectorAll("[role=tab]")).toHaveLength(18);
+    expect(rail.querySelectorAll("[role=tab]")).toHaveLength(17);
     const input = rail.querySelector<HTMLInputElement>('[aria-label="Search memory"]')!;
     await fill(input, "NORTH");
     expect(rail.querySelector("[aria-selected=true]")?.textContent).toBe("Map");

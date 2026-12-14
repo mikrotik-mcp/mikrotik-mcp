@@ -1,0 +1,380 @@
+.mset-page {
+  container: memory-settings / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  --mset-pad: clamp(16px, 2.4cqi, 26px);
+}
+.mset-page :is(h2, h3, p) {
+  margin: 0;
+}
+.mset-page header,
+.mset-tools,
+.mset-tools label,
+.mset-storage h3,
+.mset-actions,
+.mset-eyebrow,
+.mset-group h3,
+.mset-row,
+.mset-controls,
+.mset-save {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mset-page header,
+.mset-actions,
+.mset-save,
+.mset-storage h3,
+.mset-row {
+  flex-wrap: wrap;
+}
+.mset-page header,
+.mset-row,
+.mset-save {
+  justify-content: space-between;
+}
+.mset-page h2 {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+}
+.mset-tools {
+  gap: 20px;
+}
+.mset-tools label {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.mset-tools .monitor-field {
+  width: clamp(190px, 29cqi, 340px);
+}
+.mset-storage,
+.mset-group,
+.mset-save {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  min-width: 0;
+}
+.mset-storage {
+  isolation: isolate;
+  overflow: clip;
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: clamp(22px, 3cqi, 36px);
+  min-height: 210px;
+  background:
+    radial-gradient(
+      ellipse 32% 102% at 79% 40%,
+      color-mix(in srgb, var(--success) 14%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 30% 65% at 79% 93%,
+      color-mix(in srgb, var(--entity-3) 13%, transparent),
+      transparent
+    ),
+    var(--card);
+}
+.mset-storage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, var(--line-2) 0.85px, transparent 1px) center / 15px 15px;
+  mask-image: linear-gradient(90deg, transparent 26%, black 70%);
+  z-index: -1;
+}
+.mset-storage > div {
+  max-width: 60%;
+  min-width: 0;
+}
+.mset-stack {
+  width: 44%;
+  height: 100%;
+  max-height: 250px;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--success);
+  filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--success) 22%, transparent));
+  z-index: -1;
+}
+.mset-storage[data-enabled="false"] .mset-stack {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.mset-signal {
+  stroke-dasharray: 6 230;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mset-storage[data-enabled="true"] .mset-signal {
+    animation: mset-data 5s linear infinite;
+  }
+}
+@keyframes mset-data {
+  from {
+    stroke-dashoffset: -236;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.mset-eyebrow {
+  font: 600 11px var(--font-mt);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--success);
+}
+.mset-storage h3 {
+  font-size: clamp(19px, 2.5cqi, 26px);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  margin: 12px 0 6px;
+}
+.mset-storage h3 span {
+  color: var(--success);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: 50px;
+  padding: 3px 9px;
+}
+.mset-storage[data-enabled="false"] :is(h3 span, .mset-eyebrow) {
+  color: var(--muted-foreground);
+}
+.mset-storage h3 span::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.mset-storage code,
+.mset-label code {
+  font: 400 12px/1.55 var(--font-mt);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.mset-storage .mset-actions {
+  margin-top: 22px;
+}
+.mset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.mset-grid > div {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 18px;
+}
+.mset-grid > div:empty {
+  display: none;
+}
+.mset-grid:has(> div:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mset-group {
+  --mset-color: var(--success);
+  padding: 0 var(--mset-pad);
+}
+.mset-journal {
+  --mset-color: var(--entity-3);
+}
+.mset-privacy {
+  --mset-color: var(--warning);
+}
+.mset-resources {
+  --mset-color: var(--entity-1);
+}
+.mset-group h3 {
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  margin: 19px 0 5px;
+}
+.mset-group h3 span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--mset-color);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.mset-row {
+  padding: 18px 0;
+  gap: 10px 14px;
+}
+.mset-row + .mset-row,
+.mset-group p {
+  border-top: 1px solid var(--line);
+}
+.mset-label {
+  flex: 1 1 152px;
+  min-width: 0;
+}
+.mset-label strong {
+  font-size: 13px;
+  letter-spacing: -0.012em;
+  font-weight: 550;
+  display: block;
+}
+.mset-row[data-changed="true"] strong {
+  color: var(--success);
+}
+.mset-row[data-changed="true"] strong::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  margin-left: 7px;
+}
+.mset-label small,
+.mset-group p,
+.mset-save small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  margin-top: 4px;
+}
+.mset-label code {
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+.mset-controls {
+  min-width: 0;
+  gap: 5px;
+}
+.mset-controls .monitor-kit-select {
+  max-width: 175px;
+}
+.mset-controls .kit-step {
+  width: 158px;
+}
+.mset-group p {
+  padding: 16px 0 20px;
+  margin-top: 3px;
+}
+.mset-search .mset-row {
+  padding-block: 18px;
+}
+.mset-save {
+  border-color: color-mix(in srgb, var(--success) 42%, var(--line));
+  font-size: 13px;
+  padding: 14px var(--mset-pad);
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  box-shadow: 0 6px 26px color-mix(in srgb, var(--background) 65%, transparent);
+  background: var(--popover);
+}
+.mset-save > div:first-child {
+  flex: 1 1 150px;
+}
+.mset-save small {
+  color: var(--warning);
+}
+@container memory-settings (max-width:790px) {
+  .mset-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mset-stack {
+    width: 40%;
+    right: -2%;
+  }
+  .mset-storage > div {
+    max-width: 67%;
+  }
+  .mset-search .mset-row {
+    padding-block: 16px;
+  }
+}
+@container memory-settings (max-width:580px) {
+  .mset-storage {
+    flex-direction: column;
+    align-items: start;
+    padding-top: 15px;
+  }
+  .mset-stack {
+    position: static;
+    width: 100%;
+    height: 132px;
+    transform: none;
+    align-self: center;
+  }
+  .mset-storage > div {
+    max-width: 100%;
+  }
+  .mset-storage {
+    background:
+      radial-gradient(
+        ellipse 65% 52% at 50% 20%,
+        color-mix(in srgb, var(--success) 13%, transparent),
+        transparent
+      ),
+      var(--card);
+  }
+  .mset-storage::before {
+    mask-image: linear-gradient(black, transparent 60%);
+  }
+  .mset-tools {
+    width: 100%;
+    gap: 12px;
+  }
+  .mset-tools .monitor-field {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+  }
+  .mset-actions {
+    gap: 6px;
+  }
+  .mset-actions .monitor-btn {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .mset-group h3 {
+    margin-top: 14px;
+  }
+  .mset-save {
+    bottom: 4px;
+    padding: 12px;
+  }
+  .mset-row {
+    gap: 9px;
+  }
+}
+@container memory-settings (max-width:345px) {
+  .mset-tools {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .mset-tools .monitor-field {
+    width: 100%;
+    flex: auto;
+  }
+  .mset-actions .monitor-btn {
+    flex: auto;
+  }
+  .mset-controls .kit-step {
+    width: 148px;
+  }
+}

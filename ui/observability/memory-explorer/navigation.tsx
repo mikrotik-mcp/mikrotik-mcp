@@ -6,7 +6,6 @@ import {
   ChartNoAxesColumn,
   Clock3,
   Copy,
-  Database,
   Gauge,
   GitFork,
   LayoutGrid,
@@ -43,20 +42,19 @@ const pages: Item[] = [
   ["perf", "Performance", Gauge],
   ["ranking", "Recall", Search],
   ["errors", "Errors", TriangleAlert],
-  ["preferences", "Settings", SlidersHorizontal],
+  ["settings", "Settings", SlidersHorizontal],
   ["library", "Knowledge library", BookOpen],
   ["journal", "Journal & review", NotebookPen],
   ["sharing", "Shared memory", Share2],
   ["activity", "Activity", Activity],
   ["models", "Models & indexes", Workflow],
-  ["settings", "Storage & engine", Database],
 ];
 
 export function lastPage() {
   try {
     const saved = sessionStorage.getItem("memory-section");
     if (saved === "recall" || saved === "view:recall") return "ranking";
-    if (saved === "settings") return "preferences";
+    if (saved === "preferences" || saved === "view:preferences") return "settings";
     if (saved?.startsWith("view:") && pages.some(([key]) => key === saved.slice(5)))
       return saved.slice(5);
     if (saved && pages.some(([key]) => key === saved)) return saved;
