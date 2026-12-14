@@ -722,10 +722,11 @@ For recognized inspection requests, the gateway selects read-only tools from the
 available catalog. Search results still require the usual permissions and checks.
 Use a specific action and protocol for changes, such as `create a PPPoE client`.
 
-Install a model explicitly in **Memory → Models & indexes**. The default profile is
-multilingual MiniLM. Until an index is ready, the server keeps executing tools
-and searches by words. Try English keywords or a RouterOS menu path during
-that time. Switching off `--semantic-search` with `--semantic-search false`
+Install **BGE-M3** and **MS MARCO · Reranker** in **Memory → Models & indexes**
+for the default setup. BGE-M3 serves both memory and tool search. During startup,
+follow the [retry instructions](/docs/guides/configuration#startup-readiness)
+if a tool returns `mikrotik/memorySetup`. When running with keyword search
+only, try English keywords or a RouterOS menu path. Switching off `--semantic-search` with `--semantic-search false`
 disables the catalog's vector search independently of memory storage.
 
 The cache at `~/.mikrotik-mcp/tool-vectors.bin` (or `MIKROTIK_TOOL_VECTORS`)

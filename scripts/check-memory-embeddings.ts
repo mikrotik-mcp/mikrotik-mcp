@@ -4,6 +4,7 @@ import { strict as assert } from "node:assert";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { defaults } from "../src/embeddings/settings";
 import { MikrotikConfigSchema } from "../src/config";
 import { getConfig, setConfig } from "../src/core/runtime";
 import { installed, release, dimensions } from "../src/embeddings/runtime";
@@ -32,7 +33,7 @@ const cases = [
     "گواهی امنیتی در پایان ماه منقضی می‌شود",
   ],
 ] as const;
-const profile = process.argv[2] ?? "mini";
+const profile = process.argv[2] ?? defaults.profile;
 if (profile !== "mini" && profile !== "mpnet" && profile !== "bge")
   throw new Error("Choose mini, mpnet or bge");
 assert(installed(profile), `Install ${profile} before this offline check`);
@@ -114,6 +115,19 @@ try {
       candidates.items.filter((item) => item.ranking!.vector > 0).length >= 2,
       "Need at least two eligible candidates for reranking",
     );
+    if (profile === "bge") {
+      // The English reranker previously promoted unrelated clock and battery facts for these ties.
+      for (const [query, expected] of [
+        ["فن خنک کننده خراب است", cases[6][0]],
+        ["فن یدکی صدا می‌دهد", "The spare cooling fan is noisy at high speed."],
+      ] as const) {
+        const result = await store.search({ ...fan, query });
+        assert.equal(result.items[0]?.content, expected);
+        assert(result.items.every((item) => item.ranking?.rerank === undefined));
+      }
+      const close = await store.search({ ...fan, query: "cooling fan" });
+      assert(close.items.some((item) => Number.isFinite(item.ranking?.rerank)));
+    }
     const reranked = await store.search(fan, true);
     assert(
       reranked.items.some((item) => Number.isFinite(item.ranking?.rerank)),

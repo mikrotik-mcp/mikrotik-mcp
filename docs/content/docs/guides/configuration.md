@@ -189,7 +189,9 @@ Or in a JSON config file:
 
 ## Memory engine
 
-Use **Memory → Settings** or the `memory.engine` object. Storage is controlled separately by `memory.enabled` and `memory.dbPath`. For example, to allow offline imports only, start with the following block.
+Use **Memory → Settings** or the `memory.engine` object. Storage is controlled separately by `memory.enabled` and `memory.dbPath`. By default, memory recall and tool search share **BGE-M3** locally. Hybrid recall combines keyword and vector results. **MS MARCO** reranks close memory matches. Install both models in **Memory → Models & indexes**. Together they need about 610 MB of model files. Allow extra RAM for CPU inference and time to rebuild the indexes when switching profiles.
+
+Existing settings take precedence for each field. **Reset** in **Memory → Settings** restores the current default for that field. On hosts with limited RAM, use the following lighter example with offline imports only.
 
 ```json
 {
@@ -198,6 +200,7 @@ Use **Memory → Settings** or the `memory.engine` object. Storage is controlled
     "engine": {
       "profile": "mini",
       "toolProfile": "mini",
+      "rerank": false,
       "mode": "hybrid",
       "downloads": false,
       "allowCloudMemory": false,
@@ -219,16 +222,16 @@ Use **Memory → Models & indexes** to install files, repair a failed index or a
 
 | Local ID  | Model                                 | Role                                             |
 | --------- | ------------------------------------- | ------------------------------------------------ |
-| `mini`    | paraphrase-multilingual-MiniLM-L12-v2 | Default, 384 dimensions                          |
+| `mini`    | paraphrase-multilingual-MiniLM-L12-v2 | Multilingual, 384 dimensions                     |
 | `mpnet`   | paraphrase-multilingual-mpnet-base-v2 | Multilingual, 768 dimensions                     |
-| `bge`     | bge-m3                                | Multilingual, 1024 dimensions                    |
+| `bge`     | bge-m3                                | Default multilingual model, 1024 dimensions      |
 | `english` | all-MiniLM-L6-v2                      | English, 384 dimensions                          |
-| `rerank`  | ms-marco-MiniLM-L-6-v2                | Optional reordering of close matches             |
+| `rerank`  | ms-marco-MiniLM-L-6-v2                | Enabled by default for close memory matches      |
 | `clip`    | clip-vit-base-patch32                 | Optional 512-dimensional image and text matching |
 
 - **Files.** `MIKROTIK_MODELS_DIR` defaults to `~/.mikrotik-mcp/models`. Use **Models & indexes → Install** on a connected host. The server verifies sizes and SHA-256 against `src/embeddings/models.json` before activation. Copy the complete `<id>/<revision>` directory to the same location on an offline host before startup. Alternatively copy its contents, including the `onnx` subdirectory, to `imports/<id>/` below the model root and click **Import**. The revision and relative filenames must match the running build. Keep enough free space for staging. The model directory must be writable only by trusted operators.
 - **Compute.** Quantized ONNX uses `workerLimit` CPU workers (two by default). `ramMB` is a soft admission check. Zero disables it. Before loading a worker the server compares process RSS plus four times the model file size with this budget. Use container limits for a hard cap. `batchSize` defaults to 8, `idleSeconds` to 300 and the installation quota `diskMB` to 3072. Use a smaller batch on constrained hosts. Worker memory can considerably exceed file size. `downloads` permits manual downloads, with no background weight download at startup.
-- **Retrieval.** `mode` accepts `hybrid` or `lexical`. `candidates` defaults to 40, `minimumSimilarity` to 0.35 and `graphDepth` to 1 (0–2). `timeoutMs` limits inference waits, not the complete SQLite search. `rerank` reorders up to `rerankLimit` close matches (eight by default). `images` and `rerank` default to off. `mcp.semanticSearch` controls the separate catalog.
+- **Retrieval.** `mode` defaults to `hybrid` and also accepts `lexical`. Hybrid search keeps up to 100 vector `candidates` by default. `minimumSimilarity` defaults to 0.35 and `graphDepth` to 1 (0–2). `timeoutMs` gives each inference step up to 30,000 ms by default. When the two best vector scores differ by less than 0.1, `rerank` reorders up to `rerankLimit` matches (16 by default). The automatic pass requires a Latin-script query and Latin-script text in every shortlisted match. Persian and mixed-script searches keep their multilingual vector order. The Recall debugger can force a pass for comparison. `images` defaults to off. `mcp.semanticSearch` controls the separate tool catalog.
 - **Providers.** `ollama` uses `nomic-embed-text` at `127.0.0.1:11434` on the server. `openai` uses `text-embedding-3-small` and server-side `OPENAI_API_KEY`. Explicitly allow cloud processing for each selected corpus. This sends queries and indexed text for that corpus to the external provider. Keep both switches off for local operation. Never paste credentials into memories.
 - **Retention.** `autoRecord` records tool metadata (pruned to `activityLimit` rows, default 10,000, at most once per minute) and `lessons` enables lesson tracking. `duplicateThreshold` defaults to 0.85. `autoArchive` defaults to off. When enabled the hourly task considers stale, unpinned activity and failure entries, excluding stable keys and high importance. `retentionDays` defaults to 180 and increases with reuse. Archived entries remain recoverable.
 - **Migration.** Opening a pre-index knowledge database creates a timestamped backup alongside it before migration. Keep the backup private. Confirm directory permissions and available space. Restart with the old release and a copy of the backup at a separate database path if a full restore is needed. Stop writers before changing database files. A model rollback only changes the index. It does not undo later record edits.

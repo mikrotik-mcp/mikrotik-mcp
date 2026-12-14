@@ -27,6 +27,13 @@ export type Candidate = {
   rerank?: number;
 };
 export type IndexAction = "rebuild" | "pause" | "resume" | "cancel" | "retry" | "rollback";
+/** Keep multilingual vector order when the English cross-encoder cannot compare the whole set. */
+export function canAutoRerank(query: string, candidates: string[]) {
+  const latin = (text: string) =>
+    /\p{Script=Latin}/u.test(text) && !/(?!\p{Script=Latin})\p{L}/u.test(text);
+  return latin(query) && candidates.every(latin);
+}
+
 /** A damaged row must not break searches or prevent healthy neighbors from being indexed. */
 function storedVector(bytes: Uint8Array, dim: number) {
   if (bytes.byteLength !== dim * Float32Array.BYTES_PER_ELEMENT) return;
@@ -484,16 +491,19 @@ export class MemoryIndex {
                 .get(row.id, row.revision) as { content: string } | null
             )?.content ?? "",
         );
-        const scores = await bounded(
-          local(
-            "rerank",
-            top.map(() => query),
-            texts,
-          ),
-        ).catch(() => {
-          this.report("reranker");
-          return null;
-        });
+        const scores =
+          override === true || canAutoRerank(query, texts)
+            ? await bounded(
+                local(
+                  "rerank",
+                  top.map(() => query),
+                  texts,
+                ),
+              ).catch(() => {
+                this.report("reranker");
+                return null;
+              })
+            : null;
         if (this.serving()?.id !== gen.id) return null;
         if (scores) {
           top.forEach((v, i) => {

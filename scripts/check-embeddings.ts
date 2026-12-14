@@ -6,6 +6,7 @@ import { strict as assert } from "node:assert";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { mkdtempSync, rmSync } from "node:fs";
+import { defaults } from "../src/embeddings/settings";
 import { MikrotikConfigSchema } from "../src/config";
 import { setConfig } from "../src/core/runtime";
 import { buildToolIndex, searchToolIndex } from "../src/core/tool-search";
@@ -34,7 +35,7 @@ const floors = {
 function report(values: Record<string, string | number>) {
   process.stdout.write(`${JSON.stringify(values)}\n`);
 }
-const profile = process.argv[2] ?? "mini";
+const profile = process.argv[2] ?? defaults.toolProfile;
 if (profile !== "mini" && profile !== "mpnet" && profile !== "bge" && profile !== "english")
   throw new Error("Choose mini, mpnet, bge or english");
 assert(installed(profile), `Install ${profile} in Memory → Models & indexes first.`);

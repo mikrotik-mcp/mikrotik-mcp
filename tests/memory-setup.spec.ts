@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { defineTool, READ } from "../src/core/registry";
-import { defaults } from "../src/embeddings/settings";
+import { defaults, EngineSchema } from "../src/embeddings/settings";
 import {
   memoryWaitResult,
   requiredModels,
@@ -11,9 +11,26 @@ import {
 import { transferStats } from "../src/embeddings/transfer";
 import type { Transfer } from "../src/embeddings/transfer";
 
+test("quality defaults apply per field and preserve explicit offline and lightweight choices", () => {
+  expect(defaults).toMatchObject({
+    profile: "bge",
+    toolProfile: "bge",
+    mode: "hybrid",
+    candidates: 100,
+    rerank: true,
+    rerankLimit: 16,
+    timeoutMs: 30000,
+    allowCloudMemory: false,
+    allowCloudTools: false,
+  });
+  const overrides = { profile: "mini", rerank: false, downloads: false, timeoutMs: 4000 };
+  expect(EngineSchema.parse(overrides)).toEqual({ ...defaults, ...overrides });
+});
+
 test("local requirements respect profile sharing, external providers and opt-ins", () => {
   expect(requiredModels(defaults, true, true)).toEqual([
-    { key: "mini", uses: ["Memory", "Tools"] },
+    { key: "bge", uses: ["Memory", "Tools"] },
+    { key: "rerank", uses: ["Reranking"] },
   ]);
   expect(requiredModels(defaults, false, true)).toEqual([]);
   expect(requiredModels({ ...defaults, mode: "lexical" }, true, true)).toEqual([]);
@@ -22,9 +39,9 @@ test("local requirements respect profile sharing, external providers and opt-ins
       (x) => x.key,
     ),
   ).toEqual(["rerank", "clip"]);
-  expect(requiredModels({ ...defaults, toolProfile: "bge" }, true, true).map((x) => x.key)).toEqual(
-    ["mini", "bge"],
-  );
+  expect(
+    requiredModels({ ...defaults, profile: "mini", rerank: false }, true, true).map((x) => x.key),
+  ).toEqual(["mini", "bge"]);
 });
 
 const job: Transfer = {
@@ -86,7 +103,8 @@ test("verification, queued vectors and tool catalog each hold startup independen
     bytes: 1000,
     job: { ...job, ...transferStats(job, 3000) },
   };
-  const stage = () => setupStatus(defaults, index, [model], tools, true);
+  const engine = EngineSchema.parse({ profile: "mini", toolProfile: "mini", rerank: false });
+  const stage = () => setupStatus(engine, index, [model], tools, true);
   expect(stage()).toMatchObject({ phase: "downloading", etaSeconds: 8 });
   model.job.done = 1000;
   expect(stage().phase).toBe("verifying");

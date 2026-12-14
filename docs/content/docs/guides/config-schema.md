@@ -1472,12 +1472,12 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
       "type": "object",
       "properties": {
         "profile": {
-          "default": "mini",
+          "default": "bge",
           "type": "string",
           "enum": ["mini", "mpnet", "bge", "english", "ollama", "openai"]
         },
         "toolProfile": {
-          "default": "mini",
+          "default": "bge",
           "type": "string",
           "enum": ["mini", "mpnet", "bge", "english", "ollama", "openai"]
         },
@@ -1495,11 +1495,11 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
           "enum": ["lexical", "hybrid"]
         },
         "rerank": {
-          "default": false,
+          "default": true,
           "type": "boolean"
         },
         "rerankLimit": {
-          "default": 8,
+          "default": 16,
           "type": "integer",
           "minimum": 2,
           "maximum": 16
@@ -1523,13 +1523,13 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
           "maximum": 100000
         },
         "candidates": {
-          "default": 40,
+          "default": 100,
           "type": "integer",
           "minimum": 5,
           "maximum": 100
         },
         "timeoutMs": {
-          "default": 4000,
+          "default": 30000,
           "type": "integer",
           "minimum": 100,
           "maximum": 30000

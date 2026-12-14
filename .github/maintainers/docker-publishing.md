@@ -139,9 +139,10 @@ locally without registry login or publication.
   a valid retry time. This result cannot satisfy the discovery check.
 
 The script accepts the architecture and scenario as arguments. For a separate
-hybrid check, mount a verified MiniLM revision in the disposable container's
-model directory, use the hybrid fixture and pass `ready`. The script follows
-server retry times for up to two minutes while the index builds.
+hybrid check, mount verified `bge` and `rerank` revisions in the disposable
+container's model directory. Use the hybrid fixture and pass `ready` once
+**Models & indexes** reports both indexes ready. The script follows retry
+times for up to two minutes. A cold BGE-M3 build can take longer.
 
 Verify both native jobs have passed for the release source. A cross-build
 alone does not demonstrate that the other architecture was executed.

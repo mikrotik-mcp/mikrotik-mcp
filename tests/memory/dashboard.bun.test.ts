@@ -1,4 +1,5 @@
 /// <reference types="bun" />
+import { dimensions, settings } from "../../src/embeddings/runtime";
 import { test, expect } from "bun:test";
 import { openSqliteStore } from "../../src/observability/store";
 import { getConfig, setConfig } from "../../src/core/runtime";
@@ -93,6 +94,24 @@ test("Memory dashboard contract projects live knowledge, handles concurrency and
     expect(await call("arcs")).toMatchObject([{ n_events: 2 }]);
     await call("run", { cmd: "other" }, 400);
     await call("pin/1-1", {}, 403, "https://outside.example");
+    expect(await call("config")).toMatchObject({
+      settings: expect.arrayContaining([
+        expect.objectContaining({
+          key: "memory.profile",
+          value: "bge",
+          source: "default",
+          help: "Default · bge",
+        }),
+        expect.objectContaining({ key: "memory.toolProfile", value: "bge", source: "default" }),
+        expect.objectContaining({ key: "memory.rerank", value: true, source: "default" }),
+        expect.objectContaining({
+          key: "memory.mode",
+          value: "lexical",
+          source: "workspace",
+          help: "Default · hybrid",
+        }),
+      ]),
+    });
     await call("config_set", { key: "memory.dbPath", value: "out", version: "a".repeat(64) }, 400);
     const items = s.insights.events(10);
     const token = items[0].ulid;
@@ -112,7 +131,7 @@ test("Memory dashboard contract projects live knowledge, handles concurrency and
 test("Memory sweeps respect explicit keep-both decisions and turn rollups use real timestamps", async () => {
   const s = await openMemoryStore(":memory:", async (_, texts) =>
     texts.map(() => {
-      const v = new Float32Array(384);
+      const v = new Float32Array(dimensions(settings().profile));
       v[0] = 1;
       return v;
     }),

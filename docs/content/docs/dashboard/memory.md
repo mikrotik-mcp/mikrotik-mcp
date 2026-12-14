@@ -158,7 +158,9 @@ When the MCP host starts with missing local models, **Set up memory** opens on t
 
 The page keeps the last transfer for each profile until the host restarts or the model is removed. Completed transfers show their duration and finish time. Filter local models by availability. The storage bar uses the color of each profile to show its share of the configured model quota.
 
-Install **MiniLM · Multilingual** for the default configuration, then choose **Test & warm**. Local inference runs on CPU in a Bun worker. The disk and process figures describe the host, including other MCP activity. Changing the memory profile queues a new generation. **Serving** identifies the index currently in use. The previous generation remains available for rollback. Tool search has a separate cache and rebuild action.
+Install **BGE-M3** and **MS MARCO · Reranker** for the default configuration, then choose **Test & warm**. Memory and tool search share BGE-M3. Hybrid memory search considers up to 100 vector candidates and reranks the top 16 when the first two scores are close and the query and shortlisted texts use Latin script. This keeps the English reranker from overriding Persian matches. In **Settings**, use **Reset** to restore individual defaults. For a smaller footprint, select `mini` for both profiles and turn off **Rerank**.
+
+Local inference runs on CPU in a Bun worker. The disk and process figures describe the host, including other MCP activity. Changing the memory profile queues a new generation. **Serving** identifies the index currently in use. The previous generation remains available for rollback. Tool search has a separate cache and rebuild action.
 
 Pause, resume or cancel an index build. Failed batches back off and stop after four attempts. Use **Retry** after fixing the provider or files. Rebuild if a cancelled profile should run again. Releasing a worker frees its model until the next request. Removing files requires confirmation and leaves the knowledge database intact. If the requested profile is unavailable, inspect **Recall lab** for the actual retrieval path. Progress messages carry an invalidation signal only.
 
@@ -230,10 +232,10 @@ The earlier benchmark on an Apple M4 Pro with Bun 1.4.5 measured ranking before 
 Run the following command with `mini`, `mpnet` or `bge` installed. The check disables downloads and uses an isolated SQLite database.
 
 ```bash
-bun --no-env-file scripts/check-memory-embeddings.ts mini
+bun --no-env-file scripts/check-memory-embeddings.ts bge
 ```
 
-The check indexes eight English facts alongside exact Persian matches on a second device. After reopening the database it queries only the first device in Persian. Text-only search must return no matches, and hybrid search must rank the expected English fact first for all eight queries. The check also archives a fact and verifies its removal from results. When the local reranker is installed, two distinct fan records exercise the reranker with multiple eligible candidates. The output reports whether this step ran.
+The check indexes eight English facts alongside exact Persian matches on a second device. After reopening the database it queries only the first device in Persian. Text-only search must return no matches, and hybrid search must rank the expected English fact first for all eight queries. The check also archives a fact and verifies its removal from results. When the local reranker is installed, two distinct fan records exercise the reranker with multiple eligible candidates. For BGE-M3 the check also tests automatic reranking on a close English query and verifies two Persian queries retain the correct first match without the English reranker. The output reports whether the reranker check ran.
 
 #### Local memory search latency
 

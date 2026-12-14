@@ -7,18 +7,20 @@ export type Profile = (typeof profiles)[number];
 
 /** Only an administrator can opt in to an external provider per corpus. */
 export const EngineSchema = z.strictObject({
-  profile: z.enum(profiles).default("mini"),
-  toolProfile: z.enum(profiles).default("mini"),
+  // Both indexes share the same multilingual worker, leaving the second slot for reranking.
+  profile: z.enum(profiles).default("bge"),
+  toolProfile: z.enum(profiles).default("bge"),
   allowCloudMemory: z.boolean().default(false),
   allowCloudTools: z.boolean().default(false),
   mode: z.enum(["lexical", "hybrid"]).default("hybrid"),
-  rerank: z.boolean().default(false),
-  rerankLimit: z.number().int().min(2).max(16).default(8),
+  rerank: z.boolean().default(true),
+  rerankLimit: z.number().int().min(2).max(16).default(16),
   workerLimit: z.number().int().min(1).max(4).default(2),
   ramMB: z.number().int().min(0).max(65536).default(0),
   activityLimit: z.number().int().min(100).max(100000).default(10000),
-  candidates: z.number().int().min(5).max(100).default(40),
-  timeoutMs: z.number().int().min(100).max(30000).default(4000),
+  candidates: z.number().int().min(5).max(100).default(100),
+  // Allow for a cold BGE-M3 load on CPU before falling back to lexical search.
+  timeoutMs: z.number().int().min(100).max(30000).default(30000),
   minimumSimilarity: z.number().min(0).max(1).default(0.35),
   duplicateThreshold: z.number().min(0.5).max(1).default(0.85),
   idleSeconds: z.number().int().min(30).max(3600).default(300),

@@ -68,7 +68,7 @@ describe("Docker production packaging", () => {
     const workflow = read(".github/workflows/docker.yml");
     for (const [fixture, expected] of [
       ["tests/fixtures/docker-smoke.json", []],
-      ["tests/fixtures/docker-smoke-missing.json", ["mini"]],
+      ["tests/fixtures/docker-smoke-missing.json", ["bge", "rerank"]],
     ] as const) {
       expect(workflow).toContain(fixture);
       const config = MikrotikConfigSchema.parse(JSON.parse(read(fixture)));

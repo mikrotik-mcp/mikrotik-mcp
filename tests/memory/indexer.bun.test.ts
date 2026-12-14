@@ -1,14 +1,25 @@
 /// <reference types="bun" />
+import { dimensions, settings } from "../../src/embeddings/runtime";
 import { test, expect } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { canAutoRerank } from "../../src/memory/indexer";
 import { openMemoryStore } from "../../src/memory/store";
 import { RecallSchema, RememberSchema } from "../../src/memory/knowledge";
 
+test("automatic English reranking preserves multilingual matches and literal addresses", () => {
+  const fans = ["The cooling fan is broken.", "The spare fan is noisy."];
+  expect(canAutoRerank("cooling fan", fans)).toBe(true);
+  expect(canAutoRerank("فن خنک کننده خراب است", fans)).toBe(false);
+  expect(canAutoRerank("fan یدکی", fans)).toBe(false);
+  expect(canAutoRerank("cooling fan", [...fans, "فن خنک‌کننده"])).toBe(false);
+  expect(canAutoRerank("10.0.0.1", fans)).toBe(false);
+});
+
 const encode = async (_: string, texts: string[]) =>
   texts.map((text) => {
-    const v = new Float32Array(384);
+    const v = new Float32Array(dimensions(settings().profile));
     v[/temperature|دما/.test(text) ? 0 : 1] = 1;
     return v;
   });
@@ -126,7 +137,7 @@ test("a second SQLite connection respects pause and resume across a restart", as
       expect(reopened.index.status().paused).toBe(true);
       reopened.index.control("resume");
       await b.index.drain();
-      expect(a.index.status()).toMatchObject({ paused: false, serving: "mini" });
+      expect(a.index.status()).toMatchObject({ paused: false, serving: "bge" });
     } finally {
       reopened.close();
     }

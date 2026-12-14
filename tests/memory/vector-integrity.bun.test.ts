@@ -24,6 +24,7 @@ function configure(profile = "mini", batchSize = 32) {
         profile,
         batchSize,
         candidates: 7,
+        rerank: false,
         downloads: false,
         minimumSimilarity: 0.35,
       }),
@@ -343,7 +344,10 @@ test("query timeout is bounded, preserves lexical results, and ignores late comp
   configure();
   setConfig({
     ...getConfig(),
-    memory: { ...getConfig().memory, engine: EngineSchema.parse({ timeoutMs: 100 }) },
+    memory: {
+      ...getConfig().memory,
+      engine: EngineSchema.parse({ ...getConfig().memory.engine, timeoutMs: 100 }),
+    },
   });
   const gate = Promise.withResolvers<Float32Array[]>();
   const s = await open(async (_, texts) => (texts[0] === "sensor" ? gate.promise : [vector()]));

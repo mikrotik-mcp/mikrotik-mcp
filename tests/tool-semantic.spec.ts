@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 /** Tool search by meaning: the index, the fused ranking, and what find_tools prints. */
+import { dimensions, settings } from "../src/embeddings/runtime";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,7 +38,7 @@ const DOCS = [
  */
 const TOPICS = [/dns|nameserver|resolver/i, /reboot|restart/i, /route|routing/i];
 const fakeEmbed = (text: string): Float32Array => {
-  const v = new Float32Array(384);
+  const v = new Float32Array(dimensions(settings().toolProfile));
   TOPICS.forEach((topic, i) => {
     if (topic.test(text)) v[i] = 1;
   });
