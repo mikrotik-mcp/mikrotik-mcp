@@ -11,7 +11,6 @@ import {
   MonitorSearch,
   MetricStrip,
   Metric,
-  Segmented,
   formatMs,
 } from "../monitoring-ui";
 import {
@@ -28,87 +27,71 @@ import {
 } from "./shared";
 
 export function Performance() {
-  const [tab, set] = useState("Tools");
   return (
-    <Period hours>
-      {(hours) => (
-        <Read<ReturnType<typeof performanceReport>> route={`perf?hours=${hours}`}>
-          {(r) => (
-            <>
-              <MetricStrip label="MCP performance">
-                <Metric label="MCP calls" value={r.total_calls} />
-                <Metric label="Tools used" value={r.by_tool.length} />
-                <Metric
-                  label="Failures"
-                  tone={r.error_count ? "warn" : "default"}
-                  value={r.error_count}
-                />
-              </MetricStrip>
-              <Bars
-                title="Calls per hour"
-                items={r.timeline_buckets
-                  .slice()
-                  .reverse()
-                  .map((b) => ({
-                    label: b.hours_ago ? `${b.hours_ago}h ago` : "Last hour",
-                    value: b.count,
-                    hint: `${formatMs(b.avg_ms)} average`,
-                  }))}
-              />
-              <MonitorPanel
-                title="Call breakdown"
-                extra={
-                  <Segmented
-                    value={tab}
-                    onChange={set}
-                    label="Breakdown"
-                    options={["Tools", "Recent", "Turns"].map((value) => ({ value, label: value }))}
-                  />
-                }
-              >
-                {!r.total_calls ? (
-                  <MonitorEmpty compact title="No calls in this window" />
-                ) : (
-                  <Rows>
-                    {tab === "Tools" && <ToolBreakdown report={r} />}
-                    {tab === "Recent" &&
-                      r.recent.map((call, i) => (
-                        <div key={i} className="mx-entry">
-                          <div className="me-line">
-                            <strong>{call.tool}</strong>
-                            {formatMs(call.ms)} · {call.success ? "OK" : "Failed"}
-                          </div>
-                          <small>
-                            {date(call.ts)} ·{" "}
-                            {call.stages?.stages.join(" / ") ?? "No phase timings"}{" "}
-                            {!call.success && call.stages
-                              ? `· Stopped at ${call.stages.stopped}`
-                              : ""}
-                          </small>
-                        </div>
-                      ))}
-                    {tab === "Turns" &&
-                      r.turns.map((turn, i) => (
-                        <div key={i} className="mx-entry">
-                          <div className="me-line">
-                            <strong>{date(turn.first_ts)}</strong>
-                            {formatMs(turn.total_ms)} · {turn.n_errors} errors
-                          </div>
-                          <small>{turn.tools.join(" → ")}</small>
-                          {turn.context && (
-                            <p>
-                              {turn.context.event_type} · {turn.context.content}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                  </Rows>
-                )}
-              </MonitorPanel>
-            </>
-          )}
-        </Read>
-      )}
+    <Period<ReturnType<typeof performanceReport>>
+      hours
+      route="perf"
+      title="Performance"
+      description="MCP calls"
+      summary={(r) =>
+        `${r.total_calls} calls · ${r.by_tool.length} tools · ${r.error_count} failures`
+      }
+    >
+      {(r) =>
+        !r.total_calls ? (
+          <MonitorEmpty compact title="No calls in this window" />
+        ) : (
+          <>
+            <h3 className="mx-sub">Per-tool stats</h3>
+            <Rows>
+              <ToolBreakdown report={r} />
+            </Rows>
+            <Bars
+              title="Calls per hour"
+              items={r.timeline_buckets
+                .slice()
+                .reverse()
+                .map((b) => ({
+                  label: b.hours_ago ? `${b.hours_ago}h ago` : "Last hour",
+                  value: b.count,
+                  hint: `${formatMs(b.avg_ms)} average`,
+                }))}
+            />
+            <h3 className="mx-sub">Recent calls</h3>
+            <Rows>
+              {r.recent.map((call, i) => (
+                <div key={i} className="mx-entry">
+                  <div className="me-line">
+                    <strong>{call.tool}</strong>
+                    {formatMs(call.ms)} · {call.success ? "OK" : "Failed"}
+                  </div>
+                  <small>
+                    {date(call.ts)} · {call.stages?.stages.join(" / ") ?? "No phase timings"}{" "}
+                    {!call.success && call.stages ? `· Stopped at ${call.stages.stopped}` : ""}
+                  </small>
+                </div>
+              ))}
+            </Rows>{" "}
+            <h3 className="mx-sub">Recent turns</h3>
+            <Rows>
+              {r.turns.map((turn, i) => (
+                <div key={i} className="mx-entry">
+                  <div className="me-line">
+                    <strong>{date(turn.first_ts)}</strong>
+                    {formatMs(turn.total_ms)} · {turn.n_errors} errors
+                  </div>
+                  <small>{turn.tools.join(" → ")}</small>
+                  {turn.context && (
+                    <p>
+                      {turn.context.event_type} · {turn.context.content}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </Rows>
+          </>
+        )
+      }
     </Period>
   );
 }
@@ -196,8 +179,9 @@ export function Errors() {
     <Read<ReturnType<typeof memoryErrors>> route="errors?hours=168">
       {(r) => (
         <MonitorPanel
-          title="Errors · last 7 days"
-          description={Object.entries(r.counts)
+          title="Errors"
+          description="Recorded failures · last 7 days"
+          extra={Object.entries(r.counts)
             .map(([k, n]) => `${k} (${n})`)
             .join(" · ")}
         >
@@ -250,10 +234,7 @@ export function Ranking() {
   const { inspect } = useWorkspace();
   const { run, busy, feedback } = useAction();
   return (
-    <MonitorPanel
-      title="Recall"
-      description="Inspect the ranking for one query across all active memories."
-    >
+    <MonitorPanel title="Recall debugger" description="Paste a query, see what surfaces">
       <div className="me-stack">
         <form
           className="mx-query"
@@ -353,42 +334,49 @@ export function Preferences() {
   const [advanced, toggle] = useState(false),
     [query, search] = useState("");
   return (
-    <div className="me-stack">
-      <div className="me-line">
-        <MonitorSearch
-          label="Filter preferences"
-          placeholder="Find a setting…"
-          value={query}
-          onChange={search}
-        />
-        <label className="me-actions">
-          <MonitorSwitch label="Show advanced" checked={advanced} onChange={toggle} />
-          Show advanced
-        </label>
+    <MonitorPanel title="Settings" description="Workspace config">
+      <div className="me-stack">
+        <div className="me-line">
+          <MonitorSearch
+            label="Filter preferences"
+            placeholder="Find a setting…"
+            value={query}
+            onChange={search}
+          />
+          <label className="me-actions">
+            <MonitorSwitch label="Show advanced" checked={advanced} onChange={toggle} />
+            Show advanced
+          </label>
+        </div>
+        <Read<Config> route="config">
+          {(config) => {
+            const entries = config.settings.filter(
+              (s) =>
+                (advanced || s.tier === "default") &&
+                `${s.key} ${s.section}`.toLowerCase().includes(query.toLowerCase()),
+            );
+            return entries.length ? (
+              [...new Set(entries.map((s) => s.section))].map((group) => (
+                <section key={group}>
+                  <h3 className="mx-sub">{group}</h3>
+                  {entries
+                    .filter((s) => s.section === group)
+                    .map((s) => (
+                      <Preference
+                        key={`${s.key}:${s.value}`}
+                        setting={s}
+                        version={config.version}
+                      />
+                    ))}
+                </section>
+              ))
+            ) : (
+              <MonitorEmpty title="No matching preferences" compact />
+            );
+          }}
+        </Read>
       </div>
-      <Read<Config> route="config">
-        {(config) => {
-          const entries = config.settings.filter(
-            (s) =>
-              (advanced || s.tier === "default") &&
-              `${s.key} ${s.section}`.toLowerCase().includes(query.toLowerCase()),
-          );
-          return entries.length ? (
-            [...new Set(entries.map((s) => s.section))].map((group) => (
-              <MonitorPanel key={group} title={group}>
-                {entries
-                  .filter((s) => s.section === group)
-                  .map((s) => (
-                    <Preference key={`${s.key}:${s.value}`} setting={s} version={config.version} />
-                  ))}
-              </MonitorPanel>
-            ))
-          ) : (
-            <MonitorEmpty title="No matching preferences" compact />
-          );
-        }}
-      </Read>
-    </div>
+    </MonitorPanel>
   );
 }
 function Preference({ setting: s, version }: { setting: Setting; version: string }) {

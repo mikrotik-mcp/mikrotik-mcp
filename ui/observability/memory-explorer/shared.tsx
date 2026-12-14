@@ -3,13 +3,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "../api";
 import { saveMemory } from "../memory-editors";
-import {
-  MonitorButton,
-  MonitorDialog,
-  MonitorNote,
-  MonitorPanel,
-  Segmented,
-} from "../monitoring-ui";
+import { MonitorButton, MonitorDialog, MonitorNote, MonitorPanel } from "../monitoring-ui";
 import { PanelScrollArea } from "../dashboard-scroll";
 
 export interface Entity {
@@ -133,30 +127,43 @@ export function Read<T>({ route, children }: { route: string; children: (data: T
     );
   return children(data);
 }
-export function Period({
+/** Keep period controls mounted while switching between snapshots. */
+export function Period<T>({
+  title,
+  description,
+  route,
   hours = false,
+  summary,
   children,
 }: {
+  title: string;
+  description: string;
+  route: string;
   hours?: boolean;
-  children: (period: number) => ReactNode;
+  summary: (data: T, value: number) => ReactNode;
+  children: (data: T) => ReactNode;
 }) {
   const [value, set] = useState(hours ? 24 : 7);
+  const { data, error } = useData<T>(`${route}?${hours ? "hours" : "days"}=${value}`);
   return (
-    <div className="me-stack">
-      <div className="me-line">
-        <strong>{hours ? "Observation window" : "Review period"}</strong>
-        <Segmented
-          label="Time range"
-          options={(hours ? [1, 24, 168] : [1, 7, 30]).map((v) => ({
-            value: v,
-            label: hours ? (v === 168 ? "7 days" : `${v}h`) : v === 1 ? "24h" : `${v} days`,
-          }))}
-          value={value}
-          onChange={set}
-        />
+    <MonitorPanel title={title} description={description}>
+      <div className="mx-period" role="group" aria-label="Time range">
+        {(hours ? [1, 24, 168] : [1, 7, 30]).map((n) => (
+          <MonitorButton key={n} size="sm" aria-pressed={value === n} onClick={() => set(n)}>
+            {hours ? (n === 168 ? "7d" : `${n}h`) : n === 1 ? "1 day" : `${n} days`}
+          </MonitorButton>
+        ))}
+        <small role="status">
+          {data === undefined ? (error ? "" : "Loading…") : summary(data, value)}
+        </small>
       </div>
-      {children(value)}
-    </div>
+      {error && (
+        <MonitorNote role="alert" tone="bad">
+          {error}
+        </MonitorNote>
+      )}
+      {data !== undefined && children(data)}
+    </MonitorPanel>
   );
 }
 export function Rows({ children }: { children: ReactNode }) {
@@ -169,13 +176,15 @@ export function Rows({ children }: { children: ReactNode }) {
 export function Bars({
   items,
   title,
+  description,
 }: {
   items: { label: string; value: number; hint?: string }[];
   title: string;
+  description?: string;
 }) {
   const peak = Math.max(0, ...items.map((b) => b.value));
   return (
-    <MonitorPanel title={title} extra={<small>Peak {peak}</small>}>
+    <MonitorPanel title={title} description={description} extra={<small>Peak {peak}</small>}>
       <div className="mx-bars">
         {items.map((b) => (
           <div

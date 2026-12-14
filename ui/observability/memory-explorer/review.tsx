@@ -1,3 +1,6 @@
+import { tipProps } from "../kit";
+import { TriangleAlert } from "lucide-react";
+import { PanelScrollArea } from "../dashboard-scroll";
 import { useState } from "react";
 import type { MemoryInsights } from "../../../src/memory/insights";
 import type { adherence } from "../../../src/observability/memory-metrics";
@@ -8,127 +11,158 @@ type LessonReport = ReturnType<MemoryInsights["lessons"]>;
 export function Lessons() {
   const { inspect } = useWorkspace();
   return (
-    <Period>
-      {(days) => (
-        <Read<LessonReport> route={`lessons?days=${days}`}>
-          {(data) => (
-            <>
-              <MetricStrip label="Lesson outcomes">
-                <Metric
-                  label="Follow-through"
-                  value={data.followed + data.ignored ? pct(data.follow_rate) : "—"}
-                  hint={`${data.total_surfaces} appearances`}
-                />
-                <Metric tone="good" label="Followed" value={data.followed} />
-                <Metric
-                  tone={data.ignored ? "warn" : "default"}
-                  label="Missed"
-                  value={data.ignored}
-                />
-                <Metric
-                  label="Unconfirmed"
-                  value={data.unknown}
-                  hint={`${data.not_applicable} unrelated`}
-                />
-              </MetricStrip>
-              <MonitorPanel
-                title="Lesson history"
-                description="Select a lesson to inspect the original record."
-              >
-                {data.per_lesson.length ? (
-                  <Rows>
-                    {data.per_lesson.map((row) => (
-                      <MonitorButton
-                        key={row.lesson_ulid}
-                        className="mx-event"
-                        variant="ghost"
-                        onClick={() => inspect(row.lesson_ulid)}
-                      >
-                        <span dir="auto">{row.content}</span>
-                        <small>
-                          {row.surfaces} {row.surfaces === 1 ? "appearance" : "appearances"} ·{" "}
-                          {row.followed} followed · {row.ignored} missed · {row.not_applicable}{" "}
-                          unrelated · {row.unknown} unconfirmed{" "}
-                          {row.ignored >= 2 ? "· Needs review" : ""}
-                        </small>
-                        <span className="mx-meter">
-                          {[row.followed, row.ignored, row.not_applicable, row.unknown].map(
-                            (n, i) => (
-                              <i key={i} style={{ width: pct(n / row.surfaces) }} />
-                            ),
-                          )}
-                        </span>
-                      </MonitorButton>
+    <Period<LessonReport>
+      title="Lessons"
+      description="How often agents follow recorded rules"
+      route="lessons"
+      summary={(data, days) =>
+        `Last ${days} ${days === 1 ? "day" : "days"} · ${data.total_surfaces} appearances · ${data.per_lesson.length} lessons`
+      }
+    >
+      {(data) => (
+        <>
+          <MetricStrip label="Lesson outcomes">
+            <Metric
+              label="Follow-through"
+              value={data.followed + data.ignored ? pct(data.follow_rate) : "—"}
+              hint={`${data.total_surfaces} appearances`}
+            />
+            <Metric tone="good" label="Followed" value={data.followed} />
+            <Metric tone={data.ignored ? "warn" : "default"} label="Missed" value={data.ignored} />
+            <Metric
+              label="Unconfirmed"
+              value={data.unknown}
+              hint={`${data.not_applicable} unrelated`}
+            />
+          </MetricStrip>
+          <h3 className="mx-sub">Per-lesson follow-rate</h3>
+          <p className="mx-copy">
+            Select a lesson to inspect the original record. Two or more misses flag it for review.
+            Unconfirmed appearances stay out of the follow rate.
+          </p>
+          {data.per_lesson.length ? (
+            <Rows>
+              {data.per_lesson.map((row) => (
+                <MonitorButton
+                  key={row.lesson_ulid}
+                  className="mx-event"
+                  variant="ghost"
+                  onClick={() => inspect(row.lesson_ulid)}
+                >
+                  <span dir="auto">{row.content}</span>
+                  <small>
+                    {row.surfaces} {row.surfaces === 1 ? "appearance" : "appearances"} ·{" "}
+                    {row.followed} followed · {row.ignored} missed · {row.not_applicable} unrelated
+                    · {row.unknown} unconfirmed {row.ignored >= 2 ? "· Needs review" : ""}
+                  </small>
+                  <span className="mx-meter">
+                    {[row.followed, row.ignored, row.not_applicable, row.unknown].map((n, i) => (
+                      <i key={i} style={{ width: pct(n / row.surfaces) }} />
                     ))}
-                  </Rows>
-                ) : (
-                  <MonitorEmpty compact title="No lessons surfaced in this period" />
-                )}
-              </MonitorPanel>
-            </>
+                  </span>
+                </MonitorButton>
+              ))}
+            </Rows>
+          ) : (
+            <MonitorEmpty compact title="No lessons surfaced in this period" />
           )}
-        </Read>
+        </>
       )}
     </Period>
   );
 }
+
 export function Adherence() {
   return (
-    <Period>
-      {(days) => (
-        <Read<ReturnType<typeof adherence>> route={`adherence?days=${days}`}>
-          {(a) => {
-            const max = Math.max(1, ...a.series.map((d) => d.read + d.write));
-            return (
-              <>
-                <MetricStrip label="Memory usage">
-                  <Metric
-                    label="Prepare rate"
-                    value={a.write_calls ? pct(a.prepare_rate) : "—"}
-                    hint={`${a.prepare_calls} prepare calls`}
-                  />
-                  <Metric
-                    label="Reads"
-                    value={a.read_calls}
-                    hint={a.write_calls ? `${a.read_write_ratio.toFixed(1)} per write` : undefined}
-                  />
-                  <Metric label="Writes" value={a.write_calls} />
-                  <Metric
-                    label="Lesson follow-through"
-                    value={a.lesson_surfaces ? pct(a.lesson_followthrough) : "—"}
-                    hint={`${a.lesson_surfaces} appearances`}
-                  />
-                </MetricStrip>
-                <MonitorPanel
-                  title="Daily use"
-                  description="Prepare rate measures the share of write days with at least one preparation."
-                >
-                  {a.series.length ? (
-                    <Rows>
-                      {a.series.map((row) => (
-                        <div className="mx-entry" key={row.day}>
-                          <div className="me-line">
-                            <strong>{row.day}</strong>
-                            <small>
-                              {row.read} reads · {row.write} writes · {row.prepare} preparations
-                            </small>
-                          </div>
-                          <div className="mx-meter">
-                            <i style={{ width: pct(row.read / max) }} />
-                            <i style={{ width: pct(row.write / max) }} />
-                          </div>
+    <Period<ReturnType<typeof adherence>>
+      title="Adherence"
+      description="How agents read, record and follow lessons"
+      route="adherence"
+      summary={(a, n) =>
+        `last ${n} ${n === 1 ? "day" : "days"} · ${a.read_calls} reads / ${a.write_calls} writes / ${a.prepare_calls} prepare() · ${a.lesson_surfaces} ${a.lesson_surfaces === 1 ? "lesson" : "lessons"} surfaced`
+      }
+    >
+      {(a) => {
+        const peak = Math.max(1, ...a.series.map((d) => d.read + d.write));
+        const tips = [];
+        if (a.write_calls > 5 && a.prepare_rate < 0.3)
+          tips.push("Low prepare-rate. Call memory_prepare before recording new information.");
+        if (a.write_calls > 10 && a.read_write_ratio < 0.5)
+          tips.push(
+            "Writes are more than double the reads. Check for relevant memory before writing.",
+          );
+        if (a.lesson_surfaces > 5 && a.lesson_followthrough < 0.1)
+          tips.push("Few lessons were followed. Review outcomes with memory_mark_lesson_followed.");
+        return (
+          <>
+            <MetricStrip label="Memory usage" className="mx-adh">
+              <Metric label="Prepare-rate" value={pct(a.prepare_rate)} />
+              <Metric
+                label="Read / write ratio"
+                value={a.write_calls ? a.read_write_ratio.toFixed(2) : "—"}
+              />
+              <Metric label="Lesson followthrough" value={pct(a.lesson_followthrough)} />
+              <Metric label="Prepare() calls" value={a.prepare_calls} />
+              <Metric label="Read calls" value={a.read_calls} />
+              <Metric label="Write calls" value={a.write_calls} />
+            </MetricStrip>
+            <h3 className="mx-sub">Per-day breakdown</h3>
+            <p className="mx-copy">
+              Stacked bars show <i />
+              reads and <i />
+              writes per day. The strip below marks days with a <code>prepare()</code> call.
+            </p>
+            {a.series.length ? (
+              <PanelScrollArea className="mx-daily" orientation="horizontal">
+                <div className="mx-columns" role="list" aria-label="Daily memory calls">
+                  {a.series.map((d) => {
+                    const total = d.read + d.write;
+                    const label = `${d.day} · ${d.read} reads · ${d.write} writes · ${d.prepare} prepare()`;
+                    return (
+                      <div
+                        key={d.day}
+                        role="listitem"
+                        aria-label={label}
+                        {...tipProps({
+                          title: d.day,
+                          sub: `${total} calls`,
+                          rows: [
+                            { label: "Reads", value: d.read, color: "var(--mx-purple)" },
+                            { label: "Writes", value: d.write, color: "var(--mx-amber)" },
+                            { label: "Prepare()", value: d.prepare, color: "var(--mx-mint)" },
+                          ],
+                        })}
+                      >
+                        <div className="mx-stack-bar">
+                          <i style={{ height: `${(100 * d.read) / peak}%` }} />
+                          <i style={{ height: `${(100 * d.write) / peak}%` }} />
                         </div>
-                      ))}
-                    </Rows>
-                  ) : (
-                    <MonitorEmpty compact title="No memory calls in this period" />
-                  )}
-                </MonitorPanel>
-              </>
-            );
-          }}
-        </Read>
-      )}
+                        <div data-prepared={d.prepare > 0} />
+                        <time dateTime={d.day}>{d.day.slice(5)}</time>
+                        <b>{total}</b>
+                      </div>
+                    );
+                  })}
+                </div>
+              </PanelScrollArea>
+            ) : (
+              <MonitorEmpty compact title="No memory calls in this period" />
+            )}
+            <div className="mx-tips">
+              {tips.length
+                ? tips.map((t) => (
+                    <p key={t}>
+                      <TriangleAlert size={13} aria-hidden />
+                      {t}
+                    </p>
+                  ))
+                : a.write_calls
+                  ? "Prepare-rate counts the share of write days with at least one preparation."
+                  : "No writes in this period."}
+            </div>
+          </>
+        );
+      }}
     </Period>
   );
 }
@@ -141,7 +175,7 @@ export function Duplicates() {
   return (
     <MonitorPanel
       title="Duplicates"
-      description="Compare both revisions before archiving the newer record."
+      description="Borderline pairs"
       extra={
         <div className="me-actions">
           <MonitorButton

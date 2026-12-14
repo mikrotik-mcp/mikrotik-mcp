@@ -458,3 +458,41 @@ test("the shell rail searches the map from every page and releases its portal on
     rail.remove();
   }
 });
+
+test("adherence changes all six metrics and the daily breakdown together", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (!path.includes("/dashboard/adherence?")) return original(path, signal);
+    const populated = path.endsWith("days=7");
+    return {
+      read_calls: populated ? 27 : 0,
+      write_calls: populated ? 20 : 0,
+      read_write_ratio: populated ? 1.35 : 0,
+      lesson_surfaces: 0,
+      lesson_followthrough: 0,
+      prepare_rate: populated ? 0.5 : 0,
+      prepare_calls: populated ? 1 : 0,
+      series: populated
+        ? [
+            { day: "2026-12-10", read: 12, write: 4, prepare: 1 },
+            { day: "2026-12-11", read: 15, write: 16, prepare: 0 },
+          ]
+        : [],
+    };
+  });
+  await render();
+  await click(button("Adherence"));
+  const cards = () =>
+    Array.from(host.querySelectorAll(".mx-adh .monitor-metric-value"), (n) => n.textContent);
+  expect(cards()).toEqual(["50%", "1.35", "0%", "1", "27", "20"]);
+  expect(host.querySelectorAll("[data-prepared=true]")).toHaveLength(1);
+  expect(Array.from(host.querySelectorAll(".mx-columns b"), (n) => n.textContent)).toEqual([
+    "16",
+    "31",
+  ]);
+  await click(button("30 days"));
+  expect(button("30 days").getAttribute("aria-pressed")).toBe("true");
+  expect(cards()).toEqual(["0%", "—", "0%", "0", "0", "0"]);
+  expect(host.querySelector(".mx-columns")).toBeNull();
+  expect(host.textContent).toContain("No memory calls in this period");
+});
