@@ -328,6 +328,22 @@
       "width": 2365
     },
     {
+      "id": "memory-explorer",
+      "fullPage": true,
+      "canvasCount": 1,
+      "height": 1040,
+      "viewportHeight": 1040,
+      "width": 1540
+    },
+    {
+      "id": "memory-explorer-mobile",
+      "fullPage": true,
+      "canvasCount": 1,
+      "height": 850,
+      "viewportHeight": 850,
+      "width": 390
+    },
+    {
       "id": "memory-models",
       "fullPage": true,
       "canvasCount": 0,
