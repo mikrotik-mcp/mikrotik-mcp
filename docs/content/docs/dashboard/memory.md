@@ -23,7 +23,38 @@ Deleting an entity requires confirmation and permanently removes its facts, revi
 
 ### Recall lab
 
-Enter a task and choose a 3,000 / 6,000 / 16,000-character budget. Select an entity in the library to scope recall; related entities are optional references. **Preview context** shows the exact copyable LLM context, selection reasons, applicable scopes and conflicts. It neither calls a model nor runs router commands. Archived/expired records are excluded.
+Enter a task and choose a 3,000 / 6,000 / 16,000-character budget. Select an entity in the library to scope recall; related entities are optional references. **Preview context** shows the exact copyable LLM context, selection reasons, applicable scopes and conflicts. Select **Hybrid vs lexical** to run both paths on the same query. Compare record IDs, elapsed time, word and vector positions, cosine similarity, graph rank and reciprocal rank fusion (RRF). **Lexical only** skips embeddings. An explanation preview does not increment recall usage. The lab never executes a router command or generates a chat response. Archived and expired records stay out of recall.
+
+### Journal & review
+
+Choose a router in the library, then record a goal, decision, lesson or milestone. **Link next entry** creates a thread. The timeline shows the latest 100 events across entities before filtering. The goal selector uses revision checks. Use `memory_list_goals` with an entity for earlier goals.
+
+Agents can call `memory_prepare` before a task and `memory_session_brief` when returning. `memory_record_batch` commits up to 50 entries for one existing entity. Reuse its `requestId` only when retrying the same payload. For a changing property use `keyed_fact` and a stable `key`. Ordinary journal entries do not automatically supersede similar events.
+
+```json
+{
+  "entityName": "edge",
+  "requestId": "audit-01",
+  "items": [
+    { "type": "lesson", "content": "Check thermal sensors before replacing a fan." },
+    { "type": "goal", "content": "Review the backup schedule", "status": "pending" }
+  ]
+}
+```
+
+`memory_find_lessons` and `memory_prepare` issue a unique `surfaceId` for each displayed applicable lesson. Report one outcome and a short note through `memory_mark_lesson_followed`. Adherence divides followed by followed plus missed. Unrelated and unassessed appearances do not affect that rate.
+
+**Duplicates** shows similar active records from the same entity and kind. The index compares each new vector against up to 300 neighbors by recent ID. Compare both values before choosing which one to keep. Dismiss keeps both. Archiving preserves revision history. Restore a record in the library or undo the latest choice in the panel. **Archive preview** spans all entities and shows up to 100 eligible activity or failure records.
+
+For optional image search, install CLIP and turn on image indexing. **Attach image** crops a local file to a 224 × 224 RGB grid in the browser. The grid goes to the MCP host. SQLite stores only the vector and its record revision. Search uses the selected entity.
+
+### Models & indexes
+
+Install **MiniLM · Multilingual** for the default configuration, then choose **Test & warm**. Local inference runs on CPU in a Bun worker. The disk and process figures describe the host, including other MCP activity. Changing the memory profile queues a new generation. **Serving** identifies the index currently in use. The previous generation remains available for rollback. Tool search has a separate cache and rebuild action.
+
+Pause, resume or cancel an index build. Failed batches back off and stop after four attempts. Use **Retry** after fixing the provider or files. Rebuild if a cancelled profile should run again. Releasing a worker frees its model until the next request. Removing files requires confirmation and leaves the knowledge database intact. If the requested profile is unavailable, inspect **Recall lab** for the actual retrieval path. Progress messages carry an invalidation signal only.
+
+See [engine settings and offline installation](/docs/guides/configuration#memory-engine) for model IDs, permissions and migration steps.
 
 ### Shared memory
 

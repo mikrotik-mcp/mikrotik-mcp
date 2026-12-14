@@ -135,6 +135,10 @@ docker run --rm -it \
   alimaster/mikrotik-mcp:latest auth-check
 ```
 
+## Local memory models
+
+The image includes the embedding worker and WebAssembly runtime. Weights are installed separately. Persist `/home/bun/.mikrotik-mcp` in a writable volume to keep the database, backups, tool cache and selected models. A separate writable mount at `/home/bun/.mikrotik-mcp/models` also works. The container runs as `bun`. Allow for both installation disk space and inference memory. See [offline model installation](/docs/guides/configuration#memory-engine). Ollama loopback refers to the container itself.
+
 ## Passing configuration
 
 The image reads `MIKROTIK_CONFIG_FILE=/home/bun/.mikrotik-mcp/devices.json` by

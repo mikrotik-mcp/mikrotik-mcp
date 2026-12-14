@@ -1,6 +1,6 @@
 {
-  "version": "6.41.0",
-  "toolCount": 1312,
+  "version": "6.42.0",
+  "toolCount": 1319,
   "moduleCount": 191,
   "dashboardCount": 58,
   "modules": [
@@ -2056,6 +2056,13 @@
     {
       "slug": "memory",
       "tools": [
+        "memory_prepare",
+        "memory_record_batch",
+        "memory_find_lessons",
+        "memory_mark_lesson_followed",
+        "memory_session_brief",
+        "memory_list_goals",
+        "memory_update_goal",
         "memory_get_scope",
         "memory_set_scope",
         "memory_remember",

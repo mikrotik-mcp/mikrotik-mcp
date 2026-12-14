@@ -718,7 +718,7 @@ Set `--tool-surface full` for a client that must see the whole list.
   requests in other languages to English descriptions. An exact tool name takes
   precedence. A suggested tool still requires the usual permissions and checks.
 
-Install a model explicitly in **Memory → Models**. The default profile is
+Install a model explicitly in **Memory → Models & indexes**. The default profile is
 multilingual MiniLM. Until an index is ready, the server keeps executing tools
 and searches by words. Try English keywords or a RouterOS menu path during
 that time. Switching off `--semantic-search` with `--semantic-search false`
@@ -742,10 +742,9 @@ embedding provider to receive queries and catalog text.
 
 Limits to know:
 
-- The embedding model reads English. A request in another language is matched
-  by words only, which mostly means not at all: ask in English, or let the
-  model translate.
-- The package adds about 32 MB on disk.
+- For Persian and mixed-language queries, install a multilingual profile
+  under **Memory → Models & indexes**. An absent model leaves keyword search
+  available. Weights are separate from the server package.
 - A model can still answer without calling any tool. The server cannot see
   that; the rule at the top of the server instructions and of the tool
   descriptions makes it less likely.
