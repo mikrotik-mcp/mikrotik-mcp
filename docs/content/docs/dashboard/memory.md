@@ -31,7 +31,7 @@ All views share the dashboard session, light and dark themes, and colour palette
 | Lessons     | Compare followed, missed, unrelated and unconfirmed lesson surfaces for the last 1, 7 or 30 days. Open the source record from a row.                                                                                                                                                                                                                  |
 | Adherence   | Inspect daily reads, writes and preparation. The prepare rate counts write days that also had a `memory_prepare` call. Lesson follow-through divides followed decisions by followed plus missed decisions.                                                                                                                                            |
 | Duplicates  | Recompute similarity, keep both records, archive the newer record or confirm a sweep at 0.92 or 0.88. Sweeps skip stable keys, pinned archive targets, protected kinds and previously dismissed pairs.                                                                                                                                                |
-| Performance | Compare call counts, p50, p95, p99, maximum, average and errors across MCP tools. Select a tool to inspect recent calls and phase timings in the details drawer. Scroll to Recent turns to see related calls. A gap over 30 seconds starts a new turn. Historical calls may lack phase timings.                                                       |
+| Performance | Compare call volume, latency and failures across all recorded MCP tools. Open a tool to inspect timings or switch to **Recent calls** and **Turns**.                                                                                                                                                                                                  |
 | Recall      | Enter a query and a top-K value from 1 to 50. Inspect lexical and vector scores, confidence, latency and the actual search mode. Enable reranking for one search with the installed reranker. For entity-specific comparisons, open **Recall lab**.                                                                                                   |
 | Errors      | Review failed memory calls and recent index, search and reranking failures over seven days. The local retrieval log keeps up to 500 entries without query text or provider response bodies.                                                                                                                                                           |
 | Settings    | Filter engine settings by name, reveal advanced fields, save a change or reset an override. Enabling cloud access requires confirmation. Storage and enablement are under **Storage & engine**.                                                                                                                                                       |
@@ -45,6 +45,19 @@ Choose **1 day**, **7 days** or **30 days**. The six metrics and the daily chart
 The prepare rate measures whether preparation happened on a write day. It cannot establish the order of those calls. A dash in the read/write ratio means no writes were recorded. Check **Lessons** for the number of confirmed outcomes behind the follow-through percentage.
 
 ![Memory adherence metrics, daily calls and preparation indicators with sample data](/screenshots/memory-adherence.jpg)
+
+#### Performance
+
+Choose **1h**, **24h** or **7d**. The totals and **Calls by tool** cover all recorded MCP calls in the selected window, including tools outside Memory. Average latency weights each call equally. Cumulative time adds call durations, so overlapping calls can contribute more than the elapsed time.
+
+- **Latency** plots up to 100 recent calls in order, oldest first. Equal spacing represents consecutive calls. Red points indicate failures. Hover or use the arrow keys on the chart to inspect individual calls.
+- **Volume** counts calls in hourly intervals going back from the refresh time. Inspect a bar for its average latency. The ring shows the three busiest tools and groups the rest together.
+- **Tools** supports sorting by name, count, average, p50, p95, p99, maximum latency and errors. Select a row or a named tool beside the ring to open its details. The drawer uses the same recent sample as the chart. Older records may lack phase timings.
+- **Recent calls** shows individual results. **Turns** groups calls separated by no more than 30 seconds and shows up to 30 recent groups. Search and **Failures only** filter the detail tabs without changing the window totals or charts.
+
+![Performance with sample call latencies, failures, tool shares and sortable statistics](/screenshots/memory-performance.jpg)
+
+[View performance on mobile](/screenshots/memory-performance-mobile.jpg)
 
 #### Memory event
 

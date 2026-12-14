@@ -352,6 +352,22 @@
       "width": 1493
     },
     {
+      "id": "memory-performance",
+      "fullPage": true,
+      "canvasCount": 0,
+      "height": 1194,
+      "viewportHeight": 1194,
+      "width": 1542
+    },
+    {
+      "id": "memory-performance-mobile",
+      "fullPage": true,
+      "canvasCount": 0,
+      "height": 1712,
+      "viewportHeight": 1712,
+      "width": 390
+    },
+    {
       "id": "memory-timeline",
       "fullPage": true,
       "canvasCount": 0,

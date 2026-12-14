@@ -578,3 +578,76 @@ test("event details scroll independently of revision-safe actions and padded con
     true,
   );
 });
+
+test("performance separates window metrics from sampled calls, filters and sorts tool details", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (!path.includes("/dashboard/perf?")) return original(path, signal);
+    if (path.endsWith("hours=1")) return { total_calls: 0 };
+    const tool = (name: string, count: number, ms: number, errors: number) => ({
+      name,
+      count,
+      avg: ms,
+      p50: ms,
+      p95: ms,
+      p99: ms,
+      max: ms,
+      errors,
+    });
+    return {
+      total_calls: 200,
+      window_hours: 24,
+      error_count: 1,
+      by_tool: [tool("lookup", 150, 10, 0), tool("save", 50, 90, 1)],
+      recent: [
+        {
+          tool: "save",
+          ts: 120,
+          ms: 90,
+          success: false,
+          stages: { stages: ["checks 90ms"], stopped: "checks" },
+        },
+        { tool: "lookup", ts: 60, ms: 10, success: true },
+      ],
+      turns: [
+        {
+          first_ts: 120,
+          tools: ["save"],
+          total_ms: 90,
+          n_errors: 1,
+          context: { event_type: "lesson", content: "Retry later" },
+        },
+      ],
+      timeline_buckets: [
+        { hours_ago: 0, count: 150, avg_ms: 10 },
+        { hours_ago: 1, count: 50, avg_ms: 90 },
+      ],
+    };
+  });
+  await render();
+  await click(button("Performance"));
+  expect(
+    Array.from(host.querySelectorAll(".mp-metrics .monitor-metric-value"), (n) => n.textContent),
+  ).toEqual(["200", "30 ms", "90 ms", "99.5%"]);
+  expect(host.querySelector(".mp-plot svg")?.getAttribute("aria-label")).toBe("Latest 2 calls");
+  await click(button("Volume"));
+  expect(host.querySelector(".mp-plot svg")?.getAttribute("aria-label")).toBe("Calls per hour");
+  const names = () => Array.from(host.querySelectorAll(".mp-table tbody th"), (n) => n.textContent);
+  expect(names()).toEqual(["lookup", "save"]);
+  await click(button("p95"));
+  expect(names()).toEqual(["save", "lookup"]);
+  const search = host.querySelector<HTMLInputElement>('[aria-label="Filter by tool"]')!;
+  await fill(search, "LOOK");
+  expect(names()).toEqual(["lookup"]);
+  await click(button("Failures only"));
+  expect(host.textContent).toContain("No matching failures");
+  await fill(search, "");
+  expect(names()).toEqual(["save"]);
+  await click(button("Recent calls1"));
+  expect(host.textContent).toContain("Stopped at checks");
+  await click(button("Turns1"));
+  expect(host.textContent).toContain("Retry later");
+  await click(button("1h"));
+  expect(host.textContent).toContain("No calls in this window");
+  expect(host.querySelector(".mp-plot")).toBeNull();
+});

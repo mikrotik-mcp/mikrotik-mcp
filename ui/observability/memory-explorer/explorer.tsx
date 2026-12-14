@@ -7,7 +7,8 @@ import { MemoryMap } from "./map";
 import { Timeline } from "./timeline";
 import { Overview, Entities, Arcs } from "./records";
 import { Lessons, Adherence, Duplicates } from "./review";
-import { Performance, Errors, Ranking, Preferences } from "./insights";
+import { Performance } from "./performance";
+import { Errors, Ranking, Preferences } from "./insights";
 
 const views = {
   explorer: MemoryMap,

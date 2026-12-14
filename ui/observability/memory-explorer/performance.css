@@ -1,0 +1,412 @@
+.mx-view .mp-metrics.monitor-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.mx-view .mp-metrics .monitor-metric {
+  position: relative;
+  gap: 8px;
+  min-width: 0;
+  background: linear-gradient(115deg, var(--overlay-03), transparent), var(--surface-2);
+  border: 1px solid var(--line);
+}
+.mx-view .mp-metrics .monitor-metric-label {
+  order: -2;
+}
+.mx-view .mp-metrics .monitor-metric:nth-child(-n + 3) .monitor-metric-value {
+  color: var(--foreground);
+}
+.mp-metrics .monitor-metric-value svg {
+  position: absolute;
+  right: 16px;
+  top: 15px;
+  width: 18px;
+  height: 18px;
+  color: var(--success);
+}
+.mp-metrics .monitor-metric:nth-child(2) svg {
+  color: var(--brand);
+}
+.mp-metrics .monitor-metric:nth-child(3) svg {
+  color: var(--entity-3);
+}
+.mp-metrics .monitor-metric[data-tone="warn"] svg {
+  color: var(--chart-3);
+}
+.mp-metrics .monitor-metric-hint {
+  font-size: 12px;
+  margin: 0;
+  color: var(--text-secondary);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp-metrics .monitor-metric:nth-child(3) .monitor-metric-hint {
+  font: 11px/1.5 var(--font-mt);
+}
+.mp-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(365px, 1fr);
+  margin: 14px 0 20px;
+  gap: 14px;
+}
+.mp-chart {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  padding: 18px;
+  border-radius: 14px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mp-heading,
+.mp-heading h3,
+.mp-caption,
+.mp-toolbar,
+.mp-filter,
+.mp-count,
+.mp-axis {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mp-heading,
+.mp-toolbar,
+.mp-axis {
+  justify-content: space-between;
+}
+.mp-heading,
+.mp-toolbar {
+  flex-wrap: wrap;
+}
+.mp-heading h3 {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+.mp-heading h3 svg {
+  width: 17px;
+  height: 17px;
+  color: var(--success);
+}
+.mp-caption {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  gap: 12px;
+  margin-top: 10px;
+}
+.mp-caption span:last-child {
+  margin-left: auto;
+}
+.mp-caption b {
+  color: var(--foreground);
+  font-weight: 550;
+}
+.mp-caption i,
+.mp-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--destructive);
+}
+.mp-caption i {
+  margin-right: 5px;
+}
+.mp-plot {
+  position: relative;
+  margin: 22px 4px 27px 48px;
+  height: 152px;
+  font: 10px/1 var(--font-mt);
+  color: var(--muted-foreground);
+}
+.mp-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mp-grid {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed var(--line-2);
+}
+.mp-grid span {
+  position: absolute;
+  right: calc(100% + 9px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+.mp-axis {
+  position: absolute;
+  top: calc(100% + 14px);
+  width: 100%;
+}
+.mp-axis span:only-child {
+  margin: auto;
+}
+.mp-line {
+  filter: drop-shadow(0 2px 5px var(--sig-soft));
+}
+.mp-mix {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(100px, 38%) minmax(0, 1fr);
+  flex: 1;
+  gap: 14px;
+  margin-top: 12px;
+}
+.mp-mix .signal-donut {
+  width: 100%;
+  height: auto;
+  max-width: 175px;
+  justify-self: center;
+  overflow: visible;
+}
+.mp-legend {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.mp-legend > :is(div, .monitor-btn) {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  padding: 8px 4px;
+  height: auto;
+  font: 11.5px/1.45 var(--font-mt);
+  text-align: left;
+  color: var(--text-secondary);
+}
+.mp-legend span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mp-legend b {
+  font-weight: 550;
+  color: var(--foreground);
+}
+.mp-toolbar {
+  margin-bottom: 14px;
+}
+.mp-toolbar .page-tabs-scroll {
+  width: auto;
+  max-width: 100%;
+}
+.mp-toolbar .monitor-tab svg {
+  width: 15px;
+  height: 15px;
+}
+.mp-filter {
+  min-width: 0;
+}
+.mp-filter > :first-child {
+  min-width: 0;
+  max-width: 220px;
+}
+.mp-filter .monitor-btn[aria-pressed="true"] {
+  background: var(--bad-soft);
+  color: var(--destructive);
+  border-color: currentColor;
+}
+.mx-view .mp-table thead {
+  z-index: 1;
+}
+.mx-view .mp-table thead th {
+  background: var(--secondary);
+}
+.mp-table .monitor-btn[data-variant="ghost"] {
+  padding-inline: 0;
+}
+.mp-table thead .monitor-btn {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-transform: inherit;
+  gap: 4px;
+}
+.mp-table thead th[aria-sort] .monitor-btn {
+  color: var(--success);
+}
+.mp-table tbody th .monitor-btn {
+  font: 12px var(--font-mt);
+}
+.mp-table tbody td {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.mp-table tbody td:nth-child(5) {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.mp-table .mp-zero {
+  color: var(--muted-foreground);
+}
+.mp-count {
+  justify-content: flex-end;
+  color: var(--foreground);
+}
+.mp-count span,
+.mp-count i {
+  height: 5px;
+  display: block;
+  border-radius: 4px;
+}
+.mp-count span {
+  width: 60px;
+  background: var(--overlay-08);
+  margin-right: auto;
+}
+.mp-count i {
+  min-width: 2px;
+  background: linear-gradient(90deg, var(--brand), var(--sig));
+}
+@container memory (max-width:900px) {
+  .mp-charts {
+    grid-template-columns: 1fr;
+  }
+  .mp-mix {
+    grid-template-columns: 30% minmax(0, 1fr);
+  }
+  .mp-mix .signal-donut {
+    max-width: 144px;
+  }
+}
+@container memory (max-width: 760px) {
+  .mp-metrics .monitor-metric-value svg {
+    display: none;
+  }
+}
+@container memory (max-width: 680px) {
+  .mp-table tbody th .monitor-btn {
+    display: block;
+    max-width: 32cqi;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mp-table th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--surface-2);
+    z-index: 1;
+    border-right: 1px solid var(--line);
+  }
+  .mx-view .mp-table :is(td, th) {
+    padding-inline: 7px;
+  }
+  .mp-count span {
+    width: 30px;
+  }
+  .mp-toolbar .monitor-tabs {
+    flex-wrap: nowrap;
+  }
+  .mp-toolbar .monitor-tab {
+    white-space: nowrap;
+  }
+  .mx-view .mp-metrics.monitor-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .mx-view .mp-metrics .monitor-metric {
+    padding: 12px;
+    gap: 6px;
+    min-height: 0;
+  }
+  .mp-metrics .monitor-metric-hint {
+    font-size: 11px;
+  }
+  .mp-chart {
+    padding: 12px;
+  }
+  .mp-mix {
+    grid-template-columns: minmax(86px, 32%) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .mp-legend > :is(div, .monitor-btn) {
+    font-size: 10px;
+    gap: 5px;
+    padding: 6px 0;
+  }
+  .mp-toolbar .monitor-tab svg {
+    display: none;
+  }
+  .mp-toolbar .monitor-tab {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .mp-filter {
+    width: 100%;
+  }
+  .mp-filter > :first-child {
+    flex: 1;
+    max-width: none;
+  }
+  .mp-plot {
+    margin-left: 42px;
+    font-size: 9px;
+  }
+  .mp-caption {
+    gap: 6px;
+    font-size: 10.5px;
+    flex-wrap: wrap;
+  }
+  .mp-axis {
+    margin-left: -14px;
+    width: calc(100% + 14px);
+  }
+}
+@container memory (max-width:410px) {
+  .mp-mix {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mp-mix .signal-donut {
+    max-width: 126px;
+  }
+  .mp-legend > :is(div, .monitor-btn) {
+    font-size: 11px;
+    gap: 8px;
+  }
+  .mp-heading h3 svg {
+    display: none;
+  }
+  .mp-heading h3 {
+    font-size: 13px;
+  }
+  .mp-axis {
+    font-size: 8px;
+  }
+}
+
+@container memory (max-width: 340px) {
+  .mp-toolbar .monitor-tab-n,
+  .mp-count span {
+    display: none;
+  }
+  .mp-filter .monitor-btn {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .mp-toolbar .monitor-tab {
+    font-size: 12px;
+  }
+  .mp-filter svg.lucide-circle-alert {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mp-plot svg {
+    animation: mp-reveal 0.38s ease-out;
+  }
+  @keyframes mp-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}

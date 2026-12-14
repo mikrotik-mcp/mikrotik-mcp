@@ -2492,6 +2492,8 @@
         "ui/observability/memory-explorer/timeline.css",
         "ui/observability/memory-explorer/review.tsx",
         "ui/observability/memory-explorer/insights.tsx",
+        "ui/observability/memory-explorer/performance.tsx",
+        "ui/observability/memory-explorer/performance.css",
         "ui/observability/memory-explorer/memory.css",
         "ui/observability/memory-explorer/workspace.css"
       ],
