@@ -7,6 +7,8 @@ import { strict as assert } from "node:assert";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 
 const expectedArch = process.argv[2];
+const scenario = process.argv[3] ?? "ready";
+assert(["ready", "missing"].includes(scenario), "Expected ready or missing");
 assert(["x64", "arm64"].includes(expectedArch), "Pass the native runner architecture");
 assert.equal(process.platform, "linux");
 assert.equal(process.arch, expectedArch);
@@ -69,6 +71,51 @@ async function rpc(method: string, params: Record<string, unknown> = {}): Promis
   return message.result;
 }
 
+/** A manual setup request is expected only in the fresh, model-free hybrid container. */
+async function checkDiscovery() {
+  const deadline = Date.now() + 120_000;
+  for (;;) {
+    const sentAt = Date.now();
+    const result = await rpc("tools/call", {
+      name: "describe_tool",
+      arguments: { name: "list_mikrotik_devices" },
+    });
+    const setup = result._meta?.["mikrotik/memorySetup"];
+    if (!setup) {
+      assert.equal(scenario, "ready", "Missing-model startup must defer tool execution");
+      assert(!result.isError, "describe_tool failed");
+      assert.match(
+        result.content[0]?.text,
+        /^list_mikrotik_devices\b/,
+        "Device discovery must be callable",
+      );
+      return;
+    }
+    assert.equal(result.isError, true, "Deferred calls must be marked as errors");
+    const { phase, retryAfterSeconds, retryAt, operatorActionRequired } = setup;
+    assert(
+      Number.isInteger(retryAfterSeconds) && retryAfterSeconds > 0 && retryAfterSeconds <= 30,
+      "Invalid retry interval",
+    );
+    const resumeAt = Date.parse(retryAt);
+    const issuedAt = resumeAt - retryAfterSeconds * 1000;
+    assert(issuedAt >= sentAt && issuedAt <= Date.now(), "Invalid memory setup retry timestamp");
+    if (operatorActionRequired) {
+      assert.equal(scenario, "missing", `Unexpected manual memory setup: ${phase}`);
+      assert.equal(phase, "missing", "The fresh container should require a model");
+      return;
+    }
+    assert(
+      ["starting", "downloading", "importing", "verifying", "embedding", "indexing"].includes(
+        phase,
+      ),
+      `Unexpected memory setup phase: ${phase}`,
+    );
+    assert(resumeAt <= deadline, `Timed out waiting for memory setup: ${phase}`);
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, resumeAt - Date.now())));
+  }
+}
+
 try {
   const initialized = await rpc("initialize", {
     protocolVersion: "2025-03-26",
@@ -106,26 +153,10 @@ try {
   // The default list is short: the three tools below reach every other tool.
   for (const name of ["find_tools", "describe_tool", "invoke_tool"])
     assert(names.includes(name), `The tool list must have ${name}`);
-  // The catalog behind them. A new container first builds the search vectors
-  // and holds tool calls back meanwhile, so wait for that to finish.
-  let described = "";
-  for (let attempt = 0; attempt < 60; attempt++) {
-    const result = await rpc("tools/call", {
-      name: "describe_tool",
-      arguments: { name: "list_mikrotik_devices" },
-    });
-    described = result.content[0].text;
-    if (!described.includes("still being built")) break;
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
-  assert.match(
-    described,
-    /list_mikrotik_devices/,
-    "The built catalog must include device discovery",
-  );
+  await checkDiscovery();
   assert.equal(new Set(names).size, names.length, "Tool names must be unique");
   process.stdout.write(
-    `Native ${process.platform}/${process.arch}: Bun ${globalThis.Bun.version}, MCP ${pkg.version}, ${names.length} tools, health, dashboard and writable JSON passed.\n`,
+    `${process.platform}/${process.arch} (${scenario}): Bun ${globalThis.Bun.version}, MCP ${pkg.version}, ${names.length} tools, health, dashboard and writable JSON passed.\n`,
   );
 } finally {
   if (session) {

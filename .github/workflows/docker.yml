@@ -39,23 +39,32 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          install -m 600 tests/fixtures/docker-smoke.json "$RUNNER_TEMP/mikrotik-docker-smoke.json"
-          sudo chown 1000:1000 "$RUNNER_TEMP/mikrotik-docker-smoke.json"
-          docker run -d --name mikrotik-docker-smoke --network none \
-            --mount "type=bind,src=$RUNNER_TEMP/mikrotik-docker-smoke.json,dst=/home/bun/.mikrotik-mcp/devices.json" \
-            --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/check-docker-runtime.ts,dst=/tmp/check-docker-runtime.ts,readonly" \
-            mikrotik-mcp:ci
-          for attempt in $(seq 1 60); do
-            if docker exec mikrotik-docker-smoke bun --no-env-file dist/docker-healthcheck.js; then
-              break
+          # Isolate state so the missing-model gate cannot mask a broken catalog.
+          for scenario in ready missing; do
+            fixture=tests/fixtures/docker-smoke.json
+            if [ "$scenario" = missing ]; then
+              fixture=tests/fixtures/docker-smoke-missing.json
             fi
-            sleep 1
+            config="$RUNNER_TEMP/mikrotik-docker-$scenario.json"
+            install -m 600 "$fixture" "$config"
+            sudo chown 1000:1000 "$config"
+            docker run -d --name mikrotik-docker-smoke --network none \
+              --mount "type=bind,src=$config,dst=/home/bun/.mikrotik-mcp/devices.json" \
+              --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/check-docker-runtime.ts,dst=/tmp/check-docker-runtime.ts,readonly" \
+              mikrotik-mcp:ci
+            for attempt in $(seq 1 60); do
+              if docker exec mikrotik-docker-smoke bun --no-env-file dist/docker-healthcheck.js; then
+                break
+              fi
+              sleep 1
+            done
+            docker exec mikrotik-docker-smoke bun --no-env-file dist/docker-healthcheck.js
+            docker exec mikrotik-docker-smoke bun --no-env-file /tmp/check-docker-runtime.ts "$ARCH" "$scenario"
+            docker rm -f mikrotik-docker-smoke
           done
-          docker exec mikrotik-docker-smoke bun --no-env-file dist/docker-healthcheck.js
-          docker exec mikrotik-docker-smoke bun --no-env-file /tmp/check-docker-runtime.ts "$ARCH"
       - name: Container diagnostics
         if: failure()
         run: docker logs --tail 100 mikrotik-docker-smoke
-      - name: Remove only this job's smoke container
-        if: always()
+      - name: Remove any interrupted smoke container
+        if: failure() || cancelled()
         run: docker rm -f mikrotik-docker-smoke || true

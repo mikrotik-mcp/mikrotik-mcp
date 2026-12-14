@@ -127,9 +127,24 @@ prove MCP protocol/catalog correctness or router connectivity.
 
 The repository's `.github/workflows/docker.yml` automates this runtime acceptance
 on **both native architectures** using `scripts/check-docker-runtime.ts` and a
-disposable JSON fixture. It builds locally on the runner without registry login
-or publication. Verify both jobs have passed for the release source; one native
-pass plus a cross-build does not imply the other architecture was executed.
+two isolated, network-disabled containers per architecture. The runner builds
+locally without registry login or publication.
+
+- `ready` uses `tests/fixtures/docker-smoke.json` with lexical memory, downloads
+  off and semantic tool search off. The check must get the actual description
+  of `list_mikrotik_devices`.
+- `missing` uses `tests/fixtures/docker-smoke-missing.json` with the default
+  hybrid configuration and no installed models. The same call must return
+  `_meta["mikrotik/memorySetup"]` with phase `missing`, an operator action and
+  a valid retry time. This result cannot satisfy the discovery check.
+
+The script accepts the architecture and scenario as arguments. For a separate
+hybrid check, mount a verified MiniLM revision in the disposable container's
+model directory, use the hybrid fixture and pass `ready`. The script follows
+server retry times for up to two minutes while the index builds.
+
+Verify both native jobs have passed for the release source. A cross-build
+alone does not demonstrate that the other architecture was executed.
 
 Repeat native smoke checks on each supported architecture where available. This
 project builds JavaScript on `BUILDPLATFORM`; a successful AMD64 cross-build on

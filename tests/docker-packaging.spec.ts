@@ -3,6 +3,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
+import { MikrotikConfigSchema } from "../src/config";
+import { defaults } from "../src/embeddings/settings";
+import { requiredModels } from "../src/embeddings/setup";
 import { PROJECT_ROOT } from "../src/paths";
 
 const read = (path: string): string => readFileSync(join(PROJECT_ROOT, path), "utf8");
@@ -59,6 +62,31 @@ describe("Docker production packaging", () => {
     expect(workflow).toContain("--network none");
     expect(workflow).toContain("check-docker-runtime.ts");
     expect(workflow).not.toMatch(/setup-qemu|docker (?:push|login)|--push/);
+  });
+
+  test("offline smoke checks exercise both device discovery and the missing-model gate", () => {
+    const workflow = read(".github/workflows/docker.yml");
+    for (const [fixture, expected] of [
+      ["tests/fixtures/docker-smoke.json", []],
+      ["tests/fixtures/docker-smoke-missing.json", ["mini"]],
+    ] as const) {
+      expect(workflow).toContain(fixture);
+      const config = MikrotikConfigSchema.parse(JSON.parse(read(fixture)));
+      expect(config.dashboard.enabled).toBe(true);
+      expect(config.memory.enabled).toBe(true);
+      expect(config.devices.offline.disabled).toBe(true);
+      const engine = config.memory.engine ?? defaults;
+      if (expected.length === 0) {
+        expect(config.mcp.semanticSearch).toBe(false);
+        expect(engine.mode).toBe("lexical");
+        expect(engine.downloads).toBe(false);
+      }
+      expect(
+        requiredModels(engine, config.memory.enabled, config.mcp.semanticSearch).map(
+          (model) => model.key,
+        ),
+      ).toEqual(expected);
+    }
   });
 
   test("keeps offline build verification and all UI assets", () => {
