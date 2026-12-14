@@ -1,13 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
-import { Aperture, Maximize, Minus, Play, Plus, Square, X } from "lucide-react";
+import {
+  Aperture,
+  ArrowUpRight,
+  BookOpen,
+  Maximize,
+  Minus,
+  Play,
+  Plus,
+  Square,
+  X,
+} from "lucide-react";
 import { MonitorButton, MonitorEmpty, MonitorNote, Segmented, StatusDot } from "../monitoring-ui";
-import { tipProps } from "../kit";
+import { hideTip, tipProps } from "../kit";
 import { PanelScrollArea } from "../dashboard-scroll";
 import { analyze, layout, palette, kindColor } from "./graph";
 import type { Graph, Point } from "./graph";
-import { date, useData, useWorkspace } from "./shared";
-import type { Entity, MemoryEvent, Stats } from "./shared";
+import { MapSelection } from "./map-selection";
+import { useData, useWorkspace } from "./shared";
+import type { Entity, Stats } from "./shared";
 const origin = { x: 0, y: 0, k: 1 };
 const colors = [
   { value: "kind", label: "By kind" },
@@ -37,7 +48,7 @@ function MapData({
 }) {
   const graph = useData<Graph>(signature ? "graph?limit=400" : null, 0, signature);
   const [selected, select] = useState<number>();
-  const { mapQuery: query, clearQuery } = useWorkspace();
+  const { mapQuery: query, clearQuery, openLibrary } = useWorkspace();
   const [color, setColor] = useState("kind"),
     [mode, setMode] = useState("all"),
     [shape, setShape] = useState("galaxy");
@@ -49,7 +60,6 @@ function MapData({
   const canvas = useRef<SVGSVGElement>(null);
   const [size, resize] = useState({ width: 860, height: 580 });
   const { width: w, height: h } = size;
-  const { inspect, openLibrary } = useWorkspace();
   const data = graph.data;
   const analysis = useMemo(() => (data ? analyze(data) : undefined), [data]);
   const { nodes, clusters, groups, colorOf, visible, positions } = useMemo(() => {
@@ -94,12 +104,6 @@ function MapData({
       indexPanel.current.scrollIntoView?.({ block: "nearest" });
   }, [selected]);
   const adjacent = current ? analysis?.neighbors.get(current.id) : undefined;
-  const events = useData<{ events: MemoryEvent[] }>(
-    current ? `entity_events?entity_id=${current.id}&limit=20` : null,
-    0,
-    signature,
-  );
-
   const point = (id: number) => manual.get(id) ?? positions.get(id)!;
   const maximum = Math.max(1, ...nodes.map((n) => n.mentions));
   const density = Math.min(
@@ -345,6 +349,7 @@ function MapData({
                             onKeyDown={(e) => {
                               if (e.key === "Enter" || e.key === " ") {
                                 e.preventDefault();
+                                hideTip(true);
                                 toggle(n.id);
                               }
                               if (e.key === "Escape") close();
@@ -463,55 +468,18 @@ function MapData({
               key={current?.id ?? "legend"}
             >
               {current ? (
-                <div className="mx-details">
-                  <h3>{current.name}</h3>
-                  <small>
-                    {current.kind} · {current.mentions} mentions
-                  </small>
-                  <MonitorButton size="sm" onClick={() => openLibrary(current.name)}>
-                    Open in library
-                  </MonitorButton>
-                  {!!adjacent?.size && (
-                    <>
-                      <strong>Connections</strong>
-                      {[...adjacent]
-                        .sort((a, b) => b[1] - a[1])
-                        .slice(0, 10)
-                        .map(([id, count]) => {
-                          const other = nodes.find((n) => n.id === id)!;
-                          return (
-                            <MonitorButton
-                              variant="ghost"
-                              key={id}
-                              onClick={() => {
-                                clearQuery();
-                                hide([]);
-                                action(other);
-                              }}
-                            >
-                              {other.name} · {count}
-                            </MonitorButton>
-                          );
-                        })}
-                    </>
-                  )}
-                  <strong>Recent events</strong>
-                  {events.error && <MonitorNote tone="bad">{events.error}</MonitorNote>}
-                  {events.data?.events.length === 0 && <small>No active events</small>}
-                  {events.data?.events.map((ev) => (
-                    <MonitorButton
-                      key={ev.ulid}
-                      className="mx-event"
-                      variant="ghost"
-                      onClick={() => inspect(ev.ulid)}
-                    >
-                      <small>
-                        {date(ev.timestamp)} · {ev.event_type}
-                      </small>
-                      <span dir="auto">{ev.content}</span>
-                    </MonitorButton>
-                  ))}
-                </div>
+                <MapSelection
+                  entity={current}
+                  signature={signature}
+                  nodes={nodes}
+                  adjacent={adjacent}
+                  colorOf={colorOf}
+                  onSelect={(other) => {
+                    clearQuery();
+                    hide([]);
+                    action(other);
+                  }}
+                />
               ) : (
                 <>
                   <div className="mx-groups">
@@ -563,7 +531,17 @@ function MapData({
                 </>
               )}
             </PanelScrollArea>
-            {!current && (
+            {current ? (
+              <footer className="mx-library">
+                <MonitorButton
+                  variant="primary"
+                  icon={<BookOpen />}
+                  onClick={() => openLibrary(current.name)}
+                >
+                  Open in library <ArrowUpRight aria-hidden />
+                </MonitorButton>
+              </footer>
+            ) : (
               <div className="mx-prompt">
                 <h3>Selection</h3>Click any node to inspect it and its strongest connections.
               </div>

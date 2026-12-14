@@ -372,6 +372,64 @@ test("the native map opens related records in Knowledge and stops refreshing aft
   expect(host.querySelector("[data-node]")).toBeNull();
   expect(host.textContent).not.toContain("Open in library");
 });
+test("map selection groups local days, preserves reading mode and follows the strongest link", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  const nodes = ["east", "west", "core"].map((name, id) => ({
+    id: id + 1,
+    name,
+    kind: "device",
+    mentions: id === 0 ? 2 : 0,
+    last_seen: 1797500000,
+  }));
+  const events = [0, 1].map((i) => ({
+    ulid: `${2 - i}-1`,
+    event_type: "lesson",
+    timestamp: 1797500000 - i * 86400,
+    content: `Thermal check ${i}`,
+    metadata: { pinned: !i, source: "journal" },
+    top_entities: [{ name: "east", kind: "device" }],
+  }));
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("/dashboard/stats"))
+      return { workspace: { events: { total: 2 } }, graph: { n_entities: 3, n_edges: 2 } };
+    if (path.includes("/dashboard/graph?"))
+      return {
+        nodes,
+        edges: [
+          { source: 1, target: 2, weight: 1 },
+          { source: 3, target: 1, weight: 4 },
+        ],
+      };
+    if (path.includes("/dashboard/entity_events?"))
+      return { events: path.endsWith("entity_id=1&limit=20") ? events : [] };
+    return original(path, signal);
+  });
+  await render();
+  await click(button("Map"));
+  await act(async () => {
+    host
+      .querySelector('[data-node="1"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  const panel = host.querySelector(".mx-index")!;
+  expect(panel.querySelectorAll(".mx-history section")).toHaveLength(2);
+  expect(panel.querySelector('[aria-label="Pinned"]')).not.toBeNull();
+  expect(panel.querySelector(".mx-index-scroll")!.contains(button("Open in library"))).toBe(false);
+  await click(panel.querySelector<HTMLElement>('[aria-label="Show full event text"]')!);
+  await click(button("Links2"));
+  expect(panel.querySelector(".mx-links button")?.textContent).toContain("core");
+  await click(button("Recent events2"));
+  expect(panel.querySelector(".mx-history")?.getAttribute("data-full")).toBe("true");
+  await click(button("Links2"));
+  await click(panel.querySelector<HTMLElement>(".mx-links button")!);
+  expect(panel.querySelector("h3")?.textContent).toBe("core");
+  expect(panel.textContent).toContain("No active events");
+  expect(panel.textContent).not.toContain("Thermal check");
+  await click(panel.querySelector<HTMLElement>('[aria-label="Clear selection"]')!);
+  expect(panel.textContent).toContain("Clusters");
+  expect(postJson).not.toHaveBeenCalled();
+});
+
 test("vertical navigation keys retain focus across native memory views", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, signal) =>

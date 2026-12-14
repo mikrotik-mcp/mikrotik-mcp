@@ -36,7 +36,17 @@ All views share the dashboard session, light and dark themes, and colour palette
 | Errors      | Review failed memory calls and recent index, search and reranking failures over seven days. The local retrieval log keeps up to 500 entries without query text or provider response bodies.                                                                                                                                                           |
 | Settings    | Filter engine settings by name, reveal advanced fields, save a change or reset an override. Enabling cloud access requires confirmation. Storage and enablement are under **Storage & engine**.                                                                                                                                                       |
 
-**Reading the map.** Node size reflects active mentions. Lines represent stored relations. Nearby nodes may be unrelated. The map shows up to 400 entities and checks for changes every five seconds while visible. The footer gives workspace totals and the number of clusters in the loaded graph. Selecting a node also shows its 20 most recent active events. **Fit map** clears manual positions and zoom. **Reset** also clears filters.
+**Reading the map.** Node size reflects active mentions. Lines represent stored relations. Nearby nodes may be unrelated. The map shows up to 400 entities and checks for changes every five seconds while visible. The footer gives workspace totals and the number of clusters in the loaded graph. **Fit map** clears manual positions and zoom. **Reset** also clears filters.
+
+#### Inspect a map node
+
+Select a node or focus it and press **Enter** or **Space**. The selection panel shows its kind, name, active mentions and last update. The dots around the icon match the colours of the strongest neighbours in the current map mode.
+
+- **Recent events** groups up to 20 active records by local day, newest first. Turn on **Full text** to expand the three-line previews or select one record to open its details. The mention count can exceed the number of previews.
+- **Links** counts distinct neighbours on the loaded map. The list shows up to ten, ordered by the number of relations in either direction. Bar length compares each count with the strongest connection. Selecting a neighbour clears search and cluster filters and selects that node.
+- **Open in library** stays below the scroll area. **Clear selection** returns to the cluster list.
+
+![Map selection showing a sample gateway and its recent activity, decision, goal and lesson](/screenshots/memory-map-selection.jpg)
 
 #### Adherence
 

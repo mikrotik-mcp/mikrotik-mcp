@@ -2,14 +2,12 @@
   .memory-workspace {
     container: memory / inline-size;
   }
-  .mx-view,
-  .mx-details {
+  .mx-view {
     min-width: 0;
     font-size: 13px;
     overflow-wrap: anywhere;
   }
   .mx-view small,
-  .mx-details small,
   .mx-loading {
     font-size: 11.5px;
     color: var(--text-secondary);
@@ -315,27 +313,6 @@
       display: none;
     }
   }
-  .mx-details {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-  .mx-index .mx-details {
-    padding: 16px;
-    font-size: 12px;
-  }
-  .mx-index .mx-details h3 {
-    font-size: 18px;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-  }
-  .mx-index .mx-details .monitor-btn {
-    white-space: normal;
-    height: auto;
-    min-height: 32px;
-    line-height: 1.55;
-  }
-  .mx-details p,
   .mx-event > span {
     white-space: pre-wrap;
   }

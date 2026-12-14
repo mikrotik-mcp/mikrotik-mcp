@@ -344,6 +344,14 @@
       "width": 390
     },
     {
+      "id": "memory-map-selection",
+      "fullPage": true,
+      "canvasCount": 0,
+      "height": 1194,
+      "viewportHeight": 1194,
+      "width": 1542
+    },
+    {
       "id": "memory-adherence",
       "fullPage": true,
       "canvasCount": 0,
