@@ -383,3 +383,42 @@ test("section keys retain focus and expose native secondary views", async () => 
   expect(button("Duplicates")).toBeDefined();
   expect(host.textContent).toContain("No lessons surfaced");
 });
+
+test("Journal keeps its density totals, lane links and day anchors when runs expand or filters change", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  const events = Array.from({ length: 8 }, (_, i) => ({
+    ulid: `${8 - i}-1`,
+    timestamp: new Date(2026, 11, i < 7 ? 10 : 9, 15, 50 - i).getTime() / 1000,
+    top_entities: [{ name: i < 4 ? "gateway" : "branch" }],
+    content: `Recorded maintenance item ${i}`,
+    event_type: i === 1 ? "lesson" : "fact",
+  }));
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("events?limit=1000")) return events;
+    return original(path, signal);
+  });
+  await render();
+  await click(button("Explorer"));
+  await click(button("Timeline"));
+  const all = (selector: string) => Array.from(host.querySelectorAll<HTMLElement>(selector));
+  expect(all(".jt-flow h3")).toHaveLength(2);
+  expect(all(".jt-days b").map((n) => n.textContent)).toEqual(["7", "1"]);
+  expect(all(".jt-date")[0].querySelectorAll(".jt-distribution i")).toHaveLength(2);
+  expect(all(".jt-row[data-group=true]")).toHaveLength(1);
+  await click(all(".jt-row[data-group=true]")[0]);
+  expect(all(".jt-row[data-group=false]")).toHaveLength(8);
+  await click(button("Shared entity"));
+  expect(host.querySelector(".jt-tracks path")).not.toBeNull();
+  await click(all('[aria-label="Timeline view"] [role=radio]')[2]);
+  expect(host.querySelector(".jt-tracks path")).toBeNull();
+  await click(all('[aria-label="Type"] .jt-chip').find((n) => n.textContent?.includes("lesson"))!);
+  expect(all(".jt-row[data-dim=false]")).toHaveLength(1);
+  expect(all(".jt-row[data-group=true]")).toHaveLength(0);
+  await click(
+    all('[aria-label="Project"] .jt-chip').find((n) => n.textContent?.includes("Branch"))!,
+  );
+  expect(host.textContent).toContain("0 of 8");
+  await click(all(".jt-date")[1]);
+  expect(document.activeElement).toBe(all(".jt-flow h3")[1]);
+  expect(postJson).not.toHaveBeenCalled();
+});

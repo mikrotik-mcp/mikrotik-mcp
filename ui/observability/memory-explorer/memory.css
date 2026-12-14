@@ -290,8 +290,7 @@
     overflow: hidden;
     line-height: 1.55;
   }
-  .mx-rank-row i,
-  .mx-rail i {
+  .mx-rank-row i {
     display: block;
     height: 3px;
     border-radius: 6px;
@@ -346,8 +345,7 @@
   .mx-scroll {
     max-height: min(65dvh, 800px);
   }
-  .mx-rows,
-  .mx-rail {
+  .mx-rows {
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -465,74 +463,6 @@
   .mx-query label.me-actions {
     min-height: 34px;
   }
-  .mx-history {
-    display: grid;
-    grid-template-columns: 150px minmax(0, 1fr);
-    gap: 18px;
-  }
-  .mx-rail .monitor-btn {
-    font-size: 11px;
-    justify-content: space-between;
-    padding-inline: 5px;
-  }
-  .mx-rail i {
-    background: var(--sig);
-    margin-top: 0;
-  }
-  .mx-run h3 {
-    font-size: 12px;
-    padding: 11px 12px;
-    color: var(--text-secondary);
-    background: var(--glass);
-  }
-  .monitor-btn.mx-history-row {
-    width: 100%;
-    display: flex;
-    justify-content: flex-start;
-    padding-block: 0;
-    gap: 12px;
-    align-items: stretch;
-  }
-  .mx-history-row > span:last-child {
-    padding: 12px 0;
-    display: grid;
-    gap: 6px;
-    justify-items: start;
-  }
-  .mx-history-row small {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    flex-wrap: wrap;
-  }
-  .mx-lanes {
-    flex: none;
-    position: relative;
-  }
-  .mx-lanes i {
-    position: absolute;
-    inset-block: 0;
-    width: 1px;
-  }
-  .mx-lanes i[data-before="true"] {
-    background: linear-gradient(to bottom, currentColor 20px, transparent 20px);
-  }
-  .mx-lanes i[data-after="true"] {
-    background: linear-gradient(to bottom, transparent 20px, currentColor 20px);
-  }
-  .mx-lanes i[data-before="true"][data-after="true"] {
-    background: currentColor;
-  }
-  .mx-lanes i:after {
-    content: "";
-    position: absolute;
-    top: 17px;
-    left: -3px;
-    background: currentColor;
-    border-radius: 50%;
-    width: 7px;
-    height: 7px;
-  }
   @container memory (max-width: 965px) {
     .mx-toolbar .monitor-field {
       max-width: none;
@@ -582,12 +512,6 @@
     }
     .mx-foot small {
       display: none;
-    }
-    .mx-history {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .mx-history > .mx-scroll:first-child {
-      max-height: 80px;
     }
     .mx-query {
       grid-template-columns: 1fr 1fr;

@@ -4,7 +4,8 @@ import { MonitorButton, MonitorDialog } from "../monitoring-ui";
 import { Context, date, pct, Read, useWorkspace, write, Confirm, useAction } from "./shared";
 import type { Actions, MemoryEvent } from "./shared";
 import { MemoryMap } from "./map";
-import { Timeline, Overview, Entities, Arcs } from "./records";
+import { Timeline } from "./timeline";
+import { Overview, Entities, Arcs } from "./records";
 import { Lessons, Adherence, Duplicates } from "./review";
 import { Performance, Errors, Ranking, Preferences } from "./insights";
 
