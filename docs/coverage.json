@@ -2661,7 +2661,7 @@
         "ui/observability/components/ui/copy-button.tsx",
         "src/observability/feedback-routes.ts"
       ],
-      "reviewScope": "Adaptive board, single and multi-card moves, grouping, filters, queue and memory sync."
+      "reviewScope": "Board-only triage, global statistics, interactive category, impact and operation filters, mobile breakdown, card moves, grouping and memory sync."
     },
     {
       "id": "http-proxy",
