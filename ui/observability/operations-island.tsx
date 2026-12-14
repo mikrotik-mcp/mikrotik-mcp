@@ -186,12 +186,14 @@ export function OperationsIsland(props: OperationsIslandProps): ReactNode {
     const scope = createScope({ root: rootRef, mediaQueries: { reduceMotion: REDUCE_MOTION } }).add(
       (self) => {
         if (self?.matches.reduceMotion) return;
-        animate('.cap .shell-dot[data-tone="ok"]', {
-          opacity: [1, 0.45, 1],
-          duration: 2400,
-          loop: true,
-          ease: "inOutSine",
-        });
+        const dot = rootRef.current?.querySelector<HTMLElement>('.cap .shell-dot[data-tone="ok"]');
+        if (dot)
+          animate(dot, {
+            opacity: [1, 0.45, 1],
+            duration: 2400,
+            loop: true,
+            ease: "inOutSine",
+          });
         const line = rootRef.current?.querySelector<SVGPolylineElement>(".cap .sp polyline");
         if (line)
           animate(svg.createDrawable(line), {
