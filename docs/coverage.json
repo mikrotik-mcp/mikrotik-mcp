@@ -2478,7 +2478,9 @@
       "reviewedSources": [
         "ui/observability/memory-workspace.tsx",
         "ui/observability/memory-editors.tsx",
-        "ui/observability/memory-sharing.tsx"
+        "ui/observability/memory-sharing.tsx",
+        "ui/observability/memory-engine.tsx",
+        "ui/observability/memory-journal.tsx"
       ],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },

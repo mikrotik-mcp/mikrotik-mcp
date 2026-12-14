@@ -56,6 +56,44 @@ Pause, resume or cancel an index build. Failed batches back off and stop after f
 
 See [engine settings and offline installation](/docs/guides/configuration#memory-engine) for model IDs, permissions and migration steps.
 
+![Memory and catalog coverage, pending jobs and local model controls using sample data](/screenshots/memory-models.jpg)
+
+[View model controls on mobile](/screenshots/memory-models-mobile.jpg)
+
+### Local ranking check
+
+Install the profile you want to measure in **Models & indexes**. Run the corresponding command from the repository root. The script uses synthetic tasks and does not connect to a router.
+
+```bash
+bun --no-env-file scripts/check-embeddings.ts mini
+bun --no-env-file scripts/check-embeddings.ts mpnet
+bun --no-env-file scripts/check-embeddings.ts bge
+```
+
+The fixture in `scripts/embedding-queries.json` describes 40 read tasks in Persian, English and mixed language. Each task has one target tool. Each language column counts how often the target ranked in the first five results, out of 40. MRR@60 averages the reciprocal rank of the target, with zero for a miss.
+
+| Ranking method      | Persian | English | Mixed | Recall@5 | MRR@60 | Peak RSS |
+| ------------------- | ------: | ------: | ----: | -------: | -----: | -------: |
+| Lexical             |       0 |      30 |    39 |    57.5% |  0.494 |        — |
+| Release 6.42.0      |       0 |      36 |    38 |    61.7% |  0.506 |        — |
+| Multilingual MiniLM |      20 |      36 |    40 |    80.0% |  0.654 |  0.99 GB |
+| Multilingual MPNet  |      18 |      38 |    40 |    80.0% |  0.688 |  1.61 GB |
+| BGE-M3              |      24 |      36 |    40 |    83.3% |  0.711 |  2.50 GB |
+
+These measurements use an Apple M4 Pro and Bun 1.4.5. Peak RSS comes from a separate cold inference process for each profile. The release row uses the older 1,309-tool search index. Each new profile ranked all 1,316 searchable names first for exact queries. The table measures ranking before `find_tools` applies its read-intent filter. In the separate MiniLM gateway check, the target appeared in 100 of 120 top-five lists and no list contained a write tool. Results depend on the catalog and phrasing. Test your own requests in **Recall lab**.
+
+#### Local memory search latency
+
+The same host ran SQLite searches with one relevant MiniLM vector and zero-filled 384-dimensional distractors. Cold runs released the worker before each query. Warm runs kept it loaded. The figures illustrate scan cost on synthetic data. Real records, concurrent writes and model choices can change these times.
+
+| Records | Cold p50 / p95 (5 runs) | Warm p50 / p95 (21 runs) |
+| ------: | ----------------------: | -----------------------: |
+|   1,000 |            518 / 599 ms |               11 / 12 ms |
+|  10,000 |            513 / 534 ms |               28 / 30 ms |
+| 100,000 |            688 / 827 ms |             271 / 373 ms |
+
+With only five cold runs, the reported cold p95 is the slowest sample.
+
 ### Shared memory
 
 Inspect an entity's scope or create a dedicated policy entity:
