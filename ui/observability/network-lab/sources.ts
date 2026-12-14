@@ -98,3 +98,24 @@ sources.analyze_agent_operations = {
     return { calls: [...active, ...past].slice(0, 500) };
   },
 };
+
+sources.plan_resource_budget = {
+  label: "Load saved tests",
+  async load(signal) {
+    const { jobs, concurrency } = await api<BandwidthState>("/api/bandwidth", signal);
+    if (!jobs.length) throw new Error("No saved bandwidth tests.");
+    return {
+      slots: concurrency,
+      limitMbps: 100,
+      cpuLimit: 80,
+      jobs: jobs.map((j) => ({
+        name: j.name,
+        router: j.source,
+        mbps:
+          ((j.direction === "receive" ? 0 : j.localTxBps) +
+            (j.direction === "transmit" ? 0 : j.remoteTxBps)) /
+          1e6,
+      })),
+    };
+  },
+};

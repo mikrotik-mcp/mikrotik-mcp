@@ -100,8 +100,17 @@ export class BandwidthStore {
       .transaction(() => {
         this.recover(now);
         const active = this.db
-          .query("SELECT source,destination FROM bandwidth_runs WHERE expires>0")
-          .all() as { source: string; destination: string }[];
+          .query("SELECT source,destination,body FROM bandwidth_runs WHERE expires>0")
+          .all() as { source: string; destination: string; body: string }[];
+        const limit = process.env.MIKROTIK_BANDWIDTH_BUDGET_MBPS;
+        if (limit !== undefined) {
+          const capacity = Number(limit) * 1e6;
+          const demand = ({ job }: BandwidthRun) =>
+            (job.direction === "receive" ? 0 : job.localTxBps) +
+            (job.direction === "transmit" ? 0 : job.remoteTxBps);
+          const requested = active.reduce((n, r) => n + demand(JSON.parse(r.body)), demand(run));
+          if (!Number.isFinite(capacity) || !(requested <= capacity && capacity > 0)) return false;
+        }
         if (
           active.length >= BANDWIDTH_CONCURRENCY ||
           active.some((r) =>

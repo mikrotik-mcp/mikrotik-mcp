@@ -111,7 +111,8 @@
         "analyze_tunnel_performance",
         "compare_network_states",
         "replay_network_incident",
-        "analyze_agent_operations"
+        "analyze_agent_operations",
+        "plan_resource_budget"
       ]
     },
     {
@@ -3274,6 +3275,14 @@
     },
     {
       "name": "analyze_agent_operations",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "plan_resource_budget",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

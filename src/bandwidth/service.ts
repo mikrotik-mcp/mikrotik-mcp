@@ -229,7 +229,7 @@ export function launchBandwidth(
   };
   if (!store.claim(run, source, destination, now))
     throw new BandwidthError(
-      "Routers are busy, concurrency limit reached, or this schedule was already claimed. Try later.",
+      "Routers are busy, concurrency or bandwidth budget reached, or this schedule was already claimed. Try later.",
     );
   const done = (async () => {
     const heartbeat = setInterval(() => {

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1323,
+  "toolCount": 1324,
   "tools": [
     {
       "name": "create_client_check",
@@ -1727,6 +1727,71 @@
           }
         },
         "required": ["calls", "activeOnly"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "plan_resource_budget",
+      "title": "Resource budget",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Admit jobs in input order against concurrent slots, per-router CPU estimates and combined throughput. Set MIKROTIK_BANDWIDTH_BUDGET_MBPS on the host for a hard aggregate bandwidth-test reservation limit. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "limitMbps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "slots": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "cpuLimit": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "jobs": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "router": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "mbps": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "cpu": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": ["name", "router", "mbps"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["limitMbps", "slots", "cpuLimit", "jobs"],
         "additionalProperties": false
       }
     },
