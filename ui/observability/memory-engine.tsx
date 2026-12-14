@@ -53,6 +53,8 @@ export type Snapshot = {
   tools: { status: string; done: number; total: number; profile?: string };
   index: null | {
     generations: Generation[];
+    sampledAt: number;
+    serving: string | null;
     busy: boolean;
     paused: boolean;
     ready: boolean;
@@ -192,7 +194,7 @@ export function MemoryEngine({
         title="Retrieval health"
         description={
           index
-            ? `Selected · ${engine.profile}   /   Serving · ${active?.profile ?? "lexical"}`
+            ? `Selected · ${engine.profile}   /   Serving · ${index.serving ?? "lexical"}`
             : "Knowledge memory disabled"
         }
         extra={
@@ -217,7 +219,7 @@ export function MemoryEngine({
               label="Oldest job"
               value={
                 focus?.oldest
-                  ? `${Math.max(0, Math.round((Date.now() - focus.oldest) / 1000))} s`
+                  ? `${Math.max(0, Math.round(((index?.sampledAt ?? focus.oldest) - focus.oldest) / 1000))} s`
                   : "—"
               }
             />

@@ -1,5 +1,7 @@
-import { recordToolToMemory } from "../../src/memory/auto-record";
 /// <reference types="bun" />
+import { recordToolToMemory } from "../../src/memory/auto-record";
+import { ready, embed } from "../../src/embeddings/runtime";
+import { EngineSchema } from "../../src/embeddings/settings";
 import { expect, test } from "bun:test";
 import { getConfig, setConfig } from "../../src/core/runtime";
 import { MikrotikConfigSchema } from "../../src/config";
@@ -78,5 +80,34 @@ test("dashboard separates model administration, scoped journal and versioned set
   } finally {
     closeMemoryStore();
     setConfig(before);
+  }
+});
+
+test("an inactive generation cannot reuse permission to send memory or tool queries", async () => {
+  const original = getConfig(),
+    key = process.env.OPENAI_API_KEY;
+  try {
+    process.env.OPENAI_API_KEY = "test-only";
+    const choose = (profile: string) =>
+      setConfig({
+        ...original,
+        memory: {
+          ...original.memory,
+          engine: EngineSchema.parse({ profile, allowCloudMemory: true, allowCloudTools: true }),
+        },
+      });
+    choose("openai");
+    expect(ready("openai", "memory")).toBe(true);
+    expect(ready("openai", "tools")).toBe(false);
+    await expect(embed("openai", ["password=private"], "memory")).rejects.toThrow(
+      "credential vault",
+    );
+    choose("mini");
+    expect(ready("openai", "memory")).toBe(false);
+    expect(ready("ollama", "memory")).toBe(false);
+  } finally {
+    setConfig(original);
+    if (key === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = key;
   }
 });

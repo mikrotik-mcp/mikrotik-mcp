@@ -67,13 +67,16 @@ export class MemoryIndex {
   private timer?: ReturnType<typeof setTimeout>;
   private busy = false;
   private latency: number[] = [];
-  private paused = false;
+  private get paused() {
+    return (
+      !this.closed && !!this.db.query("SELECT 1 FROM embedding_control WHERE name='paused'").get()
+    );
+  }
   constructor(
     private db: Database,
     private encode: typeof embed = embed,
   ) {
     db.transaction(() => schema(db)).immediate();
-    this.paused = !!db.query("SELECT 1 FROM embedding_control WHERE name='paused'").get();
   }
   private generation(state: string) {
     return this.db
@@ -183,9 +186,22 @@ export class MemoryIndex {
         }
       })
       .immediate();
-    this.paused = !!this.db.query("SELECT 1 FROM embedding_control WHERE name='paused'").get();
     this.wake();
     notifyIndex();
+  }
+  private serving() {
+    if (this.closed || settings().mode === "lexical") return null;
+    for (const state of ["active", "building"]) {
+      const gen = this.generation(state);
+      if (
+        gen &&
+        gen.model === fingerprint(gen.profile) &&
+        (this.encode !== embed || ready(gen.profile, "memory")) &&
+        this.db.query("SELECT 1 FROM memory_vectors WHERE gen=? LIMIT 1").get(gen.id)
+      )
+        return gen;
+    }
+    return null;
   }
   status() {
     const generations = this.db
@@ -199,6 +215,8 @@ export class MemoryIndex {
     const samples = [...this.latency].sort((a, b) => a - b);
     return {
       generations,
+      serving: this.serving()?.profile ?? null,
+      sampledAt: Date.now(),
       paused: this.paused || !!this.generation("paused"),
       busy: this.busy,
       ready: ready(settings().profile, "memory"),
@@ -241,6 +259,7 @@ export class MemoryIndex {
     let next = 0;
     try {
       for (const state of ["active", "building"]) {
+        if (this.paused || settings().mode === "lexical") break;
         const gen = this.generation(state);
         if (
           !gen ||
@@ -329,14 +348,8 @@ export class MemoryIndex {
 
   /** Filter access before computing nearest neighbors and re-check revision after inference. */
   async nearest(query: string, scope: string[] | undefined) {
-    const gen = this.generation("active") ?? this.generation("building");
-    if (
-      !gen ||
-      this.closed ||
-      gen.model !== fingerprint(gen.profile) ||
-      settings().mode === "lexical"
-    )
-      return null;
+    const gen = this.serving();
+    if (!gen) return null;
     const begin = performance.now();
     try {
       assertMemorySafe(query);

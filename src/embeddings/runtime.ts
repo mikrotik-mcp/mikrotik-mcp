@@ -5,6 +5,7 @@ import { mkdir, rename, rm, statfs } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { getConfig } from "../core/runtime";
+import { assertMemorySafe } from "../memory/knowledge";
 import models from "./models.json";
 import { defaults, localProfiles } from "./settings";
 import type { EngineSettings, LocalProfile, Profile } from "./settings";
@@ -38,12 +39,14 @@ export function installed(key: LocalProfile) {
   );
 }
 export function ready(key: Profile, corpus: "memory" | "tools") {
-  if (key === "openai")
-    return (
-      !!process.env.OPENAI_API_KEY &&
-      (corpus === "tools" ? settings().allowCloudTools : settings().allowCloudMemory)
-    );
-  return key === "ollama" || installed(key);
+  if (key !== "openai" && key !== "ollama") return installed(key);
+  // A generation can outlive a provider change. An old vector must never authorize further egress.
+  const s = settings();
+  if ((corpus === "tools" ? s.toolProfile : s.profile) !== key) return false;
+  return (
+    key === "ollama" ||
+    (!!process.env.OPENAI_API_KEY && (corpus === "tools" ? s.allowCloudTools : s.allowCloudMemory))
+  );
 }
 const bytes = (key: LocalProfile) =>
   Object.values(models[key].files).reduce((n, f) => n + f.size, 0);
@@ -247,6 +250,7 @@ export async function embed(key: Profile, texts: string[], corpus: "memory" | "t
   if (!ready(key, corpus)) throw new Error("Model unavailable");
   if (key !== "openai" && key !== "ollama") return local(key, texts);
   const cloud = key === "openai";
+  if (cloud) for (const text of texts) assertMemorySafe(text);
   const response = await fetch(
     cloud ? "https://api.openai.com/v1/embeddings" : "http://127.0.0.1:11434/api/embed",
     {
