@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { FlightRecord } from "../../../src/flight-recorder/model";
 import type { ToolEvent } from "../types";
 import type { PublicCheckSession } from "../../../src/client-check/model";
+import type { MemoryPage } from "../../../src/memory/knowledge";
 export type Source = {
   label: string;
   load: (signal: AbortSignal, device: string) => Promise<Record<string, unknown>>;
@@ -160,5 +161,30 @@ sources.compare_vpn_experience = {
     );
     if (!checks.length) throw new Error("Run a browser check using Client Check first.");
     return { checks: checks.slice(0, 600), includeOtherPaths: true };
+  },
+};
+sources.audit_memory_claims = {
+  label: "Review latest 100",
+  async load(signal) {
+    const { items } = await api<MemoryPage>(
+      "/api/memory/facts?state=active&limit=100&offset=0",
+      signal,
+    );
+    return {
+      asOf: Date.now(),
+      facts: items.map((f) => ({
+        entity: f.entityName,
+        id: f.id,
+        key: f.key,
+        revision: f.revision,
+        value: f.content,
+        kind: f.kind,
+        hasSource: !!f.source && f.source !== "unspecified",
+        confidence: f.confidence,
+        verifiedAt: f.verifiedAt,
+        expiresAt: f.expiresAt,
+        supersededBy: f.supersededBy,
+      })),
+    };
   },
 };

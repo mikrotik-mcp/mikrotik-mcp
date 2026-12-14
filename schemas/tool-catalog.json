@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1327,
+  "toolCount": 1328,
   "tools": [
     {
       "name": "create_client_check",
@@ -2067,6 +2067,161 @@
           }
         },
         "required": ["includeOtherPaths", "checks"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit_memory_claims",
+      "title": "Memory intelligence",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Review claim conflicts per entity and stable key. Compare observed text, expiry, missing evidence and dependency freshness. No revision is written. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "UTC epoch milliseconds"
+          },
+          "halfLifeDays": {
+            "default": 90,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "facts": {
+            "maxItems": 250,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "entity": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "key": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 8000
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "confidence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "verifiedAt": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8640000000000000,
+                      "description": "UTC epoch milliseconds"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expiresAt": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8640000000000000,
+                      "description": "UTC epoch milliseconds"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "supersededBy": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "hasSource": {
+                  "type": "boolean"
+                },
+                "observed": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "check": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "dependencies": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "revision",
+                "entity",
+                "key",
+                "value",
+                "kind",
+                "confidence",
+                "verifiedAt",
+                "expiresAt",
+                "supersededBy",
+                "hasSource"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["asOf", "halfLifeDays", "facts"],
         "additionalProperties": false
       }
     },

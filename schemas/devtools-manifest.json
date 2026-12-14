@@ -115,7 +115,8 @@
         "plan_resource_budget",
         "preview_adaptive_sampling",
         "group_network_alerts",
-        "compare_vpn_experience"
+        "compare_vpn_experience",
+        "audit_memory_claims"
       ]
     },
     {
@@ -3310,6 +3311,14 @@
     },
     {
       "name": "compare_vpn_experience",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "audit_memory_claims",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

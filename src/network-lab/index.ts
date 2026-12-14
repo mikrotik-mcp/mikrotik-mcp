@@ -7,4 +7,15 @@ import { budget } from "./budget";
 import { adaptive } from "./adaptive";
 import { alerts } from "./alerts";
 import { vpn } from "./vpn";
-export const labs: Lab[] = [tunnel, history, replay, operations, budget, adaptive, alerts, vpn];
+import { claims } from "./claims";
+export const labs: Lab[] = [
+  tunnel,
+  history,
+  replay,
+  operations,
+  budget,
+  adaptive,
+  alerts,
+  vpn,
+  claims,
+];
