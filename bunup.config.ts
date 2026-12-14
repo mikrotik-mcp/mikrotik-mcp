@@ -3,10 +3,7 @@ import { defineConfig } from "bunup";
 // `@tikoci/centrs` ships raw TypeScript (Bun-native). Keep it external so bunup
 // doesn't inline its namespace re-export (which it mis-bundles); Bun resolves the
 // package from node_modules at runtime, and npm/bunx install it alongside us.
-// `@ternlight/base` loads its WebAssembly file from its own folder; bundling the
-// JavaScript would separate it from that file.
-const external = ["@tikoci/centrs", "@ternlight/base"];
-
+const external = ["@tikoci/centrs", "onnxruntime-web", "onnxruntime-web/wasm"];
 // Zod schemas and the MCP SDK's JSON Schema converter must travel together.
 // Resolving them independently at install time can mix Zod 4.5+ record
 // processors with a 4.4 converter context (`ctx.deferred.push` in tools/list).
@@ -28,7 +25,7 @@ export default defineConfig([
   },
   {
     name: "cli",
-    entry: ["src/cli.ts"],
+    entry: ["src/cli.ts", "src/embedding-worker.ts"],
     format: ["esm"],
     outDir: "dist",
     target: "bun",

@@ -104,17 +104,18 @@
     "prepare": "vp config"
   },
   "dependencies": {
+    "@huggingface/tokenizers": "0.2.0",
     "@modelcontextprotocol/client": "^2.5.0",
     "@modelcontextprotocol/core": "^2.5.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@ternlight/base": "^0.1.1",
     "@tikoci/centrs": "^0.1.10",
     "cobe": "^2.2.0",
     "figlet": "^1.13.0",
     "gradient-string": "^3.0.0",
     "ipaddr.js": "^2.5.0",
     "maxmind": "^5.1.1",
+    "onnxruntime-web": "1.31.1",
     "qrcode-generator": "^2.0.4",
     "ssh2": "^1.17.0",
     "zod": "^4.6.7"

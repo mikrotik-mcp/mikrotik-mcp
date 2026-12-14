@@ -1,0 +1,126 @@
+{
+  "mini": {
+    "repo": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+    "revision": "2c4055b12046f11709e9df2c122e59ffbdc2f900",
+    "dim": 384,
+    "pool": "mean",
+    "files": {
+      "tokenizer_config.json": {
+        "size": 496,
+        "sha256": "3f5961b9ac86288cccdb97f32fb848d6187c78e1603958c53f3ea1f296b7d8a2"
+      },
+      "tokenizer.json": {
+        "size": 17082913,
+        "sha256": "b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 118308126,
+        "sha256": "66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc"
+      }
+    }
+  },
+  "mpnet": {
+    "repo": "Xenova/paraphrase-multilingual-mpnet-base-v2",
+    "revision": "e5d116277351513fd260955ece953ecddde7046e",
+    "dim": 768,
+    "pool": "mean",
+    "files": {
+      "tokenizer_config.json": {
+        "size": 418,
+        "sha256": "efb5c0d09722e5fe59a462cd2a9976ee216d55b037597d997cd3fe833216da15"
+      },
+      "tokenizer.json": {
+        "size": 17082913,
+        "sha256": "b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 278647663,
+        "sha256": "280b5fe103cc79d891d672f47826067835b7feed8b0b1865e34ed38f21719b49"
+      }
+    }
+  },
+  "bge": {
+    "repo": "Xenova/bge-m3",
+    "revision": "4de13258303883538bd53b696b452bf8099f0858",
+    "dim": 1024,
+    "pool": "cls",
+    "files": {
+      "tokenizer_config.json": {
+        "size": 1173,
+        "sha256": "7e4c1cc848840aeccdd763458c18dd525eb0f795c992e00ebe9c28554e7db2d4"
+      },
+      "tokenizer.json": {
+        "size": 17082821,
+        "sha256": "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 569694530,
+        "sha256": "0826f8c1ab9edf1801db86c61919d4d108e8bfc0b809ec823ad366882ff0b77d"
+      }
+    }
+  },
+  "english": {
+    "repo": "sentence-transformers/all-MiniLM-L6-v2",
+    "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "dim": 384,
+    "pool": "mean",
+    "files": {
+      "tokenizer_config.json": {
+        "size": 350,
+        "sha256": "acb92769e8195aabd29b7b2137a9e6d6e25c476a4f15aa4355c233426c61576b"
+      },
+      "tokenizer.json": {
+        "size": 466247,
+        "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"
+      },
+      "onnx/model_quint8_avx2.onnx": {
+        "size": 23046789,
+        "sha256": "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21"
+      }
+    }
+  },
+  "rerank": {
+    "repo": "cross-encoder/ms-marco-MiniLM-L6-v2",
+    "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+    "dim": 1,
+    "pool": "logits",
+    "files": {
+      "tokenizer_config.json": {
+        "size": 1330,
+        "sha256": "a5c2e5a7b1a29a0702cd28c08a399b5ecc110c263009d17f7e3b415f25905fd8"
+      },
+      "tokenizer.json": {
+        "size": 711396,
+        "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
+      },
+      "onnx/model_quint8_avx2.onnx": {
+        "size": 23200716,
+        "sha256": "c80a8b34256ea453093d612e3ac48d3d965a0c0a48c7906709af8b8e28461bf9"
+      }
+    }
+  },
+  "clip": {
+    "repo": "Xenova/clip-vit-base-patch32",
+    "revision": "6b7c523703ae26e39be4b03774966f8571c7f523",
+    "dim": 512,
+    "pool": "clip",
+    "files": {
+      "tokenizer_config.json": {
+        "size": 775,
+        "sha256": "60ba2912bc6344c94bc16bbdec27fa1209409167b6f2fdf3cfe9e65462ea3967"
+      },
+      "tokenizer.json": {
+        "size": 2224119,
+        "sha256": "f7f3b7af117d467b58374797691a6438d3e6b9e9cef800dfd5dced7f697a90cd"
+      },
+      "onnx/text_model_quantized.onnx": {
+        "size": 64504507,
+        "sha256": "73baab855d406190da9faa498cfedf65f15cf309f4cc7385b7b032e6d08e5c3a"
+      },
+      "onnx/vision_model_quantized.onnx": {
+        "size": 89117001,
+        "sha256": "583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299"
+      }
+    }
+  }
+}

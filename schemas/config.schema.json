@@ -1371,6 +1371,135 @@
       },
       "type": "object",
       "properties": {
+        "engine": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "default": "mini",
+              "type": "string",
+              "enum": ["mini", "mpnet", "bge", "english", "ollama", "openai"]
+            },
+            "toolProfile": {
+              "default": "mini",
+              "type": "string",
+              "enum": ["mini", "mpnet", "bge", "english", "ollama", "openai"]
+            },
+            "allowCloudMemory": {
+              "default": false,
+              "type": "boolean"
+            },
+            "allowCloudTools": {
+              "default": false,
+              "type": "boolean"
+            },
+            "mode": {
+              "default": "hybrid",
+              "type": "string",
+              "enum": ["lexical", "hybrid"]
+            },
+            "rerank": {
+              "default": false,
+              "type": "boolean"
+            },
+            "candidates": {
+              "default": 40,
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 100
+            },
+            "timeoutMs": {
+              "default": 4000,
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 30000
+            },
+            "minimumSimilarity": {
+              "default": 0.35,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "duplicateThreshold": {
+              "default": 0.85,
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1
+            },
+            "idleSeconds": {
+              "default": 300,
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 3600
+            },
+            "batchSize": {
+              "default": 8,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            "diskMB": {
+              "default": 3072,
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 32768
+            },
+            "downloads": {
+              "default": true,
+              "type": "boolean"
+            },
+            "autoRecord": {
+              "default": true,
+              "type": "boolean"
+            },
+            "autoArchive": {
+              "default": false,
+              "type": "boolean"
+            },
+            "retentionDays": {
+              "default": 180,
+              "type": "integer",
+              "minimum": 7,
+              "maximum": 3650
+            },
+            "lessons": {
+              "default": true,
+              "type": "boolean"
+            },
+            "images": {
+              "default": false,
+              "type": "boolean"
+            },
+            "graphDepth": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            }
+          },
+          "required": [
+            "profile",
+            "toolProfile",
+            "allowCloudMemory",
+            "allowCloudTools",
+            "mode",
+            "rerank",
+            "candidates",
+            "timeoutMs",
+            "minimumSimilarity",
+            "duplicateThreshold",
+            "idleSeconds",
+            "batchSize",
+            "diskMB",
+            "downloads",
+            "autoRecord",
+            "autoArchive",
+            "retentionDays",
+            "lessons",
+            "images",
+            "graphDepth"
+          ],
+          "additionalProperties": false
+        },
         "enabled": {
           "default": true,
           "type": "boolean"

@@ -33,7 +33,7 @@ import { WRITE, READ, defineTool, invokeCall } from "../core/registry";
 import type { RegisterableTool, ToolModule } from "../core/registry";
 import { buildToolIndex, searchToolIndex } from "../core/tool-search";
 import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-search";
-import { fuseRanks, semanticRank } from "../core/tool-semantic";
+import { fuseRanks, semanticRank, multilingual } from "../core/tool-semantic";
 import type { SemanticDoc } from "../core/tool-semantic";
 import { tryResolveDeviceName } from "../core/runtime";
 import {
@@ -98,13 +98,13 @@ export async function semanticDocs(): Promise<SemanticDoc[]> {
  * parameters at once: the request is that tool's exact name, or both rankings
  * put the same tool first.
  */
-export function rankTools(
+export async function rankTools(
   index: ToolSearchIndex,
   query: string,
   limit: number,
-): { hits: ScoredTool[]; sure: boolean; semantic: boolean } {
+): Promise<{ hits: ScoredTool[]; sure: boolean; semantic: boolean }> {
   const lexical = searchToolIndex(index, query, 60);
-  const near = semanticRank(query, 60);
+  const near = await semanticRank(query, 60);
   if (!near)
     return {
       hits: lexical.slice(0, limit),
@@ -278,7 +278,7 @@ function inspectionHint(query: string, ctx: ToolContext): string | undefined {
   return undefined;
 }
 
-/** True when every letter of a request is Latin. The search index and the embedding model read English only. */
+/** True when every letter of a request is Latin. Used only for the lexical fallback. */
 const ALL_LATIN = /^[\p{Script=Latin}\P{L}]*$/u;
 
 export const toolGatewayTools: ToolModule = [
@@ -549,8 +549,8 @@ export const toolGatewayTools: ToolModule = [
       "list is NOT missing: this server has about a thousand tools and every one of them runs through " +
       "`invoke_tool`. Check the closest matches and their parameters before concluding a capability is missing.\n\n" +
       "You can also search by RouterOS CLI path, e.g. '/interface bridge monitor'. Omit argument values and secrets. " +
-      "Describe what you want to do in your own words, IN ENGLISH: the search reads English only, so " +
-      "translate a request the user wrote in another language. E.g. 'block a LAN client by MAC', " +
+      "Describe what you want to do in your own words. Multilingual models can search across languages. " +
+      "For example, 'block a LAN client by MAC', " +
       "'change the nameservers the router uses', 'import a TLS certificate', 'list DHCP leases', " +
       "'create a WireGuard peer'. The search matches words AND meaning, so you do not need the tool's " +
       "own terms. Returns a short list: each tool's exact name and one line on what it is for (no " +
@@ -568,8 +568,8 @@ export const toolGatewayTools: ToolModule = [
         .string()
         .min(1)
         .describe(
-          "What you want to do, in English words or keywords (e.g. 'add ipv4 nat masquerade rule'). " +
-            "Translate a request in another language to English first.",
+          "What you want to do, using words or keywords (e.g. 'add ipv4 nat masquerade rule'). " +
+            "Use English keywords if a multilingual model is unavailable.",
         ),
       limit: z.coerce
         .number()
@@ -584,15 +584,22 @@ export const toolGatewayTools: ToolModule = [
       const hint = inspectionHint(a.query, ctx);
       if (hint) return hint;
       const limit = a.limit ?? 8;
-      const english = ALL_LATIN.test(a.query)
-        ? ""
-        : "\n\nThe search reads English only, and this request has words in another script. " +
-          "Translate it to English and call find_tools again.";
+      const ranked = await rankTools(index, a.query, limit + 25);
+      const english =
+        ALL_LATIN.test(a.query) || (ranked.semantic && multilingual())
+          ? ""
+          : "\n\nMultilingual search is unavailable. " +
+            "Translate it to English and call find_tools again.";
       // Only tools this server can run (read-only mode and module filters drop
       // some); over-fetch so the filter does not shorten the result.
-      const ranked = rankTools(index, a.query, limit + 25);
+      const reading =
+        /^(?:show|list|get|which|what|who|display|inspect|read)\b/i.test(a.query.trim()) ||
+        /(?:نشان بده|نمایش بده|فهرست|وضعیت|چقدر|چیست|کدام|چه فایل|همتاهای|حساب‌های)/u.test(a.query);
+      const readIntent = reading && !byName.has(a.query.trim());
+
       const hits = ranked.hits
         .filter((h) => !ctx.tools || ctx.tools.shape(h.name) !== undefined)
+        .filter((h) => !readIntent || byName.get(h.name)?.annotations.readOnlyHint)
         .slice(0, limit);
       // The first result survived the filter only if it is still first.
       const sure = ranked.sure && hits[0]?.name === ranked.hits[0]?.name;

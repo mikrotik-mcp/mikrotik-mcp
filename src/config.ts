@@ -6,6 +6,7 @@
  * the `MIKROTIK_DEVICES` env var. Each device gets a name the AI can target
  * per tool call.
  */
+import { EngineSchema } from "./embeddings/settings";
 import { SECRET_REF } from "./core/secret-ref";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -793,6 +794,7 @@ export type DashboardConfig = z.infer<typeof DashboardConfigSchema>;
  * across sessions. Enabled by default; the DB is opened lazily on first use.
  */
 export const MemoryConfigSchema = z.object({
+  engine: EngineSchema.optional(),
   /** Master switch — when false the memory tools are inert (no DB opened). */
   enabled: z.boolean().default(true),
   /** SQLite database path for the knowledge graph (`:memory:` for ephemeral). */

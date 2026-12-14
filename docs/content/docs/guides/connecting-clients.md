@@ -714,38 +714,21 @@ Set `--tool-surface full` for a client that must see the whole list.
 `find_tools` takes a request in the model's own words. It merges two rankings:
 
 - **Words.** The request's words against tool names, titles and descriptions.
-- **Meaning.** A small embedding model
-  ([ternlight](https://github.com/soycaporal/ternlight), the 7 MB quality tier, a WebAssembly
-  bundle) runs on the host. "The router is hot, check temperature" finds
-  `get_system_health` with no word in common. Nothing is sent anywhere.
+- **Meaning.** When a multilingual model is installed, a local worker can also match
+  requests in other languages to English descriptions. An exact tool name takes
+  precedence. A suggested tool still requires the usual permissions and checks.
 
-The catalog is embedded once in the background when the server starts (about
-ten seconds) and the result is cached in `~/.mikrotik-mcp/tool-vectors.bin`.
-While the vectors are being built, a tool call does not run. It gets an answer
-that says how far the build is and how long to wait:
+Install a model explicitly in **Memory → Models**. The default profile is
+multilingual MiniLM. Until an index is ready, the server keeps executing tools
+and searches by words. Try English keywords or a RouterOS menu path during
+that time. Switching off `--semantic-search` with `--semantic-search false`
+disables the catalog's vector search independently of memory storage.
 
-```text
-Not run: the tool search index is still being built. 224 of 1006 tools are
-embedded, 782 are left, about 7 seconds more. Nothing was changed. Wait 7
-seconds, then make the same call again.
-```
-
-This happens only on the first start and after an upgrade that changes the
-catalog; later starts load the cache and answer at once. The Safe Mode tools
-(`safe_mode_status`, `enable_safe_mode`, `commit_safe_mode`,
-`rollback_safe_mode`) are never held back, and a build that takes more than
-two minutes stops holding calls back. Turn it off with
-`--semantic-search false`.
-
-On 25 requests that were written without looking at the tool names, the right
-tool was in the first five results 4 times with words alone and 15 times with
-both. It is better, not perfect: when the list misses, rephrase the request or
-name the RouterOS menu.
-
-The search reads English only. On the same requests written in Persian the
-right tool was in the first five once. So `find_tools` tells the model to
-translate a request to English first, and says so again in its answer when a
-request has words in another script.
+The cache at `~/.mikrotik-mcp/tool-vectors.bin` (or `MIKROTIK_TOOL_VECTORS`)
+is rebuilt when the catalog, model revision or dimensions change. It contains
+catalog vectors only. Keep the default local provider for offline operation.
+Only explicitly opting into external processing for tools allows the hosted
+embedding provider to receive queries and catalog text.
 
 ### Short answers, and errors that correct themselves
 

@@ -40,6 +40,7 @@ for (const path of [
   "policies",
   "assets/flags",
   "dist/cli.js",
+  "dist/embedding-worker.js",
   "dist/ui",
 ]) {
   cpSync(join(root, path), join(output, path), { recursive: true });
@@ -107,6 +108,7 @@ function copyPackage(name: string, from: string): void {
 
 copyPackage("ssh2", root);
 copyPackage("figlet", root);
+copyPackage("onnxruntime-web", root);
 
 // Bun's metafile identifies actual bundled package sources; retain their license
 // notices even though no node_modules copy of those packages ships at runtime.
