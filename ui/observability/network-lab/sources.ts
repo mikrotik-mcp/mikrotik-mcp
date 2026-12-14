@@ -319,3 +319,24 @@ sources.estimate_network_cost = {
     };
   },
 };
+sources.review_network_playbook = {
+  label: "Draft from recent calls",
+  async load(signal) {
+    const calls = (await savedCalls(signal))
+      .filter((c) => c.tool !== "review_network_playbook")
+      .slice(0, 20)
+      .reverse();
+    if (!calls.length) throw new Error("No saved tool activity.");
+    return {
+      name: "Recent operations",
+      prerequisites: ["Review scope and verify target devices"],
+      ready: false,
+      steps: calls.map((c) => ({
+        task: c.tool,
+        verify: `Verify on ${c.device}`.slice(0, 120),
+        changesState: c.write,
+        result: "pending",
+      })),
+    };
+  },
+};

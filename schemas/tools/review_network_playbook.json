@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "review_network_playbook",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "prerequisites": {
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
+    },
+    "ready": {
+      "type": "boolean"
+    },
+    "steps": {
+      "minItems": 1,
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "verify": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "rollback": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "changesState": {
+            "type": "boolean"
+          },
+          "result": {
+            "type": "string",
+            "enum": ["pending", "pass", "fail", "skipped"]
+          },
+          "onFailure": {
+            "default": "stop",
+            "type": "string",
+            "enum": ["stop", "continue"]
+          }
+        },
+        "required": ["task", "verify", "changesState", "result", "onFailure"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["name", "prerequisites", "ready", "steps"],
+  "additionalProperties": false
+}

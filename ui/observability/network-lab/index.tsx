@@ -262,6 +262,44 @@ function Workspace({ lab }: { lab: Lab }) {
         {report.chart && <Plot key={state.serial} chart={report.chart} />}
         <p className="nl-note">{report.note}</p>
       </article>
+      {Array.isArray(data.steps) && lab.id === "review_network_playbook" && (
+        <section className="nl-results">
+          <div className="nl-caption">
+            <h3>Run checklist</h3>
+            <MonitorButton onClick={() => download("playbook", data)}>Save playbook</MonitorButton>
+          </div>
+          <PanelScrollArea className="nl-bars" orientation="vertical">
+            {data.steps.map((s, i) => (
+              <div key={i} className="nl-caption">
+                <div>
+                  {i + 1} · {s.task}
+                  <p>{s.verify}</p>
+                </div>
+                <MonitorSelect
+                  label={`Outcome ${i + 1}`}
+                  value={s.result}
+                  disabled={["Blocked", "Missing rollback"].includes(String(report.rows[i][2]))}
+                  options={["pending", "pass", "fail", "skipped"].map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                  onChange={(result) =>
+                    run(
+                      {
+                        ...data,
+                        steps: (data.steps as object[]).map((a, j) =>
+                          j === i ? { ...a, result } : j > i ? { ...a, result: "pending" } : a,
+                        ),
+                      },
+                      state.label,
+                    )
+                  }
+                />
+              </div>
+            ))}
+          </PanelScrollArea>
+        </section>
+      )}
       <Findings key={state.serial} report={report} />
       <footer className="nl-foot">
         <code>{lab.id}</code>

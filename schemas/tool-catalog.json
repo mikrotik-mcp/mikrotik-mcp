@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1336,
+  "toolCount": 1337,
   "tools": [
     {
       "name": "create_client_check",
@@ -2779,6 +2779,81 @@
           }
         },
         "required": ["billing", "periodDays", "hours", "currency", "accounts"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "review_network_playbook",
+      "title": "AI playbooks",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Rehearse a sequence, check prerequisites and record outcomes. State-changing steps always require separate authorization in the owning workflow. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "prerequisites": {
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "steps": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "verify": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "rollback": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "changesState": {
+                  "type": "boolean"
+                },
+                "result": {
+                  "type": "string",
+                  "enum": ["pending", "pass", "fail", "skipped"]
+                },
+                "onFailure": {
+                  "default": "stop",
+                  "type": "string",
+                  "enum": ["stop", "continue"]
+                }
+              },
+              "required": ["task", "verify", "changesState", "result", "onFailure"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["name", "prerequisites", "ready", "steps"],
         "additionalProperties": false
       }
     },

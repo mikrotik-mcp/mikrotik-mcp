@@ -124,7 +124,8 @@
         "explain_memory_decision",
         "review_router_script",
         "evaluate_tool_quality",
-        "estimate_network_cost"
+        "estimate_network_cost",
+        "review_network_playbook"
       ]
     },
     {
@@ -3391,6 +3392,14 @@
     },
     {
       "name": "estimate_network_cost",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "review_network_playbook",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,
