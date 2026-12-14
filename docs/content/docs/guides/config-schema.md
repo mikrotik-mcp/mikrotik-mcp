@@ -1498,6 +1498,30 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
           "default": false,
           "type": "boolean"
         },
+        "rerankLimit": {
+          "default": 8,
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 16
+        },
+        "workerLimit": {
+          "default": 2,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "ramMB": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65536
+        },
+        "activityLimit": {
+          "default": 10000,
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 100000
+        },
         "candidates": {
           "default": 40,
           "type": "integer",
@@ -1580,6 +1604,10 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
         "allowCloudTools",
         "mode",
         "rerank",
+        "rerankLimit",
+        "workerLimit",
+        "ramMB",
+        "activityLimit",
         "candidates",
         "timeoutMs",
         "minimumSimilarity",

@@ -109,3 +109,30 @@ test("provider failure keeps FTS available and a cancelled generation cannot pub
     s.close();
   }
 });
+
+test("a second SQLite connection respects pause and resume across a restart", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "paused-memory-")),
+    file = join(dir, "test.db");
+  const a = await openMemoryStore(file, encode);
+  const b = await openMemoryStore(file, encode);
+  try {
+    a.index.control("pause");
+    a.createEntities(entities);
+    a.remember(RememberSchema.parse({ entityName: "east", content: "temperature sensor" }));
+    await b.index.drain();
+    expect(b.index.status().generations[0]).toMatchObject({ pending: 1, indexed: 0 });
+    const reopened = await openMemoryStore(file, encode);
+    try {
+      expect(reopened.index.status().paused).toBe(true);
+      reopened.index.control("resume");
+      await b.index.drain();
+      expect(a.index.status()).toMatchObject({ paused: false, serving: "mini" });
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    a.close();
+    b.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

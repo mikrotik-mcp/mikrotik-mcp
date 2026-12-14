@@ -31,7 +31,7 @@ type Model = {
   bytes: number;
   installed: boolean;
   warm: boolean;
-  job?: { status: string; done: number; total: number };
+  job?: { error?: string; status: string; done: number; total: number };
 };
 type Generation = {
   id: number;
@@ -56,6 +56,7 @@ export type Snapshot = {
     sampledAt: number;
     serving: string | null;
     busy: boolean;
+    lastBatchPerSecond: number;
     paused: boolean;
     ready: boolean;
     p50: number | null;
@@ -246,7 +247,9 @@ export function MemoryEngine({
               ? "Paused"
               : index?.busy
                 ? "Processing a batch"
-                : "Persistent SQLite queue"
+                : index?.lastBatchPerSecond
+                  ? `Last batch · ${index.lastBatchPerSecond} records/s`
+                  : "Persistent SQLite queue"
           }
         >
           <div className="me-stack">
@@ -356,7 +359,7 @@ export function MemoryEngine({
                 )}
                 {m.job?.status === "failed" && (
                   <MonitorNote tone="warn">
-                    Install failed. Check files, connection and disk quota.
+                    {m.job.error ?? "Install failed. Check files, connection and disk quota."}
                   </MonitorNote>
                 )}
                 {m.installed && tests[m.key] && (
@@ -432,6 +435,10 @@ const switches = [
 ] as const;
 const numbers = [
   ["batchSize", "Batch size", 1, 32],
+  ["workerLimit", "Model workers", 1, 4],
+  ["ramMB", "Load budget (MB, 0 = off)", 0, 65536],
+  ["activityLimit", "Tool activity rows", 100, 100000],
+  ["rerankLimit", "Rerank candidates", 2, 16],
   ["timeoutMs", "Time budget (ms)", 100, 30000],
   ["candidates", "Candidates", 5, 100],
   ["graphDepth", "Graph depth", 0, 2],

@@ -57,6 +57,7 @@ let installJob:
       done: number;
       total: number;
       status: string;
+      error?: string;
       controller: AbortController;
     }
   | undefined;
@@ -76,6 +77,7 @@ export function catalog() {
             done: installJob.done,
             total: installJob.total,
             status: installJob.status,
+            error: installJob.error,
           }
         : undefined,
   }));
@@ -146,6 +148,19 @@ export async function install(key: LocalProfile, offline = false) {
     job.status = "complete";
   } catch (e) {
     job.status = signal.aborted ? "cancelled" : "failed";
+    if (!signal.aborted && installJob?.id === job.id) {
+      const reason = e instanceof Error ? e.message : "";
+      installJob.error =
+        reason === "Storage limit"
+          ? "Insufficient storage or model quota."
+          : reason.startsWith("Invalid file")
+            ? "File integrity check failed."
+            : reason.startsWith("Remove damaged")
+              ? "Remove the incomplete revision before reinstalling."
+              : offline
+                ? "Check the offline folder and pinned filenames."
+                : "Download failed. Check connectivity and retry.";
+    }
     throw e;
   } finally {
     notifyIndex();
@@ -171,7 +186,12 @@ export async function removeModel(key: LocalProfile) {
 }
 function start(key: LocalProfile): Runner {
   if (!installed(key)) throw new Error("Model not installed");
-  if (workers.size >= 2) {
+  const { ramMB, workerLimit } = settings();
+  // Admission only. WASM activation buffers also depend on sequence length and batch size.
+  const overBudget = () =>
+    ramMB > 0 && process.memoryUsage().rss + bytes(key) * 4 > ramMB * 1048576;
+  while (workers.size >= workerLimit || overBudget()) {
+    if (!workers.size) throw new Error("Model memory budget exceeded");
     const idle = [...workers]
       .filter(([, v]) => !v.pending)
       .sort((a, b) => a[1].last - b[1].last)[0];

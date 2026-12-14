@@ -66,6 +66,7 @@ export class MemoryIndex {
   private closed = false;
   private timer?: ReturnType<typeof setTimeout>;
   private busy = false;
+  private rate = 0;
   private latency: number[] = [];
   private get paused() {
     return (
@@ -219,6 +220,7 @@ export class MemoryIndex {
       sampledAt: Date.now(),
       paused: this.paused || !!this.generation("paused"),
       busy: this.busy,
+      lastBatchPerSecond: this.rate,
       ready: ready(settings().profile, "memory"),
       p50: samples[Math.floor(samples.length * 0.5)] ?? null,
       p95: samples[Math.floor(samples.length * 0.95)] ?? null,
@@ -298,6 +300,7 @@ export class MemoryIndex {
             assertMemorySafe(j.content);
             return j.content;
           });
+          const start = performance.now();
           const rows = await this.encode(gen.profile, inputs, "memory");
           if (this.closed) return;
           this.db
@@ -327,6 +330,8 @@ export class MemoryIndex {
               }
             })
             .immediate();
+          this.rate =
+            Math.round((rows.length * 10000) / Math.max(1, performance.now() - start)) / 10;
           if (state === "building") this.promote(gen.id);
         } catch {
           if (!this.closed)
@@ -382,7 +387,7 @@ export class MemoryIndex {
         installed("rerank") &&
         hits[0].similarity - hits[1].similarity < 0.1
       ) {
-        const top = hits.slice(0, 8);
+        const top = hits.slice(0, settings().rerankLimit);
         const texts = top.map(
           (row) =>
             (

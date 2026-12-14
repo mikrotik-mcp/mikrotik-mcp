@@ -205,6 +205,8 @@ export async function engineRoutes(
     if (route === "images") return json(await journal.image(data));
     return json({ error: "Unsupported request." }, 405);
   } catch (e) {
+    if (e instanceof Error && e.message === "Model memory budget exceeded")
+      return json({ error: "Insufficient model load budget. Check Memory settings." }, 409);
     if (e instanceof z.ZodError)
       return json(
         {

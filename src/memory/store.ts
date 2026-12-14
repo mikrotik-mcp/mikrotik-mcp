@@ -291,9 +291,9 @@ class SqliteMemoryStore implements MemoryStore {
     if (action === "tool_call" && Date.now() - this.lastActivityPrune > 60000) {
       this.db
         .query(
-          "DELETE FROM memory_activity WHERE action = 'tool_call' AND id <= COALESCE((SELECT id FROM memory_activity WHERE action = 'tool_call' ORDER BY id DESC LIMIT 1 OFFSET 10000), 0)",
+          "DELETE FROM memory_activity WHERE action = 'tool_call' AND id <= COALESCE((SELECT id FROM memory_activity WHERE action = 'tool_call' ORDER BY id DESC LIMIT 1 OFFSET ?), 0)",
         )
-        .run();
+        .run(settings().activityLimit);
       this.lastActivityPrune = Date.now();
     }
   }
