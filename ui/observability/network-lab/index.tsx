@@ -1,3 +1,4 @@
+import { IdentityLookup } from "./identity";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
@@ -200,6 +201,22 @@ function Workspace({ lab }: { lab: Lab }) {
           label="Redacted RouterOS script"
           value={data.script}
           onChange={(script) => run({ ...data, script: script || " " }, "Manual input")}
+        />
+      )}
+      {lab.id === "compare_internet_identity" && (
+        <IdentityLookup
+          append={(row, target) =>
+            run(
+              {
+                target,
+                observations: [
+                  ...(state.label === "Example" ? [] : (data.observations as unknown[])),
+                  row,
+                ],
+              },
+              "Observed",
+            )
+          }
         />
       )}
       <article className="nl-board">

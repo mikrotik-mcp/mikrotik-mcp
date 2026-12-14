@@ -125,7 +125,8 @@
         "review_router_script",
         "evaluate_tool_quality",
         "estimate_network_cost",
-        "review_network_playbook"
+        "review_network_playbook",
+        "compare_internet_identity"
       ]
     },
     {
@@ -3400,6 +3401,14 @@
     },
     {
       "name": "review_network_playbook",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "compare_internet_identity",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,
