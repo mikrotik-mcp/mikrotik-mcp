@@ -12,6 +12,7 @@ import { experience } from "./experience";
 import { matrix } from "./matrix";
 import { dependencies } from "./dependencies";
 import { impact } from "./impact";
+import { decision } from "./decision";
 export const labs: Lab[] = [
   tunnel,
   history,
@@ -26,4 +27,5 @@ export const labs: Lab[] = [
   matrix,
   dependencies,
   impact,
+  decision,
 ];

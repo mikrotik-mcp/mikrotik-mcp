@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1332,
+  "toolCount": 1333,
   "tools": [
     {
       "name": "create_client_check",
@@ -2499,6 +2499,74 @@
           }
         },
         "required": ["nodes", "changes", "backupVerified", "rollbackReady", "checks"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "explain_memory_decision",
+      "title": "Memory decision tree",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspect a decision and its declared evidence chain. A disputed, missing or circular prerequisite prevents a supported verdict. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "reasoning": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "requires": {
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "critical": {
+                  "type": "boolean"
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["supported", "disputed", "unverified"]
+                },
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "UTC epoch milliseconds"
+                }
+              },
+              "required": ["name", "kind", "requires", "summary", "state", "at"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["reasoning"],
         "additionalProperties": false
       }
     },

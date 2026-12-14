@@ -120,7 +120,8 @@
         "score_service_experience",
         "network_connectivity_matrix",
         "trace_config_dependencies",
-        "assess_change_impact"
+        "assess_change_impact",
+        "explain_memory_decision"
       ]
     },
     {
@@ -3355,6 +3356,14 @@
     },
     {
       "name": "assess_change_impact",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "explain_memory_decision",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

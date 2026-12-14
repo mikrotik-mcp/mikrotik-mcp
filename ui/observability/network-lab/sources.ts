@@ -3,7 +3,7 @@ import { api } from "../api";
 import type { FlightRecord } from "../../../src/flight-recorder/model";
 import type { ToolEvent } from "../types";
 import type { PublicCheckSession } from "../../../src/client-check/model";
-import type { MemoryPage } from "../../../src/memory/knowledge";
+import type { MemoryPage, MemoryRevision } from "../../../src/memory/knowledge";
 import type { ContractRun, ServiceContract } from "../../../src/service-contracts/model";
 export type Source = {
   label: string;
@@ -237,6 +237,32 @@ sources.network_connectivity_matrix = {
         })),
       asOf: Date.now(),
       maxAgeMinutes: 1440,
+    };
+  },
+};
+
+sources.explain_memory_decision = {
+  label: "Load latest revision chain",
+  async load(signal) {
+    const { items } = await api<MemoryPage>(
+      "/api/memory/facts?state=all&limit=100&offset=0",
+      signal,
+    );
+    const recent = items.sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    if (!recent) throw new Error("No saved memories to inspect.");
+    const revisions = await api<MemoryRevision[]>(`/api/memory/facts/${recent.id}/history`, signal);
+    const history = revisions.sort((a, b) => b.changedAt - a.changedAt).slice(0, 200);
+    const name = (i: number) =>
+      `#${recent.id} · r${history[i].fact.revision} · ${history.length - i}`;
+    return {
+      reasoning: history.map((r, i) => ({
+        name: name(i),
+        kind: r.action,
+        summary: r.fact.content.slice(0, 500),
+        state: "unverified",
+        at: r.changedAt,
+        requires: i + 1 < history.length ? [name(i + 1)] : [],
+      })),
     };
   },
 };

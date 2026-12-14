@@ -18,6 +18,7 @@ description: "Offline network analysis, planning and evidence review."
 - [Connectivity matrix](#network_connectivity_matrix)
 - [Config dependencies](#trace_config_dependencies)
 - [Change impact](#assess_change_impact)
+- [Memory decision tree](#explain_memory_decision)
 
 ## analyze_tunnel_performance
 
@@ -172,3 +173,13 @@ Trace direct and downstream exposure, critical objects and post-change checks. V
 | `backupVerified` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                     |
 | `rollbackReady`  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                     |
 | `checks`         | Yes      | `{"maxItems":64,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":120},"result":{"type":"string","enum":["pass","fail","unknown"]}},"required":["name","result"],"additionalProperties":false}}`                                                                                                                                                   |
+
+## explain_memory_decision
+
+**Memory decision tree** · Risk: **read**
+
+Inspect a decision and its declared evidence chain. A disputed, missing or circular prerequisite prevents a supported verdict. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.
+
+| Parameter   | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reasoning` | Yes      | `{"minItems":1,"maxItems":200,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":120},"kind":{"type":"string","minLength":1,"maxLength":120},"requires":{"maxItems":64,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}},"critical":{"type":"boolean"},"summary":{"type":"string","minLength":1,"maxLength":500},"state":{"type":"string","enum":["supported","disputed","unverified"]},"at":{"type":"integer","minimum":0,"maximum":8640000000000000,"description":"UTC epoch milliseconds"}},"required":["name","kind","requires","summary","state","at"],"additionalProperties":false}}` |
