@@ -4,7 +4,7 @@ import { Globe2, Layers3, Network, Plus, Router, ShieldCheck, X } from "lucide-r
 import type { Entity } from "../../src/memory/types";
 import type { MemoryPage, MemoryScope, MemoryScopeKind } from "../../src/memory/knowledge";
 import { api } from "./api";
-import { Checkbox, SearchInput, TextInput } from "./kit";
+import { Checkbox, RadioCards, SearchInput, TextInput } from "./kit";
 import { saveMemory } from "./memory-editors";
 import { MonitorButton, MonitorNote, MonitorPanel } from "./monitoring-ui";
 import "./memory-sharing.css";
@@ -210,26 +210,28 @@ function ScopeForm({
         </MonitorNote>
       )}
       <fieldset disabled={!record || busy} className="memory-sharing-fields">
-        <div className="memory-scope-options" role="group" aria-label="Memory sharing scope">
-          {scopes.map(({ value, title, icon: Icon, hint, detail }) => (
-            <button
-              type="button"
-              key={value}
-              data-scope={value}
-              aria-pressed={scope === value}
-              onClick={() => {
-                setScope(value);
-                setConfirmed(false);
-                setSaved(false);
-              }}
-            >
-              <Icon size={22} />
-              <strong>{title}</strong>
-              <span>{hint}</span>
-              <small>{detail}</small>
-            </button>
-          ))}
-        </div>
+        <RadioCards<MemoryScopeKind>
+          className="memory-scope-options"
+          label="Memory sharing scope"
+          value={scope}
+          onChange={(value) => {
+            setScope(value);
+            setConfirmed(false);
+            setSaved(false);
+          }}
+          options={scopes.map(({ value, title, icon: Icon, hint, detail }) => ({
+            value,
+            title,
+            icon: <Icon />,
+            disabled: !record || busy,
+            description: (
+              <>
+                {hint}
+                <small className="block mt-1">{detail}</small>
+              </>
+            ),
+          }))}
+        />
         {scope === "group" && (
           <section className="memory-member-picker" aria-label="Group members">
             <header>

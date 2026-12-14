@@ -63,55 +63,8 @@
   .memory-sharing-fields:disabled {
     opacity: 0.6;
   }
-  .memory-scope-options {
-    display: grid;
-    gap: 8px;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  @media (max-width: 639px) {
-    .memory-scope-options {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  .memory-scope-options > button {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 2px;
-    border: 0;
-    border-radius: 12px;
-    background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
-    padding: 12px 14px;
-    color: var(--foreground);
-    font: inherit;
-    font-size: 13px;
-    text-align: left;
-    cursor: pointer;
-  }
-  .memory-scope-options > button > svg {
-    width: 16px;
-    height: 16px;
-    margin-bottom: 6px;
-    color: var(--muted-foreground);
-  }
-  .memory-scope-options > button > strong {
-    font-weight: 600;
-  }
-  .memory-scope-options > button > span {
-    color: var(--text-secondary);
-    font-size: 12px;
-  }
-  .memory-scope-options > button[aria-pressed="true"] {
-    background: var(--sig-soft);
-    box-shadow: inset 0 0 0 1px var(--sig);
-  }
-  .memory-scope-options > button[aria-pressed="true"] > svg {
-    color: var(--success);
-  }
-  .memory-scope-options > button:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+  .kit-cards.memory-scope-options {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   }
   .memory-member-picker {
     display: flex;

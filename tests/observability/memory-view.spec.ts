@@ -138,6 +138,12 @@ test("failed memory creation keeps the form and explains the error", async () =>
   await click(button("Add memory"));
   vi.mocked(postJson).mockResolvedValue({ error: "Entity not found; create it first" });
   const dialog = document.querySelector('[role="dialog"]')!;
+  const kind = dialog.querySelector<HTMLElement>('[aria-label="Knowledge kind"]')!;
+  const lesson = Array.from(kind.querySelectorAll<HTMLElement>('[role="radio"]')).find(
+    (el) => el.textContent === "lesson",
+  )!;
+  await click(lesson);
+  expect(lesson.getAttribute("aria-checked")).toBe("true");
   await fill(dialog.querySelector<HTMLInputElement>("input")!, "edge");
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 180));
@@ -164,7 +170,7 @@ test("shared scope shows its impact and requires explicit confirmation before ap
   factCount = 2;
   await click(button("Refresh"));
   expect(host.textContent).toContain("2 existing memories");
-  expect(options[2].getAttribute("aria-pressed")).toBe("true");
+  expect(options[2].getAttribute("aria-checked")).toBe("true");
   expect(button("Save sharing scope").disabled).toBe(true);
   await click(
     host.querySelector<HTMLElement>('[aria-label="Confirm sharing all entity memories"]')!,

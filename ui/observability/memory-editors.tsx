@@ -4,7 +4,13 @@ import { Check, Key, Link2, Lock, Plus, Server } from "lucide-react";
 import { memoryKinds } from "../../src/memory/knowledge";
 import type { MemoryFact, MemoryScope } from "../../src/memory/knowledge";
 import { api, postJson } from "./api";
-import { MonitorButton, MonitorDialog, MonitorNote, MonitorSwitch } from "./monitoring-ui";
+import {
+  MonitorButton,
+  MonitorDialog,
+  MonitorNote,
+  MonitorSwitch,
+  Segmented,
+} from "./monitoring-ui";
 import { Field, NumberInput, Select, TextArea, TextInput } from "./kit";
 
 export async function saveMemory<T>(path: string, body: unknown): Promise<T> {
@@ -31,12 +37,6 @@ export function MemorySelect({
     </Field>
   );
 }
-
-const KIND_RISK: Record<string, string> = {
-  constraint: "destructive",
-  lesson: "write",
-  fact: "idem",
-};
 
 function scopeNote(scope: MemoryScope): ReactNode {
   if (scope.scope === "shared")
@@ -205,29 +205,13 @@ export function MemoryEditor({
                   : "Choose an existing entity to see who inherits this memory.")}
           </MonitorNote>
           <div className="monitor-fl">
-            <span className="monitor-label" id="memory-kind-label">
-              Knowledge kind
-            </span>
-            <div
-              role="radiogroup"
-              aria-labelledby="memory-kind-label"
-              className="grid grid-cols-2 gap-1.5 sm:grid-cols-5"
-            >
-              {memoryKinds.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={kind === value}
-                  className="monitor-choice px-2.5 py-[9px]"
-                  onClick={() => setKind(value)}
-                >
-                  <span className="monitor-risk self-start" data-risk={KIND_RISK[value] ?? "read"}>
-                    {value.toUpperCase()}
-                  </span>
-                </button>
-              ))}
-            </div>
+            <span className="monitor-label">Knowledge kind</span>
+            <Segmented
+              label="Knowledge kind"
+              value={kind}
+              onChange={setKind}
+              options={memoryKinds.map((value) => ({ value, label: value }))}
+            />
           </div>
           <Field
             label="What should the MCP remember?"

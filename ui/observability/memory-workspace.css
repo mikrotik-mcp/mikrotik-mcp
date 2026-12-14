@@ -28,11 +28,23 @@
   }
 
   /* KPI cards that also filter the library. */
-  .memory-kpi {
+  .monitor-btn.memory-kpi {
+    height: auto;
+    padding: 14px 16px;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 3px;
+    white-space: normal;
+    background: var(--glass);
+    box-shadow: var(--shell-shadow);
     border: 0;
     font: inherit;
     text-align: left;
     cursor: pointer;
+  }
+  .monitor-btn.memory-kpi[aria-pressed="true"] {
+    background: var(--sig-fill);
+    box-shadow: inset 0 0 0 1px var(--sig);
   }
   .memory-kpi:focus-visible {
     outline: 2px solid var(--ring);
@@ -66,7 +78,9 @@
     flex-direction: column;
     gap: 2px;
   }
-  .memory-subject {
+  .monitor-btn.memory-subject {
+    height: auto;
+    justify-content: flex-start;
     display: flex;
     width: 100%;
     align-items: center;
@@ -91,7 +105,7 @@
   .memory-subject:hover {
     background: var(--overlay-03);
   }
-  .memory-subject[aria-pressed="true"] {
+  .monitor-btn.memory-subject[aria-pressed="true"] {
     background: var(--sig-soft);
     border-inline-start-color: var(--sig);
   }
@@ -126,7 +140,11 @@
     background: var(--sig-soft);
     box-shadow: inset 0 0 0 1px var(--sig);
   }
-  .memory-fact-content {
+  .monitor-btn.memory-fact-content {
+    height: auto;
+    white-space: normal;
+    justify-content: flex-start;
+    overflow-wrap: anywhere;
     border: 0;
     border-radius: 6px;
     background: transparent;
@@ -153,7 +171,7 @@
     }
   }
   /* Pinned shows as the indigo pill; unpinned as a quiet pin icon. */
-  .memory-pin {
+  .monitor-btn.memory-pin {
     display: inline-flex;
     height: 22px;
     align-items: center;
@@ -175,7 +193,7 @@
   .memory-pin:hover {
     color: var(--foreground);
   }
-  .memory-pin[data-pinned] {
+  .monitor-btn.memory-pin[data-pinned] {
     background: var(--acc-soft);
     padding: 0 9px;
     color: var(--brand);
@@ -185,7 +203,10 @@
     opacity: 0.6;
   }
 
-  .memory-relation {
+  .monitor-btn.memory-relation {
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
     width: fit-content;
     border: 0;
     background: transparent;

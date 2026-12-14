@@ -46,6 +46,7 @@ import { GRAPH_LIMIT, RelationGraph } from "./memory-graph";
 import { MemorySharing, MemoryScopeBadge, scopeLabel } from "./memory-sharing";
 import {
   Donut,
+  MetricStrip,
   MonitorButton,
   MonitorDialog,
   MonitorEmpty,
@@ -164,7 +165,8 @@ function FactCard({
               </StatusBadge>
             )
           )}
-          <button
+          <MonitorButton
+            variant="ghost"
             type="button"
             className="memory-pin"
             data-pinned={fact.pinned || undefined}
@@ -176,15 +178,20 @@ function FactCard({
           >
             <Pin aria-hidden="true" />
             {fact.pinned && "Pinned"}
-          </button>
+          </MonitorButton>
           <RowMore />
         </header>
-        <button type="button" className="memory-fact-content" onClick={onOpen}>
+        <MonitorButton
+          variant="ghost"
+          type="button"
+          className="memory-fact-content"
+          onClick={onOpen}
+        >
           <span dir="auto">
             {fact.content.length > 360 ? `${fact.content.slice(0, 360)}…` : fact.content}
           </span>
           <span className="sr-only">Open memory {fact.id}</span>
-        </button>
+        </MonitorButton>
         <div className="memory-fact-meta">
           <span data-col="source" className="truncate" title={fact.source}>
             Source <span className="font-mono text-fg-secondary">{fact.source}</span>
@@ -1067,7 +1074,8 @@ export function MemoryView({
             setEntityOffset(0);
           }}
         />
-        <button
+        <MonitorButton
+          variant="ghost"
           type="button"
           className="memory-subject"
           aria-pressed={!entity}
@@ -1078,13 +1086,14 @@ export function MemoryView({
           <span className="text-xs text-muted-foreground tabular-nums">
             {summary?.stats.entities ?? "—"}
           </span>
-        </button>
+        </MonitorButton>
         <PanelScrollArea className="max-h-[520px]" orientation="vertical">
           <div className="memory-index-scroll">
             {entities.items.map((item) => {
               const Icon = ENTITY_ICON[item.entityType.toLowerCase()] ?? FileText;
               return (
-                <button
+                <MonitorButton
+                  variant="ghost"
                   type="button"
                   className="memory-subject"
                   aria-pressed={entity === item.name}
@@ -1098,7 +1107,7 @@ export function MemoryView({
                       {item.entityType} · {scopeLabel(item.memoryScope)}
                     </small>
                   </span>
-                </button>
+                </MonitorButton>
               );
             })}
           </div>
@@ -1167,14 +1176,15 @@ export function MemoryView({
                     const out = relation.from === entity;
                     const other = out ? relation.to : relation.from;
                     return (
-                      <button
+                      <MonitorButton
+                        variant="ghost"
                         type="button"
                         key={`${relation.from}:${relation.relationType}:${relation.to}`}
                         className="memory-relation"
                         onClick={() => selectEntity(other)}
                       >
                         {relation.relationType} {out ? "→" : "←"} {other}
-                      </button>
+                      </MonitorButton>
                     );
                   })}
                   {relations.length > 12 && (
@@ -1539,9 +1549,9 @@ export function MemoryView({
               </div>
             </div>
           )}
-          <section aria-label="Memory quality" className="monitor-strip memory-health">
+          <MetricStrip label="Memory quality" className="memory-health">
             {kpis.map((k) => (
-              <button
+              <MonitorButton
                 key={k.key}
                 type="button"
                 className="monitor-metric memory-kpi"
@@ -1553,9 +1563,9 @@ export function MemoryView({
                 <span className="monitor-metric-label">{k.label}</span>
                 <span className="monitor-metric-value">{k.value ?? "—"}</span>
                 <span className="monitor-metric-hint">{k.hint}</span>
-              </button>
+              </MonitorButton>
             ))}
-          </section>
+          </MetricStrip>
         </>
       )}
       {exploring && enabled && (
