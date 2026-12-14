@@ -119,3 +119,4 @@ sources.plan_resource_budget = {
     };
   },
 };
+sources.preview_adaptive_sampling = flight;

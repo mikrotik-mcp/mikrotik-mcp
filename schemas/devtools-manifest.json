@@ -112,7 +112,8 @@
         "compare_network_states",
         "replay_network_incident",
         "analyze_agent_operations",
-        "plan_resource_budget"
+        "plan_resource_budget",
+        "preview_adaptive_sampling"
       ]
     },
     {
@@ -3283,6 +3284,14 @@
     },
     {
       "name": "plan_resource_budget",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "preview_adaptive_sampling",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

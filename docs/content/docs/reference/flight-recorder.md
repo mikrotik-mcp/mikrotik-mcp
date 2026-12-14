@@ -27,6 +27,7 @@ Explicitly enable/disable periodic read-only router collection and local retenti
 | Parameter         | Required | Definition                                      |
 | ----------------- | -------- | ----------------------------------------------- |
 | `enabled`         | Yes      | `{"type":"boolean"}`                            |
+| `adaptive`        | No       | `{"type":"boolean"}`                            |
 | `intervalSeconds` | No       | `{"type":"integer","minimum":30,"maximum":300}` |
 | `windowMinutes`   | No       | `{"type":"integer","minimum":15,"maximum":360}` |
 | `retentionDays`   | No       | `{"type":"integer","minimum":1,"maximum":30}`   |

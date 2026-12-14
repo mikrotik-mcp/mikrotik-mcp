@@ -6,6 +6,9 @@
     "enabled": {
       "type": "boolean"
     },
+    "adaptive": {
+      "type": "boolean"
+    },
     "intervalSeconds": {
       "type": "integer",
       "minimum": 30,

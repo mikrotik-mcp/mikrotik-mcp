@@ -1,3 +1,4 @@
+import { cadence } from "../network-lab/adaptive";
 import { operationsStore } from "../operations/store";
 import { getConfig, resolveDeviceName } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
@@ -73,6 +74,7 @@ export async function configureFlight(input: unknown, ctx: ToolContext) {
     a = recorderInput.parse(input);
   await edit(device, async (r) => {
     r.enabled = a.enabled;
+    r.adaptive = a.adaptive ?? r.adaptive ?? false;
     r.intervalSeconds = a.intervalSeconds ?? r.intervalSeconds;
     r.windowMinutes = a.windowMinutes ?? r.windowMinutes;
     r.retentionDays = a.retentionDays ?? r.retentionDays;
@@ -113,7 +115,13 @@ export async function sampleFlight(device: string): Promise<void> {
   const ctx = createContext(undefined, device);
   access(ctx, "get_flight_recorder");
   await edit(device, async (r) => {
-    if (!r.enabled || Date.now() - (r.lastAttempt ?? 0) < r.intervalSeconds * 1000) return;
+    const seconds = r.adaptive
+      ? cadence(
+          r.samples.slice(-4).map((s) => ({ ...s, links: s.interfaces })),
+          r.intervalSeconds,
+        ).seconds
+      : r.intervalSeconds;
+    if (!r.enabled || Date.now() - (r.lastAttempt ?? 0) < seconds * 1000) return;
     const now = Date.now();
     r.lastAttempt = now;
     const sample: FlightSample = {

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   MonitorButton,
+  MonitorSwitch,
   MonitorDialog,
   MonitorEmpty,
   MonitorNote,
@@ -71,6 +72,7 @@ export function FlightRecorderView() {
   const [selected, setSelected] = useState<string>();
   const [configure, setConfigure] = useState(false),
     [freeze, setFreeze] = useState(false);
+  const [adaptive, setAdaptive] = useState(false);
   const [interval, setIntervalValue] = useState(60),
     [window, setWindow] = useState(60),
     [retention, setRetention] = useState(7),
@@ -188,6 +190,7 @@ export function FlightRecorderView() {
               icon={<SlidersHorizontal aria-hidden="true" strokeWidth={STROKE} />}
               onClick={() => {
                 setIntervalValue(r!.intervalSeconds);
+                setAdaptive(r!.adaptive ?? false);
                 setWindow(r!.windowMinutes);
                 setRetention(r!.retentionDays);
                 setConfigure(true);
@@ -228,7 +231,7 @@ export function FlightRecorderView() {
             <span className="monitor-hint">
               {age === undefined
                 ? "No samples received yet"
-                : `Last sample ${age} s ago · every ${r?.intervalSeconds} s`}
+                : `Last sample ${age} s ago · every ${r?.intervalSeconds} s${r?.adaptive ? " · adaptive" : ""}`}
             </span>
           </div>
         </div>
@@ -438,6 +441,7 @@ export function FlightRecorderView() {
                   await w.action("/configure", {
                     enabled: true,
                     intervalSeconds: interval,
+                    adaptive,
                     windowMinutes: window,
                     retentionDays: retention,
                   })
@@ -451,6 +455,10 @@ export function FlightRecorderView() {
         }
       >
         <div className="flight-dialog-body">
+          <label className="monitor-fl">
+            Adaptive sampling · 30 s during incidents
+            <MonitorSwitch label="Adaptive sampling" checked={adaptive} onChange={setAdaptive} />
+          </label>
           <div className="monitor-fl">
             <span className="monitor-label">Sample interval · seconds</span>
             <NumberInput

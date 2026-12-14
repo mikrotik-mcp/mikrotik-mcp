@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1324,
+  "toolCount": 1325,
   "tools": [
     {
       "name": "create_client_check",
@@ -1796,6 +1796,124 @@
       }
     },
     {
+      "name": "preview_adaptive_sampling",
+      "title": "Adaptive sampling",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Rehearse the optional Flight Recorder cadence with recorded samples. A failed read, CPU pressure or a link going down selects 30 seconds for the next three reads. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "samples": {
+            "minItems": 1,
+            "maxItems": 720,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "UTC epoch milliseconds"
+                },
+                "cpu": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "memory": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "reachable": {
+                  "type": ["boolean", "null"]
+                },
+                "links": {
+                  "maxItems": 256,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "running": {
+                        "type": "boolean"
+                      },
+                      "rx": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "tx": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": ["name", "running"],
+                    "additionalProperties": false
+                  }
+                },
+                "gaps": {
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                }
+              },
+              "required": ["at", "reachable", "links"],
+              "additionalProperties": false
+            }
+          },
+          "events": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "UTC epoch milliseconds"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 512
+                }
+              },
+              "required": ["at", "source", "title"],
+              "additionalProperties": false
+            }
+          },
+          "baseline": {
+            "default": 120,
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 300
+          }
+        },
+        "required": ["samples", "events", "baseline"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "get_flight_recorder",
       "title": "Read Network Flight Recorder",
       "risk": "read",
@@ -1826,6 +1944,9 @@
         "type": "object",
         "properties": {
           "enabled": {
+            "type": "boolean"
+          },
+          "adaptive": {
             "type": "boolean"
           },
           "intervalSeconds": {

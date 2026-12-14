@@ -4,4 +4,5 @@ import { history } from "./history";
 import { replay } from "./replay";
 import { operations } from "./operations";
 import { budget } from "./budget";
-export const labs: Lab[] = [tunnel, history, replay, operations, budget];
+import { adaptive } from "./adaptive";
+export const labs: Lab[] = [tunnel, history, replay, operations, budget, adaptive];
