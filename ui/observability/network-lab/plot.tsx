@@ -1,3 +1,4 @@
+import { Links } from "./links";
 import { Replay } from "./replay";
 import { useId, useState } from "react";
 import type { Report } from "../../../src/network-lab/model";
@@ -21,6 +22,7 @@ export function Plot({ chart: c }: { chart: Chart }) {
   const x = (i: number) => 58 + 870 * (n === 1 ? 0.5 : i / (n - 1));
   const y = (v: number) => 22 + (202 * (high - v)) / (high - low);
   if (!n) return null;
+  if (c.kind === "graph") return <Links chart={c} />;
   if (c.kind === "matrix")
     return (
       <PanelScrollArea orientation="both" className="nl-bars">

@@ -118,7 +118,8 @@
         "compare_vpn_experience",
         "audit_memory_claims",
         "score_service_experience",
-        "network_connectivity_matrix"
+        "network_connectivity_matrix",
+        "trace_config_dependencies"
       ]
     },
     {
@@ -3337,6 +3338,14 @@
     },
     {
       "name": "network_connectivity_matrix",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "trace_config_dependencies",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

@@ -360,3 +360,74 @@
 .nl-matrix td:hover {
   outline: 1px solid currentColor;
 }
+.nl-links {
+  min-width: 590px;
+  position: relative;
+  background: radial-gradient(var(--line-2) 0.7px, transparent 0.9px) center/16px 16px;
+}
+.nl-node {
+  position: absolute;
+  transform: translateY(-50%);
+  width: 25%;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  cursor: pointer;
+  padding: 9px;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+.nl-node:is(:hover, :focus-visible) {
+  border-color: var(--brand);
+}
+.nl-node :is(small, strong) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nl-node small {
+  font: 11px var(--mono);
+  color: var(--success);
+}
+.nl-node-0 {
+  left: 0;
+}
+.nl-node-1 {
+  left: 39%;
+  width: 22%;
+  text-align: center;
+  box-shadow: 0 0 56px color-mix(in srgb, var(--brand) 23%, transparent);
+  border-color: var(--brand);
+}
+.nl-node-1 small {
+  color: var(--brand);
+}
+.nl-node-2 {
+  right: 0;
+}
+.nl-node-2 small {
+  color: var(--entity-3);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nl-trace {
+    animation: nl-travel 2s linear infinite;
+  }
+  @keyframes nl-travel {
+    to {
+      stroke-dashoffset: -60;
+    }
+  }
+}
+@container lab (max-width:580px) {
+  .nl-page .nl-groups,
+  .nl-page .nl-tabs {
+    display: none;
+  }
+  .nl-nav .monitor-kit-select {
+    width: 100%;
+  }
+  .nl-table td:last-child {
+    min-width: 180px;
+  }
+}

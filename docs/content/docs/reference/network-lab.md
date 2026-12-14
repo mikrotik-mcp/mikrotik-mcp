@@ -16,6 +16,7 @@ description: "Offline network analysis, planning and evidence review."
 - [Memory intelligence](#audit_memory_claims)
 - [Service experience](#score_service_experience)
 - [Connectivity matrix](#network_connectivity_matrix)
+- [Config dependencies](#trace_config_dependencies)
 
 ## analyze_tunnel_performance
 
@@ -146,3 +147,13 @@ Compare the last observed result in each direction. Stale, unavailable and untes
 | `maxAgeMinutes` | Yes      | `{"default":60,"type":"number","minimum":1,"maximum":525600}`                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `nodes`         | Yes      | `{"minItems":1,"maxItems":40,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}`                                                                                                                                                                                                                                                                                                                                                                                     |
 | `edges`         | Yes      | `{"maxItems":2000,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120},"to":{"type":"string","minLength":1,"maxLength":120},"at":{"type":"integer","minimum":0,"maximum":8640000000000000,"description":"UTC epoch milliseconds"},"state":{"type":"string","enum":["pass","fail","unknown"]},"rttMs":{"type":"number","minimum":0,"maximum":1000000000000}},"required":["from","to","at","state"],"additionalProperties":false}}` |
+
+## trace_config_dependencies
+
+**Config dependencies** · Risk: **read**
+
+Trace declared configuration references across interfaces, tunnels, rules and tables. Select an object to inspect incoming and outgoing dependencies. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nodes`   | Yes      | `{"minItems":1,"maxItems":200,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":120},"kind":{"type":"string","minLength":1,"maxLength":120},"requires":{"maxItems":64,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}},"critical":{"type":"boolean"}},"required":["name","kind","requires"],"additionalProperties":false}}` |

@@ -10,6 +10,7 @@ import { vpn } from "./vpn";
 import { claims } from "./claims";
 import { experience } from "./experience";
 import { matrix } from "./matrix";
+import { dependencies } from "./dependencies";
 export const labs: Lab[] = [
   tunnel,
   history,
@@ -22,4 +23,5 @@ export const labs: Lab[] = [
   claims,
   experience,
   matrix,
+  dependencies,
 ];
