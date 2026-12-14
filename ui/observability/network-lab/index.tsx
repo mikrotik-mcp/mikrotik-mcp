@@ -1,3 +1,5 @@
+import { LocalFile } from "./import";
+import { exportGraph } from "../../../src/network-lab/export-graph";
 import { Trials } from "./trials";
 import { IdentityLookup } from "./identity";
 import { useEffect, useRef, useState } from "react";
@@ -195,6 +197,44 @@ function Workspace({ lab }: { lab: Lab }) {
         </div>
       </header>
       {error && draft === undefined && <p role="alert">{error}</p>}
+      {Array.isArray(data.nodes) && (
+        <section className="nl-results">
+          <div className="nl-caption">
+            <LocalFile
+              label="Open redacted export"
+              accept=".rsc,.txt"
+              warn={warn}
+              read={(text) => {
+                const { nodes, skipped } = exportGraph(text);
+                run(
+                  lab.id === "assess_change_impact"
+                    ? { nodes, changes: [nodes[0].name], checks: [] }
+                    : { nodes },
+                  `Local export · ${skipped} skipped`,
+                );
+              }}
+            />
+            {Array.isArray(data.changes) && (
+              <label className="nl-actions">
+                Changed object
+                <MonitorSelect
+                  label="Changed object"
+                  value={data.changes.length === 1 ? String(data.changes[0]) : ""}
+                  options={(data.nodes as { name: string }[]).map(({ name }) => ({
+                    value: name,
+                    label: name,
+                  }))}
+                  onChange={(name) => run({ ...data, changes: [name] }, state.label)}
+                />
+              </label>
+            )}
+          </div>
+          <p className="nl-note">
+            Local .rsc analysis · Active interfaces, routes, lists and rules only. Numeric next hops
+            and dynamic references need manual review. Use Edit inputs to refine the graph.
+          </p>
+        </section>
+      )}
       {typeof data.script === "string" && (
         <TextArea
           mono
@@ -370,12 +410,17 @@ function Workspace({ lab }: { lab: Lab }) {
         description="Replace the example with your JSON. Use redacted labels and omit secrets. Edits stay in this view."
         footer={
           <>
+            <LocalFile label="Open JSON" accept=".json" read={edit} warn={warn} />
+            <MonitorButton onClick={() => download(`${lab.id}-inputs`, data)}>
+              Save inputs
+            </MonitorButton>
             <MonitorButton onClick={() => edit(json(lab.example))}>Use example</MonitorButton>
             <MonitorButton
               variant="primary"
               onClick={() => {
                 try {
-                  run(JSON.parse(draft ?? ""), "Manual input");
+                  const value = JSON.parse(draft ?? "");
+                  run(value, json(value) === json(lab.example) ? "Example" : "Manual input");
                 } catch (e) {
                   warn(errorText(e));
                 }
