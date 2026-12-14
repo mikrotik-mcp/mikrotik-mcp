@@ -9,21 +9,27 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
+import type { CSSProperties } from "react";
 import type { EngineSettings, LocalProfile } from "../../src/embeddings/settings";
+import type { Setup } from "../../src/embeddings/setup";
+import type { Transfer } from "../../src/embeddings/transfer";
+import { labels, mb, Meter, SetupPanel } from "./memory-setup";
 import { api, withToken } from "./api";
 import { MemorySelect, saveMemory } from "./memory-editors";
-import { Field, NumberInput } from "./kit";
+import { Field, NumberInput, tipProps } from "./kit";
 import {
   MonitorButton,
   MonitorDialog,
   MonitorNote,
   MonitorPanel,
   MonitorSwitch,
+  StatusBadge,
+  Segmented,
 } from "./monitoring-ui";
 import { toast } from "./toast-action";
 import "./memory-engine.css";
 
-type Model = {
+export type Model = {
   key: LocalProfile;
   repo: string;
   revision: string;
@@ -31,7 +37,7 @@ type Model = {
   bytes: number;
   installed: boolean;
   warm: boolean;
-  job?: { error?: string; status: string; done: number; total: number };
+  job?: Transfer & { elapsedMs: number; bytesPerSecond: number | null; etaSeconds: number | null };
 };
 type Generation = {
   id: number;
@@ -43,6 +49,7 @@ type Generation = {
   oldest: number | null;
 };
 export type Snapshot = {
+  setup?: Setup & { bootId: string; waiting: boolean };
   engine: EngineSettings;
   version: string;
   source: string;
@@ -63,18 +70,6 @@ export type Snapshot = {
     p95: number | null;
   };
 };
-const labels: Record<string, string> = {
-  mini: "MiniLM · Multilingual",
-  mpnet: "MPNet · Multilingual",
-  bge: "BGE-M3",
-  english: "MiniLM · English",
-  clip: "CLIP · Images",
-  rerank: "MS MARCO · Reranker",
-  ollama: "Ollama · Local",
-  openai: "OpenAI · External",
-};
-const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`);
-const pct = (a: number, b: number) => (b ? Math.min(100, Math.round((a / b) * 100)) : 0);
 export const options = (values: string[]) =>
   values.map((value) => ({ value, label: labels[value] ?? value.replaceAll("_", " ") }));
 const profiles = options(["mini", "mpnet", "bge", "english", "ollama", "openai"]);
@@ -130,13 +125,6 @@ export function useSnapshot<T>(path: string, live = true) {
   }, [refresh, live]);
   return { data, error, refresh };
 }
-function Meter({ done, total }: { done: number; total: number }) {
-  return (
-    <div className="me-bar" aria-hidden="true">
-      <i style={{ width: `${pct(done, total)}%` }} />
-    </div>
-  );
-}
 function Metric({ label, value }: { label: string; value: string | number }) {
   return (
     <div>
@@ -145,14 +133,7 @@ function Metric({ label, value }: { label: string; value: string | number }) {
     </div>
   );
 }
-export function MemoryEngine({
-  settings = false,
-  onSettings,
-}: {
-  settings?: boolean;
-  onSettings?: () => void;
-}) {
-  const { data, error, refresh } = useSnapshot<Snapshot>("engine", !settings);
+function useModelActions(data: Snapshot | undefined, refresh: () => Promise<void>) {
   const [busy, setBusy] = useState("");
   const [remove, setRemove] = useState<Model>();
   const [tests, setTests] = useState<Record<string, string>>({});
@@ -161,7 +142,11 @@ export function MemoryEngine({
     try {
       const result = await saveMemory<{ ms?: number; dimensions?: number }>(
         `/api/memory/${key ? "models" : "indexes"}`,
-        key ? { key, action } : { action },
+        key
+          ? { key, action }
+          : action === "continue"
+            ? { action, bootId: data?.setup?.bootId }
+            : { action },
       );
       if (key && result.ms !== undefined)
         setTests((x) => ({ ...x, [key]: `${result.dimensions} outputs · ${result.ms} ms` }));
@@ -173,6 +158,89 @@ export function MemoryEngine({
       setBusy("");
     }
   }
+  return { busy, remove, setRemove, tests, run };
+}
+
+/** Dismissing a dialog affects only this tab, never the server's admission decision. */
+export function MemoryStartup({
+  onModels,
+  blocked = false,
+}: {
+  onModels: () => void;
+  blocked?: boolean;
+}) {
+  const { data, refresh, error } = useSnapshot<Snapshot>("engine");
+  const { run, busy } = useModelActions(data, refresh);
+  const [opened, show] = useState<string>();
+  const [dismissed, dismiss] = useState(() => {
+    try {
+      return sessionStorage.getItem("memory-setup-dismissed");
+    } catch {
+      return null;
+    }
+  });
+  const setup = data?.setup;
+  if (
+    setup &&
+    setup.bootId !== dismissed &&
+    setup.bootId !== opened &&
+    (setup.missing.length || (setup.waiting && setup.manual))
+  )
+    show(setup.bootId);
+  if (!data || !setup || opened !== setup.bootId || blocked) return null;
+  const close = () => {
+    dismiss(setup.bootId);
+    show(undefined);
+    try {
+      sessionStorage.setItem("memory-setup-dismissed", setup.bootId);
+    } catch {}
+  };
+  return (
+    <MonitorDialog
+      open
+      width={640}
+      onOpenChange={(v) => {
+        if (!v) close();
+      }}
+      eyebrow="MCP startup"
+      title={setup.phase === "ready" ? "Memory is ready" : "Set up memory"}
+      description="Local models and search indexes on this MCP host"
+      footer={
+        <>
+          <MonitorButton onClick={close}>
+            {setup.phase === "ready" ? "Done" : "Close"}
+          </MonitorButton>
+          <MonitorButton
+            variant="primary"
+            icon={<Database />}
+            onClick={() => {
+              close();
+              onModels();
+            }}
+          >
+            Models &amp; indexes
+          </MonitorButton>
+        </>
+      }
+    >
+      <div className="monitor-dialog-body ms-dialog">
+        {error && <MonitorNote tone="bad">{error}</MonitorNote>}
+        <SetupPanel data={data} busy={busy} run={run} compact />
+      </div>
+    </MonitorDialog>
+  );
+}
+
+export function MemoryEngine({
+  settings = false,
+  onSettings,
+}: {
+  settings?: boolean;
+  onSettings?: () => void;
+}) {
+  const { data, error, refresh } = useSnapshot<Snapshot>("engine", !settings);
+  const { busy, remove, setRemove, tests, run } = useModelActions(data, refresh);
+  const [filter, show] = useState<"all" | "installed" | "available">("all");
   if (error || !data)
     return (
       <MonitorPanel
@@ -187,31 +255,43 @@ export function MemoryEngine({
   const active = index?.generations.find((x) => x.state === "active");
   const building = index?.generations.find((x) => ["building", "paused"].includes(x.state));
   const focus = building ?? active;
-  const complete = focus ? pct(focus.indexed, focus.indexed + focus.pending) : 0;
+  const visible = models.filter(
+    (m) => filter === "all" || m.installed === (filter === "installed"),
+  );
+
+  const installed = models.filter((m) => m.installed);
+  const bytes = installed.reduce((sum, m) => sum + m.bytes, 0);
+  const quota = engine.diskMB * 1048576;
+  const color = (model: Model) => `var(--entity-${1 + (models.indexOf(model) % 6)})`;
   const installing = models.some((x) => x.job?.status === "running");
   return (
-    <section className="me-stack">
+    <section className="me-stack ms-page">
       <MonitorPanel
-        title="Retrieval health"
-        description={
-          index
-            ? `Selected · ${engine.profile}   /   Serving · ${index.serving ?? "lexical"}`
-            : "Knowledge memory disabled"
-        }
+        title="Models & indexes"
+        description="Retrieval health"
         extra={
-          <MonitorButton icon={<RefreshCw />} onClick={() => void refresh()}>
-            Refresh
-          </MonitorButton>
+          <div className="me-actions">
+            {data.setup && (
+              <StatusBadge
+                tone={
+                  data.setup.waiting ? "warn" : data.setup.phase === "ready" ? "good" : "default"
+                }
+              >
+                {data.setup.waiting
+                  ? "Calls waiting"
+                  : data.setup.phase === "ready"
+                    ? "Ready"
+                    : "Setup needed"}
+              </StatusBadge>
+            )}
+            <MonitorButton icon={<RefreshCw />} onClick={() => void refresh()}>
+              Refresh
+            </MonitorButton>
+          </div>
         }
       >
+        <SetupPanel data={data} busy={busy} run={run} />
         <div className="me-health">
-          <div className="me-orbit">
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <circle cx="50" cy="50" r="44" />
-              <circle cx="50" cy="50" r="44" pathLength="100" strokeDasharray={`${complete} 100`} />
-            </svg>
-            <b>{complete}%</b>
-          </div>
           <div className="me-metrics">
             <Metric label={building ? "Building" : "Indexed"} value={focus?.indexed ?? 0} />
             <Metric label="Pending" value={focus?.pending ?? 0} />
@@ -230,7 +310,7 @@ export function MemoryEngine({
             <Metric label="Disk free" value={data.free ? mb(data.free) : "—"} />
           </div>
         </div>
-        {index && (!index.ready || engine.mode === "lexical") && (
+        {index && !data.setup?.waiting && (!index.ready || engine.mode === "lexical") && (
           <MonitorNote tone="warn">
             {engine.mode === "lexical"
               ? "Lexical mode is selected."
@@ -242,6 +322,11 @@ export function MemoryEngine({
       <div className="me-columns">
         <MonitorPanel
           title="Memory index"
+          extra={
+            <StatusBadge tone={index?.serving ? "good" : "default"}>
+              {index ? `Serving · ${index.serving ?? "lexical"}` : "Disabled"}
+            </StatusBadge>
+          }
           description={
             index?.paused
               ? "Paused"
@@ -263,7 +348,11 @@ export function MemoryEngine({
                     {g.indexed} / {g.indexed + g.pending}
                   </code>
                 </div>
-                <Meter done={g.indexed} total={g.indexed + g.pending} />
+                <Meter
+                  label={`Memory index ${g.id}`}
+                  done={g.indexed}
+                  total={g.indexed + g.pending}
+                />
               </div>
             ))}
             {!!index && (
@@ -302,7 +391,7 @@ export function MemoryEngine({
                   {tools.done} / {tools.total}
                 </code>
               </div>
-              <Meter done={tools.done} total={tools.total} />
+              <Meter label="Tool index" done={tools.done} total={tools.total} />
             </div>
             <div className="me-actions">
               <MonitorButton
@@ -324,27 +413,88 @@ export function MemoryEngine({
         extra={
           <span className="me-status">
             <Database />
-            {mb(models.reduce((n, m) => n + (m.installed ? m.bytes : 0), 0))} installed
+            {mb(bytes)} installed
           </span>
         }
       >
-        <div className="me-grid">
-          {models.map((m) => {
+        <div className="ms-filter">
+          <Segmented
+            label="Model availability"
+            value={filter}
+            onChange={show}
+            options={[
+              { label: `All ${models.length}`, value: "all" },
+              {
+                label: `Installed ${models.filter((m) => m.installed).length}`,
+                value: "installed",
+              },
+              {
+                label: `Available ${models.filter((m) => !m.installed).length}`,
+                value: "available",
+              },
+            ]}
+          />
+          <span>
+            Model storage · {quota ? Math.round((bytes * 100) / quota) : 0}% of {engine.diskMB} MiB
+          </span>
+        </div>
+        <div className="ms-storage" aria-label="Model storage by profile" role="group">
+          {installed.map((m) => (
+            <span
+              key={m.key}
+              role="img"
+              aria-label={`${labels[m.key]} · ${mb(m.bytes)}`}
+              {...tipProps({
+                title: labels[m.key],
+                rows: [{ label: "On disk", value: mb(m.bytes), color: color(m) }],
+              })}
+              style={{
+                backgroundColor: color(m),
+                width: `${(m.bytes * 100) / Math.max(1, bytes, quota)}%`,
+              }}
+            />
+          ))}
+        </div>
+        {!visible.length && <p>No models in this category.</p>}
+        <div className="me-grid ms-catalog">
+          {visible.map((m) => {
             const running = m.job?.status === "running";
-            const used = [
-              ...(engine.profile === m.key ? ["Memory"] : []),
-              ...(engine.toolProfile === m.key ? ["Tools"] : []),
-            ];
+            const used =
+              data.setup?.required.find((r) => r.key === m.key)?.uses ??
+              (data.setup
+                ? []
+                : [
+                    ...(engine.profile === m.key ? ["Memory"] : []),
+                    ...(engine.toolProfile === m.key ? ["Tools"] : []),
+                  ]);
             return (
-              <article className="me-card" key={m.key} data-on={m.installed}>
+              <article
+                className="me-card"
+                key={m.key}
+                data-on={m.installed}
+                style={{ "--profile": color(m) } as CSSProperties}
+              >
                 <div className="me-line">
                   <span className="me-status">
                     {m.warm ? <Cpu /> : m.installed ? <ShieldCheck /> : <Box />}
-                    {m.warm ? "Warm" : m.installed ? "Installed" : "Available"}
+                    {running
+                      ? m.job?.source === "import"
+                        ? "Importing"
+                        : "Downloading"
+                      : m.warm
+                        ? "Warm"
+                        : m.installed
+                          ? "Installed"
+                          : m.job?.status === "failed"
+                            ? "Failed"
+                            : "Available"}
                   </span>
                   <small>{used.join(" + ")}</small>
                 </div>
-                <strong>{labels[m.key]}</strong>
+                <strong>
+                  <i aria-hidden="true" />
+                  {labels[m.key]}
+                </strong>
                 <code title={m.revision}>
                   {m.repo} · {m.revision.slice(0, 8)}
                 </code>
@@ -352,15 +502,13 @@ export function MemoryEngine({
                   {mb(m.bytes)} · {m.dim} {m.key === "rerank" ? "score" : "dimensions"}
                 </small>
                 {running && m.job && (
-                  <div role="status">
-                    {pct(m.job.done, m.job.total)}% · {mb(m.job.done)}
-                    <Meter done={m.job.done} total={m.job.total} />
-                  </div>
-                )}
-                {m.job?.status === "failed" && (
-                  <MonitorNote tone="warn">
-                    {m.job.error ?? "Install failed. Check files, connection and disk quota."}
-                  </MonitorNote>
+                  <>
+                    <Meter label={`${m.key} transfer`} done={m.job.done} total={m.job.total} />
+                    <small>
+                      {mb(m.job.done)} / {mb(m.job.total)} ·{" "}
+                      {m.job.etaSeconds ? `~${m.job.etaSeconds}s remaining` : "Preparing…"}
+                    </small>
+                  </>
                 )}
                 {m.installed && tests[m.key] && (
                   <span className="me-status">

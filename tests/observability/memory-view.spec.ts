@@ -3,6 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { MemoryStartup } from "../../ui/observability/memory-engine";
 import { MemoryView } from "../../ui/observability/memory";
 import { api, postJson } from "../../ui/observability/api";
 import { toast } from "../../ui/observability/toast-action";
@@ -708,4 +709,68 @@ test("performance separates window metrics from sampled calls, filters and sorts
   await click(button("1h"));
   expect(host.textContent).toContain("No calls in this window");
   expect(host.querySelector(".mp-plot")).toBeNull();
+});
+
+test("startup prompts only for the current host boot and never downloads on its own", async () => {
+  vi.stubGlobal("WebSocket", undefined);
+  const onModels = vi.fn();
+  const renderSetup = async (bootId: string, downloads: boolean, running = false) => {
+    vi.mocked(api).mockResolvedValue({
+      setup: {
+        bootId,
+        phase: running ? "downloading" : "missing",
+        manual: !running,
+        waiting: true,
+        missing: ["mini"],
+        required: [{ key: "mini", uses: ["Memory", "Tools"] }],
+      },
+      engine: { mode: "hybrid", downloads },
+      models: [
+        {
+          key: "mini",
+          bytes: 10000000,
+          installed: false,
+          repo: "test/model",
+          revision: "abc",
+          job: running
+            ? {
+                status: "running",
+                source: "download",
+                startedAt: Date.now() - 2000,
+                elapsedMs: 2000,
+                total: 10000000,
+                done: 5000000,
+              }
+            : undefined,
+        },
+      ],
+      index: { generations: [] },
+      tools: { status: "unavailable", done: 0, total: 10 },
+      toolSearch: true,
+    });
+    await act(async () =>
+      root.render(h(MemoryStartup, { key: `${bootId}-${downloads}`, onModels })),
+    );
+  };
+  try {
+    await renderSetup("boot-a", false);
+    expect(document.body.textContent).toContain("Downloads are disabled");
+    expect(button("Download")).toBeUndefined();
+    expect(button("Import")).toBeDefined();
+    await click(button("Models & indexes"));
+    expect(onModels).toHaveBeenCalledOnce();
+    await renderSetup("boot-a", true);
+    expect(document.body.textContent).not.toContain("Set up memory");
+    await renderSetup("boot-b", true);
+    expect(button("Download")).toBeDefined();
+    await renderSetup("boot-c", true, true);
+    expect(document.body.textContent).toContain("Estimated finish");
+    expect(document.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe(
+      "50",
+    );
+    expect(button("Cancel transfer")).toBeDefined();
+    expect(postJson).not.toHaveBeenCalled();
+  } finally {
+    sessionStorage.removeItem("memory-setup-dismissed");
+  }
 });

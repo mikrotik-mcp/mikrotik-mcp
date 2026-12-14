@@ -144,6 +144,7 @@ import { SimulatorView } from "./simulator";
 import { SchedulesView } from "./schedules";
 import { ExplainView } from "./explain";
 import { AttacksView } from "./attacks";
+import { MemoryStartup } from "./memory-engine";
 import { MemoryView } from "./memory";
 import { FeedbackView } from "./feedback";
 import { AlertsView } from "./alerts";
@@ -1210,6 +1211,7 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
 // ── app ──────────────────────────────────────────────────────────────────────
 function App(): ReactNode {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [modelsRequest, requestModels] = useState(false);
   const [memoryRail, setMemoryRail] = useState<HTMLElement | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapsed();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -2226,6 +2228,8 @@ function App(): ReactNode {
                 {view === "memory" && (
                   <MemoryView
                     initialSection="explorer"
+                    modelsRequested={modelsRequest}
+                    onModelsOpened={() => requestModels(false)}
                     rail={memoryRail}
                     mobile={isMobile}
                     onExit={() => setView("overview")}
@@ -2728,6 +2732,13 @@ function App(): ReactNode {
         onNavigate={setView}
         renderIcon={(id) => <NavIcon name={id} />}
         actions={paletteActions}
+      />
+      <MemoryStartup
+        blocked={!!whatsNew.target || !!selected || paletteOpen}
+        onModels={() => {
+          requestModels(true);
+          setView("memory");
+        }}
       />
       {whatsNew.target && (
         <WhatsNewModal

@@ -789,11 +789,15 @@ const STATE_OPTIONS: { value: StateFilter; label: string }[] = [
 
 export function MemoryView({
   initialSection = "library",
+  modelsRequested,
+  onModelsOpened,
   rail,
   mobile,
   onExit,
 }: {
   initialSection?: "library" | "explorer";
+  modelsRequested?: boolean;
+  onModelsOpened?: () => void;
   rail?: HTMLElement | null;
   mobile?: boolean;
   onExit?: () => void;
@@ -817,8 +821,12 @@ export function MemoryView({
   const [activity, setActivity] = useState<MemoryActivityEntry[]>([]);
   const [version, setVersion] = useState(0);
   const [tab, setTab] = useState<string>(() =>
-    initialSection === "explorer" ? lastPage() : initialSection,
+    modelsRequested ? "models" : initialSection === "explorer" ? lastPage() : initialSection,
   );
+  if (modelsRequested && tab !== "models") setTab("models");
+  useEffect(() => {
+    if (modelsRequested) onModelsOpened?.();
+  }, [modelsRequested, onModelsOpened]);
   const shell = useRef<HTMLDivElement>(null);
   const [mapQuery, setMapQuery] = useState("");
   const exploring = isExplorerView(tab);

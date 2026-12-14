@@ -55,29 +55,6 @@
     color: var(--text-secondary);
     overflow-wrap: anywhere;
   }
-  .me-orbit {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 108px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: radial-gradient(var(--sig-soft), transparent 70%);
-    font-size: 21px;
-  }
-  .me-orbit svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    transform: rotate(-90deg);
-    fill: none;
-    stroke-width: 6;
-    stroke: var(--glass-3);
-  }
-  .me-orbit circle + circle {
-    stroke: var(--sig);
-    stroke-linecap: round;
-  }
   .me-status {
     color: var(--sig);
     font-weight: 550;
@@ -162,17 +139,10 @@
     .me-metrics {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .me-orbit {
-      width: 80px;
-      font-size: 16px;
-    }
   }
   @media (prefers-reduced-motion: no-preference) {
     .me-bar i {
       transition: width 0.38s ease;
-    }
-    .me-orbit circle + circle {
-      transition: stroke-dasharray 0.45s ease;
     }
   }
 }

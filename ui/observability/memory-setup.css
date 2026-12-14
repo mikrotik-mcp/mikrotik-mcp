@@ -1,0 +1,403 @@
+.ms-page,
+.ms-dialog {
+  font-size: 13px;
+  min-width: 0;
+  color: var(--foreground);
+}
+.ms-page > .monitor-panel:first-child .monitor-panel-title {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+}
+.ms-page > .monitor-panel:first-child .monitor-panel-desc {
+  font: 10.5px/1.6 var(--font-mt);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+.ms-page .me-health {
+  padding: 20px 0 2px;
+}
+.ms-page .me-metrics {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 12px;
+}
+.ms-page .me-metrics small {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+.ms-page .me-metrics strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.ms-page .me-bar,
+.ms-setup .me-bar {
+  background: var(--line-2);
+  overflow: hidden;
+  height: 6px;
+}
+.ms-page .me-bar i,
+.ms-setup .me-bar i {
+  background: linear-gradient(90deg, var(--brand), var(--sig));
+}
+.ms-setup {
+  container: setup / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ms-pipeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line-2);
+  background:
+    radial-gradient(ellipse at 2% 20%, var(--sig-soft), transparent 65%), var(--surface-2);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.ms-pipeline > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  padding: 20px 18px;
+  position: relative;
+}
+.ms-pipeline > div + div {
+  border-left: 1px solid var(--line-2);
+}
+.ms-pipeline > div + div::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: calc(50% - 4px);
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--surface-2);
+  border-top: 1px solid var(--line-2);
+  border-right: 1px solid var(--line-2);
+}
+.ms-pipeline strong {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-size: 14px;
+}
+.ms-pipeline small {
+  display: block;
+  font: 11px/1.6 var(--font-mt);
+  color: var(--text-secondary);
+  margin-top: 3px;
+}
+.ms-step-icon {
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  color: var(--success);
+  border-radius: 12px;
+  background: var(--sig-soft);
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+}
+.ms-step-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.ms-pipeline > div:nth-child(2) .ms-step-icon {
+  color: var(--brand);
+  background: var(--acc-soft);
+}
+.ms-pipeline > div:nth-child(3) .ms-step-icon {
+  color: var(--entity-3);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.ms-pipeline > div > svg,
+.ms-pipeline b {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.ms-pipeline b {
+  width: auto;
+  font: 12px var(--font-mt);
+}
+.ms-pipeline > div[data-ready="true"] > svg {
+  color: var(--success);
+}
+.ms-status,
+.ms-guide,
+.ms-transfer {
+  padding: 14px 16px;
+  background: var(--overlay-03);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.ms-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--sig-soft);
+  border-color: color-mix(in srgb, var(--sig) 22%, transparent);
+}
+.ms-status > svg {
+  width: 19px;
+  height: 19px;
+  color: var(--success);
+  flex-shrink: 0;
+}
+.ms-status strong,
+.ms-transfer strong {
+  font-weight: 600;
+}
+.ms-status p,
+.ms-guide p,
+.ms-guide details {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.ms-guide {
+  padding: 0 2px;
+  border: none;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.ms-guide details {
+  margin-top: 5px;
+}
+.ms-guide summary {
+  color: var(--success);
+  font-weight: 550;
+  cursor: pointer;
+}
+.ms-guide details p {
+  margin-top: 6px;
+}
+.ms-guide code,
+.ms-transfer code {
+  font: 11.5px/1.5 var(--font-mt);
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+}
+.ms-transfer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.ms-transfer[data-running="true"] {
+  border-color: color-mix(in srgb, var(--sig) 32%, transparent);
+  background: linear-gradient(112deg, var(--sig-soft), transparent 60%);
+}
+.ms-transfer .me-line strong {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.ms-transfer b {
+  font: 600 19px var(--font-mt);
+  color: var(--success);
+}
+.ms-transfer small,
+.ms-bypass small {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.ms-transfer .me-bar {
+  margin: 3px 0;
+  height: 9px;
+}
+.ms-transfer .me-actions {
+  margin-top: 4px;
+}
+.ms-timing {
+  margin: 4px 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ms-timing dt {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.ms-timing dd {
+  font: 550 13px/1.6 var(--font-mt);
+  margin: 2px 0 0;
+}
+.ms-estimate,
+.ms-bypass,
+.ms-filter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ms-estimate svg {
+  width: 13px;
+  height: 13px;
+}
+.ms-bypass,
+.ms-filter {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.ms-filter {
+  margin-bottom: 16px;
+  color: var(--text-secondary);
+  font: 11px var(--font-mt);
+}
+.ms-storage {
+  display: flex;
+  border-radius: 5px;
+  overflow: hidden;
+  margin: -2px 0 18px;
+  height: 9px;
+  background:
+    repeating-linear-gradient(-50deg, var(--line-2) 0 1px, transparent 1px 5px), var(--surface-2);
+}
+.ms-storage span {
+  min-width: 2px;
+  box-shadow: inset -1px 0 var(--surface-2);
+}
+.ms-storage span:hover {
+  filter: brightness(1.2);
+}
+.ms-catalog.me-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ms-catalog .me-card {
+  position: relative;
+  background: var(--surface-2);
+  border-radius: 14px;
+  padding: 18px;
+  min-width: 0;
+  gap: 9px;
+}
+.ms-catalog .me-card[data-on="true"] {
+  background:
+    radial-gradient(
+      ellipse at 96% 0%,
+      color-mix(in srgb, var(--profile) 14%, transparent),
+      transparent 68%
+    ),
+    var(--surface-2);
+}
+.ms-catalog .me-card strong i {
+  display: inline-block;
+  background: var(--profile);
+  width: 9px;
+  height: 9px;
+  margin: 0 10px 2px 4px;
+  border-radius: 3px;
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--profile) 15%, transparent);
+}
+.ms-catalog .me-card strong {
+  font-size: 16px;
+  margin-top: 3px;
+}
+.ms-catalog .me-card small {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.ms-catalog .me-actions {
+  padding-top: 7px;
+}
+.ms-catalog .me-status,
+.ms-page .monitor-panel-extra .me-status {
+  color: var(--success);
+}
+.ms-catalog code {
+  font: 11px/1.5 var(--font-mt);
+}
+@container setup (max-width:780px) {
+  .ms-pipeline > div {
+    padding: 14px 12px;
+    gap: 8px;
+  }
+  .ms-step-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+  .ms-step-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+  .ms-pipeline strong {
+    font-size: 12.5px;
+  }
+  .ms-pipeline small {
+    font-size: 10px;
+  }
+}
+@container setup (min-width:540px) and (max-width:660px) {
+  .ms-pipeline > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 12px 16px;
+  }
+  .ms-pipeline > div > div {
+    grid-row: 2;
+    grid-column: span 2;
+  }
+  .ms-pipeline small {
+    font-size: 11px;
+  }
+}
+@container setup (max-width:539px) {
+  .ms-pipeline {
+    grid-template-columns: 1fr;
+  }
+  .ms-pipeline > div {
+    padding: 9px 14px;
+    gap: 12px;
+  }
+  .ms-pipeline > div + div {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .ms-pipeline > div + div::before {
+    display: none;
+  }
+  .ms-pipeline small {
+    margin-top: 0;
+    font-size: 11px;
+  }
+  .ms-pipeline strong {
+    font-size: 13px;
+  }
+}
+@container setup (max-width:380px) {
+  .ms-timing {
+    gap: 6px;
+  }
+  .ms-timing dd {
+    font-size: 11.5px;
+  }
+  .ms-status,
+  .ms-transfer {
+    padding: 12px;
+  }
+  .ms-bypass {
+    justify-content: center;
+    text-align: center;
+  }
+}
+@container memory (max-width:1030px) {
+  .ms-catalog.me-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ms-page .me-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container memory (max-width:655px) {
+  .ms-catalog.me-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ms-page .me-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
