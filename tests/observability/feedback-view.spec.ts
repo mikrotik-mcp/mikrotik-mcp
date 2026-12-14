@@ -47,9 +47,10 @@ const page = {
     blockersOpen: 0,
     totalOccurrences: 2,
     totalIssues: 2,
-    topOperations: [],
-    byImpact: {},
-    byKind: {},
+    topOperations: [{ operation: "get_system_clock", issues: 2, occurrences: 2 }],
+    byImpact: { friction: 2 },
+    byKind: { bug: 2 },
+    repeatOccurrencesSaved: 0,
   },
 };
 beforeEach(async () => {
@@ -84,17 +85,47 @@ async function drag(card: Element, target: Element) {
     });
   }
 }
-test("feedback starts on the adaptive board, keeps four drop targets and can switch to the queue", async () => {
+test("feedback only offers the adaptive board with four drop targets", async () => {
   expect(host.querySelector(".fb-board")?.getAttribute("data-focus")).toBe("true");
   expect(host.querySelectorAll(".fb-lane")).toHaveLength(4);
   expect(lane("open").querySelectorAll(".fb-card")).toHaveLength(2);
   expect(host.querySelectorAll('[data-slot="copy-button"]')).toHaveLength(2);
-  const queue = [...host.querySelectorAll("button")].find(
-    (el) => el.textContent?.trim() === "Queue",
+  expect(host.querySelector(".feedback-queue")).toBeNull();
+  expect(host.textContent).not.toContain("Queue");
+  expect(host.querySelector('[aria-label="View mode"]')).toBeNull();
+  expect(vi.mocked(api).mock.calls[0]?.[0]).toContain("status=all");
+});
+test("report mix filters the board without changing the global totals", async () => {
+  const bug = host.querySelector<HTMLButtonElement>(".fb-legend [data-group=bug]")!;
+  vi.mocked(api).mockResolvedValue({ ...page, items: [], total: 0 });
+  await act(async () => bug.click());
+  expect(vi.mocked(api).mock.calls.at(-1)?.[0]).toContain("kind=bug");
+  expect(bug.getAttribute("aria-pressed")).toBe("true");
+  expect(host.querySelector(".fb-outcomes dd")?.textContent).toBe("2");
+  await act(async () => bug.click());
+  expect(vi.mocked(api).mock.calls.at(-1)?.[0]).not.toContain("kind=");
+  expect(bug.getAttribute("aria-pressed")).toBe("false");
+});
+test("the breakdown toggles on mobile and supports impact and operation filters", async () => {
+  const toggle = host.querySelector<HTMLButtonElement>(".fb-stats-toggle")!;
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  await act(async () =>
+    host.querySelectorAll<HTMLButtonElement>('.fb-breakdown [role="radio"]')[1]!.click(),
+  );
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>(".fb-legend [data-group=friction]")!.click(),
+  );
+  await act(async () => host.querySelector<HTMLButtonElement>(".fb-ranking button")!.click());
+  const url = vi.mocked(api).mock.calls.at(-1)?.[0];
+  expect(url).toContain("impact=friction");
+  expect(url).toContain("operation=get_system_clock");
+  const clear = [...host.querySelectorAll("button")].find(
+    (el) => el.textContent?.trim() === "Clear filters",
   )!;
-  await act(async () => queue.click());
-  expect(host.querySelector(".feedback-queue")).toBeTruthy();
-  expect(host.querySelector(".fb-board")).toBeNull();
+  await act(async () => clear.click());
+  expect(vi.mocked(api).mock.calls.at(-1)?.[0]).not.toMatch(/impact=|operation=/);
 });
 test("dropping a selection in Resolved requests a single batch with memory sync", async () => {
   vi.mocked(postJson).mockResolvedValue({ ok: true, updatedCount: 2 });

@@ -1,13 +1,12 @@
 import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, DragEvent, FormEvent, ReactElement, ReactNode } from "react";
+import type { DragEvent, FormEvent, ReactElement, ReactNode } from "react";
 import {
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Columns3,
   CircleDashed,
   CircleDotDashed,
   CircleCheck,
@@ -26,8 +25,6 @@ import {
   GripVertical,
   History,
   Layers,
-  List,
-  MessageSquarePlus,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -49,7 +46,7 @@ import type {
 } from "../../src/feedback/types";
 import { feedbackImpacts, feedbackKinds, feedbackStatuses } from "../../src/feedback/types";
 import { api, deleteJson, postJson, withToken } from "./api";
-import { CopyButton, HBars } from "./atoms";
+import { CopyButton } from "./atoms";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,26 +75,20 @@ import {
   MonitorDialog,
   MonitorEmpty,
   MonitorNote,
-  MonitorPanel,
   MonitorSearch,
   MonitorSelect,
-  MonitorTabs,
   Segmented,
   StatusBadge,
   StatusDot,
 } from "./monitoring-ui";
 import type { Tone } from "./monitoring-ui";
 import { toast } from "./toast-action";
-import { PaneDivider, usePaneSize } from "./pane-divider";
 import "./monitoring.css";
 import "./feedback.css";
 
-const LIST_PAGE_SIZE = 24;
 const BOARD_PAGE_SIZE = 100;
 
-type ViewMode = "board" | "list";
 type SwimlaneBy = "none" | "impact" | "kind" | "device";
-type StatusTab = FeedbackStatus | "all";
 type SortBy = "occurrences" | "recent" | "impact" | "first_seen";
 
 const KIND_LABELS: Record<FeedbackKind, string> = {
@@ -760,20 +751,205 @@ function NewFeedbackDialog({
   );
 }
 
+type Breakdown = "category" | "impact";
+
+// The summary covers all reports, even when the board is filtered or paginated.
+function FeedbackStats({
+  summary,
+  category,
+  impact,
+  operation,
+  onFilter,
+}: {
+  summary?: FeedbackSummary;
+  category: string;
+  impact: string;
+  operation: string;
+  onFilter: (field: Breakdown | "operation", value: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [dimension, setDimension] = useState<Breakdown>("category");
+  const total = summary?.totalIssues ?? 0;
+  const rate = summary && total ? (100 * summary.resolvedIssues) / total : null;
+  const selected = dimension === "category" ? category : impact;
+  const entries = (
+    dimension === "category"
+      ? feedbackKinds.map((key) => ({
+          key,
+          label: KIND_LABELS[key],
+          count: summary?.byKind[key] ?? 0,
+        }))
+      : feedbackImpacts.map((key) => ({
+          key,
+          label: IMPACT_LABELS[key],
+          count: summary?.byImpact[key] ?? 0,
+        }))
+  )
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count);
+  const leaders = summary?.topOperations.slice(0, 3) ?? [];
+  const repeats = summary?.repeatOccurrencesSaved ?? 0;
+
+  return (
+    <section
+      className="fb-stats"
+      aria-label="All feedback statistics"
+      data-expanded={expanded || undefined}
+    >
+      <div className="fb-outcomes">
+        <div
+          className="fb-dial"
+          role="img"
+          aria-label={
+            rate == null ? "No resolution rate yet" : `Resolution rate ${Math.round(rate)}%`
+          }
+        >
+          <svg viewBox="0 0 120 108" aria-hidden="true">
+            <path
+              d="M 22 98 A 54 54 0 1 1 98 98"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="5"
+              pathLength="120"
+              strokeDasharray="1 1.5"
+            />
+            <g fill="none" strokeWidth="8" strokeLinecap="round">
+              <path d="M 28 92 A 45.25 45.25 0 1 1 92 92" stroke="var(--line-2)" />
+              <path
+                className="fb-sweep"
+                d="M 28 92 A 45.25 45.25 0 1 1 92 92"
+                pathLength="100"
+                stroke="var(--success)"
+                strokeDasharray="100"
+                strokeDashoffset={100 - (rate ?? 0)}
+                opacity={rate ? 1 : 0}
+              />
+            </g>
+          </svg>
+          <strong>
+            {rate == null ? (
+              "—"
+            ) : (
+              <>
+                <RollingNumber value={Math.round(rate)} />%
+              </>
+            )}
+          </strong>
+          <span>Resolved</span>
+        </div>
+        <dl>
+          {(
+            [
+              ["Reports", summary?.totalIssues, Files],
+              ["Resolved", summary?.resolvedIssues, CircleCheck],
+              [
+                "Awaiting resolution",
+                summary && summary.openIssues + summary.inProgressIssues,
+                Timer,
+              ],
+              ["Active blockers", summary?.blockersOpen, TriangleAlert],
+            ] as const
+          ).map(([label, count, Icon]) => (
+            <div key={label} data-alert={(label === "Active blockers" && !!count) || undefined}>
+              <dt>
+                <Icon aria-hidden="true" />
+                {label}
+              </dt>
+              <dd>{count == null ? "—" : <RollingNumber value={count} />}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <button
+        type="button"
+        className="fb-stats-toggle"
+        aria-expanded={expanded}
+        aria-controls="fb-breakdown fb-ranking"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <Radio aria-hidden="true" />
+        <span>{summary?.totalOccurrences ?? "—"} sightings</span>
+        {expanded ? "Hide breakdown" : "Show breakdown"} <ChevronDown aria-hidden="true" />
+      </button>
+      <div className="fb-breakdown" id="fb-breakdown">
+        <div className="fb-stats-head">
+          <h2>Report mix</h2>
+          <Segmented
+            label="Report breakdown"
+            value={dimension}
+            onChange={setDimension}
+            options={[
+              { label: "Category", value: "category" },
+              { label: "Impact", value: "impact" },
+            ]}
+          />
+        </div>
+        <div className="fb-ribbon" aria-hidden="true">
+          {entries.map(({ key, count }) => (
+            <i key={key} data-group={key} style={{ flexGrow: count }} />
+          ))}
+        </div>
+        <div className="fb-legend">
+          {entries.map(({ key, label, count }) => (
+            <button
+              type="button"
+              key={key}
+              data-group={key}
+              aria-pressed={selected === key}
+              title={`Filter by ${label} · ${Math.round((100 * count) / total)}%`}
+              onClick={() => onFilter(dimension, selected === key ? "all" : key)}
+            >
+              <i aria-hidden="true" />
+              <span>{label}</span>
+              <b>{count}</b>
+            </button>
+          ))}
+        </div>
+        {summary && !total && <p>No reports yet</p>}
+      </div>
+      <div className="fb-ranking" id="fb-ranking">
+        <div className="fb-stats-head">
+          <h2>
+            <Radio aria-hidden="true" /> Sightings{" "}
+            <b>{summary ? <RollingNumber value={summary.totalOccurrences} /> : "—"}</b>
+          </h2>
+          {summary && (
+            <span>
+              {repeats} {repeats === 1 ? "repeat" : "repeats"}
+            </span>
+          )}
+        </div>
+        {leaders.map((op) => (
+          <button
+            key={op.operation}
+            type="button"
+            aria-pressed={op.operation === operation}
+            disabled={op.operation === "(general)"}
+            title={`${op.operation} · ${op.issues} ${op.issues === 1 ? "report" : "reports"} · ${op.occurrences} ${op.occurrences === 1 ? "sighting" : "sightings"}`}
+            onClick={() => onFilter("operation", op.operation === operation ? "" : op.operation)}
+          >
+            <span>{op.operation}</span>
+            <i aria-hidden="true">
+              <i style={{ width: `${(100 * op.occurrences) / leaders[0]!.occurrences}%` }} />
+            </i>
+            <b>{op.occurrences}</b>
+          </button>
+        ))}
+        {summary && !leaders.length && <p>No tool sightings yet</p>}
+      </div>
+    </section>
+  );
+}
+
 export function FeedbackView(): ReactNode {
   const [page, setPage] = useState<FeedbackListResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const [viewMode, setViewMode] = useState<ViewMode>("board");
-  const queuePane = usePaneSize("mt-feedback-queue-percent", 36, 28, 55);
-  const [readingId, setReadingId] = useState<number | null>(null);
-  const backToQueue = useRef<HTMLButtonElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [swimlaneBy, setSwimlaneBy] = useState<SwimlaneBy>("none");
 
-  const [statusTab, setStatusTab] = useState<StatusTab>("all");
   const [kindFilter, setKindFilter] = useState<string>("all");
   const [impactFilter, setImpactFilter] = useState<string>("all");
   const [operationFilter, setOperationFilter] = useState<string>("");
@@ -825,8 +1001,6 @@ export function FeedbackView(): ReactNode {
   const [createInitialStatus, setCreateInitialStatus] = useState<FeedbackStatus>("open");
 
   const parsedSearch = useMemo(() => parseSmartQuery(query), [query]);
-  const pageSize = viewMode === "board" ? BOARD_PAGE_SIZE : LIST_PAGE_SIZE;
-  const effectiveStatusParam = viewMode === "board" ? "all" : statusTab;
 
   const refresh = () => {
     setLoading(true);
@@ -838,9 +1012,9 @@ export function FeedbackView(): ReactNode {
     const abort = new AbortController();
     const load = async () => {
       const params = new URLSearchParams({
-        status: effectiveStatusParam,
+        status: "all",
         sort,
-        limit: String(pageSize),
+        limit: String(BOARD_PAGE_SIZE),
         offset: String(offset),
       });
       if (kindFilter !== "all") params.set("kind", kindFilter);
@@ -868,18 +1042,7 @@ export function FeedbackView(): ReactNode {
     };
     void load();
     return () => abort.abort();
-  }, [
-    effectiveStatusParam,
-    kindFilter,
-    impactFilter,
-    operationFilter,
-    parsedSearch.plainQuery,
-    sort,
-    offset,
-    pageSize,
-    viewMode,
-    version,
-  ]);
+  }, [kindFilter, impactFilter, operationFilter, parsedSearch.plainQuery, sort, offset, version]);
 
   useEffect(() => {
     if (activeId === null) return;
@@ -939,7 +1102,6 @@ export function FeedbackView(): ReactNode {
     [rawItems, parsedSearch.tokens, deviceFilter, rosFilter, quickPresets],
   );
 
-  const reading = items.find((item) => item.id === readingId) ?? items[0];
   const activeIndex = activeId !== null ? items.findIndex((i) => i.id === activeId) : -1;
   const currentDetail = activeId !== null && detailData?.issue.id === activeId ? detailData : null;
   const activeIssueBase =
@@ -956,8 +1118,7 @@ export function FeedbackView(): ReactNode {
     Boolean(operationFilter) ||
     deviceFilter !== "all" ||
     rosFilter !== "all" ||
-    quickPresets.size > 0 ||
-    (viewMode === "list" && statusTab !== "all");
+    quickPresets.size > 0;
 
   const clearAllFilters = () => {
     setQuery("");
@@ -967,7 +1128,6 @@ export function FeedbackView(): ReactNode {
     setDeviceFilter("all");
     setRosFilter("all");
     setQuickPresets(new Set());
-    if (viewMode === "list") setStatusTab("all");
     setOffset(0);
   };
 
@@ -1368,11 +1528,6 @@ export function FeedbackView(): ReactNode {
       setBusy(false);
     }
   };
-
-  const openIssuesCount = (summary?.openIssues ?? 0) + (summary?.inProgressIssues ?? 0);
-  const resolutionRate = summary?.totalIssues
-    ? Math.round((100 * summary.resolvedIssues) / summary.totalIssues)
-    : null;
 
   const swimlaneGroups = useMemo(() => {
     if (swimlaneBy === "none") {
@@ -1775,12 +1930,7 @@ export function FeedbackView(): ReactNode {
   };
 
   return (
-    <div
-      className="feedback-desk"
-      data-reading={
-        (viewMode === "list" && readingId != null && readingId === reading?.id) || undefined
-      }
-    >
+    <div className="feedback-desk">
       <header className="feedback-heading">
         <div>
           <h1>Feedback</h1>
@@ -1808,40 +1958,18 @@ export function FeedbackView(): ReactNode {
         </div>
       </header>
 
-      <dl className="feedback-ledger" aria-label="Feedback totals">
-        <div className="fb-resolution">
-          <dt>Resolution rate</dt>
-          <dd>
-            {resolutionRate === null ? (
-              "—"
-            ) : (
-              <>
-                <RollingNumber value={resolutionRate} />%
-              </>
-            )}
-          </dd>
-          <div className="fb-meter" aria-hidden="true">
-            <i style={{ width: `${resolutionRate ?? 0}%` }} />
-          </div>
-        </div>
-        {(
-          [
-            ["Reports", summary?.totalIssues, Files],
-            ["Awaiting resolution", summary ? openIssuesCount : undefined, Timer],
-            ["Active blockers", summary?.blockersOpen, TriangleAlert],
-            ["Resolved", summary?.resolvedIssues, CircleCheck],
-            ["Sightings", summary?.totalOccurrences, Radio],
-          ] as const
-        ).map(([label, count, Icon]) => (
-          <div key={label} data-alert={(label === "Active blockers" && !!count) || undefined}>
-            <dt>
-              <Icon aria-hidden="true" />
-              {label}
-            </dt>
-            <dd>{count == null ? "—" : <RollingNumber value={count} />}</dd>
-          </div>
-        ))}
-      </dl>
+      <FeedbackStats
+        summary={summary}
+        category={kindFilter}
+        impact={impactFilter}
+        operation={operationFilter}
+        onFilter={(field, value) => {
+          if (field === "operation") setOperationFilter(value);
+          else if (field === "category") setKindFilter(value);
+          else setImpactFilter(value);
+          setOffset(0);
+        }}
+      />
 
       {error && (
         <MonitorNote tone="bad" role="alert">
@@ -1856,33 +1984,6 @@ export function FeedbackView(): ReactNode {
 
       <section className="feedback-tools" aria-label="Feedback controls">
         <div className="feedback-toolbar">
-          <Segmented
-            label="View mode"
-            value={viewMode}
-            onChange={(mode) => {
-              setViewMode(mode);
-              setOffset(0);
-              setDraggingIds([]);
-            }}
-            options={[
-              {
-                value: "board",
-                label: (
-                  <span>
-                    <Columns3 aria-hidden="true" /> Board
-                  </span>
-                ),
-              },
-              {
-                value: "list",
-                label: (
-                  <span>
-                    <List aria-hidden="true" /> Queue
-                  </span>
-                ),
-              },
-            ]}
-          />
           <MonitorSearch
             className="feedback-search"
             label="Search reports or filter by token"
@@ -1904,6 +2005,22 @@ export function FeedbackView(): ReactNode {
             {hasAnyFilter && <span aria-label="Filters active"> •</span>}
           </button>
         </div>
+        {!filtersOpen && (operationFilter || kindFilter !== "all" || impactFilter !== "all") && (
+          <div className="feedback-actions">
+            {kindFilter !== "all" && (
+              <span className="fb-filter-pill">{KIND_LABELS[kindFilter as FeedbackKind]}</span>
+            )}
+            {impactFilter !== "all" && (
+              <span className="fb-filter-pill">
+                {IMPACT_LABELS[impactFilter as FeedbackImpact]}
+              </span>
+            )}
+            {operationFilter && <span className="fb-filter-pill truncate">{operationFilter}</span>}
+            <MonitorButton size="sm" variant="ghost" icon={<X />} onClick={clearAllFilters}>
+              Clear filters
+            </MonitorButton>
+          </div>
+        )}
         <div id="feedback-filters" hidden={!filtersOpen} className="feedback-filters">
           <div className="flex flex-wrap items-center gap-2">
             <MonitorSelect
@@ -1958,19 +2075,17 @@ export function FeedbackView(): ReactNode {
                 ]}
               />
             )}
-            {viewMode === "board" && (
-              <MonitorSelect
-                label="Swimlanes"
-                value={swimlaneBy}
-                onChange={(v) => setSwimlaneBy(v as SwimlaneBy)}
-                options={[
-                  { value: "none", label: "Swimlanes: None" },
-                  { value: "impact", label: "Group by Impact" },
-                  { value: "kind", label: "Group by Category" },
-                  { value: "device", label: "Group by Router" },
-                ]}
-              />
-            )}
+            <MonitorSelect
+              label="Swimlanes"
+              value={swimlaneBy}
+              onChange={(v) => setSwimlaneBy(v as SwimlaneBy)}
+              options={[
+                { value: "none", label: "Swimlanes: None" },
+                { value: "impact", label: "Group by Impact" },
+                { value: "kind", label: "Group by Category" },
+                { value: "device", label: "Group by Router" },
+              ]}
+            />
             <Segmented
               label="Sort feedback"
               value={sort}
@@ -2096,7 +2211,7 @@ export function FeedbackView(): ReactNode {
             {summary && summary.topOperations.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] text-muted-foreground">Hotspots:</span>
-                {summary.topOperations.slice(0, 4).map((op) => {
+                {summary.topOperations.map((op) => {
                   if (op.operation === "(general)") return null;
                   const active = operationFilter === op.operation;
                   return (
@@ -2213,459 +2328,134 @@ export function FeedbackView(): ReactNode {
         )}
       </section>
 
-      {/* VIEW 1: JIRA KANBAN BOARD WITH DRAG & DROP */}
-      {viewMode === "board" ? (
-        <div className="flex flex-col gap-4">
-          {loading && !page ? (
-            <LoadingState label="Loading feedback board" layout="cards" />
-          ) : (
-            swimlaneGroups.map((group) => (
-              <div
-                key={group.id}
-                className={swimlaneBy !== "none" ? "fb-swimlane" : "flex flex-col gap-2"}
-              >
-                {swimlaneBy !== "none" && (
-                  <div className="flex items-center justify-between gap-2 px-1">
-                    <div className="flex items-center gap-2">
-                      <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      <strong className="text-sm font-semibold">{group.label}</strong>
-                      <span className="monitor-chip font-mono text-xs">
-                        {group.items.length} {group.items.length === 1 ? "issue" : "issues"}
-                      </span>
-                    </div>
+      <div className="flex flex-col gap-4">
+        {loading && !page ? (
+          <LoadingState label="Loading feedback board" layout="cards" />
+        ) : (
+          swimlaneGroups.map((group) => (
+            <div
+              key={group.id}
+              className={swimlaneBy !== "none" ? "fb-swimlane" : "flex flex-col gap-2"}
+            >
+              {swimlaneBy !== "none" && (
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <div className="flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    <strong className="text-sm font-semibold">{group.label}</strong>
+                    <span className="monitor-chip font-mono text-xs">
+                      {group.items.length} {group.items.length === 1 ? "issue" : "issues"}
+                    </span>
                   </div>
-                )}
-
-                <ScrollArea className="fb-board-scroll" orientation="horizontal">
-                  <div
-                    className="fb-board"
-                    role="region"
-                    aria-label="Feedback Kanban board"
-                    data-focus={new Set(group.items.map((i) => i.status)).size === 1 || undefined}
-                    data-grouped={swimlaneBy !== "none" || undefined}
-                  >
-                    {feedbackStatuses.map((status) => {
-                      const cards = group.items.filter((i) => i.status === status);
-                      const selected = cards.filter((i) => selectedIds.has(i.id)).length;
-                      const sightings = cards.reduce((sum, i) => sum + i.occurrences, 0);
-                      const title = STATUS_LABELS[status];
-                      const Icon = LANE_ICONS[status];
-                      return (
-                        <Column
-                          key={status}
-                          column={{ id: status, title, cards }}
-                          renderCard={renderKanbanCard}
-                          draggingIds={draggingIds}
-                          onDrop={handleLaneDrop}
-                          icon={<Icon className="fb-stage-icon" aria-hidden="true" />}
-                          controls={
-                            <>
-                              {!!cards.length && (
-                                <span className="fb-sightings" title="Total sightings">
-                                  <Radio />
-                                  {sightings}
-                                </span>
-                              )}
-                              {!!cards.length && (
-                                <Checkbox
-                                  checked={
-                                    selected === 0
-                                      ? false
-                                      : selected === cards.length
-                                        ? true
-                                        : "indeterminate"
-                                  }
-                                  onCheckedChange={() => toggleSelectColumn(cards)}
-                                  aria-label={`Select all in ${title}`}
-                                />
-                              )}
-                              <MonitorButton
-                                variant="ghost"
-                                size="sm"
-                                aria-label={`File feedback in ${title}`}
-                                title={`File feedback in ${title}`}
-                                onClick={() => {
-                                  setCreateInitialStatus(status);
-                                  setCreating(true);
-                                }}
-                                icon={<Plus />}
-                              />
-                            </>
-                          }
-                          empty={
-                            <div className="fb-vacant">
-                              <Icon aria-hidden="true" />
-                              <strong>No reports</strong>
-                              <span>{LANE_SUBTITLES[status]}</span>
-                            </div>
-                          }
-                          dropHint={
-                            <>
-                              Move{" "}
-                              {draggingIds.length > 1
-                                ? `${draggingIds.length} reports`
-                                : `#${draggingIds[0]}`}{" "}
-                              to {title}
-                              {status === "resolved" ? " and sync Memory" : ""}
-                            </>
-                          }
-                        />
-                      );
-                    })}
-                  </div>
-                </ScrollArea>
-              </div>
-            ))
-          )}
-          {!swimlaneGroups.length && !loading && <MonitorEmpty title="No matching reports" />}
-          {page && (page.total > BOARD_PAGE_SIZE || offset > 0) && (
-            <div className="feedback-actions">
-              <MonitorButton
-                size="sm"
-                disabled={loading || !offset}
-                icon={<ChevronLeft />}
-                onClick={() => setOffset(Math.max(0, offset - BOARD_PAGE_SIZE))}
-              >
-                Previous
-              </MonitorButton>
-              <span>
-                {page.items.length ? `${offset + 1}–${offset + page.items.length}` : "0"} of{" "}
-                {page.total}
-              </span>
-              <MonitorButton
-                size="sm"
-                disabled={loading || offset + page.items.length >= page.total}
-                icon={<ChevronRight />}
-                onClick={() => setOffset(offset + BOARD_PAGE_SIZE)}
-              >
-                Next
-              </MonitorButton>
-            </div>
-          )}
-        </div>
-      ) : (
-        /* The queue and reading pane share the same filtered page of issues. */
-        <>
-          <MonitorTabs
-            label="Feedback status filter"
-            value={statusTab}
-            onChange={(v) => {
-              setStatusTab(v);
-              setOffset(0);
-            }}
-            tabs={[
-              { value: "all", label: "All issues", count: summary?.totalIssues },
-              { value: "open", label: "Open", count: summary?.openIssues },
-              { value: "in_progress", label: "In progress", count: summary?.inProgressIssues },
-              { value: "resolved", label: "Resolved", count: summary?.resolvedIssues },
-              { value: "wont_fix", label: "Won’t fix", count: summary?.wontFixIssues },
-            ]}
-          />
-
-          <div
-            className="feedback-workspace"
-            style={{ "--queue-width": `${queuePane.size}%` } as CSSProperties}
-          >
-            <section className="feedback-queue" id="feedback-queue" aria-label="Report queue">
-              <header className="feedback-pane-head">
-                <h2>Report queue</h2>
-                <span>{page ? page.total.toLocaleString() : "—"}</span>
-              </header>
-              {loading && !page && (
-                <div className="px-[18px] pb-3.5 pt-3">
-                  <LoadingState label="Loading feedback queue" layout="cards" />
                 </div>
               )}
 
-              <PanelScrollArea className="feedback-queue-scroll" orientation="vertical">
-                <div className="feedback-rows" aria-busy={loading}>
-                  {!loading && items.length === 0 ? (
-                    <MonitorEmpty
-                      icon={<MessageSquarePlus aria-hidden="true" />}
-                      title="No matching feedback reports"
-                      action={
-                        hasAnyFilter && (
-                          <MonitorButton size="sm" onClick={clearAllFilters}>
-                            Clear filters
-                          </MonitorButton>
-                        )
-                      }
-                    >
-                      {hasAnyFilter
-                        ? "No feedback issues matched your current search tokens or quick filters."
-                        : "When AI agents call submit_feedback on a missing capability, bug, or confusing parameter, deduplicated issues appear here."}
-                    </MonitorEmpty>
-                  ) : (
-                    items.map((item) => {
-                      const isSelected = selectedIds.has(item.id);
-                      return renderIssueContextMenu(
-                        item,
-                        <article
-                          className="feedback-row"
-                          data-current={reading?.id === item.id || undefined}
-                        >
-                          <div className="feedback-row-meta">
-                            <span
-                              onPointerDown={(ev) => {
-                                shiftHeldRef.current = ev.shiftKey;
-                              }}
-                            >
+              <ScrollArea className="fb-board-scroll" orientation="horizontal">
+                <div
+                  className="fb-board"
+                  role="region"
+                  aria-label="Feedback Kanban board"
+                  data-focus={new Set(group.items.map((i) => i.status)).size === 1 || undefined}
+                  data-grouped={swimlaneBy !== "none" || undefined}
+                >
+                  {feedbackStatuses.map((status) => {
+                    const cards = group.items.filter((i) => i.status === status);
+                    const selected = cards.filter((i) => selectedIds.has(i.id)).length;
+                    const sightings = cards.reduce((sum, i) => sum + i.occurrences, 0);
+                    const title = STATUS_LABELS[status];
+                    const Icon = LANE_ICONS[status];
+                    return (
+                      <Column
+                        key={status}
+                        column={{ id: status, title, cards }}
+                        renderCard={renderKanbanCard}
+                        draggingIds={draggingIds}
+                        onDrop={handleLaneDrop}
+                        icon={<Icon className="fb-stage-icon" aria-hidden="true" />}
+                        controls={
+                          <>
+                            {!!cards.length && (
+                              <span className="fb-sightings" title="Total sightings">
+                                <Radio />
+                                {sightings}
+                              </span>
+                            )}
+                            {!!cards.length && (
                               <Checkbox
-                                checked={isSelected}
-                                onCheckedChange={() => toggleSelect(item.id)}
-                                aria-label={`Select report #${item.id}`}
+                                checked={
+                                  selected === 0
+                                    ? false
+                                    : selected === cards.length
+                                      ? true
+                                      : "indeterminate"
+                                }
+                                onCheckedChange={() => toggleSelectColumn(cards)}
+                                aria-label={`Select all in ${title}`}
                               />
-                            </span>
-                            <span>#{item.id}</span>
-                            <span data-col="kind" title={KIND_LABELS[item.kind]}>
-                              {KIND_LABELS[item.kind]}
-                            </span>
-                            <RowMore />
+                            )}
+                            <MonitorButton
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`File feedback in ${title}`}
+                              title={`File feedback in ${title}`}
+                              onClick={() => {
+                                setCreateInitialStatus(status);
+                                setCreating(true);
+                              }}
+                              icon={<Plus />}
+                            />
+                          </>
+                        }
+                        empty={
+                          <div className="fb-vacant">
+                            <Icon aria-hidden="true" />
+                            <strong>No reports</strong>
+                            <span>{LANE_SUBTITLES[status]}</span>
                           </div>
-                          <button
-                            className="feedback-row-open"
-                            id={`feedback-report-${item.id}`}
-                            type="button"
-                            aria-current={reading?.id === item.id || undefined}
-                            onClick={() => {
-                              setReadingId(item.id);
-                              requestAnimationFrame(() => {
-                                if (backToQueue.current?.offsetWidth) backToQueue.current.focus();
-                              });
-                            }}
-                          >
-                            <strong>
-                              <FormattedFeedbackText text={item.title} />
-                            </strong>
-                            <span>
-                              <StatusDot tone={statusTone(item.status)} />
-                              {STATUS_LABELS[item.status]}
-                              <time dateTime={new Date(item.lastSeenAt).toISOString()}>
-                                {formatAgo(item.lastSeenAt)}
-                              </time>
-                            </span>
-                          </button>
-                        </article>,
-                      );
-                    })
-                  )}
+                        }
+                        dropHint={
+                          <>
+                            Move{" "}
+                            {draggingIds.length > 1
+                              ? `${draggingIds.length} reports`
+                              : `#${draggingIds[0]}`}{" "}
+                            to {title}
+                            {status === "resolved" ? " and sync Memory" : ""}
+                          </>
+                        }
+                      />
+                    );
+                  })}
                 </div>
-              </PanelScrollArea>
-
-              <div className="monitor-foot" aria-live="polite">
-                <StatusDot tone="default" />
-                <span>{loading ? "Refreshing feedback…" : "Reports"}</span>
-                <span className="flex-1" />
-                {page && (
-                  <span className="tabular-nums">
-                    {page.total
-                      ? `${offset + 1}–${Math.min(offset + LIST_PAGE_SIZE, page.total)} of ${page.total}`
-                      : "0 of 0"}
-                  </span>
-                )}
-                {page && page.total > LIST_PAGE_SIZE && (
-                  <>
-                    <MonitorButton
-                      variant="ghost"
-                      size="sm"
-                      disabled={offset === 0 || loading}
-                      onClick={() => setOffset((v) => Math.max(0, v - LIST_PAGE_SIZE))}
-                      icon={<ChevronLeft aria-hidden="true" />}
-                    >
-                      Previous
-                    </MonitorButton>
-                    <MonitorButton
-                      variant="ghost"
-                      size="sm"
-                      disabled={offset + LIST_PAGE_SIZE >= page.total || loading}
-                      onClick={() => setOffset((v) => v + LIST_PAGE_SIZE)}
-                      icon={<ChevronRight aria-hidden="true" />}
-                    >
-                      Next
-                    </MonitorButton>
-                  </>
-                )}
-              </div>
-            </section>
-            <PaneDivider
-              pane={queuePane}
-              label="Resize report queue"
-              controls="feedback-queue"
-              percent
-            />
-            <section className="feedback-reader" aria-label="Report preview">
-              {reading ? (
-                <>
-                  <header className="feedback-pane-head">
-                    <button
-                      type="button"
-                      className="feedback-back"
-                      ref={backToQueue}
-                      onClick={() => {
-                        setReadingId(null);
-                        requestAnimationFrame(() =>
-                          document.getElementById(`feedback-report-${reading.id}`)?.focus(),
-                        );
-                      }}
-                    >
-                      <ChevronLeft aria-hidden="true" />
-                      Queue
-                    </button>
-                    <span className="feedback-record-id">Report #{reading.id}</span>
-                    <StatusBadge tone={statusTone(reading.status)} quiet>
-                      {STATUS_LABELS[reading.status]}
-                    </StatusBadge>
-                  </header>
-                  <PanelScrollArea className="feedback-detail-scroll" key={reading.id}>
-                    <div className="feedback-paper">
-                      <div className="feedback-byline">
-                        {KIND_LABELS[reading.kind]}
-                        <span>·</span>
-                        {IMPACT_LABELS[reading.impact]}
-                      </div>
-                      <h2>
-                        <FormattedFeedbackText text={reading.title} />
-                      </h2>
-                      {reading.operation && (
-                        <button
-                          className="feedback-path"
-                          type="button"
-                          title="Filter by this operation"
-                          onClick={() => {
-                            setOperationFilter(reading.operation!);
-                            setOffset(0);
-                          }}
-                        >
-                          {reading.operation}
-                        </button>
-                      )}
-                      <section className="feedback-problem">
-                        <h3>Report</h3>
-                        <p>
-                          <FormattedFeedbackText text={reading.detail} />
-                        </p>
-                      </section>
-                      {(
-                        [
-                          ["Resolution", reading.resolutionNote],
-                          ["Workaround", reading.workaround],
-                          ["Suggested fix", reading.suggestedFix],
-                        ] as const
-                      ).map(
-                        ([label, value]) =>
-                          value && (
-                            <section key={label} className="feedback-fix">
-                              <h3>{label}</h3>
-                              <p>
-                                <FormattedFeedbackText text={value} />
-                              </p>
-                            </section>
-                          ),
-                      )}
-                      <div className="feedback-provenance">
-                        <span>
-                          Last seen <b>{formatAgo(reading.lastSeenAt)}</b>
-                        </span>
-                        <span>
-                          Sightings <b>{reading.occurrences.toLocaleString()}</b>
-                        </span>
-                        {reading.fixedInVersion && (
-                          <span>
-                            Fixed in <b>{reading.fixedInVersion}</b>
-                          </span>
-                        )}
-                        {reading.memoryFactId && (
-                          <span>
-                            Memory <b>#{reading.memoryFactId}</b>
-                          </span>
-                        )}
-                      </div>
-                      <div className="feedback-actions">
-                        <MonitorButton onClick={() => setActiveId(reading.id)}>
-                          Open details
-                        </MonitorButton>
-                        <CopyButton label="Copy AI prompt" text={buildAiFixPrompt(reading)} />
-                        <MonitorButton
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => void submitGithubIssue(reading.id)}
-                        >
-                          {reading.githubIssueUrl ? "GitHub issue" : "Submit GitHub issue"}
-                        </MonitorButton>
-                      </div>
-                    </div>
-                  </PanelScrollArea>
-                </>
-              ) : (
-                <div className="feedback-blank">
-                  {loading ? "Loading report…" : "No report selected"}
-                </div>
-              )}
-            </section>
-          </div>
-          <details className="feedback-analytics">
-            <summary>Feedback analytics</summary>
-            <div className="feedback-analytics-grid">
-              <MonitorPanel
-                title="Hotspot tools & paths"
-                description="Operations generating the most repeat feedback sightings."
-              >
-                {summary && summary.topOperations.length > 0 ? (
-                  <div className="flex flex-col gap-2">
-                    {summary.topOperations.map((op) => {
-                      const active = operationFilter === op.operation;
-                      return (
-                        <button
-                          key={op.operation}
-                          type="button"
-                          className="memory-subject justify-between"
-                          aria-pressed={active}
-                          onClick={() => {
-                            setOperationFilter(
-                              active || op.operation === "(general)" ? "" : op.operation,
-                            );
-                            setOffset(0);
-                          }}
-                        >
-                          <span className="min-w-0 truncate font-mono text-xs">{op.operation}</span>
-                          <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums">
-                            <StatusDot tone={impactTone(op.highestImpact)} />
-                            <span>×{op.occurrences}</span>
-                            <span className="text-muted-foreground">({op.issues})</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    No tool hotspots recorded yet. Operations will rank here as feedback arrives.
-                  </p>
-                )}
-              </MonitorPanel>
-
-              <MonitorPanel
-                title="Breakdown by kind"
-                description="Distribution of reported issues."
-              >
-                {summary && summary.totalIssues > 0 ? (
-                  <HBars
-                    rows={feedbackKinds
-                      .map((k) => ({
-                        label: KIND_LABELS[k],
-                        value: summary.byKind[k] ?? 0,
-                      }))
-                      .filter((r) => r.value > 0)}
-                  />
-                ) : (
-                  <p className="text-xs text-muted-foreground">No issues recorded yet.</p>
-                )}
-              </MonitorPanel>
+              </ScrollArea>
             </div>
-          </details>
-        </>
-      )}
+          ))
+        )}
+        {!swimlaneGroups.length && !loading && <MonitorEmpty title="No matching reports" />}
+        {page && (page.total > BOARD_PAGE_SIZE || offset > 0) && (
+          <div className="feedback-actions">
+            <MonitorButton
+              size="sm"
+              disabled={loading || !offset}
+              icon={<ChevronLeft />}
+              onClick={() => setOffset(Math.max(0, offset - BOARD_PAGE_SIZE))}
+            >
+              Previous
+            </MonitorButton>
+            <span>
+              {page.items.length ? `${offset + 1}–${offset + page.items.length}` : "0"} of{" "}
+              {page.total}
+            </span>
+            <MonitorButton
+              size="sm"
+              disabled={loading || offset + page.items.length >= page.total}
+              icon={<ChevronRight />}
+              onClick={() => setOffset(offset + BOARD_PAGE_SIZE)}
+            >
+              Next
+            </MonitorButton>
+          </div>
+        )}
+      </div>
 
       <RowDrawer
         open={activeIssue !== null}
