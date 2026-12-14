@@ -131,6 +131,8 @@ export function Column<T extends CardData, S extends string>({
                   variants={cardVariants}
                   transition={{
                     ...gentleSpring,
+                    // A spring can overshoot zero, which is invalid for CSS blur.
+                    filter: { type: "tween", duration: reduce ? 0 : 0.18 },
                     delay: reduce ? 0 : Math.min(index, 4) * 0.03,
                     layout: springTransition,
                   }}
