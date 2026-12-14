@@ -3,6 +3,17 @@ import type { MemoryInsights } from "../memory/insights";
 import type { EventStore } from "./store";
 
 const hour = 3600000;
+function stages(ms: number, phases?: { start: number | null; end: number | null }) {
+  if (!phases) return undefined;
+  const { start, end } = phases;
+  const sequence = [`checks ${start ?? ms}ms`];
+  if (start !== null) sequence.push(`handler ${Math.max(0, (end ?? ms) - start)}ms`);
+  if (end !== null) sequence.push(`result ${Math.max(0, ms - end)}ms`);
+  return {
+    stages: sequence,
+    stopped: start === null ? "checks" : end === null ? "handler" : "result",
+  };
+}
 function calls(store: EventStore | null, hours: number) {
   const since = Date.now() - hours * hour;
   return store?.timings?.(since) ?? store?.summaries?.({ since, limit: 5000 }) ?? [];
@@ -110,12 +121,20 @@ export function performanceReport(store: EventStore | null, memory: MemoryInsigh
       tools: tools.reverse(),
       context: memory.turnContext(first, last),
     })),
-    recent: rows
-      .slice(0, 100)
-      .map((r) => ({ tool: r.tool, ts: r.ts / 1000, ms: r.durationMs, success: !r.isError })),
+    recent: rows.slice(0, 100).map((r) => ({
+      tool: r.tool,
+      ts: r.ts / 1000,
+      ms: r.durationMs,
+      stages: stages(r.durationMs, r.phases),
+      success: !r.isError,
+    })),
   };
 }
-export function memoryErrors(store: EventStore | null, hours: number) {
+export function memoryErrors(
+  store: EventStore | null,
+  hours: number,
+  breadcrumbs: { ts: number; component: string }[] = [],
+) {
   const counts: Record<string, number> = {};
   const errors = [];
   for (const row of calls(store, hours)) {
@@ -129,5 +148,13 @@ export function memoryErrors(store: EventStore | null, hours: number) {
         note: "See the redacted call in Live Feed.",
       });
   }
-  return { hours, errors, counts };
+  for (const entry of breadcrumbs) {
+    counts[entry.component] = (counts[entry.component] ?? 0) + 1;
+    errors.push({
+      ...entry,
+      message: "Local retrieval stage failed",
+      note: "Check the serving profile, model files and pending jobs in Models & indexes.",
+    });
+  }
+  return { hours, errors: errors.sort((a, b) => b.ts - a.ts).slice(0, 100), counts };
 }

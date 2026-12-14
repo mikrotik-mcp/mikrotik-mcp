@@ -50,7 +50,9 @@ export interface EventStore {
   /** Dashboard aggregations do not need captured commands, bodies or diagnostic logs. */
   summaries?(window: SummaryWindow): ToolEvent[];
   /** Compact timing metadata for the memory performance and adherence views. */
-  timings?(since: number): Pick<ToolEvent, "ts" | "tool" | "durationMs" | "isError" | "risk">[];
+  timings?(
+    since: number,
+  ): Pick<ToolEvent, "ts" | "tool" | "durationMs" | "isError" | "risk" | "phases">[];
   get(id: string): ToolEvent | null;
   /** Total rows currently stored. */
   total(): number;
@@ -120,6 +122,7 @@ function rowToEvent(r: Row): ToolEvent {
     hasStructured: r.has_structured === 1,
     truncated: r.truncated === 1,
     reason: r.reason ? redactAuditText(r.reason) : undefined,
+    phases: diagnostics.phases,
     logs: diagnostics.logs,
     logsTruncated: diagnostics.logsTruncated,
     bodyCaptured: diagnostics.bodyCaptured,
@@ -209,6 +212,7 @@ class SqliteEventStore implements EventStore {
         $trunc: e.truncated ? 1 : 0,
         $reason: e.reason ?? null,
         $diagnostics: JSON.stringify({
+          phases: e.phases,
           logs: e.logs,
           logsTruncated: e.logsTruncated,
           bodyCaptured: e.bodyCaptured,
@@ -219,10 +223,23 @@ class SqliteEventStore implements EventStore {
   timings(since: number) {
     const rows = this.db
       .query(
-        "SELECT ts,tool,risk,duration_ms AS durationMs,is_error AS failed FROM events WHERE ts>=? ORDER BY ts DESC",
+        `SELECT ts,tool,risk,duration_ms AS durationMs,is_error AS failed,
+ CASE WHEN json_valid(diagnostics) THEN json_extract(diagnostics,'$.phases') END AS phase
+ FROM events WHERE ts>=? ORDER BY ts DESC`,
       )
-      .all(since) as { ts: number; tool: string; risk: Risk; durationMs: number; failed: number }[];
-    return rows.map(({ failed, ...row }) => ({ ...row, isError: !!failed }));
+      .all(since) as {
+      ts: number;
+      tool: string;
+      risk: Risk;
+      durationMs: number;
+      failed: number;
+      phase: string | null;
+    }[];
+    return rows.map(({ failed, phase, ...row }) => ({
+      ...row,
+      phases: phase ? (JSON.parse(phase) as ToolEvent["phases"]) : undefined,
+      isError: !!failed,
+    }));
   }
 
   summaries({ since, limit = 200 }: SummaryWindow): ToolEvent[] {

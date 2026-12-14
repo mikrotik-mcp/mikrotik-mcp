@@ -582,6 +582,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
       const execute = async (
         args: Record<string, unknown>,
         ctx: ToolContext,
+        timing: { handlerStart?: number; handlerEnd?: number },
       ): Promise<CallToolResult> => {
         // Peel injected selectors off before handing args to the handler.
         const { device, reason, ...rest } = args as { device?: unknown; reason?: unknown };
@@ -746,7 +747,9 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             !def.dispatcher &&
             getConfig().verifyWrites;
           const historyBefore = verify ? await readHistory(ctx) : null;
+          timing.handlerStart = Date.now();
           const raw = await def.handler(rest, ctx);
+          timing.handlerEnd = Date.now();
           if (typeof raw !== "string" && raw.passthrough) {
             delegated = true;
             ctx.delegated = true;
@@ -953,9 +956,10 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
           }
         };
         ctx.reportProgress(0, 100, `Starting ${def.name}`);
+        const timing: { handlerStart?: number; handlerEnd?: number } = {};
         let result: CallToolResult;
         try {
-          result = await execute(args, ctx);
+          result = await execute(args, ctx, timing);
         } catch (error) {
           // Guards can fail before the handler's own catch block.
           result = {
@@ -994,6 +998,11 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             reason: typeof reason === "string" ? reason : undefined,
             logs,
             logsTruncated,
+            phases: {
+              start:
+                timing.handlerStart === undefined ? null : Math.max(0, timing.handlerStart - ts),
+              end: timing.handlerEnd === undefined ? null : Math.max(0, timing.handlerEnd - ts),
+            },
           },
           id,
         );

@@ -30,7 +30,8 @@ const view = (bytes: Uint8Array) =>
   new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 /** A trigger makes every existing write path durable, including imports and cascades. */
 function schema(db: Database) {
-  db.run(`CREATE TABLE IF NOT EXISTS embedding_generations(
+  db.run(`CREATE TABLE IF NOT EXISTS memory_errors(id INTEGER PRIMARY KEY,ts INTEGER NOT NULL,component TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS embedding_generations(
  id INTEGER PRIMARY KEY AUTOINCREMENT,profile TEXT NOT NULL,model TEXT NOT NULL,state TEXT NOT NULL UNIQUE);
  CREATE TABLE IF NOT EXISTS embedding_jobs(
  gen INTEGER NOT NULL REFERENCES embedding_generations(id) ON DELETE CASCADE,
@@ -292,6 +293,21 @@ export class MemoryIndex {
       this.scanning = false;
     }
   }
+  /** Keep only a bounded breadcrumb. Queries, provider messages and tokens never enter this table. */
+  private report(component: "index" | "search" | "reranker") {
+    if (this.closed) return;
+    try {
+      this.db.run("INSERT INTO memory_errors(ts,component) VALUES(?,?)", [Date.now(), component]);
+      this.db.run("DELETE FROM memory_errors WHERE id<=(SELECT max(id) FROM memory_errors)-500");
+    } catch {
+      /* Diagnostics must not interrupt lexical fallback. */
+    }
+  }
+  errors(hours: number) {
+    return this.db
+      .query("SELECT ts/1000.0 ts,component FROM memory_errors WHERE ts>=? ORDER BY ts DESC")
+      .all(Date.now() - hours * 3600000) as { ts: number; component: string }[];
+  }
   async drain() {
     if (this.busy || this.closed || this.paused || settings().mode === "lexical") return;
     this.busy = true;
@@ -371,6 +387,7 @@ export class MemoryIndex {
             Math.round((rows.length * 10000) / Math.max(1, performance.now() - start)) / 10;
           if (state === "building") this.promote(gen.id);
         } catch {
+          this.report("index");
           if (!this.closed)
             this.db.run(
               "UPDATE embedding_jobs SET lease=NULL,attempts=attempts+1,due=?+(1000 << attempts) WHERE lease=?",
@@ -439,7 +456,10 @@ export class MemoryIndex {
             top.map(() => query),
             texts,
           ),
-        ).catch(() => null);
+        ).catch(() => {
+          this.report("reranker");
+          return null;
+        });
         if (scores) {
           top.forEach((v, i) => {
             v.rerank = scores[i][0];
@@ -453,6 +473,7 @@ export class MemoryIndex {
       });
       return { hits, model: gen.profile };
     } catch {
+      this.report("search");
       return null;
     } finally {
       this.latency.push(Math.round(performance.now() - begin));

@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { test, expect } from "bun:test";
+import { openSqliteStore } from "../../src/observability/store";
 import { getConfig, setConfig } from "../../src/core/runtime";
 import { MikrotikConfigSchema } from "../../src/config";
 import { getMemoryStore, closeMemoryStore } from "../../src/memory/accessor";
@@ -163,6 +164,34 @@ test("local narrative generation accepts only offered arcs and discards stale su
     await expect(s.narratives.generate(async () => "invalid json")).rejects.toThrow();
     expect(s.arcs()).toHaveLength(0);
   } finally {
+    store.close();
+  }
+});
+
+test("stage timings survive SQLite without revealing tool arguments or error bodies", async () => {
+  const store = await openMemoryStore(":memory:");
+  const db = await openSqliteStore(":memory:");
+  try {
+    db.insert({
+      tool: "memory_prepare",
+      title: "Prepare",
+      ts: Date.now(),
+      durationMs: 23,
+      isError: false,
+      risk: "READ",
+      input: "private input",
+      output: "private output",
+      outputBytes: 14,
+      id: "one",
+      hasStructured: false,
+      truncated: false,
+      phases: { start: 3, end: 21 },
+    });
+    const report = performanceReport(db, store.insights, 1);
+    expect(report.recent[0].stages?.stages).toEqual(["checks 3ms", "handler 18ms", "result 2ms"]);
+    expect(JSON.stringify(report)).not.toContain("private");
+  } finally {
+    db.close();
     store.close();
   }
 });

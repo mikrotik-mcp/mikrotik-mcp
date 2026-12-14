@@ -110,7 +110,7 @@ export async function memoryDashboard(
       case "perf":
         return json(performanceReport(getEventStore(), memory, hours()));
       case "errors":
-        return json(memoryErrors(getEventStore(), hours()));
+        return json(memoryErrors(getEventStore(), hours(), store.index.errors(hours())));
       case "dedup_candidates":
         return json(memory.pairs(num("limit", 200, 200)));
       case "config":

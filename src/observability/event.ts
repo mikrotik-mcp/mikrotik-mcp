@@ -70,6 +70,8 @@ export interface ToolEvent {
   reason?: string;
   /** Absent on records captured before diagnostic logging was introduced. */
   logs?: ToolCallLog[];
+  /** Handler boundary offsets in milliseconds, null when the stage was never reached. */
+  phases?: { start: number | null; end: number | null };
   logsTruncated?: boolean;
   /** Absent on legacy records whose capture settings are unknown. */
   bodyCaptured?: boolean;
@@ -231,6 +233,8 @@ export interface RawCall {
   hasStructured: boolean;
   reason?: string;
   logs?: ToolCallLog[];
+  /** Handler boundary offsets in milliseconds, null when the stage was never reached. */
+  phases?: { start: number | null; end: number | null };
   logsTruncated?: boolean;
 }
 
@@ -283,6 +287,7 @@ export function buildEvent(raw: RawCall, id: string, opts: CaptureOptions): Tool
     hasStructured: raw.hasStructured,
     truncated,
     reason: raw.reason ? truncate(redactAuditText(raw.reason), opts.maxBodyBytes).text : undefined,
+    phases: raw.phases,
     bodyCaptured: opts.captureBody,
     logs: opts.captureBody ? logs : undefined,
     logsTruncated: opts.captureBody ? logsTruncated : undefined,
