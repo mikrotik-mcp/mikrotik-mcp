@@ -15,7 +15,7 @@
  * and `dist/ui/` exactly as it does in a published npm install. Nothing under
  * `src/` has to know it is running inside a bundle.
  *
- * Subprocesses go through `Bun.spawnSync` with an argv array (never a shell
+ * Build subprocesses use `Bun.spawnSync` or the SDK transport with an argv array (never a shell
  * string), so no argument is ever interpreted by a shell.
  *
  * Usage:
@@ -25,6 +25,8 @@
  *   bun run scripts/build-mcpb.ts --skip-build     # reuse dist/ as-is
  *   bun run scripts/build-mcpb.ts --no-smoke       # skip the stdio smoke test
  */
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import {
   chmodSync,
   cpSync,
@@ -141,49 +143,44 @@ async function toolNames(): Promise<string[]> {
 }
 
 /** Drive the staged server over stdio and assert it answers `initialize` + `tools/list`. */
-function smokeTest(stage: string, target: Target, expected: number): void {
-  const requests = [
-    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"mcpb-smoke","version":"1"}}}',
-    '{"jsonrpc":"2.0","method":"notifications/initialized"}',
-    '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}',
-    "",
-  ].join("\n");
-
-  const res = bun.spawnSync(
-    [join(stage, "runtime", target.exe), join(stage, "dist", "cli.js"), "serve"],
-    {
-      stdin: new TextEncoder().encode(requests),
-      stdout: "pipe",
-      stderr: "pipe",
-      // The smoke test never opens a connection — it exercises only the MCP
-      // handshake and the static tool catalog — so the address need not resolve.
-      env: { ...process.env, MIKROTIK_HOST: "192.0.2.1", MIKROTIK_DISABLE_UPDATE_CHECK: "1" },
+async function smokeTest(stage: string, target: Target, expected: number): Promise<void> {
+  const client = new Client({ name: "mcpb-smoke", version: "1" });
+  const transport = new StdioClientTransport({
+    command: join(stage, "runtime", target.exe),
+    args: [
+      "--no-env-file",
+      join(stage, "dist", "cli.js"),
+      "serve",
+      "--tool-surface",
+      "full",
+      "--tool-page-size",
+      "0",
+      "--capability-gating",
+      "off",
+      "--semantic-search",
+      "false",
+    ],
+    env: {
+      MIKROTIK_HOST: "192.0.2.1",
+      MIKROTIK_DISABLE_UPDATE_CHECK: "1",
+      MIKROTIK_MEMORY__ENABLED: "false",
     },
-  );
-
-  const stderr = res.stderr.toString();
-  const messages = res.stdout
-    .toString()
-    .split("\n")
-    .filter((l) => l.trim().startsWith("{"))
-    .map((l) => JSON.parse(l) as { id?: number; result?: Record<string, unknown> });
-
-  if (!messages.find((m) => m.id === 1)?.result) {
-    throw new Error(`smoke test: no initialize response.\n${stderr}`);
+    cwd: stage,
+  });
+  // An MCP server may keep serving after stdin closes. Close the client explicitly.
+  try {
+    await client.connect(transport, { timeout: 15000 });
+    const { tools } = await client.listTools({}, { timeout: 30000 });
+    if (tools.length !== expected)
+      throw new Error(
+        `smoke test: server listed ${tools.length} tools, manifest declares ${expected}`,
+      );
+    const untyped = tools.filter((t) => !t.inputSchema);
+    if (untyped.length) throw new Error(`smoke test: ${untyped.length} tools have no inputSchema`);
+    log(`  ✓ smoke: initialize + ${tools.length} tools, each with an inputSchema`);
+  } finally {
+    await client.close();
   }
-  const tools = messages.find((m) => m.id === 2)?.result?.tools as
-    | { name: string; inputSchema?: unknown }[]
-    | undefined;
-  if (!tools?.length) throw new Error(`smoke test: no tools/list response.\n${stderr}`);
-  if (tools.length !== expected) {
-    throw new Error(
-      `smoke test: server listed ${tools.length} tools, manifest declares ${expected}`,
-    );
-  }
-  const untyped = tools.filter((t) => !t.inputSchema);
-  if (untyped.length) throw new Error(`smoke test: ${untyped.length} tools have no inputSchema`);
-
-  log(`  ✓ smoke: initialize + ${tools.length} tools, each with an inputSchema`);
 }
 
 function hostSlug(): string {
@@ -273,7 +270,7 @@ async function buildTarget(slug: string, target: Target, opts: { smoke: boolean 
   } else if (slug !== hostSlug()) {
     log(`  • smoke test skipped (cannot execute ${slug} on ${hostSlug()})`);
   } else {
-    smokeTest(stage, target, names.length);
+    await smokeTest(stage, target, names.length);
   }
 
   mkdirSync(OUT_DIR, { recursive: true });

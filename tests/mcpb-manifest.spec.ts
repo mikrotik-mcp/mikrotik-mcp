@@ -1,3 +1,4 @@
+/// <reference types="bun" />
 /**
  * Offline checks on the MCP Bundle manifest.
  *
@@ -29,7 +30,7 @@ interface Manifest {
   name: string;
   version: string;
   description: string;
-  author: string;
+  author: { name: string };
   icon?: string;
   server: {
     type: "node" | "python" | "binary" | "uv";
@@ -57,7 +58,7 @@ describe("mcpb manifest", () => {
     expect(manifest.manifest_version).toBe("0.3");
     expect(manifest.name).toBe("mikrotik-mcp");
     expect(manifest.description).toBeTruthy();
-    expect(manifest.author).toBeTruthy();
+    expect(manifest.author.name).toBeTruthy();
   });
 
   test("version tracks package.json", () => {
