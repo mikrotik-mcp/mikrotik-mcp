@@ -1,3 +1,4 @@
+import { notifyIndex } from "../embeddings/events";
 import type { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
 import {
@@ -27,17 +28,6 @@ export type Candidate = {
 export type IndexAction = "rebuild" | "pause" | "resume" | "cancel" | "retry" | "rollback";
 const view = (bytes: Uint8Array) =>
   new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-const listeners = new Set<() => void>();
-export function observeIndex(fn: () => void) {
-  listeners.add(fn);
-  return () => {
-    listeners.delete(fn);
-  };
-}
-export function notifyIndex() {
-  for (const fn of listeners) fn();
-}
-
 /** A trigger makes every existing write path durable, including imports and cascades. */
 function schema(db: Database) {
   db.exec(`CREATE TABLE IF NOT EXISTS embedding_generations(

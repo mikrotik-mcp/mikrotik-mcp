@@ -1,3 +1,4 @@
+import { notifyIndex } from "./events";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { mkdir, rename, rm, statfs } from "node:fs/promises";
@@ -19,7 +20,8 @@ type Runner = {
 };
 const workers = new Map<LocalProfile, Runner>();
 export const settings = (): EngineSettings => getConfig()?.memory?.engine ?? defaults;
-const home = () => process.env.MIKROTIK_MODELS_DIR || join(homedir(), ".mikrotik-mcp", "models");
+export const home = () =>
+  process.env.MIKROTIK_MODELS_DIR || join(homedir(), ".mikrotik-mcp", "models");
 export const folder = (key: LocalProfile) => join(home(), key, models[key].revision);
 export const fingerprint = (key: Profile) =>
   key === "ollama"
@@ -46,7 +48,14 @@ export function ready(key: Profile, corpus: "memory" | "tools") {
 const bytes = (key: LocalProfile) =>
   Object.values(models[key].files).reduce((n, f) => n + f.size, 0);
 let installJob:
-  | { key: LocalProfile; done: number; total: number; status: string; controller: AbortController }
+  | {
+      id: string;
+      key: LocalProfile;
+      done: number;
+      total: number;
+      status: string;
+      controller: AbortController;
+    }
   | undefined;
 export function catalog() {
   return localProfiles.map((key) => ({
@@ -59,7 +68,12 @@ export function catalog() {
     warm: workers.has(key),
     job:
       installJob?.key === key
-        ? { done: installJob.done, total: installJob.total, status: installJob.status }
+        ? {
+            id: installJob.id,
+            done: installJob.done,
+            total: installJob.total,
+            status: installJob.status,
+          }
         : undefined,
   }));
 }
@@ -74,6 +88,7 @@ export async function install(key: LocalProfile, offline = false) {
   const dir = folder(key),
     tmp = `${dir}.${randomUUID()}`;
   const job = (installJob = {
+    id: randomUUID(),
     key,
     done: 0,
     total: bytes(key),
@@ -112,6 +127,7 @@ export async function install(key: LocalProfile, offline = false) {
           hash.update(part);
           await writer.write(part);
           job.done += part.byteLength;
+          notifyIndex();
         }
       } finally {
         await writer.end();
@@ -129,6 +145,7 @@ export async function install(key: LocalProfile, offline = false) {
     job.status = signal.aborted ? "cancelled" : "failed";
     throw e;
   } finally {
+    notifyIndex();
     await rm(tmp, { recursive: true, force: true });
   }
 }
@@ -137,6 +154,7 @@ export function release(key: LocalProfile) {
   const item = workers.get(key);
   if (!item) return;
   workers.delete(key);
+  notifyIndex();
   clearTimeout(item.idle);
   item.worker.terminate();
   item.reject?.(new Error("Worker closed"));
@@ -164,6 +182,7 @@ function start(key: LocalProfile): Runner {
   const worker = new Worker(file, { smol: true }) as Runner["worker"];
   const entry = { worker, last: Date.now(), pending: 0, chain: Promise.resolve() };
   workers.set(key, entry);
+  notifyIndex();
   return entry;
 }
 /** Serialize inference in each worker. A stalled worker cannot block the server or grow the queue indefinitely. */

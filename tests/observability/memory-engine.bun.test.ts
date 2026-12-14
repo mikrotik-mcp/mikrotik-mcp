@@ -1,0 +1,74 @@
+/// <reference types="bun" />
+import { expect, test } from "bun:test";
+import { getConfig, setConfig } from "../../src/core/runtime";
+import { MikrotikConfigSchema } from "../../src/config";
+import { memoryRoutes, closeMemoryStore } from "../../src/observability/memory-routes";
+import { getMemoryStore } from "../../src/memory/accessor";
+
+test("dashboard separates model administration, scoped journal and versioned settings", async () => {
+  const before = getConfig();
+  const cfg = MikrotikConfigSchema.parse({
+    devices: { edge: { host: "127.0.0.1", username: "lab", password: "fixture" } },
+    defaultDevice: "edge",
+    memory: { enabled: true, dbPath: ":memory:", engine: { mode: "lexical", downloads: false } },
+  });
+  setConfig(cfg);
+  closeMemoryStore();
+  const call = async (path: string, data?: unknown, origin = "http://localhost") => {
+    const url = new URL(`/api/memory/${path}`, "http://localhost");
+    const result = await memoryRoutes(
+      new Request(
+        url,
+        data
+          ? {
+              method: "POST",
+              headers: { origin, "Content-Type": "application/json" },
+              body: JSON.stringify(data),
+            }
+          : {},
+      ),
+      url,
+    );
+    if (!result) throw new Error("Missing route");
+    return result;
+  };
+  try {
+    const state = (await (await call("engine")).json()) as {
+      version: string;
+      models: unknown[];
+      engine: object;
+    };
+    expect(state.models).toHaveLength(6);
+    expect((await call("engine", { engine: state.engine, version: "a".repeat(64) })).status).toBe(
+      409,
+    );
+    expect(
+      (await call("engine", { engine: { profile: "openai" }, version: state.version })).status,
+    ).toBe(400);
+    expect((await call("models", { key: "mini", action: "install" })).status).toBe(403);
+    expect((await call("models", { key: "../other", action: "remove" })).status).toBe(400);
+    expect((await call("indexes", { action: "pause" }, "https://outside.example")).status).toBe(
+      403,
+    );
+    expect((await call("indexes", { action: "pause" })).status).toBe(200);
+    (await getMemoryStore()).createEntities([{ name: "edge", entityType: "device" }]);
+    expect(
+      (
+        await call("journal", {
+          requestId: "seed",
+          entityName: "edge",
+          items: [{ type: "goal", content: "Review WAN" }],
+        })
+      ).status,
+    ).toBe(200);
+    expect(await (await call("journal")).json()).toMatchObject({
+      events: [{ entity: "edge", content: "Review WAN" }],
+    });
+    setConfig({ ...cfg, memory: { ...cfg.memory, enabled: false } });
+    expect((await call("journal")).status).toBe(503);
+    expect((await call("models")).status).toBe(200);
+  } finally {
+    closeMemoryStore();
+    setConfig(before);
+  }
+});

@@ -231,6 +231,7 @@ import { subscribeRollout } from "./rollout-hub";
 import { subscribeTxn } from "./txn-hub";
 import { alertRoutes } from "./alert-routes";
 import { clientError, errorResponse, logError } from "./http-error";
+import { observeIndex } from "../embeddings/events";
 import { closeMemoryStore, memoryRoutes } from "./memory-routes";
 import { closeFeedbackStore, feedbackRoutes } from "./feedback-routes";
 import { localDashboardOriginAllowed } from "./dashboard-origin";
@@ -241,6 +242,7 @@ const SERVER_TAG = "mikrotik-mcp";
 // ── GitHub release check (shared via ../core/update-check) ───────────────────
 
 interface SocketData {
+  memory?: boolean;
   logs?: string;
   logReader?: string;
   unsub?: () => void;
@@ -1945,6 +1947,10 @@ export async function runDashboard(
       if (!device) return json({ error: "device required" }, 400);
       return interfaceStatsResponse(req, device);
     }
+    if (url.pathname === "/api/memory/live" && req.method === "GET") {
+      if (srv.upgrade(req, { data: { memory: true } })) return undefined as unknown as Response;
+      return new Response("WebSocket upgrade failed", { status: 400 });
+    }
     if (url.pathname === "/api/logs/live" && req.method === "GET") {
       const logs = url.searchParams.get("device");
       if (!logs) return json({ error: "device required" }, 400);
@@ -2483,6 +2489,12 @@ export async function runDashboard(
     websocket: {
       ...dashboardSocketLifecycle,
       open(ws: ServerWebSocket<SocketData>) {
+        if (ws.data.memory) {
+          ws.data.unsub = observeIndex(() => {
+            ws.send('{"type":"memory-progress"}');
+          });
+          return;
+        }
         if (ws.data.logs !== undefined) {
           ws.data.unsub = subscribeLogs(ws.data.logs, ws, ws.data.logReader);
           return;

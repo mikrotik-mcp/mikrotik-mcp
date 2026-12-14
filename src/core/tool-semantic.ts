@@ -1,3 +1,4 @@
+import { notifyIndex } from "../embeddings/events";
 /** Semantic tool search warms independently of registration, authorization and execution. */
 import {
   embed,
@@ -95,6 +96,7 @@ export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed,
   const active = (progress = { total: docs.length, done: 0, status: "building" });
   if (!testEmbed && !ready(profile, "tools")) {
     active.status = "unavailable";
+    notifyIndex();
     state = null;
     return;
   }
@@ -118,6 +120,7 @@ export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed,
           if (v.length !== dim || !v.every(Number.isFinite)) throw new Error("Invalid dimensions");
           vectors.set(v, active.done++ * dim);
         }
+        notifyIndex();
         await new Promise((resolve) => setImmediate(resolve));
       }
       if (id !== generation) return;
@@ -128,6 +131,8 @@ export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed,
     state = { names: docs.map((d) => d.name), vectors, dim, profile, run };
   } catch {
     active.status = "failed";
+  } finally {
+    notifyIndex();
   }
 }
 export async function semanticRank(query: string, limit: number) {

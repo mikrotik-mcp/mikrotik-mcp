@@ -1,0 +1,227 @@
+import { createHash } from "node:crypto";
+import { statfs } from "node:fs/promises";
+import { dirname } from "node:path";
+import { z } from "zod";
+import { getConfigSource } from "../config";
+import { atomicWrite, serializeConfig } from "../config-write";
+import { getConfig, setConfig } from "../core/runtime";
+import { toolIndexStatus, startSemanticIndex, resetSemanticIndex } from "../core/tool-semantic";
+import { EngineSchema, localProfiles, validateProviders } from "../embeddings/settings";
+import {
+  catalog,
+  home,
+  settings,
+  local,
+  install,
+  cancelInstall,
+  release,
+  removeModel,
+} from "../embeddings/runtime";
+import { notifyIndex } from "../embeddings/events";
+import { getMemoryStore } from "../memory/accessor";
+import { Batch, GoalEdit, Follow } from "../memory/journal";
+
+function version() {
+  return createHash("sha256").update(JSON.stringify(getConfig().memory)).digest("hex");
+}
+async function rebuildTools(force = false) {
+  if (!getConfig().mcp.semanticSearch) {
+    resetSemanticIndex();
+    return;
+  }
+  const { semanticDocs } = await import("../tools/tool-gateway");
+  await startSemanticIndex(await semanticDocs(), undefined, force);
+}
+async function disk() {
+  let dir = home();
+  while (true) {
+    try {
+      const fs = await statfs(dir);
+      return fs.bavail * fs.bsize;
+    } catch {
+      if (dirname(dir) === dir) return null;
+      dir = dirname(dir);
+    }
+  }
+}
+const modelAction = z.strictObject({
+  key: z.enum(localProfiles),
+  action: z.enum(["install", "import", "test", "release", "remove", "cancel"]),
+});
+const indexAction = z.strictObject({
+  action: z.enum(["pause", "resume", "retry", "cancel", "rollback", "rebuild", "tools"]),
+});
+const changes = z.strictObject({ engine: EngineSchema, version: z.string().length(64) });
+/** Local administration has a closed model catalog and no user-supplied paths or providers. */
+export async function engineRoutes(
+  req: Request,
+  route: string,
+  body: (req: Request) => Promise<unknown>,
+  json: (data: unknown, status?: number) => Response,
+) {
+  const cfg = getConfig();
+  if (req.method === "GET") {
+    if (route === "models") return json(catalog());
+    if (route === "engine" || route === "health" || route === "jobs" || route === "indexes") {
+      const index = cfg.memory.enabled ? (await getMemoryStore()).index.status() : null;
+      return json({
+        engine: settings(),
+        version: version(),
+        source: getConfigSource().fromFile ? "Config file" : "Runtime defaults / overrides",
+        models: catalog(),
+        index,
+        tools: toolIndexStatus(),
+        toolSearch: cfg.mcp.semanticSearch,
+        free: await disk(),
+        rss: process.memoryUsage().rss,
+      });
+    }
+    if (!cfg.memory.enabled) return json({ error: "Memory is disabled." }, 503);
+    const journal = (await getMemoryStore()).journal;
+    if (route === "journal") return json(journal.dashboard());
+    if (route === "goals")
+      return json(
+        journal.goals({
+          entityName: z
+            .string()
+            .trim()
+            .min(1)
+            .parse(new URL(req.url).searchParams.get("entityName")),
+        }),
+      );
+    if (route === "lessons") return json(journal.dashboard().lessons);
+    if (route === "duplicates") return json(journal.dashboard().pairs);
+    if (route === "archive") return json(journal.preview());
+    return json({ error: "Unsupported request" }, 405);
+  }
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  const origin = req.headers.get("origin");
+  if (
+    (origin && origin !== new URL(req.url).origin) ||
+    req.headers.get("sec-fetch-site") === "cross-site" ||
+    !req.headers.get("content-type")?.startsWith("application/json")
+  )
+    return json({ error: "A same-origin JSON request is required" }, 403);
+  const data = await body(req);
+  if (cfg !== getConfig()) return json({ error: "Settings changed since review." }, 409);
+  try {
+    if (route === "engine") {
+      const update = changes.parse(data),
+        before = settings();
+      const store = cfg.memory.enabled ? await getMemoryStore() : null;
+      if (update.version !== version() || getConfig() !== cfg)
+        return json({ error: "Settings changed. Reload before saving." }, 409);
+      try {
+        validateProviders(update.engine);
+      } catch {
+        return json({ error: "Allow external processing for each OpenAI profile first." }, 400);
+      }
+      const next = { ...cfg, memory: { ...cfg.memory, engine: update.engine } };
+      try {
+        atomicWrite(getConfigSource().path, serializeConfig(next));
+      } catch {
+        return json(
+          { error: "Cannot save settings. The previous configuration is still active." },
+          500,
+        );
+      }
+      setConfig(next);
+      store?.index.start();
+      if (
+        before.toolProfile !== update.engine.toolProfile ||
+        before.allowCloudTools !== update.engine.allowCloudTools
+      ) {
+        resetSemanticIndex();
+        void rebuildTools().catch(notifyIndex);
+      }
+      return json({ ok: true, version: version() });
+    }
+    if (route === "models") {
+      const { key, action } = modelAction.parse(data);
+      const job = catalog().find((x) => x.job?.status === "running");
+      if (action === "cancel") {
+        if (job?.key !== key) return json({ error: "No matching install." }, 409);
+        cancelInstall();
+      } else if (action === "install" || action === "import") {
+        if (job) return json({ error: "Wait for the current installation." }, 409);
+        if (action === "install" && !settings().downloads)
+          return json({ error: "Downloads are disabled." }, 403);
+        void install(key, action === "import")
+          .then(async () => {
+            if (getConfig().memory.enabled && settings().profile === key)
+              (await getMemoryStore()).index.start();
+            if (settings().toolProfile === key) await rebuildTools();
+          })
+          .catch(notifyIndex);
+        return json({ job: catalog().find((x) => x.key === key)?.job }, 202);
+      } else if (action === "test") {
+        const start = performance.now();
+        const [row] = await local(
+          key,
+          ["RouterOS"],
+          key === "rerank" ? ["network router"] : undefined,
+        );
+        if (!row.length || !row.every(Number.isFinite)) throw new Error("Invalid output");
+        return json({ dimensions: row.length, ms: Math.round(performance.now() - start) });
+      } else if (action === "release") release(key);
+      else {
+        await removeModel(key);
+        if (toolIndexStatus().profile === key || settings().toolProfile === key)
+          resetSemanticIndex();
+      }
+      return json({ ok: true });
+    }
+    if (route === "indexes" && indexAction.parse(data).action === "tools") {
+      if (!cfg.mcp.semanticSearch) return json({ error: "Enable mcp.semanticSearch first." }, 409);
+      void rebuildTools(true).catch(notifyIndex);
+      return json({ ok: true }, 202);
+    }
+    if (!cfg.memory.enabled) return json({ error: "Memory is disabled." }, 503);
+    const { journal, index } = await getMemoryStore();
+    if (route === "indexes") {
+      const { action } = indexAction.parse(data);
+      if (action !== "tools") index.control(action);
+      return json(index.status());
+    }
+    if (route === "journal") return json(journal.batch(Batch.parse(data)));
+    if (route === "goals") return json(journal.update(GoalEdit.parse(data)));
+    if (route === "lessons") return json(journal.follow(Follow.parse(data)));
+    if (route === "duplicates") return json(journal.resolve(data));
+    if (route === "archive") {
+      const { preview } = z
+        .strictObject({
+          preview: z
+            .array(z.strictObject({ id: z.number().int(), revision: z.number().int() }))
+            .max(100),
+        })
+        .parse(data);
+      if (
+        JSON.stringify(preview) !==
+        JSON.stringify(journal.preview().map(({ id, revision }) => ({ id, revision })))
+      )
+        return json({ error: "Archive preview changed. Refresh first." }, 409);
+      return json(journal.archive());
+    }
+    if (route === "images") return json(await journal.image(data));
+    return json({ error: "Unsupported request." }, 405);
+  } catch (e) {
+    if (e instanceof z.ZodError)
+      return json(
+        {
+          error: e.issues
+            .map((i) => `${i.path.join(".")} ${i.message}`)
+            .join(", ")
+            .slice(0, 500),
+        },
+        400,
+      );
+    if (e instanceof Error && /changed since|revision|stale|conflict/i.test(e.message))
+      return json({ error: "Record changed. Refresh before editing." }, 409);
+    return json(
+      { error: "Operation failed. Check the selection, model files and memory state." },
+      400,
+    );
+  } finally {
+    notifyIndex();
+  }
+}

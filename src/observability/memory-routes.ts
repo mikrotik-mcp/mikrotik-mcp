@@ -71,6 +71,10 @@ export async function memoryRoutes(req: Request, url: URL): Promise<Response | n
         if (next.memory.enabled === cfg.memory.enabled && next.memory.dbPath === cfg.memory.dbPath)
           return json({ ok: true, ...cfg.memory });
         const prepared = next.memory.enabled ? await openMemoryStore(next.memory.dbPath) : null;
+        if (getConfig() !== cfg) {
+          prepared?.close();
+          return json({ error: "Settings changed since review." }, 409);
+        }
         try {
           atomicWrite(getConfigSource().path, serializeConfig(next));
         } catch {
@@ -90,6 +94,16 @@ export async function memoryRoutes(req: Request, url: URL): Promise<Response | n
       } finally {
         configuring = false;
       }
+    }
+    if (
+      /^\/api\/memory\/(engine|indexes|jobs|health|models|journal|goals|lessons|duplicates|archive|images)$/.test(
+        p,
+      )
+    ) {
+      const { engineRoutes } = await import("./memory-engine");
+      if (configuring && req.method === "POST")
+        return json({ error: "Settings are changing. Retry shortly." }, 409);
+      return await engineRoutes(req, p.slice(12), body, json);
     }
     if (!cfg.memory.enabled)
       return json({ error: "Knowledge memory is disabled. Enable it in Memory settings." }, 503);
