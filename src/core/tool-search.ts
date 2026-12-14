@@ -1,3 +1,4 @@
+import { catalogTerms } from "./tool-vocabulary";
 import { rowAddFields, rowSetFields, globalSetFields } from "./routeros-config-fields";
 import {
   serviceActions,
@@ -112,6 +113,32 @@ const SYNONYMS: Record<string, string[]> = {
  */
 const DOMAIN_WORDS: Record<string, string[]> = {
   fw: ["firewall", "filter"],
+  identify: ["identity"],
+  features: ["capabilities"],
+  measurements: ["monitor"],
+  readings: ["monitor"],
+  cached: ["cache"],
+  env: ["environment", "envs"],
+  environment: ["envs"],
+  scheduled: ["scheduler"],
+  announcing: ["advertisements"],
+  executing: ["jobs"],
+  dialer: ["pppoe"],
+  dialler: ["pppoe"],
+  broadband: ["pppoe"],
+  occurrences: ["history"],
+  policies: ["rules"],
+  redundancy: ["vrrp"],
+  multicast: ["mdb"],
+  mdb: ["multicast"],
+  hostname: ["identity", "dns"],
+  capabilities: ["support"],
+  grouping: ["list"],
+  sharing: ["smb"],
+  counters: ["stats"],
+  bond: ["bonding"],
+  memberships: ["members"],
+  membership: ["members"],
   openvpn: ["ovpn"],
   ovpn: ["openvpn"],
   bandwidth: ["usage", "traffic", "bytes"],
@@ -130,7 +157,6 @@ const DOMAIN_WORDS: Record<string, string[]> = {
   resolution: ["dns"],
   restart: ["reboot"],
   rename: ["identity"],
-  hostname: ["identity"],
   masquerade: ["nat"],
   hide: ["nat", "masquerade"],
   kick: ["disconnect"],
@@ -208,8 +234,15 @@ function expandQuery(tokens: string[]): Set<string> {
   const firewall = tokens.some(
     (t) => t === "firewall" || t === "mangle" || t === "nat" || t === "filter" || t === "raw",
   );
+  if (firewall && (tokens.includes("rule") || tokens.includes("rules"))) {
+    if (tokens.some((word) => ["bytes", "packets", "hits", "counters"].includes(word)))
+      out.add("counters");
+    else if (!tokens.some((word) => ["raw", "mangle", "nat", "bridge"].includes(word)))
+      out.add("filter");
+  }
   for (const t of tokens) {
     for (const s of own(SYNONYMS, t)) out.add(s);
+
     // Firewall statistics are per-rule packet/byte counters; VPN statistics are session usage.
     const domainWords =
       firewall && (t === "stats" || t === "statistics") ? ["counters"] : own(DOMAIN_WORDS, t);
@@ -756,7 +789,7 @@ export function cliToolForQuery(query: string): string | undefined {
 export function searchToolIndex(index: ToolSearchIndex, query: string, limit = 8): ScoredTool[] {
   const qRaw = query.trim().toLowerCase();
   const cliTool = cliToolForQuery(query);
-  const qList = queryWords(query, index.df);
+  const qList = queryWords(catalogTerms(query), index.df);
   if (qList.length === 0) return [];
   // Two words that the catalog writes as one ("shut down" for `shutdown`,
   // "wire guard" for `wireguard`) count as that one word too.
@@ -791,6 +824,16 @@ export function searchToolIndex(index: ToolSearchIndex, query: string, limit = 8
     qList.length <= 3 &&
     ![...qTokens].some((t) => Object.hasOwn(SYNONYMS, t) || index.verbs.has(t));
 
+  // Exclude the leading action. "get NAT" says less than "NAT rule".
+  const subjects = index.verbs.has(qList[0]!) ? qList.slice(1) : qList;
+  const pairs = new Set(subjects.slice(1).map((token, i) => `_${subjects[i]}_${token}_`));
+  // Plural inventory requests favor the collection over a single record.
+  const plurals = qList.filter(
+    (t) =>
+      t.endsWith("s") &&
+      (index.df.has(t.slice(0, -1)) || (index.df.has(t.slice(0, -2)) && t.endsWith("es"))),
+  );
+  const collection = plurals.length > 0 && (qList.includes("list") || qList.includes("show"));
   const scored = index.entries.map((entry, i) => {
     let s = 0;
     for (const t of qTokens) {
@@ -814,9 +857,22 @@ export function searchToolIndex(index: ToolSearchIndex, query: string, limit = 8
     // Phrase match in the human title.
     if (qRaw.length > 2 && entry.title.toLowerCase().includes(qRaw)) s += 3;
 
+    // Give contiguous technical terms (e.g. "access list") more weight than
+    // unrelated matches scattered across a module description.
+    if (s && pairs.size) {
+      const padded = `_${name}_`;
+      let matched = 0;
+      for (const pair of pairs) {
+        if (padded.includes(pair)) matched++;
+        if (matched === 2) break;
+      }
+      s += matched * FIELD_WEIGHT.name * 2.5;
+    }
+    if (collection && plurals.some((t) => entry.nameTokens.has(t))) s += FIELD_WEIGHT.name;
     s *= domainFactor(entry, qTokens);
     // A short request with no verb ("fw rules", "users") most often asks to see things.
     if (verbless && /^(?:list|show)_/.test(entry.name)) s *= 1.25;
+    if (collection && name.startsWith("list_")) s *= 1.15;
     if (name === cliTool) s += 1000;
     return { entry, s, i };
   });

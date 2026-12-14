@@ -41,6 +41,23 @@ describe("find_tools", () => {
       expect(answer).not.toContain("create_dhcp_server");
     },
   );
+  test.each([
+    ["create a PPP-over-Ethernet client", "create_pppoe_client"],
+    ["remove point-to-point protocol over ethernet server", "remove_pppoe_server"],
+    ["update a virtual LAN interface", "update_vlan_interface"],
+    ["create IP virtual routing and forwarding", "create_ip_vrf"],
+    ["list border gateway protocol neighbors sessions", "list_bgp_sessions"],
+    ["show virtual routing & forwarding instances", "list_ip_vrfs"],
+    ["فهرست رابط‌هاي تجميع لينك", "list_bonding_interfaces"],
+    ["نمایش پروفایل‌های سیم‌کارت LTE APN", "list_lte_apn_profiles"],
+    ["show IPv6 network address translation rules", "list_ipv6_nat_rules"],
+  ])(
+    "recognizes the subject and preserves the operation without a model: %s",
+    async (query, target) => {
+      const text = await run("find_tools", { query, limit: 5 });
+      expect(text.match(/^1\. (\w+)/m)?.[1]).toBe(target);
+    },
+  );
   // Each request is one way people and models really write. The right tool must be first.
   test.each([
     ["an identifier in camel case", "listIpAddresses", "list_ip_addresses"],
