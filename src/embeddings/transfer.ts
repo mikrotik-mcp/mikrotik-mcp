@@ -1,7 +1,7 @@
 /** Only successful, verified transfers are complete. Estimates describe bytes, not indexing. */
 export interface Transfer {
   id: string;
-  source: "download" | "import";
+  source: "download" | "redownload" | "import";
   file?: string;
   startedAt: number;
   finishedAt?: number;

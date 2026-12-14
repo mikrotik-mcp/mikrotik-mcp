@@ -49,6 +49,7 @@ test("dashboard separates model administration, scoped journal and versioned set
       (await call("engine", { engine: { profile: "openai" }, version: state.version })).status,
     ).toBe(400);
     expect((await call("models", { key: "mini", action: "install" })).status).toBe(403);
+    expect((await call("models", { key: "mini", action: "redownload" })).status).toBe(403);
     expect((await call("models", { key: "../other", action: "remove" })).status).toBe(400);
     expect((await call("indexes", { action: "pause" }, "https://outside.example")).status).toBe(
       403,

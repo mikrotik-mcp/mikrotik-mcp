@@ -2,8 +2,8 @@ import { transferStats } from "./transfer";
 import type { Transfer } from "./transfer";
 import { notifyIndex } from "./events";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
-import { mkdir, rename, rm, statfs } from "node:fs/promises";
+import { existsSync, renameSync, statSync } from "node:fs";
+import { mkdir, rm, statfs } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { getConfig } from "../core/runtime";
@@ -58,6 +58,7 @@ const bytes = (key: LocalProfile) =>
   Object.values(models[key].files).reduce((n, f) => n + f.size, 0);
 const jobs = new Map<LocalProfile, Transfer>();
 let controller: AbortController | undefined;
+const removing = new Set<LocalProfile>();
 
 export function catalog() {
   return localProfiles.map((key) => {
@@ -69,6 +70,8 @@ export function catalog() {
       dim: models[key].dim,
       bytes: bytes(key),
       installed: installed(key),
+      present: existsSync(folder(key)),
+      removing: removing.has(key),
       warm: workers.has(key),
       job: job ? { ...job, ...transferStats(job) } : undefined,
     };
@@ -80,15 +83,20 @@ export function cancelInstall() {
 }
 
 /** Stage exactly the pinned files, never a path or URL supplied by a dashboard client. */
-export async function install(key: LocalProfile, offline = false) {
+export async function install(
+  key: LocalProfile,
+  action: "install" | "redownload" | "import" = "install",
+) {
+  const offline = action === "import";
+  if (removing.has(key)) throw new Error("Removal in progress");
   if (controller) throw new Error("A model installation is in progress");
   if (!offline && !settings().downloads) throw new Error("Model downloads disabled");
-  if (installed(key)) return;
+  if (installed(key) && action !== "redownload") return;
   const dir = folder(key),
     tmp = `${dir}.${randomUUID()}`;
   const job: Transfer = {
     id: randomUUID(),
-    source: offline ? "import" : "download",
+    source: offline ? "import" : action === "redownload" ? "redownload" : "download",
     startedAt: Date.now(),
     done: 0,
     total: bytes(key),
@@ -103,7 +111,7 @@ export async function install(key: LocalProfile, offline = false) {
     const fs = await statfs(tmp);
     if (
       fs.bavail * fs.bsize < job.total + 10485760 ||
-      catalog().reduce((n, x) => n + (x.installed ? x.bytes : 0), job.total) >
+      catalog().reduce((n, x) => n + (x.installed && x.key !== key ? x.bytes : 0), job.total) >
         settings().diskMB * 1048576
     )
       throw new Error("Storage limit");
@@ -140,10 +148,22 @@ export async function install(key: LocalProfile, offline = false) {
         throw new Error("Invalid file hash");
     }
     signal.throwIfAborted();
-    if (!installed(key)) {
-      if (existsSync(dir)) throw new Error("Remove damaged model before reinstalling");
-      await rename(tmp, dir);
+    // Keep serving the pinned revision throughout download and verification. Do
+    // both same-filesystem renames in one turn so readers never see a gap.
+    const previous = `${tmp}.previous`;
+    const replace = existsSync(dir);
+    if (replace) renameSync(dir, previous);
+    try {
+      renameSync(tmp, dir);
+    } catch (error) {
+      if (replace) renameSync(previous, dir);
+      throw error;
     }
+    if (!workers.get(key)?.pending) release(key);
+    if (replace)
+      await rm(previous, { recursive: true, force: true }).catch(() => {
+        job.error = "Installed successfully. Could not clear the previous files.";
+      });
     job.status = "complete";
   } catch (e) {
     job.status = signal.aborted ? "cancelled" : "failed";
@@ -154,11 +174,9 @@ export async function install(key: LocalProfile, offline = false) {
           ? "Insufficient storage or model quota."
           : reason.startsWith("Invalid file")
             ? "File integrity check failed."
-            : reason.startsWith("Remove damaged")
-              ? "Remove the incomplete revision before reinstalling."
-              : offline
-                ? "Check the offline folder and pinned filenames."
-                : "Download failed. Check connectivity and retry.";
+            : offline
+              ? "Check the offline folder and pinned filenames."
+              : "Download failed. Check connectivity and retry.";
     }
     throw e;
   } finally {
@@ -181,13 +199,20 @@ export function release(key: LocalProfile) {
 
 export async function removeModel(key: LocalProfile) {
   if (jobs.get(key)?.status === "running") throw new Error("Cancel the installation first");
-  release(key);
-  await rm(folder(key), { recursive: true, force: true });
-  jobs.delete(key);
+  if (removing.has(key) || workers.get(key)?.pending) throw new Error("Model busy");
+  removing.add(key);
+  try {
+    release(key);
+    await rm(folder(key), { recursive: true, force: true });
+    jobs.delete(key);
+  } finally {
+    removing.delete(key);
+    notifyIndex();
+  }
 }
 
 function start(key: LocalProfile): Runner {
-  if (!installed(key)) throw new Error("Model not installed");
+  if (removing.has(key) || !installed(key)) throw new Error("Model not installed");
   const { ramMB, workerLimit } = settings();
   // Admission only. WASM activation buffers also depend on sequence length and batch size.
   const overBudget = () =>

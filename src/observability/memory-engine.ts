@@ -51,7 +51,7 @@ async function disk() {
 
 const modelAction = z.strictObject({
   key: z.enum(localProfiles),
-  action: z.enum(["install", "import", "test", "release", "remove", "cancel"]),
+  action: z.enum(["install", "redownload", "import", "test", "release", "remove", "cancel"]),
 });
 const indexAction = z.strictObject({
   action: z.enum(["pause", "resume", "retry", "cancel", "rollback", "rebuild", "tools"]),
@@ -151,16 +151,25 @@ export async function engineRoutes(
     }
     if (route === "models") {
       const { key, action } = modelAction.parse(data);
-      const job = catalog().find((x) => x.job?.status === "running");
+      const models = catalog();
+      const model = models.find((x) => x.key === key)!;
+      if (model.removing) return json({ error: "Removal in progress." }, 409);
+      const job = models.find((x) => x.job?.status === "running");
       if (action === "cancel") {
         if (job?.key !== key) return json({ error: "No matching install." }, 409);
         cancelInstall();
-      } else if (action === "install" || action === "import") {
+      } else if (action === "install" || action === "redownload" || action === "import") {
         if (job) return json({ error: "Wait for the current installation." }, 409);
-        if (action === "install" && !settings().downloads)
+        if (action !== "import" && !settings().downloads)
           return json({ error: "Downloads are disabled." }, 403);
-        void install(key, action === "import")
+        if (model.installed && action !== "redownload")
+          return json(
+            { error: "Already installed. Use Re-download to replace this revision." },
+            409,
+          );
+        void install(key, action)
           .then(async () => {
+            if (model.installed) return;
             if (getConfig().memory.enabled && settings().profile === key)
               (await getMemoryStore()).index.start();
             if (settings().toolProfile === key) await rebuildTools();
@@ -178,6 +187,8 @@ export async function engineRoutes(
         return json({ dimensions: row.length, ms: Math.round(performance.now() - start) });
       } else if (action === "release") release(key);
       else {
+        if (job?.key === key)
+          return json({ error: "Cancel the transfer before removing this model." }, 409);
         await removeModel(key);
         if (toolIndexStatus().profile === key || settings().toolProfile === key)
           resetSemanticIndex();
@@ -238,6 +249,8 @@ export async function engineRoutes(
         },
         400,
       );
+    if (e instanceof Error && e.message === "Model busy")
+      return json({ error: "This model is in use. Try again after the current batch." }, 409);
     if (e instanceof Error && /changed since|revision|stale|conflict/i.test(e.message))
       return json({ error: "Record changed. Refresh before editing." }, 409);
     return json(

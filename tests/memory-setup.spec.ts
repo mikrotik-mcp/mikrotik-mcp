@@ -77,6 +77,8 @@ test("verification, queued vectors and tool catalog each hold startup independen
   const model = {
     key: "mini" as const,
     installed: false,
+    present: false,
+    removing: false,
     warm: false,
     dim: 384,
     revision: "1",
