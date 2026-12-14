@@ -290,7 +290,7 @@ export function Confirm({
         </>
       }
     >
-      <div className="me-stack">
+      <div className="monitor-dialog-body me-stack [overflow-wrap:anywhere]">
         {children}
         {feedback}
       </div>

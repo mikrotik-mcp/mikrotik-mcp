@@ -528,3 +528,53 @@ test("entity filters keep the shared table in a single scroll viewport", async (
   expect(table().textContent).toContain("branch");
   expect(table().textContent).not.toContain("backup");
 });
+
+test("event details scroll independently of revision-safe actions and padded confirmations", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  const entry = {
+    ulid: "9-1",
+    timestamp: 1797500000,
+    event_type: "fact",
+    top_entities: [{ name: "branch-west", kind: "device" }],
+    content: `Export saved\n/backups/${"a".repeat(300)}.rsc`,
+    tier: "working",
+    access_count: 0,
+    importance: 0.5,
+    metadata: { source: "legacy", pinned: false, goal_status: null },
+    edges_in: [],
+    edges_out: [],
+  };
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("events?limit=1000")) return [entry];
+    if (path.endsWith("event/9-1")) return entry;
+    if (path.endsWith("event/9-2"))
+      return { ...entry, ulid: "9-2", metadata: { ...entry.metadata, pinned: true } };
+    return original(path, signal);
+  });
+  vi.mocked(postJson).mockResolvedValue({ ulid: "9-2" });
+  await render();
+  await click(button("Timeline"));
+  await click(host.querySelector<HTMLElement>(".jt-row[data-group=false]")!);
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  const viewport = dialog.querySelector('[data-slot="scroll-area-viewport"]')!;
+  const body = viewport.querySelector(".monitor-dialog-body")!;
+  expect(body.textContent).toContain(entry.content);
+  expect(body.textContent).toContain("50%");
+  expect(body.textContent).toContain("legacy");
+  expect(dialog.querySelector(".monitor-dialog-foot")?.contains(button("Pin"))).toBe(true);
+  expect(viewport.contains(button("Open in library"))).toBe(false);
+  await click(button("Delete"));
+  expect(
+    document.querySelector('[role="alertdialog"] .monitor-dialog-body')?.textContent,
+  ).toContain("Permanently remove");
+  await click(button("Cancel"));
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Pin"));
+  expect(postJson).toHaveBeenCalledWith("/api/memory/dashboard/pin/9-1", {});
+  expect(button("Unpin")).toBeDefined();
+  await click(button("Open in library"));
+  expect(host.querySelector(".memory-library")).not.toBeNull();
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.includes("entityName=branch-west"))).toBe(
+    true,
+  );
+});

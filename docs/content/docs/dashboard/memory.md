@@ -46,6 +46,10 @@ The prepare rate measures whether preparation happened on a write day. It cannot
 
 ![Memory adherence metrics, daily calls and preparation indicators with sample data](/screenshots/memory-adherence.jpg)
 
+#### Memory event
+
+Open a recent event on the map or select a timeline row. The dialog shows the entity, event type and local time above the full text. Scroll to inspect the tier, importance, read count, source and linked records. **Pin**, **Archive**, **Delete** and **Open in library** stay visible while the text scrolls. On small screens the library button moves to its own row.
+
 #### Journal timeline
 
 Open **Timeline**. Each row gives the record ID and revision, type, project, a short preview and age. Dates follow the browser’s local time. Each project keeps the same colour in the filters, timeline and **Density** strip.

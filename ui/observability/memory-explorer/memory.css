@@ -286,6 +286,35 @@
     opacity: 0.73;
     margin-top: 5px;
   }
+  /* The dialog is portalled outside the memory workspace container. */
+  .mx-event-actions {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+  }
+  .mx-event-actions .monitor-btn:last-child {
+    margin-left: auto;
+  }
+  @media (max-width: 580px) {
+    .mx-event-actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .mx-event-actions .monitor-btn {
+      padding-inline: 4px;
+      gap: 5px;
+      font-size: 12px;
+    }
+    .mx-event-actions .monitor-btn:last-child {
+      grid-column: 1/-1;
+      margin-left: 0;
+    }
+  }
+  @media (max-width: 360px) {
+    .mx-event-actions .monitor-btn:not(:last-child) svg {
+      display: none;
+    }
+  }
   .mx-details {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
