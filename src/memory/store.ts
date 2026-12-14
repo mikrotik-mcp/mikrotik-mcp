@@ -8,6 +8,9 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { MemoryIndex } from "./indexer";
+import type { Candidate } from "./indexer";
+import { settings } from "../embeddings/runtime";
 import type { z } from "zod";
 import type { Database } from "bun:sqlite";
 import type { Entity, KnowledgeGraph, MemoryActivity, MemoryStats, Relation } from "./types";
@@ -47,6 +50,8 @@ import type {
 // ── Store interface ──────────────────────────────────────────────────────────
 
 export interface MemoryStore {
+  readonly index: MemoryIndex;
+  search(input: RecallInput): Promise<MemoryRecall>;
   createEntities(
     entities: { name: string; entityType: string; observations?: string[] }[],
   ): Entity[];
@@ -193,9 +198,10 @@ function rowToActivity(r: ActivityRow): MemoryActivity {
 
 class SqliteMemoryStore implements MemoryStore {
   private readonly db: Database;
+  readonly index: MemoryIndex;
   private lastActivityPrune = 0;
 
-  constructor(db: Database) {
+  constructor(db: Database, encoder?: ConstructorParameters<typeof MemoryIndex>[1]) {
     this.db = db;
     db.run("PRAGMA busy_timeout = 1000");
     db.run("PRAGMA journal_mode = WAL");
@@ -203,6 +209,8 @@ class SqliteMemoryStore implements MemoryStore {
     db.run("PRAGMA foreign_keys = ON");
     for (const stmt of SCHEMA_STATEMENTS) db.run(stmt);
     this.migrateKnowledge();
+    this.index = new MemoryIndex(db, encoder);
+    this.index.start();
   }
 
   private migrateKnowledge(): void {
@@ -265,6 +273,7 @@ class SqliteMemoryStore implements MemoryStore {
   }
 
   logActivity(action: string, subject: string, detail?: unknown): void {
+    if (action !== "tool_call") this.index.wake();
     this.db
       .query(
         "INSERT INTO memory_activity (ts, action, subject, detail) VALUES ($ts, $action, $subject, $detail)",
@@ -857,9 +866,7 @@ class SqliteMemoryStore implements MemoryStore {
     };
   }
 
-  recall(input: RecallInput): MemoryRecall {
-    const data = RecallSchema.parse(input);
-    const now = Date.now();
+  private recallScope(data: RecallInput) {
     const applicable = new Set<string>();
     const shared = this.db
       .query("SELECT entity_name FROM memory_scopes WHERE scope = 'shared' ORDER BY entity_name")
@@ -883,18 +890,61 @@ class SqliteMemoryStore implements MemoryStore {
     const applicableScopes = [...applicable].map((name) => this.scope(name));
     const scoped = new Set(applicable);
     if (data.entityName) {
-      if (data.includeRelated) {
+      if (data.includeRelated && settings().graphDepth) {
         const links = this.db
           .query(
             "SELECT from_entity, to_entity FROM relations WHERE from_entity = ? OR to_entity = ? ORDER BY id LIMIT 50",
           )
           .all(data.entityName, data.entityName) as RelationRow[];
+        if (settings().graphDepth === 2) {
+          for (const link of links.slice()) {
+            if (links.length >= 100) break;
+            const other = link.from_entity === data.entityName ? link.to_entity : link.from_entity;
+            links.push(
+              ...(this.db
+                .query(
+                  "SELECT from_entity,to_entity FROM relations WHERE from_entity=? OR to_entity=? ORDER BY id LIMIT ?",
+                )
+                .all(other, other, 100 - links.length) as RelationRow[]),
+            );
+          }
+        }
         for (const link of links) {
           scoped.add(link.from_entity);
           scoped.add(link.to_entity);
         }
       }
     }
+    return { applicable, scoped, applicableScopes };
+  }
+
+  /** Resolve the scope again after async inference so a revoked link cannot leak a match. */
+  async search(input: RecallInput): Promise<MemoryRecall> {
+    const data = RecallSchema.parse(input);
+    const begin = performance.now();
+    const hybrid = data.query && data.mode !== "lexical" && settings().mode === "hybrid";
+    const nearest = hybrid
+      ? await this.index.nearest(
+          data.query,
+          data.entityName ? [...this.recallScope(data).scoped] : undefined,
+        )
+      : null;
+    const result = this.recall(data, nearest?.hits);
+    if (data.explain)
+      result.retrieval = {
+        mode: nearest ? "hybrid" : "lexical",
+        model: nearest?.model,
+        elapsedMs: Math.round(performance.now() - begin),
+        fallback: hybrid && !nearest ? "Vector search is unavailable or warming up" : undefined,
+        coverage: this.index.status(),
+      };
+    return result;
+  }
+
+  recall(input: RecallInput, candidates: Candidate[] = []): MemoryRecall {
+    const data = RecallSchema.parse(input);
+    const now = Date.now();
+    const { applicable, scoped, applicableScopes } = this.recallScope(data);
     const placeholders = [...applicable].map(() => "?").join(",");
     const active = "o.status = 'active' AND (o.expires_at IS NULL OR o.expires_at > ?)";
     const mandatory = `(o.entity_name IN (${placeholders || "NULL"}) AND (o.pinned = 1 OR o.kind = 'constraint'))`;
@@ -928,6 +978,8 @@ class SqliteMemoryStore implements MemoryStore {
       where += ` AND o.entity_name IN (${[...scoped].map(() => "?").join(",")})`;
       params.push(...scoped);
     }
+    const base = where,
+      bindings = [...params];
     const match = memoryMatch(data.query);
     if (data.query) {
       where += ` AND (${match ? "o.id IN (SELECT rowid FROM memory_fts WHERE memory_fts MATCH ?)" : "0"} OR ${mandatory})`;
@@ -941,13 +993,27 @@ class SqliteMemoryStore implements MemoryStore {
       .query(`SELECT o.id, ${rank} AS lexical_rank FROM observations o WHERE ${where}
       ORDER BY ${mandatory} DESC, o.pinned DESC, (o.kind = 'constraint') DESC, lexical_rank, o.confidence DESC, o.updated_at DESC, o.id DESC LIMIT 201`)
       .all(...(match ? [match, ...params] : params), ...applicable) as { id: number }[];
+    const lexical = new Map(rows.map((r, i) => [r.id, i + 1]));
+    const hitsById = new Map(candidates.map((v) => [v.id, v]));
+    if (candidates.length) {
+      const ids = this.db
+        .query(
+          `SELECT o.id,o.revision FROM observations o WHERE ${base} AND o.id IN (${candidates.map(() => "?").join(",")})`,
+        )
+        .all(...bindings, ...candidates.map((c) => c.id)) as { id: number; revision: number }[];
+      const current = new Map(ids.map((r) => [r.id, r.revision]));
+      for (const row of candidates) {
+        if (current.get(row.id) !== row.revision) hitsById.delete(row.id);
+        else if (!lexical.has(row.id)) rows.push({ id: row.id });
+      }
+    }
     const tokens =
       data.query
         .toLocaleLowerCase()
         .match(/[\p{L}\p{N}_]+/gu)
         ?.slice(0, 16) ?? [];
     const ranked = rows
-      .slice(0, 200)
+      .slice(0, 200 + candidates.length)
       .map(({ id }) => {
         const fact = this.fact(id);
         const haystack = `${fact.entityName} ${fact.key ?? ""} ${fact.content}`.toLocaleLowerCase();
@@ -974,8 +1040,23 @@ class SqliteMemoryStore implements MemoryStore {
         if (fact.pinned) reasons.push("Pinned");
         if (fact.kind === "constraint") reasons.push("Constraint");
         reasons.push(...reviewReasons(fact, now));
+        const semantic = hitsById.get(id);
+        const wordRank = lexical.get(id);
+        const graphRank = direct ? 1 : applies ? 2 : applicability === "related" ? 3 : 0;
+        const fusion =
+          (wordRank ? 1 / (20 + wordRank) : 0) +
+          (semantic ? 1 / (20 + semantic.rank) : 0) +
+          (graphRank ? 1 / (20 + graphRank) : 0);
+        if (semantic)
+          reasons.push(`Vector #${semantic.rank} · cosine ${semantic.similarity.toFixed(3)}`);
+        if (data.explain) {
+          if (wordRank) reasons.push(`Text #${wordRank}`);
+          if (graphRank) reasons.push(`Graph #${graphRank}`);
+          if (semantic?.rerank !== undefined) reasons.push(`Rerank ${semantic.rerank.toFixed(3)}`);
+          if (candidates.length) reasons.push(`RRF ${fusion.toFixed(4)}`);
+        }
         const score =
-          hits * 12 +
+          (candidates.length ? fusion * 1000 : hits * 12) +
           Number(direct) * 10 +
           Number(fact.pinned) * 20 +
           Number(fact.kind === "constraint") * 15 +
@@ -1269,6 +1350,7 @@ class SqliteMemoryStore implements MemoryStore {
   }
 
   close(): void {
+    this.index.close();
     this.db.close();
   }
 }
@@ -1280,7 +1362,10 @@ class SqliteMemoryStore implements MemoryStore {
  * ephemeral). Dynamically imports `bun:sqlite` so this module is safe to
  * reference from Node-loaded code paths that never call it.
  */
-export async function openMemoryStore(path: string): Promise<MemoryStore> {
+export async function openMemoryStore(
+  path: string,
+  encoder?: ConstructorParameters<typeof MemoryIndex>[1],
+): Promise<MemoryStore> {
   const existed = path !== ":memory:" && existsSync(path);
   if (path !== ":memory:") {
     try {
@@ -1295,9 +1380,10 @@ export async function openMemoryStore(path: string): Promise<MemoryStore> {
     const columns = db.query("PRAGMA table_info(observations)").all() as { name: string }[];
     const legacy = !columns.some((c) => c.name === "revision");
     const scoped = db.query("SELECT 1 FROM sqlite_master WHERE name = 'memory_scopes'").get();
-    if (existed && columns.length && (legacy || !scoped)) {
+    const modern = db.query("SELECT 1 FROM sqlite_master WHERE name='embedding_generations'").get();
+    if (existed && columns.length && (legacy || !scoped || !modern)) {
       // Serialize includes committed WAL pages; copying only the .db file would not.
-      const backupPath = `${path}.pre-${legacy ? "knowledge" : "shared-memory"}-${Date.now()}.bak`;
+      const backupPath = `${path}.pre-${legacy ? "knowledge" : !scoped ? "shared-memory" : "embeddings"}-${Date.now()}.bak`;
       writeFileSync(backupPath, db.serialize(), { mode: 0o600, flag: "wx" });
       // A portable backup must not require a writable WAL/shm companion to open.
       const backup = new Database(backupPath);
@@ -1307,7 +1393,7 @@ export async function openMemoryStore(path: string): Promise<MemoryStore> {
         backup.close();
       }
     }
-    return new SqliteMemoryStore(db);
+    return new SqliteMemoryStore(db, encoder);
   } catch (error) {
     db.close();
     throw error;

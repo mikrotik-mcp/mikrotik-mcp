@@ -117,8 +117,10 @@ export async function memoryRoutes(req: Request, url: URL): Promise<Response | n
       return json(store.remember(RememberSchema.parse(await body(req))));
     if (p === "/api/memory/facts/revise" && req.method === "POST")
       return json(store.revise(ReviseSchema.parse(await body(req))));
-    if (p === "/api/memory/recall" && req.method === "POST")
-      return json(store.recall(RecallSchema.parse(await body(req))));
+    if (p === "/api/memory/recall" && req.method === "POST") {
+      const input = RecallSchema.parse(await body(req));
+      return json(await (store.search?.(input) ?? store.recall(input)));
+    }
     const history = p.match(/^\/api\/memory\/facts\/(\d+)\/history$/);
     if (history && req.method === "GET")
       return json(store.history(z.coerce.number().int().positive().parse(history[1])));

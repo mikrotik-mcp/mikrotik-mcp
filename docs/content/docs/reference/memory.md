@@ -79,6 +79,8 @@ Start every device task here using its exact entityName. Automatically merges Sh
 | `limit`          | Yes      | `{"default":12,"type":"integer","minimum":1,"maximum":50}`        |
 | `maxChars`       | Yes      | `{"default":6000,"type":"integer","minimum":500,"maximum":16000}` |
 | `includeRelated` | Yes      | `{"default":true,"type":"boolean"}`                               |
+| `mode`           | No       | `{"type":"string","enum":["lexical","hybrid"]}`                   |
+| `explain`        | No       | `{"type":"boolean"}`                                              |
 
 ## memory_review
 

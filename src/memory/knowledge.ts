@@ -80,6 +80,8 @@ export const RecallSchema = z
     limit: z.number().int().min(1).max(50).default(12),
     maxChars: z.number().int().min(500).max(16000).default(6000),
     includeRelated: z.boolean().default(true),
+    mode: z.enum(["lexical", "hybrid"]).optional(),
+    explain: z.boolean().optional(),
   })
   .strict();
 export const BrowseSchema = z
@@ -159,6 +161,13 @@ export interface MemoryHealth {
   review: number;
 }
 export interface MemoryRecall {
+  retrieval?: {
+    mode: string;
+    model?: string;
+    elapsedMs: number;
+    fallback?: string;
+    coverage?: unknown;
+  };
   items: (MemoryFact & {
     reasons: string[];
     applicability: "applicable" | "related" | "library";

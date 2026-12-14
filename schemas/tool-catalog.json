@@ -49694,6 +49694,13 @@
           "includeRelated": {
             "default": true,
             "type": "boolean"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["lexical", "hybrid"]
+          },
+          "explain": {
+            "type": "boolean"
           }
         },
         "required": ["query", "limit", "maxChars", "includeRelated"],
