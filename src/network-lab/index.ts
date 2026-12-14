@@ -18,6 +18,7 @@ import { quality } from "./quality";
 import { cost } from "./cost";
 import { playbook } from "./playbook";
 import { identity } from "./identity";
+import { twin } from "./twin";
 export const labs: Lab[] = [
   tunnel,
   history,
@@ -38,4 +39,5 @@ export const labs: Lab[] = [
   cost,
   playbook,
   identity,
+  twin,
 ];

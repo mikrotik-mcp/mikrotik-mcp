@@ -431,3 +431,11 @@
     min-width: 180px;
   }
 }
+.nl-page .nl-tabs.nl-toggle {
+  display: flex;
+  margin-top: 0;
+}
+.nl-page .nl-toggle button[aria-pressed="true"] {
+  color: var(--destructive);
+  border-color: currentColor;
+}

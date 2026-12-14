@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1338,
+  "toolCount": 1339,
   "tools": [
     {
       "name": "create_client_check",
@@ -2941,6 +2941,85 @@
           }
         },
         "required": ["target", "observations"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "simulate_network_twin",
+      "title": "Digital twin",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Rehearse loss of routers or links across declared IPv4 and IPv6 service paths. Lower priorities win. Equal-priority weights estimate new connection shares. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "paths": {
+            "minItems": 1,
+            "maxItems": 300,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "client": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "family": {
+                  "type": "string",
+                  "enum": ["ipv4", "ipv6"]
+                },
+                "service": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "hops": {
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["ready", "unavailable", "unknown"]
+                }
+              },
+              "required": ["client", "family", "service", "hops", "priority", "weight", "state"],
+              "additionalProperties": false
+            }
+          },
+          "offline": {
+            "default": [],
+            "maxItems": 128,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          }
+        },
+        "required": ["paths", "offline"],
         "additionalProperties": false
       }
     },

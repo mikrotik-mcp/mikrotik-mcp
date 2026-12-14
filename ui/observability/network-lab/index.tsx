@@ -219,6 +219,30 @@ function Workspace({ lab }: { lab: Lab }) {
           }
         />
       )}
+      {Array.isArray(data.offline) && report.chart && (
+        <section className="nl-tabs nl-toggle" aria-label="Toggle simulated outages">
+          {report.chart.labels.map((name) => {
+            const down = data.offline as string[],
+              off = down.includes(name);
+            return (
+              <button
+                type="button"
+                key={name}
+                aria-pressed={off}
+                onClick={() =>
+                  run(
+                    { ...data, offline: off ? down.filter((n) => n !== name) : [...down, name] },
+                    state.label,
+                  )
+                }
+              >
+                {off ? "Restore " : "Disable "}
+                {name}
+              </button>
+            );
+          })}
+        </section>
+      )}
       <article className="nl-board">
         <div className="nl-caption">
           <h3>

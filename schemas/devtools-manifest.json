@@ -126,7 +126,8 @@
         "evaluate_tool_quality",
         "estimate_network_cost",
         "review_network_playbook",
-        "compare_internet_identity"
+        "compare_internet_identity",
+        "simulate_network_twin"
       ]
     },
     {
@@ -3409,6 +3410,14 @@
     },
     {
       "name": "compare_internet_identity",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "simulate_network_twin",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

@@ -5,6 +5,7 @@ import type { ToolEvent } from "../types";
 import type { PublicCheckSession } from "../../../src/client-check/model";
 import type { MemoryPage, MemoryRevision } from "../../../src/memory/knowledge";
 import type { ContractRun, ServiceContract } from "../../../src/service-contracts/model";
+import type { RoutingPolicy } from "../../../src/service-routing/model";
 export type Source = {
   label: string;
   load: (signal: AbortSignal, device: string) => Promise<Record<string, unknown>>;
@@ -337,6 +338,45 @@ sources.review_network_playbook = {
         changesState: c.write,
         result: "pending",
       })),
+    };
+  },
+};
+async function savedPolicies(signal: AbortSignal, device: string) {
+  const { policies } = await api<{ policies: RoutingPolicy[] }>(
+    `/api/service-routing?device=${encodeURIComponent(device)}`,
+    signal,
+  );
+  const usable = policies.filter((p) => p.state !== "removed");
+  if (!usable.length) throw new Error("No saved service policies on this router.");
+  return usable;
+}
+sources.simulate_network_twin = {
+  label: "Load routing policies",
+  router: true,
+  async load(signal, device) {
+    const policies = await savedPolicies(signal, device);
+    return {
+      paths: policies.flatMap((p) =>
+        p.tables.map((table) => {
+          const s = p.samples.filter((s) => s.table === table).at(-1);
+          return {
+            client: device,
+            family: p.family,
+            service: `${p.host} · ${p.id}`.slice(-120),
+            hops: [table],
+            priority: table === p.primary ? 1 : 2,
+            weight: 1,
+            state:
+              !s || Date.now() - s.at > 300000
+                ? "unknown"
+                : s.state === "pass"
+                  ? "ready"
+                  : s.state === "fail"
+                    ? "unavailable"
+                    : "unknown",
+          };
+        }),
+      ),
     };
   },
 };
