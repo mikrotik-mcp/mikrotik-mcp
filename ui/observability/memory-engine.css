@@ -1,0 +1,178 @@
+@layer components {
+  .me-stack,
+  .me-columns,
+  .me-grid,
+  .me-card,
+  .me-metrics {
+    display: grid;
+    min-width: 0;
+    gap: 14px;
+    align-content: start;
+  }
+  .me-grid,
+  .me-columns {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  }
+  .me-columns {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  }
+  .me-line,
+  .me-actions,
+  .me-health,
+  .me-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .me-line {
+    justify-content: space-between;
+  }
+  .me-actions {
+    gap: 6px;
+    margin-top: auto;
+  }
+  .me-health {
+    padding: 10px 0 16px;
+    gap: 24px;
+  }
+  .me-metrics {
+    flex: 1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .me-metrics strong {
+    display: block;
+    font: 600 16px var(--font-mt);
+    margin-top: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .me-stack small,
+  .me-card code,
+  .me-line code {
+    font-size: 11px;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .me-orbit {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 108px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(var(--sig-soft), transparent 70%);
+    font-size: 21px;
+  }
+  .me-orbit svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    transform: rotate(-90deg);
+    fill: none;
+    stroke-width: 6;
+    stroke: var(--glass-3);
+  }
+  .me-orbit circle + circle {
+    stroke: var(--sig);
+    stroke-linecap: round;
+  }
+  .me-status {
+    color: var(--sig);
+    font-weight: 550;
+    font-size: 11px;
+  }
+  .me-status svg {
+    width: 15px;
+    height: 15px;
+  }
+  .me-bar {
+    height: 5px;
+    background: var(--glass-3);
+    border-radius: 8px;
+    margin-top: 8px;
+  }
+  .me-bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--sig);
+  }
+  .me-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 15px;
+    gap: 10px;
+    background: var(--overlay-03);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .me-card[data-on="true"] {
+    background: linear-gradient(125deg, var(--sig-soft), transparent 60%);
+    border-color: color-mix(in srgb, var(--sig) 22%, var(--line));
+  }
+  .me-card[data-on="false"] .me-status {
+    color: var(--text-secondary);
+  }
+  .me-card strong {
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+  .me-feed {
+    position: relative;
+    display: grid;
+    gap: 12px;
+    padding: 2px 12px 8px 18px;
+    font-size: 13px;
+  }
+  .me-event {
+    position: relative;
+    border-inline-start: 1px solid var(--line-2);
+    padding-inline-start: 18px;
+    overflow-wrap: anywhere;
+  }
+  .me-event:before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -4px;
+    top: 6px;
+    background: var(--sig);
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px var(--sig-soft);
+  }
+  .me-event p {
+    margin: 8px 0;
+    white-space: pre-wrap;
+  }
+  @media (max-width: 680px) {
+    .memory-workspace .monitor-tabs {
+      width: auto;
+      flex-wrap: wrap;
+      row-gap: 2px;
+    }
+    .memory-workspace .monitor-tab {
+      padding-inline: 7px;
+      font-size: 12px;
+    }
+    .me-metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .me-orbit {
+      width: 80px;
+      font-size: 16px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .me-bar i {
+      transition: width 0.38s ease;
+    }
+    .me-orbit circle + circle {
+      transition: stroke-dasharray 0.45s ease;
+    }
+  }
+}

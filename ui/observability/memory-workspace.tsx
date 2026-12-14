@@ -1,3 +1,5 @@
+import { MemoryJournal } from "./memory-journal";
+import { MemoryEngine } from "./memory-engine";
 import { PanelScrollArea } from "./dashboard-scroll";
 import { LoadingState } from "./loading-state";
 import { useEffect, useRef, useState } from "react";
@@ -430,6 +432,8 @@ function FactDetail({
 function RecallLab({ entity }: { entity: string }) {
   const [query, setQuery] = useState("");
   const [related, setRelated] = useState(true);
+  const [mode, setMode] = useState("hybrid");
+  const [baseline, setBaseline] = useState<MemoryRecall>();
   const [budget, setBudget] = useState("6000");
   const [result, setResult] = useState<MemoryRecall | null>(null);
   const [busy, setBusy] = useState(false);
@@ -438,7 +442,7 @@ function RecallLab({ entity }: { entity: string }) {
     <div className="grid min-w-0 items-start gap-3.5 lg:grid-cols-[340px_minmax(0,1fr)]">
       <MonitorPanel
         title="What does your MCP know?"
-        description="Preview the exact context available for a task. No model request. No router commands."
+        description="Compare ranked evidence and policy for one task. No router commands."
       >
         <form
           className="flex flex-col gap-3.5"
@@ -448,13 +452,25 @@ function RecallLab({ entity }: { entity: string }) {
             setError("");
             setResult(null);
             try {
+              const input = {
+                query,
+                ...(entity ? { entityName: entity } : {}),
+                includeRelated: related,
+                maxChars: Number(budget),
+                explain: true,
+              };
+              const lexical = await saveMemory<MemoryRecall>("/api/memory/recall", {
+                ...input,
+                mode: "lexical",
+              });
+              setBaseline(mode === "hybrid" ? lexical : undefined);
               setResult(
-                await saveMemory<MemoryRecall>("/api/memory/recall", {
-                  query,
-                  ...(entity ? { entityName: entity } : {}),
-                  includeRelated: related,
-                  maxChars: Number(budget),
-                }),
+                mode === "lexical"
+                  ? lexical
+                  : await saveMemory<MemoryRecall>("/api/memory/recall", {
+                      ...input,
+                      mode: "hybrid",
+                    }),
               );
             } catch (e) {
               setError(message(e));
@@ -463,6 +479,18 @@ function RecallLab({ entity }: { entity: string }) {
             }
           }}
         >
+          <MemorySelect
+            label="Retrieval paths"
+            value={mode}
+            onChange={(v) => {
+              setMode(v);
+              setResult(null);
+            }}
+            options={[
+              { value: "hybrid", label: "Hybrid vs lexical" },
+              { value: "lexical", label: "Lexical only" },
+            ]}
+          />
           <Field label="Task or search terms">
             <TextInput
               label="Task or search terms"
@@ -526,6 +554,23 @@ function RecallLab({ entity }: { entity: string }) {
             extra={<CopyButton text={result.context} />}
           >
             <div className="flex flex-col gap-3">
+              {result.retrieval && (
+                <MonitorNote>
+                  <span>
+                    {result.retrieval.mode} · {result.retrieval.model ?? "Keywords"} ·{" "}
+                    {result.retrieval.elapsedMs} ms {result.retrieval.fallback}{" "}
+                    {baseline && (
+                      <>
+                        <br />
+                        Lexical · {baseline.retrieval?.elapsedMs} ms ·{" "}
+                        {baseline.items.map((x) => `#${x.id}`).join(" → ") || "No matches"}
+                        <br />
+                        Final · {result.items.map((x) => `#${x.id}`).join(" → ") || "No matches"}
+                      </>
+                    )}
+                  </span>
+                </MonitorNote>
+              )}
               {result.warnings.map((warning) => (
                 <MonitorNote tone="warn" key={warning}>
                   {warning}
@@ -729,6 +774,8 @@ const STATE_OPTIONS: { value: StateFilter; label: string }[] = [
   { value: "active", label: "Active" },
   { value: "review", label: "Needs review" },
   { value: "pinned", label: "Pinned" },
+  { value: "expired", label: "Expired" },
+  { value: "unindexed", label: "Missing vectors" },
   { value: "archived", label: "Archived" },
   { value: "all", label: "All" },
 ];
@@ -943,7 +990,7 @@ export function MemoryView() {
       tone: "default",
     },
   ];
-  const total = health ? health.active + health.review + health.archived : 0;
+  const total = health ? health.active + (health.expired ?? 0) + health.archived : 0;
   const factItems = page?.items ?? [];
   const factIndex = detail ? factItems.findIndex((f) => f.id === detail.id) : -1;
   const factNav =
@@ -960,7 +1007,7 @@ export function MemoryView() {
       : undefined;
   const activityRow = activityOpen === undefined ? undefined : activity[activityOpen];
   const changeTab = (next: string) => {
-    if (!enabled && next !== "library" && next !== "settings") return;
+    if (!enabled && next !== "library" && next !== "models" && next !== "settings") return;
     setTab(next);
   };
 
@@ -1337,117 +1384,137 @@ export function MemoryView() {
 
   return (
     <div className="memory-workspace flex min-w-0 flex-col gap-[18px]">
-      <PageIntro
-        eyebrow="Network knowledge"
-        verdict={
-          health ? (
-            <>
-              {health.active} memories ready for recall.
-              {health.review > 0 && (
+      {tab === "library" ? (
+        <>
+          {" "}
+          <PageIntro
+            eyebrow="Network knowledge"
+            verdict={
+              health ? (
                 <>
-                  {" "}
-                  <span className="w">{health.review} need review.</span>
+                  {health.active} memories ready for recall.
+                  {health.review > 0 && (
+                    <>
+                      {" "}
+                      <span className="w">{health.review} need review.</span>
+                    </>
+                  )}
                 </>
-              )}
-            </>
-          ) : (
-            "A memory worth building on."
-          )
-        }
-        lead="Facts, constraints and lessons your MCP can recall. Kept in SQLite on this host, with sources, revisions and freshness you can check."
-        actions={
-          <>
-            <MonitorButton
-              variant="primary"
-              disabled={!enabled}
-              onClick={() => setEditor("new")}
-              icon={<Plus aria-hidden="true" />}
-            >
-              Add memory
-            </MonitorButton>
-            {!!health?.review && (
-              <MonitorButton icon={<Eye aria-hidden="true" />} onClick={() => showState("review")}>
-                Show {health.review} to review
+              ) : (
+                "A memory worth building on."
+              )
+            }
+            lead="Facts, constraints and lessons your MCP can recall. Kept in SQLite on this host, with sources, revisions and freshness you can check."
+            actions={
+              <>
+                <MonitorButton
+                  variant="primary"
+                  disabled={!enabled}
+                  onClick={() => setEditor("new")}
+                  icon={<Plus aria-hidden="true" />}
+                >
+                  Add memory
+                </MonitorButton>
+                {!!health?.review && (
+                  <MonitorButton
+                    icon={<Eye aria-hidden="true" />}
+                    onClick={() => showState("review")}
+                  >
+                    Show {health.review} to review
+                  </MonitorButton>
+                )}
+                <MonitorButton
+                  variant="ghost"
+                  disabled={loading}
+                  onClick={refresh}
+                  icon={<RefreshCw aria-hidden="true" className={loading ? "animate-spin" : ""} />}
+                >
+                  Refresh
+                </MonitorButton>
+              </>
+            }
+            aside={
+              health ? (
+                <div className="glass memory-aside">
+                  <Donut
+                    size={120}
+                    stroke={12}
+                    center={total}
+                    sub="memories"
+                    label="Memory status"
+                    noun="memories"
+                    partAction={(p) => {
+                      const next: StateFilter | undefined =
+                        p.label === "Ready"
+                          ? "active"
+                          : p.label === "Expired"
+                            ? "expired"
+                            : p.label === "Archived"
+                              ? "archived"
+                              : undefined;
+                      return next
+                        ? {
+                            label: `Show ${p.label.toLowerCase()} memories`,
+                            onClick: () => showState(next),
+                          }
+                        : undefined;
+                    }}
+                    parts={[
+                      { value: health.active, tone: "good", label: "Ready" },
+                      { value: health.expired ?? 0, tone: "warn", label: "Expired" },
+                      { value: health.archived, tone: "muted", label: "Archived" },
+                    ]}
+                  />
+                  <div className="flex flex-1 flex-col gap-2 text-xs">
+                    {(
+                      [
+                        ["good", "Ready", health.active],
+                        ["warn", "Expired", health.expired ?? 0],
+                        ["default", "Archived", health.archived],
+                      ] as const
+                    ).map(([tone, label, n]) => (
+                      <span key={label} className="flex items-center gap-2">
+                        <StatusDot tone={tone} />
+                        <span className="flex-1 text-fg-secondary">{label}</span>
+                        <span className="tabular-nums">{n}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : undefined
+            }
+          />
+          <section aria-label="Memory quality" className="monitor-strip memory-health">
+            {kpis.map((k) => (
+              <button
+                key={k.key}
+                type="button"
+                className="monitor-metric memory-kpi"
+                data-tone={k.tone}
+                data-state={k.key}
+                aria-pressed={tab === "library" && state === k.key}
+                onClick={() => showState(k.key)}
+              >
+                <span className="monitor-metric-label">{k.label}</span>
+                <span className="monitor-metric-value">{k.value ?? "—"}</span>
+                <span className="monitor-metric-hint">{k.hint}</span>
+              </button>
+            ))}
+          </section>
+        </>
+      ) : (
+        <div className="me-line">
+          <h1 className="text-2xl font-semibold">Memory</h1>
+          <div className="me-actions">
+            <span>{entity || "All entities"}</span>
+            {tab === "sharing" && (
+              <MonitorButton onClick={refresh} icon={<RefreshCw />}>
+                Refresh
               </MonitorButton>
             )}
-            <MonitorButton
-              variant="ghost"
-              disabled={loading}
-              onClick={refresh}
-              icon={<RefreshCw aria-hidden="true" className={loading ? "animate-spin" : ""} />}
-            >
-              Refresh
-            </MonitorButton>
-          </>
-        }
-        aside={
-          health ? (
-            <div className="glass memory-aside">
-              <Donut
-                size={120}
-                stroke={12}
-                center={total}
-                sub="memories"
-                label="Memory status"
-                noun="memories"
-                partAction={(p) => {
-                  const next: StateFilter | undefined =
-                    p.label === "Ready"
-                      ? "active"
-                      : p.label === "Review"
-                        ? "review"
-                        : p.label === "Archived"
-                          ? "archived"
-                          : undefined;
-                  return next
-                    ? {
-                        label: `Show ${p.label.toLowerCase()} memories`,
-                        onClick: () => showState(next),
-                      }
-                    : undefined;
-                }}
-                parts={[
-                  { value: health.active, tone: "good", label: "Ready" },
-                  { value: health.review, tone: "warn", label: "Review" },
-                  { value: health.archived, tone: "muted", label: "Archived" },
-                ]}
-              />
-              <div className="flex flex-1 flex-col gap-2 text-xs">
-                {(
-                  [
-                    ["good", "Ready", health.active],
-                    ["warn", "Review", health.review],
-                    ["default", "Archived", health.archived],
-                  ] as const
-                ).map(([tone, label, n]) => (
-                  <span key={label} className="flex items-center gap-2">
-                    <StatusDot tone={tone} />
-                    <span className="flex-1 text-fg-secondary">{label}</span>
-                    <span className="tabular-nums">{n}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : undefined
-        }
-      />
-      <section aria-label="Memory quality" className="monitor-strip memory-health">
-        {kpis.map((k) => (
-          <button
-            key={k.key}
-            type="button"
-            className="monitor-metric memory-kpi"
-            data-tone={k.tone}
-            data-state={k.key}
-            aria-pressed={tab === "library" && state === k.key}
-            onClick={() => showState(k.key)}
-          >
-            <span className="monitor-metric-label">{k.label}</span>
-            <span className="monitor-metric-value">{k.value ?? "—"}</span>
-            <span className="monitor-metric-hint">{k.hint}</span>
-          </button>
-        ))}
-      </section>
+          </div>
+        </div>
+      )}{" "}
       {error && (
         <MonitorNote tone="bad" role="alert">
           <span className="flex flex-wrap items-center gap-2">
@@ -1475,8 +1542,10 @@ export function MemoryView() {
             count: health?.active,
           },
           { value: "recall", label: "Recall lab" },
+          { value: "journal", label: "Journal & review" },
           { value: "activity", label: "Activity" },
           { value: "sharing", label: "Shared memory" },
+          { value: "models", label: "Models & indexes" },
           { value: "settings", label: "Settings" },
         ]}
       />
@@ -1486,6 +1555,13 @@ export function MemoryView() {
           {libraryPanel}
           {connectionsPanel}
         </section>
+      )}
+      {tab === "journal" && enabled && (
+        <MemoryJournal key={entity} entity={entity} onChange={refresh} />
+      )}
+      {tab === "models" && <MemoryEngine onSettings={() => setTab("settings")} />}
+      {tab === "settings" && config?.enabled && (
+        <MemoryEngine settings key={JSON.stringify(config)} />
       )}
       {tab === "recall" && <RecallLab key={entity} entity={entity} />}
       {tab === "sharing" && (

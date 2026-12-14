@@ -8,6 +8,7 @@ import { api, postJson } from "../../ui/observability/api";
 import { toast } from "../../ui/observability/toast-action";
 vi.mock("../../ui/observability/api", () => ({
   api: vi.fn(),
+  withToken: (path: string) => path,
   postJson: vi.fn(),
   deleteJson: vi.fn(),
 }));
@@ -44,6 +45,17 @@ beforeEach(() => {
   vi.mocked(api).mockImplementation(async (path) => {
     if (path === "/api/memory/config")
       return { enabled, dbPath: "/tmp/demo-memory.db", stats: null };
+    if (path === "/api/memory/engine")
+      return {
+        engine: { profile: "mini", toolProfile: "mini", mode: "hybrid" },
+        version: "demo",
+        models: [],
+        index: { generations: [], ready: false },
+        tools: { status: "idle", done: 0, total: 0 },
+        toolSearch: true,
+        rss: 1000000,
+      };
+    if (path === "/api/memory/journal") return { events: [], pairs: [], archive: [], lessons: [] };
     if (path === "/api/memory/summary")
       return { stats: { entities: 1 }, health: { active: 1, review: 1, pinned: 1, archived: 0 } };
     if (path.startsWith("/api/memory/entities"))
@@ -296,4 +308,15 @@ test("verification outside Needs review does not advance to a different record",
   expect(document.querySelector(".memory-detail-content")!.textContent).toBe("Review memory 1");
   expect(postJson).toHaveBeenCalledTimes(1);
   expect(button("Verify & next")).toBeUndefined();
+});
+
+test("memory administration distinguishes unavailable vectors from an empty journal", async () => {
+  await render();
+  vi.stubGlobal("WebSocket", undefined);
+  await click(button("Models & indexes"));
+  expect(host.textContent).toContain("Keyword search remains available");
+  expect(host.textContent).toContain("Rebuild catalog");
+  await click(button("Journal & review"));
+  expect(host.textContent).toContain("No matching events");
+  expect(postJson).not.toHaveBeenCalled();
 });
