@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1320,
+  "toolCount": 1321,
   "tools": [
     {
       "name": "create_client_check",
@@ -1420,6 +1420,130 @@
           }
         },
         "required": ["direction", "paths"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "compare_network_states",
+      "title": "Network time machine",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Compare two recorded samples and the intervening link, CPU, management and operator events. Positions are sample numbers, starting at one. End 0 selects the latest. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "samples": {
+            "minItems": 1,
+            "maxItems": 720,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "UTC epoch milliseconds"
+                },
+                "cpu": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "memory": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "reachable": {
+                  "type": ["boolean", "null"]
+                },
+                "links": {
+                  "maxItems": 256,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "running": {
+                        "type": "boolean"
+                      },
+                      "rx": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "tx": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": ["name", "running"],
+                    "additionalProperties": false
+                  }
+                },
+                "gaps": {
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                }
+              },
+              "required": ["at", "reachable", "links"],
+              "additionalProperties": false
+            }
+          },
+          "events": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "UTC epoch milliseconds"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 512
+                }
+              },
+              "required": ["at", "source", "title"],
+              "additionalProperties": false
+            }
+          },
+          "start": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720
+          },
+          "end": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 720
+          }
+        },
+        "required": ["samples", "events", "start", "end"],
         "additionalProperties": false
       }
     },

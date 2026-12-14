@@ -1,5 +1,6 @@
 import type { BandwidthState } from "../../../src/bandwidth/types";
 import { api } from "../api";
+import type { FlightRecord } from "../../../src/flight-recorder/model";
 export type Source = {
   label: string;
   load: (signal: AbortSignal, device: string) => Promise<Record<string, unknown>>;
@@ -47,3 +48,28 @@ export const sources: Record<string, Source> = {
     },
   },
 };
+
+export const flight: Source = {
+  label: "Load flight recorder",
+  router: true,
+  async load(signal, device) {
+    const { recorder } = await api<{ recorder: FlightRecord }>(
+      `/api/flight-recorder?device=${encodeURIComponent(device)}`,
+      signal,
+    );
+    if (!recorder.samples.length)
+      throw new Error("No saved samples. Check Flight Recorder coverage for this router.");
+    return {
+      samples: recorder.samples.map(({ at, cpu, memory, interfaces, reachable, gaps }) => ({
+        at,
+        cpu,
+        memory,
+        reachable,
+        gaps,
+        links: interfaces,
+      })),
+      events: recorder.events.map(({ at, source, title }) => ({ at, source, title })),
+    };
+  },
+};
+sources.compare_network_states = flight;
