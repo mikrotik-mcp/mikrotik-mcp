@@ -21,17 +21,21 @@ export function IdentityLookup({ append }: { append: (row: unknown, target: stri
       if (!r.public) throw new Error("Use an observed public address.");
       const city = r.providers.city.data,
         org = r.providers.asn.data;
-      const code = (city?.country as { iso_code?: string })?.iso_code ?? city?.country_code;
-      const asn = org?.autonomous_system_number ?? org?.asn;
+      const code =
+        (city?.country as { iso_code?: unknown })?.iso_code ??
+        (city?.location as { country_code?: unknown })?.country_code ??
+        city?.country_code;
+      const asn = org?.autonomous_system_number ?? (org?.isp as { asn?: unknown })?.asn ?? org?.asn;
       append(
         {
           path,
           ip: r.ip,
           at: Date.now(),
           provider: "IP Intelligence",
-          asn: asn ? String(asn) : undefined,
+          asn: typeof asn === "number" || typeof asn === "string" ? String(asn) : undefined,
           browser: browser || undefined,
-          database: code,
+          database:
+            typeof code === "string" && /^[a-z]{2}$/i.test(code) ? code.toUpperCase() : undefined,
         },
         target,
       );
