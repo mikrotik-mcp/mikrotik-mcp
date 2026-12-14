@@ -405,7 +405,13 @@ export async function applyRouting(id: string, planId: string, confirm: boolean,
   if (!confirm) throw new Error("Explicit confirmation of the exact preview is required.");
   return locked(device, async () => apply(await routingPolicy(id, device), planId, ctx));
 }
-export async function armRouting(id: string, minutes: number, confirm: boolean, ctx: ToolContext) {
+export async function armRouting(
+  id: string,
+  minutes: number,
+  confirm: boolean,
+  ctx: ToolContext,
+  optimizeLatency = false,
+) {
   const device = access(ctx, "arm_service_routing", true);
   if (!confirm) throw new Error("Confirm the time-limited automatic failover authorization.");
   if (!Number.isInteger(minutes) || minutes < 0 || minutes > 60)
@@ -435,11 +441,12 @@ export async function armRouting(id: string, minutes: number, confirm: boolean, 
       )
         throw new Error("Every authorized exit needs a fresh passing VRF probe before arming.");
     }
+    policy.optimizeLatency = minutes > 0 && optimizeLatency;
     policy.armedUntil = minutes ? Date.now() + minutes * 60_000 : undefined;
     await save(
       policy,
       minutes
-        ? `Automatic failover authorized for ${minutes} minutes, only between the saved exits.`
+        ? `${policy.optimizeLatency ? "Adaptive latency switching and failover" : "Automatic failover"} authorized for ${minutes} minutes, only between the saved exits.`
         : "Automatic failover paused; the current route stays in place.",
     );
     return policy;

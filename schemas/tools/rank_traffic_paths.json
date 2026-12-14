@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rank_traffic_paths",
+  "type": "object",
+  "properties": {
+    "workload": {
+      "type": "string",
+      "enum": ["Browsing", "Streaming", "Gaming", "Calls", "Download", "Upload"]
+    },
+    "asOf": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8640000000000000,
+      "description": "UTC epoch milliseconds"
+    },
+    "windowMinutes": {
+      "default": 60,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 10080
+    },
+    "samples": {
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "service": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "UTC epoch milliseconds"
+          },
+          "health": {
+            "type": "string",
+            "enum": ["pass", "fail", "unknown"]
+          },
+          "rtt": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "jitter": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "loss": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "down": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "up": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "loaded": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "stalls": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": ["path", "service", "at", "health"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["workload", "asOf", "windowMinutes", "samples"],
+  "additionalProperties": false
+}

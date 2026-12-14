@@ -127,7 +127,8 @@
         "estimate_network_cost",
         "review_network_playbook",
         "compare_internet_identity",
-        "simulate_network_twin"
+        "simulate_network_twin",
+        "rank_traffic_paths"
       ]
     },
     {
@@ -3418,6 +3419,14 @@
     },
     {
       "name": "simulate_network_twin",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "rank_traffic_paths",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

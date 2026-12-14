@@ -106,6 +106,7 @@ export interface RoutingPolicy extends RoutingInput {
   activeTable?: string;
   lastSwitchAt?: number;
   armedUntil?: number;
+  optimizeLatency?: boolean;
   plan?: RoutingPlan;
   samples: PathSample[];
   history: { at: number; message: string }[];
@@ -383,7 +384,7 @@ export function planCommands(
   );
   return result;
 }
-/** Failure-driven failover, not latency chasing. Missing evidence never triggers switching. */
+/** Failover by default. Faster healthy exits require a separate, bounded opt-in. */
 export function chooseExit(policy: RoutingPolicy, now: number): string | undefined {
   if (
     policy.state !== "active" ||
@@ -396,6 +397,33 @@ export function chooseExit(policy: RoutingPolicy, now: number): string | undefin
     policy.samples
       .filter((s) => s.table === table && s.at <= now && now - s.at < 180_000)
       .sort((a, b) => b.at - a.at);
+  if (policy.optimizeLatency === true && policy.tables.includes(policy.activeTable)) {
+    const current = recent(policy.activeTable).slice(0, 3);
+    const healthy = (samples: PathSample[]) =>
+      samples.length === 3 &&
+      new Set(samples.map((s) => s.at)).size === 3 &&
+      samples.every((s) => s.state === "pass" && s.elapsedMs !== undefined && s.elapsedMs > 0);
+    if (healthy(current)) {
+      return policy.tables
+        .filter((t) => t !== policy.activeTable)
+        .map((table) => ({ table, samples: recent(table).slice(0, 3) }))
+        .filter(
+          ({ samples }) =>
+            healthy(samples) &&
+            samples.every(
+              (s, i) =>
+                Math.abs(s.at - current[i].at) <= 30000 &&
+                s.elapsedMs! <= current[i].elapsedMs! * 0.75 &&
+                current[i].elapsedMs! - s.elapsedMs! >= 30,
+            ),
+        )
+        .sort(
+          (a, b) =>
+            a.samples.reduce((n, s) => n + s.elapsedMs!, 0) -
+            b.samples.reduce((n, s) => n + s.elapsedMs!, 0),
+        )[0]?.table;
+    }
+  }
   const active = recent(policy.activeTable).slice(0, policy.failuresBeforeSwitch);
   if (active.length < policy.failuresBeforeSwitch || active.some((s) => s.state !== "fail")) return;
   return [policy.primary, ...policy.tables.filter((t) => t !== policy.primary)].find(

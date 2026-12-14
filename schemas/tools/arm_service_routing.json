@@ -13,6 +13,9 @@
       "minimum": 0,
       "maximum": 60
     },
+    "optimizeLatency": {
+      "type": "boolean"
+    },
     "confirm": {
       "default": false,
       "type": "boolean"

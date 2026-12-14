@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1339,
+  "toolCount": 1340,
   "tools": [
     {
       "name": "create_client_check",
@@ -1271,7 +1271,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit, consecutive definite failures and cooldown; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.",
+      "description": "Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit and cooldown. Defaults to repeated definite failures. Only set optimizeLatency after separate explicit consent to switch healthy routes when three consecutive paired HTTPS probes are at least 25% and 30 ms faster; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1285,6 +1285,9 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 60
+          },
+          "optimizeLatency": {
+            "type": "boolean"
           },
           "confirm": {
             "default": false,
@@ -3020,6 +3023,107 @@
           }
         },
         "required": ["paths", "offline"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "rank_traffic_paths",
+      "title": "Smart traffic director",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Rank fresh service observations by workload. Require three consecutive successful observations per candidate. Throughput uses Mbps and delay uses ms. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workload": {
+            "type": "string",
+            "enum": ["Browsing", "Streaming", "Gaming", "Calls", "Download", "Upload"]
+          },
+          "asOf": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "UTC epoch milliseconds"
+          },
+          "windowMinutes": {
+            "default": 60,
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10080
+          },
+          "samples": {
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "service": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "UTC epoch milliseconds"
+                },
+                "health": {
+                  "type": "string",
+                  "enum": ["pass", "fail", "unknown"]
+                },
+                "rtt": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "jitter": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "loss": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "down": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "up": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "loaded": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "stalls": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": ["path", "service", "at", "health"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["workload", "asOf", "windowMinutes", "samples"],
         "additionalProperties": false
       }
     },

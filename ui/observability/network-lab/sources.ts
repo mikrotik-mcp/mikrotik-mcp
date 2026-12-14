@@ -380,3 +380,20 @@ sources.simulate_network_twin = {
     };
   },
 };
+sources.rank_traffic_paths = {
+  label: "Load policy probes",
+  router: true,
+  async load(signal, device) {
+    const policies = await savedPolicies(signal, device);
+    const samples = policies.flatMap((p) =>
+      p.samples.map((s) => ({
+        service: `${p.name} · ${p.family}`,
+        path: s.table,
+        at: s.at,
+        health: s.state,
+        rtt: s.elapsedMs,
+      })),
+    );
+    return { workload: "Browsing", samples: samples.slice(-2000), asOf: Date.now() };
+  },
+};

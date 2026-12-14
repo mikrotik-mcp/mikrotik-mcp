@@ -133,14 +133,15 @@ export const serviceRoutingTools: ToolModule = [
     title: "Authorize Time-Limited Service Failover",
     annotations: WRITE,
     description:
-      "Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit, consecutive definite failures and cooldown; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.",
+      "Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit and cooldown. Defaults to repeated definite failures. Only set optimizeLatency after separate explicit consent to switch healthy routes when three consecutive paired HTTPS probes are at least 25% and 30 ms faster; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.",
     inputSchema: {
       id: z.uuid(),
       minutes: z.number().int().min(0).max(60),
+      optimizeLatency: z.boolean().optional(),
       confirm: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      return JSON.stringify(await armRouting(a.id, a.minutes, a.confirm, ctx));
+      return JSON.stringify(await armRouting(a.id, a.minutes, a.confirm, ctx, a.optimizeLatency));
     },
   }),
 ];

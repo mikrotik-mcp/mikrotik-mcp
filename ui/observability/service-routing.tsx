@@ -93,6 +93,7 @@ export function ServiceRoutingView() {
   const [managingProbes, setManagingProbes] = useState(false);
   const [consent, setConsent] = useState(false);
   const [review, setReview] = useState(false);
+  const [optimizeLatency, setOptimizeLatency] = useState(false);
   const [arming, setArming] = useState(false);
   const [view, setView] = useState<Mode>("router");
   const [addressBusy, setAddressBusy] = useState(false);
@@ -479,6 +480,7 @@ export function ServiceRoutingView() {
                         icon={<Shield />}
                         disabled={w.busy || policy.state !== "active" || !policy.target}
                         onClick={() => {
+                          setOptimizeLatency(false);
                           setArming(true);
                           setConsent(false);
                         }}
@@ -576,7 +578,7 @@ export function ServiceRoutingView() {
                     <span className="flex items-center gap-2 text-[13px] text-fg-secondary">
                       <StatusDot tone={armed(policy) ? "good" : "default"} />
                       {armed(policy)
-                        ? `Automatic failover on until ${hhmm(policy.armedUntil)}`
+                        ? `${policy.optimizeLatency ? "Adaptive routing" : "Automatic failover"} on until ${hhmm(policy.armedUntil)}`
                         : "Automatic failover off"}{" "}
                       · switches after {policy.failuresBeforeSwitch} failures ·{" "}
                       {policy.cooldownSeconds} s cooldown
@@ -904,7 +906,11 @@ export function ServiceRoutingView() {
           if (!w.busy) setArming(v);
         }}
         title="Authorize failover for 30 minutes?"
-        description="MCP may switch to a saved exit only after repeated confirmed failures."
+        description={
+          optimizeLatency
+            ? "A healthy exit may change. Existing sessions could disconnect."
+            : "MCP may switch to a saved exit only after repeated confirmed failures."
+        }
         footer={
           <>
             <span className="flex-1" />
@@ -922,9 +928,16 @@ export function ServiceRoutingView() {
               disabled={!consent || w.busy}
               onClick={() => {
                 if (policy)
-                  void w.action("/arm", { id: policy.id, minutes: 30, confirm: true }).then((r) => {
-                    if (r) setArming(false);
-                  });
+                  void w
+                    .action("/arm", {
+                      id: policy.id,
+                      minutes: 30,
+                      confirm: true,
+                      ...(optimizeLatency ? { optimizeLatency: true } : {}),
+                    })
+                    .then((r) => {
+                      if (r) setArming(false);
+                    });
               }}
             >
               Authorize for 30 minutes
@@ -937,6 +950,16 @@ export function ServiceRoutingView() {
             An unknown result never triggers a switch. When the 30 minutes run out, automation stops
             and the current route stays.
           </p>
+          <CheckRow
+            checked={optimizeLatency}
+            onChange={(v) => {
+              setOptimizeLatency(v);
+              setConsent(false);
+            }}
+          >
+            Also switch healthy exits when three paired HTTPS probes are at least 25% and 30 ms
+            faster.
+          </CheckRow>
           <CheckRow checked={consent} onChange={setConsent}>
             I allow these automatic router changes for this policy.
           </CheckRow>
