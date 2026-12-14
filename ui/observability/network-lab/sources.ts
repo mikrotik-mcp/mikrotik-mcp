@@ -266,3 +266,15 @@ sources.explain_memory_decision = {
     };
   },
 };
+sources.evaluate_tool_quality = {
+  label: "Analyze recent calls",
+  async load(signal) {
+    return {
+      calls: (await savedCalls(signal)).map((c) => ({
+        tool: c.tool,
+        ms: c.durationMs,
+        failed: c.phase === "failed",
+      })),
+    };
+  },
+};

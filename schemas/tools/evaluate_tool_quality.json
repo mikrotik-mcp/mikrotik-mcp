@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "evaluate_tool_quality",
+  "type": "object",
+  "properties": {
+    "calls": {
+      "default": [],
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "failed": {
+            "type": "boolean"
+          },
+          "ms": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000
+          }
+        },
+        "required": ["tool", "failed", "ms"],
+        "additionalProperties": false
+      }
+    },
+    "fixtures": {
+      "default": [],
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "input": {
+            "type": "string",
+            "maxLength": 32000
+          },
+          "expectTitle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": ["tool", "input", "expectTitle"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["calls", "fixtures"],
+  "additionalProperties": false
+}

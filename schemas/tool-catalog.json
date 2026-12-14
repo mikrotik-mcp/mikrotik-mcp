@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1334,
+  "toolCount": 1335,
   "tools": [
     {
       "name": "create_client_check",
@@ -2610,6 +2610,76 @@
           }
         },
         "required": ["script", "permissions", "globals"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "evaluate_tool_quality",
+      "title": "Tool quality lab",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Compare recorded failures and latency, or replay JSON inputs against the offline Network Lab allowlist and check expected result titles. No router command is executed. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "calls": {
+            "default": [],
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "failed": {
+                  "type": "boolean"
+                },
+                "ms": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                }
+              },
+              "required": ["tool", "failed", "ms"],
+              "additionalProperties": false
+            }
+          },
+          "fixtures": {
+            "default": [],
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "input": {
+                  "type": "string",
+                  "maxLength": 32000
+                },
+                "expectTitle": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "required": ["tool", "input", "expectTitle"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["calls", "fixtures"],
         "additionalProperties": false
       }
     },

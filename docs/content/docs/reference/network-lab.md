@@ -20,6 +20,7 @@ description: "Offline network analysis, planning and evidence review."
 - [Change impact](#assess_change_impact)
 - [Memory decision tree](#explain_memory_decision)
 - [Script doctor](#review_router_script)
+- [Tool quality lab](#evaluate_tool_quality)
 
 ## analyze_tunnel_performance
 
@@ -196,3 +197,14 @@ Statically review redacted RouterOS source for unbalanced delimiters, undeclared
 | `script`      | Yes      | `{"type":"string","minLength":1,"maxLength":32768}`                                                    |
 | `permissions` | Yes      | `{"maxItems":30,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}`               |
 | `globals`     | Yes      | `{"default":[],"maxItems":100,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}` |
+
+## evaluate_tool_quality
+
+**Tool quality lab** · Risk: **read**
+
+Compare recorded failures and latency, or replay JSON inputs against the offline Network Lab allowlist and check expected result titles. No router command is executed. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.
+
+| Parameter  | Required | Definition                                                                                                                                                                                                                                                                                                                     |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `calls`    | Yes      | `{"default":[],"maxItems":500,"type":"array","items":{"type":"object","properties":{"tool":{"type":"string","minLength":1,"maxLength":120},"failed":{"type":"boolean"},"ms":{"type":"number","minimum":0,"maximum":1000000000000}},"required":["tool","failed","ms"],"additionalProperties":false}}`                           |
+| `fixtures` | Yes      | `{"default":[],"maxItems":32,"type":"array","items":{"type":"object","properties":{"tool":{"type":"string","minLength":1,"maxLength":120},"input":{"type":"string","maxLength":32000},"expectTitle":{"type":"string","minLength":1,"maxLength":120}},"required":["tool","input","expectTitle"],"additionalProperties":false}}` |
