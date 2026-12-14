@@ -213,7 +213,12 @@ export class MemoryIndex {
  (SELECT min(queued) FROM embedding_jobs j WHERE j.gen=g.id) oldest,
  (SELECT count(*) FROM embedding_jobs j WHERE j.gen=g.id AND j.attempts>=4) failed
  FROM embedding_generations g WHERE state!='cancelled' ORDER BY id DESC`)
-      .all();
+      .all() as (Generation & {
+      indexed: number;
+      pending: number;
+      oldest: number | null;
+      failed: number;
+    })[];
     const samples = [...this.latency].sort((a, b) => a - b);
     return {
       generations,

@@ -1,3 +1,5 @@
+import { transferStats } from "./transfer";
+import type { Transfer } from "./transfer";
 import { notifyIndex } from "./events";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
@@ -7,10 +9,11 @@ import { dirname, join } from "node:path";
 import { getConfig } from "../core/runtime";
 import { assertMemorySafe } from "../memory/knowledge";
 import models from "./models.json";
-import { defaults, localProfiles } from "./settings";
 import type { EngineSettings, LocalProfile, Profile } from "./settings";
+import { defaults, localProfiles } from "./settings";
 
 import { PROJECT_ROOT } from "../paths";
+
 type Runner = {
   worker: Worker & { ref(): void; unref(): void };
   last: number;
@@ -32,12 +35,14 @@ export const fingerprint = (key: Profile) =>
       : `${key}:${models[key].revision}:int8:v1`;
 export const dimensions = (key: Profile) =>
   key === "ollama" ? 768 : key === "openai" ? 1536 : models[key].dim;
+
 export function installed(key: LocalProfile) {
   return Object.entries(models[key].files).every(
     ([name, spec]) =>
       statSync(join(folder(key), name), { throwIfNoEntry: false })?.size === spec.size,
   );
 }
+
 export function ready(key: Profile, corpus: "memory" | "tools") {
   if (key !== "openai" && key !== "ollama") return installed(key);
   // A generation can outlive a provider change. An old vector must never authorize further egress.
@@ -48,59 +53,51 @@ export function ready(key: Profile, corpus: "memory" | "tools") {
     (!!process.env.OPENAI_API_KEY && (corpus === "tools" ? s.allowCloudTools : s.allowCloudMemory))
   );
 }
+
 const bytes = (key: LocalProfile) =>
   Object.values(models[key].files).reduce((n, f) => n + f.size, 0);
-let installJob:
-  | {
-      id: string;
-      key: LocalProfile;
-      done: number;
-      total: number;
-      status: string;
-      error?: string;
-      controller: AbortController;
-    }
-  | undefined;
+const jobs = new Map<LocalProfile, Transfer>();
+let controller: AbortController | undefined;
+
 export function catalog() {
-  return localProfiles.map((key) => ({
-    key,
-    repo: models[key].repo,
-    revision: models[key].revision,
-    dim: models[key].dim,
-    bytes: bytes(key),
-    installed: installed(key),
-    warm: workers.has(key),
-    job:
-      installJob?.key === key
-        ? {
-            id: installJob.id,
-            done: installJob.done,
-            total: installJob.total,
-            status: installJob.status,
-            error: installJob.error,
-          }
-        : undefined,
-  }));
+  return localProfiles.map((key) => {
+    const job = jobs.get(key);
+    return {
+      key,
+      repo: models[key].repo,
+      revision: models[key].revision,
+      dim: models[key].dim,
+      bytes: bytes(key),
+      installed: installed(key),
+      warm: workers.has(key),
+      job: job ? { ...job, ...transferStats(job) } : undefined,
+    };
+  });
 }
+
 export function cancelInstall() {
-  installJob?.controller.abort();
+  controller?.abort();
 }
+
 /** Stage exactly the pinned files, never a path or URL supplied by a dashboard client. */
 export async function install(key: LocalProfile, offline = false) {
-  if (installJob?.status === "running") throw new Error("A model installation is in progress");
+  if (controller) throw new Error("A model installation is in progress");
   if (!offline && !settings().downloads) throw new Error("Model downloads disabled");
   if (installed(key)) return;
   const dir = folder(key),
     tmp = `${dir}.${randomUUID()}`;
-  const job = (installJob = {
+  const job: Transfer = {
     id: randomUUID(),
-    key,
+    source: offline ? "import" : "download",
+    startedAt: Date.now(),
     done: 0,
     total: bytes(key),
     status: "running",
-    controller: new AbortController(),
-  });
-  const signal = job.controller.signal;
+  };
+  controller = new AbortController();
+  const signal = controller.signal;
+  jobs.set(key, job);
+  notifyIndex();
   try {
     await mkdir(tmp, { recursive: true, mode: 0o700 });
     const fs = await statfs(tmp);
@@ -113,6 +110,8 @@ export async function install(key: LocalProfile, offline = false) {
     const def = models[key];
     for (const [name, spec] of Object.entries(def.files)) {
       signal.throwIfAborted();
+      job.file = name;
+      notifyIndex();
       const target = join(tmp, name);
       await mkdir(dirname(target), { recursive: true, mode: 0o700 });
       const response = offline
@@ -148,9 +147,9 @@ export async function install(key: LocalProfile, offline = false) {
     job.status = "complete";
   } catch (e) {
     job.status = signal.aborted ? "cancelled" : "failed";
-    if (!signal.aborted && installJob?.id === job.id) {
+    if (!signal.aborted) {
       const reason = e instanceof Error ? e.message : "";
-      installJob.error =
+      job.error =
         reason === "Storage limit"
           ? "Insufficient storage or model quota."
           : reason.startsWith("Invalid file")
@@ -163,6 +162,8 @@ export async function install(key: LocalProfile, offline = false) {
     }
     throw e;
   } finally {
+    job.finishedAt = Date.now();
+    controller = undefined;
     notifyIndex();
     await rm(tmp, { recursive: true, force: true });
   }
@@ -177,13 +178,14 @@ export function release(key: LocalProfile) {
   item.worker.terminate();
   item.reject?.(new Error("Worker closed"));
 }
+
 export async function removeModel(key: LocalProfile) {
-  if (installJob?.key === key && installJob.status === "running")
-    throw new Error("Cancel the installation first");
+  if (jobs.get(key)?.status === "running") throw new Error("Cancel the installation first");
   release(key);
   await rm(folder(key), { recursive: true, force: true });
-  if (installJob?.key === key) installJob = undefined;
+  jobs.delete(key);
 }
+
 function start(key: LocalProfile): Runner {
   if (!installed(key)) throw new Error("Model not installed");
   const { ramMB, workerLimit } = settings();
@@ -208,6 +210,7 @@ function start(key: LocalProfile): Runner {
   notifyIndex();
   return entry;
 }
+
 /** Serialize inference in each worker. A stalled worker cannot block the server or grow the queue indefinitely. */
 export async function local(
   key: LocalProfile,
@@ -266,6 +269,7 @@ export function unit(input: number[] | Float32Array, dim: number) {
   if (!norm) throw new Error("Empty embedding");
   return Float32Array.from(input, (x) => x / norm);
 }
+
 export async function embed(key: Profile, texts: string[], corpus: "memory" | "tools") {
   if (!ready(key, corpus)) throw new Error("Model unavailable");
   if (key !== "openai" && key !== "ollama") return local(key, texts);
@@ -298,6 +302,7 @@ export async function embed(key: Profile, texts: string[], corpus: "memory" | "t
   if (!vectors || vectors.length !== texts.length) throw new Error("Incomplete embedding batch");
   return vectors.map((v) => unit(v, dimensions(key)));
 }
+
 export async function bounded<T>(task: Promise<T>, ms = settings().timeoutMs): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -311,6 +316,7 @@ export async function bounded<T>(task: Promise<T>, ms = settings().timeoutMs): P
     clearTimeout(timer);
   }
 }
+
 export function dot(a: Float32Array, b: Float32Array) {
   if (a.length !== b.length) return -1;
   let sum = 0;

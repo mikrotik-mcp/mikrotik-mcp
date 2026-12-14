@@ -207,6 +207,16 @@ Use **Memory → Settings** or the `memory.engine` object. Storage is controlled
 }
 ```
 
+### Startup readiness
+
+On startup, the CLI opens the enabled hybrid memory queue. It checks the selected local memory profile, the tool profile if semantic tool search is enabled, and any enabled reranking or image model. Shared profiles count once. External providers do not require local model files. Files are downloaded only after an operator requests installation.
+
+During initial setup, MCP still handles initialization and tool discovery. A tool call that must wait returns an error before approval or execution. Its text and `_meta["mikrotik/memorySetup"]` include the phase, `retryAt` in UTC and `retryAfterSeconds`. Wait until that time before retrying. If `operatorActionRequired` is true, resolve the issue first. No request is queued for automatic execution.
+
+Use **Memory → Models & indexes** to install files, repair a failed index or allow calls for this server session. Closing the dialog alone keeps the wait in effect. After startup, ordinary background updates do not suspend calls. Without a dashboard, a missing model or other manual step leaves keyword search available so the service cannot wait indefinitely for an unavailable control.
+
+### Model files and providers
+
 | Local ID  | Model                                 | Role                                             |
 | --------- | ------------------------------------- | ------------------------------------------------ |
 | `mini`    | paraphrase-multilingual-MiniLM-L12-v2 | Default, 384 dimensions                          |

@@ -1,17 +1,17 @@
 import { notifyIndex } from "../embeddings/events";
 /** Semantic tool search warms independently of registration, authorization and execution. */
 import {
-  embed,
   bounded,
-  settings,
   dimensions,
-  ready,
-  fingerprint,
   dot,
+  embed,
+  fingerprint,
+  ready,
+  settings,
 } from "../embeddings/runtime";
 import type { Profile } from "../embeddings/settings";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { logger } from "../logger";
@@ -37,20 +37,30 @@ interface State {
   profile: Profile;
   run: (texts: string[]) => Promise<Float32Array[]>;
 }
+
 let state: State | null = null;
 let generation = 0;
-let progress = { done: 0, total: 0, status: "idle" };
+let progress = { done: 0, total: 0, status: "idle", startedAt: 0 };
 export const toolIndexStatus = () => ({
   ...progress,
+  etaSeconds:
+    progress.status === "building" && progress.done && progress.total > progress.done
+      ? Math.ceil(
+          ((Date.now() - progress.startedAt) * (progress.total - progress.done)) /
+            progress.done /
+            1000,
+        )
+      : null,
   profile: state?.profile,
   dimension: state?.dim,
 });
 export const semanticReady = () => state !== null;
 export const multilingual = () => !!state && state.profile !== "english";
+
 export function resetSemanticIndex() {
   generation++;
   state = null;
-  progress = { done: 0, total: 0, status: "idle" };
+  progress = { done: 0, total: 0, status: "idle", startedAt: 0 };
 }
 
 /** Where the vectors are kept: `MIKROTIK_TOOL_VECTORS`, or `~/.mikrotik-mcp/tool-vectors.bin`. */
@@ -93,7 +103,13 @@ function saveCache(key: string, vectors: Float32Array) {
 export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed, force = false) {
   const id = ++generation;
   const { toolProfile: profile, batchSize } = settings();
-  const active = (progress = { total: docs.length, done: 0, status: "building" });
+  const active = (progress = {
+    total: docs.length,
+    done: 0,
+    status: "building",
+    startedAt: Date.now(),
+  });
+  notifyIndex();
   if (!testEmbed && !ready(profile, "tools")) {
     active.status = "unavailable";
     notifyIndex();
@@ -135,6 +151,7 @@ export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed,
     notifyIndex();
   }
 }
+
 export async function semanticRank(query: string, limit: number) {
   const index = state;
   if (!index) return null;

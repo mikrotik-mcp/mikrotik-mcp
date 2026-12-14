@@ -5,25 +5,28 @@ import { z } from "zod";
 import { getConfigSource } from "../config";
 import { atomicWrite, serializeConfig } from "../config-write";
 import { getConfig, setConfig } from "../core/runtime";
-import { toolIndexStatus, startSemanticIndex, resetSemanticIndex } from "../core/tool-semantic";
+import { resetSemanticIndex, startSemanticIndex, toolIndexStatus } from "../core/tool-semantic";
 import { EngineSchema, localProfiles, validateProviders } from "../embeddings/settings";
 import {
+  cancelInstall,
   catalog,
   home,
-  settings,
-  local,
   install,
-  cancelInstall,
+  local,
   release,
   removeModel,
+  settings,
 } from "../embeddings/runtime";
+import { allowToolCalls, bootId } from "../embeddings/startup";
+import { setupStatus, waitingForMemory } from "../embeddings/setup";
 import { notifyIndex } from "../embeddings/events";
 import { getMemoryStore } from "../memory/accessor";
-import { Batch, GoalEdit, Follow } from "../memory/journal";
+import { Batch, Follow, GoalEdit } from "../memory/journal";
 
 export function engineVersion() {
   return createHash("sha256").update(JSON.stringify(getConfig().memory)).digest("hex");
 }
+
 async function rebuildTools(force = false) {
   if (!getConfig().mcp.semanticSearch) {
     resetSemanticIndex();
@@ -32,6 +35,7 @@ async function rebuildTools(force = false) {
   const { semanticDocs } = await import("../tools/tool-gateway");
   await startSemanticIndex(await semanticDocs(), undefined, force);
 }
+
 async function disk() {
   let dir = home();
   while (true) {
@@ -44,6 +48,7 @@ async function disk() {
     }
   }
 }
+
 const modelAction = z.strictObject({
   key: z.enum(localProfiles),
   action: z.enum(["install", "import", "test", "release", "remove", "cancel"]),
@@ -52,6 +57,7 @@ const indexAction = z.strictObject({
   action: z.enum(["pause", "resume", "retry", "cancel", "rollback", "rebuild", "tools"]),
 });
 const changes = z.strictObject({ engine: EngineSchema, version: z.string().length(64) });
+
 /** Local administration has a closed model catalog and no user-supplied paths or providers. */
 export async function engineRoutes(
   req: Request,
@@ -64,13 +70,20 @@ export async function engineRoutes(
     if (route === "models") return json(catalog());
     if (route === "engine" || route === "health" || route === "jobs" || route === "indexes") {
       const index = cfg.memory.enabled ? (await getMemoryStore()).index.status() : null;
+      const models = catalog();
+      const tools = toolIndexStatus();
       return json({
+        setup: {
+          ...setupStatus(settings(), index, models, tools, cfg.mcp.semanticSearch),
+          bootId,
+          waiting: waitingForMemory(),
+        },
         engine: settings(),
         version: engineVersion(),
         source: getConfigSource().fromFile ? "Config file" : "Runtime defaults / overrides",
-        models: catalog(),
+        models,
         index,
-        tools: toolIndexStatus(),
+        tools,
         toolSearch: cfg.mcp.semanticSearch,
         free: await disk(),
         rss: process.memoryUsage().rss,
@@ -169,6 +182,14 @@ export async function engineRoutes(
         if (toolIndexStatus().profile === key || settings().toolProfile === key)
           resetSemanticIndex();
       }
+      return json({ ok: true });
+    }
+    if (
+      route === "indexes" &&
+      z.strictObject({ action: z.literal("continue"), bootId: z.literal(bootId) }).safeParse(data)
+        .success
+    ) {
+      allowToolCalls();
       return json({ ok: true });
     }
     if (route === "indexes" && indexAction.parse(data).action === "tools") {

@@ -10,7 +10,7 @@ import type { SendLog, ToolAccess, ToolContext } from "./context";
 import { createContext } from "./context";
 import { containsRawParserError, indicatesFailure } from "./routeros";
 import { buildRecordsView } from "./routeros-parse";
-import { buildReportView, reportViewForTool, REPORT_VIEW_META } from "./report-views";
+import { buildReportView, REPORT_VIEW_META, reportViewForTool } from "./report-views";
 import type { UiLink } from "./ui-meta";
 import { toolUiMeta, uiViewUri } from "./ui-meta";
 import type { DeviceDirectoryEntry } from "./runtime";
@@ -29,10 +29,11 @@ import { explainUnmet } from "./capability";
 import { getCapabilities, peekCapabilities } from "./capability-cache";
 import { describeChange, newEntries, readHistory } from "./write-verify";
 import { logger } from "../logger";
-import { redact, redactAuditText, riskOf } from "../observability/event";
 import type { ToolCallLog } from "../observability/event";
+import { redact, redactAuditText, riskOf } from "../observability/event";
 import { recordToolToMemory } from "../memory/auto-record";
 import { emitAlertEvent } from "../alerts/engine";
+import { memoryWaitResult } from "../embeddings/setup";
 import { isRecording, recordToolCall } from "../observability/recorder";
 import { recordOtelSpan } from "../observability/otel";
 
@@ -659,6 +660,10 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             return { content: [{ type: "text", text }], isError: true };
           }
         }
+
+        // A setup retry must never spend an approval or touch a device.
+        const wait = memoryWaitResult();
+        if (wait) return wait;
 
         // ── Human approval. After the access check, before any device I/O: a
         // change that waits for a person must not reach a router. The gateway is

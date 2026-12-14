@@ -18,6 +18,7 @@ import { startBandwidthScheduler, stopBandwidthScheduler } from "./bandwidth/ser
 import { existsSync } from "node:fs";
 import { loadConfig, parseFlags } from "./config";
 import { closeAll as closeConnectionPool } from "./core/connection-pool";
+import { allowToolCalls, beginMemorySetup } from "./embeddings/startup";
 import { closeMemoryStore } from "./memory/accessor";
 import { setConfig } from "./core/runtime";
 import { startRoutingMonitor, stopRoutingMonitor } from "./service-routing/service";
@@ -32,7 +33,7 @@ import { setAuditSink } from "./observability/recorder";
 import { configureGitMirror } from "./snapshots/git-mirror";
 import { runHttp } from "./transport/http";
 import { runStdio } from "./transport/stdio";
-import { VERSION, SERVER_NAME } from "./version";
+import { SERVER_NAME, VERSION } from "./version";
 import { printBanner } from "./cli-logo";
 import { printStartSummary } from "./cli-summary";
 import { getDeviceStatus, probeAll } from "./observability/health";
@@ -294,8 +295,8 @@ async function main(): Promise<void> {
     );
   }
 
-  // Search by meaning for find_tools: embed the catalog in the background. The
-  // first search may come before it is ready; it then uses words only.
+  if (cfg.memory?.enabled) beginMemorySetup();
+  // Warm the tool catalog independently of the memory embedding queue.
   if (cfg.mcp.semanticSearch)
     // Loaded here, not at the top: the catalog is large and only `serve` needs it.
     void Promise.all([import("./tools/tool-gateway"), import("./core/tool-semantic")])
@@ -379,6 +380,7 @@ async function main(): Promise<void> {
     try {
       await runDashboard(cfg.dashboard, cfg.mcp.transport);
     } catch (e) {
+      allowToolCalls();
       logger.error(
         `Failed to start observability dashboard: ${e instanceof Error ? e.message : String(e)}. ` +
           "Continuing without it.",
