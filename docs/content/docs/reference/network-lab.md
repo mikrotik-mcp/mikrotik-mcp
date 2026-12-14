@@ -17,6 +17,7 @@ description: "Offline network analysis, planning and evidence review."
 - [Service experience](#score_service_experience)
 - [Connectivity matrix](#network_connectivity_matrix)
 - [Config dependencies](#trace_config_dependencies)
+- [Change impact](#assess_change_impact)
 
 ## analyze_tunnel_performance
 
@@ -157,3 +158,17 @@ Trace declared configuration references across interfaces, tunnels, rules and ta
 | Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                               |
 | --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `nodes`   | Yes      | `{"minItems":1,"maxItems":200,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":120},"kind":{"type":"string","minLength":1,"maxLength":120},"requires":{"maxItems":64,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}},"critical":{"type":"boolean"}},"required":["name","kind","requires"],"additionalProperties":false}}` |
+
+## assess_change_impact
+
+**Change impact** · Risk: **read**
+
+Trace direct and downstream exposure, critical objects and post-change checks. Verify management, backup, rollback and service health separately. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.
+
+| Parameter        | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nodes`          | Yes      | `{"minItems":1,"maxItems":200,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":120},"kind":{"type":"string","minLength":1,"maxLength":120},"requires":{"maxItems":64,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}},"critical":{"type":"boolean"}},"required":["name","kind","requires"],"additionalProperties":false}}` |
+| `changes`        | Yes      | `{"minItems":1,"maxItems":64,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}`                                                                                                                                                                                                                                                                                                    |
+| `backupVerified` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                     |
+| `rollbackReady`  | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                     |
+| `checks`         | Yes      | `{"maxItems":64,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":120},"result":{"type":"string","enum":["pass","fail","unknown"]}},"required":["name","result"],"additionalProperties":false}}`                                                                                                                                                   |

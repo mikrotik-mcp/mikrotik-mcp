@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1331,
+  "toolCount": 1332,
   "tools": [
     {
       "name": "create_client_check",
@@ -2408,6 +2408,97 @@
           }
         },
         "required": ["nodes"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "assess_change_impact",
+      "title": "Change impact",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Trace direct and downstream exposure, critical objects and post-change checks. Verify management, backup, rollback and service health separately. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "requires": {
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "critical": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["name", "kind", "requires"],
+              "additionalProperties": false
+            }
+          },
+          "changes": {
+            "minItems": 1,
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "backupVerified": {
+            "default": false,
+            "type": "boolean"
+          },
+          "rollbackReady": {
+            "default": false,
+            "type": "boolean"
+          },
+          "checks": {
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "result": {
+                  "type": "string",
+                  "enum": ["pass", "fail", "unknown"]
+                }
+              },
+              "required": ["name", "result"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["nodes", "changes", "backupVerified", "rollbackReady", "checks"],
         "additionalProperties": false
       }
     },

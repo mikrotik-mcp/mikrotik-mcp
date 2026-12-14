@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "assess_change_impact",
+  "type": "object",
+  "properties": {
+    "nodes": {
+      "minItems": 1,
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "requires": {
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "critical": {
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "kind", "requires"],
+        "additionalProperties": false
+      }
+    },
+    "changes": {
+      "minItems": 1,
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
+    },
+    "backupVerified": {
+      "default": false,
+      "type": "boolean"
+    },
+    "rollbackReady": {
+      "default": false,
+      "type": "boolean"
+    },
+    "checks": {
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "result": {
+            "type": "string",
+            "enum": ["pass", "fail", "unknown"]
+          }
+        },
+        "required": ["name", "result"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["nodes", "changes", "backupVerified", "rollbackReady", "checks"],
+  "additionalProperties": false
+}

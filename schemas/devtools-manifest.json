@@ -119,7 +119,8 @@
         "audit_memory_claims",
         "score_service_experience",
         "network_connectivity_matrix",
-        "trace_config_dependencies"
+        "trace_config_dependencies",
+        "assess_change_impact"
       ]
     },
     {
@@ -3346,6 +3347,14 @@
     },
     {
       "name": "trace_config_dependencies",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "assess_change_impact",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,
