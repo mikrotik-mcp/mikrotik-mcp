@@ -70,7 +70,7 @@ export interface MemoryStore {
   stats(): MemoryStats;
   activity(limit?: number, since?: number, changesOnly?: boolean): MemoryActivity[];
   /** Save a memory. An older memory that says something else about the same thing is retired. */
-  remember(input: RememberInput): RememberResult;
+  remember(input: RememberInput, journalEntry?: boolean): RememberResult;
   /** Memory as it was at a past moment. */
   asOf(input: AsOfInput): MemoryAsOf;
   /** Whether memory holds what a question asks about. No language model is used. */
@@ -629,12 +629,13 @@ class SqliteMemoryStore implements MemoryStore {
       .immediate();
   }
 
-  remember(input: RememberInput): RememberResult {
+  remember(input: RememberInput, journalEntry?: boolean): RememberResult {
     const { supersedes, ...data } = RememberSchema.parse(input);
     assertMemorySafe(data.entityName, data.content, data.source, data.key ?? "");
     return this.db
       .transaction(() => {
         const saved = this.save(data);
+        if (journalEntry) return { ...this.fact(saved.id), retired: [], possibleConflicts: [] };
         return { ...this.retire(saved, supersedes), ...this.fact(saved.id) };
       })
       .immediate();
@@ -832,7 +833,15 @@ class SqliteMemoryStore implements MemoryStore {
       filters.push("o.kind = ?");
       params.push(data.kind);
     }
-    if (data.state === "active" || data.state === "pinned") {
+    if (data.state === "expired") {
+      filters.push("o.status='active' AND o.expires_at<=?");
+      params.push(now);
+    }
+    if (data.state === "unindexed")
+      filters.push(
+        "NOT EXISTS(SELECT 1 FROM memory_vectors v JOIN embedding_generations g ON g.id=v.gen WHERE v.id=o.id AND v.revision=o.revision AND g.state='active')",
+      );
+    if (data.state === "active" || data.state === "unindexed" || data.state === "pinned") {
       filters.push("o.status = 'active' AND (o.expires_at IS NULL OR o.expires_at > ?)");
       params.push(now);
     }

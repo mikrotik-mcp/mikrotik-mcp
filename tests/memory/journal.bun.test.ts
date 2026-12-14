@@ -60,3 +60,24 @@ test("rejecting unsafe content rolls the entire journal batch back", async () =>
     store.close();
   }
 });
+
+test("similar timeline entries remain active for explicit review", async () => {
+  const store = await openMemoryStore(":memory:");
+  try {
+    const entityName = "edge";
+    store.createEntities([{ name: entityName, entityType: "device" }]);
+    store.journal.batch(
+      Batch.parse({
+        entityName,
+        requestId: "sensors",
+        items: ["overheating", "very hot"].map((value) => ({
+          type: "activity",
+          content: `The router temperature sensor is ${value}.`,
+        })),
+      }),
+    );
+    expect(store.health()).toMatchObject({ active: 2, archived: 0 });
+  } finally {
+    store.close();
+  }
+});

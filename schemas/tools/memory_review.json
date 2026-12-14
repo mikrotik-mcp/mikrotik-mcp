@@ -24,7 +24,7 @@
     "state": {
       "default": "active",
       "type": "string",
-      "enum": ["active", "review", "pinned", "archived", "all"]
+      "enum": ["active", "expired", "unindexed", "review", "pinned", "archived", "all"]
     },
     "limit": {
       "default": 30,

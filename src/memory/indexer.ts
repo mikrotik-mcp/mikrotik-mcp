@@ -43,7 +43,11 @@ function schema(db: Database) {
  revision INTEGER NOT NULL,data BLOB NOT NULL,PRIMARY KEY(gen,id));
  CREATE TABLE IF NOT EXISTS duplicate_candidates(
  a INTEGER REFERENCES observations(id) ON DELETE CASCADE,b INTEGER REFERENCES observations(id) ON DELETE CASCADE,
- similarity REAL NOT NULL,status TEXT DEFAULT 'review',PRIMARY KEY(a,b));`);
+ similarity REAL NOT NULL,status TEXT DEFAULT 'review',PRIMARY KEY(a,b));
+ CREATE INDEX IF NOT EXISTS embedding_jobs_by_id ON embedding_jobs(id);
+ CREATE INDEX IF NOT EXISTS vectors_by_id ON memory_vectors(id);
+ CREATE INDEX IF NOT EXISTS duplicate_right ON duplicate_candidates(b);
+ CREATE TABLE IF NOT EXISTS embedding_control(name TEXT PRIMARY KEY,value TEXT NOT NULL);`);
   for (const [event, when] of [
     ["insert", "INSERT"],
     ["update", "UPDATE OF revision,status,content"],
@@ -69,6 +73,7 @@ export class MemoryIndex {
     private encode: typeof embed = embed,
   ) {
     db.transaction(() => schema(db)).immediate();
+    this.paused = !!db.query("SELECT 1 FROM embedding_control WHERE name='paused'").get();
   }
   private generation(state: string) {
     return this.db
@@ -79,10 +84,16 @@ export class MemoryIndex {
     const model = fingerprint(profile);
     this.db
       .transaction(() => {
+        if (!replace && this.generation("active")?.model === model) {
+          this.db.run(
+            "DELETE FROM embedding_generations WHERE state IN ('building','paused') AND model!=?",
+            [model],
+          );
+          return;
+        }
         if (
           !replace &&
           (this.generation("building")?.model === model ||
-            this.generation("active")?.model === model ||
             this.generation("paused")?.model === model)
         )
           return;
@@ -102,6 +113,14 @@ export class MemoryIndex {
   start() {
     const s = settings();
     if (this.closed || s.mode === "lexical") return;
+    const hold = this.db
+      .query("SELECT value FROM embedding_control WHERE name='rollback'")
+      .get() as { value: string } | null;
+    if (hold?.value === fingerprint(s.profile)) {
+      this.wake();
+      return;
+    }
+    if (hold) this.db.run("DELETE FROM embedding_control WHERE name='rollback'");
     if (this.generation("cancelled")?.model !== fingerprint(s.profile)) this.create(s.profile);
     this.wake();
   }
@@ -121,7 +140,12 @@ export class MemoryIndex {
   control(action: IndexAction) {
     this.db
       .transaction(() => {
+        if (action === "pause")
+          this.db.run("INSERT OR REPLACE INTO embedding_control VALUES('paused','1')");
+        if (["resume", "cancel", "rebuild"].includes(action))
+          this.db.run("DELETE FROM embedding_control WHERE name='paused'");
         if (action === "rebuild") {
+          this.db.run("DELETE FROM embedding_control WHERE name='rollback'");
           this.db.run("DELETE FROM embedding_generations WHERE state='cancelled'");
           this.create(settings().profile, true);
         }
@@ -146,13 +170,20 @@ export class MemoryIndex {
         if (action === "rollback") {
           const prev = this.generation("previous");
           if (!prev) throw new Error("No earlier index");
+          if (this.generation("building") || this.generation("paused"))
+            throw new Error("Cancel the build before rollback");
+          if (prev.model !== fingerprint(settings().profile))
+            this.db.run("INSERT OR REPLACE INTO embedding_control VALUES('rollback',?)", [
+              fingerprint(settings().profile),
+            ]);
+          else this.db.run("DELETE FROM embedding_control WHERE name='rollback'");
           this.db.run("UPDATE embedding_generations SET state='switching' WHERE state='active'");
           this.db.run("UPDATE embedding_generations SET state='active' WHERE state='previous'");
           this.db.run("UPDATE embedding_generations SET state='previous' WHERE state='switching'");
         }
       })
       .immediate();
-    this.paused = action === "pause";
+    this.paused = !!this.db.query("SELECT 1 FROM embedding_control WHERE name='paused'").get();
     this.wake();
     notifyIndex();
   }

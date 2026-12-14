@@ -90,7 +90,9 @@ export const BrowseSchema = z
     entityName: name.optional(),
     scope: z.enum(memoryScopes).optional(),
     kind: z.enum(memoryKinds).optional(),
-    state: z.enum(["active", "review", "pinned", "archived", "all"]).default("active"),
+    state: z
+      .enum(["active", "expired", "unindexed", "review", "pinned", "archived", "all"])
+      .default("active"),
     limit: z.number().int().min(1).max(100).default(30),
     offset: z.number().int().min(0).max(1000000).default(0),
   })

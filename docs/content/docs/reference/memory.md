@@ -186,15 +186,15 @@ Start every device task here using its exact entityName. Automatically merges Sh
 
 Browse paginated memories by entity, kind, text and state. state=review finds expired, unverified, low-confidence or 90-day-old knowledge. Includes stable IDs and revisions for safe edits. state=all includes archived records; no automatic deletion.
 
-| Parameter    | Required | Definition                                                                                  |
-| ------------ | -------- | ------------------------------------------------------------------------------------------- |
-| `query`      | Yes      | `{"default":"","type":"string","maxLength":500}`                                            |
-| `entityName` | No       | `{"type":"string","minLength":1,"maxLength":200}`                                           |
-| `scope`      | No       | `{"type":"string","enum":["device","group","shared"]}`                                      |
-| `kind`       | No       | `{"type":"string","enum":["fact","constraint","lesson","preference","procedure"]}`          |
-| `state`      | Yes      | `{"default":"active","type":"string","enum":["active","review","pinned","archived","all"]}` |
-| `limit`      | Yes      | `{"default":30,"type":"integer","minimum":1,"maximum":100}`                                 |
-| `offset`     | Yes      | `{"default":0,"type":"integer","minimum":0,"maximum":1000000}`                              |
+| Parameter    | Required | Definition                                                                                                        |
+| ------------ | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `query`      | Yes      | `{"default":"","type":"string","maxLength":500}`                                                                  |
+| `entityName` | No       | `{"type":"string","minLength":1,"maxLength":200}`                                                                 |
+| `scope`      | No       | `{"type":"string","enum":["device","group","shared"]}`                                                            |
+| `kind`       | No       | `{"type":"string","enum":["fact","constraint","lesson","preference","procedure"]}`                                |
+| `state`      | Yes      | `{"default":"active","type":"string","enum":["active","expired","unindexed","review","pinned","archived","all"]}` |
+| `limit`      | Yes      | `{"default":30,"type":"integer","minimum":1,"maximum":100}`                                                       |
+| `offset`     | Yes      | `{"default":0,"type":"integer","minimum":0,"maximum":1000000}`                                                    |
 
 ## memory_revise
 

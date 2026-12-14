@@ -152,6 +152,7 @@ export class Journal {
               pinned: item.pinned,
               source: item.source,
             }),
+            true,
           );
           if (saved.kind !== kind || saved.status !== "active")
             throw new Error("Content already exists with another kind or status");
