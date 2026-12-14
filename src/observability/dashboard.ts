@@ -93,6 +93,7 @@ import { siteActivityRoutes } from "./site-activity-routes";
 import { getFlowCollector } from "../flows/collector";
 import { flowStore } from "../tools/traffic-flow";
 import { ipIntelligenceRoutes } from "./ip-intelligence-routes";
+import { activity as labActivity } from "./active-calls";
 import { bandwidthRoutes } from "./bandwidth-routes";
 import { roundTripRoutes } from "./round-trip-routes";
 import {
@@ -2425,6 +2426,7 @@ export async function runDashboard(
       });
     }
 
+    if (url.pathname === "/api/lab-activity" && req.method === "GET") return json(labActivity());
     if (url.pathname === "/api/events") {
       const filter = filterFromQuery(url);
       // Only the unfiltered sidebar/overview backlog can omit bodies. The

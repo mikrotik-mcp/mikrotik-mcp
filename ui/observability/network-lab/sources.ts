@@ -1,6 +1,7 @@
 import type { BandwidthState } from "../../../src/bandwidth/types";
 import { api } from "../api";
 import type { FlightRecord } from "../../../src/flight-recorder/model";
+import type { ToolEvent } from "../types";
 export type Source = {
   label: string;
   load: (signal: AbortSignal, device: string) => Promise<Record<string, unknown>>;
@@ -74,3 +75,26 @@ export const flight: Source = {
 };
 sources.compare_network_states = flight;
 sources.replay_network_incident = flight;
+
+export async function savedCalls(signal: AbortSignal) {
+  const { events } = await api<{ events: ToolEvent[] }>("/api/events?summary=1&limit=250", signal);
+  return events.map((e) => ({
+    agent: e.transport ?? "MCP",
+    tool: e.tool,
+    device: e.device ?? "Host",
+    at: e.ts,
+    durationMs: Math.round(e.durationMs),
+    phase: e.isError ? "failed" : "completed",
+    write: e.risk !== "READ",
+  }));
+}
+sources.analyze_agent_operations = {
+  label: "Refresh calls",
+  async load(signal) {
+    const [active, past] = await Promise.all([
+      api<unknown[]>("/api/lab-activity", signal),
+      savedCalls(signal),
+    ]);
+    return { calls: [...active, ...past].slice(0, 500) };
+  },
+};

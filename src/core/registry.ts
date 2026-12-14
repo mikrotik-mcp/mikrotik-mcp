@@ -34,6 +34,7 @@ import { redact, redactAuditText, riskOf } from "../observability/event";
 import { recordToolToMemory } from "../memory/auto-record";
 import { emitAlertEvent } from "../alerts/engine";
 import { memoryWaitResult } from "../embeddings/setup";
+import { trackCall } from "../observability/active-calls";
 import { isRecording, recordToolCall } from "../observability/recorder";
 import { recordOtelSpan } from "../observability/otel";
 
@@ -944,7 +945,9 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             /* progress notifications are best-effort */
           }
         };
+        let awaitingInput = false;
         ctx.elicit = async (request) => {
+          awaitingInput = true;
           try {
             const caps = server.server.getClientCapabilities?.();
             if (!caps?.elicitation) return null;
@@ -958,11 +961,21 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             };
           } catch {
             return null;
+          } finally {
+            awaitingInput = false;
           }
         };
         ctx.reportProgress(0, 100, `Starting ${def.name}`);
         const timing: { handlerStart?: number; handlerEnd?: number } = {};
         let result: CallToolResult;
+        const finish = trackCall(id, {
+          tool: def.name,
+          device: recordedDevice ?? "Host",
+          agent: server.server?.getClientVersion?.()?.name?.trim().slice(0, 120) || "MCP",
+          at: ts,
+          write: risk !== "READ",
+          phase: () => (awaitingInput ? "approval" : timing.handlerStart ? "running" : "waiting"),
+        });
         try {
           result = await execute(args, ctx, timing);
         } catch (error) {
@@ -976,6 +989,8 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             ],
             isError: true,
           };
+        } finally {
+          finish();
         }
         ctx.reportProgress?.(100, 100, `Completed ${def.name}`);
         // The delegated tool's own callback recorded the call and added its ID.

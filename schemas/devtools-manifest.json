@@ -107,7 +107,12 @@
       "group": "System & Ops",
       "description": "Offline network analysis, planning and evidence review.",
       "alwaysOn": false,
-      "tools": ["analyze_tunnel_performance", "compare_network_states", "replay_network_incident"]
+      "tools": [
+        "analyze_tunnel_performance",
+        "compare_network_states",
+        "replay_network_incident",
+        "analyze_agent_operations"
+      ]
     },
     {
       "slug": "flight-recorder",
@@ -3261,6 +3266,14 @@
     },
     {
       "name": "replay_network_incident",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "analyze_agent_operations",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

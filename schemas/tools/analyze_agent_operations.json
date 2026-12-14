@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "analyze_agent_operations",
+  "type": "object",
+  "properties": {
+    "calls": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "tool": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "UTC epoch milliseconds"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "write": {
+            "type": "boolean"
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["waiting", "running", "completed", "failed", "approval"]
+          }
+        },
+        "required": ["agent", "tool", "device", "at", "durationMs", "write", "phase"],
+        "additionalProperties": false
+      }
+    },
+    "activeOnly": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": ["calls", "activeOnly"],
+  "additionalProperties": false
+}
