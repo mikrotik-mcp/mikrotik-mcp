@@ -496,6 +496,7 @@ export function MemoryView({
   }, [modelsRequested, onModelsOpened]);
   const shell = useRef<HTMLDivElement>(null);
   const [mapQuery, setMapQuery] = useState("");
+  const [lessonDays, setLessonDays] = useState(7);
   const exploring = isExplorerView(tab);
   const configOnly = exploring || (tab === "settings" && config?.enabled !== false);
   useEffect(() => {
@@ -1245,6 +1246,8 @@ export function MemoryView({
       {exploring && enabled && (
         <MemoryExplorer
           tab={tab}
+          lessonDays={lessonDays}
+          setLessonDays={setLessonDays}
           entity={entity}
           mapQuery={mapQuery}
           openModels={() => setTab("models")}

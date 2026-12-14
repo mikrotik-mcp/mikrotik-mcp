@@ -49,6 +49,8 @@ export interface Stats {
   };
 }
 export interface Actions {
+  lessonDays: number;
+  setLessonDays: (days: number) => void;
   entity?: string;
   version: number;
   refresh: () => void;
@@ -75,6 +77,10 @@ export const date = (seconds: number) =>
     minute: "2-digit",
   });
 export const pct = (n: number) => `${Math.round(n * 100)}%`;
+export const lessonPeriods = [1, 7, 30].map((value) => ({
+  value,
+  label: value === 1 ? "1 day" : `${value} days`,
+}));
 export function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Memory request failed";
 }

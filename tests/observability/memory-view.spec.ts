@@ -552,6 +552,83 @@ test("map selection groups local days, preserves reading mode and follows the st
   expect(postJson).not.toHaveBeenCalled();
 });
 
+test("lesson filters preserve the period rate and open the original record", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  const report = {
+    total_surfaces: 5,
+    followed: 1,
+    ignored: 2,
+    not_applicable: 1,
+    unknown: 1,
+    follow_rate: 1 / 3,
+    per_lesson: [
+      {
+        lesson_ulid: "4-2",
+        content:
+          "[**`check`**] **Feedback #3** (**RESOLVED**): **Keep the route**. Resolution: abc",
+        surfaces: 3,
+        followed: 1,
+        ignored: 2,
+        not_applicable: 0,
+        unknown: 0,
+      },
+      {
+        lesson_ulid: "5-1",
+        content: "Check timeouts",
+        surfaces: 2,
+        followed: 0,
+        ignored: 0,
+        not_applicable: 1,
+        unknown: 1,
+      },
+    ],
+  };
+  vi.mocked(api).mockImplementation(async (path, signal) =>
+    path.includes("/dashboard/lessons") ? report : original(path, signal),
+  );
+  await render();
+  await click(button("Lessons"));
+  const rows = () => [...host.querySelectorAll<HTMLButtonElement>(".ls-row")];
+  expect(host.querySelectorAll(".ls-map use")).toHaveLength(5);
+  expect(rows()[0].textContent).toContain("Keep the route");
+  expect(rows()[0].textContent).not.toContain("**");
+  expect(rows()[0].textContent).toContain("Needs review");
+  expect(rows()[1].textContent).toContain("—");
+  await click(host.querySelector<HTMLElement>('[aria-label="Unrelated (1)"]')!);
+  expect(rows()).toHaveLength(1);
+  expect(rows()[0].textContent).toContain("Check timeouts");
+  expect(host.querySelector(".ls-value")?.textContent).toBe("33%");
+  await fill(host.querySelector<HTMLInputElement>(".ls-tools input")!, "abc");
+  expect(host.textContent).toContain("No matching lessons");
+  await click(button("Clear filters"));
+  expect(rows()).toHaveLength(2);
+  await click(button("30 days"));
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("lessons?days=30"))).toBe(true);
+  await click(rows()[0]);
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("event/4-2"))).toBe(true);
+  expect(postJson).not.toHaveBeenCalled();
+});
+
+test("lessons bound large reports and leave an unconfirmed rate blank", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  const counts = { followed: 0, ignored: 0, not_applicable: 0, unknown: 10000 };
+  vi.mocked(api).mockImplementation(async (path, signal) =>
+    path.includes("/dashboard/lessons")
+      ? {
+          ...counts,
+          total_surfaces: 10000,
+          follow_rate: 0,
+          per_lesson: [{ ...counts, content: "Try later", lesson_ulid: "1-1", surfaces: 10000 }],
+        }
+      : original(path, signal),
+  );
+  await render();
+  await click(button("Lessons"));
+  expect(host.querySelectorAll(".ls-map use").length).toBeLessThanOrEqual(90);
+  expect(host.querySelector(".ls-value")?.textContent).toBe("—");
+  expect(host.textContent).toContain("No confirmed outcomes yet");
+});
+
 test("vertical navigation keys retain focus across native memory views", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, signal) =>
