@@ -26,6 +26,7 @@ export function groups<T>(rows: T[], key: (r: T) => string) {
 }
 export type Cell = string | number | null;
 export interface Series {
+  states?: (boolean | null)[];
   label: string;
   values: (number | null)[];
 }
@@ -35,6 +36,7 @@ export interface Report {
   columns: string[];
   rows: Cell[][];
   chart?: {
+    annotations?: string[];
     kind: "lines" | "bars" | "timeline" | "matrix" | "graph" | "replay" | "rings";
     unit: string;
     labels: string[];

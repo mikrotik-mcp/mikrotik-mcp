@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1321,
+  "toolCount": 1322,
   "tools": [
     {
       "name": "create_client_check",
@@ -1544,6 +1544,122 @@
           }
         },
         "required": ["samples", "events", "start", "end"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "replay_network_incident",
+      "title": "Network replay",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Reconstruct link changes and traffic rates from timestamped byte counters. Counter resets and missing samples leave gaps. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "samples": {
+            "minItems": 1,
+            "maxItems": 720,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "UTC epoch milliseconds"
+                },
+                "cpu": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "memory": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "reachable": {
+                  "type": ["boolean", "null"]
+                },
+                "links": {
+                  "maxItems": 256,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "running": {
+                        "type": "boolean"
+                      },
+                      "rx": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "tx": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": ["name", "running"],
+                    "additionalProperties": false
+                  }
+                },
+                "gaps": {
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                }
+              },
+              "required": ["at", "reachable", "links"],
+              "additionalProperties": false
+            }
+          },
+          "events": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "UTC epoch milliseconds"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 512
+                }
+              },
+              "required": ["at", "source", "title"],
+              "additionalProperties": false
+            }
+          },
+          "anonymize": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": ["samples", "events", "anonymize"],
         "additionalProperties": false
       }
     },

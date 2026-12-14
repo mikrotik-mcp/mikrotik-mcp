@@ -1,3 +1,4 @@
+import { Replay } from "./replay";
 import { useId, useState } from "react";
 import type { Report } from "../../../src/network-lab/model";
 import { PanelScrollArea } from "../dashboard-scroll";
@@ -20,6 +21,7 @@ export function Plot({ chart: c }: { chart: Chart }) {
   const x = (i: number) => 58 + 870 * (n === 1 ? 0.5 : i / (n - 1));
   const y = (v: number) => 22 + (202 * (high - v)) / (high - low);
   if (!n) return null;
+  if (c.kind === "replay") return <Replay chart={c} />;
   if (c.kind !== "lines")
     return (
       <PanelScrollArea className="nl-bars" orientation="vertical">
@@ -73,7 +75,7 @@ export function Plot({ chart: c }: { chart: Chart }) {
             aria-valuemax={n}
             aria-valuenow={cursor + 1}
             aria-valuetext={`${c.labels[cursor]} ${c.series
-              .map((s) => s.label + " " + display(s.values[cursor]))
+              .map((s) => `${s.label} ${display(s.values[cursor])}`)
               .join(", ")}`}
             onKeyDown={(e) => {
               if (e.key === "ArrowLeft" || e.key === "ArrowRight") {

@@ -73,3 +73,4 @@ export const flight: Source = {
   },
 };
 sources.compare_network_states = flight;
+sources.replay_network_incident = flight;
