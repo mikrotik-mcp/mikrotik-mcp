@@ -1382,9 +1382,61 @@ test("arcs preview stays read-only and selects model and local groups with the s
   expect(host.querySelector(".ma-summary")?.textContent).toContain("Watch link health");
   await fill(host.querySelector<HTMLInputElement>(".ma-index input")!, "unknown");
   expect(host.textContent).toContain("No matching arcs");
+  await click(button("Clear filters"));
+  expect(host.querySelector(".ma-summary")?.textContent).toContain("Watch link health");
   await click(button("Cluster arcs"));
   expect(postJson).not.toHaveBeenCalled();
   await click(button("Cancel"));
+  expect(postJson).not.toHaveBeenCalled();
+});
+
+test("arc filters keep event numbers and paging reaches a single trailing event", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("arcs?preview=1"))
+      return [
+        {
+          id: 8,
+          source: "local",
+          entity: "edge",
+          title: "edge",
+          summary: "",
+          started: 1000,
+          ended: 25000,
+          n_events: 25,
+        },
+      ];
+    if (path.includes("/arc_events?")) {
+      const last = path.endsWith("offset=24");
+      return Array.from({ length: last ? 1 : 24 }, (_, i) => ({
+        ulid: `edge-${last ? 25 : i + 1}`,
+        timestamp: last ? 25 : i + 1,
+        content: last ? "Final check" : `Change ${i + 1}`,
+        event_type: i === 1 ? "lesson" : "fact",
+        top_entities: [{ name: "edge" }],
+      }));
+    }
+    return original(path, signal);
+  });
+  await render();
+  await click(button("Arcs"));
+  expect(host.querySelectorAll(".ma-ribbon")).toHaveLength(23);
+  const lesson = [...host.querySelectorAll<HTMLButtonElement>(".ma-types button")].find((b) =>
+    b.textContent?.includes("lesson"),
+  )!;
+  await click(lesson);
+  expect(host.querySelectorAll(".ma-event")).toHaveLength(1);
+  expect(host.querySelector(".ma-order")?.textContent).toBe("02");
+  expect(host.querySelectorAll('.ma-stop [data-muted="true"]')).toHaveLength(23);
+  await click(host.querySelector<HTMLElement>('[aria-label="Show full event text"]')!);
+  expect(host.querySelector(".ma-copy")?.getAttribute("data-full")).toBe("true");
+  await click(button("Next"));
+  expect(host.querySelectorAll(".ma-ribbon")).toHaveLength(0);
+  expect(host.querySelector(".ma-points")?.textContent).toBe("25");
+  expect(host.querySelector(".ma-copy")?.textContent).toBe("Final check");
+  expect(button("Next").disabled).toBe(true);
+  await click(button("Previous"));
+  expect(host.querySelectorAll(".ma-event")).toHaveLength(24);
   expect(postJson).not.toHaveBeenCalled();
 });
 

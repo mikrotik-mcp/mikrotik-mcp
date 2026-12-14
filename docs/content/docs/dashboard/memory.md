@@ -115,8 +115,9 @@ Open **Memory → Arcs**. When no saved local groups are visible, **Preview** sh
 
 [View Arcs on mobile](/screenshots/memory-arcs-mobile.jpg)
 
-- Search by entity, title or summary. Select a storyline from the list or use the selector on a phone. The dashboard lists up to 200 local groups and 200 generated summaries.
-- Each dot represents one event in chronological order. Curves connect the first event on the page to the others. Dots are equally spaced regardless of elapsed time. Hover or focus to highlight the corresponding entry. Select a dot or row to open the full event. **Previous** and **Next** move through 24 events per page.
+- Search by entity, title or summary. Sort by latest activity, event count or duration. If the results include multiple sources, you can filter by source. Choose a storyline from the list or use the selector on a phone. The dashboard lists up to 200 local groups and 200 generated summaries.
+- Each curve connects the first event on the page to a later event. The spacing shows sequence. The header shows the total duration, and each time difference refers to the previous event on the page. Hover over a curve or focus a numbered dot to highlight its entry. Select a curve, dot or row to open the event.
+- Under **Event history**, choose a type to filter the current page. Other dots dim and the original numbering stays in place. Choose **All** to restore the list or turn on **Full text** to read complete entries. **Previous** and **Next** move through 24 events per page.
 - **Open in library** shows the selected entity. **Refresh arcs** reads the latest groups. **Cluster arcs** asks for confirmation before replacing local groups. It leaves the original events and generated summaries intact.
 
 **Summaries with a local model.** Select **Summarize**, enter an installed local Ollama model name and confirm **Generate summaries**. The host calls `127.0.0.1:11434/api/generate` for up to 20 unassigned records from the last 60 days. Each record can join an existing arc in its entity, start a new one or be skipped. Generated summaries are stored separately. Editing, archiving or deleting a member invalidates its summary. The model cannot invoke tools.

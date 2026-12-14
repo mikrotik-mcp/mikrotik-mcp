@@ -33,6 +33,15 @@ function frequencies(keys: string[]) {
   return [...counts].sort((a, b) => b[1] - a[1]);
 }
 
+export function journalTypes(events: MemoryEvent[]) {
+  return frequencies(events.map((e) => e.event_type)).map(([key, count], i) => ({
+    key,
+    label: key,
+    count,
+    color: typeColors.get(key) ?? palette[i % palette.length],
+  }));
+}
+
 /** Rank projects once for the full snapshot so filtering cannot change lane colours. */
 export function journalIndex(events: MemoryEvent[]) {
   const mentions = frequencies(events.flatMap((e) => e.top_entities.map((t) => keyOf(t.name))));
@@ -64,12 +73,7 @@ export function journalIndex(events: MemoryEvent[]) {
       count,
       color: key === other ? "var(--muted-foreground)" : laneColors[i],
     }));
-  const types = frequencies(events.map((e) => e.event_type)).map(([key, count], i) => ({
-    key,
-    label: key,
-    count,
-    color: typeColors.get(key) ?? palette[i % palette.length],
-  }));
+  const types = journalTypes(events);
   const laneByKey = new Map(lanes.map((item) => [item.key, item]));
   const typeByKey = new Map(types.map((item) => [item.key, item]));
   const days: Day[] = [];
