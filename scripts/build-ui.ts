@@ -1,3 +1,4 @@
+import { writeDashboardNotices } from "./dashboard-notices";
 /**
  * Build the MCP App views into single self-contained HTML files.
  *
@@ -103,15 +104,7 @@ function main(): void {
   }
   mkdirSync(OUT_DIR, { recursive: true });
 
-  // Keep the license texts alongside packaged HTML, separate from executable code.
-  const licenses = join(PROJECT_ROOT, "third-party/memory-dashboard");
-  writeFileSync(
-    join(OUT_DIR, "NOTICE"),
-    readdirSync(licenses)
-      .sort()
-      .map((name) => `${name}\n${readFileSync(join(licenses, name), "utf8")}`)
-      .join("\n\n"),
-  );
+  writeDashboardNotices(OUT_DIR);
   let count = 0;
   for (const entry of readdirSync(BUILD_DIR, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue; // skip the `assets/` siblings handled via inline

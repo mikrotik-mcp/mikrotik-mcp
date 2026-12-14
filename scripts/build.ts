@@ -30,6 +30,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { REPORT_VIEW_TOOLS } from "../src/core/report-views";
+import { writeDashboardNotices } from "./dashboard-notices";
 import { PROJECT_ROOT } from "../src/paths";
 import { VERSION } from "../src/version";
 import {
@@ -221,6 +222,7 @@ async function main(): Promise<void> {
     }
     mkdirSync(OUT_DIR, { recursive: true });
 
+    writeDashboardNotices(OUT_DIR);
     let inlinedCount = 0;
     for (const entry of readdirSync(BUILD_DIR, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
