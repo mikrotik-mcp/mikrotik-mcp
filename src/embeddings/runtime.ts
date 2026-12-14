@@ -291,7 +291,7 @@ export async function local(
 export function unit(input: number[] | Float32Array, dim: number) {
   if (input.length !== dim || !input.every(Number.isFinite)) throw new Error("Invalid embedding");
   const norm = Math.hypot(...input);
-  if (!norm) throw new Error("Empty embedding");
+  if (!Number.isFinite(norm) || !norm) throw new Error("Invalid embedding norm");
   return Float32Array.from(input, (x) => x / norm);
 }
 
@@ -321,10 +321,13 @@ export async function embed(key: Profile, texts: string[], corpus: "memory" | "t
     data?: { embedding: number[]; index: number }[];
     embeddings?: number[][];
   };
-  const vectors = cloud
-    ? result.data?.sort((a, b) => a.index - b.index).map((x) => x.embedding)
-    : result.embeddings;
-  if (!vectors || vectors.length !== texts.length) throw new Error("Incomplete embedding batch");
+  // A correct count alone does not bind each vector to its input text.
+  const rows = cloud ? result.data?.sort((a, b) => a.index - b.index) : undefined;
+  if (cloud && (!rows || rows.some((row, i) => row.index !== i)))
+    throw new Error("Invalid embedding response indices");
+  const vectors = cloud ? rows?.map((row) => row.embedding) : result.embeddings;
+  if (!Array.isArray(vectors) || vectors.length !== texts.length)
+    throw new Error("Incomplete embedding batch");
   return vectors.map((v) => unit(v, dimensions(key)));
 }
 
@@ -340,6 +343,14 @@ export async function bounded<T>(task: Promise<T>, ms = settings().timeoutMs): P
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Cosine ranking assumes a unit vector. Float32 normalization introduces small rounding errors. */
+export function validEmbedding(
+  vector: Float32Array | undefined,
+  dimension: number,
+): vector is Float32Array {
+  return !!vector && vector.length === dimension && Math.abs(dot(vector, vector) - 1) < 0.001;
 }
 
 export function dot(a: Float32Array, b: Float32Array) {
