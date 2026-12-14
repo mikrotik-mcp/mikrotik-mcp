@@ -219,7 +219,8 @@ test("site activity reports local city and ASN for destination and client IPs", 
         code: "US",
         country: "United States",
         city: expect.any(String),
-        organization: "Google LLC",
+        // The bundled and refreshed ASN datasets differ in their operator prefix.
+        organization: expect.stringMatching(/^(?:GOOGLE - )?Google LLC$/),
       },
     });
   } finally {
