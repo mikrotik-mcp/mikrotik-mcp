@@ -54,7 +54,6 @@ import {
   MonitorSearch,
   MonitorSelect,
   MonitorSwitch,
-  PageIntro,
   Segmented,
   StatusBadge,
   StatusDot,
@@ -783,7 +782,15 @@ const STATE_OPTIONS: { value: StateFilter; label: string }[] = [
 
 export function MemoryView({
   initialSection = "library",
-}: { initialSection?: "library" | "explorer" } = {}) {
+  rail,
+  mobile,
+  onExit,
+}: {
+  initialSection?: "library" | "explorer";
+  rail?: HTMLElement | null;
+  mobile?: boolean;
+  onExit?: () => void;
+}) {
   const [config, setConfig] = useState<MemoryConfig | null>(null);
   const [summary, setSummary] = useState<{ stats: MemoryStats; health: MemoryHealth } | null>(null);
   const [entities, setEntities] = useState<{ items: Entity[]; total: number }>({
@@ -805,7 +812,13 @@ export function MemoryView({
   const [tab, setTab] = useState<string>(() =>
     initialSection === "explorer" ? lastPage() : initialSection,
   );
+  const shell = useRef<HTMLDivElement>(null);
+  const [mapQuery, setMapQuery] = useState("");
   const exploring = isExplorerView(tab);
+  useEffect(() => {
+    const viewport = shell.current?.closest(".shell-page-viewport");
+    if (viewport) viewport.scrollTop = 0;
+  }, [tab]);
   useEffect(() => {
     if (initialSection === "explorer") {
       try {
@@ -1404,19 +1417,20 @@ export function MemoryView({
   );
 
   return (
-    <div className="memory-workspace flex min-w-0 flex-col gap-[18px]">
-      <PageIntro
-        heading="Memory"
-        small
-        status={
-          enabled &&
-          !exploring &&
-          entity &&
-          ["library", "recall", "sharing", "journal"].includes(tab)
-            ? entity
-            : undefined
-        }
-        controls={
+    <div ref={shell} className="memory-workspace flex min-w-0 flex-col gap-[18px]">
+      <MemoryNavigation
+        value={tab}
+        onChange={changeTab}
+        rail={rail}
+        mobile={mobile}
+        onExit={onExit}
+        enabled={enabled}
+        query={mapQuery}
+        onSearch={(text) => {
+          setMapQuery(text);
+          if (text) changeTab("explorer");
+        }}
+        actions={
           <>
             <MonitorButton
               aria-label="Refresh"
@@ -1425,20 +1439,24 @@ export function MemoryView({
               onClick={refresh}
               icon={<RefreshCw className={loading ? "animate-spin" : ""} />}
             >
-              <span className="max-sm:sr-only">Refresh</span>
+              <span className="sr-only">Refresh</span>
             </MonitorButton>
             <MonitorButton
               variant="primary"
               disabled={!enabled}
               onClick={() => setEditor("new")}
               icon={<Plus />}
+              aria-label="Add memory"
+              title="Add memory"
             >
-              Add memory
+              <span>Add memory</span>
             </MonitorButton>
           </>
         }
       />
-      <MemoryNavigation value={tab} onChange={changeTab} />
+      {!exploring && entity && ["recall", "sharing", "journal"].includes(tab) && (
+        <strong>{entity}</strong>
+      )}
       {error && (
         <MonitorNote tone="bad" role="alert">
           <span className="flex flex-wrap items-center gap-2">
@@ -1451,8 +1469,8 @@ export function MemoryView({
       )}
       {config && !config.enabled && (
         <MonitorNote tone="warn">
-          Knowledge memory is disabled. Your stored data is preserved; enable it in Settings to
-          continue.
+          Knowledge memory is disabled. Your stored data is preserved; enable it in Storage &amp;
+          engine to continue.
         </MonitorNote>
       )}
       {tab === "library" && (
@@ -1543,6 +1561,8 @@ export function MemoryView({
       {exploring && enabled && (
         <MemoryExplorer
           tab={tab}
+          mapQuery={mapQuery}
+          clearQuery={() => setMapQuery("")}
           version={version}
           refresh={refresh}
           openLibrary={(name) => {

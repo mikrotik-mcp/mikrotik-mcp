@@ -147,3 +147,19 @@ export function layout(
   }
   return positions;
 }
+
+export const palette = [
+  "#8b7ff0",
+  "#5dcaa5",
+  "#e1b340",
+  "#77a4f5",
+  "#cb9bdd",
+  "#77bbc9",
+  "#dd7792",
+  "#89a6d9",
+];
+export function kindColor(kind: string) {
+  const kinds = ["project", "person", "tech", "file", "concept", "service", "theme"];
+  const index = kinds.indexOf(kind);
+  return index < 0 ? "#c478d7" : palette[index];
+}

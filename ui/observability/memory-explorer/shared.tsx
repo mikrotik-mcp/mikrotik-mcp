@@ -53,6 +53,8 @@ export interface Actions {
   refresh: () => void;
   openLibrary: (name: string) => void;
   inspect: (id: string) => void;
+  mapQuery: string;
+  clearQuery: () => void;
 }
 export const Context = createContext<Actions | null>(null);
 export function useWorkspace() {

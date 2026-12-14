@@ -1,63 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
-import {
-  Aperture,
-  Boxes,
-  CircleDot,
-  Cpu,
-  Database,
-  FileText,
-  Folder,
-  Group,
-  Link2,
-  Maximize,
-  Minus,
-  Network,
-  Orbit,
-  Play,
-  Plus,
-  Radar,
-  RotateCcw,
-  Router,
-  Server,
-  Square,
-  Tag,
-  X,
-} from "lucide-react";
-import {
-  MonitorButton,
-  MonitorEmpty,
-  MonitorNote,
-  MonitorSearch,
-  MonitorSelect,
-  Segmented,
-  StatusDot,
-} from "../monitoring-ui";
+import { Aperture, Maximize, Minus, Play, Plus, Square, X } from "lucide-react";
+import { MonitorButton, MonitorEmpty, MonitorNote, Segmented, StatusDot } from "../monitoring-ui";
 import { tipProps } from "../kit";
 import { PanelScrollArea } from "../dashboard-scroll";
-import { analyze, layout } from "./graph";
+import { analyze, layout, palette, kindColor } from "./graph";
 import type { Graph, Point } from "./graph";
 import { date, useData, useWorkspace } from "./shared";
 import type { Entity, MemoryEvent, Stats } from "./shared";
-const palette = [
-  "var(--sig)",
-  "var(--brand)",
-  "var(--warning)",
-  "var(--entity-3)",
-  "var(--entity-7)",
-  "var(--entity-2)",
-  "var(--destructive)",
-];
-const icons: Record<string, typeof Server> = {
-  device: Router,
-  router: Router,
-  project: Folder,
-  concept: Tag,
-  tech: Cpu,
-  policy: FileText,
-  server: Server,
-  service: Database,
-};
 const origin = { x: 0, y: 0, k: 1 };
 const colors = [
   { value: "kind", label: "By kind" },
@@ -87,7 +37,7 @@ function MapData({
 }) {
   const graph = useData<Graph>(signature ? "graph?limit=400" : null, 0, signature);
   const [selected, select] = useState<number>();
-  const [query, search] = useState("");
+  const { mapQuery: query, clearQuery } = useWorkspace();
   const [color, setColor] = useState("kind"),
     [mode, setMode] = useState("all"),
     [shape, setShape] = useState("galaxy");
@@ -104,27 +54,30 @@ function MapData({
   const analysis = useMemo(() => (data ? analyze(data) : undefined), [data]);
   const { nodes, clusters, groups, colorOf, visible, positions } = useMemo(() => {
     const nodes = data?.nodes ?? [];
-    const kinds = [...new Set(nodes.map((n) => n.kind))];
     const clusters = analysis?.clusters ?? [];
-    const byKind = color === "kind";
-    const groups = byKind
-      ? kinds.map((k) => ({ key: k, name: k, nodes: nodes.filter((n) => n.kind === k) }))
-      : clusters.map(([key, list], index) => ({
-          key: String(key),
-          name: `Cluster ${index + 1}`,
-          nodes: list,
-        }));
-    const groupOf = (n: Entity) => (byKind ? n.kind : String(analysis?.labels.get(n.id)));
+    const groups = clusters.map(([key, list], index) => ({
+      key: String(key),
+      name: `cluster ${index + 1}`,
+      nodes: list,
+    }));
+    const groupOf = (n: Entity) => String(analysis?.labels.get(n.id));
+    const swatches = new Map(groups.map(({ key }, i) => [key, palette[i % palette.length]]));
     const colorOf = (n: Entity) =>
-      palette[groups.findIndex((g) => g.key === groupOf(n)) % palette.length];
+      color === "kind" ? kindColor(n.kind) : (swatches.get(groupOf(n)) ?? palette[0]);
     const visible = nodes.filter(
       (n) =>
         !hidden.includes(groupOf(n)) && n.name.toLowerCase().includes(query.trim().toLowerCase()),
     );
-    const positions = layout(visible, w, h, shape === "radial", data?.edges);
+    const positions = layout(
+      visible,
+      w,
+      Math.max(100, h - (w < 530 ? 0 : w < 830 ? 80 : 38)),
+      shape === "radial",
+      data?.edges,
+    );
     return { nodes, clusters, groups, colorOf, visible, positions };
   }, [data, analysis, color, hidden, query, w, h, shape]);
-  const byKind = color === "kind";
+
   const ids = new Set(visible.map((n) => n.id));
   const edges =
     data?.edges.filter(
@@ -153,7 +106,7 @@ function MapData({
     1,
     Math.sqrt((w * h) / Math.max(1, visible.length) / (w < 500 ? 31500 : 23200)),
   );
-  const radius = (n: Entity) => Math.max(4, (13 + 19 * Math.sqrt(n.mentions / maximum)) * density);
+  const radius = (n: Entity) => Math.max(4, (6 + 26 * Math.sqrt(n.mentions / maximum)) * density);
   const close = () => {
     select(undefined);
     play(false);
@@ -166,7 +119,7 @@ function MapData({
   function reset() {
     fit();
     close();
-    search("");
+    clearQuery();
     hide([]);
     setMode("all");
     setColor("kind");
@@ -236,6 +189,16 @@ function MapData({
       place(new Map(manual).set(d.node, { x: d.from.x + dx / view.k, y: d.from.y + dy / view.k }));
     else move({ ...view, x: d.from.x + dx, y: d.from.y + dy });
   }
+  // A new sidebar search should reveal matches even after a pan or a cluster filter.
+  const [lastQuery, setLastQuery] = useState(query);
+  if (query !== lastQuery) {
+    setLastQuery(query);
+    if (query) {
+      fit();
+      close();
+      hide([]);
+    }
+  }
   const toggle = (id: number) => select(selected === id ? undefined : id);
   const action = (n: Entity) => {
     select(n.id);
@@ -250,260 +213,238 @@ function MapData({
         </MonitorNote>
       )}
       <section className="mx-map" aria-label="Memory map" data-demo={demo}>
-        <header className="mx-toolbar">
-          <MonitorSearch
-            label="Search map"
-            placeholder="Find an entity…"
-            value={query}
-            onChange={(v) => {
-              search(v);
-              fit();
-              close();
-            }}
-          />
-          <div className="me-actions">
-            <Segmented
-              label="Node colour"
-              value={color}
-              options={colors}
-              onChange={(v) => {
-                setColor(v);
-                hide([]);
-                close();
-              }}
-            />
-            <Segmented
-              label="Layout"
-              value={shape}
-              options={[
-                {
-                  value: "galaxy",
-                  label: (
-                    <>
-                      <Orbit />
-                      Galaxy
-                    </>
-                  ),
-                },
-                {
-                  value: "radial",
-                  label: (
-                    <>
-                      <Radar />
-                      Radial
-                    </>
-                  ),
-                },
-              ]}
-              onChange={(v) => {
-                setShape(v);
-                fit();
-              }}
-            />
-            <MonitorSelect label="Edges" value={mode} options={modes} onChange={setMode} />
-            <MonitorButton
-              size="sm"
-              title="Reset map and filters"
-              aria-label="Reset map"
-              icon={<RotateCcw />}
-              onClick={reset}
-            />
-            <MonitorButton
-              size="sm"
-              icon={demo ? <Square /> : <Play />}
-              onClick={() => {
-                fit();
-                select(undefined);
-                play(!demo);
-              }}
-            >
-              {demo ? "Exit demo" : "Demo"}
-            </MonitorButton>
-          </div>
-        </header>
         <div className="mx-grid">
-          <div className="mx-field">
-            <div className="mx-live">
-              {stats && !issue ? (
-                <>
-                  <StatusDot tone="good" pulse />
-                  Live <span>· {new Date(at!).toLocaleTimeString()}</span>
-                </>
-              ) : issue ? (
-                "Offline"
-              ) : (
-                "Connecting…"
-              )}
-            </div>
-            <svg
-              ref={canvas}
-              className="mx-graph"
-              aria-label="Entity relationships"
-              role="group"
-              onPointerDown={down}
-              onPointerMove={motion}
-              onPointerCancel={() => {
-                drag.current = null;
-              }}
-              onPointerUp={() => {
-                const d = drag.current;
-                drag.current = null;
-                if (d && !d.dragged) {
-                  if (d.node) toggle(d.node);
-                  else close();
-                }
-              }}
-            >
-              <g transform={`translate(${w / 2 + view.x} ${h / 2 + view.y}) scale(${view.k})`}>
-                <g className="mx-orbit">
-                  <g transform={`translate(${-w / 2} ${-h / 2})`}>
-                    {[0.22, 0.39, 0.56].map((r, i) => (
-                      <circle
-                        key={r}
-                        cx={w / 2}
-                        cy={h / 2}
-                        r={Math.min(w, h) * r}
-                        className="mx-guide"
-                        strokeDasharray={i === 1 ? "2 7" : undefined}
-                      />
-                    ))}
-                    {edges.map((edge) => {
-                      const a = point(edge.source),
-                        b = point(edge.target);
-                      const active =
-                        current && (current.id === edge.source || current.id === edge.target);
-                      return (
-                        <line
-                          key={`${edge.source}-${edge.target}`}
-                          x1={a.x}
-                          y1={a.y}
-                          x2={b.x}
-                          y2={b.y}
-                          stroke={active ? "var(--sig)" : "var(--brand)"}
-                          opacity={active ? 0.85 : current ? 0.09 : 0.38}
-                          strokeWidth={Math.min(4, 1 + Math.log(edge.weight))}
-                        />
-                      );
-                    })}
-                    {visible.map((n, i) => {
-                      const p = point(n.id),
-                        r = radius(n),
-                        Icon = Object.hasOwn(icons, n.kind) ? icons[n.kind] : Boxes,
-                        active = current?.id === n.id;
-                      const showLabel =
-                        active || adjacent?.has(n.id) || density * view.k > 0.64 || i < 5;
-                      const limit = Math.max(
-                        10,
-                        Math.min(26, Math.round((w / Math.sqrt(visible.length) + 20) / 7)),
-                      );
-                      return (
-                        <g
-                          key={n.id}
-                          data-node={n.id}
-                          role="button"
-                          aria-label={`${n.name}, ${n.mentions} mentions`}
-                          {...tipProps({
-                            title: n.name,
-                            sub: n.kind,
-                            rows: [
-                              { label: "Mentions", value: n.mentions, color: colorOf(n) },
-                              {
-                                label: "Connections",
-                                value: analysis?.neighbors.get(n.id)?.size ?? 0,
-                              },
-                            ],
-                          })}
-                          aria-pressed={active}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              toggle(n.id);
-                            }
-                            if (e.key === "Escape") close();
-                          }}
-                          transform={`translate(${p.x} ${p.y})`}
-                          style={{
-                            color: colorOf(n),
-                            opacity: current && !active && !adjacent?.has(n.id) ? 0.32 : 1,
-                          }}
-                          className="mx-node"
-                        >
-                          <circle r={r * 1.52} fill="currentColor" opacity=".045" />
-                          <circle r={r + 5} className="mx-halo" fill="none" stroke="currentColor" />
-                          <circle r={r} fill="var(--surface-2)" />
-                          <circle
-                            r={r}
-                            className="mx-core"
-                            fill="currentColor"
-                            fillOpacity=".15"
-                            stroke="currentColor"
-                            strokeWidth="1.25"
+          <div className="mx-stage">
+            <header className="mx-toolbar">
+              <div className="me-actions">
+                <Segmented
+                  label="Node colour"
+                  value={color}
+                  options={colors}
+                  onChange={(v) => {
+                    setColor(v);
+                    hide([]);
+                    close();
+                  }}
+                />
+                <Segmented
+                  label="Layout"
+                  value={shape}
+                  options={[
+                    { value: "galaxy", label: "Galaxy" },
+                    { value: "radial", label: "Radial" },
+                  ]}
+                  onChange={(v) => {
+                    setShape(v);
+                    fit();
+                  }}
+                />
+                <Segmented label="Edges" value={mode} options={modes} onChange={setMode} />
+                <MonitorButton
+                  size="sm"
+                  title="Reset map and filters"
+                  aria-label="Reset map"
+                  onClick={reset}
+                >
+                  Reset
+                </MonitorButton>
+                <MonitorButton
+                  size="sm"
+                  icon={demo ? <Square /> : <Play />}
+                  onClick={() => {
+                    fit();
+                    select(undefined);
+                    play(!demo);
+                  }}
+                >
+                  {demo ? "Exit demo" : "Demo"}
+                </MonitorButton>
+              </div>
+            </header>
+            <div className="mx-field">
+              <div className="mx-live">
+                {stats && !issue ? (
+                  <>
+                    <StatusDot tone="good" pulse />
+                    Live <span>· {new Date(at!).toLocaleTimeString()}</span>
+                  </>
+                ) : issue ? (
+                  "Offline"
+                ) : (
+                  "Connecting…"
+                )}
+              </div>
+              <svg
+                ref={canvas}
+                className="mx-graph"
+                aria-label="Entity relationships"
+                role="group"
+                onPointerDown={down}
+                onPointerMove={motion}
+                onPointerCancel={() => {
+                  drag.current = null;
+                }}
+                onPointerUp={() => {
+                  const d = drag.current;
+                  drag.current = null;
+                  if (d && !d.dragged) {
+                    if (d.node) toggle(d.node);
+                    else close();
+                  }
+                }}
+              >
+                <g transform={`translate(${w / 2 + view.x} ${h / 2 + view.y}) scale(${view.k})`}>
+                  <g className="mx-orbit">
+                    <g transform={`translate(${-w / 2} ${-h / 2})`}>
+                      {edges.map((edge) => {
+                        const a = point(edge.source),
+                          b = point(edge.target);
+                        const active =
+                          current && (current.id === edge.source || current.id === edge.target);
+                        return (
+                          <line
+                            key={`${edge.source}-${edge.target}`}
+                            x1={a.x}
+                            y1={a.y}
+                            x2={b.x}
+                            y2={b.y}
+                            stroke={active ? "var(--sig)" : "var(--brand)"}
+                            opacity={active ? 0.85 : current ? 0.09 : 0.38}
+                            strokeWidth={Math.min(4, 1 + Math.log(edge.weight))}
                           />
-                          {r >= 10 ? (
-                            <Icon x={-r * 0.49} y={-r * 0.49} size={r * 0.98} strokeWidth={1.7} />
-                          ) : (
-                            <circle fill="currentColor" r={r * 0.46} />
-                          )}
-                          <text y={r + 20} textAnchor="middle" opacity={showLabel ? 1 : 0}>
-                            {n.name.length > limit ? `${n.name.slice(0, limit - 1)}…` : n.name}
-                          </text>
-                        </g>
-                      );
-                    })}
+                        );
+                      })}
+                      {visible.map((n, i) => {
+                        const p = point(n.id),
+                          r = radius(n),
+                          active = current?.id === n.id;
+                        const showLabel =
+                          active || adjacent?.has(n.id) || density * view.k > 0.64 || i < 5;
+                        const limit = Math.max(
+                          10,
+                          Math.min(26, Math.round((w / Math.sqrt(visible.length) + 20) / 7)),
+                        );
+                        return (
+                          <g
+                            key={n.id}
+                            data-node={n.id}
+                            role="button"
+                            aria-label={`${n.name}, ${n.mentions} mentions`}
+                            {...tipProps({
+                              title: n.name,
+                              sub: n.kind,
+                              rows: [
+                                { label: "Mentions", value: n.mentions, color: colorOf(n) },
+                                {
+                                  label: "Connections",
+                                  value: analysis?.neighbors.get(n.id)?.size ?? 0,
+                                },
+                              ],
+                            })}
+                            aria-pressed={active}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                toggle(n.id);
+                              }
+                              if (e.key === "Escape") close();
+                            }}
+                            transform={`translate(${p.x} ${p.y})`}
+                            style={{
+                              color: colorOf(n),
+                              opacity: current && !active && !adjacent?.has(n.id) ? 0.32 : 1,
+                            }}
+                            className="mx-node"
+                          >
+                            <circle
+                              r={r + 5}
+                              className="mx-halo"
+                              fill="none"
+                              stroke="currentColor"
+                            />
+                            <circle r={r} className="mx-core" fill="currentColor" />
+                            <text y={r + 16} textAnchor="middle" opacity={showLabel ? 1 : 0}>
+                              {n.name.length > limit ? `${n.name.slice(0, limit - 1)}…` : n.name}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </g>
                   </g>
                 </g>
-              </g>
-            </svg>
-            {!visible.length && (
-              <div className="mx-blank">
-                <MonitorEmpty
-                  compact
-                  icon={<Aperture />}
-                  title={
-                    !data
-                      ? issue
-                        ? "Map unavailable"
-                        : "Loading map…"
-                      : nodes.length
-                        ? "No matching entities"
-                        : "No entities yet"
-                  }
-                  action={
-                    nodes.length ? (
-                      <MonitorButton onClick={reset}>Clear filters</MonitorButton>
-                    ) : undefined
-                  }
-                >
-                  {data && !nodes.length ? "Add a memory to put its entity on the map." : null}
-                </MonitorEmpty>
+              </svg>
+              {!visible.length && (
+                <div className="mx-blank">
+                  <MonitorEmpty
+                    compact
+                    icon={<Aperture />}
+                    title={
+                      !data
+                        ? issue
+                          ? "Map unavailable"
+                          : "Loading map…"
+                        : nodes.length
+                          ? "No matching entities"
+                          : "No entities yet"
+                    }
+                    action={
+                      nodes.length ? (
+                        <MonitorButton onClick={reset}>Clear filters</MonitorButton>
+                      ) : undefined
+                    }
+                  >
+                    {data && !nodes.length ? "Add a memory to put its entity on the map." : null}
+                  </MonitorEmpty>
+                </div>
+              )}
+              <div className="mx-zoom">
+                <MonitorButton
+                  size="sm"
+                  icon={<Minus />}
+                  aria-label="Zoom out"
+                  onClick={() => zoom(0.8)}
+                />
+                <span>{Math.round(view.k * 100)}%</span>
+                <MonitorButton
+                  size="sm"
+                  icon={<Plus />}
+                  aria-label="Zoom in"
+                  onClick={() => zoom(1.25)}
+                />
+                <MonitorButton
+                  size="sm"
+                  icon={<Maximize />}
+                  aria-label="Fit map"
+                  title="Fit map"
+                  onClick={fit}
+                />
               </div>
-            )}
-            <div className="mx-zoom">
-              <MonitorButton
-                size="sm"
-                icon={<Minus />}
-                aria-label="Zoom out"
-                onClick={() => zoom(0.8)}
-              />
-              <span>{Math.round(view.k * 100)}%</span>
-              <MonitorButton
-                size="sm"
-                icon={<Plus />}
-                aria-label="Zoom in"
-                onClick={() => zoom(1.25)}
-              />
-              <MonitorButton
-                size="sm"
-                icon={<Maximize />}
-                aria-label="Fit map"
-                title="Fit map"
-                onClick={fit}
-              />
+              <footer className="mx-foot">
+                {stats && (
+                  <>
+                    <span>
+                      {stats.graph.n_entities}{" "}
+                      {stats.graph.n_entities === 1 ? "entity" : "entities"}
+                    </span>
+                    <span>
+                      {stats.graph.n_edges}{" "}
+                      {stats.graph.n_edges === 1 ? "connection" : "connections"}
+                    </span>
+                    <span>
+                      {stats.workspace.events.total}{" "}
+                      {stats.workspace.events.total === 1 ? "event" : "events"}
+                    </span>
+                    <span>
+                      {clusters.length} {clusters.length === 1 ? "cluster" : "clusters"}
+                    </span>
+                  </>
+                )}
+              </footer>
             </div>
           </div>
           <aside className="mx-index" ref={indexPanel}>
             <header className="me-line">
-              <strong>{current ? "Selection" : byKind ? "Entity kinds" : "Clusters"}</strong>
+              <strong>{current ? "Selection" : "Clusters"}</strong>
               {current ? (
                 <MonitorButton
                   size="sm"
@@ -513,9 +454,7 @@ function MapData({
                   onClick={close}
                 />
               ) : (
-                <small>
-                  {visible.length} / {nodes.length} visible
-                </small>
+                <small>click to toggle</small>
               )}
             </header>
             <PanelScrollArea
@@ -545,7 +484,7 @@ function MapData({
                               variant="ghost"
                               key={id}
                               onClick={() => {
-                                search("");
+                                clearQuery();
                                 hide([]);
                                 action(other);
                               }}
@@ -591,25 +530,23 @@ function MapData({
                         }}
                       >
                         <i style={{ background: palette[i % palette.length] }} />
-                        {name}
+                        <div>
+                          {name}
+                          <small>{list[0]?.name}</small>
+                        </div>
                         <span>{list.length}</span>
                       </MonitorButton>
                     ))}
                   </div>
-                  <div className="me-line mx-rank">
-                    <strong>{byKind ? "Most mentioned" : "Cluster members"}</strong>
-                    <small>Mentions</small>
-                  </div>
-                  {visible.map((n) => {
-                    const Icon = Object.hasOwn(icons, n.kind) ? icons[n.kind] : Boxes;
-                    return (
+                  <details className="mx-members">
+                    <summary>Most mentioned · {visible.length}</summary>
+                    {visible.map((n) => (
                       <MonitorButton
-                        variant="ghost"
                         key={n.id}
+                        variant="ghost"
                         className="mx-rank-row"
                         onClick={() => action(n)}
                       >
-                        <Icon style={{ color: colorOf(n) }} />
                         <span>
                           {n.name}
                           <i
@@ -621,37 +558,18 @@ function MapData({
                         </span>
                         <b>{n.mentions}</b>
                       </MonitorButton>
-                    );
-                  })}
+                    ))}
+                  </details>
                 </>
               )}
             </PanelScrollArea>
+            {!current && (
+              <div className="mx-prompt">
+                <h3>Selection</h3>Click any node to inspect it and its strongest connections.
+              </div>
+            )}
           </aside>
         </div>
-        <footer className="mx-foot">
-          {stats && (
-            <>
-              <span>
-                <Network />
-                {stats.graph.n_entities} {stats.graph.n_entities === 1 ? "entity" : "entities"}
-              </span>
-              <span>
-                <Link2 />
-                {stats.graph.n_edges} {stats.graph.n_edges === 1 ? "connection" : "connections"}
-              </span>
-              <span>
-                <CircleDot />
-                {stats.workspace.events.total}{" "}
-                {stats.workspace.events.total === 1 ? "event" : "events"}
-              </span>
-              <span>
-                <Group />
-                {clusters.length} {clusters.length === 1 ? "cluster" : "clusters"}
-              </span>
-            </>
-          )}
-          <small>Node size reflects mentions</small>
-        </footer>
       </section>
     </div>
   );

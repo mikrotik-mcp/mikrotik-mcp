@@ -1,86 +1,58 @@
 import {
   Activity,
+  ArrowLeft,
   BookOpen,
-  Boxes,
   BrainCircuit,
-  ChartNoAxesCombined,
-  CircleAlert,
-  CopyCheck,
+  ChartNoAxesColumn,
+  Clock3,
+  Copy,
   Database,
-  Eye,
   Gauge,
-  History,
-  Layers,
-  Library,
-  ListChecks,
-  Network,
+  GitFork,
+  LayoutGrid,
+  List,
   NotebookPen,
-  PanelsTopLeft,
-  Route,
-  Settings2,
   Share2,
   SlidersHorizontal,
-  Telescope,
-  Timer,
+  SquareCheck,
+  Spline,
+  TriangleAlert,
   Workflow,
+  Search,
+  Waypoints,
 } from "lucide-react";
-import { MonitorTabs } from "../monitoring-ui";
+import { useEffect, useRef } from "react";
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { MonitorButton, MonitorSearch, MonitorSelect } from "../monitoring-ui";
+import { PanelScrollArea } from "../dashboard-scroll";
 import type { LucideIcon } from "lucide-react";
 import "./memory.css";
+import "./workspace.css";
 
 type Item = [string, string, LucideIcon];
-const groups: { header: Item; pages: Item[] }[] = [
-  {
-    header: ["explorer", "Explorer", Telescope],
-    pages: [
-      ["explorer", "Map", Network],
-      ["timeline", "Timeline", History],
-      ["overview", "Overview", PanelsTopLeft],
-      ["entities", "Entities", Boxes],
-      ["arcs", "Arcs", Route],
-    ],
-  },
-  {
-    header: ["library", "Knowledge", Library],
-    pages: [
-      ["library", "Knowledge library", BookOpen],
-      ["recall", "Recall lab", BrainCircuit],
-      ["journal", "Journal & review", NotebookPen],
-      ["sharing", "Shared memory", Share2],
-    ],
-  },
-  {
-    header: ["lessons", "Review", ListChecks],
-    pages: [
-      ["lessons", "Lessons", Layers],
-      ["adherence", "Adherence", ChartNoAxesCombined],
-      ["dedup", "Duplicates", CopyCheck],
-    ],
-  },
-  {
-    header: ["perf", "Insights", Gauge],
-    pages: [
-      ["perf", "Performance", Timer],
-      ["ranking", "Recall", Eye],
-      ["errors", "Errors", CircleAlert],
-      ["activity", "Activity", Activity],
-    ],
-  },
-  {
-    header: ["settings", "Settings", Settings2],
-    pages: [
-      ["settings", "Storage & engine", Database],
-      ["models", "Models & indexes", Workflow],
-      ["preferences", "Preferences", SlidersHorizontal],
-    ],
-  },
+const pages: Item[] = [
+  ["explorer", "Map", GitFork],
+  ["timeline", "Timeline", Clock3],
+  ["overview", "Overview", LayoutGrid],
+  ["entities", "Entities", List],
+  ["arcs", "Arcs", Spline],
+  ["lessons", "Lessons", SquareCheck],
+  ["adherence", "Adherence", ChartNoAxesColumn],
+  ["dedup", "Duplicates", Copy],
+  ["perf", "Performance", Gauge],
+  ["ranking", "Recall", Search],
+  ["errors", "Errors", TriangleAlert],
+  ["preferences", "Settings", SlidersHorizontal],
+  ["library", "Knowledge library", BookOpen],
+  ["recall", "Recall lab", BrainCircuit],
+  ["journal", "Journal & review", NotebookPen],
+  ["sharing", "Shared memory", Share2],
+  ["activity", "Activity", Activity],
+  ["models", "Models & indexes", Workflow],
+  ["settings", "Storage & engine", Database],
 ];
-const pages = groups.flatMap((group) => group.pages);
-const label = ([value, name, Icon]: Item) => ({
-  value,
-  label: name,
-  icon: <Icon aria-hidden="true" size={16} />,
-});
+
 export function lastPage() {
   try {
     const saved = sessionStorage.getItem("memory-section");
@@ -94,30 +66,120 @@ export function lastPage() {
   }
   return "explorer";
 }
+
 export function MemoryNavigation({
   value,
   onChange,
+  rail,
+  mobile,
+  onExit,
+  enabled,
+  query,
+  onSearch,
+  actions,
 }: {
   value: string;
   onChange: (page: string) => void;
+  rail?: HTMLElement | null;
+  mobile?: boolean;
+  onExit?: () => void;
+  enabled: boolean;
+  query: string;
+  onSearch: (text: string) => void;
+  actions: ReactNode;
 }) {
-  const group = groups.find((g) => g.pages.some(([key]) => key === value)) ?? groups[0];
-  return (
-    <nav aria-label="Memory navigation" className="mx-nav">
-      <MonitorTabs
-        label="Memory sections"
-        value={group.header[0]}
-        tabs={groups.map((g) => label(g.header))}
-        onChange={(next) => {
-          if (next !== group.header[0]) onChange(next);
-        }}
-      />
-      <MonitorTabs
-        label={`${group.header[1]} views`}
-        value={value}
-        tabs={group.pages.map(label)}
-        onChange={onChange}
-      />
+  const menu = useRef<HTMLDivElement>(null);
+  const disabled = (key: string) => !enabled && !["library", "settings", "models"].includes(key);
+  useEffect(() => {
+    const active = menu.current?.querySelector<HTMLElement>("[aria-selected=true]");
+    active?.scrollIntoView?.({ block: "nearest" });
+  }, [value, rail, mobile]);
+  const search = enabled && (
+    <MonitorSearch
+      label="Search memory"
+      value={query}
+      onChange={(v) => onSearch(v.slice(0, 500))}
+      placeholder="Search memory…"
+    />
+  );
+  if (mobile)
+    return (
+      <nav className="mx-compact" aria-label="Memory navigation">
+        <MonitorSelect
+          label="Memory view"
+          value={value}
+          onChange={onChange}
+          options={pages.map(([key, label]) => ({ value: key, label, disabled: disabled(key) }))}
+        />
+        {actions}
+        {search}
+      </nav>
+    );
+  const nav = (
+    <nav className="mx-nav" aria-label="Memory">
+      <h1>
+        <Waypoints aria-hidden size={18} />
+        <span>Memory</span>
+      </h1>
+      {search}
+      <PanelScrollArea className="mx-nav-scroll">
+        <div
+          role="tablist"
+          aria-label="Memory views"
+          aria-orientation="vertical"
+          ref={menu}
+          onKeyDown={(e) => {
+            const choices = Array.from(
+              e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]:not([disabled])"),
+            );
+            const i = choices.indexOf(e.target as HTMLButtonElement);
+            if (i < 0) return;
+            const next = (
+              { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: choices.length - 1 } as Record<
+                string,
+                number
+              >
+            )[e.key];
+            if (next === undefined) return;
+            e.preventDefault();
+            const button = choices[(next + choices.length) % choices.length];
+            button.focus();
+            button.click();
+          }}
+        >
+          {pages.map(([key, label, Icon]) => (
+            <MonitorButton
+              key={key}
+              role="tab"
+              tabIndex={key === value ? 0 : -1}
+              aria-selected={key === value}
+              aria-label={label}
+              title={label}
+              disabled={disabled(key)}
+              data-workspace={key === "library"}
+              onClick={() => onChange(key)}
+              variant="ghost"
+              icon={<Icon aria-hidden />}
+            >
+              <span>{label}</span>
+            </MonitorButton>
+          ))}
+        </div>
+      </PanelScrollArea>
+      <div className="mx-nav-actions">{actions}</div>
+      {onExit && (
+        <MonitorButton
+          className="mx-exit"
+          variant="ghost"
+          onClick={onExit}
+          icon={<ArrowLeft />}
+          title="Back to dashboard"
+          aria-label="Back to dashboard"
+        >
+          <span>Back to dashboard</span>
+        </MonitorButton>
+      )}
     </nav>
   );
+  return rail ? createPortal(nav, rail) : nav;
 }

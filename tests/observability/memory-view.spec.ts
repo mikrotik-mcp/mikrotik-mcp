@@ -79,7 +79,7 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-const render = () => act(async () => root.render(h(MemoryView)));
+const render = () => act(async () => root.render(h(MemoryView, {})));
 const click = (element: HTMLElement) => act(async () => element.click());
 const button = (text: string) =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -129,7 +129,7 @@ test("disabled memory remains configurable and never renders fabricated zero met
   await render();
   expect(host.textContent).toContain("Knowledge memory is disabled");
   expect(host.querySelector(".memory-health")!.textContent).toContain("—");
-  await click(button("Settings"));
+  await click(button("Storage & engine"));
   expect(document.querySelector('[aria-label="Enable knowledge memory"]')).not.toBeNull();
   expect(api).toHaveBeenCalledTimes(1);
 });
@@ -313,11 +313,11 @@ test("verification outside Needs review does not advance to a different record",
 test("memory administration distinguishes unavailable vectors from an empty journal", async () => {
   await render();
   vi.stubGlobal("WebSocket", undefined);
-  await click(button("Settings"));
+  await click(button("Storage & engine"));
   await click(button("Models & indexes"));
   expect(host.textContent).toContain("Keyword search remains available");
   expect(host.textContent).toContain("Rebuild catalog");
-  await click(button("Knowledge"));
+  await click(button("Knowledge library"));
   await click(button("Journal & review"));
   expect(host.textContent).toContain("No matching events");
   expect(postJson).not.toHaveBeenCalled();
@@ -339,7 +339,7 @@ test("the native map opens related records in Knowledge and stops refreshing aft
     return original(path, signal);
   });
   await render();
-  await click(button("Explorer"));
+  await click(button("Map"));
   expect(host.querySelector("iframe")).toBeNull();
   const node = host.querySelector<SVGGElement>("[data-node]")!;
   expect(node.getAttribute("aria-label")).toContain("edge");
@@ -354,7 +354,7 @@ test("the native map opens related records in Knowledge and stops refreshing aft
   const count = reads();
   await act(async () => vi.advanceTimersByTimeAsync(5100));
   expect(reads()).toBe(count);
-  await click(button("Explorer"));
+  await click(button("Map"));
   await act(async () => {
     host
       .querySelector("[data-node]")!
@@ -366,18 +366,16 @@ test("the native map opens related records in Knowledge and stops refreshing aft
   expect(host.querySelector("[data-node]")).toBeNull();
   expect(host.textContent).not.toContain("Open in library");
 });
-test("section keys retain focus and expose native secondary views", async () => {
+test("vertical navigation keys retain focus across native memory views", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, signal) =>
     path.includes("/dashboard/lessons") ? { per_lesson: [] } : original(path, signal),
   );
   await render();
   await act(async () => {
-    button("Knowledge").dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-    );
+    button("Arcs").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
   });
-  expect(document.activeElement).toBe(button("Review"));
+  expect(document.activeElement).toBe(button("Lessons"));
   expect(button("Lessons").getAttribute("aria-selected")).toBe("true");
   expect(button("Adherence")).toBeDefined();
   expect(button("Duplicates")).toBeDefined();
@@ -398,7 +396,7 @@ test("Journal keeps its density totals, lane links and day anchors when runs exp
     return original(path, signal);
   });
   await render();
-  await click(button("Explorer"));
+  await click(button("Map"));
   await click(button("Timeline"));
   const all = (selector: string) => Array.from(host.querySelectorAll<HTMLElement>(selector));
   expect(all(".jt-flow h3")).toHaveLength(2);
@@ -421,4 +419,42 @@ test("Journal keeps its density totals, lane links and day anchors when runs exp
   await click(all(".jt-date")[1]);
   expect(document.activeElement).toBe(all(".jt-flow h3")[1]);
   expect(postJson).not.toHaveBeenCalled();
+});
+
+test("the shell rail searches the map from every page and releases its portal on exit", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("/dashboard/stats"))
+      return { workspace: { events: { total: 2 } }, graph: { n_entities: 2, n_edges: 0 } };
+    if (path.includes("/dashboard/graph?"))
+      return {
+        nodes: ["north", "south"].map((name, id) => ({
+          name,
+          id: id + 1,
+          kind: "device",
+          mentions: 1,
+        })),
+        edges: [],
+      };
+    return original(path, signal);
+  });
+  const rail = document.createElement("aside");
+  document.body.append(rail);
+  try {
+    await act(async () => root.render(h(MemoryView, { rail })));
+    expect(host.querySelector(".mx-nav")).toBeNull();
+    expect(rail.querySelectorAll("[role=tab]")).toHaveLength(19);
+    const input = rail.querySelector<HTMLInputElement>('[aria-label="Search memory"]')!;
+    await fill(input, "NORTH");
+    expect(rail.querySelector("[aria-selected=true]")?.textContent).toBe("Map");
+    expect(host.querySelectorAll("[data-node]")).toHaveLength(1);
+    expect(host.querySelector("[data-node]")?.getAttribute("aria-label")).toContain("north");
+    await click(host.querySelector<HTMLElement>('[aria-label="Reset map"]')!);
+    expect(input.value).toBe("");
+    expect(host.querySelectorAll("[data-node]")).toHaveLength(2);
+    await act(async () => root.render(null));
+    expect(rail.children.length).toBe(0);
+  } finally {
+    rail.remove();
+  }
 });

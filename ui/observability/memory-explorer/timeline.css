@@ -6,7 +6,7 @@
     --jt-panel: light-dark(rgb(38 42 76/0.045), rgb(255 255 255/0.045));
     --jt-border: light-dark(rgb(48 55 88/0.15), rgb(255 255 255/0.105));
     --jt-row: 38px;
-    --jt-height: clamp(390px, calc(100dvh - 506px), 1100px);
+    --jt-height: clamp(390px, calc(100dvh - 366px), 1100px);
     --density: 84px;
     color: var(--jt-text);
     padding: 6px 12px 0;

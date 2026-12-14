@@ -1210,6 +1210,7 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
 // ── app ──────────────────────────────────────────────────────────────────────
 function App(): ReactNode {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [memoryRail, setMemoryRail] = useState<HTMLElement | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapsed();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const isMobile = useMediaQuery(MOBILE_QUERY);
@@ -1838,29 +1839,33 @@ function App(): ReactNode {
       >
         Skip to content
       </a>
-      <DashboardSidebar
-        view={view}
-        onNavigate={setView}
-        renderIcon={(id) => <NavIcon name={id} />}
-        onMobileOpenChange={setMobileNavOpen}
-        liveMode={liveMode}
-        version={meta?.version}
-        transport={meta?.transport}
-        eventCount={meta?.total}
-        feedCount={feed.length}
-        firingCount={firingCount ?? 0}
-        releaseAvailable={whatsNew.showIndicator}
-        onReleaseNotes={whatsNew.openModal}
-        controls={<ReloadServerButton />}
-        compactControls={<ReloadServerButton compact />}
-        collapsed={sidebarCollapsed}
-        onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
-        mobileOpen={mobileNavOpen}
-        onSearch={() => {
-          setMobileNavOpen(false);
-          setPaletteOpen(true);
-        }}
-      />
+      {view === "memory" && !isMobile ? (
+        <aside className="mx-rail" ref={setMemoryRail} aria-label="Memory navigation" />
+      ) : (
+        <DashboardSidebar
+          view={view}
+          onNavigate={setView}
+          renderIcon={(id) => <NavIcon name={id} />}
+          onMobileOpenChange={setMobileNavOpen}
+          liveMode={liveMode}
+          version={meta?.version}
+          transport={meta?.transport}
+          eventCount={meta?.total}
+          feedCount={feed.length}
+          firingCount={firingCount ?? 0}
+          releaseAvailable={whatsNew.showIndicator}
+          onReleaseNotes={whatsNew.openModal}
+          controls={<ReloadServerButton />}
+          compactControls={<ReloadServerButton compact />}
+          collapsed={sidebarCollapsed}
+          onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
+          mobileOpen={mobileNavOpen}
+          onSearch={() => {
+            setMobileNavOpen(false);
+            setPaletteOpen(true);
+          }}
+        />
+      )}
 
       <div className="shell-column">
         <ShellHeader
@@ -2218,7 +2223,14 @@ function App(): ReactNode {
                   ))}
 
                 {/* ── Memory ── */}
-                {view === "memory" && <MemoryView initialSection="explorer" />}
+                {view === "memory" && (
+                  <MemoryView
+                    initialSection="explorer"
+                    rail={memoryRail}
+                    mobile={isMobile}
+                    onExit={() => setView("overview")}
+                  />
+                )}
                 {view === "feedback" && <FeedbackView />}
                 {view === "alerts" && <AlertsView />}
 
