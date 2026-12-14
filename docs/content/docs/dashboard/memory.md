@@ -9,30 +9,42 @@ Open **MCP workspace → Memory** (`#memory`). Knowledge is stored in SQLite on 
 
 ### Explorer
 
-**Explorer** opens on the map when memory is enabled. It remembers your last view in the browser tab. The outer tabs keep the knowledge editor, model manager, sharing rules and recovery controls available. The map renderer, controls and fonts ship with the dashboard. No separate service is required for browsing.
+Memory opens on **Explorer → Map**. The first row selects a section. The second row shows its views. Use Left and Right inside either row to change tabs. The dashboard remembers the last view in the current browser tab. When memory is disabled, use **Settings → Storage & engine** to enable it.
+
+| Section   | Views                                                          |
+| --------- | -------------------------------------------------------------- |
+| Explorer  | Map, Timeline, Overview, Entities, Arcs                        |
+| Knowledge | Knowledge library, Recall lab, Journal & review, Shared memory |
+| Review    | Lessons, Adherence, Duplicates                                 |
+| Insights  | Performance, Recall, Errors, Activity                          |
+| Settings  | Storage & engine, Models & indexes, Preferences                |
+
+The map, timeline and management controls use the dashboard's theme and navigation. The dashboard bundles all assets for local browsing.
 
 ![Explorer map showing synthetic network entities and connections](/screenshots/memory-explorer.jpg)
 
 [Open the mobile preview](/screenshots/memory-explorer-mobile.jpg)
 
-| View        | What you can do                                                                                                                                                                                                                                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Map         | Search entities, drag nodes, zoom, switch between Galaxy and Radial layouts, colour by kind or cluster, and filter edges. Select a node for its strongest connections and recent events. Exit Demo with Escape or the exit button. The initial graph shows up to 320 entities and refreshes on changes while open. |
-| Timeline    | Browse up to 1,000 active records. Group lanes by project, inspect shared entities, expand collapsed runs and jump to a day from the density rail. Open a row to pin, archive or permanently delete a record.                                                                                                      |
-| Overview    | Check totals, active and archived records, importance, entity types and the last 90 days of activity.                                                                                                                                                                                                              |
-| Entities    | Filter the most frequently mentioned entities by type. Mentions count active observations.                                                                                                                                                                                                                         |
-| Arcs        | Group linked journal records and weekly activity by entity. Optionally generate narrative summaries with a local model.                                                                                                                                                                                            |
-| Lessons     | Compare followed, missed, unrelated and unconfirmed lesson surfaces for the last 1, 7 or 30 days. Open the source record from a row.                                                                                                                                                                               |
-| Adherence   | Inspect daily reads, writes and preparation. The prepare rate counts write days that also had a `memory_prepare` call. Lesson follow-through divides followed decisions by followed plus missed decisions.                                                                                                         |
-| Duplicates  | Recompute similarity, keep both records, archive the newer record or confirm a sweep at 0.92 or 0.88. Sweeps skip stable keys, pinned archive targets, protected kinds and previously dismissed pairs.                                                                                                             |
-| Performance | Compare call counts, p50, p95, p99, maximum, average and errors across MCP tools. Inspect recent calls, stage times and turns. A gap over 30 seconds starts a new turn. Historical calls may lack phase timings.                                                                                                   |
-| Recall      | Enter a query and a top-K value from 1 to 50. Inspect lexical and vector scores, confidence, latency and the actual search mode. Enable reranking for one search with the installed reranker. For entity-specific comparisons, open **Recall lab**.                                                                |
-| Errors      | Review failed memory calls and recent index, search and reranking failures over seven days. The local retrieval log keeps up to 500 entries without query text or provider response bodies.                                                                                                                        |
-| Settings    | Change an engine setting immediately, show advanced fields or reset individual overrides. Use the outer **Settings** tab for storage and enablement.                                                                                                                                                               |
+| View        | What you can do                                                                                                                                                                                                                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Map         | Search by name, toggle kinds or clusters, drag nodes and pan the map. Use the zoom buttons or Ctrl/⌘ + wheel. Switch between Galaxy and Radial and filter edges by strength or inferred project. Select a node with a click or Enter to see connections, read recent events or open its knowledge library. Escape exits Demo. |
+| Timeline    | Browse up to 1,000 active records. Filter by entity and type, switch lanes, inspect shared entities, expand collapsed runs and jump to a day from the density rail. Open a row to pin, archive or permanently delete a record.                                                                                                |
+| Overview    | Check totals, active and archived records, importance, entity types and the last 90 days of activity.                                                                                                                                                                                                                         |
+| Entities    | Filter up to 500 entities by type, then search within those results. Mentions count active observations. Select a row to open the corresponding library.                                                                                                                                                                      |
+| Arcs        | Group linked journal records and weekly activity by entity. Optionally generate narrative summaries with a local model.                                                                                                                                                                                                       |
+| Lessons     | Compare followed, missed, unrelated and unconfirmed lesson surfaces for the last 1, 7 or 30 days. Open the source record from a row.                                                                                                                                                                                          |
+| Adherence   | Inspect daily reads, writes and preparation. The prepare rate counts write days that also had a `memory_prepare` call. Lesson follow-through divides followed decisions by followed plus missed decisions.                                                                                                                    |
+| Duplicates  | Recompute similarity, keep both records, archive the newer record or confirm a sweep at 0.92 or 0.88. Sweeps skip stable keys, pinned archive targets, protected kinds and previously dismissed pairs.                                                                                                                        |
+| Performance | Compare call counts, p50, p95, p99, maximum, average and errors across MCP tools. Select a tool to inspect recent calls and phase timings in the details drawer. Switch to Turns to see related calls. A gap over 30 seconds starts a new turn. Historical calls may lack phase timings.                                      |
+| Recall      | Enter a query and a top-K value from 1 to 50. Inspect lexical and vector scores, confidence, latency and the actual search mode. Enable reranking for one search with the installed reranker. For entity-specific comparisons, open **Knowledge → Recall lab**.                                                               |
+| Errors      | Review failed memory calls and recent index, search and reranking failures over seven days. The local retrieval log keeps up to 500 entries without query text or provider response bodies.                                                                                                                                   |
+| Preferences | Filter engine settings by name, reveal advanced fields, save a change or reset an override. Enabling cloud access requires confirmation. Storage and enablement are under **Settings → Storage & engine**.                                                                                                                    |
 
-**Data boundaries.** The explorer covers the administrator's workspace. The dashboard host forwards only the explorer's allowed operations. Credentials remain outside the embedded document. All call metrics reflect the dashboard's retained events. A fresh database can have empty charts.
+**Reading the map.** Node size reflects active mentions. Lines represent stored relations. Nearby nodes may be unrelated. The map shows up to 400 entities and checks for changes every five seconds while visible. The footer gives workspace totals and the number of clusters in the loaded graph. Selecting a node also shows its 20 most recent active events. **Fit map** clears manual positions and zoom. **Reset map** also clears filters.
 
-**Arcs with a local model.** Leave the model field empty for local grouping without generation. To request summaries, enter an installed local Ollama model name and confirm **Cluster arcs**. The host calls `127.0.0.1:11434/api/generate` for up to 20 unassigned records from the last 60 days. Each record can join an existing arc in its entity, start a new one or be skipped. Generated summaries are stored separately. Editing, archiving or deleting a member invalidates its summary. The model cannot invoke tools.
+**Data boundaries.** The views use the authenticated dashboard API and cover the administrator's workspace. The library's entity selection applies to the knowledge views. Call metrics reflect retained dashboard events. A fresh database can have empty charts.
+
+**Arcs with a local model.** Leave the model field empty for local grouping without generation. To request summaries, enter an installed local Ollama model name and confirm **Generate summaries**. The host calls `127.0.0.1:11434/api/generate` for up to 20 unassigned records from the last 60 days. Each record can join an existing arc in its entity, start a new one or be skipped. Generated summaries are stored separately. Editing, archiving or deleting a member invalidates its summary. The model cannot invoke tools.
 
 **Recovery.** Restore archived records from the knowledge library. Permanent deletion also removes associated revisions and journal links. If a record changes after you opened it, refresh before retrying.
 
@@ -139,10 +151,10 @@ This is local relevance sharing, not cloud synchronization, tenant isolation or 
 
 ### Activity and settings
 
-**Activity** lists the latest 50 knowledge changes. **Settings** enables/disables access and selects the database path. Disabling preserves data. Changing the path opens a different database; it does not move existing knowledge. Reconnect MCP clients after changing enablement so their instructions refresh.
+**Insights → Activity** lists the latest 50 knowledge changes. **Settings → Storage & engine** controls access and the database path. Disabling preserves data. Changing the path opens a different database; it does not move existing knowledge. Reconnect MCP clients after changing enablement so their instructions refresh.
 
 ## Screen preview
 
-![Full-page dashboard preview with IP addresses and snapshot/backup names blurred](/screenshots/memory.jpg)
+![Knowledge library with sample entities, memory status and connections](/screenshots/memory.jpg)
 
-IP addresses, snapshot/backup names and AAA/OpenVPN usernames are blurred in this full-page capture.
+All Memory previews use synthetic workspace data.

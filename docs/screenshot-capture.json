@@ -323,40 +323,40 @@
       "id": "memory",
       "fullPage": true,
       "canvasCount": 0,
-      "height": 3899,
-      "viewportHeight": 1314,
-      "width": 2365
+      "height": 3724,
+      "viewportHeight": 3724,
+      "width": 1542
     },
     {
       "id": "memory-explorer",
       "fullPage": true,
-      "canvasCount": 1,
-      "height": 1040,
-      "viewportHeight": 1040,
-      "width": 1540
+      "canvasCount": 0,
+      "height": 1227,
+      "viewportHeight": 1227,
+      "width": 1542
     },
     {
       "id": "memory-explorer-mobile",
       "fullPage": true,
-      "canvasCount": 1,
-      "height": 850,
-      "viewportHeight": 850,
+      "canvasCount": 0,
+      "height": 1534,
+      "viewportHeight": 1534,
       "width": 390
     },
     {
       "id": "memory-models",
       "fullPage": true,
       "canvasCount": 0,
-      "height": 1231,
-      "viewportHeight": 1000,
+      "height": 1235,
+      "viewportHeight": 1235,
       "width": 1440
     },
     {
       "id": "memory-models-mobile",
       "fullPage": true,
       "canvasCount": 0,
-      "height": 2507,
-      "viewportHeight": 850,
+      "height": 2438,
+      "viewportHeight": 2438,
       "width": 390
     },
     {

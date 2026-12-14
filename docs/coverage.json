@@ -2473,7 +2473,7 @@
       "id": "memory",
       "screenshot": true,
       "detailsReviewed": true,
-      "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
+      "privacyCheck": "Captured with synthetic entities, records and tool metrics in an isolated local workspace",
       "fullPage": true,
       "reviewedSources": [
         "ui/observability/memory-workspace.tsx",
@@ -2482,8 +2482,14 @@
         "ui/observability/memory-engine.tsx",
         "ui/observability/memory-journal.tsx",
         "ui/observability/memory-explorer/explorer.tsx",
-        "ui/observability/memory-explorer/runtime.tsx",
-        "ui/observability/memory-explorer/dashboard.html"
+        "ui/observability/memory-explorer/navigation.tsx",
+        "ui/observability/memory-explorer/shared.tsx",
+        "ui/observability/memory-explorer/map.tsx",
+        "ui/observability/memory-explorer/graph.ts",
+        "ui/observability/memory-explorer/records.tsx",
+        "ui/observability/memory-explorer/review.tsx",
+        "ui/observability/memory-explorer/insights.tsx",
+        "ui/observability/memory-explorer/memory.css"
       ],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
