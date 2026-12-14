@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "memory_record_batch",
+  "type": "object",
+  "properties": {
+    "entityName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "items": {
+      "minItems": 1,
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "fact",
+              "keyed_fact",
+              "decision",
+              "lesson",
+              "failure",
+              "goal",
+              "activity",
+              "milestone",
+              "constraint",
+              "procedure",
+              "preference"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "source": {
+            "default": "agent",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "importance": {
+            "default": 0.5,
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "pinned": {
+            "default": false,
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "in_progress", "blocked", "done", "cancelled"]
+          },
+          "parent": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "relation": {
+            "default": "derived",
+            "type": "string",
+            "enum": ["supports", "conflicts", "causes", "derived"]
+          }
+        },
+        "required": ["type", "content", "source", "importance", "pinned", "relation"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["entityName", "requestId", "items"],
+  "additionalProperties": false
+}

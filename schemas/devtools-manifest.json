@@ -2810,6 +2810,13 @@
       "description": "Persistent knowledge-graph memory — entities, relations and observations that survive across sessions. Create, search and manage structured knowledge the AI can reference.",
       "alwaysOn": true,
       "tools": [
+        "memory_prepare",
+        "memory_record_batch",
+        "memory_find_lessons",
+        "memory_mark_lesson_followed",
+        "memory_session_brief",
+        "memory_list_goals",
+        "memory_update_goal",
         "memory_get_scope",
         "memory_set_scope",
         "memory_remember",
@@ -15209,6 +15216,62 @@
       "module": "config-template",
       "group": "Automation",
       "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_prepare",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_record_batch",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_find_lessons",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_mark_lesson_followed",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_session_brief",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_list_goals",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_update_goal",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": false,
       "requires": null,
       "ui": null
     },

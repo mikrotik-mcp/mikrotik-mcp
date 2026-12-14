@@ -8,6 +8,7 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { Journal } from "./journal";
 import { MemoryIndex } from "./indexer";
 import type { Candidate } from "./indexer";
 import { settings } from "../embeddings/runtime";
@@ -51,6 +52,7 @@ import type {
 
 export interface MemoryStore {
   readonly index: MemoryIndex;
+  readonly journal: Journal;
   search(input: RecallInput): Promise<MemoryRecall>;
   createEntities(
     entities: { name: string; entityType: string; observations?: string[] }[],
@@ -199,6 +201,7 @@ function rowToActivity(r: ActivityRow): MemoryActivity {
 class SqliteMemoryStore implements MemoryStore {
   private readonly db: Database;
   readonly index: MemoryIndex;
+  readonly journal: Journal;
   private lastActivityPrune = 0;
 
   constructor(db: Database, encoder?: ConstructorParameters<typeof MemoryIndex>[1]) {
@@ -210,6 +213,7 @@ class SqliteMemoryStore implements MemoryStore {
     for (const stmt of SCHEMA_STATEMENTS) db.run(stmt);
     this.migrateKnowledge();
     this.index = new MemoryIndex(db, encoder);
+    this.journal = new Journal(db, this);
     this.index.start();
   }
 
@@ -930,6 +934,7 @@ class SqliteMemoryStore implements MemoryStore {
         )
       : null;
     const result = this.recall(data, nearest?.hits);
+    if (!data.explain) this.journal.touch(result);
     if (data.explain)
       result.retrieval = {
         mode: nearest ? "hybrid" : "lexical",
@@ -1350,6 +1355,7 @@ class SqliteMemoryStore implements MemoryStore {
   }
 
   close(): void {
+    this.journal.close();
     this.index.close();
     this.db.close();
   }

@@ -9,6 +9,7 @@
  *
  * Entirely fire-and-forget — never throws, never slows the tool path.
  */
+import { settings } from "../embeddings/runtime";
 import { getMemoryStore, isMemoryEnabled } from "./accessor";
 
 export interface ToolMemoryRecord {
@@ -23,7 +24,7 @@ export interface ToolMemoryRecord {
  * returns immediately when memory is disabled, and swallows all errors.
  */
 export function recordToolToMemory(record: ToolMemoryRecord): void {
-  if (!isMemoryEnabled() || record.tool.startsWith("memory_")) return;
+  if (!isMemoryEnabled() || record.tool.startsWith("memory_") || !settings().autoRecord) return;
   void (async () => {
     try {
       const store = await getMemoryStore();
