@@ -1,3 +1,4 @@
+import { Narratives } from "./narratives";
 import type { Database } from "bun:sqlite";
 import type { MemoryStore } from "./store";
 import { z } from "zod";
@@ -51,10 +52,12 @@ const pairSchema = z.strictObject({
 
 /** Project the knowledge store into the dashboard contract without making a second copy of facts. */
 export class MemoryInsights {
+  readonly narratives: Narratives;
   constructor(
     private db: Database,
     private store: MemoryStore,
   ) {
+    this.narratives = new Narratives(db);
     db.run(`CREATE INDEX IF NOT EXISTS journal_observation ON memory_events(observation_id);
  CREATE INDEX IF NOT EXISTS surface_time ON lesson_surfaces(ts);
  CREATE TABLE IF NOT EXISTS memory_arc_members(
@@ -296,12 +299,13 @@ export class MemoryInsights {
       .immediate();
   }
   arcs() {
-    return this.db
+    const linked = this.db
       .query(`SELECT cluster id,name||' · '||date(min(ts)/1000,'unixepoch') title,count(*) n_events,
  group_concat(CASE WHEN pos<=3 THEN substr(content,1,160) END,' → ') summary FROM
  (SELECT m.cluster,o.entity_name name,o.created_at ts,o.content,row_number() OVER(PARTITION BY m.cluster ORDER BY o.created_at,o.id) pos
  FROM memory_arc_members m JOIN observations o ON m.observation_id=o.id AND m.revision=o.revision WHERE ${active})
  GROUP BY cluster HAVING count(*)>=2 ORDER BY max(ts) DESC LIMIT 200`)
       .all(Date.now());
+    return [...this.narratives.list(), ...linked];
   }
 }

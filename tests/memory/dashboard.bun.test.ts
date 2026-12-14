@@ -139,3 +139,30 @@ test("Memory sweeps respect explicit keep-both decisions and turn rollups use re
     s.close();
   }
 });
+
+test("local narrative generation accepts only offered arcs and discards stale summaries", async () => {
+  const store = await openMemoryStore(":memory:");
+  try {
+    const s = store.insights;
+    store.createEntities([{ name: "demo", entityType: "device" }]);
+    for (const content of ["Check fan", "Check thermal sensor", "Other event"])
+      store.remember(RememberSchema.parse({ entityName: "demo", content }));
+    const answers = [
+      { action: "create", new_title: "Fan inspection" },
+      { action: "join", arc_id: -1 },
+      { action: "join", arc_id: 999 },
+    ];
+    await s.narratives.generate(async (_, structured) =>
+      structured ? JSON.stringify(answers.shift()) : "Check the fan and sensor.",
+    );
+    expect(s.arcs()).toMatchObject([
+      { title: "Fan inspection", summary: "Check the fan and sensor.", n_events: 2 },
+    ]);
+    store.deleteObservations([{ entityName: "demo", observations: ["Check fan"] }]);
+    expect(s.arcs()).toHaveLength(0);
+    await expect(s.narratives.generate(async () => "invalid json")).rejects.toThrow();
+    expect(s.arcs()).toHaveLength(0);
+  } finally {
+    store.close();
+  }
+});

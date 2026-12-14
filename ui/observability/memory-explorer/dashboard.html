@@ -3320,6 +3320,13 @@ local model settings, scroll areas, responsive controls and error handling. -->
             <h2>Narrative arcs<span class="sub">storylines across events</span></h2>
             <div class="row-bar">
               <button class="btn" data-action="loadArcs" data-args="" type="button">Refresh</button>
+              <input
+                class="cfg-input"
+                id="arc-model"
+                placeholder="Ollama model (optional)"
+                aria-label="Local Ollama model"
+                maxlength="100"
+              />
               <button class="btn primary" data-action="runCmd" data-args="arcs" type="button">
                 ↻ Cluster arcs
               </button>
@@ -3716,12 +3723,15 @@ local model settings, scroll areas, responsive controls and error handling. -->
       // or LLM-backed jobs (arcs, reindex, consolidate, reflect) ask for confirmation
       // and may take a while; the button shows live status, then refreshes the tab.
       async function runCmd(cmd, btn, after) {
+        const model = cmd === "arcs" ? document.getElementById("arc-model").value.trim() : "";
         const SLOW = { arcs: 1, reindex: 1, consolidate: 1, reflect: 1 };
         if (
           SLOW[cmd] &&
           !(await confirmModal(
             "Cluster arcs?",
-            "Regroup linked events and weekly activity in the local database.",
+            model
+              ? "Send recent records and arc summaries to Ollama on this host for grouping and summarization. Use an installed local model."
+              : "Regroup linked events and weekly activity in the local database.",
           ))
         )
           return;
@@ -3734,7 +3744,7 @@ local model settings, scroll areas, responsive controls and error handling. -->
           const r = await api("/api/run", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cmd }),
+            body: JSON.stringify({ cmd, model: model || undefined }),
           });
           if (btn)
             btn.textContent =
@@ -5428,7 +5438,12 @@ local model settings, scroll areas, responsive controls and error handling. -->
       }
 
       let _tlResizeT = null;
+      let mapResize;
       window.addEventListener("resize", () => {
+        clearTimeout(mapResize);
+        mapResize = setTimeout(() => {
+          if (activeTab === "map" && network && !demoOn) network.fit({ animation: false });
+        }, 350);
         if (_tlResizeT) clearTimeout(_tlResizeT);
         _tlResizeT = setTimeout(() => {
           const tlBody = document.getElementById("timeline-body");

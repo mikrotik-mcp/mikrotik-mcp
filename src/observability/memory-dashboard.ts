@@ -1,3 +1,4 @@
+import { arcGenerator, modelName } from "../memory/narratives";
 /** Dashboard protocol adapted from the upstream server, see third-party/memory-dashboard. */
 import { z } from "zod";
 import { settings } from "../embeddings/runtime";
@@ -186,8 +187,21 @@ export async function memoryDashboard(
     });
   }
   if (path === "run") {
-    const { cmd } = z.strictObject({ cmd: z.enum(["dedupe", "arcs"]) }).parse(data);
+    const { cmd, model } = z
+      .strictObject({ cmd: z.enum(["dedupe", "arcs"]), model: modelName.optional() })
+      .parse(data);
     const start = performance.now();
+    if (cmd === "arcs" && model) {
+      try {
+        const count = await memory.narratives.generate(arcGenerator(model, req.signal));
+        return json({ ok: true, count, seconds: (performance.now() - start) / 1000 });
+      } catch {
+        return json(
+          { error: "Could not generate arcs. Check the installed local Ollama model and retry." },
+          502,
+        );
+      }
+    }
     if (cmd === "arcs") memory.cluster();
     else await store.index.rescan();
     return json({ ok: true, seconds: (performance.now() - start) / 1000 });
