@@ -3919,6 +3919,7 @@ local model settings, scroll areas, responsive controls and error handling. -->
           api("/api/stats").catch((_) => ({})),
           api("/api/graph?limit=320").catch((_) => ({ nodes: [], edges: [] })),
         ]);
+        liveLastSig = _liveSig(stats);
         const g = stats.graph || {};
         const ev = (stats.workspace && stats.workspace.events) || {};
         NODES = (graph.nodes || []).map((n) => ({ ...n }));
@@ -4349,6 +4350,7 @@ local model settings, scroll areas, responsive controls and error handling. -->
         // a scrollable list below.
         api(`/api/entity_events?entity_id=${id}&limit=20`)
           .then((data) => {
+            if (selected !== id) return;
             const ul = document.getElementById("ev-linked");
             const first = document.getElementById("ev-first");
             const cnt = document.getElementById("ev-count");
@@ -4398,6 +4400,7 @@ local model settings, scroll areas, responsive controls and error handling. -->
             });
           })
           .catch(() => {
+            if (selected !== id) return;
             const ul = document.getElementById("ev-linked");
             if (ul) ul.innerHTML = `<li style="color:var(--faint)">failed to load</li>`;
           });
@@ -4646,7 +4649,7 @@ local model settings, scroll areas, responsive controls and error handling. -->
       }
 
       async function _liveTick() {
-        if (!liveOn || activeTab !== "map") return;
+        if (!liveOn || activeTab !== "map" || document.hidden) return;
         const s = await api("/api/stats").catch((_) => null);
         if (!s) return;
         // ALWAYS update the bottom status pill — every tick, even if the
@@ -4659,57 +4662,31 @@ local model settings, scroll areas, responsive controls and error handling. -->
           return;
         }
         if (sig === liveLastSig) return;
-        // Something changed — re-fetch graph and patch the network in place.
+        const graph = await api("/api/graph?limit=400").catch(() => null);
+        if (!graph || !nodesDS || activeTab !== "map") return;
         liveLastSig = sig;
-        const g = await api("/api/graph?limit=400").catch((_) => null);
-        if (!g) return;
-        const oldIds = new Set(NODES.map((n) => n.id));
-        const newNodes = g.nodes.filter((n) => !oldIds.has(n.id));
-        if (!newNodes.length) {
-          // counts changed but no new top-N nodes — probably new edges only
-          NODES.length = 0;
-          NODES.push(...g.nodes);
-          EDGES.length = 0;
-          EDGES.push(...g.edges);
-          _rebuildAdjAndClusters();
-          edgesDS.clear();
-          edgesDS.add(
-            EDGES.map((e, i) => ({ id: "e" + i, from: e.source, to: e.target, value: e.weight })),
-          );
-          refreshFilter();
-          recolorAll();
-          return;
-        }
-        // Insert new nodes with their normal colour — no jarring white flash.
-        NODES.push(...newNodes);
-        EDGES.length = 0;
-        EDGES.push(...g.edges);
-        _rebuildAdjAndClusters();
-        const newIds = [];
-        for (const n of newNodes) {
-          const col =
-            colorMode === "cluster" ? colorForCluster(n.cluster || 0) : colorForKind(n.kind);
-          const lighter = _lightenHex(col, 0.3);
-          nodesDS.add({
-            id: n.id,
-            label: n.name,
-            value: n.mentions || 1,
-            color: {
-              background: col,
-              border: lighter,
-              highlight: { background: lighter, border: "#ffffff" },
-              hover: { background: lighter, border: "#ffffff" },
-            },
-            shadow: { enabled: true, color: col + "ff", size: 60, x: 0, y: 0 },
-          });
-          newIds.push(n.id);
-        }
+        const previous = new Map(NODES.map((n) => [n.id, n.name]));
+        const current = new Map(graph.nodes.map((n) => [n.id, n.name]));
+        const stale = [...previous.keys()].filter((id) => previous.get(id) !== current.get(id));
+        if (stale.includes(selected)) select(null);
         edgesDS.clear();
-        edgesDS.add(
-          EDGES.map((e, i) => ({ id: "e" + i, from: e.source, to: e.target, value: e.weight })),
-        );
-        // Soft glow pulse: halo starts wide, fades to default in ~500ms.
-        _glowPulse(newIds);
+        nodesDS.remove(stale);
+        NODES = graph.nodes;
+        EDGES = graph.edges;
+        const mx = Math.max(1, ...NODES.map((n) => n.mentions));
+        NODES.forEach((n) => (n.mx = mx));
+        _rebuildAdjAndClusters();
+        _nodeProject = null;
+        _strongCutoff = 0;
+        nodesDS.update(NODES.map(nodeForVis));
+        edgesDS.add(EDGES.map(edgeForVis));
+        document.getElementById("visnet").dataset.empty = String(!NODES.length);
+        renderClusterList();
+        _animateCount("#hero-clusters", nClusters);
+        refreshFilter();
+        if (selected != null) select(selected);
+        const added = NODES.filter((n) => previous.get(n.id) !== n.name).map((n) => n.id);
+        if (added.length) _glowPulse(added);
       }
 
       /* Update the bottom-centre map status pill: entities · connections · events.
@@ -4799,7 +4776,7 @@ local model settings, scroll areas, responsive controls and error handling. -->
           adj.get(e.source).push({ o: e.target, w: e.weight });
           adj.get(e.target).push({ o: e.source, w: e.weight });
         }
-        clusterize();
+        nClusters = clusterize();
       }
 
       function startLive() {
