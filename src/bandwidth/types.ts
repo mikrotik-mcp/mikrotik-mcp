@@ -29,6 +29,7 @@ export interface BandwidthRun {
   finishedAt: number | null;
   status: "running" | "ok" | "failed" | "interrupted";
   trigger: "manual" | "schedule";
+  samples?: { seconds: number; txBps: number | null; rxBps: number | null }[];
   txBps: number | null;
   rxBps: number | null;
   lostPackets: number | null;

@@ -13,6 +13,7 @@ export const FEATURE_RELEASES: Record<ViewId, string | null> = {
   "address-lists": null,
   files: "6.16.0",
   logs: null,
+  "network-lab": null,
   bandwidth: "6.10.0",
   "ip-intelligence": null,
   openvpn: null,

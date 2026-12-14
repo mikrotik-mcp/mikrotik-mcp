@@ -1,0 +1,24 @@
+import { test, expect } from "vite-plus/test";
+import { parseBandwidthResult } from "../../src/bandwidth/model";
+import { tunnel } from "../../src/network-lab/tunnel";
+test("keeps measured frames and excludes failed runs", () => {
+  const raw =
+    "status: running\nduration: 1s\nrx-current: 8Mbps\nstatus: done testing\nduration: 2s\nrx-current: 0bps\nrx-total-average: 4Mbps";
+  expect(parseBandwidthResult(raw, "receive").samples?.map((x) => x.rxBps)).toEqual([8e6, 0]);
+  expect(
+    parseBandwidthResult(raw.replace("done testing", "failed"), "receive").samples,
+  ).toBeUndefined();
+});
+test("decay, gaps and true zeros", () => {
+  const path = { name: "a", connections: 1, intervalSeconds: 2, protocol: "tcp" };
+  const r = tunnel.run({
+    paths: [
+      [80, 80, 40, 40],
+      [null, 0],
+      [1, 1, 0, 0],
+    ].map((rxMbps) => ({ ...path, rxMbps })),
+  });
+  expect(r.rows[0].slice(1, 5)).toEqual([80, 5, 50, 6]);
+  expect(r.rows[1][2]).toBeNull();
+  expect(r.rows[2][2]).toBe(0);
+});

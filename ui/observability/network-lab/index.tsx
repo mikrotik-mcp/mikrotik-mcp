@@ -1,0 +1,390 @@
+import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
+import {
+  Activity,
+  ArrowDownToLine,
+  Braces,
+  FlaskConical,
+  RotateCcw,
+  RefreshCw,
+} from "lucide-react";
+import { labs } from "../../../src/network-lab";
+import type { Lab, Report } from "../../../src/network-lab/model";
+import {
+  MonitorButton,
+  MonitorSelect,
+  MonitorSearch,
+  MonitorDialog,
+  MonitorSwitch,
+  RouterPicker,
+} from "../monitoring-ui";
+import { TextArea, NumberInput } from "../kit";
+import { PanelScrollArea } from "../dashboard-scroll";
+import { api } from "../api";
+import { sources } from "./sources";
+import { Plot, display } from "./plot";
+import "./style.css";
+
+const json = (v: unknown) => JSON.stringify(v, null, 2);
+function errorText(e: unknown) {
+  return e instanceof z.ZodError
+    ? e.issues
+        .slice(0, 3)
+        .map((i) => `${i.path.join(".")} · ${i.message}`)
+        .join(" / ")
+    : e instanceof Error
+      ? e.message
+      : "Unable to compute this report.";
+}
+function download(id: string, object: unknown) {
+  const url = URL.createObjectURL(new Blob([json(object)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${id}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export function NetworkLab() {
+  const [active, select] = useState(labs[0].id);
+  const lab = labs.find((l) => l.id === active)!;
+  const groups = [...new Set(labs.map((l) => l.group))];
+  return (
+    <div className="nl-page">
+      <div className="nl-nav">
+        <div>
+          <FlaskConical size={20} />
+          Network Lab
+        </div>
+        <MonitorSelect
+          label="Open analysis"
+          value={active}
+          onChange={select}
+          options={labs.map((l) => ({ label: l.title, value: l.id, description: l.group }))}
+        />
+      </div>
+      {groups.length > 1 && (
+        <div className="nl-groups">
+          {groups.map((g) => (
+            <MonitorButton
+              key={g}
+              size="sm"
+              variant="ghost"
+              aria-pressed={lab.group === g}
+              onClick={() => select(labs.find((l) => l.group === g)!.id)}
+            >
+              {g}
+            </MonitorButton>
+          ))}
+        </div>
+      )}
+      <div className="nl-tabs">
+        {labs
+          .filter((l) => l.group === lab.group)
+          .map((l) => (
+            <button type="button" key={l.id} aria-pressed={l === lab} onClick={() => select(l.id)}>
+              {l.title}
+            </button>
+          ))}
+      </div>
+      <Workspace key={active} lab={lab} />
+    </div>
+  );
+}
+function Workspace({ lab }: { lab: Lab }) {
+  const [state, set] = useState(() => ({
+    data: lab.example,
+    report: lab.run(lab.example),
+    label: "Example",
+    serial: 0,
+  }));
+  const [draft, edit] = useState<string>();
+  const [error, warn] = useState("");
+  const [busy, wait] = useState(false);
+  const [device, choose] = useState("");
+  const [routers, list] = useState<string[]>([]);
+  const request = useRef<AbortController | null>(null);
+  const source = sources[lab.id];
+  useEffect(() => {
+    const controller = new AbortController();
+    if (source?.router)
+      void api<{ devices: { name: string }[]; defaultDevice: string }>(
+        "/api/devices",
+        controller.signal,
+      )
+        .then((r) => {
+          list(r.devices.map((d) => d.name));
+          choose(r.defaultDevice || r.devices[0]?.name || "");
+        })
+        .catch((e) => {
+          if (!controller.signal.aborted) warn(errorText(e));
+        });
+    return () => {
+      controller.abort();
+      request.current?.abort();
+    };
+  }, [source]);
+  function run(value: unknown, label: string) {
+    try {
+      const data = lab.schema.strict().parse(value);
+      const report = lab.run(data);
+      set({ data, label, report, serial: state.serial + 1 });
+      warn("");
+      edit(undefined);
+    } catch (e) {
+      warn(errorText(e));
+    }
+  }
+  async function load() {
+    const controller = new AbortController();
+    request.current = controller;
+    wait(true);
+    warn("");
+    try {
+      const data = await source.load(controller.signal, device);
+      if (!controller.signal.aborted)
+        run(
+          data,
+          `Saved · ${source.router ? device + " · " : ""}${new Date().toLocaleTimeString()}`,
+        );
+    } catch (e) {
+      if (!controller.signal.aborted) warn(errorText(e));
+    } finally {
+      if (!controller.signal.aborted) wait(false);
+    }
+  }
+  const { data, report } = state;
+  return (
+    <>
+      <header className="nl-header">
+        <div>
+          <h2>{lab.title}</h2>
+          <p>{lab.description}</p>
+        </div>
+        <div className="nl-actions">
+          {source?.router && (
+            <RouterPicker routers={routers} value={device} onChange={choose} disabled={busy} />
+          )}
+          {source && (
+            <MonitorButton
+              icon={<RefreshCw />}
+              disabled={busy || (!!source.router && !device)}
+              onClick={load}
+            >
+              {busy ? "Loading…" : source.label}
+            </MonitorButton>
+          )}
+          <MonitorButton
+            icon={<Braces />}
+            disabled={busy}
+            onClick={() => {
+              warn("");
+              edit(json(data));
+            }}
+          >
+            Edit inputs
+          </MonitorButton>
+          <MonitorButton
+            variant="primary"
+            icon={<ArrowDownToLine />}
+            onClick={() => download(lab.id, { source: state.label, tool: lab.id, report })}
+          >
+            Export
+          </MonitorButton>
+        </div>
+      </header>
+      {error && draft === undefined && <p role="alert">{error}</p>}
+      <article className="nl-board">
+        <div className="nl-caption">
+          <h3>
+            <Activity size={18} />
+            {report.title}
+          </h3>
+          <div className="nl-actions">
+            <span className="nl-tag">{state.label}</span>
+            {Object.entries(lab.schema.shape).map(([field, raw]) => {
+              const shape = raw instanceof z.ZodDefault ? raw.unwrap() : raw;
+              const value = data[field];
+              const label = field
+                .replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)
+                .replace(/^./, (c) => c.toUpperCase());
+              const change = (v: unknown) =>
+                run(
+                  { ...data, [field]: v },
+                  state.label.startsWith("Saved") ? `Scenario · ${state.label}` : state.label,
+                );
+              if (shape instanceof z.ZodEnum)
+                return (
+                  <MonitorSelect
+                    key={field}
+                    disabled={busy}
+                    label={label}
+                    options={shape.options.map((o) => ({ label: String(o), value: String(o) }))}
+                    value={String(value)}
+                    onChange={change}
+                  />
+                );
+              if (shape instanceof z.ZodBoolean)
+                return (
+                  <label key={field}>
+                    {label}
+                    <MonitorSwitch label={label} checked={Boolean(value)} onChange={change} />
+                  </label>
+                );
+              if (shape instanceof z.ZodNumber && typeof value === "number")
+                return (
+                  <label key={field}>
+                    {label}
+                    <NumberInput
+                      aria-label={label}
+                      disabled={busy}
+                      value={value}
+                      min={shape.minValue ?? undefined}
+                      max={shape.maxValue ?? undefined}
+                      onChange={(v) => {
+                        if (v !== null) change(v);
+                      }}
+                    />
+                  </label>
+                );
+              return null;
+            })}
+          </div>
+        </div>
+        {report.chart && <Plot key={state.serial} chart={report.chart} />}
+        <p className="nl-note">{report.note}</p>
+      </article>
+      <Findings key={state.serial} report={report} />
+      <footer className="nl-foot">
+        <code>{lab.id}</code>
+        <span>Local analysis · No device changes</span>
+        <MonitorButton
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          icon={<RotateCcw />}
+          onClick={() => run(lab.example, "Example")}
+        >
+          Reset example
+        </MonitorButton>
+      </footer>
+      <MonitorDialog
+        open={draft !== undefined}
+        onOpenChange={(v) => {
+          if (!v) {
+            edit(undefined);
+            warn("");
+          }
+        }}
+        title={`Inputs · ${lab.title}`}
+        width={730}
+        description="Replace the example with your JSON. Use redacted labels and omit secrets. Edits stay in this view."
+        footer={
+          <>
+            <MonitorButton onClick={() => edit(json(lab.example))}>Use example</MonitorButton>
+            <MonitorButton
+              variant="primary"
+              onClick={() => {
+                try {
+                  run(JSON.parse(draft ?? ""), "Manual input");
+                } catch (e) {
+                  warn(errorText(e));
+                }
+              }}
+            >
+              Analyze
+            </MonitorButton>
+          </>
+        }
+      >
+        <TextArea
+          label="JSON evidence"
+          mono
+          rows={16}
+          maxLength={500000}
+          value={draft ?? ""}
+          onChange={edit}
+        />
+        {error && <p role="alert">{error}</p>}
+      </MonitorDialog>
+    </>
+  );
+}
+function Findings({ report: r }: { report: Report }) {
+  const [term, search] = useState("");
+  const [index, focus] = useState<number>();
+  const visible = r.rows
+    .map((row, i) => ({ row, i }))
+    .filter(({ row }) => row.join(" ").toLowerCase().includes(term.toLowerCase()));
+  return (
+    <section className="nl-results">
+      <div className="nl-caption">
+        <h3>
+          Findings <small>{visible.length}</small>
+        </h3>
+        <MonitorSearch
+          label="Filter findings"
+          placeholder="Filter findings…"
+          value={term}
+          onChange={search}
+        />
+      </div>
+      <PanelScrollArea className="nl-table" orientation="both">
+        <table>
+          <thead>
+            <tr>
+              {r.columns.map((h, i) => (
+                <th key={i}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map(({ row, i }) => (
+              <tr key={i} data-focus={index === i} onClick={() => focus(i)}>
+                {row.map((v, j) => (
+                  <td key={j}>
+                    {j === 0 ? (
+                      <button type="button" onClick={() => focus(i)}>
+                        {String(v ?? "—")}
+                      </button>
+                    ) : typeof v === "string" ? (
+                      v
+                    ) : (
+                      display(v)
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </PanelScrollArea>
+      {!visible.length && <p className="nl-note">No matching rows.</p>}
+      <MonitorDialog
+        open={index !== undefined}
+        onOpenChange={(open) => {
+          if (!open) focus(undefined);
+        }}
+        title={String(r.rows[index ?? 0]?.[0] ?? "Finding")}
+      >
+        {index !== undefined && (
+          <dl className="nl-row">
+            {r.columns.map((h, i) => (
+              <div key={i}>
+                <dt>{h}</dt>
+                <dd>{r.rows[index][i] ?? "Unknown"}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </MonitorDialog>
+      {r.details !== undefined && (
+        <details>
+          <summary>Analysis details</summary>
+          <PanelScrollArea className="nl-details" orientation="both">
+            <pre>{json(r.details)}</pre>
+          </PanelScrollArea>
+        </details>
+      )}
+    </section>
+  );
+}

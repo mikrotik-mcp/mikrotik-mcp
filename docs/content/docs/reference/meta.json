@@ -15,6 +15,7 @@
     "round-trip",
     "service-contracts",
     "service-routing",
+    "network-lab",
     "flight-recorder",
     "recovery-lab",
     "investigations",

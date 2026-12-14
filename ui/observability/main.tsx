@@ -115,6 +115,7 @@ import { InvestigationsView } from "./investigations";
 import { ServiceContractsView } from "./service-contracts";
 import { ServiceRoutingView } from "./service-routing";
 import { IpIntelligenceView } from "./ip-intelligence";
+import { NetworkLab } from "./network-lab";
 import { BandwidthView } from "./bandwidth";
 import { FlightRecorderView } from "./flight-recorder";
 import { RecoveryLabView } from "./recovery-lab";
@@ -259,6 +260,13 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
       "Preparation stays local; explicit confirmation is required before transmitting a subset to the runner.",
       "Unsupported scopes, secrets, scripts, Wi-Fi/ASIC behavior and binary backups are not rehearsed.",
       "Unknown submission outcomes require polling the same run, not resubmission. Cleanup must be confirmed.",
+    ],
+  },
+  "network-lab": {
+    what: "Network evidence and what-if analysis.",
+    tips: [
+      "Use saved evidence or load a JSON input. Examples are synthetic.",
+      "Report exports stay local. Review identifying labels before sharing.",
     ],
   },
   bandwidth: {
@@ -928,6 +936,7 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
         <path d="M3 6h7l4 6h7M3 18h7l4-6M18 9l3 3-3 3" />
       </>
     ),
+    "network-lab": <path d="M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8M11 17h1" />,
     bandwidth: <path d="M3 17h18M5 13l4-5 4 3 6-7M15 4h4v4" />,
     "flight-recorder": (
       <>
@@ -2002,6 +2011,7 @@ function App(): ReactNode {
                 {view === "service-contracts" && <ServiceContractsView />}
                 {view === "service-routing" && <ServiceRoutingView />}
                 {view === "ip-intelligence" && <IpIntelligenceView />}
+                {view === "network-lab" && <NetworkLab />}
                 {view === "bandwidth" && <BandwidthView />}
                 {view === "flight-recorder" && <FlightRecorderView />}
                 {view === "recovery-lab" && <RecoveryLabView />}

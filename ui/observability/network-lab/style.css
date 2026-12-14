@@ -1,0 +1,318 @@
+.nl-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  container: lab/inline-size;
+  color: var(--foreground);
+  --mono: var(--font-mt, monospace);
+}
+.nl-page :is(h2, h3) {
+  font-weight: 620;
+  letter-spacing: -0.03em;
+}
+.nl-page h2 {
+  font-size: 27px;
+}
+.nl-page h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+}
+.nl-page h3 svg,
+.nl-nav svg:first-child {
+  color: var(--success);
+}
+.nl-page :is(p, small),
+.nl-foot {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.nl-page [role="alert"] {
+  color: var(--warning);
+}
+.nl-nav,
+.nl-header,
+.nl-caption,
+.nl-actions,
+.nl-foot,
+.nl-legend,
+.nl-groups,
+.nl-tabs,
+.nl-nav > div,
+.nl-actions label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.nl-caption,
+.nl-header,
+.nl-foot,
+.nl-nav {
+  justify-content: space-between;
+}
+.nl-nav > div:first-child {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.nl-nav .monitor-kit-select {
+  min-width: min(100%, 240px);
+}
+.nl-groups,
+.nl-tabs {
+  gap: 4px;
+}
+.nl-tabs {
+  border-bottom: 1px solid var(--line);
+  margin-top: -9px;
+}
+.nl-tabs button,
+.nl-legend button,
+.nl-table button,
+.nl-results summary {
+  cursor: pointer;
+}
+.nl-tabs button {
+  font-size: 13px;
+  padding: 9px 13px;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+}
+.nl-tabs button[aria-pressed="true"] {
+  border-color: var(--success);
+  color: var(--foreground);
+}
+.nl-groups button[aria-pressed="true"],
+.nl-tabs button:hover,
+.nl-legend button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+.nl-header > div:first-child {
+  flex: 1 1 370px;
+  max-width: 640px;
+}
+.nl-board,
+.nl-results {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 18px;
+  overflow: hidden;
+  min-width: 0;
+}
+.nl-board {
+  position: relative;
+  background:
+    radial-gradient(
+      ellipse at 9% 12%,
+      color-mix(in srgb, var(--success) 8%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse at 90% 62%,
+      color-mix(in srgb, var(--entity-3) 9%, transparent),
+      transparent 55%
+    ),
+    var(--card);
+}
+.nl-caption {
+  padding: 18px 22px;
+}
+.nl-tag {
+  font: 500 11px var(--mono);
+  letter-spacing: 0.04em;
+  border: 1px solid var(--line-2);
+  background: var(--glass-2);
+  padding: 5px 9px;
+  border-radius: 20px;
+  color: var(--text-secondary);
+}
+.nl-actions label {
+  font-size: 12px;
+}
+.nl-actions label > div {
+  max-width: 132px;
+}
+.nl-scope {
+  background: radial-gradient(circle, var(--line) 0.7px, transparent 0.9px) center/14px 14px;
+}
+.nl-legend {
+  padding: 0 22px 10px;
+}
+.nl-legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.nl-legend b {
+  font: 600 13px var(--mono);
+  color: var(--foreground);
+}
+.nl-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.nl-wave {
+  min-width: 600px;
+  max-width: 1400px;
+  margin: auto;
+}
+.nl-wave svg {
+  cursor: crosshair;
+  outline-offset: -3px;
+}
+.nl-wave text {
+  font: 11px var(--mono);
+  fill: var(--text-secondary);
+}
+.nl-readout {
+  font: 12px var(--mono);
+  text-align: center;
+  padding: 6px 0 16px;
+  color: var(--success);
+}
+.nl-note {
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+}
+.nl-results small {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--glass-3);
+  font: 11px var(--mono);
+}
+.nl-table {
+  max-height: 460px;
+}
+.nl-table table {
+  border-collapse: collapse;
+  text-align: left;
+  width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.nl-table :is(td, th) {
+  border-top: 1px solid var(--line);
+  padding: 13px 18px;
+  min-width: 100px;
+  max-width: 360px;
+  overflow-wrap: anywhere;
+}
+.nl-table th {
+  position: sticky;
+  top: 0;
+  white-space: nowrap;
+  background: var(--surface-2);
+  font: 11px var(--mono);
+  color: var(--text-secondary);
+}
+.nl-table td:first-child {
+  min-width: 156px;
+}
+.nl-table button {
+  text-align: left;
+  color: var(--success);
+  font-weight: 550;
+}
+.nl-table tr:hover,
+.nl-table tr[data-focus="true"] {
+  cursor: pointer;
+  background: var(--glass-2);
+}
+.nl-row > div {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 15px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.nl-row dt {
+  color: var(--text-secondary);
+}
+.nl-results summary {
+  border-top: 1px solid var(--line);
+  padding: 15px 22px;
+  color: var(--text-secondary);
+}
+.nl-details,
+.nl-bars {
+  max-height: 390px;
+}
+.nl-details pre {
+  font: 12px/1.6 var(--mono);
+  padding: 18px;
+}
+.nl-bars {
+  margin: 0 22px 18px;
+}
+.nl-bar {
+  display: grid;
+  grid-template-columns: minmax(100px, 20%) 1fr auto;
+  align-items: center;
+  gap: 15px;
+  min-height: 38px;
+  font: 12px var(--mono);
+}
+.nl-bar span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nl-bar > div > div {
+  background: var(--glass-3);
+  border-radius: 5px;
+  margin-block: 3px;
+}
+.nl-bar i {
+  display: block;
+  height: 9px;
+  border-radius: 5px;
+  mask-image: repeating-linear-gradient(90deg, black 0 5px, transparent 5px 7px);
+}
+.nl-bar strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.nl-foot code {
+  font: 11px var(--mono);
+  overflow-wrap: anywhere;
+}
+@container lab (max-width:600px) {
+  .nl-caption,
+  .nl-note {
+    padding: 14px;
+  }
+  .nl-legend {
+    padding-inline: 14px;
+  }
+  .nl-tabs button {
+    padding: 8px;
+  }
+  .nl-bars {
+    margin-inline: 14px;
+  }
+  .nl-bar {
+    gap: 7px;
+    font-size: 11px;
+  }
+  .nl-actions button {
+    font-size: 12px;
+  }
+  .nl-header {
+    gap: 15px;
+  }
+  .nl-header h2 {
+    font-size: 23px;
+  }
+}

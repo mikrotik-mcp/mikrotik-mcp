@@ -8,6 +8,7 @@ export type ViewId =
   | "address-lists"
   | "files"
   | "logs"
+  | "network-lab"
   | "bandwidth"
   | "ip-intelligence"
   | "openvpn"
@@ -60,6 +61,11 @@ export type ViewId =
   | "capsman"
   | "feed";
 export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
+  {
+    id: "network-lab",
+    label: "Network Lab",
+    sub: "Compare evidence and rehearse network decisions",
+  },
   {
     id: "bandwidth",
     label: "Tunnel Bandwidth",

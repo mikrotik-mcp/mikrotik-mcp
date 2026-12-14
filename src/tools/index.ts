@@ -16,6 +16,7 @@ import { investigationTools } from "./investigations";
 import { homeInternetTools } from "./home-internet";
 import { serviceContractTools } from "./service-contracts";
 import { serviceRoutingTools } from "./service-routing";
+import { networkLabTools } from "./network-lab";
 import { flightRecorderTools } from "./flight-recorder";
 import { recoveryLabTools } from "./recovery-lab";
 import { roundTripTools } from "./round-trip";
@@ -265,6 +266,13 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Scoped dual-stack domain policies, router VRF service probes and explicitly authorized failover.",
     tools: serviceRoutingTools,
+  },
+  {
+    label: "Network Lab",
+    slug: "network-lab",
+    group: "System & Ops",
+    description: "Offline network analysis, planning and evidence review.",
+    tools: networkLabTools,
   },
   {
     label: "Network Flight Recorder",

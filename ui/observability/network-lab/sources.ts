@@ -1,0 +1,49 @@
+import type { BandwidthState } from "../../../src/bandwidth/types";
+import { api } from "../api";
+export type Source = {
+  label: string;
+  load: (signal: AbortSignal, device: string) => Promise<Record<string, unknown>>;
+  router?: boolean;
+};
+export const sources: Record<string, Source> = {
+  analyze_tunnel_performance: {
+    label: "Load bandwidth runs",
+    async load(signal) {
+      const { runs } = await api<BandwidthState>("/api/bandwidth", signal);
+      const paths = runs
+        .filter((r) => r.status === "ok" && r.samples?.length)
+        .sort((a, b) => b.startedAt - a.startedAt)
+        .slice(0, 12)
+        .map((r) => {
+          const job = r.job,
+            intervalSeconds = job.reportIntervalSeconds;
+          const samples = r.samples!;
+          const values = (key: "txBps" | "rxBps") => {
+            const seq: (number | null)[] = Array.from(
+              { length: Math.min(240, Math.ceil(samples.at(-1)!.seconds / intervalSeconds)) },
+              () => null,
+            );
+            for (const point of samples) {
+              const i = Math.round(point.seconds / intervalSeconds) - 1;
+              if (i >= 0 && i < seq.length && point[key] !== null) seq[i] = point[key]! / 1e6;
+            }
+            return seq;
+          };
+          return {
+            name: `${job.name} · ${new Date(r.startedAt).toLocaleString()}`.slice(0, 120),
+            connections: job.connectionCount,
+            protocol: job.protocol,
+            intervalSeconds,
+            rxMbps: values("rxBps"),
+            txMbps: values("txBps"),
+            capMbps: job.remoteTxBps / 1e6,
+          };
+        });
+      if (!paths.length)
+        throw new Error(
+          "No timed progress samples. Run a saved test in Tunnel Bandwidth or import measurements. A run average cannot show a drop.",
+        );
+      return { paths, direction: paths[0].rxMbps.some((x) => x !== null) ? "Download" : "Upload" };
+    },
+  },
+};
