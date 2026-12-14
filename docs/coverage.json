@@ -2492,7 +2492,8 @@
         "ui/observability/memory-explorer/timeline.css",
         "ui/observability/memory-explorer/review.tsx",
         "ui/observability/memory-explorer/insights.tsx",
-        "ui/observability/memory-explorer/memory.css"
+        "ui/observability/memory-explorer/memory.css",
+        "ui/observability/memory-explorer/workspace.css"
       ],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
