@@ -718,7 +718,7 @@ export function MonitorTabs<T extends string>({
 }: {
   value: T;
   onChange: (value: T) => void;
-  tabs: { value: T; label: string; count?: ReactNode }[];
+  tabs: { value: T; label: string; icon?: ReactNode; count?: ReactNode }[];
   label: string;
 }): ReactNode {
   const move = (e: KeyboardEvent<HTMLDivElement>): void => {
@@ -727,6 +727,10 @@ export function MonitorTabs<T extends string>({
     const i = tabs.findIndex((t) => t.value === value);
     const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
     onChange(next.value);
+    const target =
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[tabs.indexOf(next)];
+    target?.focus();
+    target?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   };
   return (
     <PageScrollArea orientation="horizontal" className="page-tabs-scroll">
@@ -741,6 +745,7 @@ export function MonitorTabs<T extends string>({
             tabIndex={t.value === value ? 0 : -1}
             onClick={() => onChange(t.value)}
           >
+            {t.icon}
             {t.label}
             {t.count != null && <span className="monitor-tab-n">{t.count}</span>}
           </button>

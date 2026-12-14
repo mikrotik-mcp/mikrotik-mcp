@@ -1,14 +1,27 @@
 @layer theme, base, components, utilities;
 /* Memory (Wks-Memory and Wks-Memory-Editor boards). */
 @layer components {
-  @media (min-width: 900px) {
-    .memory-workspace .monitor-head[data-layout="verdict"][data-aside] {
-      grid-template-columns: minmax(0, 1fr) 300px;
-    }
+  .mx-quality {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .mx-quality .me-stack {
+    gap: 7px;
+  }
+  .mx-quality strong {
+    font-size: 18px;
+    letter-spacing: -0.03em;
+  }
+  .mx-quality .me-stack span {
+    color: var(--text-secondary);
   }
   .memory-aside {
     display: flex;
-    min-width: 300px;
+    width: min(300px, 100%);
     align-items: center;
     gap: 16px;
     padding: 16px 18px;

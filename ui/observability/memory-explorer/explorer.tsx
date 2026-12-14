@@ -1,104 +1,140 @@
-import { useEffect, useRef, useState } from "react";
-import { api, postJson } from "../api";
-import template from "./dashboard.html?raw";
+import { useState } from "react";
+import { Archive, Pin, PinOff, Trash2 } from "lucide-react";
+import { MonitorButton, MonitorDialog } from "../monitoring-ui";
+import { Context, date, pct, Read, useWorkspace, write, Confirm, useAction } from "./shared";
+import type { Actions, MemoryEvent } from "./shared";
+import { MemoryMap } from "./map";
+import { Timeline, Overview, Entities, Arcs } from "./records";
+import { Lessons, Adherence, Duplicates } from "./review";
+import { Performance, Errors, Ranking, Preferences } from "./insights";
 
-const sections = new Set([
-  "map",
-  "timeline",
-  "overview",
-  "entities",
-  "arcs",
-  "lessons",
-  "adherence",
-  "dedup",
-  "perf",
-  "recall",
-  "errors",
-  "settings",
-]);
-const routes =
-  /^\/api\/(?:stats|graph|entities|entity_events|events|activity|lessons|adherence|perf|arcs|errors|config|config_set|config_reset|run|dedup_candidates|dedup_merge|dedup_keep_both|dedup_sweep|recall|(?:event|pin|unpin|archive|delete)\/\d+-\d+)(?:\?[^#]*)?$/;
+const views = {
+  explorer: MemoryMap,
+  timeline: Timeline,
+  overview: Overview,
+  entities: Entities,
+  arcs: Arcs,
+  lessons: Lessons,
+  adherence: Adherence,
+  dedup: Duplicates,
+  perf: Performance,
+  errors: Errors,
+  ranking: Ranking,
+  preferences: Preferences,
+};
 
-function frameSource() {
-  let tab = "map",
-    collapsed = false;
-  try {
-    const saved = sessionStorage.getItem("memory-section");
-    if (saved && sections.has(saved)) tab = saved;
-    collapsed = localStorage.getItem("memory-sidebar-collapsed") === "true";
-  } catch {
-    /* Storage is optional. */
-  }
-  const nonce = btoa(
-    Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => String.fromCharCode(b)).join(""),
-  );
-  return template
-    .replaceAll("__NONCE__", nonce)
-    .replace("<body>", `<body data-section="${tab}" data-collapsed="${collapsed}">`);
+export function isExplorerView(tab: string): tab is keyof typeof views {
+  return Object.hasOwn(views, tab);
 }
 
-/** Keep the imported document in an opaque origin with a private, route-limited message channel. */
-export function MemoryExplorer() {
-  const [source] = useState(frameSource);
-  const cleanup = useRef<() => void>(() => {});
-  useEffect(() => () => cleanup.current(), []);
-
-  function attach(frame: HTMLIFrameElement) {
-    cleanup.current();
-    const { port1, port2 } = new MessageChannel();
-    const controller = new AbortController();
-    cleanup.current = () => {
-      controller.abort();
-      port1.close();
-    };
-    port1.onmessage = async ({ data }) => {
-      if (!data || typeof data !== "object") return;
-      if (sections.has(data.tab) || typeof data.collapsed === "boolean") {
-        try {
-          if (sections.has(data.tab)) sessionStorage.setItem("memory-section", data.tab);
-          if (typeof data.collapsed === "boolean")
-            localStorage.setItem("memory-sidebar-collapsed", String(data.collapsed));
-        } catch {
-          /* Browser storage can be disabled. */
-        }
-        return;
-      }
-      const { id, path, body } = data;
-      if (!Number.isSafeInteger(id) || typeof path !== "string" || !routes.test(path)) return;
-      const target = `/api/memory/dashboard/${path.slice(5)}`;
-      try {
-        const value =
-          body === undefined
-            ? await api(target, controller.signal)
-            : await postJson(target, body, controller.signal);
-        if (
-          value &&
-          typeof value === "object" &&
-          "error" in value &&
-          typeof value.error === "string"
-        )
-          throw new Error(value.error);
-        port1.postMessage({ id, value });
-      } catch (error) {
-        if (!controller.signal.aborted)
-          port1.postMessage({
-            id,
-            error: error instanceof Error ? error.message : "Memory request failed",
-          });
-      }
-    };
-    frame.contentWindow?.postMessage("memory:connect", "*", [port2]);
-  }
-
+export function MemoryExplorer({ tab, ...props }: Omit<Actions, "inspect"> & { tab: string }) {
+  const [id, inspect] = useState<string>();
+  const View = views[tab as keyof typeof views];
   return (
-    <iframe
-      className="w-full min-w-0 rounded-xl border border-border"
-      style={{ height: "max(640px, calc(100dvh - 222px))" }}
-      title="Memory explorer"
-      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
-      referrerPolicy="no-referrer"
-      srcDoc={source}
-      onLoad={(event) => attach(event.currentTarget)}
-    />
+    <Context.Provider value={{ ...props, inspect }}>
+      <div className="mx-view" key={tab}>
+        <View />
+      </div>
+      {id && <EventDialog key={id} id={id} close={() => inspect(undefined)} />}
+    </Context.Provider>
+  );
+}
+type Detail = MemoryEvent & { edges_in: string[]; edges_out: { id: string; relation: string }[] };
+function EventDialog({ id, close }: { id: string; close: () => void }) {
+  const { inspect, openLibrary } = useWorkspace();
+  const [action, set] = useState<"Archive" | "Delete">();
+  const { run, busy, feedback } = useAction();
+  return (
+    <MonitorDialog
+      open
+      title="Memory event"
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+      closeDisabled={busy}
+    >
+      <Read<Detail> route={`event/${id}`}>
+        {(e) => {
+          const pinned = e.metadata.pinned,
+            name = e.top_entities[0].name;
+          return (
+            <div className="me-stack mx-details">
+              <div className="me-line">
+                <strong>
+                  {name} · {e.event_type}
+                </strong>
+                <small>{date(e.timestamp)}</small>
+              </div>
+              <p dir="auto">{e.content}</p>
+              <small>
+                {e.tier} · {pct(e.importance)} importance · {e.access_count} reads ·{" "}
+                {e.metadata.source} {e.metadata.goal_status}
+              </small>
+              {e.edges_in.map((parent) => (
+                <small key={parent}>Parent · {parent}</small>
+              ))}
+              {e.edges_out.map((child) => (
+                <small key={child.id}>
+                  {child.relation} · {child.id}
+                </small>
+              ))}
+              {feedback}
+              <div className="me-actions">
+                <MonitorButton
+                  disabled={busy}
+                  icon={pinned ? <PinOff /> : <Pin />}
+                  onClick={() =>
+                    run(async () => {
+                      const result = await write<{ ulid: string }>(
+                        (pinned ? "unpin/" : "pin/") + id,
+                        {},
+                      );
+                      inspect(result.ulid);
+                    })
+                  }
+                >
+                  {pinned ? "Unpin" : "Pin"}
+                </MonitorButton>
+                <MonitorButton disabled={busy} icon={<Archive />} onClick={() => set("Archive")}>
+                  Archive
+                </MonitorButton>
+                <MonitorButton
+                  disabled={busy}
+                  variant="danger"
+                  icon={<Trash2 />}
+                  onClick={() => set("Delete")}
+                >
+                  Delete
+                </MonitorButton>
+                <MonitorButton
+                  disabled={busy}
+                  onClick={() => {
+                    close();
+                    openLibrary(name);
+                  }}
+                >
+                  Open in library
+                </MonitorButton>
+              </div>
+              {action && (
+                <Confirm
+                  title={`${action} memory`}
+                  danger
+                  onCancel={() => set(undefined)}
+                  onConfirm={async () => {
+                    await write(`delete/${id}`, { hard: action === "Delete" });
+                    close();
+                  }}
+                >
+                  {action === "Delete"
+                    ? "Permanently remove this memory? This cannot be undone."
+                    : "Remove this memory from recall? It can be restored in the library."}
+                </Confirm>
+              )}
+            </div>
+          );
+        }}
+      </Read>
+    </MonitorDialog>
   );
 }

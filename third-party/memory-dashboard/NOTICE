@@ -1,5 +1,5 @@
 Source: https://github.com/oleksiijko/pmb/tree/0254fa12b6c0918649743cebd7d1e629bcdf86f9/src/pmb/dashboard
-Adapted for authenticated host requests, local storage, responsive display and offline bundling. Original notice follows.
+Adapted workspace analytics and graph algorithms for a native dashboard with local storage. Original notice follows.
 
 PMB - Personal Memory Brain
 Copyright 2026 PMB contributors

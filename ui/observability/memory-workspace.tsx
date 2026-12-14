@@ -1,4 +1,5 @@
-import { MemoryExplorer } from "./memory-explorer/explorer";
+import { MemoryNavigation, lastPage } from "./memory-explorer/navigation";
+import { MemoryExplorer, isExplorerView } from "./memory-explorer/explorer";
 import { MemoryJournal } from "./memory-journal";
 import { MemoryEngine } from "./memory-engine";
 import { PanelScrollArea } from "./dashboard-scroll";
@@ -53,7 +54,6 @@ import {
   MonitorSearch,
   MonitorSelect,
   MonitorSwitch,
-  MonitorTabs,
   PageIntro,
   Segmented,
   StatusBadge,
@@ -802,8 +802,19 @@ export function MemoryView({
   const [page, setPage] = useState<MemoryPage | null>(null);
   const [activity, setActivity] = useState<MemoryActivityEntry[]>([]);
   const [version, setVersion] = useState(0);
-  const [tab, setTab] = useState<string>(initialSection);
-  const exploring = tab === "explorer";
+  const [tab, setTab] = useState<string>(() =>
+    initialSection === "explorer" ? lastPage() : initialSection,
+  );
+  const exploring = isExplorerView(tab);
+  useEffect(() => {
+    if (initialSection === "explorer") {
+      try {
+        sessionStorage.setItem("memory-section", `view:${tab}`);
+      } catch {
+        /* Storage is optional. */
+      }
+    }
+  }, [initialSection, tab]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -856,6 +867,10 @@ export function MemoryView({
         const cfg = await api<MemoryConfig>("/api/memory/config", abort.signal);
         if (abort.signal.aborted) return;
         setConfig(cfg);
+        if (!cfg.enabled)
+          setTab((current) =>
+            ["models", "library", "settings"].includes(current) ? current : "settings",
+          );
         if (!cfg.enabled || exploring) {
           setSummary(null);
           setPage(null);
@@ -1023,7 +1038,7 @@ export function MemoryView({
   const activityRow = activityOpen === undefined ? undefined : activity[activityOpen];
   const changeTab = (next: string) => {
     if (!enabled && next !== "library" && next !== "models" && next !== "settings") return;
-    if (exploring) refresh();
+
     setTab(next);
   };
 
@@ -1208,16 +1223,6 @@ export function MemoryView({
           ? "Unverified, expired, low-confidence or not reviewed in 90 days."
           : "One useful idea per memory, with evidence you can inspect."
       }
-      extra={
-        <MonitorButton
-          size="sm"
-          disabled={!enabled}
-          onClick={() => setEditor("new")}
-          icon={<Plus aria-hidden="true" />}
-        >
-          Add memory
-        </MonitorButton>
-      }
       flush
       aria-label="Knowledge library"
     >
@@ -1400,106 +1405,122 @@ export function MemoryView({
 
   return (
     <div className="memory-workspace flex min-w-0 flex-col gap-[18px]">
-      {tab === "library" ? (
+      <PageIntro
+        heading="Memory"
+        small
+        status={
+          enabled &&
+          !exploring &&
+          entity &&
+          ["library", "recall", "sharing", "journal"].includes(tab)
+            ? entity
+            : undefined
+        }
+        controls={
+          <>
+            <MonitorButton
+              aria-label="Refresh"
+              title="Refresh"
+              disabled={loading}
+              onClick={refresh}
+              icon={<RefreshCw className={loading ? "animate-spin" : ""} />}
+            >
+              <span className="max-sm:sr-only">Refresh</span>
+            </MonitorButton>
+            <MonitorButton
+              variant="primary"
+              disabled={!enabled}
+              onClick={() => setEditor("new")}
+              icon={<Plus />}
+            >
+              Add memory
+            </MonitorButton>
+          </>
+        }
+      />
+      <MemoryNavigation value={tab} onChange={changeTab} />
+      {error && (
+        <MonitorNote tone="bad" role="alert">
+          <span className="flex flex-wrap items-center gap-2">
+            {error}
+            <MonitorButton size="sm" onClick={refresh}>
+              Retry
+            </MonitorButton>
+          </span>
+        </MonitorNote>
+      )}
+      {config && !config.enabled && (
+        <MonitorNote tone="warn">
+          Knowledge memory is disabled. Your stored data is preserved; enable it in Settings to
+          continue.
+        </MonitorNote>
+      )}
+      {tab === "library" && (
         <>
           {" "}
-          <PageIntro
-            eyebrow="Network knowledge"
-            verdict={
-              health ? (
-                <>
-                  {health.active} memories ready for recall.
-                  {health.review > 0 && (
-                    <>
-                      {" "}
-                      <span className="w">{health.review} need review.</span>
-                    </>
-                  )}
-                </>
-              ) : (
-                "A memory worth building on."
-              )
-            }
-            lead="Facts, constraints and lessons your MCP can recall. Kept in SQLite on this host, with sources, revisions and freshness you can check."
-            actions={
-              <>
-                <MonitorButton
-                  variant="primary"
-                  disabled={!enabled}
-                  onClick={() => setEditor("new")}
-                  icon={<Plus aria-hidden="true" />}
-                >
-                  Add memory
-                </MonitorButton>
-                {!!health?.review && (
-                  <MonitorButton
-                    icon={<Eye aria-hidden="true" />}
-                    onClick={() => showState("review")}
-                  >
-                    Show {health.review} to review
-                  </MonitorButton>
-                )}
-                <MonitorButton
-                  variant="ghost"
-                  disabled={loading}
-                  onClick={refresh}
-                  icon={<RefreshCw aria-hidden="true" className={loading ? "animate-spin" : ""} />}
-                >
-                  Refresh
-                </MonitorButton>
-              </>
-            }
-            aside={
-              health ? (
-                <div className="glass memory-aside">
-                  <Donut
-                    size={120}
-                    stroke={12}
-                    center={total}
-                    sub="memories"
-                    label="Memory status"
-                    noun="memories"
-                    partAction={(p) => {
-                      const next: StateFilter | undefined =
-                        p.label === "Ready"
-                          ? "active"
-                          : p.label === "Expired"
-                            ? "expired"
-                            : p.label === "Archived"
-                              ? "archived"
-                              : undefined;
-                      return next
-                        ? {
-                            label: `Show ${p.label.toLowerCase()} memories`,
-                            onClick: () => showState(next),
-                          }
-                        : undefined;
-                    }}
-                    parts={[
-                      { value: health.active, tone: "good", label: "Ready" },
-                      { value: health.expired ?? 0, tone: "warn", label: "Expired" },
-                      { value: health.archived, tone: "muted", label: "Archived" },
-                    ]}
-                  />
-                  <div className="flex flex-1 flex-col gap-2 text-xs">
-                    {(
-                      [
-                        ["good", "Ready", health.active],
-                        ["warn", "Expired", health.expired ?? 0],
-                        ["default", "Archived", health.archived],
-                      ] as const
-                    ).map(([tone, label, n]) => (
-                      <span key={label} className="flex items-center gap-2">
-                        <StatusDot tone={tone} />
-                        <span className="flex-1 text-fg-secondary">{label}</span>
-                        <span className="tabular-nums">{n}</span>
-                      </span>
-                    ))}
+          {health && (
+            <div className="mx-quality">
+              <div className="me-stack">
+                <strong>Knowledge library</strong>
+                <span>
+                  {health.active} ready for recall · {health.review} need review
+                </span>
+                {health.review > 0 && (
+                  <div>
+                    <MonitorButton size="sm" icon={<Eye />} onClick={() => showState("review")}>
+                      Show {health.review} to review
+                    </MonitorButton>
                   </div>
+                )}
+              </div>
+              <div className="glass memory-aside">
+                <Donut
+                  size={88}
+                  stroke={8}
+                  center={total}
+                  sub="memories"
+                  label="Memory status"
+                  noun="memories"
+                  partAction={(p) => {
+                    const next: StateFilter | undefined =
+                      p.label === "Ready"
+                        ? "active"
+                        : p.label === "Expired"
+                          ? "expired"
+                          : p.label === "Archived"
+                            ? "archived"
+                            : undefined;
+                    return next
+                      ? {
+                          label: `Show ${p.label.toLowerCase()} memories`,
+                          onClick: () => showState(next),
+                        }
+                      : undefined;
+                  }}
+                  parts={[
+                    { value: health.active, tone: "good", label: "Ready" },
+                    { value: health.expired ?? 0, tone: "warn", label: "Expired" },
+                    { value: health.archived, tone: "muted", label: "Archived" },
+                  ]}
+                />
+                <div className="flex flex-1 flex-col gap-2 text-xs">
+                  {(
+                    [
+                      ["good", "Ready", health.active],
+                      ["warn", "Expired", health.expired ?? 0],
+                      ["default", "Archived", health.archived],
+                    ] as const
+                  ).map(([tone, label, n]) => (
+                    <span key={label} className="flex items-center gap-2">
+                      <StatusDot tone={tone} />
+                      <span className="flex-1 text-fg-secondary">{label}</span>
+                      <span className="tabular-nums">{n}</span>
+                    </span>
+                  ))}
                 </div>
-              ) : undefined
-            }
-          />
+              </div>
+            </div>
+          )}
           <section aria-label="Memory quality" className="monitor-strip memory-health">
             {kpis.map((k) => (
               <button
@@ -1518,55 +1539,21 @@ export function MemoryView({
             ))}
           </section>
         </>
-      ) : (
-        <div className="me-line">
-          <h1 className="text-2xl font-semibold">Memory</h1>
-          <div className="me-actions">
-            <span>{exploring ? "All entities" : entity || "All entities"}</span>
-            {tab === "sharing" && (
-              <MonitorButton onClick={refresh} icon={<RefreshCw />}>
-                Refresh
-              </MonitorButton>
-            )}
-          </div>
-        </div>
-      )}{" "}
-      {error && (
-        <MonitorNote tone="bad" role="alert">
-          <span className="flex flex-wrap items-center gap-2">
-            {error}
-            <MonitorButton size="sm" onClick={refresh}>
-              Retry
-            </MonitorButton>
-          </span>
-        </MonitorNote>
       )}
-      {config && !config.enabled && (
-        <MonitorNote tone="warn">
-          Knowledge memory is disabled. Your stored data is preserved; enable it in Settings to
-          continue.
-        </MonitorNote>
+      {exploring && enabled && (
+        <MemoryExplorer
+          tab={tab}
+          version={version}
+          refresh={refresh}
+          openLibrary={(name) => {
+            selectEntity(name);
+            setQuery("");
+            setKind("all");
+            setScopeFilter("all");
+            showState("active");
+          }}
+        />
       )}
-      <MonitorTabs
-        label="Memory sections"
-        value={tab}
-        onChange={changeTab}
-        tabs={[
-          { value: "explorer", label: "Explorer" },
-          {
-            value: "library",
-            label: "Knowledge library",
-            count: health?.active,
-          },
-          { value: "recall", label: "Recall lab" },
-          { value: "journal", label: "Journal & review" },
-          { value: "activity", label: "Activity" },
-          { value: "sharing", label: "Shared memory" },
-          { value: "models", label: "Models & indexes" },
-          { value: "settings", label: "Settings" },
-        ]}
-      />
-      {exploring && enabled && <MemoryExplorer />}
       {tab === "library" && (
         <section className="memory-library">
           {entitiesPanel}
@@ -1705,7 +1692,7 @@ export function MemoryView({
       {editor && (
         <MemoryEditor
           fact={editor === "new" ? undefined : editor}
-          entityName={entity}
+          entityName={exploring ? "" : entity}
           onClose={() => setEditor(null)}
           onSaved={refresh}
         />

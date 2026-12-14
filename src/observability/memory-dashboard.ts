@@ -63,7 +63,7 @@ const recall = z.strictObject({
 const source = (key: keyof typeof defaults) =>
   defaults[key] === settings()[key] ? "default" : "workspace";
 
-/** The frame only receives workspace records, timing metadata and a typed settings allowlist. */
+/** The dashboard only receives workspace records, timing metadata and a typed settings allowlist. */
 export async function memoryDashboard(
   req: Request,
   url: URL,

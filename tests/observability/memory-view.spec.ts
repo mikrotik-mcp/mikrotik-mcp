@@ -313,10 +313,73 @@ test("verification outside Needs review does not advance to a different record",
 test("memory administration distinguishes unavailable vectors from an empty journal", async () => {
   await render();
   vi.stubGlobal("WebSocket", undefined);
+  await click(button("Settings"));
   await click(button("Models & indexes"));
   expect(host.textContent).toContain("Keyword search remains available");
   expect(host.textContent).toContain("Rebuild catalog");
+  await click(button("Knowledge"));
   await click(button("Journal & review"));
   expect(host.textContent).toContain("No matching events");
   expect(postJson).not.toHaveBeenCalled();
+});
+
+test("the native map opens related records in Knowledge and stops refreshing after leaving", async () => {
+  vi.useFakeTimers();
+  const original = vi.mocked(api).getMockImplementation()!;
+  let revision = 1;
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("/dashboard/stats"))
+      return { workspace: { events: { total: revision } }, graph: { n_entities: 1, n_edges: 0 } };
+    if (path.includes("/dashboard/graph?"))
+      return {
+        nodes: revision === 1 ? [{ id: 2, name: "edge", kind: "device", mentions: 1 }] : [],
+        edges: [],
+      };
+    if (path.includes("/dashboard/entity_events?")) return { events: [] };
+    return original(path, signal);
+  });
+  await render();
+  await click(button("Explorer"));
+  expect(host.querySelector("iframe")).toBeNull();
+  const node = host.querySelector<SVGGElement>("[data-node]")!;
+  expect(node.getAttribute("aria-label")).toContain("edge");
+  await act(async () => {
+    node.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  await click(button("Open in library"));
+  expect(host.querySelector(".memory-library")).not.toBeNull();
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.includes("entityName=edge"))).toBe(true);
+  const reads = () =>
+    vi.mocked(api).mock.calls.filter(([path]) => path.endsWith("/dashboard/stats")).length;
+  const count = reads();
+  await act(async () => vi.advanceTimersByTimeAsync(5100));
+  expect(reads()).toBe(count);
+  await click(button("Explorer"));
+  await act(async () => {
+    host
+      .querySelector("[data-node]")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  expect(host.textContent).toContain("Open in library");
+  revision++;
+  await act(async () => vi.advanceTimersByTimeAsync(5100));
+  expect(host.querySelector("[data-node]")).toBeNull();
+  expect(host.textContent).not.toContain("Open in library");
+});
+test("section keys retain focus and expose native secondary views", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) =>
+    path.includes("/dashboard/lessons") ? { per_lesson: [] } : original(path, signal),
+  );
+  await render();
+  await act(async () => {
+    button("Knowledge").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+  });
+  expect(document.activeElement).toBe(button("Review"));
+  expect(button("Lessons").getAttribute("aria-selected")).toBe("true");
+  expect(button("Adherence")).toBeDefined();
+  expect(button("Duplicates")).toBeDefined();
+  expect(host.textContent).toContain("No lessons surfaced");
 });

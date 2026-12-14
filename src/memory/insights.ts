@@ -222,13 +222,16 @@ export class MemoryInsights {
  FROM lesson_surfaces s JOIN observations o ON o.id=s.observation_id AND s.revision=o.revision
  WHERE s.ts>=? AND ${active} GROUP BY o.id ORDER BY surfaces DESC`)
       .all(Date.now() - days * day, Date.now()) as {
+      lesson_ulid: string;
+      content: string;
       surfaces: number;
       followed: number;
       ignored: number;
       not_applicable: number;
       unknown: number;
     }[];
-    const sum = (k: keyof (typeof per_lesson)[number]) => per_lesson.reduce((n, r) => n + r[k], 0);
+    const sum = (k: "surfaces" | "followed" | "ignored" | "not_applicable" | "unknown") =>
+      per_lesson.reduce((n, r) => n + r[k], 0);
     const followed = sum("followed"),
       ignored = sum("ignored");
     return {
@@ -252,6 +255,9 @@ export class MemoryInsights {
       b: number;
       x: number;
       y: number;
+      new_content: string;
+      candidate_content: string;
+      event_type: string;
       similarity: number;
     }[];
     return rows.map(({ a, b, x, y, ...p }) => ({
