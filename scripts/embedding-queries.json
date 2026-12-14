@@ -1,0 +1,237 @@
+[
+  [
+    "list_alert_rules",
+    "فهرست قوانین هشدار سرور",
+    "show configured alert policies",
+    "نمایش Alert rules"
+  ],
+  [
+    "get_alert_history",
+    "چه اخطارهایی قبلا رخ دادند؟",
+    "list previous alert occurrences",
+    "نمایش تاریخچه alert"
+  ],
+  [
+    "get_device_capabilities",
+    "قابلیت‌های پشتیبانی‌شده روی این دستگاه چیست",
+    "which features does this router support",
+    "نمایش capabilities روتر"
+  ],
+  [
+    "get_ethernet_stats",
+    "شمارنده خطاهای درگاه اترنت چقدر است",
+    "show ethernet error counters",
+    "وضعیت ethernet counters"
+  ],
+  [
+    "list_interface_lists",
+    "گروه‌های منطقی رابط‌ها کدامند",
+    "show interface list definitions",
+    "فهرست interface list های تعریف شده"
+  ],
+  [
+    "list_interface_list_members",
+    "اعضای گروه رابط‌ها را نشان بده",
+    "list memberships of interface groups",
+    "نمایش interface list members"
+  ],
+  [
+    "list_vlan_interfaces",
+    "کدام رابط‌های شبکه مجازی ایجاد شدند",
+    "show all virtual LAN interfaces",
+    "فهرست رابط های VLAN"
+  ],
+  [
+    "list_bonding_interfaces",
+    "وضعیت تجمیع لینک‌های شبکه",
+    "list interfaces that bond multiple links",
+    "نمایش رابط های bonding"
+  ],
+  [
+    "list_vrrp_interfaces",
+    "کدام درگاه‌ها برای افزونگی مسیریاب هستند",
+    "list virtual router redundancy interfaces",
+    "فهرست VRRP ها"
+  ],
+  [
+    "list_macvlan_interfaces",
+    "فهرست رابط‌های مجازی دارای مک مستقل",
+    "show virtual interfaces using separate MACs",
+    "نمایش MACVLAN interfaces"
+  ],
+  [
+    "list_lte_interfaces",
+    "مودم‌های سیمکارت‌دار کدامند",
+    "show cellular modem interfaces",
+    "فهرست مودم های LTE"
+  ],
+  [
+    "list_lte_apn_profiles",
+    "کدام نقاط دسترسی سیمکارت تعریف شده",
+    "list cellular access point profiles",
+    "فهرست پروفایل های APN"
+  ],
+  [
+    "list_ipv6_tunnels",
+    "تونل‌های آی‌پی نسخه شش کدامند",
+    "list IPv6 tunneling interfaces",
+    "نمایش تونل های IPv6"
+  ],
+  ["list_bridges", "فهرست پل‌های شبکه محلی", "show layer two bridges", "کدام bridge ها داریم"],
+  [
+    "list_bridge_ports",
+    "درگاه‌های عضو پل کدامند",
+    "list ports belonging to a bridge",
+    "نمایش bridge ports"
+  ],
+  [
+    "list_bridge_hosts",
+    "مک‌های یادگرفته شده روی پل را نشان بده",
+    "show learned bridge MAC addresses",
+    "فهرست bridge host"
+  ],
+  [
+    "list_bridge_vlans",
+    "عضویت شبکه مجازی روی پورت پل چیست",
+    "show tagged and untagged bridge VLAN memberships",
+    "نمایش bridge vlan table"
+  ],
+  [
+    "list_bridge_filter_rules",
+    "قوانین فیلتر پل شبکه کدامند",
+    "list layer two bridge filtering rules",
+    "نمایش bridge filter"
+  ],
+  [
+    "list_bridge_nat_rules",
+    "فهرست قوانین ترجمه آدرس پل",
+    "show address translation rules for bridges",
+    "نمایش bridge NAT"
+  ],
+  [
+    "list_bridge_mdb",
+    "اعضای چندپخشی روی پل را نشان بده",
+    "show multicast database entries on the bridge",
+    "نمایش bridge MDB"
+  ],
+  [
+    "list_wifi_radios",
+    "فرستنده‌های وای‌فای موجود کدامند",
+    "list available WiFi radios",
+    "فهرست radio های wifi"
+  ],
+  [
+    "list_wifi_countries",
+    "کشورهای مجاز برای وای‌فای کدامند",
+    "which regulatory countries can I use for wifi",
+    "فهرست کشورها در wifi"
+  ],
+  [
+    "list_wireless_security_profiles",
+    "پروفایل‌های امنیتی بیسیم کدامند",
+    "show legacy wireless security profiles",
+    "نمایش wireless security profile ها"
+  ],
+  [
+    "list_wireless_access_list",
+    "فهرست مجوز دسترسی بیسیم",
+    "show legacy wireless access list entries",
+    "نمایش wireless access-list"
+  ],
+  [
+    "get_poe_monitor",
+    "توان خروجی تغذیه روی کابل شبکه چقدر است",
+    "show live power over ethernet measurements",
+    "وضعیت PoE monitor"
+  ],
+  [
+    "list_pppoe_clients",
+    "کلاینت‌های اتصال اینترنت شماره‌گیری کدامند",
+    "list broadband dialer clients",
+    "نمایش کلاینت های PPPoE"
+  ],
+  [
+    "list_pppoe_servers",
+    "سرورهای اتصال پهن باند را نشان بده",
+    "list PPP over Ethernet servers",
+    "نمایش PPPoE server ها"
+  ],
+  [
+    "list_switch_ports",
+    "درگاه‌های تراشه سوییچ کدامند",
+    "show hardware switch ports",
+    "فهرست switch port"
+  ],
+  [
+    "list_switch_rules",
+    "فهرست قوانین سخت افزاری سوییچ",
+    "show switch chip rules",
+    "نمایش switch rules"
+  ],
+  [
+    "list_ip_addresses",
+    "آدرس‌های نسخه چهار اختصاص یافته کدامند",
+    "list assigned IPv4 addresses",
+    "نمایش IP address های روتر"
+  ],
+  [
+    "list_ip_pools",
+    "مخزن‌های اختصاص آدرس کدامند",
+    "show configured address pools",
+    "فهرست ip pool ها"
+  ],
+  [
+    "list_ip_pool_used",
+    "آدرس‌های تخصیص یافته از مخزن را نشان بده",
+    "show addresses already in use from pools",
+    "نمایش pool used"
+  ],
+  [
+    "get_ip_settings",
+    "تنظیمات عمومی پروتکل اینترنت چیست",
+    "show global IPv4 settings",
+    "نمایش IP settings"
+  ],
+  [
+    "get_connection_tracking_settings",
+    "وضعیت رهگیری اتصال‌ها",
+    "show connection tracking configuration",
+    "وضعیت connection tracking settings"
+  ],
+  [
+    "list_firewall_connections",
+    "اتصال‌های فعال دیواره آتش را نشان بده",
+    "show active IPv4 firewall connections",
+    "فهرست firewall connections"
+  ],
+  [
+    "list_ip_vrfs",
+    "نمونه‌های مجازی مسیریابی کدامند",
+    "list virtual routing and forwarding instances",
+    "فهرست VRF ها"
+  ],
+  [
+    "get_smb_settings",
+    "تنظیمات اشتراک فایل ویندوز چیست",
+    "show Windows file sharing settings",
+    "نمایش SMB settings"
+  ],
+  [
+    "list_dhcp_servers",
+    "فهرست سرویس‌های تخصیص پویای آدرس",
+    "show dynamic address assignment servers",
+    "نمایش DHCP server ها"
+  ],
+  [
+    "list_dhcp_clients",
+    "کدام رابط‌ها خودکار آی پی می‌گیرند",
+    "list interfaces running DHCP clients",
+    "نمایش DHCP client ها"
+  ],
+  [
+    "list_dns_static",
+    "رکوردهای ثابت نام دامنه کدامند",
+    "show manually defined hostname records",
+    "فهرست DNS static"
+  ]
+]
