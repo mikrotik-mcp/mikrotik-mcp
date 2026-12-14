@@ -179,6 +179,8 @@ See [engine settings and offline installation](/docs/guides/configuration#memory
 
 ### Local ranking check
 
+Run `bun run test:vectors` for the offline regression suite. It uses temporary databases, a private catalog cache and controlled provider responses. It covers the full searchable catalog by exact identifier, restricted modules, read intent, cache corruption, malformed responses, stale leases, promotion and rollback, scope changes during inference and recovery through text search. A 513-row fixture compares the top seven matches with an independent ordering across two SQLite page boundaries.
+
 Install the profile you want to measure in **Models & indexes**. Run the corresponding command from the repository root. The script uses synthetic tasks and does not connect to a router.
 
 ```bash
@@ -197,11 +199,29 @@ The fixture in `scripts/embedding-queries.json` describes 40 read tasks in Persi
 | Multilingual MPNet  |      18 |      38 |    40 |    80.0% |  0.688 |  1.61 GB |
 | BGE-M3              |      24 |      36 |    40 |    83.3% |  0.711 |  2.50 GB |
 
-These measurements use an Apple M4 Pro and Bun 1.4.5. Peak RSS comes from a separate cold inference process for each profile. The release row uses the older 1,309-tool search index. Each new profile ranked all 1,316 searchable names first for exact queries. The table measures ranking before `find_tools` applies its read-intent filter. In the separate MiniLM gateway check, the target appeared in 100 of 120 top-five lists and no list contained a write tool. Results depend on the catalog and phrasing. Test your own requests in **Recall lab**.
+These measurements use an Apple M4 Pro and Bun 1.4.5. Peak RSS comes from a separate cold inference process for each profile. The release row uses the older 1,309-tool search index. Each new profile ranked all 1,316 searchable names first for exact queries. The table measures ranking before `find_tools` applies its read-intent filter. The same queries passed through `find_tools` give the following top-five counts.
+
+| Profile             | Persian | English | Mixed |   Total | Write suggestions |
+| ------------------- | ------: | ------: | ----: | ------: | ----------------: |
+| Multilingual MiniLM |      23 |      37 |    40 | 100/120 |                 0 |
+| Multilingual MPNet  |      20 |      38 |    40 |  98/120 |                 0 |
+| BGE-M3              |      28 |      37 |    40 | 105/120 |                 0 |
+
+The check fails on a drop below the per-language counts, a regression below the configured MRR floor, a duplicate or missing result, a write suggestion, or a silent fallback to text search. It prints missed targets by language. These are fixture results. Test your own requests in **Recall lab**.
+
+#### Cross-language memory check
+
+Run the following command with `mini`, `mpnet` or `bge` installed. The check disables downloads and uses an isolated SQLite database.
+
+```bash
+bun --no-env-file scripts/check-memory-embeddings.ts mini
+```
+
+The check indexes eight English facts alongside exact Persian matches on a second device. After reopening the database it queries only the first device in Persian. Text-only search must return no matches, and hybrid search must rank the expected English fact first for all eight queries. The check also archives a fact and verifies its removal from results. When the local reranker is installed, two distinct fan records exercise the reranker with multiple eligible candidates. The output reports whether this step ran.
 
 #### Local memory search latency
 
-The same host ran SQLite searches with one relevant MiniLM vector and zero-filled 384-dimensional distractors. Cold runs released the worker before each query. Warm runs kept it loaded. The figures illustrate scan cost on synthetic data. Real records, concurrent writes and model choices can change these times.
+The same host ran this historical SQLite benchmark with one relevant MiniLM vector and zero-filled 384-dimensional distractors. Current indexing rejects zero vectors, so these numbers predate the integrity checks. Cold runs released the worker before each query. Warm runs kept it loaded. The figures illustrate scan cost on synthetic data. Real records, concurrent writes and model choices can change these times.
 
 | Records | Cold p50 / p95 (5 runs) | Warm p50 / p95 (21 runs) |
 | ------: | ----------------------: | -----------------------: |

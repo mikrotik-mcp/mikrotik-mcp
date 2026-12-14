@@ -9,13 +9,26 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { MikrotikConfigSchema } from "../src/config";
 import { setConfig } from "../src/core/runtime";
 import { buildToolIndex, searchToolIndex } from "../src/core/tool-search";
-import { startSemanticIndex, semanticReady } from "../src/core/tool-semantic";
-import { installed, release } from "../src/embeddings/runtime";
+import {
+  startSemanticIndex,
+  semanticReady,
+  resetSemanticIndex,
+  semanticRank,
+  toolIndexStatus,
+} from "../src/core/tool-semantic";
+import { dimensions, installed, release } from "../src/embeddings/runtime";
 import { moduleCatalog } from "../src/tools";
 import { createContext } from "../src/core/context";
 import { rankTools, semanticDocs, toolGatewayTools } from "../src/tools/tool-gateway";
 import cases from "./embedding-queries.json";
 
+// Per-language floors prevent improvements in English from masking Persian regressions.
+// Raw ranking and the permission-aware gateway have distinct denominators and cutoffs.
+const floors = {
+  mini: { top5: [20, 36, 40], mrr: 0.65, gateway: [23, 37, 40] },
+  mpnet: { top5: [18, 38, 40], mrr: 0.68, gateway: [20, 38, 40] },
+  bge: { top5: [24, 36, 40], mrr: 0.7, gateway: [28, 37, 40] },
+};
 function report(values: Record<string, string | number>) {
   process.stdout.write(`${JSON.stringify(values)}\n`);
 }
@@ -60,8 +73,25 @@ try {
   });
   const gateway = toolGatewayTools.find((x) => x.name === "find_tools")!;
   const readOnly = new Set(tools.filter((x) => x.annotations.readOnlyHint).map((x) => x.name));
-  let found = 0;
+  assert.equal(toolIndexStatus().done, docs.length);
+  assert.equal(toolIndexStatus().dimension, dimensions(profile));
+  const probe = await semanticRank(cases[0][1], 5);
+  assert.equal(probe?.length, 5);
+  resetSemanticIndex();
+  await startSemanticIndex(docs);
+  assert.deepEqual(
+    await semanticRank(cases[0][1], 5),
+    probe,
+    "Warm catalog diverged from cold build",
+  );
+  const floor = profile === "english" ? null : floors[profile];
+  let found = 0,
+    reciprocal = 0;
+  const rawTop5: number[] = [];
+  const gatewayTop5: number[] = [];
+  const misses: string[] = [];
   for (const [i, lang] of ["fa", "en", "mixed"].entries()) {
+    const before = found;
     const ranks = { lexical: [] as number[], hybrid: [] as number[] };
     for (const row of cases) {
       const query = row[i + 1];
@@ -69,13 +99,20 @@ try {
       const response = await gateway.handler({ query, limit: 5 }, createContext());
       const text = typeof response === "string" ? response : response.text;
       const shown = Array.from(text.matchAll(/^\d+\. (\w+)/gm), (x) => x[1]);
+      assert.equal(shown.length, 5, `Incomplete gateway results for ${row[0]}`);
+      assert.equal(new Set(shown).size, shown.length, "Repeated gateway result");
       if (shown.includes(row[0])) found++;
+      else misses.push(`${lang}/${row[0]}`);
       for (const name of shown)
         assert(readOnly.has(name), `Write suggestion for read task ${row[0]}: ${name}`);
       assert(ranked.semantic, `Semantic fallback on ${row[0]}`);
       ranks.lexical.push(searchToolIndex(index, query, 60).findIndex((x) => x.name === row[0]) + 1);
       ranks.hybrid.push(ranked.hits.findIndex((x) => x.name === row[0]) + 1);
     }
+    gatewayTop5.push(found - before);
+    report({ lang, mode: "find_tools", top5: found - before, queries: cases.length });
+    rawTop5.push(ranks.hybrid.filter((r) => r > 0 && r <= 5).length);
+    reciprocal += ranks.hybrid.reduce((sum, r) => sum + (r ? 1 / r : 0), 0);
     for (const [mode, list] of Object.entries(ranks)) {
       const top5 = list.filter((r) => r > 0 && r <= 5).length;
       report({
@@ -87,7 +124,25 @@ try {
       });
     }
   }
-  report({ readTasks: cases.length * 3, found, writeSuggestions: 0 });
+  const mrr = reciprocal / (cases.length * 3);
+  report({
+    readTasks: cases.length * 3,
+    found,
+    writeSuggestions: 0,
+    mrr60: mrr,
+    misses: misses.join(","),
+  });
+  if (floor) {
+    assert(
+      rawTop5.every((value, i) => value >= floor.top5[i]),
+      `Top 5 regression for ${profile}: ${rawTop5.join(",")}`,
+    );
+    assert(mrr >= floor.mrr, `MRR regression for ${profile}: ${mrr}`);
+    assert(
+      gatewayTop5.every((value, i) => value >= floor.gateway[i]),
+      `find_tools regression for ${profile}: ${gatewayTop5.join(",")}`,
+    );
+  }
 } finally {
   release(profile);
   rmSync(dir, { recursive: true, force: true });
