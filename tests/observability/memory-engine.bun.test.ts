@@ -50,6 +50,11 @@ test("dashboard separates model administration, scoped journal and versioned set
     ).toBe(400);
     expect((await call("models", { key: "mini", action: "install" })).status).toBe(403);
     expect((await call("models", { key: "mini", action: "redownload" })).status).toBe(403);
+    expect((await call("models", { action: "check" })).status).toBe(403);
+    expect((await call("models", { key: "clip", action: "check" })).status).toBe(403);
+    expect((await call("models", { action: "check", url: "https://example.com" })).status).toBe(
+      400,
+    );
     expect((await call("models", { key: "../other", action: "remove" })).status).toBe(400);
     expect((await call("indexes", { action: "pause" }, "https://outside.example")).status).toBe(
       403,

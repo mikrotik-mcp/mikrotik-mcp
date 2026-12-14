@@ -19,6 +19,7 @@ import {
 } from "../embeddings/runtime";
 import { allowToolCalls, bootId } from "../embeddings/startup";
 import { setupStatus, waitingForMemory } from "../embeddings/setup";
+import { checkRevision, revisionCheck } from "../embeddings/versions";
 import { notifyIndex } from "../embeddings/events";
 import { getMemoryStore } from "../memory/accessor";
 import { Batch, Follow, GoalEdit } from "../memory/journal";
@@ -49,6 +50,11 @@ async function disk() {
   }
 }
 
+const modelStatus = () => catalog().map((m) => ({ ...m, check: revisionCheck(m.key) }));
+const revisionAction = z.strictObject({
+  action: z.literal("check"),
+  key: z.enum(localProfiles).optional(),
+});
 const modelAction = z.strictObject({
   key: z.enum(localProfiles),
   action: z.enum(["install", "redownload", "import", "test", "release", "remove", "cancel"]),
@@ -67,10 +73,10 @@ export async function engineRoutes(
 ) {
   const cfg = getConfig();
   if (req.method === "GET") {
-    if (route === "models") return json(catalog());
+    if (route === "models") return json(modelStatus());
     if (route === "engine" || route === "health" || route === "jobs" || route === "indexes") {
       const index = cfg.memory.enabled ? (await getMemoryStore()).index.status() : null;
-      const models = catalog();
+      const models = modelStatus();
       const tools = toolIndexStatus();
       return json({
         setup: {
@@ -150,6 +156,14 @@ export async function engineRoutes(
       return json({ ok: true, version: engineVersion() });
     }
     if (route === "models") {
+      const check = revisionAction.safeParse(data);
+      if (check.success) {
+        if (!settings().downloads)
+          return json({ error: "Online checks are disabled with model downloads." }, 403);
+        const keys = check.data.key ? [check.data.key] : localProfiles;
+        await Promise.all(keys.map(checkRevision));
+        return json({ checks: keys.map((key) => ({ key, check: revisionCheck(key) })) });
+      }
       const { key, action } = modelAction.parse(data);
       const models = catalog();
       const model = models.find((x) => x.key === key)!;
