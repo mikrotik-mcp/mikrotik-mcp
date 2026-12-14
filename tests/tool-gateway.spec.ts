@@ -4,12 +4,12 @@
  * search, schema inspection, unknown-name suggestions, and argument validation —
  * none of which touch a router.
  */
-import { describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { MikrotikConfigSchema } from "../src/config";
 import { createContext } from "../src/core/context";
 import { invokeCall } from "../src/core/registry";
 import { setConfig } from "../src/core/runtime";
-import { toolGatewayTools } from "../src/tools/tool-gateway";
+import { semanticDocs, toolGatewayTools } from "../src/tools/tool-gateway";
 
 setConfig(
   MikrotikConfigSchema.parse({
@@ -28,7 +28,19 @@ const run = (name: string, args: unknown): Promise<string> =>
     typeof r === "string" ? r : r.text,
   );
 
+// Load the real catalog once, outside the first search assertion's time budget.
+beforeAll(async () => {
+  await semanticDocs();
+});
 describe("find_tools", () => {
+  test.each(["نمایش DHCP server ها", "چه DHCP server هایی داریم؟", "لیست DHCP server"])(
+    "keeps inspection results read-only for %s",
+    async (query) => {
+      const answer = await run("find_tools", { query, limit: 12 });
+      expect(answer).toContain("list_dhcp_servers");
+      expect(answer).not.toContain("create_dhcp_server");
+    },
+  );
   // Each request is one way people and models really write. The right tool must be first.
   test.each([
     ["an identifier in camel case", "listIpAddresses", "list_ip_addresses"],

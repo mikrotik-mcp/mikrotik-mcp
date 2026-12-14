@@ -104,7 +104,8 @@ export async function rankTools(
   limit: number,
 ): Promise<{ hits: ScoredTool[]; sure: boolean; semantic: boolean }> {
   const lexical = searchToolIndex(index, query, 60);
-  const near = await semanticRank(query, 60);
+  // An exact catalog ID is authoritative even when an embedding worker is busy.
+  const near = lexical[0]?.name === query.trim() ? null : await semanticRank(query, 60);
   if (!near)
     return {
       hits: lexical.slice(0, limit),
@@ -594,6 +595,7 @@ export const toolGatewayTools: ToolModule = [
       // some); over-fetch so the filter does not shorten the result.
       const reading =
         /^(?:show|list|get|which|what|who|display|inspect|read)\b/i.test(a.query.trim()) ||
+        /^(?:نمایش|چه|لیست|مشاهده)(?:\s|‌|$)/u.test(a.query.trim()) ||
         /(?:نشان بده|نمایش بده|فهرست|وضعیت|چقدر|چیست|کدام|چه فایل|همتاهای|حساب‌های)/u.test(a.query);
       const readIntent = reading && !byName.has(a.query.trim());
 
