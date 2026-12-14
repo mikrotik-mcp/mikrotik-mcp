@@ -1,3 +1,4 @@
+/// <reference types="bun" />
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { openBandwidthStore } from "../../src/bandwidth/store";
 import type { BandwidthStore } from "../../src/bandwidth/store";
@@ -78,4 +79,16 @@ test("read-only server refuses saving schedules even though no router config cha
   );
   expect((await request("/api/bandwidth/save", { job })).status).toBe(400);
   expect(store.jobs()).toEqual([]);
+});
+test("an edited job cannot run under a previous experiment confirmation", async () => {
+  await request("/api/bandwidth/save", { job });
+  const expectedJob = store.job(job.id)!;
+  await request("/api/bandwidth/save", { job: { ...job, remoteTxBps: 20_000_000 } });
+  const response = await request("/api/bandwidth/run", {
+    id: job.id,
+    expectedJob,
+    acknowledgeImpact: true,
+  });
+  expect(response.status).toBe(409);
+  expect(store.runs()).toEqual([]);
 });
