@@ -439,3 +439,20 @@
   color: var(--destructive);
   border-color: currentColor;
 }
+.nl-tag[data-example="true"] {
+  color: var(--warning);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
+}
+.nl-tag {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.nl-node-1::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 1px dashed color-mix(in srgb, var(--brand) 40%, transparent);
+  border-radius: 17px;
+  pointer-events: none;
+}

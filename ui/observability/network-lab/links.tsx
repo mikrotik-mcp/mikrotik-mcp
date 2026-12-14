@@ -3,7 +3,15 @@ import type { Chart } from "./plot";
 import { MonitorSelect } from "../monitoring-ui";
 import { PanelScrollArea } from "../dashboard-scroll";
 export function Links({ chart: c }: { chart: Chart }) {
-  const [selected, set] = useState(0);
+  const [selected, set] = useState(() => {
+    // Start at a junction so users can follow references in either direction.
+    const scores = c.series.map((s, i) => {
+      const ancestors = c.series.filter((row) => row.values[i]).length;
+      const children = s.values.filter(Boolean).length;
+      return Math.min(ancestors, children) * 1000 + ancestors + children;
+    });
+    return scores.indexOf(Math.max(...scores));
+  });
   const id = useId();
   const incoming = c.series.flatMap((s, i) => (s.values[selected] ? [i] : []));
   const outgoing = c.series[selected].values.flatMap((v, i) => (v ? [i] : []));
@@ -30,7 +38,17 @@ export function Links({ chart: c }: { chart: Chart }) {
             aria-hidden
           >
             <defs>
-              <linearGradient id={id}>
+              <marker
+                id={`${id}-arrow`}
+                markerWidth="6"
+                markerHeight="6"
+                refX="5"
+                refY="3"
+                orient="auto"
+              >
+                <path d="M0 0 L6 3 L0 6Z" fill="var(--entity-3)" />
+              </marker>
+              <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={225} x2={675}>
                 <stop stopColor="var(--success)" />
                 <stop offset="1" stopColor="var(--entity-3)" />
               </linearGradient>
@@ -39,11 +57,17 @@ export function Links({ chart: c }: { chart: Chart }) {
               list.map((i, j) => {
                 const y = (h * (j + 0.5)) / list.length;
                 const d = k
-                  ? `M540 ${h / 2} C610 ${h / 2} 610 ${y} 680 ${y}`
-                  : `M220 ${y} C300 ${y} 300 ${h / 2} 360 ${h / 2}`;
+                  ? `M549 ${h / 2} C610 ${h / 2} 610 ${y} 670 ${y}`
+                  : `M225 ${y} C300 ${y} 300 ${h / 2} 346 ${h / 2}`;
                 return (
                   <g key={i}>
-                    <path d={d} stroke={`url(#${id})`} fill="none" strokeWidth="2" />
+                    <path
+                      d={d}
+                      markerEnd={`url(#${id}-arrow)`}
+                      stroke={`url(#${id})`}
+                      fill="none"
+                      strokeWidth="2"
+                    />
                     <path
                       d={d}
                       className="nl-trace"

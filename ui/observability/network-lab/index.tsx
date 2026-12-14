@@ -196,7 +196,11 @@ function Workspace({ lab }: { lab: Lab }) {
           </MonitorButton>
         </div>
       </header>
-      {error && draft === undefined && <p role="alert">{error}</p>}
+      {error && draft === undefined && (
+        <p role="alert">
+          {error} Still showing {state.label.toLowerCase()} data.
+        </p>
+      )}
       {Array.isArray(data.nodes) && (
         <section className="nl-results">
           <div className="nl-caption">
@@ -292,7 +296,9 @@ function Workspace({ lab }: { lab: Lab }) {
             {report.title}
           </h3>
           <div className="nl-actions">
-            <span className="nl-tag">{state.label}</span>
+            <span className="nl-tag" data-example={state.label === "Example"}>
+              {state.label === "Example" ? "Example data" : state.label}
+            </span>
             {Object.entries(lab.schema.shape).map(([field, raw]) => {
               const shape = raw instanceof z.ZodDefault ? raw.unwrap() : raw;
               const value = data[field];
