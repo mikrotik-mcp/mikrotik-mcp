@@ -11,6 +11,7 @@ import {
   local,
   ready,
   settings,
+  validEmbedding,
 } from "../embeddings/runtime";
 import type { Profile } from "../embeddings/settings";
 import { assertMemorySafe } from "./knowledge";
@@ -26,8 +27,16 @@ export type Candidate = {
   rerank?: number;
 };
 export type IndexAction = "rebuild" | "pause" | "resume" | "cancel" | "retry" | "rollback";
-const view = (bytes: Uint8Array) =>
-  new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+/** A damaged row must not break searches or prevent healthy neighbors from being indexed. */
+function storedVector(bytes: Uint8Array, dim: number) {
+  if (bytes.byteLength !== dim * Float32Array.BYTES_PER_ELEMENT) return;
+  const vector =
+    bytes.byteOffset % Float32Array.BYTES_PER_ELEMENT === 0
+      ? new Float32Array(bytes.buffer, bytes.byteOffset, dim)
+      : new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  return validEmbedding(vector, dim) ? vector : undefined;
+}
+
 /** A trigger makes every existing write path durable, including imports and cascades. */
 function schema(db: Database) {
   db.run(`CREATE TABLE IF NOT EXISTS memory_errors(id INTEGER PRIMARY KEY,ts INTEGER NOT NULL,component TEXT NOT NULL);
@@ -257,7 +266,9 @@ export class MemoryIndex {
  WHERE v.gen=? AND v.id<>? AND o.entity_name=? AND o.kind=? AND o.status='active' AND (o.expires_at IS NULL OR o.expires_at>?) ORDER BY v.id DESC LIMIT 300`)
       .all(gen, job.id, job.entity_name, job.kind, Date.now()) as Vector[];
     for (const row of rows) {
-      const similarity = dot(v, view(row.data));
+      const neighbor = storedVector(row.data, v.length);
+      if (!neighbor) continue;
+      const similarity = dot(v, neighbor);
       if (similarity >= threshold)
         this.db.run("INSERT OR IGNORE INTO duplicate_candidates(a,b,similarity) VALUES(?,?,?)", [
           Math.min(job.id, row.id),
@@ -288,7 +299,8 @@ export class MemoryIndex {
           .transaction(() => {
             for (const row of batch) {
               last = row.id;
-              this.duplicate(gen.id, row, view(row.data), threshold);
+              const vector = storedVector(row.data, dimensions(gen.profile));
+              if (vector) this.duplicate(gen.id, row, vector, threshold);
             }
           })
           .immediate();
@@ -361,12 +373,12 @@ export class MemoryIndex {
           const start = performance.now();
           const rows = await this.encode(gen.profile, inputs, "memory");
           if (this.closed) return;
+          if (rows.length !== jobs.length) throw new Error("Embedding batch size mismatch");
           this.db
             .transaction(() => {
               for (const [i, job] of jobs.entries()) {
                 const v = rows[i];
-                if (!v || v.length !== dimensions(gen.profile) || !v.every(Number.isFinite))
-                  throw new Error("Invalid vector");
+                if (!validEmbedding(v, dimensions(gen.profile))) throw new Error("Invalid vector");
                 if (
                   !this.db
                     .query(
@@ -417,20 +429,33 @@ export class MemoryIndex {
     const begin = performance.now();
     try {
       assertMemorySafe(query);
-      const [q] = await bounded(this.encode(gen.profile, [query], "memory"));
-      if (this.closed) return null;
+      const encoded = await bounded(this.encode(gen.profile, [query], "memory"));
+      const q = encoded[0],
+        dim = dimensions(gen.profile);
+      if (encoded.length !== 1 || !validEmbedding(q, dim))
+        throw new Error("Invalid query embedding");
+      // A replacement may have been promoted while inference was in flight.
+      if (this.serving()?.id !== gen.id) return null;
       const where = scope ? ` AND o.entity_name IN (${scope.map(() => "?").join(",")})` : "";
       const find = this.db
         .query(`SELECT v.id,v.revision,v.data FROM memory_vectors v JOIN observations o ON v.id=o.id AND v.revision=o.revision
  WHERE v.gen=? AND v.id>? AND o.status='active' AND (o.expires_at IS NULL OR o.expires_at>?) ${where} ORDER BY v.id LIMIT 256`);
       const hits: Candidate[] = [];
-      let last = 0;
+      let last = 0,
+        healthy = 0,
+        damaged = false;
       const { candidates, minimumSimilarity, rerank } = settings();
       while (!this.closed) {
         const rows = find.all(gen.id, last, Date.now(), ...(scope ?? [])) as Vector[];
         for (const row of rows) {
-          const similarity = dot(q, view(row.data));
           last = row.id;
+          const vector = storedVector(row.data, dim);
+          if (!vector) {
+            damaged = true;
+            continue;
+          }
+          healthy++;
+          const similarity = dot(q, vector);
           if (similarity >= minimumSimilarity)
             hits.push({ id: row.id, revision: row.revision, similarity, rank: 0 });
         }
@@ -439,7 +464,11 @@ export class MemoryIndex {
         if (rows.length < 256) break;
         await new Promise((resolve) => setImmediate(resolve));
       }
-      if (this.closed) return null;
+      if (this.serving()?.id !== gen.id) return null;
+      if (damaged) {
+        this.report("search");
+        if (!healthy) return null;
+      }
       if (
         (override ?? rerank) &&
         hits.length > 1 &&
@@ -465,6 +494,7 @@ export class MemoryIndex {
           this.report("reranker");
           return null;
         });
+        if (this.serving()?.id !== gen.id) return null;
         if (scores) {
           top.forEach((v, i) => {
             v.rerank = scores[i][0];
