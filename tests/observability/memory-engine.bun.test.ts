@@ -1,3 +1,4 @@
+import { recordToolToMemory } from "../../src/memory/auto-record";
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
 import { getConfig, setConfig } from "../../src/core/runtime";
@@ -51,7 +52,14 @@ test("dashboard separates model administration, scoped journal and versioned set
       403,
     );
     expect((await call("indexes", { action: "pause" })).status).toBe(200);
-    (await getMemoryStore()).createEntities([{ name: "edge", entityType: "device" }]);
+    recordToolToMemory({
+      tool: "get_system_identity",
+      deviceScoped: true,
+      isError: false,
+      durationMs: 3,
+    });
+    await getMemoryStore();
+    expect((await getMemoryStore()).readGraph().entities.map((x) => x.name)).toEqual(["edge"]);
     expect(
       (
         await call("journal", {

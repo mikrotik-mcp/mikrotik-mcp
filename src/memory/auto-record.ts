@@ -1,3 +1,4 @@
+import { resolveDeviceName } from "../core/runtime";
 /**
  * Automatic memory recording — bridges tool execution to the knowledge graph.
  *
@@ -15,6 +16,7 @@ import { getMemoryStore, isMemoryEnabled } from "./accessor";
 export interface ToolMemoryRecord {
   tool: string;
   device?: string;
+  deviceScoped?: boolean;
   isError: boolean;
   durationMs: number;
 }
@@ -27,16 +29,18 @@ export function recordToolToMemory(record: ToolMemoryRecord): void {
   if (!isMemoryEnabled() || record.tool.startsWith("memory_") || !settings().autoRecord) return;
   void (async () => {
     try {
+      // Resolve before awaiting. A single-device invocation carries no device argument.
+      const device = record.deviceScoped ? resolveDeviceName(record.device) : record.device;
       const store = await getMemoryStore();
 
       // Auto-create a device entity on first contact (INSERT OR IGNORE).
-      if (record.device && !record.isError) {
-        store.createEntities([{ name: record.device, entityType: "device" }]);
+      if (device && !record.isError) {
+        store.createEntities([{ name: device, entityType: "device" }]);
       }
 
       // Log the tool call in the activity table.
       store.logActivity("tool_call", record.tool, {
-        device: record.device,
+        device,
         durationMs: record.durationMs,
         isError: record.isError,
       });

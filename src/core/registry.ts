@@ -835,6 +835,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             recordToolToMemory({
               tool: def.name,
               device: deviceName,
+              deviceScoped: !def.noDevice,
               isError: isErr,
               durationMs: Date.now() - startedAt,
             });
