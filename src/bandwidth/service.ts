@@ -196,7 +196,7 @@ const liveExecutor: BandwidthExecutor = {
     const raw = await executeMikrotikCommand(bandwidthCommand(job, credentials), ctx, {
       maxMs: job.durationSeconds * 1000 + 12_000,
     });
-    return parseBandwidthResult(raw, job.direction);
+    return parseBandwidthResult(raw, job.direction, job);
   },
 };
 

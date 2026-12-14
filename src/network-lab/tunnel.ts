@@ -117,14 +117,18 @@ export const tunnel = defineLab({
     const times = [
       ...new Set(
         paths.flatMap((p) =>
-          (upload ? (p.txMbps ?? []) : p.rxMbps).map((_, i) => round((i + 1) * p.intervalSeconds)),
+          (upload ? (p.txMbps ?? []) : p.rxMbps).map(
+            (_, i) => Math.round((i + 1) * p.intervalSeconds * 1000) / 1000,
+          ),
         ),
       ),
     ].sort((a, b) => a - b);
     required(times.length, "No samples for this direction");
     const series = paths.map((p) => {
       const seq = upload ? (p.txMbps ?? []) : p.rxMbps;
-      const entries = new Map(seq.map((v, i) => [round((i + 1) * p.intervalSeconds), v]));
+      const entries = new Map(
+        seq.map((v, i) => [Math.round((i + 1) * p.intervalSeconds * 1000) / 1000, v]),
+      );
       return { label: p.name, values: times.map((t) => entries.get(t) ?? null) };
     });
     const comparable = paths.every(
@@ -134,7 +138,9 @@ export const tunnel = defineLab({
         p.protocol === paths[0].protocol &&
         p.connections === paths[0].connections &&
         p.intervalSeconds === paths[0].intervalSeconds &&
-        p.rxMbps.length === paths[0].rxMbps.length &&
+        (upload
+          ? !!p.txMbps?.length && p.txMbps.length === paths[0].txMbps?.length
+          : p.rxMbps.length === paths[0].rxMbps.length) &&
         p.capMbps === paths[0].capMbps,
     );
     return {

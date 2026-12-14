@@ -1,3 +1,4 @@
+import { compactProgress, progressWindow } from "./windows";
 import { z } from "zod";
 import { Cmd, flattenLiveOutput, looksLikeError } from "../core/routeros";
 import { parseKeyValues } from "../core/routeros-parse";
@@ -70,6 +71,7 @@ export function bandwidthRate(value: string | undefined): number | null {
 export function parseBandwidthResult(
   raw: string,
   direction: BandwidthJob["direction"],
+  timing?: Pick<BandwidthJob, "reportIntervalSeconds" | "durationSeconds">,
 ): Pick<BandwidthRun, "status" | "txBps" | "rxBps" | "lostPackets" | "message" | "samples"> {
   const output = flattenLiveOutput(raw);
   // Last occurrence wins across newline-delimited progress frames as well as terminal redraws.
@@ -88,24 +90,26 @@ export function parseBandwidthResult(
   // Some transports only retain the final redraw. Never reconstruct progress from totals.
   const samples = new Map<number, NonNullable<BandwidthRun["samples"]>[number]>();
   if (ok)
-    for (const frame of raw.split(/(?=\bstatus[:=])/i).slice(-240)) {
+    for (const frame of raw.split(/(?=\bstatus[:=])/i).slice(0, 6100)) {
       const fields = Object.assign(
         {},
         ...frame.split(/[\r\n]+/).map((line) => parseKeyValues(line)),
       ) as Record<string, string>;
-      const elapsed = /^(?:(\d+)m)?(\d+(?:\.\d+)?)s$/.exec(fields.duration ?? "");
+      const elapsed = /^(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?(?:(\d+)ms)?$/.exec(fields.duration ?? "");
       if (!elapsed) continue;
-      const seconds = Number(elapsed[1] ?? 0) * 60 + Number(elapsed[2]);
+      const seconds =
+        Number(elapsed[1] ?? 0) * 60 + Number(elapsed[2] ?? 0) + Number(elapsed[3] ?? 0) / 1000;
       const tx = direction === "receive" ? null : bandwidthRate(fields["tx-current"]);
       const rx = direction === "transmit" ? null : bandwidthRate(fields["rx-current"]);
       if (seconds > 0 && seconds <= 120 && (tx !== null || rx !== null))
         samples.set(seconds, { seconds, txBps: tx, rxBps: rx });
     }
+  const ordered = [...samples.values()].sort((a, b) => a.seconds - b.seconds);
+  const window = timing ? progressWindow(timing) : 0.5;
+  const compact = timing ? window > timing.reportIntervalSeconds : ordered.length > 240;
   return {
     status: ok ? "ok" : "failed",
-    ...(samples.size
-      ? { samples: [...samples.values()].sort((a, b) => a.seconds - b.seconds) }
-      : {}),
+    ...(samples.size ? { samples: compact ? compactProgress(ordered, window) : ordered } : {}),
     txBps: ok ? txBps : null,
     rxBps: ok ? rxBps : null,
     lostPackets:

@@ -1,3 +1,4 @@
+import { progressWindow } from "../../../src/bandwidth/windows";
 import type { BandwidthState } from "../../../src/bandwidth/types";
 import { api } from "../api";
 import type { FlightRecord } from "../../../src/flight-recorder/model";
@@ -22,11 +23,11 @@ export const sources: Record<string, Source> = {
         .slice(0, 12)
         .map((r) => {
           const job = r.job,
-            intervalSeconds = job.reportIntervalSeconds;
+            intervalSeconds = progressWindow(job);
           const samples = r.samples!;
           const values = (key: "txBps" | "rxBps") => {
             const seq: (number | null)[] = Array.from(
-              { length: Math.min(240, Math.ceil(samples.at(-1)!.seconds / intervalSeconds)) },
+              { length: Math.min(240, Math.ceil(job.durationSeconds / intervalSeconds)) },
               () => null,
             );
             for (const point of samples) {

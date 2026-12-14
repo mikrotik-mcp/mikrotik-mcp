@@ -22,3 +22,20 @@ test("decay, gaps and true zeros", () => {
   expect(r.rows[1][2]).toBeNull();
   expect(r.rows[2][2]).toBe(0);
 });
+test("dense reports preserve both ends and leave unobserved windows empty", () => {
+  const raw = `${Array.from({ length: 500 }, (_, i) =>
+    i >= 100 && i < 150
+      ? ""
+      : `status: running\nduration: ${(i + 1) * 20}ms\nrx-current: ${i < 100 ? 90 : 0}Mbps\n`,
+  ).join("")}status: done testing\nrx-total-average: 18Mbps`;
+  const result = parseBandwidthResult(raw, "receive", {
+    durationSeconds: 10,
+    reportIntervalSeconds: 0.02,
+  });
+  expect(result.samples!.length).toBeLessThanOrEqual(240);
+  expect(result.samples![0].rxBps).toBe(90e6);
+  expect(result.samples!.at(-1)?.rxBps).toBe(0);
+  expect(result.samples!.every((p) => p.txBps === null && (p.seconds < 2.1 || p.seconds > 3))).toBe(
+    true,
+  );
+});
