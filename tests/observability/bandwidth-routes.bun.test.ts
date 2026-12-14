@@ -92,3 +92,40 @@ test("an edited job cannot run under a previous experiment confirmation", async 
   expect(response.status).toBe(409);
   expect(store.runs()).toEqual([]);
 });
+test("aggregate bandwidth reservations count only active directions and free capacity on completion", async () => {
+  const key = "MIKROTIK_BANDWIDTH_BUDGET_MBPS";
+  const previous = process.env[key];
+  try {
+    await request("/api/bandwidth/save", { job });
+    const saved = store.job(job.id)!;
+    const now = Date.now();
+    const active = {
+      id: "one",
+      job: saved,
+      startedAt: now,
+      finishedAt: null,
+      status: "running" as const,
+      trigger: "manual" as const,
+      txBps: null,
+      rxBps: null,
+      lostPackets: null,
+      message: "",
+    };
+    const second = {
+      ...active,
+      id: "two",
+      job: { ...saved, id: "other", source: "c", destination: "d", direction: "receive" as const },
+    };
+    process.env[key] = "invalid";
+    expect(store.claim(active, "a", "b", now)).toBe(false);
+    process.env[key] = "25";
+    expect(store.claim(active, "a", "b", now)).toBe(true);
+    expect(store.claim(second, "c", "d", now)).toBe(false);
+    store.finish({ ...active, status: "ok", finishedAt: now + 1 });
+    process.env[key] = "10";
+    expect(store.claim(second, "c", "d", now + 2)).toBe(true);
+  } finally {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  }
+});
