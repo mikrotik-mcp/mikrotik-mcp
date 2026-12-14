@@ -27,7 +27,7 @@ All views share the dashboard session, light and dark themes, and colour palette
 | Timeline    | Browse up to 1,000 active records in the Journal, newest first. Choose a project and type, expand a group or jump to a day from Density. Open an event to pin, archive or permanently delete a record.                                                                                                                                                |
 | Overview    | Check totals, active and archived records, importance, entity types and the last 90 days of activity.                                                                                                                                                                                                                                                 |
 | Entities    | Filter up to 500 entities by type, then search within those results. Mentions count active observations. Select a name to open its library or the row to inspect details.                                                                                                                                                                             |
-| Arcs        | Group linked journal records and weekly activity by entity. Optionally generate narrative summaries with a local model.                                                                                                                                                                                                                               |
+| Arcs        | Preview related events, inspect an arc, save local groups or generate summaries with Ollama.                                                                                                                                                                                                                                                          |
 | Lessons     | Compare followed, missed, unrelated and unconfirmed lesson surfaces for the last 1, 7 or 30 days. Open the source record from a row.                                                                                                                                                                                                                  |
 | Adherence   | Inspect daily reads, writes and preparation. The prepare rate counts write days that also had a `memory_prepare` call. Lesson follow-through divides followed decisions by followed plus missed decisions.                                                                                                                                            |
 | Duplicates  | Recompute similarity, keep both records, archive the newer record or confirm a sweep at 0.92 or 0.88. Sweeps skip stable keys, pinned archive targets, protected kinds and previously dismissed pairs.                                                                                                                                                |
@@ -89,7 +89,19 @@ Open **Timeline**. Each row gives the record ID and revision, type, project, a s
 
 **Data boundaries.** The views use the authenticated dashboard API and cover the administrator's workspace. The library's entity selection applies to the knowledge views. Call metrics reflect retained dashboard events. A fresh database can have empty charts.
 
-**Arcs with a local model.** Leave the model field empty for local grouping without generation. To request summaries, enter an installed local Ollama model name and confirm **Generate summaries**. The host calls `127.0.0.1:11434/api/generate` for up to 20 unassigned records from the last 60 days. Each record can join an existing arc in its entity, start a new one or be skipped. Generated summaries are stored separately. Editing, archiving or deleting a member invalidates its summary. The model cannot invoke tools.
+### Narrative arcs
+
+Open **Memory → Arcs**. When no saved local groups are visible, **Preview** shows which events would be grouped together. Opening the page does not save groups or call a model. Each local arc contains at least two active events for the same entity, grouped by journal thread or by calendar week in UTC.
+
+![A preview of nine storylines, an event diagram and the selected gateway’s history using synthetic records](/screenshots/memory-arcs.jpg)
+
+[View Arcs on mobile](/screenshots/memory-arcs-mobile.jpg)
+
+- Search by entity, title or summary. Select a storyline from the list or use the selector on a phone. The dashboard lists up to 200 local groups and 200 generated summaries.
+- Each dot represents one event in chronological order. Curves connect the first event on the page to the others. Dots are equally spaced regardless of elapsed time. Hover or focus to highlight the corresponding entry. Select a dot or row to open the full event. **Previous** and **Next** move through 24 events per page.
+- **Open in library** shows the selected entity. **Refresh arcs** reads the latest groups. **Cluster arcs** asks for confirmation before replacing local groups. It leaves the original events and generated summaries intact.
+
+**Summaries with a local model.** Select **Summarize**, enter an installed local Ollama model name and confirm **Generate summaries**. The host calls `127.0.0.1:11434/api/generate` for up to 20 unassigned records from the last 60 days. Each record can join an existing arc in its entity, start a new one or be skipped. Generated summaries are stored separately. Editing, archiving or deleting a member invalidates its summary. The model cannot invoke tools.
 
 **Recovery.** Restore archived records from the knowledge library. Permanent deletion also removes associated revisions and journal links. If a record changes after you opened it, refresh before retrying.
 

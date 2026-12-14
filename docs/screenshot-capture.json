@@ -376,6 +376,22 @@
       "width": 390
     },
     {
+      "id": "memory-arcs",
+      "fullPage": true,
+      "width": 1316,
+      "viewportHeight": 1194,
+      "height": 1194,
+      "canvasCount": 0
+    },
+    {
+      "id": "memory-arcs-mobile",
+      "fullPage": true,
+      "width": 390,
+      "viewportHeight": 1503,
+      "height": 1503,
+      "canvasCount": 0
+    },
+    {
       "id": "memory-timeline",
       "fullPage": true,
       "canvasCount": 0,

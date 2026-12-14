@@ -2495,6 +2495,8 @@
         "ui/observability/memory-explorer/map-selection.css",
         "ui/observability/memory-explorer/graph.ts",
         "ui/observability/memory-explorer/records.tsx",
+        "ui/observability/memory-explorer/arcs.tsx",
+        "ui/observability/memory-explorer/arcs.css",
         "ui/observability/memory-explorer/journal.ts",
         "ui/observability/memory-explorer/timeline.tsx",
         "ui/observability/memory-explorer/timeline.css",
