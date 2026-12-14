@@ -2652,9 +2652,16 @@
       "detailsReviewed": true,
       "screenshot": true,
       "fullPage": true,
-      "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
-      "reviewedSources": ["ui/observability/feedback.tsx", "src/observability/feedback-routes.ts"],
-      "reviewScope": "Report status, workarounds, disabled feature and optional memory sync."
+      "privacyCheck": "Reviewed an isolated dashboard with synthetic reports and fictional router names.",
+      "reviewedSources": [
+        "ui/observability/feedback.tsx",
+        "ui/observability/feedback.css",
+        "ui/observability/components/ui/kanban-board.tsx",
+        "ui/observability/components/ui/rolling-number.tsx",
+        "ui/observability/components/ui/copy-button.tsx",
+        "src/observability/feedback-routes.ts"
+      ],
+      "reviewScope": "Adaptive board, single and multi-card moves, grouping, filters, queue and memory sync."
     },
     {
       "id": "http-proxy",

@@ -610,10 +610,10 @@
     {
       "id": "feedback",
       "fullPage": true,
-      "height": 990,
-      "width": 1440,
+      "height": 1194,
+      "width": 1542,
       "canvasCount": 0,
-      "viewportHeight": 990
+      "viewportHeight": 1194
     },
     {
       "id": "files",
