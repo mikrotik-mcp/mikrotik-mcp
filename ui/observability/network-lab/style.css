@@ -316,3 +316,17 @@
     font-size: 23px;
   }
 }
+.nl-rings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 16px;
+  text-align: center;
+  padding: 8px 0 16px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.nl-rings svg {
+  max-width: 155px;
+  margin: 0 auto 9px;
+  width: 100%;
+}

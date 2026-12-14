@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "score_service_experience",
+  "type": "object",
+  "properties": {
+    "targetMs": {
+      "default": 150,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 60000
+    },
+    "checks": {
+      "maxItems": 2500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pass", "fail", "unknown"]
+          },
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "UTC epoch milliseconds"
+          },
+          "ms": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000
+          }
+        },
+        "required": ["target", "status", "at", "ms"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["targetMs", "checks"],
+  "additionalProperties": false
+}

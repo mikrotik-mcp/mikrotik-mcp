@@ -4,6 +4,7 @@ import type { FlightRecord } from "../../../src/flight-recorder/model";
 import type { ToolEvent } from "../types";
 import type { PublicCheckSession } from "../../../src/client-check/model";
 import type { MemoryPage } from "../../../src/memory/knowledge";
+import type { ContractRun, ServiceContract } from "../../../src/service-contracts/model";
 export type Source = {
   label: string;
   load: (signal: AbortSignal, device: string) => Promise<Record<string, unknown>>;
@@ -186,5 +187,36 @@ sources.audit_memory_claims = {
         supersededBy: f.supersededBy,
       })),
     };
+  },
+};
+export async function contractChecks(signal: AbortSignal, device: string) {
+  const query = `?device=${encodeURIComponent(device)}`;
+  const { contracts } = await api<{ contracts: ServiceContract[] }>(
+    `/api/service-contracts${query}`,
+    signal,
+  );
+  const checks = [];
+  for (const c of contracts.slice(0, 10)) {
+    const { runs } = await api<{ runs: ContractRun[] }>(
+      `/api/service-contracts/history${query}&id=${encodeURIComponent(c.id)}`,
+      signal,
+    );
+    for (const run of runs.slice(0, 20))
+      for (const check of run.checks)
+        checks.push({
+          target: check.target,
+          at: run.startedAt,
+          status: check.status,
+          ms: check.durationMs,
+        });
+  }
+  if (!checks.length) throw new Error("No saved service contract history.");
+  return checks.slice(0, 2500);
+}
+sources.score_service_experience = {
+  label: "Load service history",
+  router: true,
+  async load(signal, device) {
+    return { checks: await contractChecks(signal, device) };
   },
 };

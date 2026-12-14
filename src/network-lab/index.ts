@@ -8,6 +8,7 @@ import { adaptive } from "./adaptive";
 import { alerts } from "./alerts";
 import { vpn } from "./vpn";
 import { claims } from "./claims";
+import { experience } from "./experience";
 export const labs: Lab[] = [
   tunnel,
   history,
@@ -18,4 +19,5 @@ export const labs: Lab[] = [
   alerts,
   vpn,
   claims,
+  experience,
 ];

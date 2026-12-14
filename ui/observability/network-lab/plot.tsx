@@ -21,6 +21,64 @@ export function Plot({ chart: c }: { chart: Chart }) {
   const x = (i: number) => 58 + 870 * (n === 1 ? 0.5 : i / (n - 1));
   const y = (v: number) => 22 + (202 * (high - v)) / (high - low);
   if (!n) return null;
+  if (c.kind === "rings")
+    return (
+      <PanelScrollArea orientation="vertical" className="nl-bars">
+        <div className="nl-rings">
+          {c.labels.map((l, i) => {
+            const score = c.series[0].values[i];
+            return (
+              <div key={i}>
+                <svg viewBox="0 0 124 120" aria-hidden>
+                  <circle
+                    cx="62"
+                    cy="60"
+                    r="55"
+                    pathLength="100"
+                    fill="none"
+                    stroke="var(--line-2)"
+                    strokeWidth="4"
+                    strokeDasharray=".4 1.6"
+                  />
+                  <circle cx="62" cy="60" r="46" fill="none" stroke="var(--line)" strokeWidth="7" />
+                  <circle
+                    cx="62"
+                    cy="60"
+                    r="46"
+                    fill="none"
+                    stroke={
+                      score === null
+                        ? "transparent"
+                        : score >= 90
+                          ? color(0)
+                          : score >= 70
+                            ? color(3)
+                            : "var(--destructive)"
+                    }
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    pathLength="100"
+                    strokeDasharray={`${score ?? 0} 100`}
+                    transform="rotate(-90 62 60)"
+                  />
+                  <text
+                    x="62"
+                    y="65"
+                    textAnchor="middle"
+                    fill="var(--foreground)"
+                    fontSize="21"
+                    fontWeight="600"
+                  >
+                    {display(score)}
+                  </text>
+                </svg>
+                {l}
+              </div>
+            );
+          })}
+        </div>
+      </PanelScrollArea>
+    );
   if (c.kind === "replay") return <Replay chart={c} />;
   if (c.kind !== "lines")
     return (
