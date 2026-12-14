@@ -5,4 +5,5 @@ import { replay } from "./replay";
 import { operations } from "./operations";
 import { budget } from "./budget";
 import { adaptive } from "./adaptive";
-export const labs: Lab[] = [tunnel, history, replay, operations, budget, adaptive];
+import { alerts } from "./alerts";
+export const labs: Lab[] = [tunnel, history, replay, operations, budget, adaptive, alerts];

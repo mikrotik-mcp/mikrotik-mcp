@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "group_network_alerts",
+  "type": "object",
+  "properties": {
+    "windowSeconds": {
+      "default": 300,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "alerts": {
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "UTC epoch milliseconds"
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "severity": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": ["target", "at", "rule", "severity"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["windowSeconds", "alerts"],
+  "additionalProperties": false
+}

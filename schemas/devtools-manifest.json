@@ -113,7 +113,8 @@
         "replay_network_incident",
         "analyze_agent_operations",
         "plan_resource_budget",
-        "preview_adaptive_sampling"
+        "preview_adaptive_sampling",
+        "group_network_alerts"
       ]
     },
     {
@@ -3292,6 +3293,14 @@
     },
     {
       "name": "preview_adaptive_sampling",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "group_network_alerts",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

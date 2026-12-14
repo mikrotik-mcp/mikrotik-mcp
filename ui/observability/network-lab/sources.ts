@@ -120,3 +120,19 @@ sources.plan_resource_budget = {
   },
 };
 sources.preview_adaptive_sampling = flight;
+sources.group_network_alerts = {
+  label: "Load firing alerts",
+  async load(signal) {
+    const { active } = await api<{
+      active: { id: string; subject: string; severity: string; since: number }[];
+    }>("/api/alerts", signal);
+    return {
+      alerts: active.map((a) => ({
+        target: a.subject,
+        at: a.since,
+        severity: a.severity,
+        rule: a.id,
+      })),
+    };
+  },
+};
