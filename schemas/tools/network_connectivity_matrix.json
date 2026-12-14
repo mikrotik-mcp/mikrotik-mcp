@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "network_connectivity_matrix",
+  "type": "object",
+  "properties": {
+    "asOf": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8640000000000000,
+      "description": "UTC epoch milliseconds"
+    },
+    "maxAgeMinutes": {
+      "default": 60,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 525600
+    },
+    "nodes": {
+      "minItems": 1,
+      "maxItems": 40,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
+    },
+    "edges": {
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "UTC epoch milliseconds"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["pass", "fail", "unknown"]
+          },
+          "rttMs": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000
+          }
+        },
+        "required": ["from", "to", "at", "state"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["asOf", "maxAgeMinutes", "nodes", "edges"],
+  "additionalProperties": false
+}

@@ -21,6 +21,33 @@ export function Plot({ chart: c }: { chart: Chart }) {
   const x = (i: number) => 58 + 870 * (n === 1 ? 0.5 : i / (n - 1));
   const y = (v: number) => 22 + (202 * (high - v)) / (high - low);
   if (!n) return null;
+  if (c.kind === "matrix")
+    return (
+      <PanelScrollArea orientation="both" className="nl-bars">
+        <table className="nl-matrix">
+          <thead>
+            <tr>
+              <th>From ↘ To</th>
+              {c.labels.map((l) => (
+                <th key={l}>{l}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {c.series.map((s, i) => (
+              <tr key={s.label}>
+                <th>{s.label}</th>
+                {s.values.map((v, j) => (
+                  <td key={j} data-result={v} title={`${s.label} → ${c.labels[j]}`}>
+                    {i === j ? "·" : v === 1 ? "Pass" : v === 0 ? "Fail" : "—"}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </PanelScrollArea>
+    );
   if (c.kind === "rings")
     return (
       <PanelScrollArea orientation="vertical" className="nl-bars">

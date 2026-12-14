@@ -330,3 +330,33 @@
   margin: 0 auto 9px;
   width: 100%;
 }
+.nl-matrix {
+  width: 100%;
+  border-spacing: 5px;
+  border-collapse: separate;
+  text-align: center;
+  font: 12px var(--mono);
+}
+.nl-matrix th {
+  padding: 10px;
+  font-weight: 500;
+  max-width: 180px;
+  overflow-wrap: anywhere;
+  min-width: 76px;
+}
+.nl-matrix td {
+  height: 48px;
+  border-radius: 8px;
+  background: var(--glass-2);
+  color: var(--muted-foreground);
+}
+.nl-matrix td[data-result] {
+  color: var(--success);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.nl-matrix td[data-result="0"] {
+  color: var(--destructive);
+}
+.nl-matrix td:hover {
+  outline: 1px solid currentColor;
+}

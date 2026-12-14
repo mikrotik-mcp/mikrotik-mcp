@@ -220,3 +220,23 @@ sources.score_service_experience = {
     return { checks: await contractChecks(signal, device) };
   },
 };
+sources.network_connectivity_matrix = {
+  label: "Load bandwidth history",
+  async load(signal) {
+    const { devices, runs } = await api<BandwidthState>("/api/bandwidth", signal);
+    if (!devices.length) throw new Error("No routers available.");
+    return {
+      nodes: devices.slice(0, 40),
+      edges: runs
+        .filter((r) => r.finishedAt !== null)
+        .map((r) => ({
+          from: r.job.source,
+          to: r.job.destination,
+          at: r.finishedAt,
+          state: r.status === "ok" ? "pass" : "unknown",
+        })),
+      asOf: Date.now(),
+      maxAgeMinutes: 1440,
+    };
+  },
+};
