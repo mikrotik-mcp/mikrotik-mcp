@@ -14,6 +14,13 @@ export function Trials({ submit }: { submit: (data: unknown, label: string) => v
     [open, show] = useState(false),
     [busy, wait] = useState(false),
     [message, status] = useState("");
+  const [results, setResults] = useState<
+    {
+      metric: string;
+      repetitions: number;
+      variants: { name: string; samples: (number | null)[] }[];
+    }[]
+  >([]);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const options = jobs.map((j) => ({ label: j.name, value: j.id }));
@@ -39,8 +46,19 @@ export function Trials({ submit }: { submit: (data: unknown, label: string) => v
     if (busy || !open || a === b || !pair[0] || !pair[1]) return;
     const selected = [pair[0], pair[1]];
     const sequence = schedule(2, repeats);
-    const outcomes: (number | null)[][] = [[], []];
-    const tx = selected[0].direction === "transmit";
+    const metrics =
+      selected[0].direction === "both"
+        ? ["Download", "Upload"]
+        : [selected[0].direction === "transmit" ? "Upload" : "Download"];
+    const reports = metrics.map((metric) => ({
+      metric,
+      repetitions: repeats,
+      variants: selected.map((job, k) => ({
+        name: (k ? "B · " : "A · ") + job.name,
+        samples: [] as (number | null)[],
+      })),
+    }));
+    setResults([]);
     const request = new AbortController();
     controller.current = request;
     const signal = request.signal;
@@ -68,19 +86,13 @@ export function Trials({ submit }: { submit: (data: unknown, label: string) => v
         }
         if (!measured || measured.status !== "ok")
           throw new Error("Run incomplete. Check saved results before continuing.");
-        const value = tx ? measured.txBps : measured.rxBps;
-        outcomes[i].push(value === null ? null : value / 1e6);
-        submit(
-          {
-            metric: tx ? "Upload" : "Download",
-            repetitions: repeats,
-            variants: selected.map((j, k) => ({
-              name: (k ? "B · " : "A · ") + j.name,
-              samples: [...outcomes[k]],
-            })),
-          },
-          "Measured · router average",
-        );
+        for (const result of reports) {
+          const value = result.metric === "Upload" ? measured.txBps : measured.rxBps;
+          result.variants[i].samples.push(value === null ? null : value / 1e6);
+        }
+        const snapshot = structuredClone(reports);
+        setResults(snapshot);
+        submit(snapshot[0], "Measured · router average");
       }
       status("Completed. Verify the actual exits before interpreting gains.");
     } catch (e) {
@@ -140,6 +152,21 @@ export function Trials({ submit }: { submit: (data: unknown, label: string) => v
           )}
         </div>
       </div>
+      {results.length > 0 && !busy && (
+        <div className="nl-caption">
+          <span>Last experiment</span>
+          <div className="nl-actions">
+            {results.map((r) => (
+              <MonitorButton key={r.metric} onClick={() => submit(r, "Measured · router average")}>
+                {r.metric} results
+              </MonitorButton>
+            ))}
+          </div>
+        </div>
+      )}
+      {jobs.length >= 2 && pair[0]?.direction !== pair[1]?.direction && (
+        <p className="nl-note">Choose two jobs with the same traffic direction.</p>
+      )}
       {message && (
         <p role="status" className="nl-note">
           {message}

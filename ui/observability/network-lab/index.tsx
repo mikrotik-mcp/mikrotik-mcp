@@ -300,6 +300,8 @@ function Workspace({ lab }: { lab: Lab }) {
               {state.label === "Example" ? "Example data" : state.label}
             </span>
             {Object.entries(lab.schema.shape).map(([field, raw]) => {
+              if (state.label.startsWith("Measured") && lab.id === "compare_network_experiments")
+                return null;
               const shape = raw instanceof z.ZodDefault ? raw.unwrap() : raw;
               const value = data[field];
               const label = field
