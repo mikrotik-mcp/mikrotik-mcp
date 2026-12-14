@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { ChevronRight, GitBranch } from "lucide-react";
+import { GitBranch } from "lucide-react";
 import {
   MonitorPanel,
   MonitorButton,
-  MonitorSelect,
   MonitorEmpty,
   Metric,
   MetricStrip,
   MonitorSearch,
 } from "../monitoring-ui";
-import { TextInput, Field } from "../kit";
+import { kindColor } from "./graph";
+import { TextInput, Field, RowDrawer, RowMore, RowMenu, DetailList } from "../kit";
 import type { Entity, Stats } from "./shared";
 import { Read, useWorkspace, pct, Rows, Bars, date, Confirm, write } from "./shared";
 
@@ -18,37 +18,43 @@ export function Overview() {
     <Read<Stats> route="stats">
       {({ workspace: { events: e }, graph: g }) => (
         <div className="me-stack">
-          <MetricStrip label="Workspace metrics">
-            <Metric label="Total events" value={e.total} hint={`${e.pinned} pinned`} />
-            <Metric tone="good" label="Active" value={e.active} hint={`${e.archived} archived`} />
-            <Metric
-              label="Mean importance"
-              value={e.mean_importance === null ? "—" : pct(e.mean_importance)}
-            />
-            <Metric label="Entities" value={g.n_entities} hint={`${g.n_edges} connections`} />
-          </MetricStrip>
+          <MonitorPanel title="Workspace" description="At a glance">
+            <MetricStrip label="Workspace metrics" className="mx-overview">
+              <Metric label="Events total" value={e.total} />
+              <Metric label="Active" value={e.active} />
+              <Metric label="Pinned" value={e.pinned} />
+              <Metric label="Archived" value={e.archived} />
+              <Metric label="Mean importance" value={e.mean_importance?.toFixed(2) ?? "—"} />
+              <Metric label="Entities" value={g.n_entities} />
+              <Metric label="Connections" value={g.n_edges} />
+            </MetricStrip>
+          </MonitorPanel>
           <Read<{ series: { day: string; n: number }[]; total: number }> route="activity?days=90">
             {(a) => (
               <Bars
                 items={a.series.map((b) => ({ label: b.day, value: b.n }))}
-                title={`${a.total} events in 90 days`}
+                title="Activity"
+                description={`Records over time · last 90 days · ${a.total} events`}
               />
             )}
           </Read>
-          <MonitorPanel title="Entity kinds">
-            <div className="me-grid">
-              {Object.entries(g.by_kind).map(([kind, n]) => (
-                <div key={kind}>
-                  <div className="me-line">
-                    <strong>{kind}</strong>
-                    {n}
+          <MonitorPanel title="Entity types" description="By entity count">
+            {Object.entries(g.by_kind)
+              .sort((a, b) => b[1] - a[1])
+              .map(([kind, n]) => (
+                <div className="mx-kind" key={kind}>
+                  <span>{kind}</span>
+                  <div>
+                    <i
+                      style={{
+                        width: pct(n / Math.max(1, ...Object.values(g.by_kind))),
+                        background: kindColor(kind),
+                      }}
+                    />
                   </div>
-                  <div className="me-bar">
-                    <i style={{ width: pct(n / g.n_entities) }} />
-                  </div>
+                  <strong>{n}</strong>
                 </div>
               ))}
-            </div>
             {!g.n_entities && <MonitorEmpty compact title="No entities yet" />}
           </MonitorPanel>
         </div>
@@ -56,61 +62,108 @@ export function Overview() {
     </Read>
   );
 }
-const choices = (items: string[], label: string) => [
-  { value: "", label },
-  ...items.map((value) => ({ value, label: value })),
-];
 export function Entities() {
   const [kind, set] = useState(""),
     [query, search] = useState("");
+  const [selected, open] = useState<number>();
   const { openLibrary } = useWorkspace();
   return (
-    <MonitorPanel
-      title="Entities"
-      description="Ordered by mentions in active memories. Select an entity to open its library."
-      extra={
-        <div className="me-actions">
-          <MonitorSearch
-            label="Filter entities"
-            value={query}
-            onChange={search}
-            placeholder="Filter results…"
-          />
-          <Read<Stats> route="stats">
-            {(s) => (
-              <MonitorSelect
-                label="Entity kind"
-                options={choices(Object.keys(s.graph.by_kind), "All kinds")}
-                value={kind}
-                onChange={set}
-              />
-            )}
-          </Read>
-        </div>
-      }
-    >
+    <MonitorPanel title="Entities" description="Top by mentions">
+      <div className="mx-period" role="group" aria-label="Entity kind">
+        <Read<Stats> route="stats">
+          {(s) =>
+            ["", ...Object.keys(s.graph.by_kind)].map((k) => (
+              <MonitorButton size="sm" key={k} aria-pressed={kind === k} onClick={() => set(k)}>
+                {k || "All"}
+              </MonitorButton>
+            ))
+          }
+        </Read>
+        <MonitorSearch
+          label="Filter entities"
+          value={query}
+          onChange={search}
+          placeholder="Filter results…"
+        />
+      </div>
       <Read<Entity[]>
         route={`entities?limit=500${kind ? `&kind=${encodeURIComponent(kind)}` : ""}`}
       >
         {(items) => {
           const rows = items.filter((n) => n.name.toLowerCase().includes(query.toLowerCase()));
+          const current = rows.find((n) => n.id === selected);
           return rows.length ? (
-            <Rows>
-              {rows.map((n) => (
-                <MonitorButton
-                  key={n.id}
-                  variant="ghost"
-                  className="mx-item"
-                  onClick={() => openLibrary(n.name)}
-                >
-                  <strong>{n.name}</strong>
-                  <small>{n.kind}</small>
-                  <small>{date(n.last_seen)}</small>
-                  <b>{n.mentions} mentions</b>
-                  <ChevronRight />
-                </MonitorButton>
-              ))}
-            </Rows>
+            <>
+              <Rows>
+                <table className="mx-table mx-entities">
+                  <thead>
+                    <tr>
+                      {["Kind", "Name", "Mentions", "Last seen", ""].map((k) => (
+                        <th key={k}>{k}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((n) => (
+                      <RowMenu
+                        key={n.id}
+                        title={n.name}
+                        row={n}
+                        onOpen={() => open(n.id)}
+                        copies={[{ label: "Entity name", value: n.name }]}
+                      >
+                        <tr onClick={() => open(n.id)}>
+                          <td>
+                            <i style={{ background: kindColor(n.kind) }} />
+                            {n.kind}
+                          </td>
+                          <th>
+                            <MonitorButton
+                              size="sm"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openLibrary(n.name);
+                              }}
+                            >
+                              {n.name}
+                            </MonitorButton>
+                          </th>
+                          <td>{n.mentions}</td>
+                          <td>{date(n.last_seen)}</td>
+                          <td>
+                            <RowMore />
+                          </td>
+                        </tr>
+                      </RowMenu>
+                    ))}
+                  </tbody>
+                </table>
+              </Rows>
+              <RowDrawer
+                open={!!current}
+                onClose={() => open(undefined)}
+                label="Entity"
+                title={current?.name ?? ""}
+                meta={current?.kind}
+                rowKey={current?.id}
+                storageKey="memory-entity"
+              >
+                {current && (
+                  <>
+                    <DetailList
+                      items={[
+                        { label: "Mentions", value: current.mentions },
+                        { label: "Last seen", value: date(current.last_seen) },
+                      ]}
+                    />
+                    <MonitorButton onClick={() => openLibrary(current.name)}>
+                      Open in library
+                    </MonitorButton>
+                  </>
+                )}
+              </RowDrawer>
+            </>
           ) : (
             <MonitorEmpty compact title="No matching entities" />
           );
@@ -121,15 +174,14 @@ export function Entities() {
 }
 
 export function Arcs() {
+  const { refresh } = useWorkspace();
   const [model, set] = useState(""),
     [confirm, ask] = useState(false);
   return (
-    <MonitorPanel
-      title="Arcs"
-      description="Group linked events and weekly activity by entity. Leave the model blank for local grouping."
-    >
+    <MonitorPanel title="Narrative arcs" description="Storylines across events">
       <div className="me-stack">
         <div className="me-actions">
+          <MonitorButton onClick={refresh}>Refresh</MonitorButton>
           <Field label="Optional local Ollama model">
             <TextInput placeholder="Model name" value={model} onChange={set} />
           </Field>
