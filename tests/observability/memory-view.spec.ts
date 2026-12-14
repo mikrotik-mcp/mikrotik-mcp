@@ -629,6 +629,126 @@ test("lessons bound large reports and leave an unconfirmed rate blank", async ()
   expect(host.textContent).toContain("No confirmed outcomes yet");
 });
 
+const duplicatePair = {
+  id: "83-84-2-3",
+  candidate_ulid: "83-2",
+  new_ulid: "84-3",
+  similarity: 0.8519,
+  event_type: "lesson",
+  candidate_content: "**Keep** primary route",
+  new_content: "**Keep** backup route",
+};
+
+async function showDuplicates(pairs = [duplicatePair]) {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) =>
+    path.endsWith("dedup_candidates?limit=200") ? pairs : original(path, signal),
+  );
+  await render();
+  await click(button("Duplicates"));
+}
+
+test("duplicate review highlights changed words, preserves source and follows the selected pair", async () => {
+  const next = {
+    ...duplicatePair,
+    id: "15-16-2-2",
+    candidate_ulid: "15-2",
+    new_ulid: "16-2",
+    new_content:
+      "[**`check`**] **Feedback #3** (**RESOLVED** in **`1.0`**): **Route changed**. **Resolution:** <script>unsafe</script>",
+  };
+  await showDuplicates([duplicatePair, next]);
+  expect(host.querySelector(".du-dial strong")?.textContent).toBe("85%");
+  expect(host.querySelector(".du-doc strong")?.textContent).toBe("Keep");
+  await click(button("Differences"));
+  expect(Array.from(host.querySelectorAll("mark"), (m) => m.textContent)).toEqual([
+    "primary",
+    "backup",
+  ]);
+  await click(button("Source"));
+  expect(host.querySelector(".du-source")?.textContent).toBe(duplicatePair.candidate_content);
+  await click(button("Preview"));
+  await click(host.querySelector<HTMLElement>(".du-doc")!);
+  expect(button("Archive newer").disabled).toBe(false);
+  await click(host.querySelector<HTMLElement>('[aria-label="Next pair"]')!);
+  expect(host.querySelector(".du-doc :checked")).toBeNull();
+  expect(button("Archive other").disabled).toBe(true);
+  expect(host.querySelector(".du-feedback code")?.textContent).toBe("check");
+  expect(host.querySelector(".du-doc script")).toBeNull();
+  expect(host.textContent).toContain("<script>unsafe</script>");
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Keep both"));
+  expect(postJson).toHaveBeenCalledWith("/api/memory/dashboard/dedup_keep_both", {
+    pending_id: next.id,
+  });
+});
+
+test("archiving requires confirmation and submits the reviewed revisions", async () => {
+  await showDuplicates();
+  expect(button("Archive other").disabled).toBe(true);
+  await click(host.querySelector<HTMLElement>(".du-doc strong")!);
+  await click(button("Archive newer"));
+  await click(button("Cancel"));
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Archive newer"));
+  const confirm = [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      '[role="dialog"] button, [role="alertdialog"] button',
+    ),
+  ].find((el) => el.textContent === "Archive newer");
+  await click(confirm!);
+  expect(postJson).toHaveBeenCalledWith("/api/memory/dashboard/dedup_merge", {
+    pending_id: duplicatePair.id,
+    new_ulid: duplicatePair.new_ulid,
+    canonical_ulid: duplicatePair.candidate_ulid,
+  });
+});
+
+test("either card can be kept and switching views preserves the decision until confirmation", async () => {
+  await showDuplicates();
+  const [original, newer] = host.querySelectorAll<HTMLInputElement>('.du-doc input[type="radio"]');
+  await click(original!);
+  await click(button("Differences"));
+  await click(host.querySelector<HTMLElement>(".du-doc:last-child mark")!);
+  expect(original!.checked).toBe(false);
+  expect(newer!.checked).toBe(true);
+  await click(button("Source"));
+  expect(newer!.checked).toBe(true);
+  await click(button("Archive original"));
+  const dialog = document.querySelector('[role="alertdialog"],[role="dialog"]')!;
+  expect(dialog.textContent).toContain("Keep newer #84 and archive original #83");
+  expect(dialog.textContent).toContain(duplicatePair.candidate_content);
+  await click(button("Cancel"));
+  expect(postJson).not.toHaveBeenCalled();
+  await click(host.querySelector<HTMLElement>(".du-source")!);
+  expect(original!.checked).toBe(true);
+  await click(newer!);
+  await click(button("Archive original"));
+  await click(
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        '[role="alertdialog"] button,[role="dialog"] button',
+      ),
+    ].find((el) => el.textContent === "Archive original")!,
+  );
+  expect(postJson).toHaveBeenCalledTimes(1);
+  expect(postJson).toHaveBeenCalledWith("/api/memory/duplicates", {
+    a: 83,
+    b: 84,
+    leftRevision: 2,
+    rightRevision: 3,
+    action: "keepRight",
+  });
+});
+
+test("a fresh scan is available when the review queue is empty", async () => {
+  await showDuplicates([]);
+  expect(host.textContent).toContain("No duplicate pairs awaiting review");
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Recompute"));
+  expect(postJson).toHaveBeenCalledWith("/api/memory/dashboard/run", { cmd: "dedupe" });
+});
+
 test("vertical navigation keys retain focus across native memory views", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, signal) =>

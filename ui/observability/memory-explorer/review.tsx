@@ -1,11 +1,9 @@
 import { tipProps } from "../kit";
 import { TriangleAlert } from "lucide-react";
 import { PanelScrollArea } from "../dashboard-scroll";
-import { useState } from "react";
-import type { MemoryInsights } from "../../../src/memory/insights";
 import type { adherence } from "../../../src/observability/memory-metrics";
-import { MonitorButton, MonitorEmpty, MonitorPanel, MetricStrip, Metric } from "../monitoring-ui";
-import { Period, Rows, Read, Confirm, pct, write, useWorkspace, useAction } from "./shared";
+import { MonitorEmpty, MetricStrip, Metric } from "../monitoring-ui";
+import { Period, pct } from "./shared";
 
 export function Adherence() {
   return (
@@ -99,127 +97,5 @@ export function Adherence() {
         );
       }}
     </Period>
-  );
-}
-type Pair = ReturnType<MemoryInsights["pairs"]>[number];
-export function Duplicates() {
-  const [choice, choose] = useState<Pair | number>();
-  const [result, report] = useState("");
-  const { inspect } = useWorkspace();
-  const { run, busy, feedback } = useAction();
-  return (
-    <MonitorPanel
-      title="Duplicates"
-      description="Borderline pairs"
-      extra={
-        <div className="me-actions">
-          <MonitorButton
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                report("");
-                await write("run", { cmd: "dedupe" });
-                return "Similarity scan requested.";
-              })
-            }
-          >
-            Recompute
-          </MonitorButton>
-          {[0.92, 0.88].map((n) => (
-            <MonitorButton key={n} disabled={busy} onClick={() => choose(n)}>
-              Sweep ≥ {n}
-            </MonitorButton>
-          ))}
-        </div>
-      }
-    >
-      <div className="me-stack">
-        {feedback}
-        {result && <div role="status">{result}</div>}
-        <Read<Pair[]> route="dedup_candidates?limit=200">
-          {(pairs) =>
-            pairs.length ? (
-              <Rows>
-                {pairs.map((pair) => (
-                  <article key={pair.id} className="mx-entry">
-                    <div className="me-line">
-                      <strong>
-                        {pct(pair.similarity)} match · {pair.event_type}
-                      </strong>
-                      <div className="me-actions">
-                        <MonitorButton
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            run(async () => {
-                              report("");
-                              await write("dedup_keep_both", { pending_id: pair.id });
-                              return "Kept both memories.";
-                            })
-                          }
-                        >
-                          Keep both
-                        </MonitorButton>
-                        <MonitorButton size="sm" disabled={busy} onClick={() => choose(pair)}>
-                          Archive newer
-                        </MonitorButton>
-                      </div>
-                    </div>
-                    <div className="me-columns">
-                      <MonitorButton
-                        variant="ghost"
-                        className="mx-event"
-                        onClick={() => inspect(pair.candidate_ulid)}
-                      >
-                        <small>Original</small>
-                        <span dir="auto">{pair.candidate_content}</span>
-                      </MonitorButton>
-                      <MonitorButton
-                        variant="ghost"
-                        className="mx-event"
-                        onClick={() => inspect(pair.new_ulid)}
-                      >
-                        <small>Newer</small>
-                        <span dir="auto">{pair.new_content}</span>
-                      </MonitorButton>
-                    </div>
-                  </article>
-                ))}
-              </Rows>
-            ) : (
-              <MonitorEmpty compact title="No duplicate pairs awaiting review" />
-            )
-          }
-        </Read>
-        {choice !== undefined && (
-          <Confirm
-            title={typeof choice === "number" ? "Run sweep" : "Archive newer"}
-            danger
-            onCancel={() => choose(undefined)}
-            onConfirm={async () => {
-              if (typeof choice === "number") {
-                const r = await write<{ n_merged: number; n_clusters: number }>("dedup_sweep", {
-                  threshold: choice,
-                });
-                report(`Archived ${r.n_merged} memories across ${r.n_clusters} groups.`);
-              } else {
-                await write("dedup_merge", {
-                  pending_id: choice.id,
-                  new_ulid: choice.new_ulid,
-                  canonical_ulid: choice.candidate_ulid,
-                });
-                report("Archived the newer record.");
-              }
-            }}
-          >
-            {typeof choice === "number"
-              ? `Archive eligible duplicates with similarity of at least ${pct(
-                  choice,
-                )} across the workspace, including pairs outside this list?`
-              : `Keep the original and archive this record? ${choice.new_content}`}
-          </Confirm>
-        )}
-      </div>
-    </MonitorPanel>
   );
 }
