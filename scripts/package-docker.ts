@@ -79,6 +79,8 @@ function retainLicense(dir: string): void {
 
 /** Copy only required package dependencies, failing closed on version clashes. */
 function copyPackage(name: string, from: string): void {
+  // protobufjs lists declarations as dependencies. They have no runtime entry.
+  if (name.startsWith("@types/")) return;
   const entry = createRequire(join(from, "package.json")).resolve(name);
   const dir = packageRoot(entry);
   const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as PackageInfo;
