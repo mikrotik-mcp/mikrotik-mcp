@@ -5,7 +5,8 @@ import { Context, date, pct, useData, useWorkspace, write, Confirm, useAction } 
 import type { Actions, MemoryEvent } from "./shared";
 import { MemoryMap } from "./map";
 import { Timeline } from "./timeline";
-import { Overview, Entities, Arcs } from "./records";
+import { Arcs } from "./arcs";
+import { Overview, Entities } from "./records";
 import { Lessons, Adherence, Duplicates } from "./review";
 import { Performance } from "./performance";
 import { Errors, Ranking, Preferences } from "./insights";

@@ -833,3 +833,45 @@ test("model cards compare revisions explicitly and confirm before replacing or d
     action: "remove",
   });
 });
+
+test("arcs preview stays read-only and selects model and local groups with the same id independently", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  const arc = {
+    id: 1,
+    entity: "edge",
+    title: "edge",
+    started: 1000,
+    ended: 4000,
+    n_events: 2,
+    summary: "Watch link health",
+  };
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("arcs?preview=1"))
+      return [
+        { ...arc, source: "preview" },
+        { ...arc, source: "ollama", title: "Maintenance" },
+      ];
+    if (path.includes("/arc_events?"))
+      return [1, 2].map((n) => ({
+        ulid: `${n}-1`,
+        timestamp: n,
+        content: path.includes("source=preview") ? "Preview fact" : "Model fact",
+        event_type: "fact",
+        top_entities: [{ name: "edge" }],
+      }));
+    return original(path, signal);
+  });
+  await render();
+  await click(button("Arcs"));
+  expect(host.querySelectorAll(".ma-points button")).toHaveLength(2);
+  expect(host.querySelector(".ma-events")?.textContent).toContain("Preview fact");
+  await click(host.querySelectorAll<HTMLElement>(".ma-option")[1]);
+  expect(host.querySelector(".ma-events")?.textContent).toContain("Model fact");
+  expect(host.querySelector(".ma-summary")?.textContent).toContain("Watch link health");
+  await fill(host.querySelector<HTMLInputElement>(".ma-index input")!, "unknown");
+  expect(host.textContent).toContain("No matching arcs");
+  await click(button("Cluster arcs"));
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Cancel"));
+  expect(postJson).not.toHaveBeenCalled();
+});

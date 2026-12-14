@@ -8,7 +8,6 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { useState } from "react";
-import { GitBranch } from "lucide-react";
 import {
   MonitorPanel,
   MonitorButton,
@@ -19,9 +18,9 @@ import {
   Segmented,
 } from "../monitoring-ui";
 import { kindColor } from "./graph";
-import { TextInput, Field, RowDrawer, RowMore, RowMenu, DetailList } from "../kit";
+import { RowDrawer, RowMore, RowMenu, DetailList } from "../kit";
 import type { Entity, Stats } from "./shared";
-import { Read, useWorkspace, pct, Rows, Bars, date, Confirm, write } from "./shared";
+import { Read, useWorkspace, pct, Bars, date } from "./shared";
 
 export function Overview() {
   return (
@@ -186,61 +185,6 @@ export function Entities() {
           );
         }}
       </Read>
-    </MonitorPanel>
-  );
-}
-
-export function Arcs() {
-  const { refresh } = useWorkspace();
-  const [model, set] = useState(""),
-    [confirm, ask] = useState(false);
-  return (
-    <MonitorPanel title="Narrative arcs" description="Storylines across events">
-      <div className="me-stack">
-        <div className="me-actions">
-          <MonitorButton onClick={refresh}>Refresh</MonitorButton>
-          <Field label="Optional local Ollama model">
-            <TextInput placeholder="Model name" value={model} onChange={set} />
-          </Field>
-          <MonitorButton icon={<GitBranch />} onClick={() => ask(true)}>
-            {model.trim() ? "Generate summaries" : "Cluster arcs"}
-          </MonitorButton>
-        </div>
-        {confirm && (
-          <Confirm
-            title={model.trim() ? "Generate summaries" : "Cluster arcs"}
-            onCancel={() => ask(false)}
-            onConfirm={async () => {
-              await write("run", { cmd: "arcs", model: model.trim() || undefined });
-            }}
-          >
-            {model.trim()
-              ? `Send event text to the local Ollama model ${model.trim()} and save the summaries?`
-              : "Rebuild local groups from current events?"}
-          </Confirm>
-        )}
-        <Read<{ title: string; id: string; n_events: number; summary: string }[]> route="arcs">
-          {(rows) =>
-            rows.length ? (
-              <Rows>
-                {rows.map((a) => (
-                  <article className="mx-entry" key={a.id}>
-                    <div className="me-line">
-                      <strong>{a.title}</strong>
-                      <small>{a.n_events} events</small>
-                    </div>
-                    <p dir="auto">{a.summary}</p>
-                  </article>
-                ))}
-              </Rows>
-            ) : (
-              <MonitorEmpty compact title="No arcs yet">
-                Cluster events to see their history together.
-              </MonitorEmpty>
-            )
-          }
-        </Read>
-      </div>
     </MonitorPanel>
   );
 }
