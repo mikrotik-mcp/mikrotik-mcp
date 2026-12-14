@@ -136,6 +136,16 @@ For optional image search, install CLIP and turn on image indexing. **Attach ima
 
 ### Models & indexes
 
+When the MCP host starts with missing local models, **Set up memory** opens on the dashboard. The three steps track model files, memory vectors and the tool catalog. One file set can serve both memory and tool search. Optional models stay in the catalog until you enable their features.
+
+1. Choose **Download** for each required profile, one at a time. Downloads start only on request. For an offline host, expand **Offline import instructions**, copy the indicated revision to the host and select **Import**.
+2. Follow the file name, bytes, elapsed time and average speed. Remaining time and the estimated finish in local time appear once enough bytes have arrived. They cover the transfer only. The host checks file sizes and SHA-256 before activation. **Cancel transfer** stops the transfer. **Retry download** starts it again.
+3. Wait for the memory and tool counters to finish. During startup the client receives a retry time. A declined call has not run and must be submitted again. **Close** dismisses the dialog in this tab for this host session. Return to **Models & indexes** to continue. If manual intervention is needed, **Allow calls without waiting** lets this server session proceed with potentially limited search.
+
+![Model installation on a sample host with transfer rate, remaining time and estimated finish](/screenshots/memory-model-setup.jpg)
+
+The page keeps the last transfer for each profile until the host restarts or the model is removed. Completed transfers show their duration and finish time. Filter local models by availability. The storage bar uses the color of each profile to show its share of the configured model quota.
+
 Install **MiniLM · Multilingual** for the default configuration, then choose **Test & warm**. Local inference runs on CPU in a Bun worker. The disk and process figures describe the host, including other MCP activity. Changing the memory profile queues a new generation. **Serving** identifies the index currently in use. The previous generation remains available for rollback. Tool search has a separate cache and rebuild action.
 
 Pause, resume or cancel an index build. Failed batches back off and stop after four attempts. Use **Retry** after fixing the provider or files. Rebuild if a cancelled profile should run again. Releasing a worker frees its model until the next request. Removing files requires confirmation and leaves the knowledge database intact. If the requested profile is unavailable, inspect **Recall lab** for the actual retrieval path. Progress messages carry an invalidation signal only.
