@@ -64,7 +64,11 @@ test("Memory dashboard contract projects live knowledge, handles concurrency and
       note: "Checked counters",
     });
     expect(await call("lessons")).toMatchObject({ follow_rate: 1, total_surfaces: 1 });
-    expect(await call("adherence")).toMatchObject({ lesson_followthrough: 1 });
+    expect(await call("adherence")).toMatchObject({
+      lesson_followthrough: 1,
+      lesson_followed: 1,
+      lesson_missed: 0,
+    });
     expect(await call("stats")).toMatchObject({
       workspace: { events: { active: 2 } },
       graph: { n_entities: 2, n_edges: 1 },

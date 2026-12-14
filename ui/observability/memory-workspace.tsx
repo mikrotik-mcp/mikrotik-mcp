@@ -1248,6 +1248,7 @@ export function MemoryView({
           tab={tab}
           lessonDays={lessonDays}
           setLessonDays={setLessonDays}
+          openLessons={() => setTab("lessons")}
           entity={entity}
           mapQuery={mapQuery}
           openModels={() => setTab("models")}

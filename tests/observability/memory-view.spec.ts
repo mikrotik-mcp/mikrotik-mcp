@@ -851,8 +851,10 @@ test("adherence changes all six metrics and the daily breakdown together", async
       read_calls: populated ? 27 : 0,
       write_calls: populated ? 20 : 0,
       read_write_ratio: populated ? 1.35 : 0,
-      lesson_surfaces: 0,
-      lesson_followthrough: 0,
+      lesson_surfaces: populated ? 12 : 0,
+      lesson_followed: populated ? 3 : 0,
+      lesson_missed: populated ? 1 : 0,
+      lesson_followthrough: populated ? 0.75 : 0,
       prepare_rate: populated ? 0.5 : 0,
       prepare_calls: populated ? 1 : 0,
       series: populated
@@ -866,18 +868,63 @@ test("adherence changes all six metrics and the daily breakdown together", async
   await render();
   await click(button("Adherence"));
   const cards = () =>
-    Array.from(host.querySelectorAll(".mx-adh .monitor-metric-value"), (n) => n.textContent);
-  expect(cards()).toEqual(["50%", "1.35", "0%", "1", "27", "20"]);
+    Array.from(host.querySelectorAll(".adh-rates strong, .adh-totals dd"), (n) => n.textContent);
+  expect(cards()).toEqual(["50%", "75%", "27", "20", "1", "1.35"]);
+  expect(host.textContent).toContain("1 of 2 write days");
+  expect(host.textContent).toContain("3 of 4 confirmed");
+  expect(host.textContent).toContain("12 appearances");
   expect(host.querySelectorAll("[data-prepared=true]")).toHaveLength(1);
-  expect(Array.from(host.querySelectorAll(".mx-columns b"), (n) => n.textContent)).toEqual([
+  expect(Array.from(host.querySelectorAll(".adh-columns b"), (n) => n.textContent)).toEqual([
     "16",
     "31",
   ]);
+  expect(host.querySelector(".adh-day")?.textContent).toContain("No preparation");
+  await click(host.querySelector<HTMLButtonElement>(".adh-columns button")!);
+  expect(host.querySelector(".adh-day")?.textContent).toContain("Prepared");
+  await click(button("View 1 day without prep"));
+  expect(host.querySelectorAll(".adh-columns button")).toHaveLength(1);
+  expect(cards()).toEqual(["50%", "75%", "15", "16", "0", "0.94"]);
+  await click(button("Show all days"));
+  expect(host.querySelectorAll(".adh-columns button")).toHaveLength(2);
+  await click(button("View 1 day without prep"));
   await click(button("30 days"));
   expect(button("30 days").getAttribute("aria-checked")).toBe("true");
-  expect(cards()).toEqual(["0%", "—", "0%", "0", "0", "0"]);
-  expect(host.querySelector(".mx-columns")).toBeNull();
+  expect(cards()).toEqual(["—", "—", "0", "0", "0", "—"]);
+  expect(host.querySelector(".adh-columns")).toBeNull();
   expect(host.textContent).toContain("No memory calls in this period");
+  await click(button("7 days"));
+  expect(host.querySelectorAll(".adh-columns button")).toHaveLength(2);
+});
+
+test("adherence distinguishes missing outcomes from misses and shares the Lessons period", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.includes("/dashboard/lessons?")) return { per_lesson: [] };
+    if (!path.includes("/dashboard/adherence?")) return original(path, signal);
+    return {
+      read_calls: 2,
+      write_calls: 0,
+      prepare_calls: 1,
+      prepare_rate: 0,
+      lesson_surfaces: 8,
+      lesson_followed: 0,
+      lesson_missed: path.endsWith("days=1") ? 1 : 0,
+      lesson_followthrough: 0,
+      series: [{ day: "2026-12-10", read: 2, write: 0, prepare: 1 }],
+    };
+  });
+  await render();
+  await click(button("Adherence"));
+  expect(host.textContent).toContain("No confirmed outcomes");
+  expect(host.querySelector(".adh-follow strong")?.textContent).toBe("—");
+  expect(host.querySelector(".adh-prepare strong")?.textContent).toBe("—");
+  expect(host.querySelector(".adh-prepare button")).toBeNull();
+  await click(button("1 day"));
+  expect(host.querySelector(".adh-follow strong")?.textContent).toBe("0%");
+  await click(button("Review lessons"));
+  expect(button("Lessons").getAttribute("aria-selected")).toBe("true");
+  expect(button("1 day").getAttribute("aria-checked")).toBe("true");
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("lessons?days=1"))).toBe(true);
 });
 
 test("entity filters keep the shared table in a single scroll viewport", async () => {

@@ -1,0 +1,415 @@
+.adh-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  container: adherence / inline-size;
+  --adh-pad: clamp(16px, 3cqi, 32px);
+  gap: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.adh-page :is(h2, h3, p, dl, dd) {
+  margin: 0;
+}
+.adh-head,
+.adh-page h3,
+.adh-day,
+.adh-notes,
+.adh-day strong,
+.adh-totals dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.adh-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.adh-head h2 {
+  font-size: 26px;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+}
+.adh-head p,
+.adh-rates p {
+  margin-top: 5px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.adh-page h3 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
+}
+.adh-summary,
+.adh-activity {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  overflow: clip;
+  background: var(--card);
+}
+.adh-summary {
+  display: grid;
+  grid-template-columns: minmax(265px, 38%) 1fr;
+  align-items: center;
+  padding-right: var(--adh-pad);
+  column-gap: 1.5%;
+  background:
+    radial-gradient(
+      ellipse at 9% 0%,
+      color-mix(in srgb, var(--success) 8%, transparent),
+      transparent 50%
+    ),
+    radial-gradient(
+      ellipse at 26% 110%,
+      color-mix(in srgb, var(--entity-3) 9%, transparent),
+      transparent 54%
+    ),
+    var(--card);
+}
+.adh-rings {
+  display: grid;
+  place-items: center;
+  position: relative;
+  align-self: stretch;
+  padding: 18px 0;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--chart-1) 9%, transparent),
+    transparent
+  );
+}
+.adh-rings::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, var(--line-2) 0.8px, transparent 1px) center/14px 14px;
+  mask-image: radial-gradient(ellipse, transparent 41%, black 68%, transparent 99%);
+}
+.adh-rings svg {
+  position: relative;
+  width: clamp(220px, 26cqi, 263px);
+  max-width: 90%;
+}
+.adh-arc {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 34%, transparent));
+}
+.adh-prepare {
+  --accent-ring: var(--success);
+}
+.adh-follow {
+  --accent-ring: var(--entity-3);
+}
+.adh-rings g,
+.adh-rates strong,
+.adh-rates .monitor-btn[data-variant="ghost"] {
+  color: var(--accent-ring);
+}
+.adh-rings g[stroke] {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--chart-1) 40%, transparent));
+}
+.adh-rates > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 21px 0;
+}
+.adh-rates > div + div {
+  border-top: 1px solid var(--line);
+}
+.adh-rates h3::before {
+  content: "";
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 3px solid var(--accent-ring);
+}
+.adh-rates strong {
+  font-size: clamp(32px, 4.4cqi, 48px);
+  letter-spacing: -0.055em;
+  line-height: 1;
+  font-weight: 600;
+}
+.adh-rates .monitor-btn[data-variant="ghost"] {
+  margin: 8px 0 -3px -8px;
+  font-weight: 550;
+}
+.adh-activity {
+  padding: var(--adh-pad);
+  --adh-plot: 150px;
+  --adh-top: 29px;
+}
+.adh-head > span,
+.adh-notes,
+.adh-totals dt,
+.adh-day {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.adh-activity .adh-head {
+  min-height: 28px;
+}
+.adh-activity .adh-head svg,
+.adh-axis {
+  color: var(--muted-foreground);
+}
+.adh-activity .adh-totals {
+  margin: 20px 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px 0;
+}
+.adh-totals > div + div {
+  padding-left: var(--adh-pad);
+  border-left: 1px solid var(--line);
+}
+.adh-totals dt {
+  gap: 7px;
+}
+.adh-totals dt::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--chart-1);
+}
+.adh-totals > div:nth-child(2) dt::before {
+  background: var(--chart-3);
+}
+.adh-totals > div:nth-child(3) dt::before {
+  height: 4px;
+  width: 13px;
+  background: var(--success);
+}
+.adh-totals > div:last-child dt::before {
+  display: none;
+}
+.adh-totals dd {
+  font-size: 26px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  margin-top: 3px;
+}
+.adh-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}
+.adh-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  font: 11px/1 var(--font-mt);
+  margin-top: calc(var(--adh-top) - 5.5px);
+  height: calc(var(--adh-plot) + 11px);
+}
+.adh-columns {
+  display: flex;
+  position: relative;
+  height: calc(var(--adh-plot) + var(--adh-top) + 54px);
+  padding-bottom: 11px;
+}
+.adh-columns::before {
+  content: "";
+  position: absolute;
+  inset: var(--adh-top) 0 auto;
+  height: calc(var(--adh-plot) + 1px);
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--line),
+    var(--line) 1px,
+    transparent 1px,
+    transparent calc(var(--adh-plot) / 3)
+  );
+}
+.adh-columns button {
+  flex: 1;
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  border-radius: 10px;
+  padding: var(--adh-top) 0 43px;
+  font: 11px/1.3 var(--font-mt);
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+.adh-columns button:hover {
+  background: color-mix(in srgb, var(--chart-1) 6%, transparent);
+}
+.adh-columns button[aria-pressed="true"] {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--chart-1) 5%, transparent),
+    color-mix(in srgb, var(--chart-1) 11%, transparent)
+  );
+  color: var(--foreground);
+}
+.adh-columns button:only-child {
+  max-width: 180px;
+  margin: auto;
+  height: 100%;
+}
+.adh-columns button:focus-visible,
+.adh-activity:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.adh-stack {
+  display: flex;
+  width: min(48%, 52px);
+  flex-direction: column;
+  position: relative;
+}
+.adh-stack i {
+  background: var(--chart-1);
+  border-radius: 1px 1px 3px 3px;
+}
+.adh-stack i:first-of-type {
+  background: var(--chart-3);
+  border-radius: 5px 5px 1px 1px;
+}
+.adh-stack b {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  align-self: center;
+  font-weight: 550;
+  color: var(--foreground);
+}
+.adh-marker {
+  position: absolute;
+  bottom: 31px;
+  height: 4px;
+  border-radius: 4px;
+  width: min(48%, 52px);
+  background: var(--line-2);
+}
+.adh-marker[data-prepared="true"] {
+  background: var(--success);
+}
+.adh-columns time {
+  position: absolute;
+  bottom: 8px;
+  white-space: nowrap;
+}
+.adh-day {
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--chart-1) 6%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  gap: 8px 18px;
+}
+.adh-day time,
+.adh-day strong {
+  font-weight: 550;
+  color: var(--foreground);
+}
+.adh-day strong {
+  margin-left: auto;
+  gap: 6px;
+  color: var(--muted-foreground);
+}
+.adh-day [data-status="Prepared"] {
+  color: var(--success);
+}
+.adh-day [data-status="No preparation"] {
+  color: var(--warning);
+}
+.adh-notes {
+  align-items: flex-start;
+  line-height: 1.65;
+  margin-top: 15px;
+  overflow-wrap: anywhere;
+}
+.adh-notes svg {
+  margin-top: 2px;
+  flex: none;
+}
+.adh-notes code {
+  font: 11px var(--font-mt);
+  color: var(--foreground);
+}
+@container adherence (max-width:710px) {
+  .adh-summary {
+    grid-template-columns: 1fr;
+    padding: 0 var(--adh-pad);
+  }
+  .adh-rings {
+    padding-bottom: 0;
+  }
+  .adh-rings svg {
+    width: 192px;
+  }
+  .adh-rates > div {
+    padding: 16px 0;
+  }
+  .adh-day strong {
+    order: -1;
+    margin-left: 0;
+  }
+  .adh-day time {
+    order: -2;
+    flex: 1;
+  }
+  .adh-day::before {
+    content: "";
+    flex-basis: 100%;
+    height: 0;
+  }
+}
+@container adherence (max-width:520px) {
+  .adh-activity .adh-totals {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .adh-totals > div:nth-child(3) {
+    padding: 0;
+    border: 0;
+  }
+  .adh-page h3 {
+    font-size: 15px;
+  }
+  .adh-rates > div {
+    position: relative;
+    display: block;
+  }
+  .adh-rates strong {
+    position: absolute;
+    inset: 16px 0 auto auto;
+    font-size: 23px;
+  }
+  .adh-rates h3 {
+    min-height: 26px;
+    padding-right: 68px;
+  }
+  .adh-day {
+    column-gap: 11px;
+    padding: 12px 10px;
+  }
+  .adh-day span {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .adh-arc {
+    animation: adh-sweep 0.8s cubic-bezier(0.22, 0.7, 0.32, 1) backwards;
+  }
+  .adh-stack i {
+    transition: filter 0.15s;
+  }
+  .adh-columns button:hover i {
+    filter: brightness(1.13);
+  }
+  @keyframes adh-sweep {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+}

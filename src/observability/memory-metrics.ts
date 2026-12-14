@@ -51,6 +51,8 @@ export function adherence(store: EventStore | null, memory: MemoryInsights, days
     prepare_rate: writes.length ? writes.filter((b) => b.prepare).length / writes.length : 0,
     read_write_ratio: write ? read / write : 0,
     lesson_surfaces: lessons.total_surfaces,
+    lesson_followed: lessons.followed,
+    lesson_missed: lessons.ignored,
     lesson_followthrough: lessons.follow_rate,
   };
 }

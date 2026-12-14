@@ -50,9 +50,9 @@ Select a node or focus it and press **Enter** or **Space**. The selection panel 
 
 #### Adherence
 
-Choose **1 day**, **7 days** or **30 days**. The six metrics and the daily chart use the same time window. Blue marks reads and amber marks writes. Hover or focus a column for the exact counts. The teal strip marks a UTC day with at least one preparation. Preparations count as reads, so the strip adds nothing to the column height. Days without recorded calls have no column.
+Choose **1 day**, **7 days** or **30 days**. The outer ring shows how many write days included a `memory_prepare` call. The inner ring shows the share of confirmed lesson outcomes marked as followed. A dash means there were no write days or no confirmed outcomes for that rate. **Review lessons** opens the same time range in Lessons.
 
-The prepare rate measures whether preparation happened on a write day. It cannot establish the order of those calls. A dash in the read/write ratio means no writes were recorded. Check **Lessons** for the number of confirmed outcomes behind the follow-through percentage.
+Select a column to inspect one active UTC day. Blue marks reads and amber marks writes. A teal strip indicates at least one preparation, which also counts as a read. The chart cannot establish whether a preparation preceded a write. Use **View days without prep** to restrict the chart and its totals to write days without a preparation. Both rings continue to show the full period.
 
 ![Memory adherence metrics, daily calls and preparation indicators with sample data](/screenshots/memory-adherence.jpg)
 

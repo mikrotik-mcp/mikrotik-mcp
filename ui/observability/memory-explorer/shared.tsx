@@ -51,6 +51,7 @@ export interface Stats {
 export interface Actions {
   lessonDays: number;
   setLessonDays: (days: number) => void;
+  openLessons: () => void;
   entity?: string;
   version: number;
   refresh: () => void;
