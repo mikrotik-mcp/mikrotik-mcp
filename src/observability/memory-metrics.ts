@@ -1,4 +1,4 @@
-/** PMB dashboard rollups adapted from oleksiijko/pmb (Apache-2.0). Times on the wire use seconds. */
+/** Dashboard rollups adapted under Apache-2.0, see third-party/memory-dashboard. Times on the wire use seconds. */
 import type { MemoryInsights } from "../memory/insights";
 import type { EventStore } from "./store";
 
@@ -43,7 +43,7 @@ export function adherence(store: EventStore | null, memory: MemoryInsights, days
     lesson_followthrough: lessons.follow_rate,
   };
 }
-/** Match PMB's 30-second gap for grouping a burst of MCP calls into one turn. */
+/** Use a 30-second gap for grouping a burst of MCP calls into one turn. */
 export function performanceReport(store: EventStore | null, memory: MemoryInsights, hours: number) {
   const rows = calls(store, hours);
   const tools = new Map<string, { values: number[]; errors: number }>();

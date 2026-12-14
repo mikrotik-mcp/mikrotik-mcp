@@ -1,4 +1,4 @@
-/** Dashboard protocol adapted from PMB's dashboard/server.py, Apache-2.0. */
+/** Dashboard protocol adapted from the upstream server, see third-party/memory-dashboard. */
 import { z } from "zod";
 import { settings } from "../embeddings/runtime";
 import { defaults, EngineSchema } from "../embeddings/settings";

@@ -10,7 +10,7 @@ import { adherence, performanceReport } from "../../src/observability/memory-met
 import { RememberSchema } from "../../src/memory/knowledge";
 import type { EventStore } from "../../src/observability/store";
 
-test("PMB dashboard contract projects live knowledge, handles concurrency and isolates commands", async () => {
+test("Memory dashboard contract projects live knowledge, handles concurrency and isolates commands", async () => {
   const before = getConfig();
   closeMemoryStore();
   setConfig(
@@ -99,7 +99,7 @@ test("PMB dashboard contract projects live knowledge, handles concurrency and is
   }
 });
 
-test("PMB sweeps respect explicit keep-both decisions and turn rollups use real timestamps", async () => {
+test("Memory sweeps respect explicit keep-both decisions and turn rollups use real timestamps", async () => {
   const s = await openMemoryStore(":memory:", async (_, texts) =>
     texts.map(() => {
       const v = new Float32Array(384);
