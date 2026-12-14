@@ -126,6 +126,19 @@ test("Memory dashboard contract projects live knowledge, handles concurrency and
     await call(`delete/${items[1].ulid}`, { hard: true });
     expect(await call("events")).toHaveLength(0);
     expect(await call("arcs")).toHaveLength(0);
+    for (const expired of [true, false]) {
+      s.remember(
+        RememberSchema.parse({
+          entityName: "lab",
+          content: expired ? "Old lease" : "Current lease",
+          pinned: true,
+          expiresAt: expired ? Date.now() - 1000 : null,
+        }),
+      );
+    }
+    expect(await call("stats")).toMatchObject({
+      workspace: { events: { active: 1, pinned: 1, archived: 1, total: 3 } },
+    });
   } finally {
     closeMemoryStore();
     setConfig(before);

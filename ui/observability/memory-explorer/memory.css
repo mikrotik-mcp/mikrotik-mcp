@@ -393,31 +393,9 @@
   .mx-table thead th {
     color: var(--text-secondary);
   }
-  .mx-bars,
-  .mx-bars > div,
   .mx-meter {
     display: flex;
     align-items: end;
-    gap: 2px;
-  }
-  .mx-bars {
-    height: 120px;
-    margin-bottom: 8px;
-  }
-  .mx-bars > div {
-    height: 100%;
-    flex: 1;
-  }
-  .mx-bars i {
-    width: 100%;
-    min-height: 1px;
-    border-radius: 4px 4px 0 0;
-    background: linear-gradient(var(--sig), var(--sig-soft));
-  }
-  .mx-bars > div:hover {
-    background: var(--glass-2);
-  }
-  .mx-meter {
     height: 5px;
     width: 100%;
     border-radius: 6px;

@@ -20,9 +20,6 @@ import {
 } from "lucide-react";
 import {
   MonitorButton,
-  MonitorPanel,
-  MetricStrip,
-  Metric,
   MonitorEmpty,
   MonitorNote,
   MonitorSearch,
@@ -32,59 +29,8 @@ import {
 import { RowDrawer, RowMore, RowMenu, DetailList, tipProps } from "../kit";
 import { glyphs, RecentEvents } from "./map-selection";
 import type { Entity, Stats, MemoryEvent } from "./shared";
-import { Read, useWorkspace, useData, date, pct, Bars } from "./shared";
+import { Read, useWorkspace, useData, date } from "./shared";
 import "./entities.css";
-import { kindColor } from "./graph";
-
-export function Overview() {
-  return (
-    <Read<Stats> route="stats">
-      {({ workspace: { events: e }, graph: g }) => (
-        <div className="me-stack">
-          <MonitorPanel title="Workspace" description="At a glance">
-            <MetricStrip label="Workspace metrics" className="mx-overview">
-              <Metric label="Events total" value={e.total} />
-              <Metric label="Active" value={e.active} />
-              <Metric label="Pinned" value={e.pinned} />
-              <Metric label="Archived" value={e.archived} />
-              <Metric label="Mean importance" value={e.mean_importance?.toFixed(2) ?? "—"} />
-              <Metric label="Entities" value={g.n_entities} />
-              <Metric label="Connections" value={g.n_edges} />
-            </MetricStrip>
-          </MonitorPanel>
-          <Read<{ series: { day: string; n: number }[]; total: number }> route="activity?days=90">
-            {(a) => (
-              <Bars
-                items={a.series.map((b) => ({ label: b.day, value: b.n }))}
-                title="Activity"
-                description={`Records over time · last 90 days · ${a.total} events`}
-              />
-            )}
-          </Read>
-          <MonitorPanel title="Entity types" description="By entity count">
-            {Object.entries(g.by_kind)
-              .sort((a, b) => b[1] - a[1])
-              .map(([kind, n]) => (
-                <div className="mx-kind" key={kind}>
-                  <span>{kind}</span>
-                  <div>
-                    <i
-                      style={{
-                        width: pct(n / Math.max(1, ...Object.values(g.by_kind))),
-                        background: kindColor(kind),
-                      }}
-                    />
-                  </div>
-                  <strong>{n}</strong>
-                </div>
-              ))}
-            {!g.n_entities && <MonitorEmpty compact title="No entities yet" />}
-          </MonitorPanel>
-        </div>
-      )}
-    </Read>
-  );
-}
 
 const orderOptions = [
   { value: "mentions", label: "Most mentions" },

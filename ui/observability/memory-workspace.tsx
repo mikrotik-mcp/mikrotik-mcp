@@ -1260,12 +1260,14 @@ export function MemoryView({
           clearQuery={() => setMapQuery("")}
           version={version}
           refresh={refresh}
-          openLibrary={(name) => {
+          openLibrary={(name, filter = "active") => {
             selectEntity(name);
+            setEntitySearch("");
+            setEntityOffset(0);
             setQuery("");
             setKind("all");
             setScopeFilter("all");
-            showState("active");
+            showState(filter);
           }}
         />
       )}

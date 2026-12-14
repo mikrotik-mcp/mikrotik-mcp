@@ -73,12 +73,13 @@ export class MemoryInsights {
  revision INTEGER NOT NULL,cluster INTEGER NOT NULL);`);
   }
   stats() {
+    const now = Date.now();
     const events = this.db
       .query(`SELECT count(*) total,count(*) FILTER(WHERE ${active}) active,
- count(*) FILTER(WHERE status='archived') archived,count(*) FILTER(WHERE pinned=1 AND status='active') pinned,
+ count(*) FILTER(WHERE status='archived') archived,count(*) FILTER(WHERE pinned=1 AND ${active}) pinned,
  avg(coalesce((SELECT importance FROM memory_events WHERE observation_id=o.id ORDER BY rowid DESC LIMIT 1),o.confidence)) mean_importance,
  max(updated_at) updated FROM observations o`)
-      .get(Date.now());
+      .get(now, now);
     const groups = this.db
       .query("SELECT entity_type kind,count(*) n FROM entities GROUP BY entity_type")
       .all() as { kind: string; n: number }[];

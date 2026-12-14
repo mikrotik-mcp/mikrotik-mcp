@@ -842,6 +842,93 @@ test("the shell rail searches the map from every page and releases its portal on
   }
 });
 
+function mockOverview(empty = false) {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("/dashboard/stats"))
+      return {
+        workspace: {
+          events: empty
+            ? { total: 0, active: 0, archived: 0, pinned: 0, mean_importance: null }
+            : { total: 8, active: 5, archived: 2, pinned: 3, mean_importance: 0.812 },
+        },
+        graph: empty
+          ? { n_entities: 0, n_edges: 0, by_kind: {} }
+          : { n_entities: 4, n_edges: 2, by_kind: { site: 1, device: 3 } },
+      };
+    if (path.includes("/dashboard/activity?")) {
+      const days = Number(path.split("days=")[1]);
+      return {
+        total: empty ? 0 : 5,
+        peak: empty ? 0 : 4,
+        series: Array.from({ length: days }, (_, i) => ({
+          day: new Date(Date.UTC(2026, 11, 14 - days + 1 + i)).toISOString().slice(0, 10),
+          n: empty ? 0 : i === 0 ? 1 : i === 2 ? 4 : 0,
+        })),
+      };
+    }
+    if (path.endsWith("/dashboard/events?limit=4") || path.includes("/dashboard/entities?"))
+      return [];
+    return original(path, signal);
+  });
+}
+
+test("workspace activity links daily counts to the running total and resets the cursor on period change", async () => {
+  mockOverview();
+  await render();
+  await click(button("Overview"));
+  const cursor = () =>
+    host.querySelector<HTMLInputElement>('[aria-label="Inspect activity by day"]')!;
+  expect(host.querySelector(".ov-importance strong")?.textContent).toBe("0.81");
+  expect(cursor().max).toBe("89");
+  expect(cursor().getAttribute("aria-valuetext")).toBe("2026-12-14 UTC, 0 added, 5 so far");
+  await click(host.querySelector<HTMLButtonElement>(".ov-stats button")!);
+  expect(cursor().value).toBe("2");
+  await fill(cursor(), "1");
+  expect(cursor().getAttribute("aria-valuetext")).toContain("0 added, 1 so far");
+  await click(button("7 days"));
+  expect(cursor().max).toBe("6");
+  expect(cursor().value).toBe("6");
+  expect(host.querySelector(".ov-columns")?.children).toHaveLength(7);
+});
+
+test("workspace opens the matching entity kind and library status", async () => {
+  mockOverview();
+  await render();
+  await click(button("Overview"));
+  expect(host.querySelector(".ov-count")?.textContent).toContain("8");
+  expect(host.querySelector("[data-state=expired] b")?.textContent).toBe("1");
+  await click(host.querySelector<HTMLButtonElement>(".ov-type")!);
+  expect(button("device").getAttribute("aria-checked")).toBe("true");
+  expect(
+    vi.mocked(api).mock.calls.some(([path]) => path.endsWith("entities?limit=500&kind=device")),
+  ).toBe(true);
+  await click(button("Overview"));
+  await click(host.querySelector<HTMLButtonElement>('.ov-states [data-state="pinned"]')!);
+  expect(
+    vi
+      .mocked(api)
+      .mock.calls.some(
+        ([path]) => path.startsWith("/api/memory/facts?") && path.includes("state=pinned"),
+      ),
+  ).toBe(true);
+  expect(postJson).not.toHaveBeenCalled();
+});
+
+test("empty workspace keeps activity ranges and library navigation available", async () => {
+  mockOverview(true);
+  await render();
+  await click(button("Overview"));
+  expect(host.querySelector(".ov-importance strong")?.textContent).toBe("—");
+  expect(host.textContent).toContain("No active memories");
+  expect(host.textContent).toContain("No entities yet");
+  await click(button("30 days"));
+  expect(host.textContent).toContain("No memories added in this period");
+  expect(host.querySelector(".ov-scrub")).toBeNull();
+  await click(host.querySelector<HTMLButtonElement>(".ov-head button:last-child")!);
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.includes("state=all"))).toBe(true);
+});
+
 test("adherence changes all six metrics and the daily breakdown together", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, signal) => {

@@ -48,6 +48,16 @@ Select a node or focus it and press **Enter** or **Space**. The selection panel 
 
 ![Map selection showing a sample gateway and its recent activity, decision, goal and lesson](/screenshots/memory-map-selection.jpg)
 
+#### Workspace overview
+
+Open **Overview** to see all stored memories and their mean importance. Choose a count to open that part of the knowledge library. Pinned memories also count as active. Expired memories appear separately when present.
+
+**Memory activity** covers 7, 30 or 90 UTC days. The bars show records created each day. The line accumulates those additions from the start of the selected period. Move across the chart, tap a day or focus it and use the arrow keys to inspect both numbers. Select **Peak** to jump to the most recent day with the highest count.
+
+Select an entity type to open the filtered entity list. **Latest memories** opens the four newest active records individually.
+
+![Workspace overview with sample memories, daily additions and entity types](/screenshots/memory-overview.jpg)
+
 #### Entities
 
 The towers and table bars use the same scale across pages. Each tower counts active memories for one entity. A flat base means zero active mentions. Use the arrows to compare another group, or select **No mentions** to isolate these entities. Search, type filters and sorting apply to both views. The dashboard loads up to 500 entities for the selected type, starting with the most mentioned.

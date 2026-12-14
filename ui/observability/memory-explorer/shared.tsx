@@ -1,4 +1,3 @@
-import { tipProps } from "../kit";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "../api";
@@ -55,7 +54,7 @@ export interface Actions {
   entity?: string;
   version: number;
   refresh: () => void;
-  openLibrary: (name: string) => void;
+  openLibrary: (name: string, state?: "all" | "active" | "pinned" | "archived" | "expired") => void;
   initialEntityKind: string;
   openExplorer: (view: "entities" | "explorer" | "timeline", kind?: string) => void;
   openModels: () => void;
@@ -193,39 +192,6 @@ export function Rows({ children }: { children: ReactNode }) {
     <PanelScrollArea className="mx-scroll">
       <div className="mx-rows">{children}</div>
     </PanelScrollArea>
-  );
-}
-export function Bars({
-  items,
-  title,
-  description,
-}: {
-  items: { label: string; value: number; hint?: string }[];
-  title: string;
-  description?: string;
-}) {
-  const peak = Math.max(0, ...items.map((b) => b.value));
-  return (
-    <MonitorPanel title={title} description={description} extra={<small>Peak {peak}</small>}>
-      <div className="mx-bars">
-        {items.map((b) => (
-          <div
-            key={b.label}
-            {...tipProps({
-              title: b.label,
-              sub: b.hint,
-              rows: [{ label: title, value: b.value, color: "var(--sig)" }],
-            })}
-          >
-            <i style={{ height: pct(b.value / (peak || 1)) }} />
-          </div>
-        ))}
-      </div>
-      <div className="me-line">
-        <small>{items[0]?.label}</small>
-        <small>{items.at(-1)?.label}</small>
-      </div>
-    </MonitorPanel>
   );
 }
 export function useAction() {
