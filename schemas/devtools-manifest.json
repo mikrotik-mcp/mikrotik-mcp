@@ -114,7 +114,8 @@
         "analyze_agent_operations",
         "plan_resource_budget",
         "preview_adaptive_sampling",
-        "group_network_alerts"
+        "group_network_alerts",
+        "compare_vpn_experience"
       ]
     },
     {
@@ -3301,6 +3302,14 @@
     },
     {
       "name": "group_network_alerts",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "compare_vpn_experience",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

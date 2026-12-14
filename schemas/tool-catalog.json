@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1326,
+  "toolCount": 1327,
   "tools": [
     {
       "name": "create_client_check",
@@ -1967,6 +1967,106 @@
           }
         },
         "required": ["windowSeconds", "alerts"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "compare_vpn_experience",
+      "title": "VPN experience",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Compare browser checks per user and access path. Include Wi-Fi to distinguish local delay from VPN delay. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "includeOtherPaths": {
+            "default": false,
+            "type": "boolean"
+          },
+          "checks": {
+            "maxItems": 600,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "UTC epoch milliseconds"
+                },
+                "family": {
+                  "type": "string",
+                  "enum": ["IPv4", "IPv6", "unknown"]
+                },
+                "exit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "idle": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  }
+                },
+                "loaded": {
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  }
+                },
+                "downloadMbps": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "uploadMbps": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "reconnects": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "dns": {
+                  "type": "boolean"
+                },
+                "failures": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                }
+              },
+              "required": ["user", "at", "family", "path", "idle", "loaded", "failures"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["includeOtherPaths", "checks"],
         "additionalProperties": false
       }
     },

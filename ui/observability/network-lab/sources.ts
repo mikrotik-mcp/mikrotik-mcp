@@ -2,6 +2,7 @@ import type { BandwidthState } from "../../../src/bandwidth/types";
 import { api } from "../api";
 import type { FlightRecord } from "../../../src/flight-recorder/model";
 import type { ToolEvent } from "../types";
+import type { PublicCheckSession } from "../../../src/client-check/model";
 export type Source = {
   label: string;
   load: (signal: AbortSignal, device: string) => Promise<Record<string, unknown>>;
@@ -134,5 +135,30 @@ sources.group_network_alerts = {
         rule: a.id,
       })),
     };
+  },
+};
+sources.compare_vpn_experience = {
+  label: "Load client checks",
+  router: true,
+  async load(signal, device) {
+    const sessions = await api<PublicCheckSession[]>(
+      `/api/client-checks?device=${encodeURIComponent(device)}`,
+      signal,
+    );
+    const checks = sessions.flatMap((s) =>
+      s.runs.map((r) => ({
+        user: s.label,
+        at: r.receivedAt,
+        path: r.path,
+        idle: r.idleMs,
+        loaded: r.loadedMs,
+        family: r.family,
+        downloadMbps: r.download ? (8 * r.download.bytes) / r.download.ms / 1000 : undefined,
+        uploadMbps: r.upload ? (8 * r.upload.bytes) / r.upload.ms / 1000 : undefined,
+        failures: r.errors.length,
+      })),
+    );
+    if (!checks.length) throw new Error("Run a browser check using Client Check first.");
+    return { checks: checks.slice(0, 600), includeOtherPaths: true };
   },
 };
