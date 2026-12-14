@@ -8,6 +8,7 @@ import {
   fingerprint,
   ready,
   settings,
+  validEmbedding,
 } from "../embeddings/runtime";
 import type { Profile } from "../embeddings/settings";
 import { createHash } from "node:crypto";
@@ -67,13 +68,21 @@ export function resetSemanticIndex() {
 const cacheFile = (): string =>
   process.env.MIKROTIK_TOOL_VECTORS || join(homedir(), ".mikrotik-mcp", "tool-vectors.bin");
 
+// Bind the catalog and its ordered payload together. A valid header alone cannot detect
+// swapped vectors, and checking dimensions alone cannot detect a partially corrupted file.
+function checksum(key: string, body: Uint8Array) {
+  return createHash("sha256").update(key).update(body).digest("hex");
+}
+
 function loadCache(key: string, count: number, DIM: number): Float32Array | null {
   try {
     const file = readFileSync(cacheFile());
-    // 64 bytes of key (hex sha-256), then the vectors.
-    if (file.subarray(0, 64).toString("ascii") !== key) return null;
     const body = file.subarray(64);
-    if (body.byteLength !== count * DIM * 4) return null;
+    if (
+      body.byteLength !== count * DIM * 4 ||
+      file.subarray(0, 64).toString("utf8") !== checksum(key, body)
+    )
+      return null;
     return new Float32Array(body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength));
   } catch {
     return null;
@@ -85,14 +94,11 @@ function saveCache(key: string, vectors: Float32Array) {
     const path = cacheFile();
     mkdirSync(dirname(path), { recursive: true });
     const tmp = `${path}.${crypto.randomUUID()}`;
-    writeFileSync(
-      tmp,
-      Buffer.concat([
-        Buffer.from(key, "ascii"),
-        Buffer.from(vectors.buffer, vectors.byteOffset, vectors.byteLength),
-      ]),
-      { mode: 0o600, flag: "wx" },
-    );
+    const body = Buffer.from(vectors.buffer, vectors.byteOffset, vectors.byteLength);
+    writeFileSync(tmp, Buffer.concat([Buffer.from(checksum(key, body), "ascii"), body]), {
+      mode: 0o600,
+      flag: "wx",
+    });
     renameSync(tmp, path);
   } catch {
     logger.debug("[tool-search] Could not persist local vectors");
@@ -130,10 +136,12 @@ export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed,
     if (!cached) {
       for (let i = 0; i < texts.length; i += batchSize) {
         if (id !== generation) return;
-        const rows = await run(texts.slice(i, i + batchSize));
+        const batch = texts.slice(i, i + batchSize);
+        const rows = await run(batch);
         if (id !== generation) return;
+        if (rows.length !== batch.length) throw new Error("Incomplete embedding batch");
         for (const v of rows) {
-          if (v.length !== dim || !v.every(Number.isFinite)) throw new Error("Invalid dimensions");
+          if (!validEmbedding(v, dim)) throw new Error("Invalid catalog embedding");
           vectors.set(v, active.done++ * dim);
         }
         notifyIndex();
@@ -156,8 +164,9 @@ export async function semanticRank(query: string, limit: number) {
   const index = state;
   if (!index) return null;
   try {
-    const [q] = await bounded(index.run([query.slice(0, 600)]));
-    if (state !== index || q.length !== index.dim) return null;
+    const encoded = await bounded(index.run([query.slice(0, 600)]));
+    const q = encoded[0];
+    if (state !== index || encoded.length !== 1 || !validEmbedding(q, index.dim)) return null;
     const { names, vectors, dim } = index;
     return names
       .map((name, i) => ({ name, sim: dot(q, vectors.subarray(i * dim, (i + 1) * dim)) }))

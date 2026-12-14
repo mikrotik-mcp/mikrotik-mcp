@@ -41,7 +41,8 @@ const fakeEmbed = (text: string): Float32Array => {
   TOPICS.forEach((topic, i) => {
     if (topic.test(text)) v[i] = 1;
   });
-  const norm = Math.hypot(...v) || 1;
+  if (!v.some(Boolean)) v[TOPICS.length] = 1;
+  const norm = Math.hypot(...v);
   return v.map((x) => x / norm);
 };
 

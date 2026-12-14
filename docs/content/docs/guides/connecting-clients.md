@@ -725,8 +725,11 @@ that time. Switching off `--semantic-search` with `--semantic-search false`
 disables the catalog's vector search independently of memory storage.
 
 The cache at `~/.mikrotik-mcp/tool-vectors.bin` (or `MIKROTIK_TOOL_VECTORS`)
-is rebuilt when the catalog, model revision or dimensions change. It contains
-catalog vectors only. Keep the default local provider for offline operation.
+is rebuilt when the catalog, model revision or dimensions change. A SHA-256
+checksum covers the catalog key and the ordered vector bytes. The first run
+after upgrading rebuilds caches that stored only the catalog key. Truncated
+or damaged files also trigger a rebuild. A failed replacement leaves the
+previous file intact. The cache contains catalog vectors only. Keep the default local provider for offline operation.
 Only explicitly opting into external processing for tools allows the hosted
 embedding provider to receive queries and catalog text.
 

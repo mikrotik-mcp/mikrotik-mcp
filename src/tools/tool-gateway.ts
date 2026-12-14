@@ -31,7 +31,7 @@ import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { WRITE, READ, defineTool, invokeCall } from "../core/registry";
 import type { RegisterableTool, ToolModule } from "../core/registry";
-import { buildToolIndex, searchToolIndex } from "../core/tool-search";
+import { buildToolIndex, cliToolForQuery, searchToolIndex } from "../core/tool-search";
 import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-search";
 import { fuseRanks, semanticRank, multilingual } from "../core/tool-semantic";
 import type { SemanticDoc } from "../core/tool-semantic";
@@ -102,23 +102,39 @@ export async function rankTools(
   index: ToolSearchIndex,
   query: string,
   limit: number,
+  eligible?: (name: string) => boolean,
 ): Promise<{ hits: ScoredTool[]; sure: boolean; semantic: boolean }> {
-  const lexical = searchToolIndex(index, query, 60);
-  // An exact catalog ID is authoritative even when an embedding worker is busy.
-  const near = lexical[0]?.name === query.trim() ? null : await semanticRank(query, 60);
-  if (!near)
+  // Keep the original ranks for fusion. Filtering each input first changes the
+  // relative weight of text and cosine hits when many operations are excluded.
+  const depth = eligible ? index.n : 60;
+  const lexical = searchToolIndex(index, query, depth);
+  const near = lexical[0]?.name === query.trim() ? null : await semanticRank(query, depth);
+  if (!near) {
+    const hits = (eligible ? lexical.filter((row) => eligible(row.name)) : lexical).slice(0, limit);
     return {
-      hits: lexical.slice(0, limit),
-      sure: (lexical[0]?.score ?? 0) >= 100,
+      hits,
+      sure: (hits[0]?.score ?? 0) >= 100,
       semantic: false,
     };
+  }
   const exact = (lexical[0]?.score ?? 0) >= 100 ? lexical[0]!.name : undefined;
   const fused = fuseRanks(
-    [lexical.map((h) => h.name), near.map((h) => h.name)],
-    limit + (exact ? 1 : 0),
+    [lexical.slice(0, 60).map((h) => h.name), near.slice(0, 60).map((h) => h.name)],
+    120,
   );
-  // A request that IS a tool name keeps that tool first, whatever the meaning says.
-  const names = exact ? [exact, ...fused.filter((name) => name !== exact)] : fused;
+  const ordered = exact ? [exact, ...fused.filter((name) => name !== exact)] : fused;
+  const names = eligible ? ordered.filter(eligible) : ordered;
+  if (eligible && names.length < limit) {
+    // A very small allowed catalog can be entirely outside both retrieval windows.
+    const extra = fuseRanks(
+      [lexical.slice(60).map((h) => h.name), near.slice(60).map((h) => h.name)],
+      depth,
+    );
+    for (const name of extra) {
+      if (!names.includes(name) && eligible(name)) names.push(name);
+      if (names.length >= limit) break;
+    }
+  }
   const scoreOf = new Map(lexical.map((h) => [h.name, h.score]));
   const entry = new Map(index.entries.map((e) => [e.name, e]));
   const hits = names.slice(0, limit).flatMap((name) => {
@@ -139,7 +155,9 @@ export async function rankTools(
   });
   return {
     hits,
-    sure: exact !== undefined || (lexical[0]?.name === near[0]?.name && near[0] !== undefined),
+    sure:
+      hits[0]?.name === ordered[0] &&
+      (exact !== undefined || (lexical[0]?.name === near[0]?.name && near[0] !== undefined)),
     semantic: true,
   };
 }
@@ -585,29 +603,37 @@ export const toolGatewayTools: ToolModule = [
       const hint = inspectionHint(a.query, ctx);
       if (hint) return hint;
       const limit = a.limit ?? 8;
-      const ranked = await rankTools(index, a.query, limit + 25);
+      const q = a.query.trim();
+      const cli =
+        cliToolForQuery(q) ?? (q.startsWith("/") ? cliToolForQuery(`${q} print`) : undefined);
+      const reading = cli
+        ? byName.get(cli)?.annotations.readOnlyHint === true
+        : /^(?:please[\s,]+)?(?:show|list|get|which|what|who|display|inspect|read)\b/i.test(q) ||
+          /^(?:لطفا[ً]?[\s،]+)?(?:نمایش|چه|لیست|مشاهده)(?:\s|‌|$)/u.test(q) ||
+          /(?:نش(?:ان|ون) بده|نمایش بده|فهرست|وضعیت|چقدر|چیست|کدام|چه فایل|همتاهای|حساب‌های)/u.test(
+            q,
+          );
+      const readIntent = reading && !byName.has(q);
+      const eligible = (name: string) =>
+        (!readIntent || !!byName.get(name)?.annotations.readOnlyHint) &&
+        (!ctx.tools || ctx.tools.shape(name) !== undefined);
+      const ranked = await rankTools(
+        index,
+        a.query,
+        limit,
+        readIntent || ctx.tools ? eligible : undefined,
+      );
+      const { hits, sure } = ranked;
       const english =
         ALL_LATIN.test(a.query) || (ranked.semantic && multilingual())
           ? ""
           : "\n\nMultilingual search is unavailable. " +
             "Translate it to English and call find_tools again.";
-      // Only tools this server can run (read-only mode and module filters drop
-      // some); over-fetch so the filter does not shorten the result.
-      const reading =
-        /^(?:show|list|get|which|what|who|display|inspect|read)\b/i.test(a.query.trim()) ||
-        /^(?:نمایش|چه|لیست|مشاهده)(?:\s|‌|$)/u.test(a.query.trim()) ||
-        /(?:نشان بده|نمایش بده|فهرست|وضعیت|چقدر|چیست|کدام|چه فایل|همتاهای|حساب‌های)/u.test(a.query);
-      const readIntent = reading && !byName.has(a.query.trim());
-
-      const hits = ranked.hits
-        .filter((h) => !ctx.tools || ctx.tools.shape(h.name) !== undefined)
-        .filter((h) => !readIntent || byName.get(h.name)?.annotations.readOnlyHint)
-        .slice(0, limit);
-      // The first result survived the filter only if it is still first.
-      const sure = ranked.sure && hits[0]?.name === ranked.hits[0]?.name;
       if (hits.length === 0) {
         // No raw-command hint here: the request was not searched in a language the index reads.
         if (english) return `No tools matched "${a.query}".${english}`;
+        if (ctx.tools && ctx.tools.shape("run_routeros_command") === undefined)
+          return `No tools matched "${a.query}" within the available modules. Try different keywords.`;
         return (
           `No tools matched "${a.query}". Try different keywords (a RouterOS scope like ` +
           "'firewall', 'dhcp', 'wireguard', 'certificate'). If no dedicated tool covers the authorized operation, use " +
