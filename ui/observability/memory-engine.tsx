@@ -7,11 +7,14 @@ import {
   Database,
   Download,
   RefreshCw,
+  RotateCcw,
+  Trash2,
   ShieldCheck,
 } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { EngineSettings, LocalProfile } from "../../src/embeddings/settings";
 import type { Setup } from "../../src/embeddings/setup";
+import type { RevisionCheck } from "../../src/embeddings/versions";
 import type { Transfer } from "../../src/embeddings/transfer";
 import { labels, mb, Meter, SetupPanel } from "./memory-setup";
 import { api, withToken } from "./api";
@@ -36,6 +39,9 @@ export type Model = {
   dim: number;
   bytes: number;
   installed: boolean;
+  present: boolean;
+  removing: boolean;
+  check?: RevisionCheck;
   warm: boolean;
   job?: Transfer & { elapsedMs: number; bytesPerSecond: number | null; etaSeconds: number | null };
 };
@@ -135,7 +141,10 @@ function Metric({ label, value }: { label: string; value: string | number }) {
 }
 function useModelActions(data: Snapshot | undefined, refresh: () => Promise<void>) {
   const [busy, setBusy] = useState("");
-  const [remove, setRemove] = useState<Model>();
+  const [confirmation, confirmModel] = useState<{
+    model: Model;
+    action: "remove" | "redownload";
+  }>();
   const [tests, setTests] = useState<Record<string, string>>({});
   async function run(action: string, key?: LocalProfile) {
     setBusy(action + (key ?? ""));
@@ -150,7 +159,10 @@ function useModelActions(data: Snapshot | undefined, refresh: () => Promise<void
       );
       if (key && result.ms !== undefined)
         setTests((x) => ({ ...x, [key]: `${result.dimensions} outputs · ${result.ms} ms` }));
-      if (action === "remove") setRemove(undefined);
+      if (action === "remove" || action === "redownload") {
+        confirmModel(undefined);
+        if (key) setTests((prev) => ({ ...prev, [key]: "" }));
+      }
       await refresh();
     } catch (e) {
       toast.error(message(e));
@@ -158,7 +170,7 @@ function useModelActions(data: Snapshot | undefined, refresh: () => Promise<void
       setBusy("");
     }
   }
-  return { busy, remove, setRemove, tests, run };
+  return { busy, confirmation, confirmModel, tests, run };
 }
 
 /** Dismissing a dialog affects only this tab, never the server's admission decision. */
@@ -184,7 +196,8 @@ export function MemoryStartup({
     setup &&
     setup.bootId !== dismissed &&
     setup.bootId !== opened &&
-    (setup.missing.length || (setup.waiting && setup.manual))
+    setup.waiting &&
+    (setup.missing.length || setup.manual)
   )
     show(setup.bootId);
   if (!data || !setup || opened !== setup.bootId || blocked) return null;
@@ -239,7 +252,19 @@ export function MemoryEngine({
   onSettings?: () => void;
 }) {
   const { data, error, refresh } = useSnapshot<Snapshot>("engine", !settings);
-  const { busy, remove, setRemove, tests, run } = useModelActions(data, refresh);
+  const { busy, confirmation, confirmModel, tests, run } = useModelActions(data, refresh);
+  const [checking, setChecking] = useState<LocalProfile | "all">();
+  async function checkUpdates(key?: LocalProfile) {
+    setChecking(key ?? "all");
+    try {
+      await saveMemory("/api/memory/models", { action: "check", key });
+      await refresh();
+    } catch (e) {
+      toast.error(message(e));
+    } finally {
+      setChecking(undefined);
+    }
+  }
   const [filter, show] = useState<"all" | "installed" | "available">("all");
   if (error || !data)
     return (
@@ -263,6 +288,12 @@ export function MemoryEngine({
   const bytes = installed.reduce((sum, m) => sum + m.bytes, 0);
   const quota = engine.diskMB * 1048576;
   const color = (model: Model) => `var(--entity-${1 + (models.indexOf(model) % 6)})`;
+  const updating = !!checking || models.some((m) => m.check?.status === "checking");
+  const changed = models.filter((m) => m.check?.status === "changed").length;
+  const failed = models.filter((m) => m.check?.status === "failed").length;
+  const current = models.filter((m) => m.check?.status === "current").length;
+  const selected = confirmation?.model;
+  const deleting = confirmation?.action === "remove";
   const installing = models.some((x) => x.job?.status === "running");
   return (
     <section className="me-stack ms-page">
@@ -417,6 +448,35 @@ export function MemoryEngine({
           </span>
         }
       >
+        <div className="ms-versions">
+          <div className="me-line">
+            <strong>Model revisions</strong>
+            <MonitorButton
+              size="sm"
+              disabled={updating || !engine.downloads}
+              icon={
+                <RefreshCw
+                  className={updating ? "animate-spin motion-reduce:animate-none" : undefined}
+                />
+              }
+              onClick={() => void checkUpdates()}
+            >
+              {checking === "all" ? "Checking all…" : "Check all for updates"}
+            </MonitorButton>
+          </div>
+          <div className="me-line">
+            <small>
+              {engine.downloads
+                ? "Compare with Hugging Face. Re-download keeps the pinned revision."
+                : "Enable manual downloads in Storage & engine for online checks."}
+            </small>
+            <div className="me-actions" role="status">
+              {current > 0 && <StatusBadge tone="good">{current} up to date</StatusBadge>}
+              {changed > 0 && <StatusBadge tone="warn">{changed} changed</StatusBadge>}
+              {failed > 0 && <StatusBadge tone="bad">{failed} failed</StatusBadge>}
+            </div>
+          </div>
+        </div>
         <div className="ms-filter">
           <Segmented
             label="Model availability"
@@ -459,6 +519,9 @@ export function MemoryEngine({
         <div className="me-grid ms-catalog">
           {visible.map((m) => {
             const running = m.job?.status === "running";
+            const incomplete = m.present && !m.installed;
+            const recheck =
+              checking === "all" || checking === m.key || m.check?.status === "checking";
             const used =
               data.setup?.required.find((r) => r.key === m.key)?.uses ??
               (data.setup
@@ -481,13 +544,15 @@ export function MemoryEngine({
                       ? m.job?.source === "import"
                         ? "Importing"
                         : "Downloading"
-                      : m.warm
-                        ? "Warm"
-                        : m.installed
-                          ? "Installed"
-                          : m.job?.status === "failed"
-                            ? "Failed"
-                            : "Available"}
+                      : incomplete
+                        ? "Incomplete"
+                        : m.warm
+                          ? "Warm"
+                          : m.installed
+                            ? "Installed"
+                            : m.job?.status === "failed"
+                              ? "Failed"
+                              : "Available"}
                   </span>
                   <small>{used.join(" + ")}</small>
                 </div>
@@ -495,12 +560,16 @@ export function MemoryEngine({
                   <i aria-hidden="true" />
                   {labels[m.key]}
                 </strong>
-                <code title={m.revision}>
-                  {m.repo} · {m.revision.slice(0, 8)}
-                </code>
+                <code>{m.repo}</code>
                 <small>
                   {mb(m.bytes)} · {m.dim} {m.key === "rerank" ? "score" : "dimensions"}
                 </small>
+                <RevisionInfo
+                  model={m}
+                  loading={recheck}
+                  disabled={updating || !engine.downloads}
+                  onCheck={() => void checkUpdates(m.key)}
+                />
                 {running && m.job && (
                   <>
                     <Meter label={`${m.key} transfer`} done={m.job.done} total={m.job.total} />
@@ -520,25 +589,41 @@ export function MemoryEngine({
                   {(running
                     ? ["cancel"]
                     : m.installed
-                      ? ["test", ...(m.warm ? ["release"] : []), "remove"]
-                      : ["install", "import"]
+                      ? ["test", ...(m.warm ? ["release"] : []), "redownload", "remove"]
+                      : ["install", "import", ...(incomplete ? ["remove"] : [])]
                   ).map((a) => (
                     <MonitorButton
                       key={a}
                       variant={a === "install" ? "primary" : a === "remove" ? "ghost" : "glass"}
-                      icon={a === "install" ? <Download /> : undefined}
+                      size="sm"
+                      icon={
+                        a === "install" ? (
+                          <Download />
+                        ) : a === "redownload" ? (
+                          <RotateCcw />
+                        ) : a === "remove" ? (
+                          <Trash2 />
+                        ) : undefined
+                      }
                       disabled={
                         !!busy ||
-                        (a === "install" && !engine.downloads) ||
-                        (installing && !running && !m.installed)
+                        m.removing ||
+                        ((a === "install" || a === "redownload") && !engine.downloads) ||
+                        (installing && ["redownload", "install", "import"].includes(a))
                       }
-                      onClick={() => (a === "remove" ? setRemove(m) : void run(a, m.key))}
+                      onClick={() =>
+                        a === "remove" || a === "redownload"
+                          ? confirmModel({ model: m, action: a })
+                          : void run(a, m.key)
+                      }
                     >
                       {busy === a + m.key
                         ? "Working…"
                         : a === "test"
                           ? "Test & warm"
-                          : a[0].toUpperCase() + a.slice(1)}
+                          : a === "redownload"
+                            ? "Re-download"
+                            : a[0].toUpperCase() + a.slice(1)}
                     </MonitorButton>
                   ))}
                 </div>
@@ -547,27 +632,112 @@ export function MemoryEngine({
           })}
         </div>
       </MonitorPanel>
-      {remove && (
+      {selected && confirmation && (
         <MonitorDialog
           open
           onOpenChange={(open) => {
-            if (!open) setRemove(undefined);
+            if (!open) confirmModel(undefined);
           }}
-          title={`Remove ${labels[remove.key]}?`}
-          description="This releases its worker and deletes this revision from the host. Searches relying on the model fall back to keywords."
+          eyebrow="Local model"
+          title={`${deleting ? "Remove" : "Re-download"} ${labels[selected.key]}?`}
+          description={
+            deleting
+              ? "Remove the pinned files from this host. Stored memories and other revisions are preserved."
+              : "Download the same pinned revision from Hugging Face. The current files stay in place until the replacement passes SHA-256 verification."
+          }
           footer={
             <>
-              <MonitorButton onClick={() => setRemove(undefined)}>Keep model</MonitorButton>
-              <MonitorButton disabled={!!busy} onClick={() => void run("remove", remove.key)}>
-                Remove files
+              <MonitorButton onClick={() => confirmModel(undefined)}>
+                {deleting ? "Keep model" : "Cancel"}
+              </MonitorButton>
+              <MonitorButton
+                variant={deleting ? "danger" : "primary"}
+                disabled={!!busy || (!deleting && (installing || !engine.downloads))}
+                onClick={() => void run(confirmation.action, selected.key)}
+              >
+                {deleting ? "Remove files" : `Download ${mb(selected.bytes)}`}
               </MonitorButton>
             </>
           }
         >
-          <code>{remove.repo}</code>
+          <div className="monitor-dialog-body me-stack ms-confirm">
+            <strong>{selected.repo}</strong>
+            <code>{selected.revision}</code>
+            {deleting && data.setup?.required.some((r) => r.key === selected.key) && (
+              <MonitorNote tone="warn">
+                This profile is in use. Features that require it will be unavailable until it is
+                reinstalled.
+              </MonitorNote>
+            )}
+          </div>
         </MonitorDialog>
       )}
     </section>
+  );
+}
+
+function RevisionInfo({
+  model,
+  loading,
+  disabled,
+  onCheck,
+}: {
+  model: Model;
+  loading: boolean;
+  disabled: boolean;
+  onCheck: () => void;
+}) {
+  const check = model.check;
+  const result =
+    check && (check.status === "current" || check.status === "changed") ? check : undefined;
+  const latest = result?.revision;
+  return (
+    <div className="ms-revision">
+      <div className="me-line">
+        <small>{model.installed ? "Installed" : "Pinned"}</small>
+        <code title={model.revision}>{model.revision.slice(0, 8)}</code>
+        <span aria-hidden="true">→</span>
+        <small>Latest</small>
+        <code title={latest}>{loading ? "…" : (latest?.slice(0, 8) ?? "—")}</code>
+      </div>
+      <div className="me-line">
+        {loading ? (
+          <small>Checking…</small>
+        ) : result ? (
+          <StatusBadge tone={result.status === "current" ? "good" : "warn"}>
+            {result.status === "current" ? "Up to date" : "New revision"}
+          </StatusBadge>
+        ) : check?.status === "failed" ? (
+          <StatusBadge tone="bad">Check failed</StatusBadge>
+        ) : (
+          <small>Not checked</small>
+        )}
+        <MonitorButton
+          size="sm"
+          variant="ghost"
+          disabled={disabled}
+          onClick={onCheck}
+          icon={<RefreshCw />}
+        >
+          Check for updates
+        </MonitorButton>
+      </div>
+      {!loading && check?.status === "failed" && <small>{check.message}</small>}
+      {!loading && result?.status === "changed" && (
+        <small>The repository changed. New files require a verified project revision.</small>
+      )}
+      {!loading && result && (
+        <details>
+          <summary>Checked {new Date(result.checkedAt).toLocaleString()}</summary>
+          <small>Pinned</small>
+          <code>{model.revision}</code>
+          <small>
+            Latest {result.modifiedAt && `· ${new Date(result.modifiedAt).toLocaleDateString()}`}
+          </small>
+          <code>{latest}</code>
+        </details>
+      )}
+    </div>
   );
 }
 

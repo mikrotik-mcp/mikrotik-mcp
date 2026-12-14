@@ -3,7 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { MemoryStartup } from "../../ui/observability/memory-engine";
+import { MemoryEngine, MemoryStartup } from "../../ui/observability/memory-engine";
 import { MemoryView } from "../../ui/observability/memory";
 import { api, postJson } from "../../ui/observability/api";
 import { toast } from "../../ui/observability/toast-action";
@@ -773,4 +773,63 @@ test("startup prompts only for the current host boot and never downloads on its 
   } finally {
     sessionStorage.removeItem("memory-setup-dismissed");
   }
+});
+
+test("model cards compare revisions explicitly and confirm before replacing or deleting files", async () => {
+  vi.stubGlobal("WebSocket", undefined);
+  const original = vi.mocked(api).getMockImplementation()!;
+  const model = {
+    key: "mini",
+    installed: true,
+    present: true,
+    revision: "a".repeat(40),
+    repo: "test/model",
+    dim: 384,
+    bytes: 12000000,
+    check: { status: "changed", revision: "b".repeat(40), checkedAt: 1 },
+  };
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path === "/api/memory/engine")
+      return {
+        engine: {
+          mode: "hybrid",
+          downloads: true,
+          diskMB: 512,
+          profile: "mini",
+          toolProfile: "mini",
+        },
+        models: [model],
+        tools: { status: "ready", done: 1, total: 1 },
+        index: null,
+        toolSearch: true,
+        rss: 1,
+      };
+    return original(path, signal);
+  });
+  await act(async () => root.render(h(MemoryEngine, {})));
+  expect(host.textContent).toContain("New revision");
+  expect(host.textContent).toContain("aaaaaaaa");
+  expect(host.textContent).toContain("bbbbbbbb");
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Check for updates"));
+  expect(postJson).toHaveBeenLastCalledWith("/api/memory/models", { action: "check", key: "mini" });
+  await click(button("Check all for updates"));
+  expect(postJson).toHaveBeenLastCalledWith("/api/memory/models", { action: "check" });
+  await click(button("Re-download"));
+  expect(postJson).toHaveBeenCalledTimes(2);
+  expect(document.body.textContent).toContain("same pinned revision");
+  await click(button("Download 12.0 MB"));
+  expect(postJson).toHaveBeenLastCalledWith("/api/memory/models", {
+    key: "mini",
+    action: "redownload",
+  });
+  await click(button("Remove"));
+  await click(button("Keep model"));
+  expect(postJson).toHaveBeenCalledTimes(3);
+  await click(button("Remove"));
+  await click(button("Remove files"));
+  expect(postJson).toHaveBeenLastCalledWith("/api/memory/models", {
+    key: "mini",
+    action: "remove",
+  });
 });

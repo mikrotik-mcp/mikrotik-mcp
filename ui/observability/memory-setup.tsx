@@ -102,7 +102,12 @@ function TransferRow({ model, controls }: { model: Model; controls: Controls }) 
       </div>
       <div className="me-line">
         <code>
-          {job?.source === "import" ? "Import" : "Download"} · {job ? `${mb(job.done)} / ` : ""}
+          {job?.source === "import"
+            ? "Import"
+            : job?.source === "redownload"
+              ? "Re-download"
+              : "Download"}{" "}
+          · {job ? `${mb(job.done)} / ` : ""}
           {mb(model.bytes)}
         </code>
         <small>{data.setup?.required.find((m) => m.key === key)?.uses.join(" + ")}</small>
@@ -146,7 +151,7 @@ function TransferRow({ model, controls }: { model: Model; controls: Controls }) 
           {job.error && <MonitorNote tone="warn">{job.error}</MonitorNote>}
         </>
       )}
-      {!model.installed && (
+      {(running || !model.installed) && (
         <div className="me-actions">
           {running ? (
             <MonitorButton disabled={!!busy} icon={<X />} onClick={() => void run("cancel", key)}>
