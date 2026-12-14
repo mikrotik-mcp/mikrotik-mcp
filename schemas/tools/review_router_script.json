@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "review_router_script",
+  "type": "object",
+  "properties": {
+    "script": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32768
+    },
+    "permissions": {
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
+    },
+    "globals": {
+      "default": [],
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
+    }
+  },
+  "required": ["script", "permissions", "globals"],
+  "additionalProperties": false
+}

@@ -19,6 +19,7 @@ description: "Offline network analysis, planning and evidence review."
 - [Config dependencies](#trace_config_dependencies)
 - [Change impact](#assess_change_impact)
 - [Memory decision tree](#explain_memory_decision)
+- [Script doctor](#review_router_script)
 
 ## analyze_tunnel_performance
 
@@ -183,3 +184,15 @@ Inspect a decision and its declared evidence chain. A disputed, missing or circu
 | Parameter   | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `reasoning` | Yes      | `{"minItems":1,"maxItems":200,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":120},"kind":{"type":"string","minLength":1,"maxLength":120},"requires":{"maxItems":64,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}},"critical":{"type":"boolean"},"summary":{"type":"string","minLength":1,"maxLength":500},"state":{"type":"string","enum":["supported","disputed","unverified"]},"at":{"type":"integer","minimum":0,"maximum":8640000000000000,"description":"UTC epoch milliseconds"}},"required":["name","kind","requires","summary","state","at"],"additionalProperties":false}}` |
+
+## review_router_script
+
+**Script doctor** · Risk: **read**
+
+Statically review redacted RouterOS source for unbalanced delimiters, undeclared variables, dynamic commands and policy assumptions. Never paste passwords or tokens. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.
+
+| Parameter     | Required | Definition                                                                                             |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `script`      | Yes      | `{"type":"string","minLength":1,"maxLength":32768}`                                                    |
+| `permissions` | Yes      | `{"maxItems":30,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}`               |
+| `globals`     | Yes      | `{"default":[],"maxItems":100,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}` |

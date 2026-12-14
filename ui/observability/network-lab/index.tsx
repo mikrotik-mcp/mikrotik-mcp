@@ -144,7 +144,7 @@ function Workspace({ lab }: { lab: Lab }) {
       if (!controller.signal.aborted)
         run(
           data,
-          `Saved · ${source.router ? device + " · " : ""}${new Date().toLocaleTimeString()}`,
+          `Saved · ${source.router ? `${device} · ` : ""}${new Date().toLocaleTimeString()}`,
         );
     } catch (e) {
       if (!controller.signal.aborted) warn(errorText(e));
@@ -193,6 +193,15 @@ function Workspace({ lab }: { lab: Lab }) {
         </div>
       </header>
       {error && draft === undefined && <p role="alert">{error}</p>}
+      {typeof data.script === "string" && (
+        <TextArea
+          mono
+          rows={7}
+          label="Redacted RouterOS script"
+          value={data.script}
+          onChange={(script) => run({ ...data, script: script || " " }, "Manual input")}
+        />
+      )}
       <article className="nl-board">
         <div className="nl-caption">
           <h3>

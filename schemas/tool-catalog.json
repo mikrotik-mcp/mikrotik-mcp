@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1333,
+  "toolCount": 1334,
   "tools": [
     {
       "name": "create_client_check",
@@ -2567,6 +2567,49 @@
           }
         },
         "required": ["reasoning"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "review_router_script",
+      "title": "Script doctor",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Statically review redacted RouterOS source for unbalanced delimiters, undeclared variables, dynamic commands and policy assumptions. Never paste passwords or tokens. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "script": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "permissions": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "globals": {
+            "default": [],
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          }
+        },
+        "required": ["script", "permissions", "globals"],
         "additionalProperties": false
       }
     },

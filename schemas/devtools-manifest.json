@@ -121,7 +121,8 @@
         "network_connectivity_matrix",
         "trace_config_dependencies",
         "assess_change_impact",
-        "explain_memory_decision"
+        "explain_memory_decision",
+        "review_router_script"
       ]
     },
     {
@@ -3364,6 +3365,14 @@
     },
     {
       "name": "explain_memory_decision",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "review_router_script",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,
