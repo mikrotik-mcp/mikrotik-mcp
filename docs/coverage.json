@@ -2487,6 +2487,9 @@
         "ui/observability/memory-explorer/map.tsx",
         "ui/observability/memory-explorer/graph.ts",
         "ui/observability/memory-explorer/records.tsx",
+        "ui/observability/memory-explorer/journal.ts",
+        "ui/observability/memory-explorer/timeline.tsx",
+        "ui/observability/memory-explorer/timeline.css",
         "ui/observability/memory-explorer/review.tsx",
         "ui/observability/memory-explorer/insights.tsx",
         "ui/observability/memory-explorer/memory.css"

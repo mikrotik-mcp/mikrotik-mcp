@@ -28,7 +28,7 @@ The map, timeline and management controls use the dashboard's theme and navigati
 | View        | What you can do                                                                                                                                                                                                                                                                                                               |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Map         | Search by name, toggle kinds or clusters, drag nodes and pan the map. Use the zoom buttons or Ctrl/⌘ + wheel. Switch between Galaxy and Radial and filter edges by strength or inferred project. Select a node with a click or Enter to see connections, read recent events or open its knowledge library. Escape exits Demo. |
-| Timeline    | Browse up to 1,000 active records. Filter by entity and type, switch lanes, inspect shared entities, expand collapsed runs and jump to a day from the density rail. Open a row to pin, archive or permanently delete a record.                                                                                                |
+| Timeline    | Browse up to 1,000 active records in the Journal, newest first. Choose a project and type, expand a group or jump to a day from Density. Open an event to pin, archive or permanently delete a record.                                                                                                                        |
 | Overview    | Check totals, active and archived records, importance, entity types and the last 90 days of activity.                                                                                                                                                                                                                         |
 | Entities    | Filter up to 500 entities by type, then search within those results. Mentions count active observations. Select a row to open the corresponding library.                                                                                                                                                                      |
 | Arcs        | Group linked journal records and weekly activity by entity. Optionally generate narrative summaries with a local model.                                                                                                                                                                                                       |
@@ -41,6 +41,20 @@ The map, timeline and management controls use the dashboard's theme and navigati
 | Preferences | Filter engine settings by name, reveal advanced fields, save a change or reset an override. Enabling cloud access requires confirmation. Storage and enablement are under **Settings → Storage & engine**.                                                                                                                    |
 
 **Reading the map.** Node size reflects active mentions. Lines represent stored relations. Nearby nodes may be unrelated. The map shows up to 400 entities and checks for changes every five seconds while visible. The footer gives workspace totals and the number of clusters in the loaded graph. Selecting a node also shows its 20 most recent active events. **Fit map** clears manual positions and zoom. **Reset map** also clears filters.
+
+#### Journal timeline
+
+Open **Explorer → Timeline**. Each row gives the record ID and revision, type, project, a short preview and age. Dates follow the browser’s local time. Each project keeps the same colour in the filters, timeline and **Density** strip.
+
+- **Project** connects entries in the same lane. The journal infers up to 12 projects from recurring entity names. Unassigned records appear under **Other**.
+- **Shared entity** links neighbouring entries with a common entity. **Off** hides the connections.
+- **Collapse → Auto** folds four or more consecutive events from one project on the same day. Select a group to expand it. **Off** shows each event.
+- Select a project or type to highlight matches. Filters combine, and grouped events expand so matches are visible. Unmatched entries stay dimmed for context. Select **All** in each row to reset.
+- **Density** shows each day’s event count and the share for each project. Select a date to jump to it. On small screens the strip scrolls horizontally above the events.
+
+![Journal showing coloured project lanes, grouped events and the daily distribution of sample records](/screenshots/memory-timeline.jpg)
+
+[View the mobile timeline](/screenshots/memory-timeline-mobile.jpg)
 
 **Data boundaries.** The views use the authenticated dashboard API and cover the administrator's workspace. The library's entity selection applies to the knowledge views. Call metrics reflect retained dashboard events. A fresh database can have empty charts.
 
