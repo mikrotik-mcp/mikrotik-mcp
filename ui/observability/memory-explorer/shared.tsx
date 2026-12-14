@@ -3,7 +3,13 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "../api";
 import { saveMemory } from "../memory-editors";
-import { MonitorButton, MonitorDialog, MonitorNote, MonitorPanel } from "../monitoring-ui";
+import {
+  MonitorButton,
+  MonitorDialog,
+  MonitorNote,
+  MonitorPanel,
+  Segmented,
+} from "../monitoring-ui";
 import { PanelScrollArea } from "../dashboard-scroll";
 
 export interface Entity {
@@ -147,12 +153,16 @@ export function Period<T>({
   const { data, error } = useData<T>(`${route}?${hours ? "hours" : "days"}=${value}`);
   return (
     <MonitorPanel title={title} description={description}>
-      <div className="mx-period" role="group" aria-label="Time range">
-        {(hours ? [1, 24, 168] : [1, 7, 30]).map((n) => (
-          <MonitorButton key={n} size="sm" aria-pressed={value === n} onClick={() => set(n)}>
-            {hours ? (n === 168 ? "7d" : `${n}h`) : n === 1 ? "1 day" : `${n} days`}
-          </MonitorButton>
-        ))}
+      <div className="mx-period">
+        <Segmented
+          label="Time range"
+          value={value}
+          onChange={set}
+          options={(hours ? [1, 24, 168] : [1, 7, 30]).map((n) => ({
+            value: n,
+            label: hours ? (n === 168 ? "7d" : `${n}h`) : n === 1 ? "1 day" : `${n} days`,
+          }))}
+        />
         <small role="status">
           {data === undefined ? (error ? "" : "Loading…") : summary(data, value)}
         </small>

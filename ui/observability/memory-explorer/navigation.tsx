@@ -1,3 +1,4 @@
+import { Separator } from "@/components/ui/separator";
 import {
   Activity,
   ArrowLeft,
@@ -21,7 +22,7 @@ import {
   Search,
   Waypoints,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MonitorButton, MonitorSearch, MonitorSelect } from "../monitoring-ui";
@@ -148,21 +149,22 @@ export function MemoryNavigation({
           }}
         >
           {pages.map(([key, label, Icon]) => (
-            <MonitorButton
-              key={key}
-              role="tab"
-              tabIndex={key === value ? 0 : -1}
-              aria-selected={key === value}
-              aria-label={label}
-              title={label}
-              disabled={disabled(key)}
-              data-workspace={key === "library"}
-              onClick={() => onChange(key)}
-              variant="ghost"
-              icon={<Icon aria-hidden />}
-            >
-              <span>{label}</span>
-            </MonitorButton>
+            <Fragment key={key}>
+              {key === "library" && <Separator className="my-2.5" />}
+              <MonitorButton
+                role="tab"
+                tabIndex={key === value ? 0 : -1}
+                aria-selected={key === value}
+                aria-label={label}
+                title={label}
+                disabled={disabled(key)}
+                onClick={() => onChange(key)}
+                variant="ghost"
+                icon={<Icon aria-hidden />}
+              >
+                <span>{label}</span>
+              </MonitorButton>
+            </Fragment>
           ))}
         </div>
       </PanelScrollArea>

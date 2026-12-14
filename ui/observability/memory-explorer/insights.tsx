@@ -1,3 +1,11 @@
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
 import { useState } from "react";
 import type { performanceReport, memoryErrors } from "../../../src/observability/memory-metrics";
 import { RowMenu, RowMore, RowDrawer, DetailList, Field, NumberInput, TextInput } from "../kit";
@@ -43,9 +51,7 @@ export function Performance() {
         ) : (
           <>
             <h3 className="mx-sub">Per-tool stats</h3>
-            <Rows>
-              <ToolBreakdown report={r} />
-            </Rows>
+            <ToolBreakdown report={r} />
             <Bars
               title="Calls per hour"
               items={r.timeline_buckets
@@ -71,7 +77,7 @@ export function Performance() {
                   </small>
                 </div>
               ))}
-            </Rows>{" "}
+            </Rows>
             <h3 className="mx-sub">Recent turns</h3>
             <Rows>
               {r.turns.map((turn, i) => (
@@ -101,15 +107,18 @@ function ToolBreakdown({ report }: { report: ReturnType<typeof performanceReport
   const timings = ["avg", "p50", "p95", "p99", "max"] as const;
   return (
     <>
-      <table className="mx-table">
-        <thead>
-          <tr>
+      <Table
+        scrollAreaProps={{ orientation: "both", className: "panel-scroll mx-scroll" }}
+        className="mx-table"
+      >
+        <TableHeader>
+          <TableRow>
             {["Tool", "Calls", "Avg", "p50", "p95", "p99", "Max", "Errors", ""].map((v) => (
-              <th key={v}>{v}</th>
+              <TableHead key={v}>{v}</TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {report.by_tool.map((row) => (
             <RowMenu
               key={row.name}
@@ -118,25 +127,25 @@ function ToolBreakdown({ report }: { report: ReturnType<typeof performanceReport
               onOpen={() => open(row.name)}
               copies={[{ label: "Tool", value: row.name }]}
             >
-              <tr onClick={() => open(row.name)}>
-                <th>
+              <TableRow onClick={() => open(row.name)}>
+                <TableHead scope="row">
                   <MonitorButton size="sm" variant="ghost">
                     {row.name}
                   </MonitorButton>
-                </th>
-                <td>{row.count}</td>
+                </TableHead>
+                <TableCell>{row.count}</TableCell>
                 {timings.map((key) => (
-                  <td key={key}>{formatMs(row[key])}</td>
+                  <TableCell key={key}>{formatMs(row[key])}</TableCell>
                 ))}
-                <td>{row.errors}</td>
-                <td>
+                <TableCell>{row.errors}</TableCell>
+                <TableCell>
                   <RowMore />
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             </RowMenu>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       <RowDrawer
         open={!!selected}
         onClose={() => open(undefined)}

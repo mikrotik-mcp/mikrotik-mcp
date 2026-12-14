@@ -1,3 +1,12 @@
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
 import { useState } from "react";
 import { GitBranch } from "lucide-react";
 import {
@@ -7,6 +16,7 @@ import {
   Metric,
   MetricStrip,
   MonitorSearch,
+  Segmented,
 } from "../monitoring-ui";
 import { kindColor } from "./graph";
 import { TextInput, Field, RowDrawer, RowMore, RowMenu, DetailList } from "../kit";
@@ -69,15 +79,19 @@ export function Entities() {
   const { openLibrary } = useWorkspace();
   return (
     <MonitorPanel title="Entities" description="Top by mentions">
-      <div className="mx-period" role="group" aria-label="Entity kind">
+      <div className="mx-period">
         <Read<Stats> route="stats">
-          {(s) =>
-            ["", ...Object.keys(s.graph.by_kind)].map((k) => (
-              <MonitorButton size="sm" key={k} aria-pressed={kind === k} onClick={() => set(k)}>
-                {k || "All"}
-              </MonitorButton>
-            ))
-          }
+          {(s) => (
+            <Segmented
+              label="Entity kind"
+              value={kind}
+              onChange={set}
+              options={["", ...Object.keys(s.graph.by_kind)].map((k) => ({
+                value: k,
+                label: k || "All",
+              }))}
+            />
+          )}
         </Read>
         <MonitorSearch
           label="Filter entities"
@@ -94,52 +108,55 @@ export function Entities() {
           const current = rows.find((n) => n.id === selected);
           return rows.length ? (
             <>
-              <Rows>
-                <table className="mx-table mx-entities">
-                  <thead>
-                    <tr>
-                      {["Kind", "Name", "Mentions", "Last seen", ""].map((k) => (
-                        <th key={k}>{k}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((n) => (
-                      <RowMenu
-                        key={n.id}
-                        title={n.name}
-                        row={n}
-                        onOpen={() => open(n.id)}
-                        copies={[{ label: "Entity name", value: n.name }]}
-                      >
-                        <tr onClick={() => open(n.id)}>
-                          <td>
+              <Table
+                scrollAreaProps={{ orientation: "both", className: "panel-scroll mx-scroll" }}
+                className="mx-table mx-entities"
+              >
+                <TableHeader>
+                  <TableRow>
+                    {["Kind", "Name", "Mentions", "Last seen", ""].map((k) => (
+                      <TableHead key={k}>{k}</TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((n) => (
+                    <RowMenu
+                      key={n.id}
+                      title={n.name}
+                      row={n}
+                      onOpen={() => open(n.id)}
+                      copies={[{ label: "Entity name", value: n.name }]}
+                    >
+                      <TableRow onClick={() => open(n.id)}>
+                        <TableCell>
+                          <Badge variant="outline">
                             <i style={{ background: kindColor(n.kind) }} />
                             {n.kind}
-                          </td>
-                          <th>
-                            <MonitorButton
-                              size="sm"
-                              variant="ghost"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openLibrary(n.name);
-                              }}
-                            >
-                              {n.name}
-                            </MonitorButton>
-                          </th>
-                          <td>{n.mentions}</td>
-                          <td>{date(n.last_seen)}</td>
-                          <td>
-                            <RowMore />
-                          </td>
-                        </tr>
-                      </RowMenu>
-                    ))}
-                  </tbody>
-                </table>
-              </Rows>
+                          </Badge>
+                        </TableCell>
+                        <TableHead scope="row">
+                          <MonitorButton
+                            size="sm"
+                            variant="ghost"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openLibrary(n.name);
+                            }}
+                          >
+                            {n.name}
+                          </MonitorButton>
+                        </TableHead>
+                        <TableCell>{n.mentions}</TableCell>
+                        <TableCell>{date(n.last_seen)}</TableCell>
+                        <TableCell>
+                          <RowMore />
+                        </TableCell>
+                      </TableRow>
+                    </RowMenu>
+                  ))}
+                </TableBody>
+              </Table>
               <RowDrawer
                 open={!!current}
                 onClose={() => open(undefined)}

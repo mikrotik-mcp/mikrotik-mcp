@@ -1,3 +1,4 @@
+import { palette } from "./graph";
 import type { MemoryEvent } from "./shared";
 
 export type Legend = { key: string; label: string; count: number; color: string };
@@ -14,26 +15,14 @@ export type Row =
   | { kind: "group"; first: Entry; last: Entry; count: number; open: boolean };
 
 const other = "";
-const palette = [
-  "#5b9bd5",
-  "#ed8b6e",
-  "#9dc367",
-  "#c97fb5",
-  "#7ac0b6",
-  "#e1b340",
-  "#a48bc1",
-  "#db7c8a",
-  "#6eaec0",
-  "#c68460",
-  "#b1a2ed",
-  "#72b9a2",
-];
+// The journal retains up to twelve named lanes, plus an unassigned lane.
+const laneColors = [...palette, "var(--brand)", "var(--success)"];
 const typeColors = new Map([
-  ["fact", "#c39bd3"],
-  ["lesson", "#7ac4a4"],
-  ["goal", "#e1b340"],
-  ["decision", "#a48bc1"],
-  ["activity", "#6eaec0"],
+  ["fact", "var(--brand)"],
+  ["lesson", "var(--success)"],
+  ["goal", "var(--warning)"],
+  ["decision", "var(--entity-3)"],
+  ["activity", "var(--entity-6)"],
 ]);
 const projectLabel = (key: string) =>
   key ? key.replace(/(^|\s)\S/g, (part) => part.toUpperCase()) : "Other";
@@ -57,7 +46,7 @@ export function journalIndex(events: MemoryEvent[]) {
           /\p{L}/u.test(name) &&
           !/[.\\/]/.test(name),
       )
-      .slice(0, 12)
+      .slice(0, laneColors.length)
       .map(([name]) => name),
   );
   const assignments = events.map((event) => {
@@ -73,7 +62,7 @@ export function journalIndex(events: MemoryEvent[]) {
       key,
       label: projectLabel(key),
       count,
-      color: key === other ? "#8891a2" : palette[i],
+      color: key === other ? "var(--muted-foreground)" : laneColors[i],
     }));
   const types = frequencies(events.map((e) => e.event_type)).map(([key, count], i) => ({
     key,

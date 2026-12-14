@@ -14,41 +14,17 @@
     format("woff2");
 }
 
-/* One shell, one navigation rail. Keep the memory palette local to this route. */
-.dashboard-shell[data-view="memory"] {
-  --mx-bg: light-dark(#f6f7fb, #0b0d13);
-  --mx-panel: light-dark(#fff, #15171f);
-  --mx-inset: light-dark(#f4f5fa, #1c202a);
-  --mx-tile: light-dark(#f1f2f8, #252831);
-  --mx-text: light-dark(#1c2030, #ebeef5);
-  --mx-secondary: light-dark(#575d71, #a1a5b1);
-  --mx-dim: light-dark(#656b80, #898d9b);
-  --mx-line: light-dark(#1a20451a, #ffffff17);
-  --mx-edge: light-dark(#1a20452e, #ffffff24);
-  --mx-purple: light-dark(#6552cc, #8b7ff0);
-  --mx-amber: light-dark(#b17903, #e1b340);
-  --mx-mint: light-dark(#168667, #5dcaa5);
-  background: var(--mx-bg);
-}
+/* Keep the reference layout and type hierarchy, using the dashboard's theme and controls. */
 .mx-rail,
 .memory-workspace {
   --font-mt: "Memory Mono", monospace;
-  --foreground: var(--mx-text);
-  --muted-foreground: var(--mx-secondary);
-  --text-secondary: var(--mx-secondary);
-  --line: var(--mx-line);
-  --line-2: var(--mx-edge);
-  --sig: var(--mx-purple);
-  --sig-fill: color-mix(in srgb, var(--sig) 16%, transparent);
-  --glass: light-dark(#131e450a, #ffffff0a);
-  color: var(--mx-text);
   font-family: "Memory Inter", system-ui, sans-serif;
 }
 .mx-rail {
   flex: 0 0 222px;
   min-width: 0;
-  background: var(--mx-panel);
-  box-shadow: inset -1px 0 var(--mx-line);
+  background: var(--shell-sidebar);
+  box-shadow: inset -1px 0 var(--line);
 }
 .mx-nav {
   height: 100dvh;
@@ -68,23 +44,13 @@
   margin-bottom: 5px;
 }
 .mx-nav h1 svg {
-  color: var(--sig);
+  color: var(--success);
 }
 .mx-nav .monitor-field,
 .mx-compact .monitor-field {
   width: 100%;
   min-width: 0;
   height: 37px;
-  border: 1px solid var(--mx-line);
-  border-radius: 12px;
-  background: var(--mx-tile);
-  box-shadow:
-    inset 0 1px var(--mx-line),
-    0 4px 12px #0001;
-}
-.mx-nav .monitor-field:focus-within,
-.mx-compact .monitor-field:focus-within {
-  border-color: var(--sig);
 }
 .mx-nav-scroll {
   flex: 1;
@@ -102,7 +68,7 @@
   font-size: 13px;
   font-weight: 450;
   border-radius: 10px;
-  color: var(--mx-secondary);
+  color: var(--text-secondary);
 }
 .mx-nav .monitor-btn[role="tab"] svg,
 .mx-nav .monitor-btn.mx-exit svg {
@@ -110,28 +76,19 @@
   height: 15px;
   opacity: 0.8;
 }
-.mx-nav .monitor-btn[data-workspace="true"] {
-  margin-top: 22px;
-  position: relative;
-}
-.mx-nav .monitor-btn[data-workspace="true"]::before {
-  content: "";
-  position: absolute;
-  inset: -12px 0 auto;
-  height: 1px;
-  background: var(--mx-line);
-}
 .mx-nav .monitor-btn[role="tab"]:hover,
 .mx-nav .monitor-btn.mx-exit:hover {
-  color: var(--mx-text);
-  background: var(--glass);
+  color: var(--foreground);
+  background: var(--overlay-08);
 }
 .mx-nav .monitor-btn[role="tab"][aria-selected="true"] {
-  color: var(--mx-text);
-  background: var(--mx-tile);
-  box-shadow:
-    inset 0 0 0 1px var(--mx-edge),
-    0 2px 6px #0001;
+  color: var(--foreground);
+  background: var(--shell-selected);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.mx-nav .monitor-btn[aria-selected="true"] svg {
+  color: var(--success);
+  opacity: 1;
 }
 .mx-nav-actions,
 .mx-compact {
@@ -140,14 +97,8 @@
   gap: 8px;
 }
 .mx-nav-actions {
-  border-top: 1px solid var(--mx-line);
+  border-top: 1px solid var(--line);
   padding-top: 14px;
-}
-.mx-nav-actions .monitor-btn:last-child,
-.mx-compact .monitor-btn:last-of-type {
-  background: var(--sig-fill);
-  color: var(--sig);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sig) 25%, transparent);
 }
 .mx-nav-actions .monitor-btn:last-child {
   flex: 1;
@@ -192,12 +143,7 @@
 }
 .memory-workspace .mx-view .monitor-panel {
   padding: 24px;
-  background: var(--mx-panel);
-  border: 1px solid var(--mx-line);
   border-radius: 18px;
-  box-shadow:
-    inset 0 1px var(--mx-edge),
-    0 10px 24px light-dark(#2420400b, #0004);
 }
 .mx-view .monitor-panel .monitor-panel-head {
   padding: 0 0 15px;
@@ -216,14 +162,14 @@
     650 20px/1.3 "Memory Inter",
     sans-serif;
   letter-spacing: -0.035em;
-  color: var(--mx-text);
+  color: var(--foreground);
 }
 .mx-view .monitor-panel .monitor-panel-desc,
 .mx-view .mx-sub {
   font: 500 10px/1.5 var(--font-mt);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--mx-dim);
+  color: var(--muted-foreground);
   margin: 0;
 }
 .mx-view .monitor-panel .monitor-panel-body {
@@ -231,7 +177,7 @@
 }
 .mx-view .mx-sub {
   margin: 23px 0 10px;
-  color: var(--mx-secondary);
+  color: var(--text-secondary);
 }
 .mx-view .monitor-strip {
   display: grid;
@@ -251,12 +197,8 @@
   padding: 16px 18px;
   gap: 6px;
   min-height: 96px;
-  background: var(--mx-tile);
-  border: 1px solid var(--mx-line);
+  background: var(--secondary);
   border-radius: 12px;
-  box-shadow:
-    inset 0 1px var(--mx-edge),
-    0 6px 12px #0002;
 }
 .mx-view .monitor-metric::before,
 .mx-view .monitor-metric::after {
@@ -268,7 +210,7 @@
   font-size: 30px;
   font-weight: 675;
   letter-spacing: -0.035em;
-  color: var(--sig);
+  color: var(--success);
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -276,16 +218,16 @@
   font:
     500 10px/1.3 "Memory Inter",
     sans-serif;
-  color: var(--mx-secondary);
+  color: var(--text-secondary);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   white-space: normal;
 }
 .mx-view .monitor-strip .monitor-metric[data-tone="good"] .monitor-metric-value {
-  color: var(--mx-mint);
+  color: var(--success);
 }
 .mx-view .monitor-strip .monitor-metric[data-tone="warn"] .monitor-metric-value {
-  color: var(--mx-amber);
+  color: var(--chart-3);
 }
 @container memory (max-width:740px) {
   .memory-workspace .mx-view .monitor-panel {
@@ -314,32 +256,16 @@
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
-.mx-period .monitor-btn[data-size="sm"] {
-  background: var(--mx-tile);
-  border: 1px solid var(--mx-line);
-  color: var(--mx-secondary);
-  padding: 0 14px;
-  min-height: 32px;
-  font-weight: 450;
-  font-size: 12px;
-  border-radius: 9px;
-  box-shadow: none;
-}
-.mx-period .monitor-btn[aria-pressed="true"],
-.mx-period .monitor-btn:hover {
-  color: var(--mx-text);
-  border-color: color-mix(in srgb, var(--sig) 55%, transparent);
-}
 .mx-period small {
   margin-left: auto;
   font-size: 11px;
-  color: var(--mx-dim);
+  color: var(--muted-foreground);
 }
 .mx-view .monitor-strip.mx-adh {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .mx-view .mx-adh .monitor-metric:is(:first-child, :nth-child(3)) .monitor-metric-value {
-  color: var(--mx-text);
+  color: var(--foreground);
 }
 .mx-view .mx-copy {
   font-size: 13px;
@@ -351,15 +277,15 @@
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: var(--sig);
+  background: var(--chart-1);
   margin: 0 5px;
 }
 .mx-copy i + i {
-  background: var(--mx-amber);
+  background: var(--chart-3);
 }
 .mx-daily {
-  background: var(--mx-inset);
-  border: 1px solid var(--mx-line);
+  background: var(--overlay-03);
+  border: 1px solid var(--line);
   border-radius: 13px;
 }
 .mx-columns {
@@ -375,11 +301,11 @@
   display: grid;
   justify-items: center;
   gap: 4px;
-  color: var(--mx-dim);
+  color: var(--muted-foreground);
   font: 500 10px/1.1 var(--font-mt);
 }
 .mx-columns > div:hover {
-  color: var(--mx-text);
+  color: var(--foreground);
 }
 .mx-stack-bar {
   height: 160px;
@@ -388,14 +314,14 @@
   flex-direction: column-reverse;
   border-radius: 4px;
   overflow: hidden;
-  background: var(--glass);
+  background: var(--overlay-08);
 }
 .mx-stack-bar i {
   display: block;
-  background: var(--sig);
+  background: var(--chart-1);
 }
 .mx-stack-bar i + i {
-  background: var(--mx-amber);
+  background: var(--chart-3);
 }
 .mx-columns [data-prepared] {
   width: 24px;
@@ -405,15 +331,15 @@
   margin: 1px 0 2px;
 }
 .mx-columns [data-prepared="true"] {
-  background: var(--mx-mint);
+  background: var(--chart-2);
 }
 .mx-columns b {
   font-weight: 550;
-  color: var(--mx-secondary);
+  color: var(--text-secondary);
 }
 .mx-tips {
   margin-top: 18px;
-  color: var(--mx-secondary);
+  color: var(--text-secondary);
   font-size: 12px;
 }
 .mx-tips p {
@@ -454,7 +380,7 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .mx-view .mx-overview .monitor-metric:nth-child(-n + 4) .monitor-metric-value {
-  color: var(--mx-text);
+  color: var(--foreground);
 }
 .mx-kind {
   display: grid;
@@ -476,33 +402,42 @@
   height: 100%;
   border-radius: 8px;
 }
-.mx-entities :is(th, td):nth-child(-n + 2) {
+.mx-view .mx-table thead th:first-child,
+.mx-view .mx-entities :is(th, td):nth-child(-n + 2) {
   text-align: left;
 }
 .mx-entities i {
   display: inline-block;
+  margin-right: 4px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  margin-right: 8px;
 }
 .mx-entities .monitor-btn {
-  color: var(--sig);
+  color: var(--success);
 }
 .mx-period .monitor-field {
   margin-left: auto;
+  width: min(100%, 284px);
   max-width: 100%;
+}
+.mx-view .mx-table thead {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
 }
 .mx-view .mx-table :is(td, th) {
   padding: 6px 12px;
 }
 .mx-view .mx-table thead th {
+  height: auto;
+  text-align: right;
   font: 500 10px/2 var(--font-mt);
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }
 .mx-view .monitor-panel .monitor-panel {
-  background: var(--mx-inset);
+  background: var(--overlay-03);
   box-shadow: none;
   margin-top: 24px;
   padding: 14px;

@@ -497,8 +497,34 @@ test("adherence changes all six metrics and the daily breakdown together", async
     "31",
   ]);
   await click(button("30 days"));
-  expect(button("30 days").getAttribute("aria-pressed")).toBe("true");
+  expect(button("30 days").getAttribute("aria-checked")).toBe("true");
   expect(cards()).toEqual(["0%", "—", "0%", "0", "0", "0"]);
   expect(host.querySelector(".mx-columns")).toBeNull();
   expect(host.textContent).toContain("No memory calls in this period");
+});
+
+test("entity filters keep the shared table in a single scroll viewport", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("/dashboard/stats")) return { graph: { by_kind: { device: 1, project: 1 } } };
+    if (path.includes("/dashboard/entities?"))
+      return [
+        { id: 1, name: "branch", mentions: 8, last_seen: 1000, kind: "device" },
+        { id: 2, name: "backup", mentions: 3, last_seen: 2000, kind: "project" },
+      ].filter((row) => !path.includes("&kind=") || path.endsWith(`&kind=${row.kind}`));
+    return original(path, signal);
+  });
+  await render();
+  await click(button("Entities"));
+  const table = () => host.querySelector<HTMLTableElement>('[data-slot="table"]')!;
+  expect(table().querySelectorAll("tbody tr")).toHaveLength(2);
+  const viewport = table().closest('[data-slot="scroll-area-viewport"]')!;
+  expect(viewport).not.toBeNull();
+  expect(viewport.parentElement?.closest('[data-slot="scroll-area-viewport"]')).toBeNull();
+  const options = host.querySelectorAll<HTMLElement>('[aria-label="Entity kind"] [role=radio]');
+  await click(options[1]);
+  expect(options[1].getAttribute("aria-checked")).toBe("true");
+  expect(table().querySelectorAll("tbody tr")).toHaveLength(1);
+  expect(table().textContent).toContain("branch");
+  expect(table().textContent).not.toContain("backup");
 });

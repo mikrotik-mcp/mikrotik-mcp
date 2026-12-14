@@ -127,9 +127,9 @@ export function Adherence() {
                           title: d.day,
                           sub: `${total} calls`,
                           rows: [
-                            { label: "Reads", value: d.read, color: "var(--mx-purple)" },
-                            { label: "Writes", value: d.write, color: "var(--mx-amber)" },
-                            { label: "Prepare()", value: d.prepare, color: "var(--mx-mint)" },
+                            { label: "Reads", value: d.read, color: "var(--chart-1)" },
+                            { label: "Writes", value: d.write, color: "var(--chart-3)" },
+                            { label: "Prepare()", value: d.prepare, color: "var(--chart-2)" },
                           ],
                         })}
                       >

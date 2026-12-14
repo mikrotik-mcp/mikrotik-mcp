@@ -189,7 +189,7 @@ function Tracks({ lanes, rows, view }: { lanes: Legend[]; rows: Row[]; view: str
           d={curves.join(" ")}
           fill="none"
           vectorEffect="non-scaling-stroke"
-          stroke="var(--jt-accent)"
+          stroke="var(--success)"
           strokeOpacity=".65"
           strokeWidth="1.5"
         />

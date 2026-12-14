@@ -1,14 +1,9 @@
 @layer components {
   .jt {
-    --jt-accent: light-dark(#5b48b6, #9e91ff);
-    --jt-text: var(--foreground);
-    --jt-sub: var(--muted-foreground);
-    --jt-panel: light-dark(rgb(38 42 76/0.045), rgb(255 255 255/0.045));
-    --jt-border: light-dark(rgb(48 55 88/0.15), rgb(255 255 255/0.105));
     --jt-row: 38px;
     --jt-height: clamp(390px, calc(100dvh - 366px), 1100px);
     --density: 84px;
-    color: var(--jt-text);
+    color: var(--foreground);
     padding: 6px 12px 0;
     min-width: 0;
   }
@@ -26,7 +21,7 @@
     font: 500 10px/1.5 var(--font-mt);
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--jt-sub);
+    color: var(--muted-foreground);
   }
   .jt-head .jt-caption {
     margin-top: 5px;
@@ -40,7 +35,7 @@
     row-gap: 16px;
   }
   .jt-toolbar {
-    border-bottom: 1px solid var(--jt-border);
+    border-bottom: 1px solid var(--line);
     padding-bottom: 14px;
     min-width: 0;
     display: grid;
@@ -75,8 +70,8 @@
     width: 75px;
   }
   .jt-toggle.monitor-seg {
-    background: var(--jt-panel);
-    box-shadow: inset 0 0 0 1px var(--jt-border);
+    background: var(--glass);
+    box-shadow: inset 0 0 0 1px var(--line);
     border-radius: 20px;
     gap: 0;
   }
@@ -90,8 +85,8 @@
   }
   .jt-toggle .monitor-seg-item[aria-checked="true"] {
     box-shadow: none;
-    background: color-mix(in srgb, var(--jt-accent) 16%, transparent);
-    color: var(--jt-accent);
+    background: var(--sig-soft);
+    color: var(--success);
   }
   .jt-chips {
     flex: 1;
@@ -100,14 +95,14 @@
   }
   .jt .jt-chip.monitor-btn,
   .jt .jt-date.monitor-btn {
-    background: var(--jt-panel);
-    box-shadow: inset 0 0 0 1px var(--jt-border);
+    background: var(--glass);
+    box-shadow: inset 0 0 0 1px var(--line);
     font: 11.5px var(--font-mt);
     font-variant-numeric: tabular-nums;
-    color: var(--jt-text);
+    color: var(--foreground);
   }
   .jt .jt-chip.monitor-btn {
-    --ink: var(--jt-accent);
+    --ink: var(--success);
     padding: 0 11px;
     border-radius: 26px;
     gap: 7px;
@@ -124,7 +119,7 @@
     background: var(--ink);
   }
   .jt .jt-chip small {
-    color: var(--jt-sub);
+    color: var(--muted-foreground);
     font: 10.5px var(--font-mt);
   }
   .jt .jt-chip.monitor-btn[aria-pressed="true"] {
@@ -136,7 +131,7 @@
   }
   .jt .jt-chip.monitor-btn:hover,
   .jt .jt-date.monitor-btn:hover {
-    box-shadow: inset 0 0 0 1px var(--ink, var(--jt-accent));
+    box-shadow: inset 0 0 0 1px var(--ink, var(--success));
     background: var(--glass-2);
   }
   .jt-density {
@@ -217,7 +212,7 @@
   }
   .jt-flow h3:focus {
     outline: none;
-    color: var(--jt-accent);
+    color: var(--success);
   }
   .jt .jt-row.monitor-btn {
     position: relative;
@@ -233,7 +228,7 @@
     padding-right: 13px;
     border-radius: 6px;
     font: 12px/1.4 var(--font-mt);
-    color: var(--jt-text);
+    color: var(--foreground);
   }
   .jt .jt-row.monitor-btn[data-dim="true"] {
     opacity: 0.24;
@@ -274,7 +269,7 @@
     color: var(--ink);
   }
   .jt-id {
-    color: var(--jt-accent);
+    color: var(--success);
     font-weight: 550;
     flex: none;
   }
@@ -312,12 +307,12 @@
   }
   .jt-age {
     font-size: 10px;
-    color: var(--jt-sub);
+    color: var(--muted-foreground);
     flex: none;
   }
   .jt-total {
     white-space: nowrap;
-    color: var(--jt-sub);
+    color: var(--muted-foreground);
     font-size: 11.5px;
   }
   .jt-row[data-group="true"] .jt-summary {

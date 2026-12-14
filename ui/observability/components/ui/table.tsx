@@ -3,9 +3,21 @@ import * as React from "react";
 import { ScrollArea } from "./scroll-area";
 import { cn } from "@/lib/utils";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/** Bounded tables can use one viewport for both axes instead of nesting scroll areas. */
+function Table({
+  className,
+  scrollAreaProps,
+  ...props
+}: React.ComponentProps<"table"> & {
+  scrollAreaProps?: Omit<React.ComponentProps<typeof ScrollArea>, "children">;
+}) {
   return (
-    <ScrollArea type="auto" orientation="horizontal" className="w-full">
+    <ScrollArea
+      type="auto"
+      orientation="horizontal"
+      {...scrollAreaProps}
+      className={cn("w-full", scrollAreaProps?.className)}
+    >
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
