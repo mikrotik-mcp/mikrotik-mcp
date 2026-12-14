@@ -2233,6 +2233,10 @@ function App(): ReactNode {
                     rail={memoryRail}
                     mobile={isMobile}
                     onExit={() => setView("overview")}
+                    onFailedCalls={(tool) => {
+                      setFilter({ tool, risk: "", device: "", status: "error", q: "" });
+                      setView("feed");
+                    }}
                   />
                 )}
                 {view === "feedback" && <FeedbackView />}
@@ -2351,6 +2355,10 @@ function App(): ReactNode {
                               onChange={(tool) => setFilter((f) => ({ ...f, tool }))}
                               options={[
                                 { value: "", label: "All tools" },
+                                // Memory errors can refer to tools outside the current feed window.
+                                ...(filter.tool && !meta?.tools.includes(filter.tool)
+                                  ? [{ value: filter.tool, label: filter.tool }]
+                                  : []),
                                 ...(meta?.tools ?? []).map((t) => ({ value: t, label: t })),
                               ]}
                             />

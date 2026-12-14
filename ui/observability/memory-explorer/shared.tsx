@@ -53,6 +53,8 @@ export interface Actions {
   version: number;
   refresh: () => void;
   openLibrary: (name: string) => void;
+  openModels: () => void;
+  openFailedCalls?: (tool: string) => void;
   inspect: (id: string) => void;
   mapQuery: string;
   clearQuery: () => void;

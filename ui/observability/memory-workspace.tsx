@@ -459,6 +459,7 @@ export function MemoryView({
   rail,
   mobile,
   onExit,
+  onFailedCalls,
 }: {
   initialSection?: "library" | "explorer";
   modelsRequested?: boolean;
@@ -466,6 +467,7 @@ export function MemoryView({
   rail?: HTMLElement | null;
   mobile?: boolean;
   onExit?: () => void;
+  onFailedCalls?: (tool: string) => void;
 }) {
   const [config, setConfig] = useState<MemoryConfig | null>(null);
   const [summary, setSummary] = useState<{ stats: MemoryStats; health: MemoryHealth } | null>(null);
@@ -1245,6 +1247,8 @@ export function MemoryView({
           tab={tab}
           entity={entity}
           mapQuery={mapQuery}
+          openModels={() => setTab("models")}
+          openFailedCalls={onFailedCalls}
           clearQuery={() => setMapQuery("")}
           version={version}
           refresh={refresh}

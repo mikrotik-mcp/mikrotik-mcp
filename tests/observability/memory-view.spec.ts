@@ -1137,3 +1137,109 @@ test("debugger keeps its explicit global rerank override, failure recovery and r
   await click(host.querySelector<HTMLElement>(".rc-entry")!);
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Example memory");
 });
+
+function mockErrorHistory(load: (hours: number) => unknown) {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (!path.includes("/dashboard/errors?")) return original(path, signal);
+    const hours = Number(path.split("hours=")[1]);
+    return load(hours);
+  });
+}
+
+test("memory errors filter the timeline and log locally and open the relevant destination", async () => {
+  const now = Date.now() / 1000;
+  const onFailedCalls = vi.fn();
+  const load = vi.fn((hours: number) => ({
+    hours,
+    counts: { index: 1, memory_recall: 1 },
+    errors: [
+      {
+        component: "index",
+        message: "Local retrieval stage failed",
+        note: "Check the serving profile",
+        ts: now - 80,
+      },
+      {
+        component: "memory_recall",
+        message: "MCP call failed",
+        note: "See Live Feed",
+        ts: now - 90000,
+      },
+    ],
+  }));
+  mockErrorHistory(load);
+  await act(async () => root.render(h(MemoryView, { onFailedCalls })));
+  await click(button("Errors"));
+  expect(load).toHaveBeenCalledWith(168);
+  expect(host.querySelectorAll(".err-buckets i")).toHaveLength(168);
+  expect(host.querySelectorAll('.err-buckets [data-hit="true"]')).toHaveLength(2);
+  expect(host.querySelectorAll(".err-entry")).toHaveLength(2);
+  await click(host.querySelector<HTMLElement>(".err-buckets button:last-child")!);
+  expect(host.querySelectorAll(".err-entry")).toHaveLength(1);
+  expect(host.querySelector(".err-entry")?.textContent).toContain("index");
+  await click(button("Clear filters"));
+  await click(host.querySelector<HTMLElement>(".err-sources button")!);
+  expect(host.querySelectorAll(".err-entry")).toHaveLength(1);
+  await click(button("Open Live Feed"));
+  expect(onFailedCalls).toHaveBeenCalledWith("memory_recall");
+  await click(button("Clear filters"));
+  await fill(host.querySelector<HTMLInputElement>('[aria-label="Search errors"]')!, "PROFILE");
+  expect(host.querySelectorAll(".err-entry")).toHaveLength(1);
+  const trigger = host.querySelector<HTMLElement>(".err-trigger")!;
+  await click(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  await click(trigger);
+  expect(load).toHaveBeenCalledTimes(1);
+  vi.stubGlobal("WebSocket", undefined);
+  await click(host.querySelector<HTMLElement>(".err-detail .monitor-btn")!);
+  expect(host.textContent).toContain("Rebuild catalog");
+  expect(postJson).not.toHaveBeenCalled();
+});
+
+test("errors preserve period totals when details are capped and flag missing history", async () => {
+  const now = Date.now() / 1000;
+  mockErrorHistory((hours) => ({
+    hours,
+    counts: { index: 132 },
+    errors: Array.from({ length: 100 }, (_, i) => ({
+      component: "index",
+      message: "Failed",
+      note: "Review",
+      ts: now - 60 * (i + 1),
+    })),
+  }));
+  await render();
+  await click(button("Errors"));
+  expect(host.querySelector(".err-number strong")?.textContent).toBe("132");
+  expect(host.textContent).toContain("latest 100 of 132");
+  expect(host.querySelector('.err-buckets [data-partial="true"]')).not.toBeNull();
+  expect(host.querySelectorAll(".err-entry")).toHaveLength(10);
+  await click(button("Show more"));
+  expect(host.querySelectorAll(".err-entry")).toHaveLength(20);
+  await click(host.querySelector<HTMLElement>(".err-buckets button")!);
+  expect(host.textContent).toContain("No matching errors");
+  await click(button("Clear filters"));
+  expect(host.querySelectorAll(".err-entry")).toHaveLength(10);
+});
+
+test("empty error windows are distinct from request failures and can be refreshed", async () => {
+  let failed = true;
+  mockErrorHistory((hours) => {
+    if (hours === 24 && failed) throw new Error("History unavailable");
+    return { hours, counts: {}, errors: [] };
+  });
+  await render();
+  await click(button("Errors"));
+  await click(button("1 hour"));
+  expect(host.querySelectorAll(".err-buckets i")).toHaveLength(60);
+  expect(host.textContent).toContain("No memory errors recorded");
+  await click(button("24 hours"));
+  expect(host.textContent).toContain("History unavailable");
+  expect(host.querySelector(".err-number")).toBeNull();
+  failed = false;
+  await click(host.querySelector<HTMLElement>('[aria-label="Refresh errors"]')!);
+  expect(host.querySelectorAll(".err-buckets i")).toHaveLength(72);
+  expect(host.querySelector(".err-overview")?.getAttribute("data-clear")).toBe("true");
+  expect(postJson).not.toHaveBeenCalled();
+});
