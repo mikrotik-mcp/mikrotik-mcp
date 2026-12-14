@@ -15,7 +15,7 @@ Memory opens on **Map** and remembers the last view in this browser tab. The Mem
 - Focus the vertical menu and use Up and Down to change views. Home and End jump to the first and last available views.
 - Below the divider, open **Knowledge library**, **Recall lab**, **Journal & review**, **Shared memory**, **Activity**, **Models & indexes** or **Storage & engine**. When memory is disabled, open **Storage & engine** to enable it.
 
-All views use the same dashboard session. The dashboard bundles the interface and fonts locally.
+All views share the dashboard session, light and dark themes, and colour palette. The dashboard bundles the interface and fonts locally. In **Entities** and **Performance**, scroll the table in either direction to reach additional rows or columns. The headings stay visible as you scroll.
 
 ![Explorer map showing synthetic network entities and connections](/screenshots/memory-explorer.jpg)
 
@@ -40,7 +40,7 @@ All views use the same dashboard session. The dashboard bundles the interface an
 
 #### Adherence
 
-Choose **1 day**, **7 days** or **30 days**. The six metrics and the daily chart use the same time window. The violet and amber segments show reads and writes. Hover or focus a column for the exact counts. The green strip marks a UTC day with at least one preparation. Preparations count as reads, so the strip adds nothing to the column height. Days without recorded calls have no column.
+Choose **1 day**, **7 days** or **30 days**. The six metrics and the daily chart use the same time window. Blue marks reads and amber marks writes. Hover or focus a column for the exact counts. The teal strip marks a UTC day with at least one preparation. Preparations count as reads, so the strip adds nothing to the column height. Days without recorded calls have no column.
 
 The prepare rate measures whether preparation happened on a write day. It cannot establish the order of those calls. A dash in the read/write ratio means no writes were recorded. Check **Lessons** for the number of confirmed outcomes behind the follow-through percentage.
 
