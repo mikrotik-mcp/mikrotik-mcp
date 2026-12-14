@@ -123,7 +123,8 @@
         "assess_change_impact",
         "explain_memory_decision",
         "review_router_script",
-        "evaluate_tool_quality"
+        "evaluate_tool_quality",
+        "estimate_network_cost"
       ]
     },
     {
@@ -3382,6 +3383,14 @@
     },
     {
       "name": "evaluate_tool_quality",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "estimate_network_cost",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

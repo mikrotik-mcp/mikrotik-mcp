@@ -278,3 +278,44 @@ sources.evaluate_tool_quality = {
     };
   },
 };
+sources.estimate_network_cost = {
+  router: true,
+  label: "Load interface counters",
+  async load(signal, device) {
+    const { recorder } = await api<{ recorder: FlightRecord }>(
+      `/api/flight-recorder?device=${encodeURIComponent(device)}`,
+      signal,
+    );
+    const seq = recorder.samples;
+    if (seq.length < 2) throw new Error("At least two recorder samples are required.");
+    const maps = seq.map((s) => new Map(s.interfaces.map((l) => [l.name, l])));
+    const accounts = [...new Set(seq.flatMap((s) => s.interfaces.map((l) => l.name)))]
+      .slice(0, 256)
+      .map((name) => {
+        let gaps = 0;
+        function total(key: "rx" | "tx") {
+          let bytes = 0,
+            seen = false;
+          for (let i = 1; i < maps.length; i++) {
+            const a = maps[i - 1].get(name)?.[key],
+              b = maps[i].get(name)?.[key];
+            if (a === undefined || b === undefined || b < a) {
+              gaps++;
+              continue;
+            }
+            bytes += b - a;
+            seen = true;
+          }
+          return seen ? bytes / 1e9 : null;
+        }
+        return { name, rxGB: total("rx"), txGB: total("tx"), gaps };
+      });
+    return {
+      accounts,
+      hours: (seq.at(-1)!.at - seq[0].at) / 3600000,
+      billing: "Outbound",
+      periodDays: 30,
+      currency: "USD",
+    };
+  },
+};
