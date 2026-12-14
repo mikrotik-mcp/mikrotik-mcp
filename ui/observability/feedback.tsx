@@ -8,6 +8,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns3,
+  CircleDashed,
+  CircleDotDashed,
+  CircleCheck,
+  CircleSlash,
+  Radio,
+  Files,
+  TriangleAlert,
+  Timer,
+  GitPullRequest,
+  Router,
   Copy,
   ExternalLink,
   Filter,
@@ -47,7 +57,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu";
-import { ScrollArea, ScrollBar } from "./components/ui/scroll-area";
+import { ScrollArea } from "./components/ui/scroll-area";
+import { Column } from "./components/ui/kanban-board";
+import { RollingNumber } from "./components/ui/rolling-number";
+import { CopyButton as CopyPrompt } from "./components/ui/copy-button";
 import {
   Checkbox,
   DetailBlock,
@@ -130,11 +143,17 @@ const STATUS_LABELS: Record<FeedbackStatus, string> = {
   wont_fix: "Won’t fix",
 };
 
+const LANE_ICONS = {
+  open: CircleDashed,
+  in_progress: CircleDotDashed,
+  resolved: CircleCheck,
+  wont_fix: CircleSlash,
+};
 const LANE_SUBTITLES: Record<FeedbackStatus, string> = {
-  open: "Triaged reports awaiting fix or dedicated tool",
-  in_progress: "Active engineering work & schema updates",
-  resolved: "Shipped fixes & MCP Memory-synced guidance",
-  wont_fix: "Closed by design or handled via existing tools",
+  open: "New reports to triage",
+  in_progress: "Fixes under investigation",
+  resolved: "Verified fixes and workarounds",
+  wont_fix: "Closed without changes",
 };
 
 const KIND_RISK: Record<FeedbackKind, string> = {
@@ -196,13 +215,10 @@ async function patchFeedback(
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  return (await res.json().catch(() => ({}))) as {
-    ok?: boolean;
-    issue?: FeedbackIssue;
-    memorySynced?: boolean;
-    summary?: FeedbackSummary;
-    error?: string;
-  };
+  const result = await res.json().catch(() => null);
+  if (!res.ok || !result?.ok)
+    throw new Error(result?.error || "Could not save this feedback report.");
+  return result;
 }
 
 function buildAiFixPrompt(issue: FeedbackIssue, occurrences: FeedbackOccurrence[] = []): string {
@@ -392,14 +408,12 @@ function FormattedFeedbackText({ text }: { text: string }): ReactNode {
 function KindBadge({ kind }: { kind: FeedbackKind }): ReactNode {
   return (
     <span className="monitor-risk" data-risk={KIND_RISK[kind] ?? "read"}>
-      {KIND_LABELS[kind].toUpperCase()}
+      {KIND_LABELS[kind]}
     </span>
   );
 }
 
 function OccurrencePill({ count, reopened }: { count: number; reopened: number }): ReactNode {
-  const hot = count >= 5;
-  const warm = count >= 2;
   return (
     <span
       className="monitor-chip font-mono font-semibold tabular-nums"
@@ -410,7 +424,6 @@ function OccurrencePill({ count, reopened }: { count: number; reopened: number }
       }
     >
       ×{count}
-      {hot ? " · hot" : warm ? " · repeat" : ""}
       {reopened > 0 ? ` · ↺${reopened}` : ""}
     </span>
   );
@@ -753,7 +766,7 @@ export function FeedbackView(): ReactNode {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const [viewMode, setViewMode] = useState<ViewMode>("board");
   const queuePane = usePaneSize("mt-feedback-queue-percent", 36, 28, 55);
   const [readingId, setReadingId] = useState<number | null>(null);
   const backToQueue = useRef<HTMLButtonElement>(null);
@@ -772,10 +785,9 @@ export function FeedbackView(): ReactNode {
   const [offset, setOffset] = useState(0);
   const [version, setVersion] = useState(0);
 
-  // Optimistic status map for instant Jira Drag & Drop transitions
+  // Optimistic status map for instant board transitions
   const [optimisticStatuses, setOptimisticStatuses] = useState<Record<number, FeedbackStatus>>({});
   const [draggingIds, setDraggingIds] = useState<number[]>([]);
-  const [dropTargetStatus, setDropTargetStatus] = useState<FeedbackStatus | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const hasSelection = selectedIds.size > 0;
@@ -829,7 +841,7 @@ export function FeedbackView(): ReactNode {
         status: effectiveStatusParam,
         sort,
         limit: String(pageSize),
-        offset: String(viewMode === "board" ? 0 : offset),
+        offset: String(offset),
       });
       if (kindFilter !== "all") params.set("kind", kindFilter);
       if (impactFilter !== "all") params.set("impact", impactFilter);
@@ -1011,7 +1023,7 @@ export function FeedbackView(): ReactNode {
     });
     if (moving.length === 0) return;
 
-    // Optimistic update for instant Jira board responsiveness
+    // Optimistic update for instant board responsiveness
     setOptimisticStatuses((prev) => {
       const next = { ...prev };
       for (const id of moving) next[id] = targetStatus;
@@ -1043,9 +1055,9 @@ export function FeedbackView(): ReactNode {
           action: "update",
           patch: { status: targetStatus, sync_to_memory: targetStatus === "resolved" },
         });
-        if (res.error) throw new Error(res.error);
+        if (!res.ok || res.error) throw new Error(res.error || "Could not save these reports.");
         toast.success(
-          `Moved ${moving.length} issues → ${STATUS_LABELS[targetStatus]}${
+          `Moved ${res.updatedCount ?? moving.length} issues → ${STATUS_LABELS[targetStatus]}${
             res.memorySyncedCount ? ` · ${res.memorySyncedCount} synced to MCP Memory` : ""
           }`,
         );
@@ -1064,42 +1076,18 @@ export function FeedbackView(): ReactNode {
   };
 
   const handleCardDragStart = (e: DragEvent<HTMLElement>, item: FeedbackIssue) => {
-    const batch = selectedIds.has(item.id) && selectedIds.size > 1 ? [...selectedIds] : [item.id];
+    const batch = selectedIds.has(item.id)
+      ? items.filter((i) => selectedIds.has(i.id)).map((i) => i.id)
+      : [item.id];
     setDraggingIds(batch);
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("application/x-mikrotik-feedback-ids", JSON.stringify(batch));
     e.dataTransfer.setData("text/plain", batch.map((id) => `#${id}`).join(", "));
   };
 
-  const handleCardDragEnd = () => {
+  const handleLaneDrop = (ids: number[], status: FeedbackStatus) => {
     setDraggingIds([]);
-    setDropTargetStatus(null);
-  };
-
-  const handleLaneDragOver = (e: DragEvent<HTMLElement>, status: FeedbackStatus) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    if (dropTargetStatus !== status) {
-      setDropTargetStatus(status);
-    }
-  };
-
-  const handleLaneDrop = (e: DragEvent<HTMLElement>, status: FeedbackStatus) => {
-    e.preventDefault();
-    setDropTargetStatus(null);
-    let ids = draggingIds;
-    if (ids.length === 0) {
-      try {
-        const raw = e.dataTransfer.getData("application/x-mikrotik-feedback-ids");
-        if (raw) ids = JSON.parse(raw) as number[];
-      } catch {
-        /* ignore malformed transfer payload */
-      }
-    }
-    setDraggingIds([]);
-    if (ids.length > 0) {
-      void moveIssuesToStatus(ids, status);
-    }
+    if (!busy) void moveIssuesToStatus(ids, status);
   };
 
   const syncIssueMemory = async (id: number) => {
@@ -1382,6 +1370,9 @@ export function FeedbackView(): ReactNode {
   };
 
   const openIssuesCount = (summary?.openIssues ?? 0) + (summary?.inProgressIssues ?? 0);
+  const resolutionRate = summary?.totalIssues
+    ? Math.round((100 * summary.resolvedIssues) / summary.totalIssues)
+    : null;
 
   const swimlaneGroups = useMemo(() => {
     if (swimlaneBy === "none") {
@@ -1661,9 +1652,9 @@ export function FeedbackView(): ReactNode {
     return renderIssueContextMenu(
       item,
       <article
-        draggable
+        draggable={!busy}
         onDragStart={(e) => handleCardDragStart(e, item)}
-        onDragEnd={handleCardDragEnd}
+        onDragEnd={() => setDraggingIds([])}
         className="fb-card"
         data-impact={item.impact}
         data-selected={isOpenDrawer || isSelected || undefined}
@@ -1689,7 +1680,7 @@ export function FeedbackView(): ReactNode {
           >
             <GripVertical className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />#{item.id}
           </span>
-          <span data-col="kind">
+          <span data-col="kind" title={KIND_LABELS[item.kind]}>
             <KindBadge kind={item.kind} />
           </span>
           <span className="flex-1" />
@@ -1701,110 +1692,83 @@ export function FeedbackView(): ReactNode {
           <strong className="line-clamp-2 block text-[13px] font-semibold leading-snug text-foreground">
             {item.title}
           </strong>
-          <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-muted-foreground">
+          <span className="fb-excerpt">
             <FormattedFeedbackText text={item.detail} />
           </span>
         </button>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span data-col="impact">
-            <StatusBadge tone={impactTone(item.impact)} quiet>
-              {IMPACT_LABELS[item.impact]}
-            </StatusBadge>
+        {item.operation && (
+          <button
+            type="button"
+            className="fb-operation"
+            data-col="operation"
+            title={`Filter by ${item.operation}`}
+            onClick={() => {
+              setOperationFilter(operationFilter === item.operation ? "" : item.operation!);
+              setOffset(0);
+            }}
+          >
+            {item.operation}
+          </button>
+        )}
+        <div className="fb-signals">
+          <span data-col="impact" className="fb-impact">
+            {IMPACT_LABELS[item.impact]}
           </span>
-          {item.operation && (
-            <button
-              type="button"
-              data-col="operation"
-              className="monitor-chip max-w-[180px] truncate font-mono text-[11px]"
-              title={`Filter by ${item.operation}`}
-              onClick={(ev) => {
-                ev.stopPropagation();
-                setOperationFilter(operationFilter === item.operation ? "" : item.operation!);
-                setOffset(0);
-              }}
-            >
-              {item.operation}
-            </button>
-          )}
           {item.fixedInVersion && (
-            <span className="monitor-chip font-mono text-[11px]" title="Fixed in version">
-              ✓ {item.fixedInVersion}
-            </span>
-          )}
-          {item.replacementTool && (
-            <span className="monitor-chip font-mono text-[11px]" title="Replacement tool">
-              → {item.replacementTool}
+            <span title="Fixed in version">
+              <GitPullRequest />
+              {item.fixedInVersion}
             </span>
           )}
           {item.memoryFactId && (
-            <span
-              className="monitor-chip text-[11px]"
-              title={`Synced to MCP Memory (fact #${item.memoryFactId})`}
-            >
-              Memory #{item.memoryFactId}
+            <span title="Synced to MCP Memory">
+              <Sparkles />#{item.memoryFactId}
             </span>
           )}
+          {item.replacementTool && <span title="Replacement tool">→ {item.replacementTool}</span>}
         </div>
-
-        {(item.actualError || item.resolutionNote || item.workaround) && (
-          <div className="rounded-lg bg-[var(--overlay-03)] px-2.5 py-1.5 text-[11px] text-muted-foreground">
-            {item.resolutionNote ? (
-              <div className="line-clamp-2">
-                <strong className="font-medium text-foreground">Fix: </strong>
-                <FormattedFeedbackText text={item.resolutionNote} />
-              </div>
-            ) : item.workaround ? (
-              <div className="line-clamp-2">
-                <strong className="font-medium text-foreground">Workaround: </strong>
-                <FormattedFeedbackText text={item.workaround} />
-              </div>
-            ) : (
-              <div className="truncate font-mono">{item.actualError}</div>
-            )}
+        {(item.resolutionNote || item.workaround || item.actualError) && (
+          <div className="fb-answer" data-fix={!!item.resolutionNote}>
+            <strong>
+              {item.resolutionNote ? "Resolution" : item.workaround ? "Workaround" : "Error"}
+            </strong>
+            <span>
+              <FormattedFeedbackText
+                text={item.resolutionNote || item.workaround || item.actualError || ""}
+              />
+            </span>
           </div>
         )}
-
-        <footer className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--line)] pt-2 text-[11px] text-muted-foreground">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 truncate">
-            {item.lastDevice ? (
-              <button
-                type="button"
-                className="font-mono hover:text-foreground"
-                title={`Filter by device ${item.lastDevice}`}
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  setDeviceFilter(deviceFilter === item.lastDevice ? "all" : item.lastDevice!);
-                }}
-              >
-                {item.lastDevice}
-              </button>
-            ) : (
-              <span>{formatAgo(item.lastSeenAt)}</span>
-            )}
-            {item.lastRouterosVersion && (
-              <>
-                <span>·</span>
-                <span className="font-mono">v{item.lastRouterosVersion}</span>
-              </>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1" onClick={(ev) => ev.stopPropagation()}>
-            <CopyButton
-              text={buildAiFixPrompt(item)}
-              label="Prompt"
-              title="Copy structured Prompt-Engineering prompt (Role, Context, Telemetry & Constraints)"
-            />
-            <MonitorButton
-              size="sm"
-              variant="glass"
-              disabled={busy}
-              icon={<ExternalLink aria-hidden="true" />}
-              onClick={() => void submitGithubIssue(item.id)}
+        <footer>
+          {item.lastDevice && (
+            <button
+              type="button"
+              title={`Filter by ${item.lastDevice}${item.lastRouterosVersion ? ` · RouterOS ${item.lastRouterosVersion}` : ""}`}
+              onClick={() =>
+                setDeviceFilter(deviceFilter === item.lastDevice ? "all" : item.lastDevice!)
+              }
             >
-              {item.githubIssueUrl ? "Issue" : "GitHub"}
-            </MonitorButton>
-          </div>
+              <Router />
+              <span>{item.lastDevice}</span>
+            </button>
+          )}
+          <time title={formatDate(item.lastSeenAt)}>{formatAgo(item.lastSeenAt)}</time>
+          <CopyPrompt
+            value={buildAiFixPrompt(item)}
+            label={`Copy AI prompt for report #${item.id}`}
+            title="Copy AI prompt"
+            size="icon-sm"
+          />
+          <MonitorButton
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            icon={<ExternalLink aria-hidden="true" />}
+            onClick={() => void submitGithubIssue(item.id)}
+          >
+            {item.githubIssueUrl ? "Issue" : "GitHub"}
+          </MonitorButton>
         </footer>
       </article>,
     );
@@ -1845,16 +1809,36 @@ export function FeedbackView(): ReactNode {
       </header>
 
       <dl className="feedback-ledger" aria-label="Feedback totals">
-        {[
-          ["Reports", summary?.totalIssues],
-          ["Awaiting resolution", summary ? openIssuesCount : undefined],
-          ["Active blockers", summary?.blockersOpen],
-          ["Resolved", summary?.resolvedIssues],
-          ["Sightings", summary?.totalOccurrences],
-        ].map(([label, count]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{count?.toLocaleString() ?? "—"}</dd>
+        <div className="fb-resolution">
+          <dt>Resolution rate</dt>
+          <dd>
+            {resolutionRate === null ? (
+              "—"
+            ) : (
+              <>
+                <RollingNumber value={resolutionRate} />%
+              </>
+            )}
+          </dd>
+          <div className="fb-meter" aria-hidden="true">
+            <i style={{ width: `${resolutionRate ?? 0}%` }} />
+          </div>
+        </div>
+        {(
+          [
+            ["Reports", summary?.totalIssues, Files],
+            ["Awaiting resolution", summary ? openIssuesCount : undefined, Timer],
+            ["Active blockers", summary?.blockersOpen, TriangleAlert],
+            ["Resolved", summary?.resolvedIssues, CircleCheck],
+            ["Sightings", summary?.totalOccurrences, Radio],
+          ] as const
+        ).map(([label, count, Icon]) => (
+          <div key={label} data-alert={(label === "Active blockers" && !!count) || undefined}>
+            <dt>
+              <Icon aria-hidden="true" />
+              {label}
+            </dt>
+            <dd>{count == null ? "—" : <RollingNumber value={count} />}</dd>
           </div>
         ))}
       </dl>
@@ -1875,21 +1859,25 @@ export function FeedbackView(): ReactNode {
           <Segmented
             label="View mode"
             value={viewMode}
-            onChange={setViewMode}
+            onChange={(mode) => {
+              setViewMode(mode);
+              setOffset(0);
+              setDraggingIds([]);
+            }}
             options={[
-              {
-                value: "list",
-                label: (
-                  <span>
-                    <List aria-hidden="true" /> Queue
-                  </span>
-                ),
-              },
               {
                 value: "board",
                 label: (
                   <span>
                     <Columns3 aria-hidden="true" /> Board
+                  </span>
+                ),
+              },
+              {
+                value: "list",
+                label: (
+                  <span>
+                    <List aria-hidden="true" /> Queue
                   </span>
                 ),
               },
@@ -2229,7 +2217,7 @@ export function FeedbackView(): ReactNode {
       {viewMode === "board" ? (
         <div className="flex flex-col gap-4">
           {loading && !page ? (
-            <LoadingState label="Loading Jira feedback board" layout="cards" />
+            <LoadingState label="Loading feedback board" layout="cards" />
           ) : (
             swimlaneGroups.map((group) => (
               <div
@@ -2248,110 +2236,111 @@ export function FeedbackView(): ReactNode {
                   </div>
                 )}
 
-                <ScrollArea className="fb-board-scroll">
-                  <div className="fb-board" role="region" aria-label="Feedback Kanban board">
+                <ScrollArea className="fb-board-scroll" orientation="horizontal">
+                  <div
+                    className="fb-board"
+                    role="region"
+                    aria-label="Feedback Kanban board"
+                    data-focus={new Set(group.items.map((i) => i.status)).size === 1 || undefined}
+                    data-grouped={swimlaneBy !== "none" || undefined}
+                  >
                     {feedbackStatuses.map((status) => {
-                      const colItems = group.items.filter((i) => i.status === status);
-                      const colSightings = colItems.reduce((sum, i) => sum + i.occurrences, 0);
-                      const colAllSelected =
-                        colItems.length > 0 && colItems.every((i) => selectedIds.has(i.id));
-                      const colSomeSelected =
-                        colItems.some((i) => selectedIds.has(i.id)) && !colAllSelected;
-                      const isDropActive = dropTargetStatus === status;
-
+                      const cards = group.items.filter((i) => i.status === status);
+                      const selected = cards.filter((i) => selectedIds.has(i.id)).length;
+                      const sightings = cards.reduce((sum, i) => sum + i.occurrences, 0);
+                      const title = STATUS_LABELS[status];
+                      const Icon = LANE_ICONS[status];
                       return (
-                        <section
+                        <Column
                           key={status}
-                          className="fb-lane"
-                          data-status={status}
-                          data-drop-active={isDropActive || undefined}
-                          aria-label={`${STATUS_LABELS[status]} column (${colItems.length} issues)`}
-                          onDragOver={(e) => handleLaneDragOver(e, status)}
-                          onDragLeave={() => {
-                            if (dropTargetStatus === status) setDropTargetStatus(null);
-                          }}
-                          onDrop={(e) => handleLaneDrop(e, status)}
-                        >
-                          <header className="fb-lane-head">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex min-w-0 items-center gap-2">
+                          column={{ id: status, title, cards }}
+                          renderCard={renderKanbanCard}
+                          draggingIds={draggingIds}
+                          onDrop={handleLaneDrop}
+                          icon={<Icon className="fb-stage-icon" aria-hidden="true" />}
+                          controls={
+                            <>
+                              {!!cards.length && (
+                                <span className="fb-sightings" title="Total sightings">
+                                  <Radio />
+                                  {sightings}
+                                </span>
+                              )}
+                              {!!cards.length && (
                                 <Checkbox
-                                  checked={colSomeSelected ? "indeterminate" : colAllSelected}
-                                  onCheckedChange={() => toggleSelectColumn(colItems)}
-                                  aria-label={`Select all in ${STATUS_LABELS[status]}`}
+                                  checked={
+                                    selected === 0
+                                      ? false
+                                      : selected === cards.length
+                                        ? true
+                                        : "indeterminate"
+                                  }
+                                  onCheckedChange={() => toggleSelectColumn(cards)}
+                                  aria-label={`Select all in ${title}`}
                                 />
-                                <StatusDot tone={statusTone(status)} />
-                                <strong className="truncate text-sm font-semibold">
-                                  {STATUS_LABELS[status]}
-                                </strong>
-                                <span className="monitor-chip font-mono text-xs font-semibold tabular-nums">
-                                  {colItems.length}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <span
-                                  className="monitor-chip font-mono text-[11px] text-muted-foreground"
-                                  title="Total deduplicated sightings in this column"
-                                >
-                                  ×{colSightings}
-                                </span>
-                                <button
-                                  type="button"
-                                  className="monitor-icon-btn h-7 w-7"
-                                  title={`File feedback directly in ${STATUS_LABELS[status]}`}
-                                  onClick={() => {
-                                    setCreateInitialStatus(status);
-                                    setCreating(true);
-                                  }}
-                                >
-                                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
-                              </div>
-                            </div>
-                            <p className="text-[11px] leading-snug text-muted-foreground">
-                              {LANE_SUBTITLES[status]}
-                            </p>
-                          </header>
-
-                          <ScrollArea className="fb-lane-scroll">
-                            <div className="fb-lane-body">
-                              {isDropActive && (
-                                <div className="fb-drop-hint">
-                                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                                  <span>
-                                    Drop to move{" "}
-                                    {draggingIds.length > 1
-                                      ? `${draggingIds.length} issues`
-                                      : draggingIds[0]
-                                        ? `#${draggingIds[0]}`
-                                        : "card"}{" "}
-                                    → <strong>{STATUS_LABELS[status]}</strong>
-                                    {status === "resolved" ? " & sync MCP Memory" : ""}
-                                  </span>
-                                </div>
                               )}
-
-                              {colItems.length === 0 && !isDropActive ? (
-                                <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--line)] p-6 text-center text-xs text-muted-foreground">
-                                  <span>No {STATUS_LABELS[status].toLowerCase()} issues</span>
-                                  <span className="mt-1 text-[11px] opacity-75">
-                                    Drag a feedback card here to set status to{" "}
-                                    {STATUS_LABELS[status]}
-                                  </span>
-                                </div>
-                              ) : (
-                                colItems.map((item) => renderKanbanCard(item))
-                              )}
+                              <MonitorButton
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`File feedback in ${title}`}
+                                title={`File feedback in ${title}`}
+                                onClick={() => {
+                                  setCreateInitialStatus(status);
+                                  setCreating(true);
+                                }}
+                                icon={<Plus />}
+                              />
+                            </>
+                          }
+                          empty={
+                            <div className="fb-vacant">
+                              <Icon aria-hidden="true" />
+                              <strong>No reports</strong>
+                              <span>{LANE_SUBTITLES[status]}</span>
                             </div>
-                          </ScrollArea>
-                        </section>
+                          }
+                          dropHint={
+                            <>
+                              Move{" "}
+                              {draggingIds.length > 1
+                                ? `${draggingIds.length} reports`
+                                : `#${draggingIds[0]}`}{" "}
+                              to {title}
+                              {status === "resolved" ? " and sync Memory" : ""}
+                            </>
+                          }
+                        />
                       );
                     })}
                   </div>
-                  <ScrollBar orientation="horizontal" />
                 </ScrollArea>
               </div>
             ))
+          )}
+          {!swimlaneGroups.length && !loading && <MonitorEmpty title="No matching reports" />}
+          {page && (page.total > BOARD_PAGE_SIZE || offset > 0) && (
+            <div className="feedback-actions">
+              <MonitorButton
+                size="sm"
+                disabled={loading || !offset}
+                icon={<ChevronLeft />}
+                onClick={() => setOffset(Math.max(0, offset - BOARD_PAGE_SIZE))}
+              >
+                Previous
+              </MonitorButton>
+              <span>
+                {page.items.length ? `${offset + 1}–${offset + page.items.length}` : "0"} of{" "}
+                {page.total}
+              </span>
+              <MonitorButton
+                size="sm"
+                disabled={loading || offset + page.items.length >= page.total}
+                icon={<ChevronRight />}
+                onClick={() => setOffset(offset + BOARD_PAGE_SIZE)}
+              >
+                Next
+              </MonitorButton>
+            </div>
           )}
         </div>
       ) : (
@@ -2428,7 +2417,9 @@ export function FeedbackView(): ReactNode {
                               />
                             </span>
                             <span>#{item.id}</span>
-                            <span data-col="kind">{KIND_LABELS[item.kind]}</span>
+                            <span data-col="kind" title={KIND_LABELS[item.kind]}>
+                              {KIND_LABELS[item.kind]}
+                            </span>
                             <RowMore />
                           </div>
                           <button
