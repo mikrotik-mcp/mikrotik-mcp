@@ -56,6 +56,8 @@ export interface Actions {
   version: number;
   refresh: () => void;
   openLibrary: (name: string) => void;
+  initialEntityKind: string;
+  openExplorer: (view: "entities" | "explorer" | "timeline", kind?: string) => void;
   openModels: () => void;
   openFailedCalls?: (tool: string) => void;
   inspect: (id: string) => void;

@@ -953,6 +953,66 @@ test("entity filters keep the shared table in a single scroll viewport", async (
   expect(table().textContent).not.toContain("backup");
 });
 
+function mockEntityDirectory() {
+  const original = vi.mocked(api).getMockImplementation()!;
+  const rows = Array.from({ length: 6 }, (_, i) => ({
+    id: i + 1,
+    name: `branch-${i + 1}`,
+    kind: "device",
+    mentions: 5 - i,
+    last_seen: 1700000000 + i,
+  }));
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("/dashboard/stats"))
+      return { graph: { n_entities: 6, by_kind: { device: 6 } } };
+    if (path.includes("/dashboard/entities?")) return rows;
+    if (path.includes("/dashboard/entity_events?")) return { events: [] };
+    return original(path, signal);
+  });
+}
+
+test("entity search and the empty-mentions filter update the towers and list together", async () => {
+  mockEntityDirectory();
+  await render();
+  await click(button("Entities"));
+  const towers = () => host.querySelectorAll(".en-building");
+  const rows = () => host.querySelectorAll(".en-table tbody tr");
+  expect(towers()).toHaveLength(5);
+  expect(rows()).toHaveLength(6);
+  await click(host.querySelector<HTMLButtonElement>('[aria-label="Next entities"]')!);
+  expect(towers()).toHaveLength(1);
+  expect(towers()[0].textContent).toContain("branch-6");
+  await click(button("No mentions"));
+  expect(rows()).toHaveLength(1);
+  expect(rows()[0].textContent).toContain("branch-6");
+  await fill(host.querySelector<HTMLInputElement>(".en-head input")!, "BRANCH-2");
+  expect(host.textContent).toContain("No matching entities");
+  await click(button("No mentions"));
+  expect(towers()[0].textContent).toContain("branch-2");
+  expect(rows()).toHaveLength(1);
+  await click(button("branch-2"));
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.includes("entityName=branch-2"))).toBe(
+    true,
+  );
+});
+
+test("entity inspector follows the selected row across tower pages without changing memory", async () => {
+  mockEntityDirectory();
+  await render();
+  await click(button("Entities"));
+  await click(host.querySelectorAll<HTMLButtonElement>(".en-building")[4]);
+  const current = () => document.querySelector(".kit-drawer-title")?.textContent;
+  expect(current()).toBe("branch-5");
+  await click(document.querySelector<HTMLButtonElement>('[aria-label="Next row"]')!);
+  expect(current()).toBe("branch-6");
+  expect(host.querySelector(".en-building[aria-pressed=true]")?.textContent).toContain("branch-6");
+  expect(
+    vi.mocked(api).mock.calls.some(([path]) => path.endsWith("entity_events?entity_id=6&limit=20")),
+  ).toBe(true);
+  expect(document.querySelector(".en-history")?.textContent).toContain("No active events");
+  expect(postJson).not.toHaveBeenCalled();
+});
+
 test("event details scroll independently of revision-safe actions and padded confirmations", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   const entry = {

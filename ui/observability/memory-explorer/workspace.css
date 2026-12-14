@@ -293,19 +293,8 @@
   height: 100%;
   border-radius: 8px;
 }
-.mx-view .mx-table thead th:first-child,
-.mx-view .mx-entities :is(th, td):nth-child(-n + 2) {
+.mx-view .mx-table thead th:first-child {
   text-align: left;
-}
-.mx-entities i {
-  display: inline-block;
-  margin-right: 4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-.mx-entities .monitor-btn {
-  color: var(--success);
 }
 .mx-period .monitor-field {
   margin-left: auto;

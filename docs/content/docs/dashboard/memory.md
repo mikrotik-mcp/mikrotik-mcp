@@ -48,6 +48,14 @@ Select a node or focus it and press **Enter** or **Space**. The selection panel 
 
 ![Map selection showing a sample gateway and its recent activity, decision, goal and lesson](/screenshots/memory-map-selection.jpg)
 
+#### Entities
+
+The towers and table bars use the same scale across pages. Each tower counts active memories for one entity. A flat base means zero active mentions. Use the arrows to compare another group, or select **No mentions** to isolate these entities. Search, type filters and sorting apply to both views. The dashboard loads up to 500 entities for the selected type, starting with the most mentioned.
+
+Select a tower, an icon or a row to inspect the entity and its 20 newest active memories. Use the drawer arrows or **J** and **K** to step through the filtered list. Select the entity name in the table to open its knowledge library.
+
+![Entity directory with sample mention counts, category filters and a sortable table](/screenshots/memory-entities.jpg)
+
 #### Adherence
 
 Choose **1 day**, **7 days** or **30 days**. The outer ring shows how many write days included a `memory_prepare` call. The inner ring shows the share of confirmed lesson outcomes marked as followed. A dash means there were no write days or no confirmed outcomes for that rate. **Review lessons** opens the same time range in Lessons.

@@ -12,6 +12,8 @@ import {
   Pin,
   Router,
   Server,
+  ShieldCheck,
+  SlidersHorizontal,
   UserRound,
   Waypoints,
 } from "lucide-react";
@@ -21,8 +23,10 @@ import type { Entity, MemoryEvent } from "./shared";
 import { date, useData, useWorkspace } from "./shared";
 import "./map-selection.css";
 
-const glyphs = new Map([
+export const glyphs = new Map([
   ["device", Router],
+  ["policy", ShieldCheck],
+  ["operator_preference", SlidersHorizontal],
   ["router", Router],
   ["service", Server],
   ["project", Folder],
@@ -33,7 +37,7 @@ const glyphs = new Map([
   ["theme", Box],
 ]);
 
-const RecentEvents = memo(
+export const RecentEvents = memo(
   ({
     events,
     full,

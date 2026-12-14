@@ -497,6 +497,7 @@ export function MemoryView({
   const shell = useRef<HTMLDivElement>(null);
   const [mapQuery, setMapQuery] = useState("");
   const [lessonDays, setLessonDays] = useState(7);
+  const [initialEntityKind, setInitialEntityKind] = useState("");
   const exploring = isExplorerView(tab);
   const configOnly = exploring || (tab === "settings" && config?.enabled !== false);
   useEffect(() => {
@@ -733,9 +734,10 @@ export function MemoryView({
         }
       : undefined;
   const activityRow = activityOpen === undefined ? undefined : activity[activityOpen];
-  const changeTab = (next: string) => {
+  const changeTab = (next: string, entityKind = "") => {
     if (!enabled && next !== "library" && next !== "models" && next !== "settings") return;
 
+    setInitialEntityKind(entityKind);
     setTab(next);
   };
 
@@ -1246,6 +1248,8 @@ export function MemoryView({
       {exploring && enabled && (
         <MemoryExplorer
           tab={tab}
+          initialEntityKind={initialEntityKind}
+          openExplorer={changeTab}
           lessonDays={lessonDays}
           setLessonDays={setLessonDays}
           openLessons={() => setTab("lessons")}
