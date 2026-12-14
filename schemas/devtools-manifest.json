@@ -128,7 +128,8 @@
         "review_network_playbook",
         "compare_internet_identity",
         "simulate_network_twin",
-        "rank_traffic_paths"
+        "rank_traffic_paths",
+        "compare_network_experiments"
       ]
     },
     {
@@ -3427,6 +3428,14 @@
     },
     {
       "name": "rank_traffic_paths",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "compare_network_experiments",
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,

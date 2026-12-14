@@ -1,3 +1,4 @@
+import { Trials } from "./trials";
 import { IdentityLookup } from "./identity";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -243,6 +244,7 @@ function Workspace({ lab }: { lab: Lab }) {
           })}
         </section>
       )}
+      {lab.id === "compare_network_experiments" && <Trials submit={run} />}
       <article className="nl-board">
         <div className="nl-caption">
           <h3>

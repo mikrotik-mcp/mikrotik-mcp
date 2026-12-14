@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { bandwidthInventory } from "../bandwidth/inventory";
 import { z } from "zod";
 import { readOperationBody, DashboardInputError } from "./bounded-request";
@@ -80,11 +81,17 @@ export async function bandwidthRoutes(
     }
     if (url.pathname === "/api/bandwidth/run" || url.pathname === "/api/bandwidth/delete") {
       const input = z
-        .object({ id: z.string().min(1).max(64), acknowledgeImpact: z.boolean().optional() })
+        .object({
+          id: z.string().min(1).max(64),
+          expectedJob: z.unknown().optional(),
+          acknowledgeImpact: z.boolean().optional(),
+        })
         .strict()
         .parse(body);
       const saved = store.job(input.id);
       if (!saved || !canReadBandwidth(saved)) return json({ error: "Saved test not found" }, 404);
+      if (input.expectedJob !== undefined && !isDeepStrictEqual(saved, input.expectedJob))
+        return json({ error: "Saved test changed. Review the current job before running." }, 409);
       bandwidthAccess(saved, true);
       if (url.pathname.endsWith("/delete")) {
         store.remove(saved.id);

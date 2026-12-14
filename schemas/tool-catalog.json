@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1340,
+  "toolCount": 1341,
   "tools": [
     {
       "name": "create_client_check",
@@ -3124,6 +3124,77 @@
           }
         },
         "required": ["workload", "asOf", "windowMinutes", "samples"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "compare_network_experiments",
+      "title": "Network experiments",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Plan a balanced order or compare repeated tests. First variant is the baseline. Supply null for failed runs. Include measured exit and equivalent load settings to label the comparison. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": ["Download", "Upload", "Latency"]
+          },
+          "repetitions": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 10
+          },
+          "variants": {
+            "minItems": 2,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "exit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "conditions": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "samples": {
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": ["name", "samples"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["metric", "repetitions", "variants"],
         "additionalProperties": false
       }
     },
