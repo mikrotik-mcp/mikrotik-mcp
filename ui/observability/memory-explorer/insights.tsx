@@ -1,19 +1,15 @@
 import { useState } from "react";
 import type { memoryErrors } from "../../../src/observability/memory-metrics";
-import { Field, NumberInput, TextInput } from "../kit";
+import { NumberInput, TextInput } from "../kit";
 import {
   MonitorButton,
   MonitorPanel,
   MonitorEmpty,
-  MonitorNote,
   MonitorSelect,
   MonitorSwitch,
   MonitorSearch,
-  MetricStrip,
-  Metric,
-  formatMs,
 } from "../monitoring-ui";
-import { Rows, Read, pct, date, useWorkspace, useAction, write, Confirm } from "./shared";
+import { Rows, Read, date, useAction, write, Confirm } from "./shared";
 
 export function Errors() {
   return (
@@ -47,113 +43,6 @@ export function Errors() {
     </Read>
   );
 }
-interface RankingReport {
-  confidence: number;
-  elapsed_ms?: number;
-  mode?: string;
-  fallback?: string;
-  n_total_in_workspace: number;
-  results: {
-    ulid: string;
-    tier: string;
-    event_type: string;
-    content: string;
-    score?: number;
-    bm25_score?: number;
-    vec_score?: number;
-    rerank?: number;
-  }[];
-}
-function score(n?: number) {
-  return typeof n === "number" ? n.toFixed(3) : "—";
-}
-export function Ranking() {
-  const [query, set] = useState(""),
-    [k, limit] = useState<number | null>(10),
-    [rerank, toggle] = useState(false);
-  const [report, show] = useState<RankingReport>();
-  const { inspect } = useWorkspace();
-  const { run, busy, feedback } = useAction();
-  return (
-    <MonitorPanel title="Recall debugger" description="Paste a query, see what surfaces">
-      <div className="me-stack">
-        <form
-          className="mx-query"
-          onSubmit={(event) => {
-            event.preventDefault();
-            show(undefined);
-            void run(
-              async () => show(await write<RankingReport>("recall", { query, top_k: k, rerank })),
-              false,
-            );
-          }}
-        >
-          <Field label="Query">
-            <TextInput
-              value={query}
-              onChange={set}
-              placeholder="What should I check before an upgrade?"
-              maxLength={500}
-            />
-          </Field>
-          <Field label="Top K">
-            <NumberInput value={k} min={1} max={50} onChange={limit} />
-          </Field>
-          <label className="me-actions">
-            <MonitorSwitch label="Rerank" checked={rerank} onChange={toggle} />
-            Rerank
-          </label>
-          <MonitorButton variant="primary" type="submit" disabled={!query.trim() || !k || busy}>
-            {busy ? "Searching…" : "Run recall"}
-          </MonitorButton>
-        </form>
-        {feedback}
-        {report && (
-          <>
-            <MetricStrip label="Search results">
-              <Metric
-                label="Matches"
-                value={report.results.length}
-                hint={`${report.n_total_in_workspace} active memories`}
-              />
-              <Metric label="Confidence" value={pct(report.confidence)} />
-              <Metric
-                label="Search time"
-                value={report.elapsed_ms === undefined ? "—" : formatMs(report.elapsed_ms)}
-                hint={report.mode}
-              />
-            </MetricStrip>
-            {report.fallback && <MonitorNote tone="warn">{report.fallback}</MonitorNote>}
-            {report.results.length ? (
-              <Rows>
-                {report.results.map((r, i) => (
-                  <MonitorButton
-                    key={r.ulid}
-                    className="mx-event"
-                    variant="ghost"
-                    onClick={() => inspect(r.ulid)}
-                  >
-                    <small>
-                      #{i + 1} · {r.event_type} · {r.tier}
-                    </small>
-                    <span dir="auto">{r.content}</span>
-                    <small>
-                      Score {score(r.score)} · BM25 {score(r.bm25_score)} · Vector{" "}
-                      {score(r.vec_score)} · Rerank {score(r.rerank)}
-                    </small>
-                  </MonitorButton>
-                ))}
-              </Rows>
-            ) : (
-              <MonitorEmpty title="No matches" compact />
-            )}
-          </>
-        )}
-      </div>
-    </MonitorPanel>
-  );
-}
-
 type Value = string | number | boolean;
 interface Setting {
   key: string;

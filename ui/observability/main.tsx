@@ -659,7 +659,7 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
     what: "Local network knowledge with sources, confidence, expiry and revision history. Full-text recall supplies relevant context, not authority to change a router.",
     tips: [
       "Create an entity, then add facts, constraints, lessons, preferences or procedures. Link entities to include related knowledge in recall.",
-      "Use Recall lab to preview exact LLM context and why each memory was selected. Expired and archived memories are excluded.",
+      "Use Recall to compare rankings, see why memories were selected and preview the exact model context. Expired and archived memories are excluded.",
       "Review unverified or stale records before relying on them. Editing content or source resets verification; archiving preserves history.",
       "Changing the database path switches knowledge bases; it does not move existing data. Never store credentials here.",
     ],

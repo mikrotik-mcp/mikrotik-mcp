@@ -20,7 +20,6 @@ import {
   Pin,
   Plus,
   RefreshCw,
-  Search,
   Server,
   ShieldCheck,
   Trash2,
@@ -31,7 +30,6 @@ import type {
   MemoryFact,
   MemoryHealth,
   MemoryPage,
-  MemoryRecall,
   MemoryRevision,
 } from "../../src/memory/knowledge";
 import { memoryKinds, reviewReasons } from "../../src/memory/knowledge";
@@ -41,7 +39,7 @@ import { api, deleteJson } from "./api";
 import { CopyButton } from "./atoms";
 import { DetailList, Field, RowDrawer, RowMenu, RowMore, TextInput } from "./kit";
 import type { RowDrawerProps, RowMenuProps } from "./kit";
-import { EntityEditor, MemoryEditor, MemorySelect, saveMemory } from "./memory-editors";
+import { EntityEditor, MemoryEditor, saveMemory } from "./memory-editors";
 import { GRAPH_LIMIT, RelationGraph } from "./memory-graph";
 import { MemorySharing, MemoryScopeBadge, scopeLabel } from "./memory-sharing";
 import {
@@ -433,237 +431,6 @@ function FactDetail({
         )}
       </div>
     </RowDrawer>
-  );
-}
-
-function RecallLab({ entity }: { entity: string }) {
-  const [query, setQuery] = useState("");
-  const [related, setRelated] = useState(true);
-  const [mode, setMode] = useState("hybrid");
-  const [baseline, setBaseline] = useState<MemoryRecall>();
-  const [budget, setBudget] = useState("6000");
-  const [result, setResult] = useState<MemoryRecall | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  return (
-    <div className="grid min-w-0 items-start gap-3.5 lg:grid-cols-[340px_minmax(0,1fr)]">
-      <MonitorPanel
-        title="What does your MCP know?"
-        description="Compare ranked evidence and policy for one task. No router commands."
-      >
-        <form
-          className="flex flex-col gap-3.5"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError("");
-            setResult(null);
-            try {
-              const input = {
-                query,
-                ...(entity ? { entityName: entity } : {}),
-                includeRelated: related,
-                maxChars: Number(budget),
-                explain: true,
-              };
-              const lexical = await saveMemory<MemoryRecall>("/api/memory/recall", {
-                ...input,
-                mode: "lexical",
-              });
-              setBaseline(mode === "hybrid" ? lexical : undefined);
-              setResult(
-                mode === "lexical"
-                  ? lexical
-                  : await saveMemory<MemoryRecall>("/api/memory/recall", {
-                      ...input,
-                      mode: "hybrid",
-                    }),
-              );
-            } catch (e) {
-              setError(message(e));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <MemorySelect
-            label="Retrieval paths"
-            value={mode}
-            onChange={(v) => {
-              setMode(v);
-              setResult(null);
-            }}
-            options={[
-              { value: "hybrid", label: "Hybrid vs lexical" },
-              { value: "lexical", label: "Lexical only" },
-            ]}
-          />
-          <Field label="Task or search terms">
-            <TextInput
-              label="Task or search terms"
-              value={query}
-              onChange={(v) => {
-                setQuery(v);
-                setResult(null);
-              }}
-              maxLength={500}
-              placeholder="WireGuard MTU, WAN, backup policy…"
-            />
-          </Field>
-          <MonitorNote icon={<Server aria-hidden="true" />}>
-            <b>{entity || "All knowledge"}.</b>{" "}
-            {entity
-              ? "Includes Shared + explicit Groups + this Device."
-              : "Select a device in the library to preview inherited policy."}
-          </MonitorNote>
-          <SwitchRow
-            title="Include related entities"
-            sub="Reference only. Shared/group policy is always included."
-            checked={related}
-            onChange={(value) => {
-              setRelated(value);
-              setResult(null);
-            }}
-          />
-          <MemorySelect
-            label="Context budget"
-            value={budget}
-            onChange={(v) => {
-              setBudget(v);
-              setResult(null);
-            }}
-            options={[
-              { value: "3000", label: "Compact · 3,000 characters" },
-              { value: "6000", label: "Balanced · 6,000 characters" },
-              { value: "16000", label: "Detailed · 16,000 characters" },
-            ]}
-          />
-          <MonitorButton
-            variant="primary"
-            disabled={busy}
-            type="submit"
-            icon={<Search aria-hidden="true" />}
-          >
-            {busy ? "Recalling…" : "Preview context"}
-          </MonitorButton>
-          {error && (
-            <MonitorNote tone="bad" role="alert">
-              {error}
-            </MonitorNote>
-          )}
-        </form>
-      </MonitorPanel>
-      <div aria-live="polite" className="min-w-0">
-        {result ? (
-          <MonitorPanel
-            title={`${result.items.length} memories selected`}
-            description="Relevant context, not the entire database."
-            extra={<CopyButton text={result.context} />}
-          >
-            <div className="flex flex-col gap-3">
-              {result.retrieval && (
-                <MonitorNote>
-                  <span>
-                    {result.retrieval.mode} · {result.retrieval.model ?? "Keywords"} ·{" "}
-                    {result.retrieval.elapsedMs} ms {result.retrieval.fallback}{" "}
-                    {baseline && (
-                      <>
-                        <br />
-                        Lexical · {baseline.retrieval?.elapsedMs} ms ·{" "}
-                        {baseline.items.map((x) => `#${x.id}`).join(" → ") || "No matches"}
-                        <br />
-                        Final · {result.items.map((x) => `#${x.id}`).join(" → ") || "No matches"}
-                      </>
-                    )}
-                  </span>
-                </MonitorNote>
-              )}
-              {result.warnings.map((warning) => (
-                <MonitorNote tone="warn" key={warning}>
-                  {warning}
-                </MonitorNote>
-              ))}
-              {!!result.applicableScopes?.length && (
-                <div className="flex flex-wrap gap-2" aria-label="Applicable memory scopes">
-                  {result.applicableScopes.map((scope) => (
-                    <span key={scope.entityName} className="inline-flex items-center gap-1.5">
-                      <MemoryScopeBadge scope={scope.scope} />
-                      <span className="font-mono text-xs text-fg-secondary">
-                        {scope.entityName}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              )}
-              {!!result.conflicts?.length && (
-                <MonitorNote tone="bad">
-                  <section aria-label="Conflicting memories" className="flex flex-col gap-1">
-                    <b>Resolve before applying · {result.conflicts.length} conflicting keys</b>
-                    {result.conflicts.map((conflict) => (
-                      <span key={conflict.key}>
-                        <code className="font-mono">{conflict.key}</code> —{" "}
-                        {conflict.memories
-                          .map((m) => `#${m.id} ${m.entityName} (${m.scope})`)
-                          .join(" ↔ ")}
-                      </span>
-                    ))}
-                    <span>
-                      No scope wins automatically. Open these records in the library and verify the
-                      source.
-                    </span>
-                  </section>
-                </MonitorNote>
-              )}
-              <div className="flex flex-col gap-2.5">
-                {result.items.map((fact) => (
-                  <article key={fact.id} className="memory-fact">
-                    <header className="flex flex-wrap items-center gap-2">
-                      <KindBadge kind={fact.kind} />
-                      <MemoryScopeBadge scope={fact.scope} />
-                      <span className="font-mono text-xs text-fg-secondary">
-                        #{fact.id} {fact.entityName}
-                      </span>
-                    </header>
-                    <p dir="auto" className="text-sm text-foreground">
-                      {fact.content}
-                    </p>
-                    {fact.reasons.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {fact.reasons.map((reason) => (
-                          <span key={reason} className="monitor-chip">
-                            {reason}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </article>
-                ))}
-                {!result.items.length && (
-                  <Empty title="No matching knowledge">
-                    Try a different term, select another entity, or add a memory.
-                  </Empty>
-                )}
-              </div>
-              <details className="memory-raw-context">
-                <summary>
-                  Exact LLM context · {result.context.length.toLocaleString()} characters
-                </summary>
-                <PanelScrollArea className="max-h-[420px]">
-                  <pre className="monitor-pre mt-2">{result.context}</pre>
-                </PanelScrollArea>
-              </details>
-            </div>
-          </MonitorPanel>
-        ) : (
-          <MonitorPanel title="Recall preview">
-            <Empty title="Relevant context, not the entire database">
-              Full-text matching prioritizes pinned constraints and explains each result. Archived
-              and expired memories stay out.
-            </Empty>
-          </MonitorPanel>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -1472,9 +1239,7 @@ export function MemoryView({
           </>
         }
       />
-      {!exploring && entity && ["recall", "sharing", "journal"].includes(tab) && (
-        <strong>{entity}</strong>
-      )}
+      {!exploring && entity && ["sharing", "journal"].includes(tab) && <strong>{entity}</strong>}
       {error && (
         <MonitorNote tone="bad" role="alert">
           <span className="flex flex-wrap items-center gap-2">
@@ -1579,6 +1344,7 @@ export function MemoryView({
       {exploring && enabled && (
         <MemoryExplorer
           tab={tab}
+          entity={entity}
           mapQuery={mapQuery}
           clearQuery={() => setMapQuery("")}
           version={version}
@@ -1606,7 +1372,6 @@ export function MemoryView({
       {tab === "settings" && config?.enabled && (
         <MemoryEngine settings key={JSON.stringify(config)} />
       )}
-      {tab === "recall" && <RecallLab key={entity} entity={entity} />}
       {tab === "sharing" && (
         <MemorySharing
           key={entity}

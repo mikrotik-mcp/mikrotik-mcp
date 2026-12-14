@@ -49,6 +49,7 @@ export interface Stats {
   };
 }
 export interface Actions {
+  entity?: string;
   version: number;
   refresh: () => void;
   openLibrary: (name: string) => void;

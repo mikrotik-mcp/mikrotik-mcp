@@ -13,7 +13,7 @@ Memory opens on **Map** and remembers the last view in this browser tab. The Mem
 
 - Type in **Search memory** from any view to open Map and filter entities by name. Use **Reset** to clear the search and map filters. Use **Knowledge library** to search the text of stored records.
 - Focus the vertical menu and use Up and Down to change views. Home and End jump to the first and last available views.
-- Below the divider, open **Knowledge library**, **Recall lab**, **Journal & review**, **Shared memory**, **Activity**, **Models & indexes** or **Storage & engine**. When memory is disabled, open **Storage & engine** to enable it.
+- Below the divider, open **Knowledge library**, **Journal & review**, **Shared memory**, **Activity**, **Models & indexes** or **Storage & engine**. When memory is disabled, open **Storage & engine** to enable it.
 
 All views share the dashboard session, light and dark themes, and colour palette. The dashboard bundles the interface and fonts locally. In **Entities** and **Performance**, scroll the table in either direction to reach additional rows or columns. The headings stay visible as you scroll.
 
@@ -32,7 +32,7 @@ All views share the dashboard session, light and dark themes, and colour palette
 | Adherence   | Inspect daily reads, writes and preparation. The prepare rate counts write days that also had a `memory_prepare` call. Lesson follow-through divides followed decisions by followed plus missed decisions.                                                                                                                                            |
 | Duplicates  | Recompute similarity, keep both records, archive the newer record or confirm a sweep at 0.92 or 0.88. Sweeps skip stable keys, pinned archive targets, protected kinds and previously dismissed pairs.                                                                                                                                                |
 | Performance | Compare call volume, latency and failures across all recorded MCP tools. Open a tool to inspect timings or switch to **Recent calls** and **Turns**.                                                                                                                                                                                                  |
-| Recall      | Enter a query and a top-K value from 1 to 50. Inspect lexical and vector scores, confidence, latency and the actual search mode. Enable reranking for one search with the installed reranker. For entity-specific comparisons, open **Recall lab**.                                                                                                   |
+| Recall      | Compare keyword and hybrid rankings, inspect scores and preview the exact model context. Select a scope for device-specific results. Use **Debugger** to test reranking across the workspace.                                                                                                                                                         |
 | Errors      | Review failed memory calls and recent index, search and reranking failures over seven days. The local retrieval log keeps up to 500 entries without query text or provider response bodies.                                                                                                                                                           |
 | Settings    | Filter engine settings by name, reveal advanced fields, save a change or reset an override. Enabling cloud access requires confirmation. Storage and enablement are under **Storage & engine**.                                                                                                                                                       |
 
@@ -119,9 +119,17 @@ In **Needs review**, **Verify & next** saves verification and advances to the ne
 
 Deleting an entity requires confirmation and permanently removes its facts, revisions and relations. Prefer archiving individual records when history matters.
 
-### Recall lab
+### Recall
 
-Enter a task and choose a 3,000 / 6,000 / 16,000-character budget. Select an entity in the library to scope recall; related entities are optional references. **Preview context** shows the exact copyable LLM context, selection reasons, applicable scopes and conflicts. Select **Hybrid vs lexical** to run both paths on the same query. Compare record IDs, elapsed time, word and vector positions, cosine similarity, graph rank and reciprocal rank fusion (RRF). **Lexical only** skips embeddings. An explanation preview does not increment recall usage. The lab never executes a router command or generates a chat response. Archived and expired records stay out of recall.
+Choose an entity in **Scope** or start from the entity selected in **Knowledge library**. Clear the scope to search all knowledge. Related entities provide references. Shared and group policies apply even when **Include related** is off.
+
+Enter a task, set **Top K** from 1 to 50 and choose a context budget of 3,000, 6,000 or 16,000 characters. Select **Run recall**. **Hybrid vs lexical** runs both searches on the same query. **Lexical only** skips embeddings. An empty query previews context using lexical retrieval.
+
+- **Ranked** shows selection reasons, scores, applicable scopes, warnings and conflicts. Open a match to inspect its source.
+- **Compare** connects matching revisions across the two rankings. Hover or focus a row to trace it. Check the actual retrieval mode and elapsed time on each side, especially when vectors are unavailable.
+- **Context** shows the exact text prepared for the model. Select **Copy context** to copy it.
+
+**Debugger** runs a separate workspace-wide search. The **Rerank** switch explicitly requests or skips the installed reranker for this query. The normal comparison uses automatic ranking. Recall previews exclude expired and archived records, leave usage counts unchanged and run no router commands.
 
 ### Journal & review
 
@@ -162,7 +170,7 @@ Install **BGE-M3** and **MS MARCO · Reranker** for the default configuration, t
 
 Local inference runs on CPU in a Bun worker. The disk and process figures describe the host, including other MCP activity. Changing the memory profile queues a new generation. **Serving** identifies the index currently in use. The previous generation remains available for rollback. Tool search has a separate cache and rebuild action.
 
-Pause, resume or cancel an index build. Failed batches back off and stop after four attempts. Use **Retry** after fixing the provider or files. Rebuild if a cancelled profile should run again. Releasing a worker frees its model until the next request. Removing files requires confirmation and leaves the knowledge database intact. If the requested profile is unavailable, inspect **Recall lab** for the actual retrieval path. Progress messages carry an invalidation signal only.
+Pause, resume or cancel an index build. Failed batches back off and stop after four attempts. Use **Retry** after fixing the provider or files. Rebuild if a cancelled profile should run again. Releasing a worker frees its model until the next request. Removing files requires confirmation and leaves the knowledge database intact. If the requested profile is unavailable, inspect **Recall** for the actual retrieval path. Progress messages carry an invalidation signal only.
 
 #### Check versions and manage files
 

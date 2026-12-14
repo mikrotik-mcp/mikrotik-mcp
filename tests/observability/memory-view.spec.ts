@@ -3,6 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { lastPage } from "../../ui/observability/memory-explorer/navigation";
 import { MemoryEngine, MemoryStartup } from "../../ui/observability/memory-engine";
 import { MemoryView } from "../../ui/observability/memory";
 import { api, postJson } from "../../ui/observability/api";
@@ -508,7 +509,7 @@ test("the shell rail searches the map from every page and releases its portal on
   try {
     await act(async () => root.render(h(MemoryView, { rail })));
     expect(host.querySelector(".mx-nav")).toBeNull();
-    expect(rail.querySelectorAll("[role=tab]")).toHaveLength(19);
+    expect(rail.querySelectorAll("[role=tab]")).toHaveLength(18);
     const input = rail.querySelector<HTMLInputElement>('[aria-label="Search memory"]')!;
     await fill(input, "NORTH");
     expect(rail.querySelector("[aria-selected=true]")?.textContent).toBe("Map");
@@ -874,4 +875,145 @@ test("arcs preview stays read-only and selects model and local groups with the s
   expect(postJson).not.toHaveBeenCalled();
   await click(button("Cancel"));
   expect(postJson).not.toHaveBeenCalled();
+});
+
+const recallItem = (id: number) => ({
+  ...fact,
+  id,
+  revision: 2,
+  content: `Memory ${id}`,
+  reasons: ["Pinned"],
+  applicability: "applicable",
+  ranking: { score: 41, bm25: 0.1, vector: 0.97 },
+});
+const recallResult = {
+  items: [recallItem(2), recallItem(1), recallItem(4)],
+  context: "Exact preview\nwith scope footer",
+  warnings: ["Stale source"],
+  truncated: true,
+  constraintsOmitted: 1,
+  applicableScopes: [{ entityName: "edge", scope: "device" }],
+  conflicts: [{ key: "uplink", memories: [fact] }],
+  retrieval: { mode: "hybrid", elapsedMs: 32, model: "bge" },
+};
+test("legacy Recall lab and debugger reopen a single Recall view", async () => {
+  const key = "memory-section";
+  const old = sessionStorage.getItem(key);
+  try {
+    for (const saved of ["recall", "view:recall", "ranking", "view:ranking"]) {
+      sessionStorage.setItem(key, saved);
+      expect(lastPage()).toBe("ranking");
+    }
+    await render();
+    expect(button("Recall lab")).toBeUndefined();
+    await click(button("Recall"));
+    await click(host.querySelector<HTMLElement>(".rc-examples button")!);
+    expect(host.querySelector<HTMLInputElement>('[aria-label="Query"]')!.value).toContain(
+      "RouterOS",
+    );
+    expect(postJson).not.toHaveBeenCalled();
+  } finally {
+    if (old === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, old);
+  }
+});
+test("scoped recall compares matching revisions and keeps the model context and policy warnings", async () => {
+  await render();
+  await click(button("Recall"));
+  await fill(host.querySelector<HTMLInputElement>('[aria-label="Recall scope"]')!, "edge");
+  await fill(host.querySelector<HTMLInputElement>('[aria-label="Query"]')!, "فن یدکی صدا می‌دهد");
+  await click(host.querySelector<HTMLElement>('[aria-label="Include related entities"]')!);
+  vi.mocked(postJson)
+    .mockResolvedValueOnce({
+      ...recallResult,
+      items: [recallItem(1), recallItem(2), { ...recallItem(4), revision: 1 }],
+      retrieval: { mode: "lexical", elapsedMs: 6 },
+    })
+    .mockResolvedValueOnce(recallResult);
+  await click(button("Run recall"));
+  expect(postJson).toHaveBeenCalledTimes(2);
+  for (const mode of ["lexical", "hybrid"]) {
+    expect(postJson).toHaveBeenCalledWith("/api/memory/recall", {
+      query: "فن یدکی صدا می‌دهد",
+      entityName: "edge",
+      includeRelated: false,
+      limit: 10,
+      maxChars: 6000,
+      explain: true,
+      mode,
+    });
+  }
+  expect(host.querySelector(".rc-entry")?.textContent).toContain("0.970");
+  expect(host.textContent).toContain("Stale source");
+  expect(host.textContent).toContain("Omitted constraints");
+  expect(host.querySelector('[aria-label="Conflicting memories"]')?.textContent).toContain(
+    "uplink",
+  );
+  await click(button("Compare"));
+  expect(host.querySelectorAll(".rc-ranks > svg path")).toHaveLength(2);
+  expect(host.querySelector(".rc-ranks")?.textContent).toContain("New");
+  await click(button("Context"));
+  expect(host.querySelector(".rc-context pre")?.textContent).toBe(recallResult.context);
+  expect(postJson).toHaveBeenCalledTimes(2);
+  await click(button("Lexical only"));
+  expect(host.querySelector(".rc-output")).toBeNull();
+  vi.mocked(postJson).mockResolvedValueOnce({
+    ...recallResult,
+    items: [],
+    retrieval: { mode: "lexical", elapsedMs: 2 },
+  });
+  await click(button("Run recall"));
+  expect(postJson).toHaveBeenCalledTimes(3);
+  expect(host.textContent).toContain("No matching memories");
+  expect(button("Compare")).toBeUndefined();
+});
+test("debugger keeps its explicit global rerank override, failure recovery and record inspector", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("/dashboard/event/2-2"))
+      return {
+        ulid: "2-2",
+        event_type: "lesson",
+        content: "Example memory",
+        tier: "hot",
+        access_count: 1,
+        timestamp: 100,
+        importance: 0.9,
+        top_entities: [],
+        metadata: {},
+        edges_in: [],
+        edges_out: [],
+      };
+    return original(path, signal);
+  });
+  await render();
+  await click(button("Recall"));
+  await click(button("Debugger"));
+  expect(button("Run recall").disabled).toBe(true);
+  await fill(host.querySelector<HTMLInputElement>('[aria-label="Query"]')!, "fan");
+  await click(host.querySelector<HTMLElement>('[aria-label="Rerank"]')!);
+  vi.mocked(postJson)
+    .mockResolvedValueOnce({ error: "Index unavailable" })
+    .mockResolvedValueOnce({
+      results: [
+        { ulid: "2-2", tier: "hot", event_type: "lesson", content: "Example memory", rerank: 0.67 },
+      ],
+      n_total_in_workspace: 22,
+      confidence: 0.81,
+      elapsed_ms: 36,
+      fallback: "Using keywords",
+      mode: "lexical",
+    });
+  await click(button("Run recall"));
+  expect(host.textContent).toContain("Index unavailable");
+  await click(button("Run recall"));
+  expect(postJson).toHaveBeenLastCalledWith("/api/memory/dashboard/recall", {
+    query: "fan",
+    top_k: 10,
+    rerank: true,
+  });
+  expect(host.textContent).toContain("Using keywords");
+  expect(host.textContent).toContain("0.670");
+  await click(host.querySelector<HTMLElement>(".rc-entry")!);
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Example memory");
 });

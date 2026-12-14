@@ -3,7 +3,6 @@ import {
   Activity,
   ArrowLeft,
   BookOpen,
-  BrainCircuit,
   ChartNoAxesColumn,
   Clock3,
   Copy,
@@ -46,7 +45,6 @@ const pages: Item[] = [
   ["errors", "Errors", TriangleAlert],
   ["preferences", "Settings", SlidersHorizontal],
   ["library", "Knowledge library", BookOpen],
-  ["recall", "Recall lab", BrainCircuit],
   ["journal", "Journal & review", NotebookPen],
   ["sharing", "Shared memory", Share2],
   ["activity", "Activity", Activity],
@@ -57,7 +55,7 @@ const pages: Item[] = [
 export function lastPage() {
   try {
     const saved = sessionStorage.getItem("memory-section");
-    if (saved === "recall") return "ranking";
+    if (saved === "recall" || saved === "view:recall") return "ranking";
     if (saved === "settings") return "preferences";
     if (saved?.startsWith("view:") && pages.some(([key]) => key === saved.slice(5)))
       return saved.slice(5);

@@ -449,15 +449,6 @@
   .mx-meter i:nth-child(4) {
     background: var(--line-2);
   }
-  .mx-query {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 116px auto auto;
-    gap: 12px;
-    align-items: end;
-  }
-  .mx-query label.me-actions {
-    min-height: 34px;
-  }
   @container memory (max-width: 740px) {
     .mx-grid {
       grid-template-columns: minmax(0, 1fr);
@@ -470,13 +461,6 @@
     .mx-index-scroll {
       max-height: 380px;
       flex: auto;
-    }
-
-    .mx-query {
-      grid-template-columns: 1fr 1fr;
-    }
-    .mx-query > :first-child {
-      grid-column: 1/-1;
     }
   }
   @container memory (max-width: 530px) {

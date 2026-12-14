@@ -9,7 +9,8 @@ import { Arcs } from "./arcs";
 import { Overview, Entities } from "./records";
 import { Lessons, Adherence, Duplicates } from "./review";
 import { Performance } from "./performance";
-import { Errors, Ranking, Preferences } from "./insights";
+import { Errors, Preferences } from "./insights";
+import { Recall } from "./recall";
 
 const views = {
   explorer: MemoryMap,
@@ -22,7 +23,7 @@ const views = {
   dedup: Duplicates,
   perf: Performance,
   errors: Errors,
-  ranking: Ranking,
+  ranking: Recall,
   preferences: Preferences,
 };
 

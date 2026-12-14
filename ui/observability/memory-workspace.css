@@ -282,12 +282,6 @@
     color: var(--muted-foreground);
     font-size: 12px;
   }
-  .memory-raw-context summary {
-    color: var(--muted-foreground);
-    font-size: 12px;
-    cursor: pointer;
-  }
-
   /* Shared by the Shared memory tab. */
   .memory-inline-actions,
   .memory-page-controls {
