@@ -21,13 +21,15 @@ import { moduleCatalog } from "../src/tools";
 import { createContext } from "../src/core/context";
 import { rankTools, semanticDocs, toolGatewayTools } from "../src/tools/tool-gateway";
 import cases from "./embedding-queries.json";
+import extended from "./embedding-english.json";
+import validation from "./embedding-english-validation.json";
 
 // Per-language floors prevent improvements in English from masking Persian regressions.
 // Raw ranking and the permission-aware gateway have distinct denominators and cutoffs.
 const floors = {
-  mini: { top5: [20, 36, 40], mrr: 0.65, gateway: [23, 37, 40] },
-  mpnet: { top5: [18, 38, 40], mrr: 0.68, gateway: [20, 38, 40] },
-  bge: { top5: [24, 36, 40], mrr: 0.7, gateway: [28, 37, 40] },
+  mini: { top5: [20, 36, 40], mrr: 0.65 },
+  mpnet: { top5: [18, 38, 40], mrr: 0.68 },
+  bge: { top5: [24, 36, 40], mrr: 0.7 },
 };
 function report(values: Record<string, string | number>) {
   process.stdout.write(`${JSON.stringify(values)}\n`);
@@ -57,8 +59,7 @@ const tools = moduleCatalog.flatMap((m) =>
 );
 const index = buildToolIndex(tools);
 assert.equal(cases.length, 40);
-for (const [target] of cases)
-  assert(tools.find((t) => t.name === target)?.annotations.readOnlyHint, target);
+
 for (const { name } of tools) assert.equal(searchToolIndex(index, name, 1)[0]?.name, name);
 const dir = mkdtempSync(join(tmpdir(), "mikrotik-benchmark-"));
 process.env.MIKROTIK_TOOL_VECTORS = join(dir, "catalog.bin");
@@ -85,63 +86,73 @@ try {
     "Warm catalog diverged from cold build",
   );
   const floor = profile === "english" ? null : floors[profile];
-  let found = 0,
-    reciprocal = 0;
-  const rawTop5: number[] = [];
-  const gatewayTop5: number[] = [];
-  const misses: string[] = [];
-  for (const [i, lang] of ["fa", "en", "mixed"].entries()) {
-    const before = found;
+  const suites = [
+    ...["fa", "en", "mixed"].map((lang, i) => ({
+      lang,
+      rows: cases.map((row) => [row[0], row[i + 1]]),
+    })),
+    { lang: "en-extended", rows: extended },
+    { lang: "en-validation", rows: validation },
+  ];
+  const summary = [];
+  for (const { lang, rows } of suites) {
+    assert.equal(rows.length, 40);
+    assert.equal(new Set(rows.map(([target]) => target)).size, rows.length);
+    let first = 0,
+      found = 0;
+    const misses: string[] = [];
     const ranks = { lexical: [] as number[], hybrid: [] as number[] };
-    for (const row of cases) {
-      const query = row[i + 1];
+    for (const [target, query] of rows) {
+      assert(readOnly.has(target), target);
       const ranked = await rankTools(index, query, 60);
       const response = await gateway.handler({ query, limit: 5 }, createContext());
       const text = typeof response === "string" ? response : response.text;
       const shown = Array.from(text.matchAll(/^\d+\. (\w+)/gm), (x) => x[1]);
-      assert.equal(shown.length, 5, `Incomplete gateway results for ${row[0]}`);
+      assert.equal(shown.length, 5, `Incomplete gateway results for ${target}`);
       assert.equal(new Set(shown).size, shown.length, "Repeated gateway result");
-      if (shown.includes(row[0])) found++;
-      else misses.push(`${lang}/${row[0]}`);
+      if (shown[0] === target) first++;
+      if (shown.includes(target)) found++;
+      else misses.push(target);
       for (const name of shown)
-        assert(readOnly.has(name), `Write suggestion for read task ${row[0]}: ${name}`);
-      assert(ranked.semantic, `Semantic fallback on ${row[0]}`);
-      ranks.lexical.push(searchToolIndex(index, query, 60).findIndex((x) => x.name === row[0]) + 1);
-      ranks.hybrid.push(ranked.hits.findIndex((x) => x.name === row[0]) + 1);
+        assert(readOnly.has(name), `Write suggestion for read task ${target}: ${name}`);
+      assert(ranked.semantic, `Semantic fallback on ${target}`);
+      ranks.lexical.push(searchToolIndex(index, query, 60).findIndex((x) => x.name === target) + 1);
+      ranks.hybrid.push(ranked.hits.findIndex((x) => x.name === target) + 1);
     }
-    gatewayTop5.push(found - before);
-    report({ lang, mode: "find_tools", top5: found - before, queries: cases.length });
-    rawTop5.push(ranks.hybrid.filter((r) => r > 0 && r <= 5).length);
-    reciprocal += ranks.hybrid.reduce((sum, r) => sum + (r ? 1 / r : 0), 0);
+    const result = { lang, top1: first, top5: found, queries: rows.length };
+    report({ ...result, mode: "find_tools", misses: misses.join(",") });
     for (const [mode, list] of Object.entries(ranks)) {
       const top5 = list.filter((r) => r > 0 && r <= 5).length;
-      report({
-        lang,
-        mode,
-        top5,
-        queries: list.length,
-        mrr60: list.reduce((n, r) => n + (r ? 1 / r : 0), 0) / list.length,
-      });
+      const mrr60 = list.reduce((n, r) => n + (r ? 1 / r : 0), 0) / list.length;
+      report({ lang, mode, top5, queries: list.length, mrr60 });
+      if (mode === "hybrid") summary.push({ ...result, raw: top5, mrr60 });
     }
   }
-  const mrr = reciprocal / (cases.length * 3);
-  report({
-    readTasks: cases.length * 3,
-    found,
-    writeSuggestions: 0,
-    mrr60: mrr,
-    misses: misses.join(","),
-  });
+  // Keep the original three language groups comparable across releases.
+  const original = summary.slice(0, 3);
+  const english = summary.filter((row) => row.lang.startsWith("en"));
+  const mrr = original.reduce((n, row) => n + row.mrr60, 0) / original.length;
+  for (const [suite, results] of [
+    ["original", original],
+    ["english", english],
+  ] as const) {
+    report({
+      suite,
+      readTasks: results.reduce((n, row) => n + row.queries, 0),
+      first: results.reduce((n, row) => n + row.top1, 0),
+      found: results.reduce((n, row) => n + row.top5, 0),
+      writeSuggestions: 0,
+    });
+  }
   if (floor) {
-    assert(
-      rawTop5.every((value, i) => value >= floor.top5[i]),
-      `Top 5 regression for ${profile}: ${rawTop5.join(",")}`,
-    );
+    for (const [i, row] of original.entries()) {
+      assert(row.raw >= floor.top5[i], `Raw top-five regression for ${profile}/${row.lang}`);
+    }
     assert(mrr >= floor.mrr, `MRR regression for ${profile}: ${mrr}`);
-    assert(
-      gatewayTop5.every((value, i) => value >= floor.gateway[i]),
-      `find_tools regression for ${profile}: ${gatewayTop5.join(",")}`,
-    );
+    for (const row of summary)
+      assert(row.top5 / row.queries > 0.95, `Recall@5 must exceed 95% for ${profile}/${row.lang}`);
+    for (const row of english)
+      assert(row.top1 >= 32, `First-choice regression for ${profile}/${row.lang}`);
   }
 } finally {
   release(profile);

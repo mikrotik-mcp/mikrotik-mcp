@@ -189,7 +189,33 @@ bun --no-env-file scripts/check-embeddings.ts mpnet
 bun --no-env-file scripts/check-embeddings.ts bge
 ```
 
-The fixture in `scripts/embedding-queries.json` describes 40 read tasks in Persian, English and mixed language. Each task has one target tool. Each language column counts how often the target ranked in the first five results, out of 40. MRR@60 averages the reciprocal rank of the target, with zero for a miss.
+The benchmark uses 200 read requests per model. The original fixture (`scripts/embedding-queries.json`) expresses 40 tasks in Persian, English and mixed language. Two further sets of 40 English requests cover different tools (`scripts/embedding-english.json` and `scripts/embedding-english-validation.json`). The English and original totals share 40 requests.
+
+Each request has one expected tool. Top 1 counts first choices, and Recall@5 counts requests where the expected tool appeared anywhere in the five suggestions. The following comparisons use the same 1,316 searchable names and the `find_tools` gateway before (`c7aff7e1`) and after the vocabulary and ranking changes.
+
+| Profile             | English Top 1 / 120 | English Recall@5 / 120 | Original Recall@5 / 120 | Write suggestions / 1,000 |
+| ------------------- | ------------------: | ---------------------: | ----------------------: | ------------------------: |
+| Multilingual MiniLM |            86 → 110 |              112 → 120 |               100 → 120 |                    25 → 0 |
+| Multilingual MPNet  |            81 → 111 |              114 → 120 |                98 → 120 |                    21 → 0 |
+| BGE-M3              |            85 → 111 |              113 → 120 |               105 → 120 |                    29 → 0 |
+
+All five groups reached 40/40 at the five-result cutoff. First-choice counts show where a second look still helps.
+
+| Profile             | Persian | English | Mixed | English extended | English validation |
+| ------------------- | ------: | ------: | ----: | ---------------: | -----------------: |
+| Multilingual MiniLM |      31 |      40 |    35 |               35 |                 35 |
+| Multilingual MPNet  |      33 |      40 |    35 |               35 |                 36 |
+| BGE-M3              |      34 |      40 |    36 |               35 |                 36 |
+
+Mixed-language first choices fell from 37, 38 and 37 respectively. The validation group already scored 40/40 at five results on the baseline. Its first-choice counts rose from 32, 33 and 33. These synthetic requests informed development, including a read-intent fix for questions beginning with “On which”. They do not predict accuracy on arbitrary production requests.
+
+MiniLM rebuilt its catalog from scratch. MPNet and BGE-M3 used existing catalog vectors after verification of the ordered input fingerprint, dimensions, vector norms and fresh samples. All three profiles embedded the actual queries locally. The commands above build a fresh isolated catalog and check a reload against the initial ranking.
+
+The check requires Recall@5 above 95% in **each** group for the three multilingual models, plus at least 32 first choices per English group. It rejects duplicate or missing results, write suggestions and silent fallback. It also checks the underlying hybrid ranking before gateway filtering. MRR@60 averages reciprocal ranks, with zero for a miss. On the original 120 requests it rose from 0.654 to 0.900 for MiniLM, 0.688 to 0.917 for MPNet and 0.711 to 0.923 for BGE-M3.
+
+#### Historical ranking and memory use
+
+The earlier benchmark on an Apple M4 Pro with Bun 1.4.5 measured ranking before the gateway's read-intent filter. Each language had 40 requests. The release row used 1,309 tools. Peak RSS came from separate cold inference runs.
 
 | Ranking method      | Persian | English | Mixed | Recall@5 | MRR@60 | Peak RSS |
 | ------------------- | ------: | ------: | ----: | -------: | -----: | -------: |
@@ -198,16 +224,6 @@ The fixture in `scripts/embedding-queries.json` describes 40 read tasks in Persi
 | Multilingual MiniLM |      20 |      36 |    40 |    80.0% |  0.654 |  0.99 GB |
 | Multilingual MPNet  |      18 |      38 |    40 |    80.0% |  0.688 |  1.61 GB |
 | BGE-M3              |      24 |      36 |    40 |    83.3% |  0.711 |  2.50 GB |
-
-These measurements use an Apple M4 Pro and Bun 1.4.5. Peak RSS comes from a separate cold inference process for each profile. The release row uses the older 1,309-tool search index. Each new profile ranked all 1,316 searchable names first for exact queries. The table measures ranking before `find_tools` applies its read-intent filter. The same queries passed through `find_tools` give the following top-five counts.
-
-| Profile             | Persian | English | Mixed |   Total | Write suggestions |
-| ------------------- | ------: | ------: | ----: | ------: | ----------------: |
-| Multilingual MiniLM |      23 |      37 |    40 | 100/120 |                 0 |
-| Multilingual MPNet  |      20 |      38 |    40 |  98/120 |                 0 |
-| BGE-M3              |      28 |      37 |    40 | 105/120 |                 0 |
-
-The check fails on a drop below the per-language counts, a regression below the configured MRR floor, a duplicate or missing result, a write suggestion, or a silent fallback to text search. It prints missed targets by language. These are fixture results. Test your own requests in **Recall lab**.
 
 #### Cross-language memory check
 
