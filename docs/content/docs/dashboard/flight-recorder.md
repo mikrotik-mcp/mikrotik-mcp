@@ -39,3 +39,7 @@ See [Flight Recorder storage and collection](/docs/guides/flight-recorder) and i
 ![Full-page dashboard preview with IP addresses and snapshot/backup names blurred](/screenshots/flight-recorder.jpg)
 
 IP addresses, snapshot/backup names and AAA/OpenVPN usernames are blurred in this full-page capture.
+
+## Adaptive sampling
+
+Enable **Adaptive sampling** in Capture settings to use a 30-second interval for three reads after a management failure, a link transitioning down or a CPU reading of at least 90%. New triggers extend the faster cadence. The recorder returns to its configured interval after the trigger clears. [Network Lab](/docs/dashboard/network-lab) can preview this behavior using saved samples.

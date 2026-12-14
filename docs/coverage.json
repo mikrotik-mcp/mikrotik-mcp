@@ -1,8 +1,8 @@
 {
-  "version": "6.42.0",
-  "toolCount": 1319,
-  "moduleCount": 191,
-  "dashboardCount": 58,
+  "version": "7.1.0",
+  "toolCount": 1341,
+  "moduleCount": 192,
+  "dashboardCount": 59,
   "modules": [
     {
       "slug": "client-check",
@@ -73,6 +73,33 @@
         "preview_service_routing",
         "apply_service_routing",
         "arm_service_routing"
+      ]
+    },
+    {
+      "slug": "network-lab",
+      "tools": [
+        "analyze_tunnel_performance",
+        "compare_network_states",
+        "replay_network_incident",
+        "analyze_agent_operations",
+        "plan_resource_budget",
+        "preview_adaptive_sampling",
+        "group_network_alerts",
+        "compare_vpn_experience",
+        "audit_memory_claims",
+        "score_service_experience",
+        "network_connectivity_matrix",
+        "trace_config_dependencies",
+        "assess_change_impact",
+        "explain_memory_decision",
+        "review_router_script",
+        "evaluate_tool_quality",
+        "estimate_network_cost",
+        "review_network_playbook",
+        "compare_internet_identity",
+        "simulate_network_twin",
+        "rank_traffic_paths",
+        "compare_network_experiments"
       ]
     },
     {
@@ -2636,6 +2663,20 @@
         "src/observability/address-list-routes.ts"
       ],
       "reviewScope": "Read-only state, membership lookup, duplicate and dynamic row handling."
+    },
+    {
+      "id": "network-lab",
+      "detailsReviewed": true,
+      "screenshot": true,
+      "fullPage": true,
+      "privacyCheck": "Offline dashboard using synthetic data. Applied the documentation privacy mask and reviewed the full capture.",
+      "reviewedSources": [
+        "ui/observability/network-lab/index.tsx",
+        "ui/observability/network-lab/sources.ts",
+        "ui/observability/network-lab/trials.tsx",
+        "src/network-lab/index.ts"
+      ],
+      "reviewScope": "Evidence inputs, experiment confirmation, routing authorization and limitations."
     },
     {
       "id": "bandwidth",

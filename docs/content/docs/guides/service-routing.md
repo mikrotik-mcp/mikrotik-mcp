@@ -156,8 +156,15 @@ The server polls armed policies every 30 seconds, sequentially, with no overlapp
 tick. One policy per router may be armed at a time. Switching requires the configured
 consecutive definite failures, two fresh passing samples for a fallback, a cooldown,
 current access permission, fresh preflight and Safe Mode. UNKNOWN never triggers
-failover. Primary is preferred among eligible fallbacks; there is no latency chasing
-or automatic failback while the current path is healthy. Scope is durable and
+failover. Primary is preferred among eligible fallbacks. By default a healthy route stays active.
+
+The optional `optimizeLatency` setting needs explicit consent for healthy switches.
+It compares three distinct recent HTTPS samples on each exit, with paired observations
+at most 30 seconds apart. All three pairs must pass and each must improve by at least
+25% and 30 ms. The candidate with the lowest total elapsed time wins. A switch may
+interrupt sessions. The existing cooldown and preflight still apply.
+
+Scope is durable and
 time-limited across restarts. Router downtime does not extend the authorization.
 
 ## Tools and storage

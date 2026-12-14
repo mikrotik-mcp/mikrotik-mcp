@@ -632,6 +632,14 @@
       "viewportHeight": 990
     },
     {
+      "id": "network-lab",
+      "fullPage": true,
+      "height": 1460,
+      "width": 1440,
+      "canvasCount": 0,
+      "viewportHeight": 1460
+    },
+    {
       "id": "bandwidth",
       "fullPage": true,
       "height": 990,

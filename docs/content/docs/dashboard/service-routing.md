@@ -27,7 +27,9 @@ Drafts do not touch the router. The other IP family is unchanged. Existing overl
 
 The traffic panel shows observed download/upload totals and rates for the policy's rules. Treat missing/uncertain samples as unknown. These are routing-rule counters, not a list of individual browsing sessions.
 
-**Authorize failover** grants a time-limited window for automatic switching after the configured consecutive failures and cooldown. **Pause automation** revokes that window. **Remove policy…** previews removal of the managed policy before confirmation.
+**Authorize failover** grants a time-limited window for automatic switching after the configured consecutive failures and cooldown. The optional **Also switch healthy exits** setting allows a switch when three consecutive paired HTTPS checks each show an improvement of at least 25% and 30 ms. It starts off. Review the risk of session interruption before granting consent.
+
+**Pause automation** revokes that window. **Remove policy…** previews removal of the managed policy before confirmation.
 
 ## Reusable address sets
 
