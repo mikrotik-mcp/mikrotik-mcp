@@ -98,7 +98,7 @@ function fromRecorder(minimum: number) {
   };
 }
 sources.compare_network_states = fromRecorder(2);
-sources.replay_network_incident = flight;
+sources.replay_network_incident = fromRecorder(4);
 
 export async function savedCalls(signal: AbortSignal) {
   const { events } = await api<{ events: ToolEvent[] }>("/api/events?summary=1&limit=250", signal);
