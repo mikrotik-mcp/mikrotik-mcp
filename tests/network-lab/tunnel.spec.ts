@@ -1,6 +1,9 @@
+// @vitest-environment happy-dom
 import { test, expect } from "vite-plus/test";
 import { parseBandwidthResult } from "../../src/bandwidth/model";
 import { tunnel } from "../../src/network-lab/tunnel";
+import { linkTraffic } from "../../ui/observability/network-lab/traffic";
+import type { Frame } from "../../ui/observability/network-lab/evidence";
 test("keeps measured frames and excludes failed runs", () => {
   const raw =
     "status: running\nduration: 1s\nrx-current: 8Mbps\nstatus: done testing\nduration: 2s\nrx-current: 0bps\nrx-total-average: 4Mbps";
@@ -38,4 +41,18 @@ test("dense reports preserve both ends and leave unobserved windows empty", () =
   expect(result.samples!.every((p) => p.txBps === null && (p.seconds < 2.1 || p.seconds > 3))).toBe(
     true,
   );
+});
+test("passive traffic uses actual timestamps, skips resets and distinguishes idle links", () => {
+  const input = linkTraffic(
+    [0, 2, 5, 6, 9].map(
+      (t, i) =>
+        ({
+          at: t * 1000,
+          interfaces: [
+            { name: "edge", type: "wg", running: true, rx: [100, 2000100, 2000100, 0, 3000000][i] },
+          ],
+        }) as Frame,
+    ),
+  );
+  expect(tunnel.run(input).chart?.series[0].values).toEqual([8, 0, null, 8]);
 });

@@ -4,8 +4,9 @@ const sample = amount.nullable();
 const path = z
   .object({
     name: label,
-    protocol: z.enum(["tcp", "udp"]),
-    connections: z.number().int().min(1).max(1024),
+    protocol: z.enum(["tcp", "udp", "interface"]),
+    connections: z.number().int().min(1).max(1024).optional(),
+    elapsedSeconds: z.array(z.number().positive()).min(1).max(240).optional(),
     intervalSeconds: z.number().positive().max(120),
     exit: label.optional(),
     rxMbps: z.array(sample).min(1).max(240),
@@ -86,6 +87,18 @@ export const tunnel = defineLab({
   },
   analyze({ paths, direction }) {
     const upload = direction === "Upload";
+    for (const p of paths) {
+      if (p.protocol !== "interface") required(p.connections, "Specify the test connection count.");
+      if (p.elapsedSeconds) {
+        const times = p.elapsedSeconds;
+        required(
+          times.length === p.rxMbps.length &&
+            (!p.txMbps || times.length === p.txMbps.length) &&
+            times.every((t, i) => !i || t > times[i - 1]),
+          "Provide increasing elapsed times for each sample.",
+        );
+      }
+    }
     const data = paths.map((p) => {
       const rx = profile(p.rxMbps),
         tx = profile(p.txMbps ?? []),
@@ -93,7 +106,7 @@ export const tunnel = defineLab({
       const delay =
         p.loadedMs !== undefined && p.idleMs !== undefined ? round(p.loadedMs - p.idleMs) : null;
       const notes = [
-        !p.exit && "Verify exit",
+        p.protocol !== "interface" && !p.exit && "Verify exit",
         d.sustainedMbps === null && "Need more samples",
         d.dropSample && "Two samples below 80%",
         Math.max(p.cpu ?? 0, p.remoteCpu ?? 0) >= 90 && "High CPU",
@@ -111,14 +124,17 @@ export const tunnel = defineLab({
         tx,
         delay,
         notes,
-        dropSeconds: d.dropSample ? d.dropSample * p.intervalSeconds : null,
+        dropSeconds: d.dropSample
+          ? (p.elapsedSeconds?.[d.dropSample - 1] ?? d.dropSample * p.intervalSeconds)
+          : null,
       };
     });
     const times = [
       ...new Set(
         paths.flatMap((p) =>
           (upload ? (p.txMbps ?? []) : p.rxMbps).map(
-            (_, i) => Math.round((i + 1) * p.intervalSeconds * 1000) / 1000,
+            (_, i) =>
+              p.elapsedSeconds?.[i] ?? Math.round((i + 1) * p.intervalSeconds * 1000) / 1000,
           ),
         ),
       ),
@@ -127,7 +143,10 @@ export const tunnel = defineLab({
     const series = paths.map((p) => {
       const seq = upload ? (p.txMbps ?? []) : p.rxMbps;
       const entries = new Map(
-        seq.map((v, i) => [Math.round((i + 1) * p.intervalSeconds * 1000) / 1000, v]),
+        seq.map((v, i) => [
+          p.elapsedSeconds?.[i] ?? Math.round((i + 1) * p.intervalSeconds * 1000) / 1000,
+          v,
+        ]),
       );
       return { label: p.name, values: times.map((t) => entries.get(t) ?? null) };
     });
@@ -145,11 +164,13 @@ export const tunnel = defineLab({
     );
     return {
       title: `${direction} over time`,
-      note: `${
-        comparable
-          ? "Matched declared test settings. "
-          : "Verify exits, duration, protocol and limits before comparing paths. "
-      }Start uses the first quarter. Sustained speed is the median of the last half. Averages alone cannot establish decay.`,
+      note: paths.some((p) => p.protocol === "interface")
+        ? "Observed traffic on running tunnels. RX enters the selected router, TX leaves it. Traffic varies with demand and cannot establish link capacity."
+        : `${
+            comparable
+              ? "Matched declared test settings. "
+              : "Verify exits, duration, protocol and limits before comparing paths. "
+          }Start uses the first quarter. Sustained speed is the median of the last half. Averages alone cannot establish decay.`,
       columns: ["Path", "Start Mbps", "Stable MB/s", "Drop %", "Onset s", "Added ms", "Evidence"],
       rows: data.map((r) => {
         const d = upload ? r.tx : r.rx;

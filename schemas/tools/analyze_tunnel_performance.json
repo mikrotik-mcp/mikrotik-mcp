@@ -22,12 +22,21 @@
           },
           "protocol": {
             "type": "string",
-            "enum": ["tcp", "udp"]
+            "enum": ["tcp", "udp", "interface"]
           },
           "connections": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1024
+          },
+          "elapsedSeconds": {
+            "minItems": 1,
+            "maxItems": 240,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
           },
           "intervalSeconds": {
             "type": "number",
@@ -108,7 +117,7 @@
             "maximum": 1000000000000
           }
         },
-        "required": ["name", "protocol", "connections", "intervalSeconds", "rxMbps"],
+        "required": ["name", "protocol", "intervalSeconds", "rxMbps"],
         "additionalProperties": false
       }
     }

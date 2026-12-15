@@ -1,3 +1,4 @@
+import { linkTraffic } from "./traffic";
 import { sample, recording, observe } from "./evidence";
 import { progressWindow } from "../../../src/bandwidth/windows";
 import type { BandwidthState } from "../../../src/bandwidth/types";
@@ -15,11 +16,18 @@ export type Source = {
 };
 export const sources: Record<string, Source> = {
   analyze_tunnel_performance: {
-    label: "Load bandwidth runs",
-    async load(signal) {
+    label: "Refresh tunnels",
+    router: true,
+    async load(signal, device) {
       const { runs } = await api<BandwidthState>("/api/bandwidth", signal);
       const paths = runs
-        .filter((r) => r.status === "ok" && r.samples?.length)
+        .filter(
+          (r) =>
+            r.job.source === device &&
+            r.status === "ok" &&
+            r.samples?.length &&
+            Date.now() - r.startedAt < 3600000,
+        )
         .sort((a, b) => b.startedAt - a.startedAt)
         .slice(0, 12)
         .map((r) => {
@@ -47,10 +55,7 @@ export const sources: Record<string, Source> = {
             capMbps: job.remoteTxBps / 1e6,
           };
         });
-      if (!paths.length)
-        throw new Error(
-          "No timed progress samples. Run a saved test in Tunnel Bandwidth or import measurements. A run average cannot show a drop.",
-        );
+      if (!paths.length) return linkTraffic(await sample(device, signal, 6));
       return { paths, direction: paths[0].rxMbps.some((x) => x !== null) ? "Download" : "Upload" };
     },
   },
