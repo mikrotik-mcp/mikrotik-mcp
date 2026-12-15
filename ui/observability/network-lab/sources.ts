@@ -1,6 +1,7 @@
+import type { inventory } from "../../../src/network-lab/live/inventory";
+import { read, sample, recording, observe } from "./evidence";
 import { liveDefaults } from "./defaults";
 import { linkTraffic } from "./traffic";
-import { sample, recording, observe } from "./evidence";
 import { progressWindow } from "../../../src/bandwidth/windows";
 import type { BandwidthState } from "../../../src/bandwidth/types";
 import { api } from "../api";
@@ -443,5 +444,22 @@ sources.rank_traffic_paths = {
       })),
     );
     return { workload: "Browsing", samples: samples.slice(-2000), asOf: Date.now() };
+  },
+};
+
+async function loadGraph(device: string, signal: AbortSignal) {
+  const { nodes, skipped } = await read<Awaited<ReturnType<typeof inventory>>>(
+    "inventory",
+    device,
+    signal,
+  );
+  return { nodes, label: `Live · scoped${skipped ? " · " + skipped + " omissions" : ""}` };
+}
+sources.trace_config_dependencies = {
+  router: true,
+  label: "Read dependencies",
+  async load(signal, device) {
+    const { nodes, label } = await loadGraph(device, signal);
+    return observe({ nodes }, label);
   },
 };

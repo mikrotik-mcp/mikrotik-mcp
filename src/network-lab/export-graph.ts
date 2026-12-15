@@ -5,8 +5,19 @@ import { graph } from "./dependencies";
 export function exportGraph(text: string) {
   if (text.length > 500000) throw new Error("Use a redacted export excerpt under 500 KB.");
   const model = parseExport(text);
+  return projectGraph(model, model.unparsed.length);
+}
+export function projectGraph(
+  model: {
+    sections: {
+      path: string;
+      records: { fields: Record<string, string>; line: number; op: string }[];
+    }[];
+  },
+  skipped = 0,
+) {
   const nodes = new Map<string, { name: string; kind: string; requires: string[] }>();
-  let skipped = model.unparsed.length;
+
   const id = (kind: string, value: string) => `${kind} · ${value.replace(/^!/, "")}`;
   function upsert(name: string, kind: string, targets: string[] = []) {
     const requires = [...new Set([...(nodes.get(name)?.requires ?? []), ...targets])];
@@ -32,6 +43,8 @@ export function exportGraph(text: string) {
       else if (path === "/interface/list" && f.name) upsert(id("Group", f.name), "Interface list");
       else if (path === "/interface/list/member" && f.list && f.interface)
         upsert(id("Group", f.list), "Interface list", ref("Interface", f.interface));
+      else if (path === "/interface" && f.name)
+        upsert(id("Interface", f.name), f.type || "Interface");
       else if (
         /^\/interface\/(wireguard|bridge|vlan|ethernet|gre|gre6|ipip|eoip|bonding|pppoe-client|ovpn-client|wifi|wireless)$/.test(
           path,
@@ -58,7 +71,7 @@ export function exportGraph(text: string) {
         else if (/\/(mangle|filter|nat|raw|rule)$/.test(path)) {
           upsert(`Rule · L${line}`, path.split("/").at(-1)!, [
             ...ref("Table", f["new-routing-mark"] || f.table || f["routing-mark"]),
-            ...ref("Interface", f["in-interface"]),
+            ...ref("Interface", f["in-interface"] || f.interface),
             ...ref("Interface", f["out-interface"]),
             ...ref("Group", f["in-interface-list"]),
             ...ref("Group", f["out-interface-list"]),

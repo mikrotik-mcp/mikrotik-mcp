@@ -2,7 +2,23 @@ import { expect, test, vi } from "vite-plus/test";
 import { labs } from "../../src/network-lab";
 import { api } from "../../ui/observability/api";
 import { sources } from "../../ui/observability/network-lab/sources";
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn() }));
+vi.mock("../../ui/observability/api", () => ({
+  api: vi.fn(),
+  postJson: vi.fn(async (_path: string, { channel }: { channel: string }) => {
+    const frame = {
+      at: Date.now(),
+      interfaces: [{ name: "bridge", running: true, rx: 10, tx: 20 }],
+      reachable: true,
+      gaps: [],
+      cpu: 25,
+    };
+    const inventory = { nodes: [{ name: "bridge", kind: "Interface", requires: [] }], skipped: 0 };
+    return {
+      device: "east",
+      data: channel === "frame" ? frame : channel === "inventory" ? inventory : undefined,
+    };
+  }),
+}));
 
 const at = Date.now();
 const job = {

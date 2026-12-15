@@ -1,3 +1,4 @@
+import { inventory } from "./inventory";
 import { defaults } from "./routes";
 import { resolveDeviceName } from "../../core/runtime";
 import { assertDeviceAccess } from "../../core/scoped-access";
@@ -41,6 +42,20 @@ export async function frame(ctx: ToolContext) {
   };
 }
 const readers = {
+  inventory: {
+    tools: [
+      "list_routes",
+      "list_ipv6_routes",
+      "list_interfaces",
+      "list_interface_lists",
+      "list_interface_list_members",
+      "list_routing_tables",
+      "list_routing_rules",
+      "list_mangle_rules",
+      "list_ipv6_mangle_rules",
+    ],
+    read: inventory,
+  },
   defaults: { tools: ["list_routes", "list_ipv6_routes"], read: defaults },
   frame: { tools: ["get_system_resources", "list_interfaces", "get_interface_stats"], read: frame },
 };
