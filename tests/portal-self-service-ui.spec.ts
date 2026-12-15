@@ -1,23 +1,20 @@
 import type { HTMLButtonElement, HTMLDialogElement, HTMLInputElement } from "happy-dom";
 import { readFileSync } from "node:fs";
-import { Window } from "happy-dom";
+import { parsePortalShell, portalWindow } from "./utils/portal-shell";
 import { expect, test, vi } from "vite-plus/test";
 
 const assets = new URL("../deployments/portal/crates/gateway/central/", import.meta.url);
-const html = readFileSync(new URL("index.html", assets), "utf8");
 const script = readFileSync(new URL("portal.js", assets), "utf8");
 const locale = readFileSync(new URL("locale.js", assets), "utf8");
 
 test("an account creates, opens and revokes a named connection using its own remaining capacity", async () => {
-  const win = new Window({ url: "https://portal.example/" });
+  const win = portalWindow();
   const resourceId = "124c9fc1-eeef-419e-8eb9-deadbeef0001";
   let name = "";
   const operations: string[] = [];
   const page = win.document;
   try {
-    page.body.innerHTML = html
-      .slice(html.indexOf("<body>") + 6, html.indexOf("</body>"))
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+    page.body.innerHTML = parsePortalShell(win).body.innerHTML;
     Object.defineProperty(win, "BroadcastChannel", { value: undefined });
     Object.defineProperty(win.URL, "createObjectURL", {
       value: () => "blob:local-profile",
@@ -144,6 +141,7 @@ test("an account creates, opens and revokes a named connection using its own rem
 });
 
 test("the portal and its installed app retain the original light and dark sign-in palette", () => {
+  const html = readFileSync(new URL("index.html", assets), "utf8");
   const legacy = readFileSync(new URL("../templates/login.html", assets), "utf8");
   const shell = readFileSync(new URL("portal.css", assets), "utf8");
   const manifest = JSON.parse(readFileSync(new URL("manifest.webmanifest", assets), "utf8"));
