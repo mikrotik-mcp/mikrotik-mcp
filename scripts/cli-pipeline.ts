@@ -34,7 +34,7 @@ export const CW = rgb(248, 247, 242); // #F8F7F2 logo cream white
 const BRAND_GRADIENT = gradient(["#F2653D", "#FF8F66", "#FFFCF5"]);
 const BAR_GRADIENT = gradient(["#D94B26", "#F2653D", "#FF8F66", "#FFFCF5"]);
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-const ANSI_PATTERN = new RegExp(`${ESC.replace("[", "\\[")}[0-9;]*[a-zA-Z]`, "g");
+const ANSI_PATTERN = new RegExp(`${ESC.replaceAll("[", "\\[")}[0-9;]*[a-zA-Z]`, "g");
 
 /* ── Pure formatting helpers ─────────────────────────────────────────────── */
 

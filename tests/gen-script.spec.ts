@@ -4,13 +4,19 @@
  * conflicting flags, long labels in summary box) before happy paths.
  */
 import { describe, expect, test } from "vite-plus/test";
-import { renderSummaryBox } from "../scripts/cli-pipeline";
+import { extractFailureSnippet, renderSummaryBox } from "../scripts/cli-pipeline";
 import {
   parseDocsSummary,
   parseFormatSummary,
   parseGenMode,
   parseSchemaSummary,
 } from "../scripts/gen";
+
+test("failure snippets strip repeated terminal formatting and keep literal brackets", () => {
+  expect(extractFailureSnippet("\x1B[31m[failure]\x1B[0m \x1B[1mdetails\x1B[0m")).toBe(
+    "    [failure] details",
+  );
+});
 
 describe("scripts/gen.ts — worst-case & corner-case parsing", () => {
   test("parseGenMode handles empty args, unknown flags, and explicit modes", () => {
