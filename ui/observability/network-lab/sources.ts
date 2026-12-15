@@ -581,3 +581,14 @@ sources.compare_network_experiments = {
     return historicTrials(runs);
   },
 };
+
+sources.review_router_script = {
+  router: true,
+  label: "Inspect stored scripts",
+  async load(signal, device) {
+    return observe(
+      await read<{ inspections: unknown[] }>("scripts", device, signal),
+      "Live · metadata only",
+    );
+  },
+};

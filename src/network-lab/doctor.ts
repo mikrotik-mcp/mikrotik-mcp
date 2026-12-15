@@ -7,8 +7,18 @@ export const doctor = defineLab({
   description:
     "Statically review redacted RouterOS source for unbalanced delimiters, undeclared variables, dynamic commands and policy assumptions. Never paste passwords or tokens.",
   schema: z.object({
-    script: z.string().min(1).max(32768),
-    permissions: z.array(label).max(30),
+    inspections: z
+      .array(
+        z.object({
+          name: label,
+          lines: z.number().int().min(0).nullable(),
+          issues: z.array(label).max(200),
+        }),
+      )
+      .max(250)
+      .optional(),
+    script: z.string().min(1).max(32768).optional(),
+    permissions: z.array(label).max(30).default([]),
     globals: z.array(label).max(100).default([]),
   }),
   example: {
@@ -16,7 +26,27 @@ export const doctor = defineLab({
     permissions: ["read"],
     globals: ["link"],
   },
-  analyze({ script, globals, permissions }) {
+  analyze({ script, globals, permissions, inspections }) {
+    if (inspections && script === undefined) {
+      return {
+        title: `${inspections.length} router scripts`,
+        note: "Read-only server inspection. Only names, line counts and up to 200 finding categories per script are retained. The source stays on the server.",
+        columns: ["Script", "Lines", "Flags", "Review"],
+        rows: inspections.map((s) => [
+          s.name,
+          s.lines,
+          s.lines === null ? null : s.issues.length,
+          s.issues.join(", ") || "No flags",
+        ]),
+        chart: bars(
+          inspections.map((s) => s.name),
+          inspections.map((s) => (s.lines === null ? null : s.issues.length)),
+          "flags",
+          "Findings",
+        ),
+      };
+    }
+    if (!script || inspections) throw new Error("Supply one script or router inspections.");
     const vars = new Set(globals),
       stack: { end: string; line: number }[] = [],
       findings: (string | number)[][] = [];

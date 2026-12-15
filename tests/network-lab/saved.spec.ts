@@ -15,7 +15,14 @@ vi.mock("../../ui/observability/api", () => ({
     const inventory = { nodes: [{ name: "bridge", kind: "Interface", requires: [] }], skipped: 0 };
     return {
       device: "east",
-      data: channel === "frame" ? frame : channel === "inventory" ? inventory : undefined,
+      data:
+        channel === "scripts"
+          ? { inspections: [] }
+          : channel === "frame"
+            ? frame
+            : channel === "inventory"
+              ? inventory
+              : undefined,
     };
   }),
 }));

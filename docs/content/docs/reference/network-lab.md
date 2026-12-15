@@ -198,11 +198,12 @@ Inspect a decision and its declared evidence chain. A disputed, missing or circu
 
 Statically review redacted RouterOS source for unbalanced delimiters, undeclared variables, dynamic commands and policy assumptions. Never paste passwords or tokens. Offline analysis of supplied evidence. No device I/O or changes. Omit credentials and sensitive content.
 
-| Parameter     | Required | Definition                                                                                             |
-| ------------- | -------- | ------------------------------------------------------------------------------------------------------ |
-| `script`      | Yes      | `{"type":"string","minLength":1,"maxLength":32768}`                                                    |
-| `permissions` | Yes      | `{"maxItems":30,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}`               |
-| `globals`     | Yes      | `{"default":[],"maxItems":100,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}` |
+| Parameter     | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inspections` | No       | `{"maxItems":250,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":120},"lines":{"anyOf":[{"type":"integer","minimum":0,"maximum":9007199254740991},{"type":"null"}]},"issues":{"maxItems":200,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}},"required":["name","lines","issues"],"additionalProperties":false}}` |
+| `script`      | No       | `{"type":"string","minLength":1,"maxLength":32768}`                                                                                                                                                                                                                                                                                                                                                |
+| `permissions` | Yes      | `{"default":[],"maxItems":30,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}`                                                                                                                                                                                                                                                                                              |
+| `globals`     | Yes      | `{"default":[],"maxItems":100,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}}`                                                                                                                                                                                                                                                                                             |
 
 ## evaluate_tool_quality
 

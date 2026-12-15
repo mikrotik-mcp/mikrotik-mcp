@@ -1,3 +1,4 @@
+import { inspectRouter } from "./scripts";
 import { inventory } from "./inventory";
 import { defaults } from "./routes";
 import { resolveDeviceName } from "../../core/runtime";
@@ -42,6 +43,7 @@ export async function frame(ctx: ToolContext) {
   };
 }
 const readers = {
+  scripts: { tools: ["get_script", "list_scripts"], read: inspectRouter },
   inventory: {
     tools: [
       "list_routes",

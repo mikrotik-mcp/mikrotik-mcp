@@ -3,12 +3,50 @@
   "title": "review_router_script",
   "type": "object",
   "properties": {
+    "inspections": {
+      "maxItems": 250,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issues": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          }
+        },
+        "required": ["name", "lines", "issues"],
+        "additionalProperties": false
+      }
+    },
     "script": {
       "type": "string",
       "minLength": 1,
       "maxLength": 32768
     },
     "permissions": {
+      "default": [],
       "maxItems": 30,
       "type": "array",
       "items": {
@@ -28,6 +66,6 @@
       }
     }
   },
-  "required": ["script", "permissions", "globals"],
+  "required": ["permissions", "globals"],
   "additionalProperties": false
 }
