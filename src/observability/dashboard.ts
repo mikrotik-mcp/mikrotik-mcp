@@ -93,6 +93,7 @@ import { siteActivityRoutes } from "./site-activity-routes";
 import { getFlowCollector } from "../flows/collector";
 import { flowStore } from "../tools/traffic-flow";
 import { ipIntelligenceRoutes } from "./ip-intelligence-routes";
+import { networkLabRead } from "./network-lab-routes";
 import { activity as labActivity } from "./active-calls";
 import { bandwidthRoutes } from "./bandwidth-routes";
 import { roundTripRoutes } from "./round-trip-routes";
@@ -2426,6 +2427,7 @@ export async function runDashboard(
       });
     }
 
+    if (url.pathname === "/api/network-lab/read") return networkLabRead(req);
     if (url.pathname === "/api/lab-activity" && req.method === "GET") return json(labActivity());
     if (url.pathname === "/api/events") {
       const filter = filterFromQuery(url);

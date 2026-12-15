@@ -1,3 +1,4 @@
+import { origin } from "./evidence";
 import { LocalFile } from "./import";
 import { exportGraph } from "../../../src/network-lab/export-graph";
 import { Trials } from "./trials";
@@ -95,12 +96,13 @@ export function NetworkLab() {
   );
 }
 function Workspace({ lab }: { lab: Lab }) {
-  const [state, set] = useState(() => ({
-    data: lab.example,
-    report: lab.run(lab.example),
-    label: "Example",
-    serial: 0,
-  }));
+  const [state, set] = useState<{
+    data: Record<string, unknown>;
+    report: Report;
+    label: string;
+    serial: number;
+  }>();
+  const serial = useRef(0);
   const [draft, edit] = useState<string>();
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
@@ -116,6 +118,7 @@ function Workspace({ lab }: { lab: Lab }) {
         controller.signal,
       )
         .then((r) => {
+          if (controller.signal.aborted) return;
           list(r.devices.map((d) => d.name));
           choose(r.defaultDevice || r.devices[0]?.name || "");
         })
@@ -131,16 +134,26 @@ function Workspace({ lab }: { lab: Lab }) {
     try {
       const data = lab.schema.strict().parse(value);
       const report = lab.run(data);
-      set({ data, label, report, serial: state.serial + 1 });
+      set({ data, label, report, serial: ++serial.current });
       warn("");
       edit(undefined);
     } catch (e) {
       warn(errorText(e));
     }
   }
+  useEffect(() => {
+    if (!source || (source.router && !device)) return;
+    const timer = setTimeout(() => void load(), 80);
+    return () => {
+      clearTimeout(timer);
+      request.current?.abort();
+    };
+  }, [source, device]);
   async function load() {
+    request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
+    set(undefined);
     wait(true);
     warn("");
     try {
@@ -148,7 +161,7 @@ function Workspace({ lab }: { lab: Lab }) {
       if (!controller.signal.aborted)
         run(
           data,
-          `Saved · ${source.router ? `${device} · ` : ""}${new Date().toLocaleTimeString()}`,
+          `${origin(data)} · ${source.router ? `${device} · ` : ""}${new Date().toLocaleTimeString()}`,
         );
     } catch (e) {
       if (!controller.signal.aborted) warn(errorText(e));
@@ -156,7 +169,8 @@ function Workspace({ lab }: { lab: Lab }) {
       if (!controller.signal.aborted) wait(false);
     }
   }
-  const { data, report } = state;
+  const data = state?.data ?? {};
+  const report = state?.report;
   return (
     <>
       <header className="nl-header">
@@ -166,7 +180,15 @@ function Workspace({ lab }: { lab: Lab }) {
         </div>
         <div className="nl-actions">
           {source?.router && (
-            <RouterPicker routers={routers} value={device} onChange={choose} disabled={busy} />
+            <RouterPicker
+              routers={routers}
+              value={device}
+              onChange={(v) => {
+                request.current?.abort();
+                set(undefined);
+                choose(v);
+              }}
+            />
           )}
           {source && (
             <MonitorButton
@@ -182,7 +204,7 @@ function Workspace({ lab }: { lab: Lab }) {
             disabled={busy}
             onClick={() => {
               warn("");
-              edit(json(data));
+              edit(json(state ? data : lab.example));
             }}
           >
             Edit inputs
@@ -190,18 +212,36 @@ function Workspace({ lab }: { lab: Lab }) {
           <MonitorButton
             variant="primary"
             icon={<ArrowDownToLine />}
-            onClick={() => download(lab.id, { source: state.label, tool: lab.id, report })}
+            disabled={!state || busy}
+            onClick={() => state && download(lab.id, { source: state.label, tool: lab.id, report })}
           >
             Export
           </MonitorButton>
         </div>
       </header>
-      {error && draft === undefined && (
-        <p role="alert">
-          {error} Still showing {state.label.toLowerCase()} data.
-        </p>
+      {error && draft === undefined && <p role="alert">{error}</p>}
+      {!state && (
+        <article className="nl-board" role="status">
+          <div className="nl-caption">
+            <h3>
+              <Activity size={18} />
+              {busy
+                ? "Reading evidence…"
+                : error
+                  ? "No results available"
+                  : source
+                    ? "Preparing evidence…"
+                    : "Awaiting evidence"}
+            </h3>
+          </div>
+          <p className="nl-note">
+            {busy
+              ? "Reading the selected source. No configuration changes are made."
+              : "Refresh the source or import measurements using Edit inputs."}
+          </p>
+        </article>
       )}
-      {Array.isArray(data.nodes) && (
+      {(lab.id === "trace_config_dependencies" || lab.id === "assess_change_impact") && (
         <section className="nl-results">
           <div className="nl-caption">
             <LocalFile
@@ -218,7 +258,7 @@ function Workspace({ lab }: { lab: Lab }) {
                 );
               }}
             />
-            {Array.isArray(data.changes) && (
+            {state && Array.isArray(data.changes) && (
               <label className="nl-actions">
                 Changed object
                 <MonitorSelect
@@ -255,7 +295,7 @@ function Workspace({ lab }: { lab: Lab }) {
               {
                 target,
                 observations: [
-                  ...(state.label === "Example" ? [] : (data.observations as unknown[])),
+                  ...(!state || state.label === "Example" ? [] : (data.observations as unknown[])),
                   row,
                 ],
               },
@@ -264,7 +304,7 @@ function Workspace({ lab }: { lab: Lab }) {
           }
         />
       )}
-      {Array.isArray(data.offline) && report.chart && (
+      {state && Array.isArray(data.offline) && report?.chart && (
         <section className="nl-tabs nl-toggle" aria-label="Toggle simulated outages">
           {report.chart.labels.map((name) => {
             const down = data.offline as string[],
@@ -289,109 +329,121 @@ function Workspace({ lab }: { lab: Lab }) {
         </section>
       )}
       {lab.id === "compare_network_experiments" && <Trials submit={run} />}
-      <article className="nl-board">
-        <div className="nl-caption">
-          <h3>
-            <Activity size={18} />
-            {report.title}
-          </h3>
-          <div className="nl-actions">
-            <span className="nl-tag" data-example={state.label === "Example"}>
-              {state.label === "Example" ? "Example data" : state.label}
-            </span>
-            {Object.entries(lab.schema.shape).map(([field, raw]) => {
-              if (state.label.startsWith("Measured") && lab.id === "compare_network_experiments")
-                return null;
-              const shape = raw instanceof z.ZodDefault ? raw.unwrap() : raw;
-              const value = data[field];
-              const label = field
-                .replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)
-                .replace(/^./, (c) => c.toUpperCase());
-              const change = (v: unknown) =>
-                run(
-                  { ...data, [field]: v },
-                  state.label.startsWith("Saved") ? `Scenario · ${state.label}` : state.label,
-                );
-              if (shape instanceof z.ZodEnum)
-                return (
-                  <MonitorSelect
-                    key={field}
-                    disabled={busy}
-                    label={label}
-                    options={shape.options.map((o) => ({ label: String(o), value: String(o) }))}
-                    value={String(value)}
-                    onChange={change}
-                  />
-                );
-              if (shape instanceof z.ZodBoolean)
-                return (
-                  <label key={field}>
-                    {label}
-                    <MonitorSwitch label={label} checked={Boolean(value)} onChange={change} />
-                  </label>
-                );
-              if (shape instanceof z.ZodNumber && typeof value === "number")
-                return (
-                  <label key={field}>
-                    {label}
-                    <NumberInput
-                      aria-label={label}
-                      disabled={busy}
-                      value={value}
-                      min={shape.minValue ?? undefined}
-                      max={shape.maxValue ?? undefined}
-                      onChange={(v) => {
-                        if (v !== null) change(v);
-                      }}
-                    />
-                  </label>
-                );
-              return null;
-            })}
-          </div>
-        </div>
-        {report.chart && <Plot key={state.serial} chart={report.chart} />}
-        <p className="nl-note">{report.note}</p>
-      </article>
-      {Array.isArray(data.steps) && lab.id === "review_network_playbook" && (
-        <section className="nl-results">
-          <div className="nl-caption">
-            <h3>Run checklist</h3>
-            <MonitorButton onClick={() => download("playbook", data)}>Save playbook</MonitorButton>
-          </div>
-          <PanelScrollArea className="nl-bars" orientation="vertical">
-            {data.steps.map((s, i) => (
-              <div key={i} className="nl-caption">
-                <div>
-                  {i + 1} · {s.task}
-                  <p>{s.verify}</p>
-                </div>
-                <MonitorSelect
-                  label={`Outcome ${i + 1}`}
-                  value={s.result}
-                  disabled={["Blocked", "Missing rollback"].includes(String(report.rows[i][2]))}
-                  options={["pending", "pass", "fail", "skipped"].map((value) => ({
-                    value,
-                    label: value,
-                  }))}
-                  onChange={(result) =>
+      {state && report && (
+        <>
+          {" "}
+          <article className="nl-board">
+            <div className="nl-caption">
+              <h3>
+                <Activity size={18} />
+                {report.title}
+              </h3>
+              <div className="nl-actions">
+                <span className="nl-tag" data-example={state.label === "Example"}>
+                  {state.label === "Example" ? "Example data" : state.label}
+                </span>
+                {Object.entries(lab.schema.shape).map(([field, raw]) => {
+                  if (
+                    state.label.startsWith("Measured") &&
+                    lab.id === "compare_network_experiments"
+                  )
+                    return null;
+                  const shape = raw instanceof z.ZodDefault ? raw.unwrap() : raw;
+                  const value = data[field];
+                  const label = field
+                    .replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)
+                    .replace(/^./, (c) => c.toUpperCase());
+                  const change = (v: unknown) =>
                     run(
-                      {
-                        ...data,
-                        steps: (data.steps as object[]).map((a, j) =>
-                          j === i ? { ...a, result } : j > i ? { ...a, result: "pending" } : a,
-                        ),
-                      },
-                      state.label,
-                    )
-                  }
-                />
+                      { ...data, [field]: v },
+                      !state.label.startsWith("Scenario") && state.label !== "Example"
+                        ? `Scenario · ${state.label}`
+                        : state.label,
+                    );
+                  if (shape instanceof z.ZodEnum)
+                    return (
+                      <MonitorSelect
+                        key={field}
+                        disabled={busy}
+                        label={label}
+                        options={shape.options.map((o) => ({ label: String(o), value: String(o) }))}
+                        value={String(value)}
+                        onChange={change}
+                      />
+                    );
+                  if (shape instanceof z.ZodBoolean)
+                    return (
+                      <label key={field}>
+                        {label}
+                        <MonitorSwitch label={label} checked={Boolean(value)} onChange={change} />
+                      </label>
+                    );
+                  if (shape instanceof z.ZodNumber && typeof value === "number")
+                    return (
+                      <label key={field}>
+                        {label}
+                        <NumberInput
+                          aria-label={label}
+                          disabled={busy}
+                          value={value}
+                          min={shape.minValue ?? undefined}
+                          max={shape.maxValue ?? undefined}
+                          onChange={(v) => {
+                            if (v !== null) change(v);
+                          }}
+                        />
+                      </label>
+                    );
+                  return null;
+                })}
               </div>
-            ))}
-          </PanelScrollArea>
-        </section>
+            </div>
+            {report.chart && <Plot key={state.serial} chart={report.chart} />}
+            <p className="nl-note">{report.note}</p>
+          </article>
+          {Array.isArray(data.steps) && lab.id === "review_network_playbook" && (
+            <section className="nl-results">
+              <div className="nl-caption">
+                <h3>Run checklist</h3>
+                <MonitorButton onClick={() => download("playbook", data)}>
+                  Save playbook
+                </MonitorButton>
+              </div>
+              <PanelScrollArea className="nl-bars" orientation="vertical">
+                {data.steps.map((s, i) => (
+                  <div key={i} className="nl-caption">
+                    <div>
+                      {i + 1} · {s.task}
+                      <p>{s.verify}</p>
+                    </div>
+                    <MonitorSelect
+                      label={`Outcome ${i + 1}`}
+                      value={s.result}
+                      disabled={["Blocked", "Missing rollback"].includes(String(report.rows[i][2]))}
+                      options={["pending", "pass", "fail", "skipped"].map((value) => ({
+                        value,
+                        label: value,
+                      }))}
+                      onChange={(result) =>
+                        run(
+                          {
+                            ...data,
+                            steps: (data.steps as object[]).map((a, j) =>
+                              j === i ? { ...a, result } : j > i ? { ...a, result: "pending" } : a,
+                            ),
+                          },
+                          state.label,
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+              </PanelScrollArea>
+            </section>
+          )}
+          <Findings key={state.serial} report={report} />
+        </>
       )}
-      <Findings key={state.serial} report={report} />
       <footer className="nl-foot">
         <code>{lab.id}</code>
         <span>Local analysis · No device changes</span>
@@ -400,9 +452,13 @@ function Workspace({ lab }: { lab: Lab }) {
           variant="ghost"
           disabled={busy}
           icon={<RotateCcw />}
-          onClick={() => run(lab.example, "Example")}
+          onClick={() => {
+            request.current?.abort();
+            wait(false);
+            run(lab.example, "Example");
+          }}
         >
-          Reset example
+          View example
         </MonitorButton>
       </footer>
       <MonitorDialog
@@ -415,7 +471,7 @@ function Workspace({ lab }: { lab: Lab }) {
         }}
         title={`Inputs · ${lab.title}`}
         width={730}
-        description="Replace the example with your JSON. Use redacted labels and omit secrets. Edits stay in this view."
+        description="Use current inputs or the example template. Use redacted labels and omit secrets. Edits stay in this view."
         footer={
           <>
             <LocalFile label="Open JSON" accept=".json" read={edit} warn={warn} />
