@@ -71,6 +71,23 @@ test("a request finds a tool by meaning, with none of the tool's words", async (
   expect((await semanticRank("restart it", 1))![0]!.name).toBe("reboot_system");
 });
 
+test("an unknown tool profile cannot reach cache construction or embedding", async () => {
+  const original = getConfig();
+  const engine = {
+    ...settings(),
+    toolProfile: "unknown" as ReturnType<typeof settings>["toolProfile"],
+  };
+  const embed = vi.fn(fakeEmbed);
+  try {
+    setConfig({ ...original, memory: { ...original.memory, engine } });
+    await startSemanticIndex(DOCS, embed);
+    expect(embed).not.toHaveBeenCalled();
+    expect(toolIndexStatus().status).toBe("unavailable");
+  } finally {
+    setConfig(original);
+  }
+});
+
 test("a model that cannot load leaves the search working on words", async () => {
   await startSemanticIndex(DOCS, () => {
     throw new Error("WebAssembly is not available");

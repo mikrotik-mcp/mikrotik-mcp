@@ -10,6 +10,7 @@ import {
   settings,
   validEmbedding,
 } from "../embeddings/runtime";
+import { profiles } from "../embeddings/settings";
 import type { Profile } from "../embeddings/settings";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -108,7 +109,9 @@ function saveCache(key: string, vectors: Float32Array) {
 /** Only swap the current index after the entire replacement was built successfully. */
 export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed, force = false) {
   const id = ++generation;
-  const { toolProfile: profile, batchSize } = settings();
+  const { toolProfile, batchSize } = settings();
+  // Only a known model identifier can enter the cache fingerprint.
+  const profile = profiles.find((candidate) => candidate === toolProfile);
   const active = (progress = {
     total: docs.length,
     done: 0,
@@ -116,7 +119,7 @@ export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed,
     startedAt: Date.now(),
   });
   notifyIndex();
-  if (!testEmbed && !ready(profile, "tools")) {
+  if (!profile || (!testEmbed && !ready(profile, "tools"))) {
     active.status = "unavailable";
     notifyIndex();
     state = null;
