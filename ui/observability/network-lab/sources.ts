@@ -1,3 +1,4 @@
+import { fleet, fresh } from "./health";
 import type { inventory } from "../../../src/network-lab/live/inventory";
 import { read, sample, recording, observe } from "./evidence";
 import { liveDefaults } from "./defaults";
@@ -179,19 +180,32 @@ sources.preview_adaptive_sampling = {
   },
 };
 sources.group_network_alerts = {
-  label: "Load firing alerts",
+  label: "Refresh alerts",
   async load(signal) {
     const { active } = await api<{
       active: { id: string; subject: string; severity: string; since: number }[];
     }>("/api/alerts", signal);
-    return {
-      alerts: active.map((a) => ({
-        target: a.subject,
-        at: a.since,
-        severity: a.severity,
-        rule: a.id,
-      })),
-    };
+    const routers = (await fleet(signal)).filter((d) => fresh(d.status.checkedAt!));
+    const alerts = active.map((a) => ({
+      target: a.subject.slice(0, 120),
+      at: a.since,
+      severity: a.severity,
+      rule: a.id.slice(0, 120),
+    }));
+    for (const { name, status } of routers) {
+      const emit = (rule: string, severity: string) =>
+        alerts.push({ target: name, at: status.checkedAt!, rule, severity });
+      if (status.reachable === false) emit("Management read failed", "critical");
+      if (status.reachable === true) {
+        if ((status.cpuLoad ?? 0) >= 90) emit("CPU ≥ 90%", "warning");
+        if ((status.memUsedPct ?? 0) >= 90) emit("Memory ≥ 90%", "warning");
+        if ((status.hddUsedPct ?? 0) >= 95) emit("Disk ≥ 95%", "warning");
+      }
+    }
+    return observe(
+      { alerts: alerts.slice(0, 2000) },
+      `Firing + ${routers.length} recent health checks`,
+    );
   },
 };
 sources.compare_vpn_experience = {
