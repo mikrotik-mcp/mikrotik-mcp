@@ -1,6 +1,6 @@
 import type { HTMLButtonElement, HTMLInputElement, HTMLSelectElement } from "happy-dom";
 import { readFileSync } from "node:fs";
-import { parsePortalShell, portalWindow } from "./utils/portal-shell";
+import { mountPortalBody, portalWindow } from "./utils/portal-shell";
 import { expect, test, vi } from "vite-plus/test";
 
 const assets = new URL("../deployments/portal/crates/gateway/central/", import.meta.url);
@@ -11,7 +11,7 @@ function openPortal(
   publicWhatsApp: object | null = null,
 ) {
   const win = portalWindow();
-  win.document.body.innerHTML = parsePortalShell(win).body.innerHTML;
+  mountPortalBody(win);
   Object.defineProperties(win, {
     BroadcastChannel: { value: undefined },
     fetch: {

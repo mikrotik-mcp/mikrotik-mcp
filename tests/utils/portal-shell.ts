@@ -19,3 +19,8 @@ export function parsePortalShell(win: Window) {
   for (const script of page.querySelectorAll("script")) script.remove();
   return page;
 }
+
+export function mountPortalBody(win: Window) {
+  const { body } = parsePortalShell(win);
+  win.document.body.replaceChildren(...Array.from(body.childNodes));
+}
