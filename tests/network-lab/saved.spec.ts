@@ -16,13 +16,20 @@ vi.mock("../../ui/observability/api", () => ({
     return {
       device: "east",
       data:
-        channel === "scripts"
-          ? { inspections: [] }
-          : channel === "frame"
-            ? frame
-            : channel === "inventory"
-              ? inventory
-              : undefined,
+        channel === "identity"
+          ? {
+              observations: [
+                { ip: "192.0.2.1", path: "IP Cloud", at: Date.now(), provider: "local" },
+              ],
+              missing: [],
+            }
+          : channel === "scripts"
+            ? { inspections: [] }
+            : channel === "frame"
+              ? frame
+              : channel === "inventory"
+                ? inventory
+                : undefined,
     };
   }),
 }));

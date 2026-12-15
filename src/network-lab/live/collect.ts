@@ -1,3 +1,4 @@
+import { identityEvidence } from "./identity";
 import { inspectRouter } from "./scripts";
 import { inventory } from "./inventory";
 import { defaults } from "./routes";
@@ -43,6 +44,10 @@ export async function frame(ctx: ToolContext) {
   };
 }
 const readers = {
+  identity: {
+    tools: ["get_ip_cloud", "list_ip_addresses", "list_ipv6_addresses", "lookup_ip_intelligence"],
+    read: identityEvidence,
+  },
   scripts: { tools: ["get_script", "list_scripts"], read: inspectRouter },
   inventory: {
     tools: [

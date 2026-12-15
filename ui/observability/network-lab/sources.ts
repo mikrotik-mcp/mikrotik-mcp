@@ -592,3 +592,23 @@ sources.review_router_script = {
     );
   },
 };
+
+sources.compare_internet_identity = {
+  label: "Read public addresses",
+  router: true,
+  async load(signal, device) {
+    const { observations, missing } = await read<{ observations: unknown[]; missing: string[] }>(
+      "identity",
+      device,
+      signal,
+    );
+    if (!observations.length)
+      throw new Error(
+        "No public address visible on this router. Enter an observed client address below.",
+      );
+    return observe(
+      { target: "NL", observations },
+      `Router addresses${missing.length ? " · partial" : ""}`,
+    );
+  },
+};

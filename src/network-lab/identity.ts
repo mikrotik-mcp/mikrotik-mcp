@@ -73,7 +73,7 @@ export const identity = defineLab({
     );
     return {
       title: `Country signals · ${target}`,
-      note: "The browser observation must come from the client. A provider estimate or resolver location cannot establish how a site classified a request. No region is changed.",
+      note: "Assigned addresses and IP Cloud describe the router. A forwarded client can exit elsewhere. Enter a browser observation to check site classification. The target country is a comparison setting only.",
       columns: [
         "Path",
         "Family",
