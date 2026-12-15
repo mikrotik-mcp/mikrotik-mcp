@@ -19,7 +19,11 @@ function open(languages: string[], saved?: string, denyStorage = false) {
         throw new Error("storage disabled");
       },
     });
-  win.document.write(parsePortalShell(win).documentElement.outerHTML);
+  const shell = parsePortalShell(win);
+  win.document.head.replaceChildren(...Array.from(shell.head.childNodes));
+  win.document.body.replaceChildren(...Array.from(shell.body.childNodes));
+  for (const attr of shell.documentElement.attributes)
+    win.document.documentElement.setAttribute(attr.name, attr.value ?? "");
   win.eval(read("locale.js"));
   win.eval(read("portal-app.js"));
   return win;
