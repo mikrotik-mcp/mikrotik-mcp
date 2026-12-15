@@ -1,4 +1,4 @@
-import { origin } from "./evidence";
+import { origin, progress } from "./evidence";
 import { LocalFile } from "./import";
 import { exportGraph } from "../../../src/network-lab/export-graph";
 import { Trials } from "./trials";
@@ -50,6 +50,7 @@ function download(id: string, object: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function NetworkLab() {
+  const [preferred, remember] = useState("");
   const [active, select] = useState(labs[0].id);
   const lab = labs.find((l) => l.id === active)!;
   const groups = [...new Set(labs.map((l) => l.group))];
@@ -91,11 +92,20 @@ export function NetworkLab() {
             </button>
           ))}
       </div>
-      <Workspace key={active} lab={lab} />
+      <Workspace key={active} lab={lab} preferred={preferred} remember={remember} />
     </div>
   );
 }
-function Workspace({ lab }: { lab: Lab }) {
+function Workspace({
+  lab,
+  preferred,
+  remember,
+}: {
+  lab: Lab;
+  preferred: string;
+  remember: (device: string) => void;
+}) {
+  const [meter, updateMeter] = useState<{ done: number; total: number }>();
   const [state, set] = useState<{
     data: Record<string, unknown>;
     report: Report;
@@ -113,14 +123,22 @@ function Workspace({ lab }: { lab: Lab }) {
   useEffect(() => {
     const controller = new AbortController();
     if (source?.router)
-      void api<{ devices: { name: string }[]; defaultDevice: string }>(
+      void api<{ devices: { name: string; disabled?: boolean }[]; defaultDevice: string }>(
         "/api/devices",
         controller.signal,
       )
         .then((r) => {
           if (controller.signal.aborted) return;
-          list(r.devices.map((d) => d.name));
-          choose(r.defaultDevice || r.devices[0]?.name || "");
+          const choices = r.devices.filter((d) => !d.disabled).map((d) => d.name);
+          list(choices);
+          if (!choices.length) warn("No enabled routers available.");
+          choose(
+            choices.includes(preferred)
+              ? preferred
+              : choices.includes(r.defaultDevice)
+                ? r.defaultDevice
+                : (choices[0] ?? ""),
+          );
         })
         .catch((e) => {
           if (!controller.signal.aborted) warn(errorText(e));
@@ -129,7 +147,7 @@ function Workspace({ lab }: { lab: Lab }) {
       controller.abort();
       request.current?.abort();
     };
-  }, [source]);
+  }, [source, preferred]);
   function run(value: unknown, label: string) {
     try {
       const data = lab.schema.strict().parse(value);
@@ -153,6 +171,8 @@ function Workspace({ lab }: { lab: Lab }) {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
+    updateMeter(undefined);
+    progress.set(controller.signal, (done, total) => updateMeter({ done, total }));
     set(undefined);
     wait(true);
     warn("");
@@ -189,6 +209,7 @@ function Workspace({ lab }: { lab: Lab }) {
               onChange={(v) => {
                 request.current?.abort();
                 set(undefined);
+                remember(v);
                 choose(v);
               }}
             />
@@ -234,7 +255,9 @@ function Workspace({ lab }: { lab: Lab }) {
             <h3>
               <Activity size={18} />
               {busy
-                ? "Reading evidence…"
+                ? meter
+                  ? `Reading counters · ${meter.done} / ${meter.total}`
+                  : "Reading evidence…"
                 : error
                   ? "No results available"
                   : source
@@ -242,6 +265,19 @@ function Workspace({ lab }: { lab: Lab }) {
                     : "Awaiting evidence"}
             </h3>
           </div>
+          {busy && meter && (
+            <div
+              className="nl-steps"
+              aria-label="Measurements received"
+              role="progressbar"
+              aria-valuenow={meter.done}
+              aria-valuemax={meter.total}
+            >
+              {Array.from({ length: meter.total }, (_, i) => (
+                <span key={i} data-ready={i < meter.done} />
+              ))}
+            </div>
+          )}
           <p className="nl-note">
             {busy
               ? "Reading the selected source. No configuration changes are made."
@@ -325,7 +361,9 @@ function Workspace({ lab }: { lab: Lab }) {
                 onClick={() =>
                   run(
                     { ...data, offline: off ? down.filter((n) => n !== name) : [...down, name] },
-                    state.label,
+                    state.label.startsWith("Scenario") || state.label === "Example"
+                      ? state.label
+                      : `Scenario · ${state.label}`,
                   )
                 }
               >
