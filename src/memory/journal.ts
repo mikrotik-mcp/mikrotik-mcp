@@ -107,6 +107,8 @@ export class Journal {
     const data = Batch.parse(input);
     const { entityName, requestId } = data;
     assertMemorySafe(entityName, requestId);
+    // Reject secrets before computing a replay digest, including on duplicate IDs.
+    for (const item of data.items) assertMemorySafe(item.content, item.source, item.key ?? "");
     const digest = createHash("sha256").update(JSON.stringify(data)).digest("hex");
     return this.db
       .transaction(() => {
@@ -123,7 +125,6 @@ export class Journal {
           };
         }
         const items = data.items.map((item) => {
-          assertMemorySafe(item.content, item.source, item.key ?? "");
           if (item.type === "keyed_fact" && !item.key)
             throw new Error("Missing stable key for keyed fact");
           if (item.type !== "keyed_fact" && item.key)

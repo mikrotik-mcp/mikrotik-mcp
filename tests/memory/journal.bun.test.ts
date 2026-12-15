@@ -66,6 +66,8 @@ test("rejecting unsafe content rolls the entire journal batch back", async () =>
     });
     expect(() => store.journal.batch(request)).toThrow("credential vault");
     expect(store.stats().observations).toBe(0);
+    store.journal.batch({ ...request, items: request.items.slice(0, 1) });
+    expect(() => store.journal.batch(request)).toThrow("credential vault");
   } finally {
     store.close();
   }
