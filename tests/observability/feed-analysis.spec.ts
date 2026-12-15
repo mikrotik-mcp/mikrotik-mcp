@@ -1,0 +1,91 @@
+import { expect, test } from "vite-plus/test";
+import {
+  callBuckets,
+  mergeFeed,
+  reportText,
+  summarizeCalls,
+} from "../../ui/observability/feed-analysis";
+import type { ToolEvent } from "../../ui/observability/types";
+
+function event(n: number, extra: Partial<ToolEvent> = {}): ToolEvent {
+  return {
+    id: String(n),
+    ts: n * 60_000,
+    tool: "status",
+    title: "Status",
+    risk: "READ",
+    input: "SENSITIVE_INPUT",
+    output: "SENSITIVE_OUTPUT",
+    outputBytes: 0,
+    hasStructured: false,
+    truncated: false,
+    durationMs: n,
+    isError: false,
+    ...extra,
+  };
+}
+test("history loading preserves concurrent stream calls, deduplicates echoes and respects the cap", () => {
+  const result = mergeFeed(
+    [event(3), event(4), event(4)],
+    [event(3, { output: "full" }), event(2), event(1)],
+    3,
+  );
+  expect(result.map((r) => r.id)).toEqual(["4", "3", "2"]);
+  expect(result[1].output).toBe("full");
+});
+
+test("uses the nearest rank for P95 and keeps sub-millisecond and failed calls in the summary", () => {
+  const calls = Array.from({ length: 20 }, (_, i) =>
+    event(20 - i, { durationMs: i, device: "home", isError: i === 4 }),
+  );
+  const s = summarizeCalls(calls);
+  expect(s).toMatchObject({
+    total: 20,
+    success: 19,
+    percent: 95,
+    failed: 1,
+    timed: 20,
+    median: 9.5,
+    p95: 18,
+  });
+  expect(s.lastFailure?.id).toBe("16");
+  expect(s.slowest?.durationMs).toBe(19);
+  expect(s.device).toEqual([{ name: "home", count: 20, failed: 1 }]);
+});
+test("empty or untimed selections do not invent latency or a success percentage", () => {
+  expect(summarizeCalls([])).toMatchObject({ median: null, p95: null, percent: null });
+  const s = summarizeCalls([
+    event(3, { durationMs: Number.NaN }),
+    event(2, { durationMs: -1 }),
+    event(1, { durationMs: 0 }),
+  ]);
+  expect(s).toMatchObject({ median: 0, p95: 0, total: 3, timed: 1 });
+});
+test("clock minutes include their lower boundary and plot every retained call in All", () => {
+  const calls = [event(200, { isError: true }), event(171), event(170), event(0)];
+  const now = 200 * 60000 + 9000;
+  const recent = callBuckets(calls, "30m", now);
+  expect(recent.bins[0].ok).toBe(1);
+  expect(recent.bins.at(-1)?.failed).toBe(1);
+  expect(recent.bins.reduce((n, b) => n + b.ok + b.failed, 0)).toBe(2);
+  const all = callBuckets(calls, "all", now);
+  expect(all.bins.reduce((n, b) => n + b.ok + b.failed, 0)).toBe(4);
+  expect(callBuckets(calls, "24h", now).step).toBe(15 * 60000);
+});
+test("report downloads contain only aggregates and never leak message bodies or create new rows from device names", () => {
+  const calls = [
+    event(4, {
+      tool: "version",
+      device: "home\ntest",
+      isError: true,
+      error: "SENSITIVE_ERROR",
+      risk: "WRITE",
+    }),
+    event(3),
+  ];
+  const text = reportText(summarizeCalls(calls), "All loaded calls", Date.now());
+  expect(text).toContain("1\t1\thome test");
+  expect(text).toContain("1\t1\tversion");
+  expect(text).toContain("1\t1\tWRITE");
+  expect(text).not.toContain("SENSITIVE");
+});

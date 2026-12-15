@@ -73,8 +73,11 @@ import { BackupsView } from "./backups";
 import { ChangePlanView } from "./change-plan";
 import { OverviewView } from "./overview";
 import { FeedInspector } from "./feed-inspector";
+import { FeedReport } from "./feed-report";
+import type { FeedWindow } from "./feed-analysis";
+import { mergeFeed, ranges, summarizeCalls } from "./feed-analysis";
+import { useFeedMotion } from "./feed-motion";
 import {
-  CallsPerMinute,
   FeedFilterSelects,
   FeedPhoneRows,
   FeedStatusLine,
@@ -1239,6 +1242,11 @@ function App(): ReactNode {
   // A device entry seeded from the topology map's "Add to config →" action.
   const [seed, setSeed] = useState<{ name: string; body: Record<string, unknown> } | null>(null);
   const [feed, setFeed] = useState<ToolEvent[]>([]);
+  const { panel: feedPanel, mark: markArrival } = useFeedMotion(feed);
+  const backlogRequest = useRef<AbortController | null>(null);
+  const duringLoad = useRef<ToolEvent[]>([]);
+  const [feedWindow, setFeedWindow] = useState<FeedWindow>("all");
+  const [feedClock, setFeedClock] = useState(() => Date.now());
   const [feedLoading, setFeedLoading] = useState(true);
   const [windowMs, setWindowMs] = useState(3_600_000);
   // The Live Feed row limit is a real config value (`dashboard.feedLimit`), so it
@@ -1357,35 +1365,55 @@ function App(): ReactNode {
 
   // Live stream → prepend to feed (unless paused) and pulse the device's link.
   useLiveStream(
-    useCallback((e: ToolEvent) => {
-      if (pausedRef.current) return;
-      setLastLiveEvent(e);
-      setLastLiveEventAt(Date.now());
-      setFeed((f) => [e, ...f].slice(0, FEED_CAP));
-      const dev = e.device;
-      if (dev) setPulses((p) => ({ ...p, [dev]: (p[dev] ?? 0) + 1 }));
-    }, []),
+    useCallback(
+      (e: ToolEvent) => {
+        if (pausedRef.current) return;
+        setLastLiveEvent(e);
+        setLastLiveEventAt(Date.now());
+        markArrival(e);
+        if (backlogRequest.current && !backlogRequest.current.signal.aborted) {
+          duringLoad.current.push(e);
+          if (duringLoad.current.length > FEED_CAP) duringLoad.current.shift();
+        }
+        setFeedClock(Date.now());
+        setFeed((f) => (f.some((row) => row.id === e.id) ? f : [e, ...f].slice(0, FEED_CAP)));
+        const dev = e.device;
+        if (dev) setPulses((p) => ({ ...p, [dev]: (p[dev] ?? 0) + 1 }));
+      },
+      [markArrival],
+    ),
     useCallback((m: LiveMode) => setLiveMode(m), []),
   );
 
   // Only the searchable journal needs all captured bodies. An inspector
   // opened elsewhere fetches the individual call by ID.
   const fullFeed = view === "feed";
-  const backlogRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!fullFeed || paused) return;
+    setFeedClock(Date.now());
+    const timer = setInterval(() => setFeedClock(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [fullFeed, paused]);
   const loadBacklog = useCallback(() => {
     if (paused) return;
     backlogRequest.current?.abort();
     const request = new AbortController();
     backlogRequest.current = request;
+    duringLoad.current = [];
     void api<{ events: ToolEvent[] }>(
       `/api/events?limit=${FEED_CAP}${fullFeed ? "" : "&summary=1"}`,
       request.signal,
     )
       .then((r) => {
-        if (!request.signal.aborted && !pausedRef.current) setFeed(r.events);
+        if (!request.signal.aborted && !pausedRef.current)
+          setFeed(mergeFeed(duringLoad.current, r.events, FEED_CAP));
       })
       .catch(() => {})
       .finally(() => {
+        if (backlogRequest.current === request) {
+          backlogRequest.current = null;
+          duringLoad.current = [];
+        }
         if (!request.signal.aborted) setFeedLoading(false);
       });
   }, [fullFeed, paused]);
@@ -1603,10 +1631,15 @@ function App(): ReactNode {
     return () => window.removeEventListener("keydown", h);
   }, []);
 
+  const feedStart =
+    feedWindow === "all"
+      ? -Infinity
+      : (Math.floor(feedClock / 60000) + 1) * 60000 - ranges[feedWindow];
   const visible = useMemo(() => {
     const q = filter.q.trim().toLowerCase();
     return feed
       .filter((e) => {
+        if (e.ts < feedStart) return false;
         if (filter.tool && e.tool !== filter.tool) return false;
         if (filter.risk && e.risk !== filter.risk) return false;
         if (filter.device && e.device !== filter.device) return false;
@@ -1624,10 +1657,24 @@ function App(): ReactNode {
         return true;
       })
       .sort((a, b) => b.ts - a.ts); // newest first
-  }, [feed, filter]);
-  const hasFilters = Boolean(
-    filter.tool || filter.risk || filter.device || filter.status || filter.q,
+  }, [feed, filter, feedStart]);
+  const feedSummary = useMemo(
+    () => (fullFeed ? summarizeCalls(visible) : null),
+    [visible, fullFeed],
   );
+  const hasFilters = Boolean(
+    feedWindow !== "all" ||
+    filter.tool ||
+    filter.risk ||
+    filter.device ||
+    filter.status ||
+    filter.q,
+  );
+
+  function clearFeedFilters() {
+    setFeedWindow("all");
+    setFilter({ tool: "", risk: "", device: "", status: "", q: "" });
+  }
 
   // Errors + ok/error split derived from the live `feed` (the same data the
   // table shows), so the panels never disagree with the table. The windowed
@@ -1959,6 +2006,7 @@ function App(): ReactNode {
                     onOpen={(e) => void openDetail(e)}
                     onRefresh={() => void refreshDashboard()}
                     onShowCalls={(f) => {
+                      setFeedWindow("all");
                       setFilter((x) => ({ ...x, ...f }));
                       setView("feed");
                     }}
@@ -2244,6 +2292,7 @@ function App(): ReactNode {
                     mobile={isMobile}
                     onExit={() => setView("overview")}
                     onFailedCalls={(tool) => {
+                      setFeedWindow("all");
                       setFilter({ tool, risk: "", device: "", status: "error", q: "" });
                       setView("feed");
                     }}
@@ -2326,16 +2375,34 @@ function App(): ReactNode {
                     {feedLoading && !feed.length ? (
                       <LoadingState label="Loading tool call history" />
                     ) : (
-                      <CallsPerMinute events={feed} onInspect={inspect} />
+                      <FeedReport
+                        summary={feedSummary!}
+                        events={visible}
+                        range={feedWindow}
+                        setRange={setFeedWindow}
+                        now={feedClock}
+                        filter={filter}
+                        onFilter={(group, value) => setFilter((f) => ({ ...f, [group]: value }))}
+                        onInspect={inspect}
+                        save={(text) => download("call-report.txt", text, "text/plain")}
+                      />
                     )}
                     {feedLoading && !feed.length ? null : (
                       <section
+                        ref={feedPanel}
                         className="monitor-panel live-feed-panel reveal"
                         aria-label="Tool calls"
                       >
                         <header className="feed-journal-head">
                           <h2>Call history</h2>
-                          <span>{num(visible.length)} matching calls</span>
+                          <div className="fr-matches">
+                            {hasFilters && (
+                              <MonitorButton size="sm" variant="ghost" onClick={clearFeedFilters}>
+                                Reset filters
+                              </MonitorButton>
+                            )}
+                            <span>{num(visible.length)} matching calls</span>
+                          </div>
                         </header>
                         <div className="live-feed-filters flex flex-wrap items-center gap-2 px-[18px] py-[14px]">
                           <MonitorSearch
@@ -2405,15 +2472,7 @@ function App(): ReactNode {
                                       <MonitorButton
                                         size="sm"
                                         variant="ghost"
-                                        onClick={() =>
-                                          setFilter({
-                                            tool: "",
-                                            risk: "",
-                                            device: "",
-                                            status: "",
-                                            q: "",
-                                          })
-                                        }
+                                        onClick={clearFeedFilters}
                                       >
                                         Clear filters
                                       </MonitorButton>
@@ -2462,7 +2521,12 @@ function App(): ReactNode {
                                         <span>Tool</span>
                                         <span>Risk</span>
                                         <span>Device</span>
-                                        <span className="text-right">Duration</span>
+                                        <span
+                                          className="text-right"
+                                          title="Bars are scaled to the matching calls’ P95 duration"
+                                        >
+                                          Duration
+                                        </span>
                                         <span>Result</span>
                                       </div>
                                       {shownRows.map((e) => (
@@ -2578,6 +2642,8 @@ function App(): ReactNode {
                                             tabIndex={0}
                                             aria-label={`${e.tool}, ${e.isError ? "failed" : "ok"}, ${clock(e.ts)}`}
                                             className="monitor-row live-feed-grid"
+                                            data-call-id={e.id}
+                                            data-outcome={e.isError ? "failed" : "ok"}
                                             data-failed={
                                               (e.isError && inspected?.id !== e.id) || undefined
                                             }
@@ -2607,7 +2673,7 @@ function App(): ReactNode {
                                               data-col="time"
                                               className="text-muted-foreground font-mono text-[12px]"
                                             >
-                                              {hhmm(e.ts)}
+                                              {clock(e.ts)}
                                             </span>
                                             <span
                                               data-col="tool"
@@ -2627,8 +2693,16 @@ function App(): ReactNode {
                                             </span>
                                             <span
                                               data-col="duration"
-                                              className="text-fg-secondary text-right tabular-nums"
+                                              className="fr-duration text-fg-secondary text-right tabular-nums"
                                             >
+                                              {e.durationMs > 0 && (
+                                                <i
+                                                  aria-hidden="true"
+                                                  style={{
+                                                    width: `${Math.min(100, (100 * e.durationMs) / (feedSummary?.p95 || 1))}%`,
+                                                  }}
+                                                />
+                                              )}
                                               {formatMs(e.durationMs)}
                                             </span>
                                             <span
