@@ -1,3 +1,4 @@
+import { liveDefaults } from "./defaults";
 import { linkTraffic } from "./traffic";
 import { sample, recording, observe } from "./evidence";
 import { progressWindow } from "../../../src/bandwidth/windows";
@@ -393,14 +394,15 @@ async function savedPolicies(signal: AbortSignal, device: string) {
     signal,
   );
   const usable = policies.filter((p) => p.state !== "removed");
-  if (!usable.length) throw new Error("No saved service policies on this router.");
+
   return usable;
 }
 sources.simulate_network_twin = {
-  label: "Load routing policies",
+  label: "Refresh routing model",
   router: true,
   async load(signal, device) {
     const policies = await savedPolicies(signal, device);
+    if (!policies.length) return liveDefaults(device, signal);
     return {
       paths: policies.flatMap((p) =>
         p.tables.map((table) => {

@@ -1,3 +1,4 @@
+import { defaults } from "./routes";
 import { resolveDeviceName } from "../../core/runtime";
 import { assertDeviceAccess } from "../../core/scoped-access";
 import { createContext } from "../../core/context";
@@ -40,6 +41,7 @@ export async function frame(ctx: ToolContext) {
   };
 }
 const readers = {
+  defaults: { tools: ["list_routes", "list_ipv6_routes"], read: defaults },
   frame: { tools: ["get_system_resources", "list_interfaces", "get_interface_stats"], read: frame },
 };
 export type Channel = keyof typeof readers;
