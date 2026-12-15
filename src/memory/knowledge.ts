@@ -209,7 +209,11 @@ export function memoryMatch(query: string): string | null {
 export function assertMemorySafe(...values: string[]): void {
   const value = values.join("\n");
   if (
-    /-----BEGIN[^\n]*PRIVATE KEY-----|\b(?:password|passwd|private[-_ ]?key|api[-_ ]?key|access[-_ ]?token|secret)\s*[:=]\s*["']?[^\s"']+|\bBearer\s+[A-Za-z0-9._~+/-]{12,}/i.test(
+    value.split("\n").some((line) => {
+      const begin = line.search(/-----BEGIN/i);
+      return begin !== -1 && /PRIVATE KEY-----/i.test(line.slice(begin));
+    }) ||
+    /\b(?:password|passwd|private[-_ ]?key|api[-_ ]?key|access[-_ ]?token|secret)\s*[:=]\s*["']?[^\s"']+|\bBearer\s+[A-Za-z0-9._~+/-]{12,}/i.test(
       value,
     )
   ) {

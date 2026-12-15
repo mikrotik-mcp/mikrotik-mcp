@@ -1,7 +1,17 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
 import { openMemoryStore } from "../../src/memory/store";
+import { assertMemorySafe } from "../../src/memory/knowledge";
 import { Batch, Prepare } from "../../src/memory/journal";
+
+test("private key detection stays line-local with repeated PEM prefixes", () => {
+  const prefixes = "-----BEGIN".repeat(20000);
+  expect(() => assertMemorySafe(prefixes)).not.toThrow();
+  expect(() => assertMemorySafe(`${prefixes}\nPRIVATE KEY-----`)).not.toThrow();
+  expect(() => assertMemorySafe(`${prefixes} openssh private key-----`)).toThrow(
+    "credential vault",
+  );
+});
 
 test("atomic batches replay without duplicating goals, lesson displays are assessed once", async () => {
   const store = await openMemoryStore(":memory:");
