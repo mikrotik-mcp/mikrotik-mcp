@@ -1,4 +1,4 @@
-import { sample, recording } from "./evidence";
+import { sample, recording, observe } from "./evidence";
 import { progressWindow } from "../../../src/bandwidth/windows";
 import type { BandwidthState } from "../../../src/bandwidth/types";
 import { api } from "../api";
@@ -143,7 +143,25 @@ sources.plan_resource_budget = {
     };
   },
 };
-sources.preview_adaptive_sampling = flight;
+sources.preview_adaptive_sampling = {
+  ...flight,
+  label: "Read sampling conditions",
+  async load(signal, device) {
+    const recorder = await getRecorder(signal, device);
+    const baseline = recorder.intervalSeconds;
+    const current = await sample(device, signal, recorder.samples.length ? 1 : 2);
+    const previous = flightInput(recorder);
+    const live = recording(current);
+    return observe(
+      {
+        baseline,
+        events: previous.events,
+        samples: [...previous.samples, ...live.samples].slice(-720),
+      },
+      recorder.enabled ? "Recorder + live" : "Live · recorder off",
+    );
+  },
+};
 sources.group_network_alerts = {
   label: "Load firing alerts",
   async load(signal) {
