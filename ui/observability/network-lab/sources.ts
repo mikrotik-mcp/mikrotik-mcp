@@ -1,3 +1,4 @@
+import { historicTrials } from "./history-trials";
 import { fleet, fresh } from "./health";
 import type { inventory } from "../../../src/network-lab/live/inventory";
 import { read, sample, recording, observe } from "./evidence";
@@ -570,5 +571,13 @@ sources.assess_change_impact = {
       },
       label,
     );
+  },
+};
+
+sources.compare_network_experiments = {
+  label: "Refresh run history",
+  async load(signal) {
+    const { runs } = await api<BandwidthState>("/api/bandwidth", signal);
+    return historicTrials(runs);
   },
 };

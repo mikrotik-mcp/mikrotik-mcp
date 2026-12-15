@@ -344,7 +344,7 @@ function Workspace({ lab }: { lab: Lab }) {
                 </span>
                 {Object.entries(lab.schema.shape).map(([field, raw]) => {
                   if (
-                    state.label.startsWith("Measured") &&
+                    (state.label.startsWith("Measured") || state.label.startsWith("History")) &&
                     lab.id === "compare_network_experiments"
                   )
                     return null;
