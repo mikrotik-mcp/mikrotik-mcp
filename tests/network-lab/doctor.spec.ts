@@ -18,3 +18,9 @@ test("live script reports never contain source literals or identifiers", () => {
   expect(r.rows[0][2]).toBe(1);
   expect(JSON.stringify({ r, inspections })).not.toContain("private_");
 });
+test("only string policy names contribute to script permissions", () => {
+  const r = inspectScripts([
+    { name: "task", source: "/interface enable link", policy: { write: true } },
+  ]);
+  expect(r[0].issues[0]).toContain("Policy");
+});

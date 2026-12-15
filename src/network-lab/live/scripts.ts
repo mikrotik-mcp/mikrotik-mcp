@@ -10,7 +10,11 @@ export function inspectScripts(rows: Record<string, unknown>[]) {
     if (typeof source !== "string" || !source.trim() || source.length > 32768)
       return { name: title, lines: null, issues: ["Source unavailable or over 32 KB"] };
     const permissions = (
-      Array.isArray(policy) ? policy.map(String) : String(policy ?? "").split(",")
+      Array.isArray(policy)
+        ? policy.filter((entry): entry is string => typeof entry === "string")
+        : typeof policy === "string"
+          ? policy.split(",")
+          : []
     )
       .map((v) => v.trim())
       .filter(Boolean);
