@@ -17,6 +17,7 @@ export type Source = {
   label: string;
   load: (signal: AbortSignal, device: string) => Promise<Record<string, unknown>>;
   router?: boolean;
+  probe?: (signal: AbortSignal, device: string) => Promise<Record<string, unknown>>;
 };
 export const sources: Record<string, Source> = {
   analyze_tunnel_performance: {
@@ -536,8 +537,36 @@ sources.simulate_network_twin = {
     };
   },
 };
+type Probes = {
+  samples: { service: string; path: string; at: number; health: string; rtt?: number }[];
+  missing: number;
+};
+const previousProbes = new Map<string, Probes>();
+async function managedProbes(signal: AbortSignal, device: string, probe = false) {
+  const result = await read<Probes>(probe ? "probe" : "peers", device, signal);
+  if (!result.samples.length)
+    throw new Error("No mutually matched point-to-point links or saved policy measurements.");
+  if (probe) previousProbes.set(device, result);
+  const previous = previousProbes.get(device)?.samples ?? [];
+  const samples = probe
+    ? result.samples
+    : result.samples.flatMap((p) => {
+        const recent = previous.filter(
+          (s) => s.service === p.service && s.path === p.path && Date.now() - s.at < 300000,
+        );
+        return recent.length ? recent : [p];
+      });
+  const origin = samples.some((s) => s.health !== "unknown")
+    ? "Managed ICMP"
+    : "Managed links · unmeasured";
+  return observe(
+    { workload: "Browsing", samples, windowMinutes: 5, asOf: Date.now() },
+    origin + (result.missing ? " · partial" : ""),
+  );
+}
 sources.rank_traffic_paths = {
-  label: "Load policy probes",
+  label: "Read path evidence",
+  probe: (signal, device) => managedProbes(signal, device, true),
   router: true,
   async load(signal, device) {
     const policies = await savedPolicies(signal, device);
@@ -550,7 +579,11 @@ sources.rank_traffic_paths = {
         rtt: s.elapsedMs,
       })),
     );
-    return { workload: "Browsing", samples: samples.slice(-2000), asOf: Date.now() };
+    if (!samples.some((s) => Date.now() - s.at < 3600000)) return managedProbes(signal, device);
+    return observe(
+      { workload: "Browsing", samples: samples.slice(-2000), asOf: Date.now() },
+      "Saved HTTPS",
+    );
   },
 };
 

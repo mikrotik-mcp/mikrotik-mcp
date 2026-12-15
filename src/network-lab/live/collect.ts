@@ -1,3 +1,4 @@
+import { managedPaths } from "./peers";
 import { vpnEvidence } from "./vpn";
 import { identityEvidence } from "./identity";
 import { inspectRouter } from "./scripts";
@@ -45,6 +46,14 @@ export async function frame(ctx: ToolContext) {
   };
 }
 const readers = {
+  peers: {
+    tools: ["list_ip_addresses", "list_interfaces"],
+    read: (ctx: ToolContext) => managedPaths(ctx),
+  },
+  probe: {
+    tools: ["list_ip_addresses", "list_interfaces", "ping"],
+    read: (ctx: ToolContext) => managedPaths(ctx, true),
+  },
   vpn: { tools: ["list_wireguard_peers", "get_ppp_active"], read: vpnEvidence },
   identity: {
     tools: ["get_ip_cloud", "list_ip_addresses", "list_ipv6_addresses", "lookup_ip_intelligence"],

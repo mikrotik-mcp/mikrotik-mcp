@@ -1,3 +1,4 @@
+import { pairedAddress, confirmedPairs } from "../../src/network-lab/live/peers";
 import { expect, test } from "vite-plus/test";
 import { director } from "../../src/network-lab/director";
 test("rank service exits and add opt-in latency switching", () => {
@@ -5,4 +6,13 @@ test("rank service exits and add opt-in latency switching", () => {
   expect(run(director.example).rows[0][0]).toBe("North");
   expect(run({ ...director.example, workload: "Download" }).rows[0][0]).toBe("East");
   expect(run({ ...director.example, asOf: 1 }).rows).toHaveLength(0);
+});
+test("probes only join unambiguous reciprocal point-to-point assignments", () => {
+  expect(pairedAddress("10.0.0.1/30", "10.0.0.0")).toBe("10.0.0.2");
+  expect(pairedAddress("10.0.0.1/24", "10.0.0.0")).toBeUndefined();
+  const a = { ip: "10.0.0.1", link: "a", device: "home", peer: "10.0.0.2" };
+  const b = { ip: a.peer, peer: a.ip, device: "other", link: "b" };
+  expect(confirmedPairs([a], [b])).toHaveLength(1);
+  expect(confirmedPairs([a], [b, b])).toHaveLength(0);
+  expect(confirmedPairs([a], [{ ...b, peer: b.ip }])).toHaveLength(0);
 });

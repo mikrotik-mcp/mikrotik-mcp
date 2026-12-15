@@ -100,7 +100,7 @@ export const director = defineLab({
     });
     return {
       title: `${workload} · ${speed ? "higher is better" : "lower is better"}`,
-      note: "Advisory median of the latest three observations. Streaming discounts stalls. Gaming and calls penalize jitter or loss. Only Service Routing can authorize automatic HTTPS latency switching.",
+      note: "Matched tunnels use three ICMP probes per link on request. ICMP only ranks round-trip time to the peer. Other workloads need matching observations. Service Routing authorization is separate.",
       columns: ["Path", "Service", "Score", "Samples", "Decision"],
       rows,
       chart: bars(

@@ -149,7 +149,7 @@ function Workspace({ lab }: { lab: Lab }) {
       request.current?.abort();
     };
   }, [source, device]);
-  async function load() {
+  async function load(probe = false) {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -157,7 +157,10 @@ function Workspace({ lab }: { lab: Lab }) {
     wait(true);
     warn("");
     try {
-      const data = await source.load(controller.signal, device);
+      const data = await (probe && source.probe ? source.probe : source.load)(
+        controller.signal,
+        device,
+      );
       if (!controller.signal.aborted)
         run(
           data,
@@ -190,11 +193,16 @@ function Workspace({ lab }: { lab: Lab }) {
               }}
             />
           )}
+          {source?.probe && (
+            <MonitorButton disabled={busy || !device} onClick={() => void load(true)}>
+              Ping matched links ×3
+            </MonitorButton>
+          )}
           {source && (
             <MonitorButton
               icon={<RefreshCw />}
               disabled={busy || (!!source.router && !device)}
-              onClick={load}
+              onClick={() => void load()}
             >
               {busy ? "Loading…" : source.label}
             </MonitorButton>
