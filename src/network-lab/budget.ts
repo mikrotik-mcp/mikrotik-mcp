@@ -7,11 +7,20 @@ export const budget = defineLab({
   description:
     "Admit jobs in input order against concurrent slots, per-router CPU estimates and combined throughput. Set MIKROTIK_BANDWIDTH_BUDGET_MBPS on the host for a hard aggregate bandwidth-test reservation limit.",
   schema: z.object({
-    limitMbps: amount,
+    limitMbps: amount.nullable(),
     slots: z.number().int().min(1).max(64),
     cpuLimit: percent,
     jobs: z
-      .array(z.object({ name: label, router: label, mbps: amount, cpu: percent.optional() }))
+      .array(
+        z.object({
+          name: label,
+          router: label,
+          mbps: amount,
+          cpu: percent.optional(),
+          observedCpu: percent.optional(),
+          active: z.boolean().optional(),
+        }),
+      )
       .max(100),
   }),
   example: {
@@ -26,15 +35,17 @@ export const budget = defineLab({
     })),
   },
   analyze({ limitMbps, slots, cpuLimit, jobs }) {
-    let used = 0,
-      running = 0;
+    const active = jobs.filter((j) => j.active);
+    let used = active.reduce((sum, j) => sum + j.mbps, 0),
+      running = active.length;
     const cpu = new Map<string, number>();
     const rows = jobs.map((j) => {
-      const load = (cpu.get(j.router) ?? 0) + (j.cpu ?? 0);
-      const decision =
-        running >= slots
+      const load = (cpu.get(j.router) ?? j.observedCpu ?? 0) + (j.cpu ?? 0);
+      const decision = j.active
+        ? "Running"
+        : running >= slots
           ? "Slots full"
-          : used + j.mbps > limitMbps
+          : limitMbps !== null && used + j.mbps > limitMbps
             ? "Traffic cap"
             : load > cpuLimit
               ? "CPU cap"
@@ -46,12 +57,22 @@ export const budget = defineLab({
         used += j.mbps;
         cpu.set(j.router, load);
       }
-      return [j.name, j.router, j.mbps, j.cpu ?? null, decision, round(limitMbps - used)];
+      return [
+        j.name,
+        j.router,
+        j.mbps,
+        j.cpu ?? null,
+        decision,
+        limitMbps === null ? null : round(limitMbps - used),
+        j.observedCpu ?? null,
+      ];
     });
     return {
       title: `${running} admitted · ${round(used)} Mbps reserved`,
-      note: "Planning only. Enter incremental CPU cost. Saved job limits are traffic ceilings. CPU projections are not enforced.",
-      columns: ["Job", "Router", "Mbps", "CPU %", "Decision", "Free Mbps"],
+      note: `${
+        limitMbps === null ? "No aggregate traffic limit configured. " : ""
+      }Current CPU comes from recent router readings. Supply incremental CPU cost for planning. CPU projections are advisory.`,
+      columns: ["Job", "Router", "Mbps", "Added CPU %", "Decision", "Free Mbps", "Current CPU %"],
       rows,
       chart: bars(
         jobs.map((j) => j.name),

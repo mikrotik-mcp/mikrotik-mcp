@@ -29,7 +29,10 @@ export async function bandwidthRoutes(
     const store = await getStore();
     store.recover(Date.now());
     if (req.method === "GET" && url.pathname === "/api/bandwidth") {
+      const cap = process.env.MIKROTIK_BANDWIDTH_BUDGET_MBPS;
+      const limit = Number(cap);
       return json({
+        budgetMbps: cap === undefined ? null : Number.isFinite(limit) && limit > 0 ? limit : 0,
         jobs: store.jobs().filter(canReadBandwidth),
         runs: store.runs().filter((r) => canReadBandwidth(r.job)),
         devices: bandwidthDevices(),

@@ -41,6 +41,7 @@ export interface BandwidthPreflight {
   warning: string;
 }
 export interface BandwidthState {
+  budgetMbps?: number | null;
   jobs: BandwidthJob[];
   runs: BandwidthRun[];
   devices: string[];

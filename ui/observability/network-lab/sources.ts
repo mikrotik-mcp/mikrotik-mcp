@@ -143,21 +143,36 @@ sources.analyze_agent_operations = {
 sources.plan_resource_budget = {
   label: "Load saved tests",
   async load(signal) {
-    const { jobs, concurrency } = await api<BandwidthState>("/api/bandwidth", signal);
-    if (!jobs.length) throw new Error("No saved bandwidth tests.");
-    return {
-      slots: concurrency,
-      limitMbps: 100,
-      cpuLimit: 80,
-      jobs: jobs.map((j) => ({
-        name: j.name,
-        router: j.source,
-        mbps:
-          ((j.direction === "receive" ? 0 : j.localTxBps) +
-            (j.direction === "transmit" ? 0 : j.remoteTxBps)) /
-          1e6,
-      })),
-    };
+    const { jobs, concurrency, runs, budgetMbps } = await api<BandwidthState>(
+      "/api/bandwidth",
+      signal,
+    );
+    const running = runs.filter((r) => r.status === "running").map((r) => r.job);
+    const planned = [...running, ...jobs.filter((j) => !running.some((r) => r.id === j.id))];
+    if (!planned.length) throw new Error("No saved bandwidth tests.");
+    const cpus = new Map(
+      (await fleet(signal))
+        .filter((d) => fresh(d.status.checkedAt!) && d.status.reachable)
+        .map((d) => [d.name, d.status.cpuLoad]),
+    );
+    return observe(
+      {
+        slots: concurrency,
+        limitMbps: budgetMbps ?? null,
+        cpuLimit: 80,
+        jobs: planned.slice(0, 100).map((j, i) => ({
+          active: i < running.length,
+          observedCpu: cpus.get(j.source),
+          name: j.name,
+          router: j.source,
+          mbps:
+            ((j.direction === "receive" ? 0 : j.localTxBps) +
+              (j.direction === "transmit" ? 0 : j.remoteTxBps)) /
+            1e6,
+        })),
+      },
+      "Jobs + router CPU",
+    );
   },
 };
 sources.preview_adaptive_sampling = {

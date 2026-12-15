@@ -1757,9 +1757,16 @@
         "type": "object",
         "properties": {
           "limitMbps": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1000000000000
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "slots": {
             "type": "integer",
@@ -1796,6 +1803,14 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
+                },
+                "observedCpu": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "active": {
+                  "type": "boolean"
                 }
               },
               "required": ["name", "router", "mbps"],
