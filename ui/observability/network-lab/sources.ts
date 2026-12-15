@@ -319,14 +319,14 @@ sources.evaluate_tool_quality = {
 };
 sources.estimate_network_cost = {
   router: true,
-  label: "Load interface counters",
+  label: "Refresh counters",
   async load(signal, device) {
-    const { recorder } = await api<{ recorder: FlightRecord }>(
-      `/api/flight-recorder?device=${encodeURIComponent(device)}`,
-      signal,
-    );
-    const seq = recorder.samples;
-    if (seq.length < 2) throw new Error("At least two recorder samples are required.");
+    const recorder = await getRecorder(signal, device);
+    const live =
+      recorder.samples.filter((s) =>
+        s.interfaces.some((i) => i.rx !== undefined || i.tx !== undefined),
+      ).length < 2;
+    const seq = live ? await sample(device, signal, 3) : recorder.samples;
     const maps = seq.map((s) => new Map(s.interfaces.map((l) => [l.name, l])));
     const accounts = [...new Set(seq.flatMap((s) => s.interfaces.map((l) => l.name)))]
       .slice(0, 256)
@@ -349,13 +349,16 @@ sources.estimate_network_cost = {
         }
         return { name, rxGB: total("rx"), txGB: total("tx"), gaps };
       });
-    return {
-      accounts,
-      hours: (seq.at(-1)!.at - seq[0].at) / 3600000,
-      billing: "Outbound",
-      periodDays: 30,
-      currency: "USD",
-    };
+    return observe(
+      {
+        accounts,
+        hours: (seq.at(-1)!.at - seq[0].at) / 3600000,
+        billing: "Outbound",
+        periodDays: 30,
+        currency: "USD",
+      },
+      live ? "Live · short window" : "Saved",
+    );
   },
 };
 sources.review_network_playbook = {
