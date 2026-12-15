@@ -14,7 +14,7 @@ export function routePaths({ routes, missing }: Defaults, device: string) {
   return observe(
     { paths },
     `Live defaults${
-      missing.length ? " · missing " + missing.join(", ") : ""
+      missing.length ? ` · missing ${missing.join(", ")}` : ""
     }${routes.length > 195 ? " · first 195" : ""}`,
   );
 }

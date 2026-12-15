@@ -3,7 +3,7 @@ import { LocalFile } from "./import";
 import { exportGraph } from "../../../src/network-lab/export-graph";
 import { Trials } from "./trials";
 import { IdentityLookup } from "./identity";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
   Activity,
@@ -148,17 +148,48 @@ function Workspace({
       request.current?.abort();
     };
   }, [source, preferred]);
-  function run(value: unknown, label: string) {
-    try {
-      const data = lab.schema.strict().parse(value);
-      const report = lab.run(data);
-      set({ data, label, report, serial: ++serial.current });
+  const run = useCallback(
+    (value: unknown, label: string) => {
+      try {
+        const data = lab.schema.strict().parse(value);
+        const report = lab.run(data);
+        set({ data, label, report, serial: ++serial.current });
+        warn("");
+        edit(undefined);
+      } catch (e) {
+        warn(errorText(e));
+      }
+    },
+    [lab],
+  );
+  const load = useCallback(
+    async (probe = false) => {
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
+      updateMeter(undefined);
+      progress.set(controller.signal, (done, total) => updateMeter({ done, total }));
+      set(undefined);
+      wait(true);
       warn("");
-      edit(undefined);
-    } catch (e) {
-      warn(errorText(e));
-    }
-  }
+      try {
+        const data = await (probe && source.probe ? source.probe : source.load)(
+          controller.signal,
+          device,
+        );
+        if (!controller.signal.aborted)
+          run(
+            data,
+            `${origin(data)} · ${source.router ? `${device} · ` : ""}${new Date().toLocaleTimeString()}`,
+          );
+      } catch (e) {
+        if (!controller.signal.aborted) warn(errorText(e));
+      } finally {
+        if (!controller.signal.aborted) wait(false);
+      }
+    },
+    [source, device, run],
+  );
   useEffect(() => {
     if (!source || (source.router && !device)) return;
     const timer = setTimeout(() => void load(), 80);
@@ -166,32 +197,7 @@ function Workspace({
       clearTimeout(timer);
       request.current?.abort();
     };
-  }, [source, device]);
-  async function load(probe = false) {
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    updateMeter(undefined);
-    progress.set(controller.signal, (done, total) => updateMeter({ done, total }));
-    set(undefined);
-    wait(true);
-    warn("");
-    try {
-      const data = await (probe && source.probe ? source.probe : source.load)(
-        controller.signal,
-        device,
-      );
-      if (!controller.signal.aborted)
-        run(
-          data,
-          `${origin(data)} · ${source.router ? `${device} · ` : ""}${new Date().toLocaleTimeString()}`,
-        );
-    } catch (e) {
-      if (!controller.signal.aborted) warn(errorText(e));
-    } finally {
-      if (!controller.signal.aborted) wait(false);
-    }
-  }
+  }, [source, device, load]);
   const data = state?.data ?? {};
   const report = state?.report;
   return (
