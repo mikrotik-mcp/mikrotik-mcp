@@ -322,10 +322,11 @@ sources.explain_memory_decision = {
   },
 };
 sources.evaluate_tool_quality = {
-  label: "Analyze recent calls",
-  async load(signal) {
+  label: "Analyze router calls",
+  router: true,
+  async load(signal, device) {
     return {
-      calls: (await savedCalls(signal)).map((c) => ({
+      calls: (await savedCalls(signal, device)).map((c) => ({
         tool: c.tool,
         ms: c.durationMs,
         failed: c.phase === "failed",
