@@ -1169,14 +1169,14 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
   // jump host is named; the schema fills the rest (port 22, user admin).
   const jumpHostName = pick("jump-host", "MIKROTIK_JUMP_HOST");
   const jumpHost = jumpHostName
-    ? {
+    ? overlay(undefined, {
         host: jumpHostName,
         port: pick("jump-port", "MIKROTIK_JUMP_PORT"),
         username: pick("jump-username", "MIKROTIK_JUMP_USERNAME"),
         password: pick("jump-password", "MIKROTIK_JUMP_PASSWORD"),
         keyFilename: pick("jump-key-filename", "MIKROTIK_JUMP_KEY_FILENAME"),
         keyPassphrase: pick("jump-key-passphrase", "MIKROTIK_JUMP_KEY_PASSPHRASE"),
-      }
+      })
     : undefined;
 
   // A bare `--api` parses to "true"; anything explicitly falsy turns it off.
@@ -1185,7 +1185,7 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
     v === undefined ? undefined : !/^(0|false|no|off)$/i.test(v);
 
   // 1) Single-device fields (legacy MIKROTIK_* / flags) → the "default" device.
-  const single = {
+  const single = overlay(undefined, {
     host: pick("host", "MIKROTIK_HOST"),
     username: pick("username", "MIKROTIK_USERNAME"),
     password: pick("password", "MIKROTIK_PASSWORD"),
@@ -1208,8 +1208,8 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
     api: flagBool(pick("api", "MIKROTIK_API")),
     apiPort: pick("api-port", "MIKROTIK_API_PORT"),
     apiInsecureTls: flagBool(pick("api-insecure-tls", "MIKROTIK_API_INSECURE_TLS")),
-  };
-  const hasSingle = Object.values(single).some((v) => v !== undefined);
+  });
+  const hasSingle = Object.keys(single).length > 0;
 
   const devices: Record<string, unknown> = {};
   let defaultDevice: string | undefined;
@@ -1440,9 +1440,9 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
     ...(hasS3 ? { s3 } : {}),
   };
 
-  // Drop undefined keys so zod applies its defaults instead of failing on them.
-  const pruned = JSON.parse(JSON.stringify(raw));
-  const parsed = MikrotikConfigSchema.parse(pruned);
+  // Omit unset flags at their own level. Serializing the whole config here would
+  // mix device and jump-host credentials into the same string as public settings.
+  const parsed = MikrotikConfigSchema.parse(overlay(undefined, raw));
 
   // Guarantee the default device actually exists.
   if (!parsed.devices[parsed.defaultDevice]) {

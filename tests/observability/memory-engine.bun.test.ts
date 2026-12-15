@@ -5,8 +5,30 @@ import { EngineSchema } from "../../src/embeddings/settings";
 import { expect, test } from "bun:test";
 import { getConfig, setConfig } from "../../src/core/runtime";
 import { MikrotikConfigSchema } from "../../src/config";
+import { engineVersion } from "../../src/observability/memory-engine";
 import { memoryRoutes, closeMemoryStore } from "../../src/observability/memory-routes";
 import { getMemoryStore } from "../../src/memory/accessor";
+
+test("engine versions track memory settings independently of device credentials", () => {
+  const before = getConfig();
+  const configure = (password: string, enabled = true) => {
+    setConfig(
+      MikrotikConfigSchema.parse({
+        devices: { edge: { host: "edge.test", password } },
+        defaultDevice: "edge",
+        memory: { enabled, dbPath: ":memory:" },
+      }),
+    );
+    return engineVersion();
+  };
+  try {
+    const version = configure("first-fixture");
+    expect(configure("rotated-fixture")).toBe(version);
+    expect(configure("rotated-fixture", false)).not.toBe(version);
+  } finally {
+    setConfig(before);
+  }
+});
 
 test("dashboard separates model administration, scoped journal and versioned settings", async () => {
   const before = getConfig();

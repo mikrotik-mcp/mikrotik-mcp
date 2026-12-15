@@ -25,7 +25,8 @@ import { getMemoryStore } from "../memory/accessor";
 import { Batch, Follow, GoalEdit } from "../memory/journal";
 
 export function engineVersion() {
-  return createHash("sha256").update(JSON.stringify(getConfig().memory)).digest("hex");
+  const { engine, enabled, dbPath } = getConfig().memory;
+  return createHash("sha256").update(JSON.stringify({ engine, enabled, dbPath })).digest("hex");
 }
 
 async function rebuildTools(force = false) {

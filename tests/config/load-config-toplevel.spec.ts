@@ -1,3 +1,4 @@
+/// <reference types="node" />
 /**
  * The config-file's top-level scalar toggles (`readOnly`, `disableUpdateCheck`,
  * `backupDir`) must actually take effect. Previously `parseDevicesSource` dropped
@@ -59,4 +60,24 @@ describe("loadConfig — top-level config-file toggles", () => {
     const cfg = loadConfig([`--config=${cfgFile({ ...DEVICES, backupDir: "/from/file" })}`]);
     expect(cfg.backupDir).toBe("/from/env");
   });
+});
+
+test("single-device and jump credentials stay scoped while unset options remain absent", () => {
+  const cfg = loadConfig([
+    "--host",
+    "edge.test",
+    "--password",
+    "router-fixture",
+    "--jump-host",
+    "jump.test",
+    "--jump-password",
+    "jump-fixture",
+  ]);
+  const device = cfg.devices.default;
+  expect(device.password).toBe("router-fixture");
+  expect(device.jumpHost?.password).toBe("jump-fixture");
+  expect(device.jumpHost?.port).toBe(22);
+  expect(device.jumpHost).not.toHaveProperty("keyFilename");
+  expect(device).not.toHaveProperty("keyFilename");
+  expect(cfg.defaultDevice).toBe("default");
 });
