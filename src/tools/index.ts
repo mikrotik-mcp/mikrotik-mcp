@@ -271,7 +271,7 @@ export const moduleCatalog: ModuleInfo[] = [
     label: "Network Lab",
     slug: "network-lab",
     group: "System & Ops",
-    description: "Offline network analysis, planning and evidence review.",
+    description: "Live router evidence, network analysis and planning.",
     tools: networkLabTools,
   },
   {

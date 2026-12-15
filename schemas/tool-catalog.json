@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.1.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1341,
+  "toolCount": 1342,
   "tools": [
     {
       "name": "create_client_check",
@@ -3297,6 +3297,29 @@
           }
         },
         "required": ["metric", "repetitions", "variants"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_network_lab_evidence",
+      "title": "Read Network Lab evidence",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read current router evidence for Network Lab analyzers. Use frame for timestamped counters, inventory for dependencies, defaults for active and backup paths, peers to match managed point-to-point links, vpn for peer/session metadata, scripts for static findings without source, identity for public router addresses and local geolocation. No active probes or router writes. Peers reads up to seven additional accessible managed routers. Repeat frame reads to compute deltas. Interface traffic reflects demand, not link capacity.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": ["frame", "inventory", "defaults", "peers", "vpn", "scripts", "identity"]
+          }
+        },
+        "required": ["channel"],
         "additionalProperties": false
       }
     },

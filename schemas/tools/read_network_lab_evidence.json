@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "read_network_lab_evidence",
+  "type": "object",
+  "properties": {
+    "channel": {
+      "type": "string",
+      "enum": ["frame", "inventory", "defaults", "peers", "vpn", "scripts", "identity"]
+    }
+  },
+  "required": ["channel"],
+  "additionalProperties": false
+}

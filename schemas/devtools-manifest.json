@@ -105,7 +105,7 @@
       "slug": "network-lab",
       "label": "Network Lab",
       "group": "System & Ops",
-      "description": "Offline network analysis, planning and evidence review.",
+      "description": "Live router evidence, network analysis and planning.",
       "alwaysOn": false,
       "tools": [
         "analyze_tunnel_performance",
@@ -129,7 +129,8 @@
         "compare_internet_identity",
         "simulate_network_twin",
         "rank_traffic_paths",
-        "compare_network_experiments"
+        "compare_network_experiments",
+        "read_network_lab_evidence"
       ]
     },
     {
@@ -3439,6 +3440,14 @@
       "module": "network-lab",
       "group": "System & Ops",
       "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "read_network_lab_evidence",
+      "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": false,
       "requires": null,
       "ui": null
     },

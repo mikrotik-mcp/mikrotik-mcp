@@ -1,6 +1,6 @@
 {
   "version": "7.1.0",
-  "toolCount": 1341,
+  "toolCount": 1342,
   "moduleCount": 192,
   "dashboardCount": 59,
   "modules": [
@@ -99,7 +99,8 @@
         "compare_internet_identity",
         "simulate_network_twin",
         "rank_traffic_paths",
-        "compare_network_experiments"
+        "compare_network_experiments",
+        "read_network_lab_evidence"
       ]
     },
     {

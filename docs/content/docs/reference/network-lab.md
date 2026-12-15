@@ -1,6 +1,6 @@
 ---
 title: "Network Lab"
-description: "Offline network analysis, planning and evidence review."
+description: "Live router evidence, network analysis and planning."
 ---
 
 ## Tools
@@ -27,6 +27,7 @@ description: "Offline network analysis, planning and evidence review."
 - [Digital twin](#simulate_network_twin)
 - [Smart traffic director](#rank_traffic_paths)
 - [Network experiments](#compare_network_experiments)
+- [Read Network Lab evidence](#read_network_lab_evidence)
 
 ## analyze_tunnel_performance
 
@@ -290,3 +291,13 @@ Plan a balanced order or compare repeated tests. First variant is the baseline. 
 | `metric`      | Yes      | `{"type":"string","enum":["Download","Upload","Latency","History"]}`                                                                                                                                                                                                                                                                                                                                                                                            |
 | `repetitions` | Yes      | `{"type":"integer","minimum":2,"maximum":10}`                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `variants`    | Yes      | `{"minItems":1,"maxItems":12,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":120},"exit":{"type":"string","minLength":1,"maxLength":120},"conditions":{"type":"string","minLength":1,"maxLength":120},"samples":{"maxItems":10,"type":"array","items":{"anyOf":[{"type":"number","minimum":0,"maximum":1000000000000},{"type":"null"}]}}},"required":["name","samples"],"additionalProperties":false}}` |
+
+## read_network_lab_evidence
+
+**Read Network Lab evidence** · Risk: **read**
+
+Read current router evidence for Network Lab analyzers. Use frame for timestamped counters, inventory for dependencies, defaults for active and backup paths, peers to match managed point-to-point links, vpn for peer/session metadata, scripts for static findings without source, identity for public router addresses and local geolocation. No active probes or router writes. Peers reads up to seven additional accessible managed routers. Repeat frame reads to compute deltas. Interface traffic reflects demand, not link capacity.
+
+| Parameter | Required | Definition                                                                                     |
+| --------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `channel` | Yes      | `{"type":"string","enum":["frame","inventory","defaults","peers","vpn","scripts","identity"]}` |

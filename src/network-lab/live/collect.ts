@@ -81,6 +81,7 @@ export type Channel = keyof typeof readers;
 export async function collect(channel: string, target: string) {
   if (!Object.hasOwn(readers, channel)) throw new Error("Unknown evidence type");
   const device = resolveDeviceName(target);
+  assertDeviceAccess([device], "read_network_lab_evidence", "READ");
   const entry = readers[channel as Channel];
   for (const tool of entry.tools) assertDeviceAccess([device], tool, "READ");
   if (getSafeModeManager(device).isActive) throw new Error("Safe Mode active");
