@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
+import { deviceNamespace } from "../mtproxy/namespace";
 import { AccountError } from "./account-storage";
 import { resourceDb, resourceStoreMayExist } from "./resource-store";
 export function telegramResourceName(device: string, id: string) {
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))
     throw new AccountError(400, "Invalid connection reference.");
-  return `pa-${createHash("sha256").update(device).digest("hex").slice(0, 12)}-${id}`;
+  return `pa-${deviceNamespace(device)}-${id}`;
 }
 export function telegramOwners(device: string, username?: string, activeOnly = false) {
   if (!resourceStoreMayExist()) return Promise.resolve(new Map<string, string>());

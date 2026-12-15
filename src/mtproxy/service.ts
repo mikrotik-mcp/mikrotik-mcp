@@ -3,7 +3,8 @@ import {
   telegramOwners,
   sumTelegramCounters,
 } from "../proxy-portal/telegram-accounting";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { deviceNamespace } from "./namespace";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { DeviceConfig } from "../config";
@@ -80,7 +81,7 @@ function mtproxyDeviceName(name?: string): string {
 // The device hash isolates routers sharing a control plane. Base64url reversibly maps
 // existing User Manager names, including non-ASCII names, into Telemt's 64-byte ID.
 function prefixOf(device: string) {
-  return `um-${createHash("sha256").update(device).digest("hex").slice(0, 12)}-`;
+  return `um-${deviceNamespace(device)}-`;
 }
 type Target = NonNullable<DeviceConfig["mtproxy"]>;
 
