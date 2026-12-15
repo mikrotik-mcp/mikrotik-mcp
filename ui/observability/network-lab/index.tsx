@@ -193,7 +193,7 @@ function Workspace({ lab }: { lab: Lab }) {
               }}
             />
           )}
-          {source?.probe && (
+          {source?.probe && !state?.label.startsWith("Route inventory") && (
             <MonitorButton disabled={busy || !device} onClick={() => void load(true)}>
               Ping matched links ×3
             </MonitorButton>

@@ -1,3 +1,4 @@
+import type { Defaults } from "../../../src/network-lab/live/routes";
 import { historicTrials } from "./history-trials";
 import { fleet, fresh } from "./health";
 import type { inventory } from "../../../src/network-lab/live/inventory";
@@ -544,8 +545,20 @@ type Probes = {
 const previousProbes = new Map<string, Probes>();
 async function managedProbes(signal: AbortSignal, device: string, probe = false) {
   const result = await read<Probes>(probe ? "probe" : "peers", device, signal);
-  if (!result.samples.length)
-    throw new Error("No mutually matched point-to-point links or saved policy measurements.");
+  if (!result.samples.length) {
+    const { routes } = await read<Defaults>("defaults", device, signal);
+    const asOf = Date.now();
+    const samples = routes
+      .filter((r) => !r.blocked)
+      .map((r) => ({
+        service: `${r.family} · ${r.table}`.slice(0, 120),
+        path: r.gateway.slice(0, 120),
+        at: asOf,
+        health: "unknown",
+      }));
+    if (!samples.length) throw new Error("No matched links or usable default routes.");
+    return observe({ workload: "Browsing", samples, asOf }, "Route inventory · no matched peers");
+  }
   if (probe) previousProbes.set(device, result);
   const previous = previousProbes.get(device)?.samples ?? [];
   const samples = probe

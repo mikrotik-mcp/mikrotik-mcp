@@ -16,3 +16,12 @@ test("probes only join unambiguous reciprocal point-to-point assignments", () =>
   expect(confirmedPairs([a], [b, b])).toHaveLength(0);
   expect(confirmedPairs([a], [{ ...b, peer: b.ip }])).toHaveLength(0);
 });
+test("an unmeasured gateway cannot earn a preference", () => {
+  const r = director.run({
+    workload: "Browsing",
+    asOf: 1000,
+    samples: [{ at: 1000, path: "gw", service: "main", health: "unknown" }],
+  });
+  expect(r.rows[0][2]).toBeNull();
+  expect(r.rows[0][4]).toBe("Insufficient evidence");
+});
