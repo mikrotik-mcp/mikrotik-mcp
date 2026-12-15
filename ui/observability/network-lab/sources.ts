@@ -220,10 +220,11 @@ sources.compare_vpn_experience = {
   },
 };
 sources.audit_memory_claims = {
-  label: "Review latest 100",
-  async load(signal) {
+  label: "Review router facts",
+  router: true,
+  async load(signal, device) {
     const { items } = await api<MemoryPage>(
-      "/api/memory/facts?state=active&limit=100&offset=0",
+      `/api/memory/facts?state=active&limit=100&offset=0&entityName=${encodeURIComponent(device)}`,
       signal,
     );
     return {
