@@ -379,15 +379,16 @@ sources.estimate_network_cost = {
   },
 };
 sources.review_network_playbook = {
-  label: "Draft from recent calls",
-  async load(signal) {
-    const calls = (await savedCalls(signal))
-      .filter((c) => c.tool !== "review_network_playbook")
+  label: "Draft from router calls",
+  router: true,
+  async load(signal, device) {
+    const calls = (await savedCalls(signal, device))
+      .filter((c) => c.tool !== "review_network_playbook" && c.phase === "completed")
       .slice(0, 20)
       .reverse();
-    if (!calls.length) throw new Error("No saved tool activity.");
+    if (!calls.length) throw new Error("No successful calls recorded for this router.");
     return {
-      name: "Recent operations",
+      name: `Successful calls · ${device}`.slice(0, 120),
       prerequisites: ["Review scope and verify target devices"],
       ready: false,
       steps: calls.map((c) => ({
