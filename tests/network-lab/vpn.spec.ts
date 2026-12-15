@@ -6,3 +6,12 @@ test("compare VPN client experience", () => {
   expect(run({ checks: [c] }).rows[0][4]).toBeNull();
   expect(run({ checks: [{ ...c, path: "wifi" }] }).rows).toHaveLength(0);
 });
+test("configured peers without a handshake are not passing client checks", () => {
+  const r = vpn.run({
+    checks: [],
+    sessions: [{ kind: "WireGuard", at: 1, ref: "wg1", rxBytes: 0 }],
+  });
+  expect(r.rows[0][2]).toBe("Peer");
+  expect(r.rows[0][10]).toBeNull();
+  expect(r.rows[0][13]).toBe(0);
+});

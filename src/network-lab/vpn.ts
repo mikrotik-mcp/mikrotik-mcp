@@ -23,6 +23,19 @@ export const vpn = defineLab({
   schema: z.object({
     includeOtherPaths: z.boolean().default(false),
     checks: z.array(check).max(600),
+    sessions: z
+      .array(
+        z.object({
+          kind: z.enum(["WireGuard", "OpenVPN"]),
+          at: instant,
+          ref: label,
+          rxBytes: z.number().nonnegative().optional(),
+          txBytes: z.number().nonnegative().optional(),
+          age: label.optional(),
+        }),
+      )
+      .max(500)
+      .default([]),
   }),
   example: {
     includeOtherPaths: false,
@@ -38,7 +51,7 @@ export const vpn = defineLab({
       failures: 0,
     })),
   },
-  analyze({ checks, includeOtherPaths }) {
+  analyze({ checks, includeOtherPaths, sessions }) {
     const data = groups(
       checks.filter((c) => includeOtherPaths || /vpn|wireguard/i.test(c.path)),
       (c) => JSON.stringify([c.user, c.path]),
@@ -49,8 +62,8 @@ export const vpn = defineLab({
       return { c, added, idle, history: g };
     });
     return {
-      title: `${data.length} client paths`,
-      note: "Latest observation per user and path to the MCP host. Family only describes that request. Unmeasured DNS, reconnects and internet exits stay unknown.",
+      title: `${data.length} client paths · ${sessions.length} VPN records`,
+      note: "Browser checks measure the client path to MCP. Router rows show WireGuard handshake age or OpenVPN uptime. A configured peer may be idle. Counters are cumulative. Session numbers are local to this snapshot.",
       columns: [
         "User",
         "Path",
@@ -64,27 +77,60 @@ export const vpn = defineLab({
         "Exit",
         "Failures",
         "Last check",
+        "Age",
+        "RX MB",
+        "TX MB",
       ],
-      rows: data.map(({ c, added, idle }) => [
-        c.user,
-        c.path,
-        c.family,
-        idle,
-        added,
-        c.downloadMbps ?? null,
-        c.uploadMbps ?? null,
-        c.dns === undefined ? null : c.dns ? "OK" : "Failed",
-        c.reconnects ?? null,
-        c.exit ?? null,
-        c.failures,
-        new Date(c.at).toISOString(),
-      ]),
-      chart: bars(
-        data.map((d) => d.c.user),
-        data.map((d) => d.added),
-        "ms",
-        "Added latency",
-      ),
+      rows: [
+        ...data.map(({ c, added, idle }) => [
+          c.user,
+          c.path,
+          c.family,
+          idle,
+          added,
+          c.downloadMbps ?? null,
+          c.uploadMbps ?? null,
+          c.dns === undefined ? null : c.dns ? "OK" : "Failed",
+          c.reconnects ?? null,
+          c.exit ?? null,
+          c.failures,
+          new Date(c.at).toISOString(),
+          null,
+          null,
+          null,
+        ]),
+        ...sessions.map((s) => [
+          s.ref,
+          s.kind,
+          s.kind === "WireGuard" ? "Peer" : "Active",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          new Date(s.at).toISOString(),
+          s.age ?? null,
+          s.rxBytes === undefined ? null : round(s.rxBytes / 1e6),
+          s.txBytes === undefined ? null : round(s.txBytes / 1e6),
+        ]),
+      ],
+      chart:
+        sessions.length && !data.some((d) => d.added !== null)
+          ? bars(
+              sessions.map((s) => s.ref),
+              sessions.map((s) => (s.rxBytes === undefined ? null : round(s.rxBytes / 1e6))),
+              "MB",
+              "Received",
+            )
+          : bars(
+              data.map((d) => d.c.user),
+              data.map((d) => d.added),
+              "ms",
+              "Added latency",
+            ),
       details: data.map((d) => d.history),
     };
   },

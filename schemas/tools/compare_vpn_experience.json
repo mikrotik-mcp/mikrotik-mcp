@@ -83,8 +83,48 @@
         "required": ["user", "at", "family", "path", "idle", "loaded", "failures"],
         "additionalProperties": false
       }
+    },
+    "sessions": {
+      "default": [],
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["WireGuard", "OpenVPN"]
+          },
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "UTC epoch milliseconds"
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "rxBytes": {
+            "type": "number",
+            "minimum": 0
+          },
+          "txBytes": {
+            "type": "number",
+            "minimum": 0
+          },
+          "age": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": ["kind", "at", "ref"],
+        "additionalProperties": false
+      }
     }
   },
-  "required": ["includeOtherPaths", "checks"],
+  "required": ["includeOtherPaths", "checks", "sessions"],
   "additionalProperties": false
 }

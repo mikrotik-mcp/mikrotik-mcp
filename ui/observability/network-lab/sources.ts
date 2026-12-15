@@ -225,7 +225,7 @@ sources.group_network_alerts = {
   },
 };
 sources.compare_vpn_experience = {
-  label: "Load client checks",
+  label: "Refresh peers and checks",
   router: true,
   async load(signal, device) {
     const sessions = await api<PublicCheckSession[]>(
@@ -245,8 +245,26 @@ sources.compare_vpn_experience = {
         failures: r.errors.length,
       })),
     );
-    if (!checks.length) throw new Error("Run a browser check using Client Check first.");
-    return { checks: checks.slice(0, 600), includeOtherPaths: true };
+    const live = await read<{ sessions: unknown[]; missing: string[] }>(
+      "vpn",
+      device,
+      signal,
+    ).catch((e) => {
+      if (!checks.length || signal.aborted) throw e;
+      return undefined;
+    });
+    return observe(
+      {
+        checks: checks.sort((a, b) => b.at - a.at).slice(0, 600),
+        includeOtherPaths: true,
+        sessions: live?.sessions ?? [],
+      },
+      !live
+        ? "Client checks only"
+        : live.missing.length
+          ? "Partial VPN data"
+          : "Router + client checks",
+    );
   },
 };
 sources.audit_memory_claims = {

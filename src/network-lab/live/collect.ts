@@ -1,3 +1,4 @@
+import { vpnEvidence } from "./vpn";
 import { identityEvidence } from "./identity";
 import { inspectRouter } from "./scripts";
 import { inventory } from "./inventory";
@@ -44,6 +45,7 @@ export async function frame(ctx: ToolContext) {
   };
 }
 const readers = {
+  vpn: { tools: ["list_wireguard_peers", "get_ppp_active"], read: vpnEvidence },
   identity: {
     tools: ["get_ip_cloud", "list_ip_addresses", "list_ipv6_addresses", "lookup_ip_intelligence"],
     read: identityEvidence,
