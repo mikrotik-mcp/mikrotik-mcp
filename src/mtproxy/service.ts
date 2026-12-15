@@ -747,7 +747,9 @@ export async function mutateMtproxy(
 }
 
 /** Confirm both the persistent credential and existing sockets have been retired before recording success. */
-export async function retirePortalTelegram(device: string, id: string, legacyUser?: string) {
+export async function retirePortalTelegram(selected: string, id: string, legacyUser?: string) {
+  if (!selected) throw new MtproxyError(404, "The selected device is unavailable.");
+  const device = mtproxyDeviceName(selected);
   const native = legacyUser ? credentialId(device, legacyUser) : telegramResourceName(device, id),
     target = getDevice(device).mtproxy;
   if (!target) throw new MtproxyError(409, "MTProxy is not configured.");

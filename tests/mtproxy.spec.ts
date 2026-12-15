@@ -5,6 +5,7 @@ import { DeviceConfigSchema, MikrotikConfigSchema } from "../src/config";
 import { setConfig } from "../src/core/runtime";
 import {
   readMtproxySessionAudit,
+  retirePortalTelegram,
   accountMtproxyLinks,
   mtproxyDisconnectSupported,
   disconnectMtproxySessions,
@@ -98,6 +99,11 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   setConfig(MikrotikConfigSchema.parse({}));
+});
+
+test("retirement requires an explicit registered device before deriving a credential ID", async () => {
+  await expect(retirePortalTelegram("", "legacy", name)).rejects.toThrow("unavailable");
+  expect(request).not.toHaveBeenCalled();
 });
 
 test("session audit decodes only managed identities for this router and checks its private bearer", async () => {
