@@ -131,7 +131,7 @@ const responses: Record<string, unknown> = {
 };
 test.each(Object.keys(sources))("saved evidence fits the analyzer · %s", async (id) => {
   vi.mocked(api).mockImplementation(async (path) => {
-    const route = path.split("?")[0];
+    const route = path.split("?")[0].replace("/api/lab-events", "/api/events");
     if (!Object.hasOwn(responses, route)) throw new Error(route);
     return structuredClone(responses[route]);
   });

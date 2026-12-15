@@ -126,7 +126,7 @@ import { buildUmReport, getUmSnapshot, getUmUserCounters, parseUmReportQuery } f
 import { normalizeExport } from "../snapshots/format";
 import type { SnapshotStore } from "../snapshots/store";
 import { openSnapshotStore } from "../snapshots/store";
-import { getConfig, resolveDeviceName, setConfig } from "../core/runtime";
+import { getConfig, resolveDeviceName, setConfig, listDevices } from "../core/runtime";
 import { fetchAllReleases, fetchLatestRelease, fetchReleaseForVersion } from "../core/update-check";
 import { logger } from "../logger";
 import { UI_DIST_DIR } from "../paths";
@@ -2428,6 +2428,24 @@ export async function runDashboard(
     }
 
     if (url.pathname === "/api/network-lab/read") return networkLabRead(req);
+    if (url.pathname === "/api/lab-events" && req.method === "GET") {
+      const device = url.searchParams.get("device");
+      if (!device || !listDevices().names.includes(device))
+        return json({ error: "Select a configured router." }, 400);
+      const events = db
+        .query({ device, limit: 250 })
+        .filter((e) => e.device === device)
+        .map(({ ts, tool, device, risk, isError, transport, durationMs }) => ({
+          ts,
+          tool,
+          device,
+          risk,
+          isError,
+          transport,
+          durationMs,
+        }));
+      return json({ events });
+    }
     if (url.pathname === "/api/lab-activity" && req.method === "GET") return json(labActivity());
     if (url.pathname === "/api/events") {
       const filter = filterFromQuery(url);

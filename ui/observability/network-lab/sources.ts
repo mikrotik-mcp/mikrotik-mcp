@@ -107,8 +107,13 @@ function fromRecorder(minimum: number) {
 sources.compare_network_states = fromRecorder(2);
 sources.replay_network_incident = fromRecorder(4);
 
-export async function savedCalls(signal: AbortSignal) {
-  const { events } = await api<{ events: ToolEvent[] }>("/api/events?summary=1&limit=250", signal);
+export async function savedCalls(signal: AbortSignal, device?: string) {
+  const { events } = await api<{ events: ToolEvent[] }>(
+    device
+      ? `/api/lab-events?device=${encodeURIComponent(device)}`
+      : "/api/events?summary=1&limit=250",
+    signal,
+  );
   return events.map((e) => ({
     agent: e.transport ?? "MCP",
     tool: e.tool,
@@ -121,12 +126,16 @@ export async function savedCalls(signal: AbortSignal) {
 }
 sources.analyze_agent_operations = {
   label: "Refresh calls",
-  async load(signal) {
+  router: true,
+  async load(signal, device) {
     const [active, past] = await Promise.all([
-      api<unknown[]>("/api/lab-activity", signal),
-      savedCalls(signal),
+      api<{ device: string }[]>("/api/lab-activity", signal),
+      savedCalls(signal, device),
     ]);
-    return { calls: [...active, ...past].slice(0, 500) };
+    return observe(
+      { calls: [...active.filter((c) => c.device === device), ...past].slice(0, 500) },
+      "Active + history",
+    );
   },
 };
 
