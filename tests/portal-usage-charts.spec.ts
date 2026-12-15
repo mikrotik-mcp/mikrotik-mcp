@@ -1,10 +1,9 @@
-import type { HTMLButtonElement, HTMLSelectElement } from "happy-dom";
+import type { HTMLButtonElement, HTMLSelectElement, Window } from "happy-dom";
 import { readFileSync } from "node:fs";
-import { Window } from "happy-dom";
+import { parsePortalShell, portalWindow } from "./utils/portal-shell";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 const assets = new URL("../deployments/portal/crates/gateway/central/", import.meta.url);
-const html = readFileSync(new URL("index.html", assets), "utf8");
 const script = readFileSync(new URL("portal.js", assets), "utf8");
 const locale = readFileSync(new URL("locale.js", assets), "utf8");
 const windows: Window[] = [];
@@ -52,12 +51,10 @@ function report(
 }
 
 async function start(reports: Record<number, ReturnType<typeof report>>) {
-  const win = new Window({ url: "https://portal.example/" });
+  const win = portalWindow();
   windows.push(win);
   const page = win.document;
-  page.body.innerHTML = html
-    .slice(html.indexOf("<body>") + 6, html.indexOf("</body>"))
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  page.body.innerHTML = parsePortalShell(win).body.innerHTML;
   page.querySelector<HTMLSelectElement>("#days")!.value = "30";
   Object.defineProperty(win, "BroadcastChannel", { value: undefined });
   const fetch = vi.fn(async (path: string) => {
