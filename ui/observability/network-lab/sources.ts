@@ -280,14 +280,33 @@ export async function contractChecks(signal: AbortSignal, device: string) {
           ms: check.durationMs,
         });
   }
-  if (!checks.length) throw new Error("No saved service contract history.");
+
   return checks.slice(0, 2500);
 }
 sources.score_service_experience = {
-  label: "Load service history",
+  label: "Refresh services",
   router: true,
   async load(signal, device) {
-    return { checks: await contractChecks(signal, device) };
+    const checks = await contractChecks(signal, device);
+    if (checks.length) return { checks };
+    const router = (await fleet(signal)).find((r) => r.name === device);
+    if (!router) throw new Error("No service checks or management measurements for this router.");
+    const target = `MCP management · ${router.name}`;
+    const history = (router.history ?? []).flatMap((s) =>
+      s.latencyMs === null ? [] : [{ target, at: s.ts, status: "pass", ms: s.latencyMs }],
+    );
+    const { checkedAt, latencyMs, reachable } = router.status;
+    if (checkedAt && !history.some((r) => r.at === checkedAt))
+      history.push({
+        target,
+        at: checkedAt,
+        status: reachable === false ? "fail" : reachable && latencyMs !== null ? "pass" : "unknown",
+        ms: latencyMs ?? 0,
+      });
+    return observe(
+      { checks: history.slice(-2500) },
+      `Management only · ${new Date(checkedAt!).toLocaleTimeString()}`,
+    );
   },
 };
 sources.network_connectivity_matrix = {
