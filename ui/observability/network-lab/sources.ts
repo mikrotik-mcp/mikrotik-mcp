@@ -310,23 +310,40 @@ sources.score_service_experience = {
   },
 };
 sources.network_connectivity_matrix = {
-  label: "Load bandwidth history",
+  label: "Refresh connectivity",
   async load(signal) {
     const { devices, runs } = await api<BandwidthState>("/api/bandwidth", signal);
     if (!devices.length) throw new Error("No routers available.");
-    return {
-      nodes: devices.slice(0, 40),
-      edges: runs
-        .filter((r) => r.finishedAt !== null)
-        .map((r) => ({
-          from: r.job.source,
-          to: r.job.destination,
-          at: r.finishedAt,
-          state: r.status === "ok" ? "pass" : "unknown",
-        })),
-      asOf: Date.now(),
-      maxAgeMinutes: 1440,
-    };
+    const host = devices.includes("MCP host") ? "MCP collector" : "MCP host";
+    const nodes = [host, ...devices.slice(0, 39)];
+    const edges = runs
+      .filter(
+        (r) =>
+          r.finishedAt !== null &&
+          nodes.includes(r.job.source) &&
+          nodes.includes(r.job.destination),
+      )
+      .slice(0, 1900)
+      .map((r) => ({
+        from: r.job.source,
+        to: r.job.destination,
+        at: r.finishedAt!,
+        state: r.status === "ok" ? "pass" : "unknown",
+      }));
+    const management = (await fleet(signal))
+      .filter((r) => nodes.includes(r.name))
+      .map(({ name, status: s }) => ({
+        from: host,
+        to: name,
+        at: s.checkedAt!,
+        state:
+          !fresh(s.checkedAt!) || s.reachable === null ? "unknown" : s.reachable ? "pass" : "fail",
+        rttMs: s.latencyMs ?? undefined,
+      }));
+    return observe(
+      { nodes, edges: [...management, ...edges], asOf: Date.now(), maxAgeMinutes: 1440 },
+      "Management + tests",
+    );
   },
 };
 

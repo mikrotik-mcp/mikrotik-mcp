@@ -67,8 +67,8 @@ export const matrix = defineLab({
       title: `${nodes.length} nodes · ${
         rows.filter((r) => r[2] === "pass").length
       } verified directions`,
-      note: "Rows originate traffic. Columns receive it. A completed bandwidth test proves that test completed. An interrupted or failed test leaves reachability unknown.",
-      columns: ["From", "To", "Outcome", "RTT ms", "Observed"],
+      note: "Rows send and columns receive. MCP host latency includes the management handshake. Router pairs use completed bandwidth tests. Reverse directions need separate evidence.",
+      columns: ["From", "To", "Outcome", "Elapsed ms", "Observed"],
       rows,
       chart: { kind: "matrix", labels: nodes, series, unit: "" },
     };
