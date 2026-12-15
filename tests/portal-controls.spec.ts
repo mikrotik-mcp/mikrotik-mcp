@@ -1,20 +1,17 @@
 import type { HTMLButtonElement, HTMLInputElement, HTMLSelectElement } from "happy-dom";
 import { readFileSync } from "node:fs";
-import { Window } from "happy-dom";
+import { parsePortalShell, portalWindow } from "./utils/portal-shell";
 import { expect, test, vi } from "vite-plus/test";
 
 const assets = new URL("../deployments/portal/crates/gateway/central/", import.meta.url);
-const html = readFileSync(new URL("index.html", assets), "utf8");
 const script = readFileSync(new URL("portal.js", assets), "utf8");
 
 function openPortal(
   fetch: (path: string, init?: RequestInit) => Promise<Response>,
   publicWhatsApp: object | null = null,
 ) {
-  const win = new Window({ url: "https://portal.example/" });
-  win.document.body.innerHTML = html
-    .slice(html.indexOf("<body>") + 6, html.indexOf("</body>"))
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  const win = portalWindow();
+  win.document.body.innerHTML = parsePortalShell(win).body.innerHTML;
   Object.defineProperties(win, {
     BroadcastChannel: { value: undefined },
     fetch: {
