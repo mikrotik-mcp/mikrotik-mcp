@@ -20,6 +20,13 @@
   /* The tool name takes what it needs; the result gets the rest of the row. */
   grid-template-columns: 18px 64px minmax(120px, 215px) 62px 112px 72px minmax(112px, 1fr) 26px;
 }
+.feed-table > .monitor-thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-2);
+  box-shadow: inset 0 -1px var(--line);
+}
 .live-feed-grid > span {
   min-width: 0;
 }
