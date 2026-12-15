@@ -43,6 +43,46 @@ Out of scope in v1:
 table here. A question about an established connection has to say
 `connection_state=established`; the default is `new`.
 
+## Packet verdicts and live TCP sessions
+
+A `DROP` verdict describes the supplied packet under the modeled configuration
+and connection state. To check whether a policy change stopped an existing TCP
+session, observe new application data at both endpoints. A failed connection
+attempt checks a different outcome from delivery on an already-open socket.
+
+In the PINGFUN WireProof CHR lab, two Linux endpoints were on separate routed
+links. The established TCP flow had verified FastTrack activity before the
+policy change. The two conditions used either a client-to-server drop or drops
+in both directions, ahead of the forward-chain FastTrack rule. Each condition
+included removal of the tracked entry for the test flow. New application
+messages carried trial-specific tags and were checked against captures on both
+endpoint links during an observation window of at least 30 seconds.
+
+| Observation                                                         | Result |
+| ------------------------------------------------------------------- | ------ |
+| New application data arrived in both directions with a one-way drop | 20/20  |
+| Neither application received new data with drops in both directions | 20/20  |
+| Reverse-origin FastTrack counters advanced with a one-way drop      | 19/20  |
+| A fresh connection attempt was blocked                              | 40/40  |
+
+The selected trials were split evenly across RouterOS CHR 7.22.1 and 7.24.4.
+Another 58 inconclusive attempts were retained, including cases with incomplete
+lab initialization or unverified runtime rule state. The results describe this
+isolated virtual TCP setup and its observation window.
+
+For example, one one-way trial on 7.24.4 showed the following unique tagged
+messages in the endpoint captures and receiver logs.
+
+| Direction        | Sender capture | Receiver capture | Receiver application |
+| ---------------- | -------------: | ---------------: | -------------------: |
+| Client to server |             91 |               90 |                   89 |
+| Server to client |             94 |               94 |                   93 |
+
+The fresh SYN appeared only at the client endpoint. The original socket still
+delivered new messages in both directions. A reverse-origin connection entry
+appeared, but its sampled FastTrack counters stayed at zero. This trial confirms
+application delivery while leaving the forwarding mechanism unresolved.
+
 ## What it does model
 
 `/ip firewall filter` (input/forward/output) with jump/return, `/ip firewall nat`
