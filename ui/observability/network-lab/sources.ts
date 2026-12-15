@@ -1,3 +1,4 @@
+import { sample, recording } from "./evidence";
 import { progressWindow } from "../../../src/bandwidth/windows";
 import type { BandwidthState } from "../../../src/bandwidth/types";
 import { api } from "../api";
@@ -59,26 +60,44 @@ export const flight: Source = {
   label: "Load flight recorder",
   router: true,
   async load(signal, device) {
-    const { recorder } = await api<{ recorder: FlightRecord }>(
-      `/api/flight-recorder?device=${encodeURIComponent(device)}`,
-      signal,
-    );
-    if (!recorder.samples.length)
-      throw new Error("No saved samples. Check Flight Recorder coverage for this router.");
-    return {
-      samples: recorder.samples.map(({ at, cpu, memory, interfaces, reachable, gaps }) => ({
-        at,
-        cpu,
-        memory,
-        reachable,
-        gaps,
-        links: interfaces,
-      })),
-      events: recorder.events.map(({ at, source, title }) => ({ at, source, title })),
-    };
+    const recorder = await getRecorder(signal, device);
+    if (!recorder.samples.length) throw new Error("No saved samples.");
+    return flightInput(recorder);
   },
 };
-sources.compare_network_states = flight;
+async function getRecorder(signal: AbortSignal, device: string) {
+  const { recorder } = await api<{ recorder: FlightRecord }>(
+    `/api/flight-recorder?device=${encodeURIComponent(device)}`,
+    signal,
+  );
+  return recorder;
+}
+function flightInput(recorder: FlightRecord) {
+  return {
+    samples: recorder.samples.map(({ at, cpu, memory, interfaces, reachable, gaps }) => ({
+      at,
+      cpu,
+      memory,
+      reachable,
+      gaps,
+      links: interfaces,
+    })),
+    events: recorder.events.map(({ at, source, title }) => ({ at, source, title })),
+  };
+}
+function fromRecorder(minimum: number) {
+  return {
+    ...flight,
+    label: "Refresh recording",
+    async load(signal: AbortSignal, device: string) {
+      const recorder = await getRecorder(signal, device);
+      if (recorder.samples.length < minimum)
+        return recording(await sample(device, signal, minimum));
+      return flightInput(recorder);
+    },
+  };
+}
+sources.compare_network_states = fromRecorder(2);
 sources.replay_network_incident = flight;
 
 export async function savedCalls(signal: AbortSignal) {
