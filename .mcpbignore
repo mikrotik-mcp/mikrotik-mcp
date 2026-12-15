@@ -43,5 +43,6 @@ bun.lock
 .cache
 .playwright-mcp
 assets/iplocation/
+assets/banners/
 .vitest
 venv

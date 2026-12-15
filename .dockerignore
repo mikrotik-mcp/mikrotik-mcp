@@ -41,5 +41,6 @@
 **/*.db-*
 **/.DS_Store
 assets/iplocation/
+assets/banners/
 .vitest
 venv

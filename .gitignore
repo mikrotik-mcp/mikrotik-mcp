@@ -207,3 +207,6 @@ dist-mcpb/
 .playwright-mcp/
 .vitest
 venv
+
+# Local social artwork, captions and export archives
+/assets/banners/

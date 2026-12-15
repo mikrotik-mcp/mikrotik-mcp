@@ -10,3 +10,4 @@ node_modules
 .playwright-mcp
 .vite-hooks
 venv
+assets/banners/

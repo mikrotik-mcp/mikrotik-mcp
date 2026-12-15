@@ -30,6 +30,7 @@ coverage
 docs
 raycast
 assets/iplocation/
+assets/banners/
 .cache
 .mcpb-cache
 .mcpb-build
