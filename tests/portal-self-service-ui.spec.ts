@@ -1,6 +1,6 @@
 import type { HTMLButtonElement, HTMLDialogElement, HTMLInputElement } from "happy-dom";
 import { readFileSync } from "node:fs";
-import { parsePortalShell, portalWindow } from "./utils/portal-shell";
+import { mountPortalBody, portalWindow } from "./utils/portal-shell";
 import { expect, test, vi } from "vite-plus/test";
 
 const assets = new URL("../deployments/portal/crates/gateway/central/", import.meta.url);
@@ -14,7 +14,7 @@ test("an account creates, opens and revokes a named connection using its own rem
   const operations: string[] = [];
   const page = win.document;
   try {
-    page.body.innerHTML = parsePortalShell(win).body.innerHTML;
+    mountPortalBody(win);
     Object.defineProperty(win, "BroadcastChannel", { value: undefined });
     Object.defineProperty(win.URL, "createObjectURL", {
       value: () => "blob:local-profile",
