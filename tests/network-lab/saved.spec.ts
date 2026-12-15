@@ -152,6 +152,7 @@ test.each(Object.keys(sources))("saved evidence fits the analyzer · %s", async 
   const input = await sources[id].load(new AbortController().signal, "east");
   const report = labs.find((l) => l.id === id)!.run(input);
   expect(report.title).toBeTruthy();
+  if (id === "compare_network_experiments") expect(report.rows[0][2]).toBeNull();
   if (id === "analyze_tunnel_performance")
     expect(report.chart?.series[0].values).toEqual([4, 4, null, 0, 0]);
 });

@@ -52,7 +52,11 @@ export function historicTrials(runs: BandwidthRun[]) {
       }
       const rate = direction === "rx" ? run.rxBps : run.txBps;
       if (v.samples.length < 10)
-        v.samples.unshift(run.status === "ok" && rate !== null ? rate / 1e6 : null);
+        v.samples.unshift(
+          run.status === "ok" && typeof rate === "number" && Number.isFinite(rate)
+            ? rate / 1e6
+            : null,
+        );
     }
   }
   return observe(
