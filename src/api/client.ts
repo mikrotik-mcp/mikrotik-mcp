@@ -4,14 +4,13 @@
  * Implements the official MikroTik RouterOS API wire protocol:
  * - Length-prefixed UTF-8 words (1, 2, 3, 4, or 5-byte big-endian length header)
  * - Zero-length word terminates a sentence
- * - Plaintext v6.43+ / v7 login (`/login =name=... =password=...`) with automatic
- *   fallback to legacy pre-6.43 MD5 challenge-response login when `!done` carries `=ret=`
+ * - RouterOS v6.43+ / v7 login. Use API-SSL to protect credentials in transit.
+ *   Legacy MD5 challenges are rejected without sending a second login.
  * - Translates standard RouterOS CLI commands into API sentences and formats
  *   `!re` reply records into RouterOS detail-style text for seamless connector integration.
  */
 import net from "node:net";
 import tls from "node:tls";
-import { createHash } from "node:crypto";
 import { logger } from "../logger";
 
 export interface RouterOsApiOptions {
@@ -133,15 +132,6 @@ export function parseSentence(words: string[]): ApiSentence {
     attributes[w.slice(1, eq)] = w.slice(eq + 1);
   }
   return { type, attributes };
-}
-
-/** Compute legacy pre-6.43 MD5 challenge response (`00` + md5(0x00 + password + hex(ret))). */
-export function computeLegacyChallengeResponse(password: string, challengeHex: string): string {
-  const md5 = createHash("md5");
-  md5.update(Buffer.from([0]));
-  md5.update(Buffer.from(password, "utf8"));
-  md5.update(Buffer.from(challengeHex, "hex"));
-  return `00${md5.digest("hex")}`;
 }
 
 /**
@@ -346,23 +336,12 @@ export class MikroTikApiClient {
         return false;
       }
       const done = replies.find((r) => r.type === "!done");
-      if (done?.attributes.ret) {
-        // Legacy pre-6.43 MD5 challenge-response login
-        const response = computeLegacyChallengeResponse(
-          this.opts.password ?? "",
-          done.attributes.ret,
-        );
-        const legReplies = await this.sendSentence([
-          "/login",
-          `=name=${this.opts.username}`,
-          `=response=${response}`,
-        ]);
-        const legTrap = legReplies.find((r) => r.type === "!trap" || r.type === "!fatal");
-        if (legTrap) {
-          this.lastError = legTrap.attributes.message ?? "RouterOS API legacy login rejected";
-          this.disconnect();
-          return false;
-        }
+      if (!done || done.attributes.ret !== undefined) {
+        this.lastError = done
+          ? "Legacy MD5 login is unsupported. Use RouterOS 6.43 or later for the binary API."
+          : "RouterOS API login was not confirmed";
+        this.disconnect();
+        return false;
       }
       return true;
     } catch (e) {

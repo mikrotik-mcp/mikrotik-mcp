@@ -5,7 +5,6 @@ import {
   encodeSentence,
   decodeWords,
   parseSentence,
-  computeLegacyChallengeResponse,
   cliToApiSentence,
   formatApiRecords,
   MikroTikApiClient,
@@ -109,7 +108,7 @@ describe("Native RouterOS API/API-SSL, OpenTelemetry OTLP, and GitOps history to
   });
 
   describe("happy scenarios", () => {
-    it("encodes and decodes 1/2/3-byte RouterOS API words, sentences, and legacy MD5 challenge", () => {
+    it("encodes and decodes 1/2/3-byte RouterOS API words and sentences", () => {
       for (const len of [0, 1, 127, 128, 16383, 16384]) {
         const payload = "a".repeat(len);
         const encoded = encodeSentence([payload]);
@@ -132,12 +131,39 @@ describe("Native RouterOS API/API-SSL, OpenTelemetry OTLP, and GitOps history to
       });
       expect(formatApiRecords([parsed])).toBe("0 .id=*1 address=192.168.88.1/24 interface=bridge");
 
-      const legacy = computeLegacyChallengeResponse("secret", "0123456789abcdef0123456789abcdef");
-      expect(legacy).toMatch(/^00[0-9a-f]{32}$/);
-
       expect(
         cliToApiSentence('/ip address print where interface=ether1 comment="WAN link"'),
       ).toEqual(["/ip/address/print", "?interface=ether1", "?comment=WAN link"]);
+    });
+
+    it("rejects a legacy challenge without sending a second login", async () => {
+      const requests: string[] = [];
+      const server = net.createServer((socket) => {
+        let pending: Buffer = Buffer.alloc(0);
+        socket.on("data", (chunk: Buffer) => {
+          const { words, remaining } = decodeWords(Buffer.concat([pending, chunk]));
+          pending = remaining;
+          requests.push(...words);
+          if (words.includes(""))
+            socket.write(encodeSentence(["!done", "=ret=0123456789abcdef0123456789abcdef"]));
+        });
+      });
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const client = new MikroTikApiClient({
+        host: "127.0.0.1",
+        port: (server.address() as net.AddressInfo).port,
+        username: "admin",
+        password: "fixture",
+      });
+      try {
+        expect(await client.connect()).toBe(false);
+        expect(client.lastError).toContain("6.43");
+        expect(requests.filter((word) => word === "/login")).toHaveLength(1);
+        expect(requests.some((word) => word.startsWith("=response="))).toBe(false);
+      } finally {
+        client.disconnect();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
     });
 
     it("authenticates and executes a command against a mock TCP RouterOS API server", async () => {
