@@ -1,6 +1,6 @@
 import { PanelScrollArea } from "./dashboard-scroll";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from "react";
 import { api } from "./api";
 import { highlightJson } from "./highlight";
 import { cn } from "@/lib/utils";
@@ -80,49 +80,34 @@ export const ROLLBACK_OPTS: [string, number][] = [
   ["no auto-revert", 0],
 ];
 
-/**
- * JSON mode of the config editor: a schema-autocompleting, syntax-highlighted
- * textarea, **controlled** by the parent's `cfg` object. Initializes its text
- * from `value` on mount (the parent remounts it when entering JSON mode), emits
- * the parsed object via `onChange` on every valid edit, and reports JSON syntax
- * errors via `onJsonError` so the parent can gate Save. Schema validation, device
- * tests, preview and safe-apply all live in `config-editor.tsx`.
- */
-export function JsonEditor({
-  value,
-  onChange,
-  onJsonError,
-}: {
+interface ConfigJsonProps {
   value: unknown;
   onChange: (obj: unknown) => void;
   onJsonError?: (err: string | null) => void;
-}): ReactNode {
+}
+
+interface DraftJsonProps {
+  text: string;
+  onTextChange: (text: string) => void;
+  hints: SchemaHints;
+  label?: string;
+  maxLength?: number;
+  editorRef?: RefObject<HTMLTextAreaElement | null>;
+}
+
+/** Config forms consume parsed objects. Other workspaces can own the raw draft, including incomplete edits. */
+export function JsonEditor(props: ConfigJsonProps | DraftJsonProps): ReactNode {
+  return "text" in props ? <JsonTextEditor {...props} /> : <ConfigJsonEditor {...props} />;
+}
+
+function ConfigJsonEditor({ value, onChange, onJsonError }: ConfigJsonProps): ReactNode {
   const [text, setText] = useState(() => JSON.stringify(value, null, 2));
   const [hints, setHints] = useState<SchemaHints>({ keys: [], enums: [] });
-  const [ac, setAc] = useState<{
-    items: string[];
-    index: number;
-    start: number;
-    x: number;
-    y: number;
-  } | null>(null);
-  const taRef = useRef<HTMLTextAreaElement | null>(null);
-  const caretRef = useRef<number | null>(null);
-  const hlRef = useRef<HTMLPreElement | null>(null);
-  const gutterRef = useRef<HTMLPreElement | null>(null);
-
   useEffect(() => {
     void api<unknown>("/api/config-schema")
       .then((s) => setHints(collectHints(s)))
       .catch(() => {});
   }, []);
-
-  useEffect(() => {
-    if (caretRef.current != null && taRef.current) {
-      taRef.current.selectionStart = taRef.current.selectionEnd = caretRef.current;
-      caretRef.current = null;
-    }
-  });
 
   // Parse-on-valid → emit the object; report syntax errors.
   const onChangeRef = useRef(onChange);
@@ -143,6 +128,37 @@ export function JsonEditor({
     }, 300);
     return () => clearTimeout(t);
   }, [text]);
+
+  return <JsonTextEditor text={text} onTextChange={setText} hints={hints} />;
+}
+
+function JsonTextEditor({
+  text,
+  onTextChange: setText,
+  hints,
+  label,
+  maxLength,
+  editorRef,
+}: DraftJsonProps): ReactNode {
+  const [ac, setAc] = useState<{
+    items: string[];
+    index: number;
+    start: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const fallback = useRef<HTMLTextAreaElement | null>(null);
+  const taRef = editorRef ?? fallback;
+  const caretRef = useRef<number | null>(null);
+  const hlRef = useRef<HTMLPreElement | null>(null);
+  const gutterRef = useRef<HTMLPreElement | null>(null);
+
+  useEffect(() => {
+    if (caretRef.current != null && taRef.current) {
+      taRef.current.selectionStart = taRef.current.selectionEnd = caretRef.current;
+      caretRef.current = null;
+    }
+  });
 
   const refreshAc = (el: HTMLTextAreaElement): void => {
     const { word, start, isValue } = wordAtCaret(el.value, el.selectionStart);
@@ -167,6 +183,7 @@ export function JsonEditor({
     const el = taRef.current;
     if (!el || !ac) return;
     const next = text.slice(0, ac.start) + completion + text.slice(el.selectionStart);
+    if (maxLength !== undefined && next.length > maxLength) return;
     caretRef.current = ac.start + completion.length;
     setText(next);
     setAc(null);
@@ -205,7 +222,7 @@ export function JsonEditor({
       >
         {Array.from({ length: lines }, (_, i) => i + 1).join("\n")}
       </pre>
-      <div className="relative flex-1">
+      <div className="relative min-w-0 flex-1">
         <pre
           className="text-muted-foreground pointer-events-none absolute inset-0 z-0 m-0 box-border overflow-hidden px-3 py-2.5 font-mono text-xs leading-[1.5] whitespace-pre [tab-size:2] [&_.j-bool]:text-chart-4 [&_.j-key]:text-chart-1 [&_.j-null]:text-muted-foreground [&_.j-num]:text-chart-3 [&_.j-str]:text-chart-2"
           aria-hidden="true"
@@ -217,6 +234,8 @@ export function JsonEditor({
         {/* kit-exempt: code editor; the transparent text sits over the highlight layer */}
         <textarea
           ref={taRef}
+          aria-label={label}
+          maxLength={maxLength}
           className="flex caret-brand selection:bg-brand/35 relative z-[1] m-0 box-border h-[400px] min-h-0 w-full resize-y rounded-none border-0 bg-transparent px-3 py-2.5 font-mono text-xs leading-[1.5] whitespace-pre text-transparent shadow-none [field-sizing:fixed] [tab-size:2] outline-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
           spellCheck={false}
           wrap="off"

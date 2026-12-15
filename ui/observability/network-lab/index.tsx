@@ -3,7 +3,7 @@ import { LocalFile } from "./import";
 import { exportGraph } from "../../../src/network-lab/export-graph";
 import { Trials } from "./trials";
 import { IdentityLookup } from "./identity";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { z } from "zod";
 import {
   Activity,
@@ -28,6 +28,7 @@ import { PanelScrollArea } from "../dashboard-scroll";
 import { api } from "../api";
 import { sources } from "./sources";
 import { Plot, display } from "./plot";
+import { InputDialog } from "./input-dialog";
 import { TunnelDialog } from "./tunnel-dialog";
 import "./style.css";
 
@@ -42,8 +43,8 @@ function errorText(e: unknown) {
       ? e.message
       : "Unable to compute this report.";
 }
-function download(id: string, object: unknown) {
-  const url = URL.createObjectURL(new Blob([json(object)], { type: "application/json" }));
+function download(id: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
   a.download = `${id}.json`;
@@ -114,7 +115,7 @@ function Workspace({
     serial: number;
   }>();
   const serial = useRef(0);
-  const [draft, edit] = useState<string>();
+  const [editing, edit] = useState(false);
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
   const [device, choose] = useState("");
@@ -156,7 +157,7 @@ function Workspace({
         const report = lab.run(data);
         set({ data, label, report, serial: ++serial.current });
         warn("");
-        edit(undefined);
+        edit(false);
       } catch (e) {
         warn(errorText(e));
       }
@@ -191,9 +192,13 @@ function Workspace({
     },
     [source, device, run],
   );
+  // The device inventory can resolve after a user has already started a local draft.
+  const autoLoad = useEffectEvent(() => {
+    if (!editing && !state) void load();
+  });
   useEffect(() => {
     if (!source || (source.router && !device)) return;
-    const timer = setTimeout(() => void load(), 80);
+    const timer = setTimeout(() => autoLoad(), 80);
     return () => {
       clearTimeout(timer);
       request.current?.abort();
@@ -240,7 +245,7 @@ function Workspace({
             disabled={busy}
             onClick={() => {
               warn("");
-              edit(json(state ? data : lab.example));
+              edit(true);
             }}
           >
             Edit inputs
@@ -249,13 +254,15 @@ function Workspace({
             variant="primary"
             icon={<ArrowDownToLine />}
             disabled={!state || busy}
-            onClick={() => state && download(lab.id, { source: state.label, tool: lab.id, report })}
+            onClick={() =>
+              state && download(lab.id, json({ source: state.label, tool: lab.id, report }))
+            }
           >
             Export
           </MonitorButton>
         </div>
       </header>
-      {error && draft === undefined && <p role="alert">{error}</p>}
+      {error && !editing && <p role="alert">{error}</p>}
       {!state && (
         <article className="nl-board" role="status">
           <div className="nl-caption">
@@ -458,7 +465,7 @@ function Workspace({
             <section className="nl-results">
               <div className="nl-caption">
                 <h3>Run checklist</h3>
-                <MonitorButton onClick={() => download("playbook", data)}>
+                <MonitorButton onClick={() => download("playbook", json(data))}>
                   Save playbook
                 </MonitorButton>
               </div>
@@ -519,50 +526,20 @@ function Workspace({
           View example
         </MonitorButton>
       </footer>
-      <MonitorDialog
-        open={draft !== undefined}
-        onOpenChange={(v) => {
-          if (!v) {
-            edit(undefined);
+      {editing && (
+        <InputDialog
+          lab={lab}
+          current={state}
+          error={error}
+          warn={warn}
+          save={(value) => download(`${lab.id}-inputs`, value)}
+          run={run}
+          close={() => {
+            edit(false);
             warn("");
-          }
-        }}
-        title={`Inputs · ${lab.title}`}
-        width={730}
-        description="Use current inputs or the example template. Use redacted labels and omit secrets. Edits stay in this view."
-        footer={
-          <>
-            <LocalFile label="Open JSON" accept=".json" read={edit} warn={warn} />
-            <MonitorButton onClick={() => download(`${lab.id}-inputs`, data)}>
-              Save inputs
-            </MonitorButton>
-            <MonitorButton onClick={() => edit(json(lab.example))}>Use example</MonitorButton>
-            <MonitorButton
-              variant="primary"
-              onClick={() => {
-                try {
-                  const value = JSON.parse(draft ?? "");
-                  run(value, json(value) === json(lab.example) ? "Example" : "Manual input");
-                } catch (e) {
-                  warn(errorText(e));
-                }
-              }}
-            >
-              Analyze
-            </MonitorButton>
-          </>
-        }
-      >
-        <TextArea
-          label="JSON evidence"
-          mono
-          rows={16}
-          maxLength={500000}
-          value={draft ?? ""}
-          onChange={edit}
+          }}
         />
-        {error && <p role="alert">{error}</p>}
-      </MonitorDialog>
+      )}
     </>
   );
 }

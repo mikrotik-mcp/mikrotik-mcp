@@ -43,12 +43,13 @@ export function tracePoints(seconds: number[], values: (number | null)[]) {
     x: span > 0 ? (100 * (seconds[i] - seconds[0])) / span : 50,
     y: value === null ? null : 100 - (92 * value) / (peak || 1),
   }));
-  const lines: { start: number; d: string }[] = [];
+  const lines: { start: number; end: number; d: string }[] = [];
   points.forEach(({ x, y }, i) => {
     if (y === null) return;
-    if (points[i - 1]?.y == null) lines.push({ start: x, d: `M${x},${y}` });
+    if (points[i - 1]?.y == null) lines.push({ start: x, end: x, d: `M${x},${y}` });
     else {
       const line = lines[lines.length - 1];
+      line.end = x;
       line.d += ` L${x},${y}`;
     }
   });
