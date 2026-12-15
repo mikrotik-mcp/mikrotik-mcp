@@ -229,9 +229,15 @@
   cursor: pointer;
   background: var(--glass-2);
 }
+.nl-row {
+  padding: 6px 24px 12px;
+}
+.nl-row > div:last-child {
+  border-bottom: 0;
+}
 .nl-row > div {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 15px;
   padding: 10px 0;
   border-bottom: 1px solid var(--line);

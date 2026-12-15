@@ -28,6 +28,7 @@ import { PanelScrollArea } from "../dashboard-scroll";
 import { api } from "../api";
 import { sources } from "./sources";
 import { Plot, display } from "./plot";
+import { TunnelDialog } from "./tunnel-dialog";
 import "./style.css";
 
 const json = (v: unknown) => JSON.stringify(v, null, 2);
@@ -493,7 +494,12 @@ function Workspace({
               </PanelScrollArea>
             </section>
           )}
-          <Findings key={state.serial} report={report} />
+          <Findings
+            key={state.serial}
+            report={report}
+            source={state.label}
+            tunnel={lab.id === "analyze_tunnel_performance" ? data : undefined}
+          />
         </>
       )}
       <footer className="nl-foot">
@@ -560,7 +566,15 @@ function Workspace({
     </>
   );
 }
-function Findings({ report: r }: { report: Report }) {
+function Findings({
+  report: r,
+  source,
+  tunnel,
+}: {
+  report: Report;
+  source: string;
+  tunnel?: Record<string, unknown>;
+}) {
   const [term, search] = useState("");
   const [index, focus] = useState<number>();
   const visible = r.rows
@@ -584,7 +598,7 @@ function Findings({ report: r }: { report: Report }) {
           <thead>
             <tr>
               {r.columns.map((h, i) => (
-                <th key={i}>{h}</th>
+                <th key={i}>{tunnel && h === "Drop %" ? "Change %" : h}</th>
               ))}
             </tr>
           </thead>
@@ -599,6 +613,8 @@ function Findings({ report: r }: { report: Report }) {
                       </button>
                     ) : typeof v === "string" ? (
                       v
+                    ) : tunnel && r.columns[j] === "Drop %" && v !== null ? (
+                      `${v < 0 ? "+" : ""}${display(v === 0 ? 0 : -v)}`
                     ) : (
                       display(v)
                     )}
@@ -610,24 +626,34 @@ function Findings({ report: r }: { report: Report }) {
         </table>
       </PanelScrollArea>
       {!visible.length && <p className="nl-note">No matching rows.</p>}
-      <MonitorDialog
-        open={index !== undefined}
-        onOpenChange={(open) => {
-          if (!open) focus(undefined);
-        }}
-        title={String(r.rows[index ?? 0]?.[0] ?? "Finding")}
-      >
-        {index !== undefined && (
-          <dl className="nl-row">
-            {r.columns.map((h, i) => (
-              <div key={i}>
-                <dt>{h}</dt>
-                <dd>{r.rows[index][i] ?? "Unknown"}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </MonitorDialog>
+      {tunnel && index !== undefined ? (
+        <TunnelDialog
+          data={tunnel}
+          source={source}
+          index={index}
+          visible={visible.map(({ i }) => i)}
+          select={focus}
+        />
+      ) : (
+        <MonitorDialog
+          open={index !== undefined}
+          onOpenChange={(open) => {
+            if (!open) focus(undefined);
+          }}
+          title={String(r.rows[index ?? 0]?.[0] ?? "Finding")}
+        >
+          {index !== undefined && (
+            <dl className="nl-row">
+              {r.columns.map((h, i) => (
+                <div key={i}>
+                  <dt>{h}</dt>
+                  <dd>{r.rows[index][i] ?? "Unknown"}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </MonitorDialog>
+      )}
       {r.details !== undefined && (
         <details>
           <summary>Analysis details</summary>
