@@ -6,7 +6,7 @@ import { createContext } from "../core/context";
 import { disconnectProxyUser } from "../core/proxy-client-control";
 import { ProxyFileError } from "../core/proxy-files";
 import { setInput } from "../core/proxy-policy";
-import { getDevice, listDevices, resolveDeviceName } from "../core/runtime";
+import { getDevice, listDevices, tryResolveDeviceName } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
 import {
   disconnectMtproxySessions,
@@ -367,12 +367,10 @@ export async function portalAdminRoutes(
     return reply({ error: "Not found." }, 404);
   const requested = url.searchParams.get("device");
   if (!requested) return reply({ error: "Select a router." }, 400);
-  let device: string;
-  try {
-    device = resolveDeviceName(requested);
-  } catch {
-    return reply({ error: "Unknown or disabled router." }, 404);
-  }
+  // Only a public, enabled registry key may identify the inventory under review.
+  const selected = tryResolveDeviceName(requested);
+  const device = listDevices().names.find((key) => key === selected);
+  if (!device) return reply({ error: "Unknown or disabled router." }, 404);
   try {
     guard(device);
     if (action === "analytics") {

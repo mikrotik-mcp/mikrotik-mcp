@@ -26,7 +26,8 @@ vi.mock("../../src/core/connector", () => ({ executeMikrotikCommand: vi.fn() }))
 vi.mock("../../src/core/scoped-access", () => ({ assertDeviceAccess: vi.fn() }));
 vi.mock("../../src/core/runtime", async (orig) => ({
   ...(await orig<typeof import("../../src/core/runtime")>()),
-  resolveDeviceName: (name: string) => name,
+  tryResolveDeviceName: (name: string) => name,
+  listDevices: () => ({ names: ["lab"], default: "lab" }),
 }));
 vi.mock("../../src/observability/portal-access", async (orig) => ({
   ...(await orig<typeof import("../../src/observability/portal-access")>()),
@@ -289,4 +290,10 @@ test("scoped admin can inherit an account limit and passes immutable protocol an
     (await request("revoke-issued", { protocol: "openvpn", username: "alice", id }))?.status,
   ).toBe(403);
   expect(revokePortalResource).toHaveBeenCalledTimes(1);
+});
+
+test("inventory requests reject names outside the enabled registry before querying a router", async () => {
+  const url = new URL("/api/portal-admin/matrix?device=missing", origin);
+  expect((await portalAdminRoutes(new Request(url), url))?.status).toBe(404);
+  expect(executeMikrotikCommand).not.toHaveBeenCalled();
 });
