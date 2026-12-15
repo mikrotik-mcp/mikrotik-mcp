@@ -8,6 +8,10 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Check,
+  Route,
+  CalendarClock,
+  Timer,
+  Layers3,
   ChevronRight,
   Pencil,
   Play,
@@ -26,8 +30,6 @@ import type {
 } from "../../src/bandwidth/types";
 import { api, postJson } from "./api";
 import {
-  Metric,
-  MetricStrip,
   MonitorButton,
   MonitorDialog,
   MonitorEmpty,
@@ -38,9 +40,9 @@ import {
   Segmented,
   StatusBadge,
   StatusDot,
-  Ticker,
 } from "./monitoring-ui";
 import type { Tone } from "./monitoring-ui";
+import { BandwidthLink, bandwidthMeasurement, RunBars } from "./bandwidth-link";
 import { ThroughputChart } from "./bandwidth-chart";
 import type { ThroughputPoint } from "./bandwidth-chart";
 import { FormCheck, FormField, FormSelect } from "./path-fields";
@@ -93,16 +95,7 @@ const RUN_LED: Record<BandwidthRun["status"], KitTone> = {
   interrupted: "warn",
 };
 
-/** Preserve unsuccessful or absent observations as gaps, including in comparisons. */
-export function bandwidthMeasurement(
-  run: BandwidthRun | undefined,
-  key: "txBps" | "rxBps",
-): number | null {
-  const value = run?.[key];
-  return run?.status === "ok" && typeof value === "number" && Number.isFinite(value) && value >= 0
-    ? value / 1000000
-    : null;
-}
+export { bandwidthMeasurement };
 /** Summarize retained evidence without treating failures or absent rates as measured zero. */
 export function bandwidthStatistics(runs: BandwidthRun[], key: "txBps" | "rxBps") {
   const values = runs.map((run) => bandwidthMeasurement(run, key)).filter((v) => v !== null);
@@ -115,9 +108,7 @@ export function bandwidthStatistics(runs: BandwidthRun[], key: "txBps" | "rxBps"
 }
 /** Mbps without the unit; a dash for missing evidence, never zero. */
 function mbps(value: number | null): string {
-  return value === null
-    ? "—"
-    : value.toLocaleString(undefined, { maximumFractionDigits: value < 10 ? 2 : 0 });
+  return value === null ? "—" : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 /** "14:00". */
 function clock(at: number): string {
@@ -223,6 +214,8 @@ export function BandwidthView(): ReactNode {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [hours, setHours] = useState("24");
+  const initialWindow = useRef(true);
+  const [chart, setChart] = useState("runs");
   const [notice, setNotice] = useState("");
   const [openRun, setOpenRun] = useState<string>();
   const mounted = useRef(false);
@@ -238,6 +231,11 @@ export function BandwidthView(): ReactNode {
       try {
         const result = await api<BandwidthState>("/api/bandwidth", controller.signal);
         if (mounted.current) {
+          if (initialWindow.current) {
+            initialWindow.current = false;
+            const recent = result.runs.some((run) => run.startedAt >= Date.now() - 86400000);
+            if (result.runs.length && !recent) setHours("all");
+          }
           setState(result);
           setObservedAt(Date.now());
           setPollError("");
@@ -332,45 +330,20 @@ export function BandwidthView(): ReactNode {
 
   // Header and KPI figures, from retained runs only.
   const byTime = [...runs].sort((a, b) => a.startedAt - b.startedAt);
-  const lastGood = byTime.filter((r) => bandwidthMeasurement(r, "txBps") !== null).at(-1);
-  const lastGoodTx = bandwidthMeasurement(lastGood, "txBps");
   const day = runs.filter((r) => r.startedAt >= observedAt - 86400000);
   const dayMeasured = day.filter((r) => r.status === "ok").length;
   const dayFailed = day.filter((r) => r.status === "failed" || r.status === "interrupted");
   const failedNames = [...new Set(dayFailed.map((r) => r.job.name))];
-  const lastGoodSpark = lastGood
-    ? byTime
-        .filter((r) => r.job.id === lastGood.job.id)
-        .map((r) => bandwidthMeasurement(r, "txBps"))
-        .filter((v): v is number => v !== null)
-        .slice(-8)
-    : [];
-
-  const from =
-    hours === "all"
-      ? Math.min(observedAt, ...filtered.map((r) => r.startedAt))
-      : observedAt - Number(hours) * 3600000;
-  const span = observedAt - from;
-  const axis = Array.from({ length: 7 }, (_, i) => {
-    if (i === 6) return "now";
+  // Fit All to recorded time. Idle days after the last run otherwise flatten the entire series.
+  const all = hours === "all";
+  const from = all ? (filtered[0]?.startedAt ?? observedAt) : observedAt - Number(hours) * 3600000;
+  const to = all ? (filtered.at(-1)?.startedAt ?? observedAt) : observedAt;
+  const span = to - from;
+  const axis = Array.from({ length: span === 0 ? 1 : 7 }, (_, i) => {
+    if (!all && i === 6) return "now";
     const at = from + (span * i) / 6;
     return span > 36 * 3600000 ? dayMonth(at) : clock(at);
   });
-
-  const heading = !state ? undefined : (
-    <>
-      {jobs.length === 0
-        ? "No saved tests yet."
-        : `${jobs.length} saved ${jobs.length === 1 ? "test" : "tests"}.`}{" "}
-      {lastGoodTx !== null ? (
-        <>
-          <span className="s">{mbps(lastGoodTx)} Mbps</span> on the last good run.
-        </>
-      ) : (
-        "No good run yet."
-      )}
-    </>
-  );
 
   const runJob = confirmation?.kind === "run" ? confirmation.job : undefined;
   const deleteJob = confirmation?.kind === "delete" ? confirmation.job : undefined;
@@ -477,9 +450,8 @@ export function BandwidthView(): ReactNode {
   return (
     <div className="bw-page">
       <PageIntro
-        eyebrow="Tunnel bandwidth"
-        heading={heading}
-        lead={`Save bounded tests, compare source TX and RX, and review retained history. History refreshes every 5 seconds without touching a router. Concurrency: ${state?.concurrency ?? "…"}.`}
+        heading="Tunnel bandwidth"
+        lead="Compare recorded traffic between routers. History refreshes every 5 seconds."
         actions={
           <MonitorButton
             variant="primary"
@@ -491,11 +463,6 @@ export function BandwidthView(): ReactNode {
           </MonitorButton>
         }
       />
-      <MonitorNote tone="warn" icon={<TriangleAlert aria-hidden="true" />}>
-        <b>Tests generate traffic.</b> They can disrupt service or load the CPU. Source interface
-        and address describe the expected main IPv4 route; the path is not forced. This page never
-        changes the bandwidth server or firewall.
-      </MonitorNote>
       {(error || pollError) && (
         <MonitorNote tone="bad" role="alert">
           {error || pollError}
@@ -515,50 +482,40 @@ export function BandwidthView(): ReactNode {
       )}
       {state && (
         <>
-          <MetricStrip label="Bandwidth summary" minCell={200}>
-            <Metric
-              label="Saved tests"
-              value={<Ticker value={jobs.length} format={(n) => String(Math.round(n))} />}
-              hint={`${jobs.filter((j) => j.enabled).length} on a schedule`}
-            />
-            <Metric
-              label="Runs in 24 h"
-              value={<Ticker value={day.length} format={(n) => String(Math.round(n))} />}
-              hint={`${dayMeasured} measured`}
-            />
-            <Metric
-              label="Failed or interrupted"
-              value={<Ticker value={dayFailed.length} format={(n) => String(Math.round(n))} />}
-              hint={failedNames.length ? failedNames.join(", ") : "None in 24 h"}
-              tone={dayFailed.length ? "bad" : "default"}
-            />
-            <Metric
-              label="Latest source TX"
-              value={
-                lastGoodTx === null ? (
-                  "—"
-                ) : (
-                  <>
-                    {mbps(lastGoodTx)}
-                    <small>Mbps</small>
-                  </>
-                )
-              }
-              hint={
-                lastGood
-                  ? `${lastGood.job.name} · ${stamp(lastGood.startedAt, observedAt)}`
-                  : "No measured run yet"
-              }
-              spark={lastGoodSpark}
-            />
-          </MetricStrip>
-
+          <BandwidthLink
+            runs={filtered}
+            preview={jobs.find((job) => !selected.length || selected.includes(job.id))}
+            onOpen={setOpenRun}
+          />
+          <div className="bw-tally" role="group" aria-label="Bandwidth summary">
+            <span>
+              <Layers3 />
+              Saved tests <b>{jobs.length}</b>
+            </span>
+            <span>
+              <CalendarClock />
+              Scheduled <b>{jobs.filter((j) => j.enabled).length}</b>
+            </span>
+            <span title={`${dayMeasured} completed`}>
+              <Timer />
+              Runs in 24 h <b>{day.length}</b>
+            </span>
+            <span title={failedNames.join(", ")} data-alert={dayFailed.length > 0}>
+              <TriangleAlert />
+              Failed or interrupted · 24 h <b>{dayFailed.length}</b>
+            </span>
+            <span>
+              <Route />
+              Slots in use{" "}
+              <b>
+                {runs.filter((r) => r.status === "running").length} / {state.concurrency}
+              </b>
+            </span>
+          </div>
           <section className="bw-tests" aria-label="Saved bandwidth tests">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[14px] font-semibold text-foreground">Saved tests</h2>
-              <span className="monitor-hint">
-                Run asks you to confirm the traffic impact first.
-              </span>
+              <h2 className="bw-section-title">Saved tests</h2>
+              <span className="monitor-hint">Manual runs require confirmation.</span>
             </div>
             {!jobs.length ? (
               <div className="glass">
@@ -585,38 +542,47 @@ export function BandwidthView(): ReactNode {
                   const running = runs.some((r) => r.job.id === job.id && r.status === "running");
                   return (
                     <article key={job.id} className="glass bw-test">
-                      <div className="flex items-center gap-2">
-                        <b className="min-w-0 flex-1 truncate font-mono text-[13px] font-bold text-foreground">
-                          {job.name}
-                        </b>
-                        {latest && (
-                          <StatusBadge
-                            tone={RUN_TONE[latest.status]}
-                            pulse={latest.status === "running"}
-                          >
-                            {latest.status === "ok"
-                              ? `ok · ${clock(latest.startedAt)}`
-                              : latest.status}
-                          </StatusBadge>
-                        )}
+                      <span className="bw-route-icon">
+                        <Route />
+                      </span>
+                      <div className="bw-job-info">
+                        <div>
+                          <b>{job.name}</b>
+                          {latest && (
+                            <StatusBadge
+                              tone={RUN_TONE[latest.status]}
+                              pulse={latest.status === "running"}
+                            >
+                              {latest.status === "ok" ? "Passed" : latest.status}
+                            </StatusBadge>
+                          )}
+                        </div>
+                        <span>
+                          {job.source} → {job.destination} <em>·</em> {job.sourceInterface}
+                        </span>
+                        <code>
+                          {job.sourceAddress} → {job.destinationAddress}
+                        </code>
                       </div>
-                      <span className="truncate font-mono text-[12px] text-fg-secondary">
-                        {job.source} → {job.destination}
-                      </span>
-                      <span className="truncate font-mono text-[12px] text-muted-foreground">
-                        {job.sourceInterface} · {job.sourceAddress} → {job.destinationAddress}
-                      </span>
-                      <span className="text-[13px] text-fg-secondary">
-                        {job.protocol.toUpperCase()} · {job.direction} · {job.durationSeconds} s ·{" "}
-                        {job.enabled ? (
-                          <span className="text-success">
-                            Every {job.intervalSeconds} s; next {clock(job.nextRunAt)}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">Schedule disabled</span>
-                        )}
-                      </span>
-                      <div className="flex items-center gap-1.5 pt-1">
+                      <div className="bw-job-config">
+                        <span>
+                          {job.protocol.toUpperCase()} ·{" "}
+                          {job.direction === "both"
+                            ? "TX + RX"
+                            : job.direction === "transmit"
+                              ? "TX"
+                              : "RX"}{" "}
+                          · {job.durationSeconds} s
+                        </span>
+                        <span className={job.enabled ? "text-success" : "text-muted-foreground"}>
+                          <CalendarClock size={14} />
+                          {job.enabled
+                            ? `Every ${job.intervalSeconds} s · next ${clock(job.nextRunAt)}`
+                            : "Schedule disabled"}
+                        </span>
+                        {latest && <span>Last run · {stamp(latest.startedAt, observedAt)}</span>}
+                      </div>
+                      <div className="bw-job-actions">
                         {running ? (
                           <MonitorButton
                             size="sm"
@@ -659,7 +625,6 @@ export function BandwidthView(): ReactNode {
                             Disable
                           </MonitorButton>
                         )}
-                        <span className="flex-1" />
                         <MonitorButton
                           size="sm"
                           variant="ghost"
@@ -679,35 +644,79 @@ export function BandwidthView(): ReactNode {
         </>
       )}
 
+      <div className="bw-caution">
+        <TriangleAlert size={16} aria-hidden="true" />
+        <span>
+          <b>Tests generate traffic</b> and can disrupt service or load the CPU. The expected IPv4
+          path is not forced. Tests leave firewall and bandwidth server settings unchanged.
+        </span>
+      </div>
       <MonitorPanel
-        title="Throughput history and comparison"
-        description="TX leaves the source router; RX arrives at it. Failed or missing results are gaps, never zero. Different protocols, durations or caps are not like-for-like."
+        title="Throughput history"
+        description="TX leaves the source. RX arrives at it. Different protocols, durations or caps are not like-for-like."
         extra={
-          <Segmented label="History window" value={hours} options={WINDOWS} onChange={setHours} />
+          <Segmented
+            label="History window"
+            value={hours}
+            options={WINDOWS}
+            onChange={(v) => {
+              initialWindow.current = false;
+              setHours(v);
+            }}
+          />
         }
         aria-label="Bandwidth throughput history"
       >
         <div className="flex flex-col gap-3.5">
-          {tests.size > 0 && (
-            <div role="group" aria-label="Tests" className="flex flex-wrap items-center gap-4">
-              <span className="monitor-label">Tests</span>
-              {[...tests].map(([id, name]) => (
-                <FormCheck
-                  key={id}
-                  label={name}
-                  checked={selected.includes(id)}
-                  onChange={(checked) =>
-                    setSelected((s) => (checked ? [...s, id] : s.filter((v) => v !== id)))
-                  }
-                >
-                  {name}
-                </FormCheck>
-              ))}
-              <span className="monitor-hint">None selected shows all.</span>
-            </div>
-          )}
+          <div className="bw-history-tools">
+            {tests.size > 1 && (
+              <div role="group" aria-label="Tests" className="flex flex-wrap items-center gap-4">
+                <span className="monitor-label">Tests</span>
+                {[...tests].map(([id, name]) => (
+                  <FormCheck
+                    key={id}
+                    label={name}
+                    checked={selected.includes(id)}
+                    onChange={(checked) =>
+                      setSelected((s) => (checked ? [...s, id] : s.filter((v) => v !== id)))
+                    }
+                  >
+                    {name}
+                  </FormCheck>
+                ))}
+                <span className="monitor-hint">None selected shows all.</span>
+              </div>
+            )}
+            {filtered.length > 0 && (
+              <Segmented
+                label="History chart"
+                value={chart}
+                onChange={setChart}
+                options={[
+                  { value: "runs", label: "By run" },
+                  { value: "time", label: "Timeline" },
+                ]}
+              />
+            )}
+          </div>
           {!filtered.length && (
-            <MonitorEmpty compact title="No retained runs match this selection and time window." />
+            <MonitorEmpty
+              compact
+              title="No retained runs match this selection and time window."
+              action={
+                runs.length > 0 ? (
+                  <MonitorButton
+                    size="sm"
+                    onClick={() => {
+                      setHours("all");
+                      setSelected([]);
+                    }}
+                  >
+                    Show all runs
+                  </MonitorButton>
+                ) : undefined
+              }
+            />
           )}
           {visibleTests.map(([id, name]) => {
             const testRuns = filtered.filter((r) => r.job.id === id);
@@ -729,13 +738,17 @@ export function BandwidthView(): ReactNode {
                 <b className="font-mono text-[13px] font-bold text-foreground">{name}</b>
                 <div className="bw-history">
                   <div className="flex min-w-0 flex-col gap-3.5">
-                    <ThroughputChart
-                      points={points}
-                      from={from}
-                      to={observedAt}
-                      labels={axis}
-                      drawKey={`${id}-${hours}`}
-                    />
+                    {chart === "runs" ? (
+                      <RunBars runs={testRuns} onOpen={setOpenRun} />
+                    ) : (
+                      <ThroughputChart
+                        points={points}
+                        from={from}
+                        to={to}
+                        labels={axis}
+                        drawKey={`${id}-${hours}`}
+                      />
+                    )}
                     <span className="monitor-legend">
                       <span>
                         <i className="bg-sig" />
@@ -747,7 +760,7 @@ export function BandwidthView(): ReactNode {
                       </span>
                       <span>
                         <i className="bg-destructive" />
-                        failed run · gap, not zero
+                        Failed or interrupted
                       </span>
                     </span>
                   </div>
@@ -760,8 +773,12 @@ export function BandwidthView(): ReactNode {
                           : "no run"}
                       </span>
                       <span className="bw-latest tabular-nums">
-                        {mbps(bandwidthMeasurement(latest, "txBps"))} <small>Mbps TX</small> ·{" "}
-                        {mbps(bandwidthMeasurement(latest, "rxBps"))} <small>RX</small>
+                        <span>
+                          {mbps(bandwidthMeasurement(latest, "txBps"))} <small>Mbps TX</small>
+                        </span>
+                        <span>
+                          {mbps(bandwidthMeasurement(latest, "rxBps"))} <small>Mbps RX</small>
+                        </span>
                       </span>
                       <span className="monitor-hint">
                         Successful {successes} · failed or interrupted {failures} · running{" "}
@@ -890,10 +907,18 @@ export function BandwidthView(): ReactNode {
                             </span>
                           </span>
                         </td>
-                        <td data-col="tx" className="tabular-nums">
+                        <td
+                          data-col="tx"
+                          data-missing={bandwidthMeasurement(r, "txBps") === null || undefined}
+                          className="tabular-nums"
+                        >
                           {mbps(bandwidthMeasurement(r, "txBps"))}
                         </td>
-                        <td data-col="rx" className="tabular-nums">
+                        <td
+                          data-col="rx"
+                          data-missing={bandwidthMeasurement(r, "rxBps") === null || undefined}
+                          className="tabular-nums"
+                        >
                           {mbps(bandwidthMeasurement(r, "rxBps"))}
                         </td>
                         <td data-col="loss" className="tabular-nums">

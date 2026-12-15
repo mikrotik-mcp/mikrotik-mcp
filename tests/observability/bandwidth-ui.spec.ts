@@ -556,3 +556,63 @@ test("router changes load inventory automatically, cancel stale reads and expose
     vi.unstubAllGlobals();
   }
 });
+
+test("browses archived runs without mixing directions or generating traffic and keeps manual windows", async () => {
+  const { act } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { vi } = await import("vite-plus/test");
+  const job = {
+    id: "saved",
+    name: "One link",
+    source: "east",
+    destination: "west",
+    protocol: "tcp",
+    durationSeconds: 5,
+  };
+  const startedAt = Date.now() - 3 * 86400000;
+  const runs = [
+    { id: "r1", job, startedAt, status: "failed", txBps: 80e6, rxBps: 100e6 },
+    { id: "r2", job, startedAt: startedAt + 1000, status: "ok", txBps: 0, rxBps: 16e6 },
+    { id: "r3", job, startedAt: startedAt + 2000, status: "ok", txBps: 32e6, rxBps: null },
+  ];
+  vi.useFakeTimers();
+  const fetcher = vi.fn(
+    async (_url: string) =>
+      new Response(JSON.stringify({ jobs: [job], runs, devices: [], concurrency: 1 })),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"),
+    root = createRoot(host);
+  const click = async (name: string) =>
+    act(async () => {
+      [...host.querySelectorAll("button")]
+        .find((b) => b.textContent === name || b.getAttribute("aria-label") === name)!
+        .click();
+    });
+  const rates = () => [...host.querySelectorAll(".bw-readings strong")].map((e) => e.textContent);
+  try {
+    await act(async () => root.render(createElement(BandwidthView)));
+    expect(rates()).toEqual(["32", "—"]);
+    expect(host.querySelectorAll(".bw-column")).toHaveLength(3);
+    await click("MB/s");
+    expect(rates()).toEqual(["4", "—"]);
+    await click("Earlier run");
+    expect(rates()).toEqual(["0", "2"]);
+    await click("Earlier run");
+    expect(rates()).toEqual(["—", "—"]);
+    await click("1 h");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(host.textContent).toContain("No runs in this window");
+    expect(host.querySelector(".bw-column")).toBeNull();
+    await click("Show all runs");
+    expect(host.querySelectorAll(".bw-column")).toHaveLength(3);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/api/bandwidth", "/api/bandwidth"]);
+  } finally {
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

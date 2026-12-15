@@ -1,31 +1,435 @@
-/* Tunnel Bandwidth page, after the approved board. Layout only; colours are tokens. */
-
 .bw-page {
   display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 20px;
   line-height: 21px;
-  min-width: 0;
-  flex-direction: column;
-  gap: 18px;
+  container: bandwidth / inline-size;
 }
-
-.bw-tests {
+.bw-link-panel {
+  background:
+    radial-gradient(
+      ellipse at 16% 53%,
+      color-mix(in srgb, var(--success) 10%, transparent),
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 84% 53%,
+      color-mix(in srgb, var(--chart-1) 13%, transparent),
+      transparent 44%
+    ),
+    var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.bw-link-head,
+.bw-link-head > div:first-child,
+.bw-link-foot,
+.bw-readings,
+.bw-readings span,
+.bw-ends > span,
+.bw-pager,
+.bw-pager button,
+.bw-tally,
+.bw-tally span,
+.bw-job-info > div,
+.bw-job-actions,
+.bw-job-config span,
+.bw-caution,
+.bw-job-info > span,
+.bw-route-icon {
   display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 18px;
+  align-items: center;
+  gap: 10px;
 }
+.bw-link-head,
+.bw-link-foot {
+  justify-content: space-between;
+  padding: 16px 22px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.bw-link-head > div:first-child {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  color: var(--text-secondary);
+}
+.bw-link-head strong {
+  font-weight: 550;
+  color: var(--foreground);
+}
+.bw-link-head time {
+  font: 12px var(--font-mt);
+  color: var(--text-secondary);
+}
+.bw-readings {
+  justify-content: center;
+  gap: 0;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.bw-readings > div {
+  text-align: center;
+  min-width: clamp(210px, 23cqw, 285px);
+  padding: 0 32px;
+  color: var(--success);
+}
+.bw-readings > div + div {
+  color: var(--chart-1);
+  border-left: 1px solid var(--line-2);
+}
+.bw-readings span {
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 550;
+  gap: 5px;
+}
+.bw-readings svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.4;
+}
+.bw-readings strong {
+  font-size: clamp(38px, 4.6cqw, 58px);
+  letter-spacing: -0.055em;
+  font-weight: 570;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.bw-readings small {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  color: var(--text-secondary);
+}
+.bw-art {
+  max-width: 1180px;
+  margin: -16px auto 0;
+}
+.dark .bw-conduit {
+  --bw-ink: var(--background);
+  --bw-highlight: var(--muted-foreground);
+}
+.bw-conduit {
+  --bw-ink: var(--foreground);
+  --bw-highlight: var(--text-faint);
+  --bw-dark: color-mix(in srgb, var(--bw-ink) 94%, var(--chart-1));
+  --bw-rim: color-mix(in srgb, var(--bw-highlight) 80%, var(--chart-1));
+  --bw-top: color-mix(in srgb, var(--bw-ink) 58%, var(--bw-rim));
+  --bw-base: color-mix(in srgb, var(--bw-ink) 79%, var(--bw-rim));
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.bw-packets {
+  animation: bw-transfer 1.8s linear 1;
+}
+@keyframes bw-transfer {
+  from {
+    stroke-dashoffset: 196;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bw-packets {
+    animation: none;
+  }
+}
+.bw-ends {
+  display: grid;
+  grid-template-columns: 32% 36% 32%;
+  align-items: center;
+  margin-top: -1.6%;
+  padding-bottom: 22px;
+  text-align: center;
+}
+.bw-ends > div {
+  display: grid;
+  gap: 3px;
+  padding: 0 6px;
+}
+.bw-ends b,
+.bw-run-name b,
+.bw-job-info b {
+  font-weight: 550;
+  font-size: 15px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+}
+.bw-ends span,
+.bw-pager span,
+.bw-job-info code {
+  font: 12px/1.5 var(--font-mt);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.bw-ends > span {
+  justify-self: center;
+  padding: 5px 12px;
+  border-radius: 24px;
+  background: var(--glass);
+  border: 1px solid var(--line-2);
+  gap: 8px;
+  color: var(--text-secondary);
+  max-width: 100%;
+}
+.bw-ends svg,
+.bw-caution svg {
+  flex: none;
+}
+.bw-link-foot {
+  border-top: 1px solid var(--line);
+  background: var(--glass);
+  padding-block: 14px;
+}
+.bw-run-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  align-items: baseline;
+  flex: 1;
+  min-width: 0;
+}
+.bw-run-name b {
+  font-size: 14px;
+}
+.bw-run-name span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.bw-pager {
+  gap: 4px;
+}
+.bw-pager span {
+  min-width: 60px;
+  text-align: center;
+  white-space: nowrap;
+}
+.bw-pager button {
+  justify-content: center;
+  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  color: var(--text-secondary);
+  background: var(--glass-2);
+  border: 1px solid var(--line);
+}
+.bw-pager button:enabled {
+  cursor: pointer;
+}
+.bw-pager button:enabled:hover {
+  color: var(--foreground);
+  border-color: var(--line-2);
+  background: var(--accent);
+}
+.bw-pager button:focus-visible {
+  outline: 2px solid var(--chart-1);
+}
+.bw-pager button:disabled {
+  opacity: 0.4;
+}
+.bw-pager svg,
+.bw-link-foot .monitor-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.bw-tally {
+  justify-content: space-around;
+  flex-wrap: wrap;
+  padding: 2px 0 17px;
+  border-bottom: 1px solid var(--line);
+}
+.bw-tally span {
+  color: var(--text-secondary);
+  font-size: 13px;
+  gap: 8px;
+}
+.bw-tally svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+}
+.bw-tally b {
+  font-size: 16px;
+  color: var(--foreground);
+  font-weight: 550;
+}
+.bw-tally [data-alert="true"] :is(svg, b) {
+  color: var(--destructive);
+}
+.bw-tests,
 .bw-test-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.bw-section-title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 .bw-test {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  line-height: 21px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(180px, 23%) auto;
+  gap: 20px;
+  align-items: center;
+  padding: 18px 22px;
+}
+.bw-route-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  justify-content: center;
+  background: color-mix(in srgb, var(--success) 11%, transparent);
+  color: var(--success);
+}
+.bw-route-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.bw-job-info,
+.bw-job-config {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.bw-job-info > div,
+.bw-job-info > span,
+.bw-job-actions {
+  flex-wrap: wrap;
+  gap: 2px 9px;
+}
+.bw-job-info code,
+.bw-job-config span:last-child {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.bw-job-info em {
+  color: var(--muted-foreground);
+}
+.bw-job-actions {
+  gap: 7px;
+  justify-content: flex-end;
+}
+.bw-job-config span {
+  gap: 5px;
+}
+.bw-caution {
+  align-items: flex-start;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  margin: -8px 2px 0;
+}
+.bw-caution svg {
+  color: var(--warning);
+  margin-top: 1px;
+}
+.bw-caution b {
+  font-weight: 550;
+  color: var(--foreground);
+}
+@container bandwidth (max-width:840px) {
+  .bw-test {
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+  }
+  .bw-route-icon {
+    display: none;
+  }
+  .bw-job-actions {
+    grid-column: 1/-1;
+    justify-content: flex-start;
+  }
+  .bw-tally {
+    justify-content: flex-start;
+    gap: 12px 24px;
+  }
+}
+@container bandwidth (max-width:620px) {
+  .bw-link-head,
+  .bw-link-foot {
+    padding: 14px;
+    gap: 12px;
+  }
+  .bw-link-head > div:first-child {
+    gap: 5px 8px;
+    flex: 1;
+  }
+  .bw-link-head time {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .bw-readings {
+    margin-top: 6px;
+    align-items: flex-start;
+  }
+  .bw-readings > div {
+    padding: 0 6px;
+    min-width: 0;
+    width: 50%;
+    overflow-wrap: anywhere;
+  }
+  .bw-readings strong {
+    font-size: clamp(26px, 8cqw, 37px);
+  }
+  .bw-readings small {
+    font-size: 12px;
+  }
+  .bw-art {
+    margin: 0 auto;
+  }
+  .bw-ends {
+    padding-bottom: 14px;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 0;
+  }
+  .bw-ends > span {
+    grid-column: 1/-1;
+    grid-row: 2;
+    padding: 3px 10px;
+  }
+  .bw-ends b {
+    font-size: 13px;
+  }
+  .bw-ends span {
+    font-size: 11px;
+  }
+  .bw-run-name {
+    flex-basis: 100%;
+    flex-direction: column;
+  }
+  .bw-pager span {
+    min-width: 44px;
+  }
+  .bw-test {
+    padding: 15px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bw-job-config {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+  .bw-tally {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .bw-tally span {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .bw-tally b {
+    font-size: 14px;
+  }
 }
 
 /* A running test's button reads as a state, not a dimmed control. */
@@ -162,15 +566,11 @@
 }
 
 @media (max-width: 1099px) {
-  .bw-test-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .bw-history {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 699px) {
-  .bw-test-grid,
   .bw-pair {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -178,5 +578,241 @@
     gap: 8px;
     padding: 0 14px;
     grid-template-columns: minmax(0, 1fr) 36px 40px 40px 40px;
+  }
+}
+.bw-history-tools,
+.bw-bar-key,
+.bw-latest {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+}
+.bw-history-tools {
+  justify-content: space-between;
+}
+.bw-history-tools:empty {
+  display: none;
+}
+.bw-bar-key {
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.bw-run-plot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bw-bars {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  gap: 2px;
+  background: linear-gradient(to top, var(--chart-grid) 1px, transparent 1px) left top/100% 44px;
+  background-repeat: repeat-y;
+  height: 205px;
+  padding-bottom: 1px;
+}
+.bw-column {
+  flex: 1;
+  cursor: pointer;
+  border-radius: 9px;
+  font: 11px/1.5 var(--font-mt);
+  max-width: 120px;
+  align-items: center;
+  justify-content: flex-end;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--text-secondary);
+  container: column / inline-size;
+}
+.bw-column:hover,
+.bw-column:focus-visible {
+  background: var(--glass-2);
+}
+.bw-column:focus-visible {
+  outline: 2px solid var(--chart-1);
+}
+.bw-column > span {
+  height: 148px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 8%;
+  width: 100%;
+}
+.bw-column i {
+  position: relative;
+  width: 27%;
+  max-width: 32px;
+  font-style: normal;
+  border-radius: 4px 4px 0 0;
+  color: var(--success);
+  background: linear-gradient(currentColor, color-mix(in srgb, currentColor 34%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 50%, transparent);
+}
+.bw-column i + i {
+  color: var(--chart-1);
+}
+.bw-column i[data-zero="true"] {
+  border-top: 2px solid currentColor;
+}
+.bw-column i[data-missing="true"] {
+  color: var(--muted-foreground);
+}
+.bw-column i span {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+}
+.bw-column small {
+  display: none;
+}
+.bw-failure {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  font: 16px/1 var(--font-sans);
+  color: var(--destructive);
+  border: 1px dashed currentColor;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: 50%;
+}
+@container column (max-width:78px) {
+  .bw-column i span {
+    display: none;
+  }
+}
+@container column (max-width:42px) {
+  .bw-column time {
+    display: none;
+  }
+  .bw-column small {
+    display: block;
+    font-size: 10px;
+  }
+}
+.bw-latest span:first-child,
+.bw-runs td[data-col="tx"]:not([data-missing]) {
+  color: var(--success);
+}
+.bw-latest span:last-child,
+.bw-runs td[data-col="rx"]:not([data-missing]) {
+  color: var(--chart-1);
+}
+.bw-runs th[scope="row"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.bw-page .monitor-panel-head h2 {
+  font-size: 16px;
+}
+@container bandwidth (max-width:620px) {
+  .bw-link-head .monitor-badge {
+    display: inline-flex;
+    order: 4;
+  }
+  .bw-link-head {
+    align-items: flex-start;
+  }
+  .bw-tally span:nth-child(4) {
+    grid-column: 1/-1;
+    order: 1;
+  }
+  .bw-tally span:nth-child(4) b {
+    margin-left: 3px;
+  }
+  .bw-stats :is(th, td) {
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  .bw-stats tr {
+    gap: 4px;
+    padding-inline: 8px;
+    grid-template-columns: minmax(0, 1.65fr) repeat(4, minmax(0, 1fr));
+  }
+  .bw-latest {
+    font-size: 18px;
+  }
+  .bw-latest small {
+    font-size: 11px;
+  }
+}
+
+/* Keep both readings and the action menu visible without panning on a phone. */
+@container bandwidth (max-width: 780px) {
+  .bw-runs {
+    min-width: 0;
+  }
+  .bw-runs thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .bw-runs tbody tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "name name name name name menu"
+      "date date date status status status"
+      "tx tx rx rx loss loss"
+      "message message message message message message";
+    padding: 12px 16px;
+    gap: 6px;
+    line-height: 1.45;
+    font-size: 12px;
+  }
+  .bw-runs [data-col="test"] {
+    grid-area: name;
+  }
+  .bw-runs [data-col="started"] {
+    grid-area: date;
+  }
+  .bw-runs [data-col="status"] {
+    grid-area: status;
+    justify-self: end;
+  }
+  .bw-runs [data-col="tx"] {
+    grid-area: tx;
+  }
+  .bw-runs [data-col="rx"] {
+    grid-area: rx;
+  }
+  .bw-runs [data-col="loss"] {
+    grid-area: loss;
+  }
+  .bw-runs [data-col="tx"]::before {
+    content: "TX Mbps";
+  }
+  .bw-runs [data-col="rx"]::before {
+    content: "RX Mbps";
+  }
+  .bw-runs [data-col="loss"]::before {
+    content: "Loss";
+  }
+  .bw-runs td::before {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 11px;
+  }
+  .bw-runs [data-col="result"] {
+    grid-area: message;
+    font-size: 11px;
+  }
+  .bw-runs td:last-child {
+    grid-area: menu;
+    justify-self: end;
+  }
+  .bw-runs .kit-row-more {
+    opacity: 1;
   }
 }
