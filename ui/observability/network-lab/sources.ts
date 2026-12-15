@@ -298,16 +298,27 @@ sources.network_connectivity_matrix = {
 };
 
 sources.explain_memory_decision = {
-  label: "Load latest revision chain",
-  async load(signal) {
+  label: "Read router revisions",
+  router: true,
+  async load(signal, device) {
     const { items } = await api<MemoryPage>(
-      "/api/memory/facts?state=all&limit=100&offset=0",
+      `/api/memory/facts?state=all&limit=100&offset=0&entityName=${encodeURIComponent(device)}`,
       signal,
     );
     const recent = items.sort((a, b) => b.updatedAt - a.updatedAt)[0];
     if (!recent) throw new Error("No saved memories to inspect.");
     const revisions = await api<MemoryRevision[]>(`/api/memory/facts/${recent.id}/history`, signal);
-    const history = revisions.sort((a, b) => b.changedAt - a.changedAt).slice(0, 200);
+    const history = revisions
+      .filter((r) => r.fact.entityName === device)
+      .sort((a, b) => b.changedAt - a.changedAt);
+    if (history[0]?.fact.revision !== recent.revision)
+      history.unshift({
+        id: recent.id,
+        action: "Current record",
+        fact: recent,
+        changedAt: recent.updatedAt,
+      });
+    history.splice(200);
     const name = (i: number) =>
       `#${recent.id} · r${history[i].fact.revision} · ${history.length - i}`;
     return {
