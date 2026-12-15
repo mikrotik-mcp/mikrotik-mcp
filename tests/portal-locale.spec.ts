@@ -1,19 +1,15 @@
-import type { HTMLButtonElement } from "happy-dom";
+import type { HTMLButtonElement, Window } from "happy-dom";
 import { readFileSync } from "node:fs";
-import { Window } from "happy-dom";
+import { parsePortalShell, portalWindow } from "./utils/portal-shell";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 const assets = new URL("../deployments/portal/crates/gateway/central/", import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, assets), "utf8");
-const shell = read("index.html").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
 const windows: Window[] = [];
 const storageKey = "proxy-portal-language";
 
 function open(languages: string[], saved?: string, denyStorage = false) {
-  const win = new Window({
-    url: "https://portal.example/",
-    settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true },
-  });
+  const win = portalWindow();
   windows.push(win);
   Object.defineProperty(win.navigator, "languages", { value: languages });
   if (saved) win.localStorage.setItem(storageKey, saved);
@@ -23,7 +19,7 @@ function open(languages: string[], saved?: string, denyStorage = false) {
         throw new Error("storage disabled");
       },
     });
-  win.document.write(shell);
+  win.document.write(parsePortalShell(win).documentElement.outerHTML);
   win.eval(read("locale.js"));
   win.eval(read("portal-app.js"));
   return win;
