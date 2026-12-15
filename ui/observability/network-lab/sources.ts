@@ -453,7 +453,7 @@ async function loadGraph(device: string, signal: AbortSignal) {
     device,
     signal,
   );
-  return { nodes, label: `Live · scoped${skipped ? " · " + skipped + " omissions" : ""}` };
+  return { nodes, label: `Live · scoped${skipped ? ` · ${skipped} omissions` : ""}` };
 }
 sources.trace_config_dependencies = {
   router: true,
@@ -461,5 +461,26 @@ sources.trace_config_dependencies = {
   async load(signal, device) {
     const { nodes, label } = await loadGraph(device, signal);
     return observe({ nodes }, label);
+  },
+};
+sources.assess_change_impact = {
+  router: true,
+  label: "Read affected objects",
+  async load(signal, device) {
+    const { nodes, label } = await loadGraph(device, signal);
+    const count = (name: string) =>
+      nodes.reduce((n, r) => n + Number(r.requires.includes(name)), 0);
+    const first = [...nodes].sort((a, b) => count(b.name) - count(a.name))[0];
+    return observe(
+      {
+        nodes,
+        changes: [first.name],
+        checks: [
+          { name: "Management after change", result: "unknown" },
+          { name: "Client connectivity", result: "unknown" },
+        ],
+      },
+      label,
+    );
   },
 };

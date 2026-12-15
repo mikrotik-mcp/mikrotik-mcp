@@ -274,7 +274,7 @@ function Workspace({ lab }: { lab: Lab }) {
             )}
           </div>
           <p className="nl-note">
-            Local .rsc analysis · Active interfaces, routes, lists and rules only. Numeric next hops
+            Scoped graph · Interfaces, default routes, lists and routing rules. Numeric next hops
             and dynamic references need manual review. Use Edit inputs to refine the graph.
           </p>
         </section>
