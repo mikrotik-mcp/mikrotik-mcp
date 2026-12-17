@@ -59,6 +59,14 @@ export type Snapshot = {
   source: string;
   models: Model[];
   rss: number;
+  resources?: {
+    cores: number;
+    idle: number;
+    available: number;
+    limit: number;
+    memory: number;
+    tools: number;
+  };
   free: number | null;
   toolSearch: boolean;
   tools: { status: string; done: number; total: number; profile?: string };
@@ -133,6 +141,29 @@ export function useSnapshot<T>(path: string | null, live = true, revision = 0) {
   }, [refresh, live, path, revision, cancel]);
   return { data, error, refresh };
 }
+function IndexWorkers({ resources }: { resources: NonNullable<Snapshot["resources"]> }) {
+  const { memory, tools, idle, cores, limit, available } = resources;
+  return (
+    <div className="ms-workers" aria-label="Local indexing" role="group">
+      <strong>
+        <Cpu size={15} /> Auto · {memory + tools}/{limit} workers
+      </strong>
+      <span className="ms-worker-slots" aria-hidden="true">
+        {Array.from({ length: limit }, (_, i) => (
+          <i key={i} data-job={i < memory ? "memory" : i < memory + tools ? "tools" : "idle"} />
+        ))}
+      </span>
+      <span>
+        Memory {memory} · Catalog {tools}
+      </span>
+      <span className="ms-idle-cpu">
+        Idle CPU {idle.toFixed(1)}/{cores} cores
+      </span>
+      <span>Available RAM ≈ {mb(available)}</span>
+    </div>
+  );
+}
+
 function Metric({ label, value }: { label: string; value: string | number }) {
   return (
     <div>
@@ -317,6 +348,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
         }
       >
         <SetupPanel data={data} busy={busy} run={run} />
+        {data.resources && <IndexWorkers resources={data.resources} />}
         <div className="me-health">
           <div className="me-metrics">
             <Metric label={building ? "Building" : "Indexed"} value={focus?.indexed ?? 0} />

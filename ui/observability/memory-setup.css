@@ -13,6 +13,44 @@
   text-transform: uppercase;
   letter-spacing: 0.13em;
 }
+.ms-workers,
+.ms-workers strong,
+.ms-worker-slots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ms-workers {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-top: 16px;
+  color: var(--text-secondary);
+  font: 11.5px/1.5 var(--font-mt);
+  font-variant-numeric: tabular-nums;
+}
+.ms-workers strong {
+  color: var(--foreground);
+}
+.ms-idle-cpu {
+  margin-inline-start: auto;
+}
+.ms-worker-slots i {
+  width: 14px;
+  height: 7px;
+  background: var(--line-2);
+  border-radius: 2px;
+}
+.ms-worker-slots i[data-job="memory"] {
+  background: var(--sig);
+}
+.ms-worker-slots i[data-job="tools"] {
+  background: var(--foreground);
+}
+@container memory (max-width:760px) {
+  .ms-idle-cpu {
+    margin-inline-start: 0;
+  }
+}
 .ms-page .me-health {
   padding: 20px 0 2px;
 }

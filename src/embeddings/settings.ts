@@ -7,7 +7,7 @@ export type Profile = (typeof profiles)[number];
 
 /** Only an administrator can opt in to an external provider per corpus. */
 export const EngineSchema = z.strictObject({
-  // Both indexes share the same multilingual worker, leaving the second slot for reranking.
+  // Both indexes can share a model and its pool of inference workers.
   profile: z.enum(profiles).default("bge"),
   toolProfile: z.enum(profiles).default("bge"),
   allowCloudMemory: z.boolean().default(false),
@@ -36,6 +36,7 @@ export const EngineSchema = z.strictObject({
 });
 export type EngineSettings = z.infer<typeof EngineSchema>;
 export const defaults = EngineSchema.parse({});
+
 export function validateProviders(s: EngineSettings) {
   if (
     (s.profile === "openai" && !s.allowCloudMemory) ||

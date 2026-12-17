@@ -1,10 +1,11 @@
 /// <reference types="bun" />
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getConfig, setConfig } from "../../src/core/runtime";
+import * as host from "../../src/embeddings/capacity";
 import { dimensions } from "../../src/embeddings/runtime";
 import type { embed } from "../../src/embeddings/runtime";
 import { EngineSchema } from "../../src/embeddings/settings";
@@ -15,7 +16,7 @@ import type { MemoryStore } from "../../src/memory/store";
 let previous: ReturnType<typeof getConfig>;
 const stores: MemoryStore[] = [];
 let dir: string, path: string;
-function configure(profile = "mini", batchSize = 32) {
+function configure(profile = "mini", batchSize = 32, workerLimit = 2) {
   setConfig({
     ...previous,
     memory: {
@@ -23,6 +24,7 @@ function configure(profile = "mini", batchSize = 32) {
       engine: EngineSchema.parse({
         profile,
         batchSize,
+        workerLimit,
         candidates: 7,
         rerank: false,
         downloads: false,
@@ -71,6 +73,49 @@ function seed(s: MemoryStore, count = 1) {
     s.remember(RememberSchema.parse({ entityName: "east", content: `sensor ${i}` })),
   );
 }
+
+test("parallel leases keep vector order and retry only a malformed sibling batch", async () => {
+  configure("mini", 2, 2);
+  const sampling = spyOn(host, "sampleHost").mockReturnValue({
+    cores: 8,
+    idle: 7,
+    available: 8 * 2 ** 30,
+    total: 16 * 2 ** 30,
+  });
+  const first = Promise.withResolvers<Float32Array[]>();
+  const calls: string[][] = [];
+  try {
+    const s = await open(async (_, texts) => {
+      calls.push(texts);
+      return calls.length === 1 ? first.promise : [vector()];
+    });
+    seed(s, 4);
+    const pending = s.index.drain();
+    expect(calls).toEqual([
+      ["sensor 0", "sensor 1"],
+      ["sensor 2", "sensor 3"],
+    ]);
+    first.resolve([vector(0.8), vector(0.7)]);
+    await pending;
+    const db = new Database(path);
+    try {
+      expect(db.query("SELECT attempts,lease FROM embedding_jobs ORDER BY id").all()).toEqual([
+        { attempts: 1, lease: null },
+        { attempts: 1, lease: null },
+      ]);
+      expect(s.index.status().generations[0]).toMatchObject({
+        indexed: 2,
+        pending: 2,
+        state: "building",
+      });
+    } finally {
+      db.close();
+    }
+  } finally {
+    first.resolve([]);
+    sampling.mockRestore();
+  }
+});
 
 test("global top-k agrees with an independent oracle across two SQLite scan boundaries", async () => {
   // The last page has one row. The three boundary IDs must all survive top-k eviction.
@@ -189,7 +234,7 @@ test("a cancelled in-flight build cannot publish into its replacement", async ()
 });
 
 test("model swap keeps the old generation until complete, invalidates a late query and survives rollback", async () => {
-  configure("mini", 2);
+  configure("mini", 2, 1);
   const gate = Promise.withResolvers<void>();
   const s = await open(async (profile, texts, corpus) => {
     if (profile === "mini" && texts[0] === query.query) await gate.promise;
@@ -199,7 +244,7 @@ test("model swap keeps the old generation until complete, invalidates a late que
   await s.index.drain();
   await s.index.drain();
   const pending = s.search(query);
-  configure("bge", 2);
+  configure("bge", 2, 1);
   s.index.control("rebuild");
   await s.index.drain();
   expect(s.index.status()).toMatchObject({

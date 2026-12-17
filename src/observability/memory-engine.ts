@@ -11,6 +11,7 @@ import {
   cancelInstall,
   catalog,
   home,
+  indexResources,
   install,
   local,
   release,
@@ -94,6 +95,7 @@ export async function engineRoutes(
         toolSearch: cfg.mcp.semanticSearch,
         free: await disk(),
         rss: process.memoryUsage().rss,
+        resources: indexResources(),
       });
     }
     if (!cfg.memory.enabled) return json({ error: "Memory is disabled." }, 503);

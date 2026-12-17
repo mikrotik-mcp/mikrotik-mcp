@@ -57,6 +57,7 @@ beforeEach(() => {
         tools: { status: "idle", done: 0, total: 0 },
         toolSearch: true,
         rss: 1000000,
+        resources: { cores: 8, idle: 5.2, available: 6400000000, limit: 3, tools: 1, memory: 1 },
       };
     if (path === "/api/memory/journal") return { events: [], pairs: [], archive: [], lessons: [] };
     if (path === "/api/memory/summary")
@@ -445,6 +446,10 @@ test("memory administration distinguishes unavailable vectors from an empty jour
   await click(button("Models & indexes"));
   expect(host.textContent).toContain("Keyword search remains available");
   expect(host.textContent).toContain("Rebuild catalog");
+  expect(host.textContent).toContain("Auto · 2/3 workers");
+  expect(host.textContent).toContain("Idle CPU 5.2/8 cores");
+  expect(host.textContent).toContain("Available RAM ≈ 6.40 GB");
+  expect(host.querySelectorAll(".ms-worker-slots i")).toHaveLength(3);
   await click(button("Knowledge library"));
   await click(button("Journal & review"));
   expect(host.textContent).toContain("No matching events");

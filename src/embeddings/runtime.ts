@@ -1,5 +1,6 @@
-import { transferStats } from "./transfer";
+import { capacity, sampleHost } from "./capacity";
 import type { Transfer } from "./transfer";
+import { transferStats } from "./transfer";
 import { notifyIndex } from "./events";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, renameSync, statSync } from "node:fs";
@@ -15,6 +16,9 @@ import { defaults, localProfiles } from "./settings";
 import { PROJECT_ROOT } from "../paths";
 
 type Runner = {
+  key: LocalProfile;
+  cold: boolean;
+  indexing?: "memory" | "tools";
   worker: Worker & { ref(): void; unref(): void };
   last: number;
   pending: number;
@@ -22,7 +26,9 @@ type Runner = {
   idle?: ReturnType<typeof setTimeout>;
   reject?: (reason: Error) => void;
 };
-const workers = new Map<LocalProfile, Runner>();
+const workers = new Set<Runner>();
+const matching = (key: LocalProfile) => [...workers].filter((w) => w.key === key);
+const busy = (key: LocalProfile) => matching(key).some((w) => w.pending);
 export const settings = (): EngineSettings => getConfig()?.memory?.engine ?? defaults;
 export const home = () =>
   process.env.MIKROTIK_MODELS_DIR || join(homedir(), ".mikrotik-mcp", "models");
@@ -56,6 +62,49 @@ export function ready(key: Profile, corpus: "memory" | "tools") {
 
 const bytes = (key: LocalProfile) =>
   Object.values(models[key].files).reduce((n, f) => n + f.size, 0);
+const estimate = (key: LocalProfile) => 4 * bytes(key);
+const loadingBytes = () => [...workers].reduce((n, w) => n + (w.cold ? estimate(w.key) : 0), 0);
+
+export function indexResources() {
+  const { idle, cores, available } = sampleHost();
+  return {
+    cores,
+    idle,
+    available,
+    limit: settings().workerLimit,
+    memory: [...workers].filter((w) => w.indexing === "memory").length,
+    tools: [...workers].filter((w) => w.indexing === "tools").length,
+  };
+}
+
+/** Both producers acquire capacity before claiming work. Dispatch synchronously
+ * so the next producer sees pending workers and outstanding cold allocations. */
+export async function indexWindow(
+  key: Profile,
+  dispatch: (width: number) => Promise<void>,
+  current: () => boolean,
+) {
+  if (key === "openai" || key === "ollama") {
+    if (current()) await dispatch(1);
+    return;
+  }
+  while (current()) {
+    const running = [...workers].filter((w) => w.pending);
+    const { workerLimit, ramMB } = settings();
+    const width = capacity(sampleHost(), {
+      limit: workerLimit,
+      ramMB,
+      busy: running.length,
+      warm: matching(key).filter((w) => !w.pending).length,
+      loadingBytes: loadingBytes(),
+      modelBytes: estimate(key),
+      rss: process.memoryUsage().rss,
+    });
+    if (width > 0) return dispatch(width);
+    await Promise.race(running.map((w) => w.chain));
+  }
+}
+
 const jobs = new Map<LocalProfile, Transfer>();
 let controller: AbortController | undefined;
 const removing = new Set<LocalProfile>();
@@ -72,7 +121,7 @@ export function catalog() {
       installed: installed(key),
       present: existsSync(folder(key)),
       removing: removing.has(key),
-      warm: workers.has(key),
+      warm: matching(key).length > 0,
       job: job ? { ...job, ...transferStats(job) } : undefined,
     };
   });
@@ -159,7 +208,7 @@ export async function install(
       if (replace) renameSync(previous, dir);
       throw error;
     }
-    if (!workers.get(key)?.pending) release(key);
+    if (!busy(key)) release(key);
     if (replace)
       await rm(previous, { recursive: true, force: true }).catch(() => {
         job.error = "Installed successfully. Could not clear the previous files.";
@@ -188,9 +237,11 @@ export async function install(
 }
 
 export function release(key: LocalProfile) {
-  const item = workers.get(key);
-  if (!item) return;
-  workers.delete(key);
+  for (const item of matching(key)) stop(item);
+}
+
+function stop(item: Runner) {
+  if (!workers.delete(item)) return;
   notifyIndex();
   clearTimeout(item.idle);
   item.worker.terminate();
@@ -199,7 +250,7 @@ export function release(key: LocalProfile) {
 
 export async function removeModel(key: LocalProfile) {
   if (jobs.get(key)?.status === "running") throw new Error("Cancel the installation first");
-  if (removing.has(key) || workers.get(key)?.pending) throw new Error("Model busy");
+  if (removing.has(key) || busy(key)) throw new Error("Model busy");
   removing.add(key);
   try {
     release(key);
@@ -216,22 +267,27 @@ function start(key: LocalProfile): Runner {
   const { ramMB, workerLimit } = settings();
   // Admission only. WASM activation buffers also depend on sequence length and batch size.
   const overBudget = () =>
-    ramMB > 0 && process.memoryUsage().rss + bytes(key) * 4 > ramMB * 1048576;
+    ramMB > 0 && process.memoryUsage().rss + loadingBytes() + estimate(key) > ramMB * 1048576;
   while (workers.size >= workerLimit || overBudget()) {
     if (!workers.size) throw new Error("Model memory budget exceeded");
-    const idle = [...workers]
-      .filter(([, v]) => !v.pending)
-      .sort((a, b) => a[1].last - b[1].last)[0];
+    const idle = [...workers].filter((v) => !v.pending).sort((a, b) => a.last - b.last)[0];
     if (!idle) throw new Error("Model workers busy");
-    release(idle[0]);
+    stop(idle);
   }
   const file = join(
     PROJECT_ROOT,
     import.meta.url.endsWith(".ts") ? "src/embedding-worker.ts" : "dist/embedding-worker.js",
   );
   const worker = new Worker(file, { smol: true }) as Runner["worker"];
-  const entry = { worker, last: Date.now(), pending: 0, chain: Promise.resolve() };
-  workers.set(key, entry);
+  const entry: Runner = {
+    key,
+    cold: true,
+    worker,
+    last: Date.now(),
+    pending: 0,
+    chain: Promise.resolve(),
+  };
+  workers.add(entry);
   notifyIndex();
   return entry;
 }
@@ -242,20 +298,33 @@ export async function local(
   texts: string[],
   pairs?: string[],
   pixels?: Uint8Array,
+  indexing?: "memory" | "tools",
 ) {
-  const r = workers.get(key) ?? start(key);
+  // An interactive query or reranker may need a different model while all slots
+  // are occupied by replicas. Let it take the next free slot before more batches.
+  if (!indexing && !matching(key).length && workers.size >= settings().workerLimit) {
+    const running = [...workers].filter((w) => w.indexing);
+    if (running.length && [...workers].every((w) => w.pending))
+      await bounded(Promise.race(running.map((w) => w.chain)));
+  }
+  const existing = matching(key).sort((a, b) => a.pending - b.pending)[0];
+  const r = existing && (!indexing || !existing.pending) ? existing : start(key);
   if (r.pending >= 16) throw new Error("Embedding queue full");
   clearTimeout(r.idle);
   r.pending++;
+  if (indexing) {
+    r.indexing = indexing;
+    notifyIndex();
+  }
   r.worker.ref();
   const task = r.chain.then(
     () =>
       new Promise<Float32Array[]>((resolve, reject) => {
-        if (workers.get(key) !== r) {
+        if (!workers.has(r)) {
           reject(new Error("Model unloaded"));
           return;
         }
-        const timer = setTimeout(() => release(key), 120000);
+        const timer = setTimeout(() => stop(r), 120000);
         r.reject = (err) => {
           clearTimeout(timer);
           reject(err);
@@ -264,10 +333,13 @@ export async function local(
           clearTimeout(timer);
           if (data.error) {
             reject(new Error("Local inference failed"));
-            release(key);
-          } else resolve(data.vectors);
+            stop(r);
+          } else {
+            r.cold = false;
+            resolve(data.vectors);
+          }
         };
-        r.worker.onerror = () => release(key);
+        r.worker.onerror = () => stop(r);
         r.worker.postMessage({ profile: key, dir: folder(key), texts, pairs, pixels });
       }),
   );
@@ -279,10 +351,16 @@ export async function local(
     return await task;
   } finally {
     r.pending--;
+    if (indexing) {
+      r.indexing = undefined;
+      notifyIndex();
+    }
     r.last = Date.now();
-    if (!r.pending && workers.get(key) === r) {
+    if (!r.pending && workers.has(r)) {
       r.worker.unref();
-      r.idle = setTimeout(() => release(key), settings().idleSeconds * 1000);
+      // Retire surplus replicas promptly when a rebuild finishes.
+      const ttl = matching(key)[0] === r ? settings().idleSeconds : 10;
+      r.idle = setTimeout(() => stop(r), ttl * 1000);
       r.idle.unref();
     }
   }
@@ -295,9 +373,15 @@ export function unit(input: number[] | Float32Array, dim: number) {
   return Float32Array.from(input, (x) => x / norm);
 }
 
-export async function embed(key: Profile, texts: string[], corpus: "memory" | "tools") {
+export async function embed(
+  key: Profile,
+  texts: string[],
+  corpus: "memory" | "tools",
+  indexing = false,
+) {
   if (!ready(key, corpus)) throw new Error("Model unavailable");
-  if (key !== "openai" && key !== "ollama") return local(key, texts);
+  if (key !== "openai" && key !== "ollama")
+    return local(key, texts, undefined, undefined, indexing ? corpus : undefined);
   const cloud = key === "openai";
   if (cloud) for (const text of texts) assertMemorySafe(text);
   const response = await fetch(

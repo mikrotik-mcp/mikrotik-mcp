@@ -11,6 +11,7 @@ import {
   startSemanticIndex,
   toolIndexStatus,
 } from "../src/core/tool-semantic";
+import * as host from "../src/embeddings/capacity";
 import { embed, dimensions } from "../src/embeddings/runtime";
 import { moduleCatalog } from "../src/tools";
 import { semanticDocs, toolGatewayTools } from "../src/tools/tool-gateway";
@@ -59,6 +60,43 @@ afterEach(() => {
   setConfig(original);
   vi.unstubAllEnvs();
   rmSync(dir, { recursive: true, force: true });
+});
+
+test("out-of-order parallel completions reproduce the serial catalog byte for byte", async () => {
+  const sample = vi.spyOn(host, "sampleHost").mockReturnValue({
+    cores: 8,
+    idle: 7,
+    available: 8 * 2 ** 30,
+    total: 16 * 2 ** 30,
+  });
+  const config = getConfig();
+  const engine = config.memory.engine!;
+  const first = Promise.withResolvers<Float32Array[]>();
+  try {
+    setConfig({
+      ...config,
+      memory: { ...config.memory, engine: { ...engine, batchSize: 1, workerLimit: 1 } },
+    });
+    await startSemanticIndex(docs, undefined, true);
+    const serial = readFileSync(cache);
+    setConfig({
+      ...config,
+      memory: { ...config.memory, engine: { ...engine, batchSize: 1, workerLimit: 2 } },
+    });
+    encode.mockClear().mockReturnValueOnce(first.promise);
+    const parallel = startSemanticIndex(docs, undefined, true);
+    expect(encode).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+    expect(toolIndexStatus()).toMatchObject({ status: "building", done: 1 });
+    first.resolve([basis(0)]);
+    await parallel;
+    expect(toolIndexStatus()).toMatchObject({ status: "ready", done: 2 });
+    expect(readFileSync(cache)).toEqual(serial);
+    expect((await semanticRank("Routes", 1))?.[0].name).toBe("list_routes");
+  } finally {
+    first.resolve([]);
+    sample.mockRestore();
+  }
 });
 
 test("disk cache binds ordered names, embedding text and model identity even at the same dimension", async () => {

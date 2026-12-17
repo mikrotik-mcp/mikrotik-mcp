@@ -6,12 +6,13 @@ import {
   dot,
   embed,
   fingerprint,
+  indexWindow,
   ready,
   settings,
   validEmbedding,
 } from "../embeddings/runtime";
-import { profiles } from "../embeddings/settings";
 import type { Profile } from "../embeddings/settings";
+import { profiles } from "../embeddings/settings";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -137,17 +138,35 @@ export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed,
     const cached = force || testEmbed ? null : loadCache(key, docs.length, dim);
     const vectors = cached ?? new Float32Array(docs.length * dim);
     if (!cached) {
-      for (let i = 0; i < texts.length; i += batchSize) {
-        if (id !== generation) return;
-        const batch = texts.slice(i, i + batchSize);
-        const rows = await run(batch);
-        if (id !== generation) return;
-        if (rows.length !== batch.length) throw new Error("Incomplete embedding batch");
-        for (const v of rows) {
-          if (!validEmbedding(v, dim)) throw new Error("Invalid catalog embedding");
-          vectors.set(v, active.done++ * dim);
-        }
-        notifyIndex();
+      const current = () => id === generation;
+      for (let offset = 0; offset < texts.length && current();) {
+        await indexWindow(
+          profile,
+          async (width) => {
+            const batches: Promise<void>[] = [];
+            // Keep the original batch boundaries, even as the concurrency limit changes.
+            for (let slot = 0; slot < width && offset < texts.length; slot++) {
+              const start = offset;
+              const batch = texts.slice(start, start + batchSize);
+              offset += batch.length;
+              const encoded = testEmbed ? run(batch) : embed(profile, batch, "tools", true);
+              batches.push(
+                encoded.then((rows) => {
+                  if (!current() || active.status !== "building") return;
+                  if (rows.length !== batch.length) throw new Error("Incomplete embedding batch");
+                  for (const [i, v] of rows.entries()) {
+                    if (!validEmbedding(v, dim)) throw new Error("Invalid catalog embedding");
+                    vectors.set(v, (start + i) * dim);
+                  }
+                  active.done += rows.length;
+                  notifyIndex();
+                }),
+              );
+            }
+            await Promise.all(batches);
+          },
+          current,
+        );
         await new Promise((resolve) => setImmediate(resolve));
       }
       if (id !== generation) return;

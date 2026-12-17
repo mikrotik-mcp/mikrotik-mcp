@@ -7,6 +7,7 @@ import {
   dot,
   embed,
   fingerprint,
+  indexWindow,
   installed,
   local,
   ready,
@@ -332,13 +333,66 @@ export class MemoryIndex {
       .query("SELECT ts/1000.0 ts,component FROM memory_errors WHERE ts>=? ORDER BY ts DESC")
       .all(Date.now() - hours * 3600000) as { ts: number; component: string }[];
   }
+  private claim(gen: number, width: number) {
+    const { batchSize } = settings();
+    return this.db
+      .transaction(() => {
+        const now = Date.now();
+        const rows = this.db
+          .query(`SELECT o.id,o.revision,o.content,o.entity_name,o.kind FROM embedding_jobs j JOIN observations o ON j.id=o.id
+ WHERE j.gen=? AND j.attempts<4 AND j.due<=? ORDER BY j.due,j.id LIMIT ?`)
+          .all(gen, now, batchSize * width) as Job[];
+        const batches: { lease: string; jobs: Job[] }[] = [];
+        for (let i = 0; i < rows.length; i += batchSize) {
+          const jobs = rows.slice(i, i + batchSize);
+          const lease = randomUUID();
+          for (const row of jobs)
+            this.db.run("UPDATE embedding_jobs SET lease=?,due=? WHERE gen=? AND id=?", [
+              lease,
+              now + 150000,
+              gen,
+              row.id,
+            ]);
+          batches.push({ lease, jobs });
+        }
+        return batches;
+      })
+      .immediate();
+  }
+
+  private publish(gen: Generation, jobs: Job[], lease: string, rows: Float32Array[]) {
+    if (rows.length !== jobs.length) throw new Error("Embedding batch size mismatch");
+    return this.db
+      .transaction(() => {
+        let written = 0;
+        for (const [i, job] of jobs.entries()) {
+          const v = rows[i];
+          if (!validEmbedding(v, dimensions(gen.profile))) throw new Error("Invalid vector");
+          if (
+            !this.db
+              .query("DELETE FROM embedding_jobs WHERE gen=? AND id=? AND revision=? AND lease=?")
+              .run(gen.id, job.id, job.revision, lease).changes
+          )
+            continue;
+          this.db.run(
+            "INSERT OR REPLACE INTO memory_vectors(gen,id,revision,data) VALUES(?,?,?,?)",
+            [gen.id, job.id, job.revision, new Uint8Array(v.buffer, v.byteOffset, v.byteLength)],
+          );
+          this.duplicate(gen.id, job, v);
+          written++;
+        }
+        return written;
+      })
+      .immediate();
+  }
+
   async drain() {
     if (this.busy || this.closed || this.paused || settings().mode === "lexical") return;
     this.busy = true;
     let next = 0;
     try {
       for (const state of ["active", "building"]) {
-        if (this.paused || settings().mode === "lexical") break;
+        if (this.closed || this.paused || settings().mode === "lexical") break;
         const gen = this.generation(state);
         if (
           !gen ||
@@ -346,79 +400,60 @@ export class MemoryIndex {
           (this.encode === embed && !ready(gen.profile, "memory"))
         )
           continue;
-        const lease = randomUUID();
-        const jobs = this.db
-          .transaction(() => {
-            const rows = this.db
-              .query(`SELECT o.id,o.revision,o.content,o.entity_name,o.kind FROM embedding_jobs j JOIN observations o ON j.id=o.id
- WHERE j.gen=? AND j.attempts<4 AND j.due<=? ORDER BY j.due,j.id LIMIT ?`)
-              .all(gen.id, Date.now(), settings().batchSize) as Job[];
-            for (const row of rows)
-              this.db.run("UPDATE embedding_jobs SET lease=?,due=? WHERE gen=? AND id=?", [
-                lease,
-                Date.now() + 150000,
-                gen.id,
-                row.id,
-              ]);
-            return rows;
-          })
-          .immediate();
-        if (!jobs.length) {
-          if (state === "building") this.promote(gen.id);
-          const due = this.db
-            .query("SELECT min(due) due FROM embedding_jobs WHERE gen=? AND attempts<4")
-            .get(gen.id) as { due: number | null };
-          if (due.due) next = Math.min(next || 5000, Math.max(50, due.due - Date.now()));
-          continue;
-        }
-        next = 10;
-        try {
-          const inputs = jobs.map((j) => {
-            assertMemorySafe(j.content);
-            return j.content;
-          });
-          const start = performance.now();
-          const rows = await this.encode(gen.profile, inputs, "memory");
-          if (this.closed) return;
-          if (rows.length !== jobs.length) throw new Error("Embedding batch size mismatch");
-          this.db
-            .transaction(() => {
-              for (const [i, job] of jobs.entries()) {
-                const v = rows[i];
-                if (!validEmbedding(v, dimensions(gen.profile))) throw new Error("Invalid vector");
-                if (
-                  !this.db
-                    .query(
-                      "DELETE FROM embedding_jobs WHERE gen=? AND id=? AND revision=? AND lease=?",
-                    )
-                    .run(gen.id, job.id, job.revision, lease).changes
-                )
-                  continue;
-                this.db.run(
-                  "INSERT OR REPLACE INTO memory_vectors(gen,id,revision,data) VALUES(?,?,?,?)",
-                  [
-                    gen.id,
-                    job.id,
-                    job.revision,
-                    new Uint8Array(v.buffer, v.byteOffset, v.byteLength),
-                  ],
-                );
-                this.duplicate(gen.id, job, v);
-              }
-            })
-            .immediate();
-          this.rate =
-            Math.round((rows.length * 10000) / Math.max(1, performance.now() - start)) / 10;
-          if (state === "building") this.promote(gen.id);
-        } catch {
-          this.report("index");
-          if (!this.closed)
-            this.db.run(
-              "UPDATE embedding_jobs SET lease=NULL,attempts=attempts+1,due=?+(1000 << attempts) WHERE lease=?",
-              [Date.now(), lease],
+        const current = () =>
+          !this.closed &&
+          !this.paused &&
+          settings().mode !== "lexical" &&
+          this.generation(state)?.id === gen.id;
+        await indexWindow(
+          gen.profile,
+          async (width) => {
+            const batches = this.claim(gen.id, width);
+            if (!batches.length) {
+              if (state === "building") this.promote(gen.id);
+              const due = this.db
+                .query("SELECT min(due) due FROM embedding_jobs WHERE gen=? AND attempts<4")
+                .get(gen.id) as { due: number | null };
+              if (due.due) next = Math.min(next || 5000, Math.max(50, due.due - Date.now()));
+              return;
+            }
+            next = 10;
+            const start = performance.now();
+            const results = await Promise.allSettled(
+              batches.map(async ({ jobs }) => {
+                const inputs = jobs.map((job) => {
+                  assertMemorySafe(job.content);
+                  return job.content;
+                });
+                return this.encode(gen.profile, inputs, "memory", true);
+              }),
             );
-        }
+            if (this.closed) return;
+            // Duplicate detection looks at previously committed neighbors. Preserve
+            // serial insertion order even when a later worker finishes first.
+            let done = 0;
+            for (const [i, result] of results.entries()) {
+              const { jobs, lease } = batches[i];
+              try {
+                if (result.status === "rejected") throw result.reason;
+                done += this.publish(gen, jobs, lease, result.value);
+              } catch {
+                this.report("index");
+                this.db.run(
+                  "UPDATE embedding_jobs SET lease=NULL,attempts=attempts+1,due=?+(1000 << attempts) WHERE lease=?",
+                  [Date.now(), lease],
+                );
+              }
+            }
+            this.rate = Math.round((done * 10000) / Math.max(1, performance.now() - start)) / 10;
+            if (state === "building") this.promote(gen.id);
+          },
+          current,
+        );
         if (this.closed) return;
+        // A rebuild can replace a generation while it waits for a slot. Its
+        // wake-up was suppressed by busy, so revisit the new queue promptly.
+        if (!current()) next = 10;
       }
     } finally {
       this.busy = false;
