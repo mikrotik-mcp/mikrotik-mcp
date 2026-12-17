@@ -159,6 +159,15 @@ export class MemoryIndex {
     this.closed = true;
     clearTimeout(this.timer);
   }
+  deletePrevious(id: number) {
+    // A rollback or promotion can change the target while the dialog is open.
+    const { changes } = this.db
+      .query("DELETE FROM embedding_generations WHERE id=? AND state='previous'")
+      .run(id);
+    if (changes) notifyIndex();
+    return changes === 1;
+  }
+
   control(action: IndexAction) {
     this.db
       .transaction(() => {

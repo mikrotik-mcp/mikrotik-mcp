@@ -180,7 +180,12 @@ function useModelActions(data: Snapshot | undefined, refresh: () => Promise<void
     action: "remove" | "redownload";
   }>();
   const [tests, setTests] = useState<Record<string, string>>({});
-  async function run(action: string, key?: LocalProfile) {
+  async function run(
+    request: string | { action: "deletePrevious"; generationId: number; confirm: true },
+    key?: LocalProfile,
+  ) {
+    const payload = typeof request === "string" ? { action: request } : request;
+    const { action } = payload;
     const target = key ?? "index";
     if (pending.current.has(target)) return;
     pending.current.add(target);
@@ -192,7 +197,7 @@ function useModelActions(data: Snapshot | undefined, refresh: () => Promise<void
           ? { key, action }
           : action === "continue"
             ? { action, bootId: data?.setup?.bootId }
-            : { action },
+            : payload,
       );
       if (key && result.ms !== undefined)
         setTests((x) => ({ ...x, [key]: `${result.dimensions} outputs · ${result.ms} ms` }));
@@ -203,6 +208,7 @@ function useModelActions(data: Snapshot | undefined, refresh: () => Promise<void
       await refresh();
     } catch (e) {
       toast.error(message(e));
+      if (action === "deletePrevious") await refresh();
     } finally {
       pending.current.delete(target);
       setBusy((old) => ({ ...old, [target]: undefined }));
@@ -299,6 +305,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
   }
   const [filter, show] = useState<"all" | "installed" | "available">("all");
   const [downloads, selectDownloads] = useState<Model[]>();
+  const [deleteId, selectIndex] = useState<number>();
   if (error || !data)
     return (
       <MonitorPanel
@@ -310,6 +317,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
     );
   const { engine, index, tools, models } = data;
   const active = index?.generations.find((x) => x.state === "active");
+  const previous = index?.generations.find((x) => x.state === "previous");
   const building = index?.generations.find((x) => ["building", "paused"].includes(x.state));
   const focus = building ?? active;
   const visible = models.filter(
@@ -415,8 +423,19 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
             {index?.generations.map((g) => (
               <div key={g.id}>
                 <div className="me-line">
-                  <span>
+                  <span className="me-actions">
                     #{g.id} · {g.profile} · {g.state}
+                    {g.state === "previous" && (
+                      <MonitorButton
+                        size="sm"
+                        variant="ghost"
+                        icon={<Trash2 />}
+                        disabled={!!busy.index}
+                        onClick={() => selectIndex(g.id)}
+                      >
+                        Delete index
+                      </MonitorButton>
+                    )}
                   </span>
                   <code>
                     {g.indexed} / {g.indexed + g.pending}
@@ -436,9 +455,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
                   index.paused ? "resume" : "pause",
                   ...(building ? ["cancel"] : []),
                   ...(index.generations.some((x) => x.failed) ? ["retry"] : []),
-                  ...(index.generations.some((x) => x.state === "previous") && !building
-                    ? ["rollback"]
-                    : []),
+                  ...(previous && !building ? ["rollback"] : []),
                 ].map((a) => (
                   <MonitorButton
                     key={a}
@@ -684,6 +701,40 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
           })}
         </div>
       </MonitorPanel>
+      {previous && previous.id === deleteId && (
+        <MonitorDialog
+          open
+          width={460}
+          onOpenChange={(open) => {
+            if (!open) selectIndex(undefined);
+          }}
+          eyebrow="Previous memory index"
+          title={`Delete index #${previous.id} · ${previous.profile}?`}
+          description="You won’t be able to roll back to this index. Your memories, model files and active index will stay in place."
+          footer={
+            <>
+              <MonitorButton onClick={() => selectIndex(undefined)}>Keep index</MonitorButton>
+              <MonitorButton
+                variant="danger"
+                disabled={!!busy.index}
+                onClick={() => {
+                  selectIndex(undefined);
+                  void run({ action: "deletePrevious", generationId: previous.id, confirm: true });
+                }}
+              >
+                Delete permanently
+              </MonitorButton>
+            </>
+          }
+        >
+          <div className="monitor-dialog-body me-stack ms-confirm">
+            <strong>{labels[previous.profile] ?? previous.profile}</strong>
+            <span>
+              {previous.indexed} indexed · {previous.pending} pending
+            </span>
+          </div>
+        </MonitorDialog>
+      )}
       {downloads && (
         <MonitorDialog
           open

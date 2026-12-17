@@ -61,9 +61,17 @@ const modelAction = z.strictObject({
   key: z.enum(localProfiles),
   action: z.enum(["install", "redownload", "import", "test", "release", "remove", "cancel"]),
 });
-const indexAction = z.strictObject({
-  action: z.enum(["pause", "resume", "retry", "cancel", "rollback", "rebuild", "tools"]),
-});
+const indexAction = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("continue"), bootId: z.literal(bootId) }),
+  z.strictObject({
+    action: z.enum(["pause", "resume", "retry", "cancel", "rollback", "rebuild", "tools"]),
+  }),
+  z.strictObject({
+    action: z.literal("deletePrevious"),
+    generationId: z.number().int().positive(),
+    confirm: z.literal(true),
+  }),
+]);
 const changes = z.strictObject({ engine: EngineSchema, version: z.string().length(64) });
 
 /** Local administration has a closed model catalog and no user-supplied paths or providers. */
@@ -211,24 +219,26 @@ export async function engineRoutes(
       }
       return json({ ok: true });
     }
-    if (
-      route === "indexes" &&
-      z.strictObject({ action: z.literal("continue"), bootId: z.literal(bootId) }).safeParse(data)
-        .success
-    ) {
+    const command = route === "indexes" ? indexAction.parse(data) : undefined;
+    if (command?.action === "continue") {
       allowToolCalls();
       return json({ ok: true });
     }
-    if (route === "indexes" && indexAction.parse(data).action === "tools") {
+    if (command?.action === "tools") {
       if (!cfg.mcp.semanticSearch) return json({ error: "Enable mcp.semanticSearch first." }, 409);
       void rebuildTools(true).catch(notifyIndex);
       return json({ ok: true }, 202);
     }
     if (!cfg.memory.enabled) return json({ error: "Memory is disabled." }, 503);
     const { journal, index } = await getMemoryStore();
-    if (route === "indexes") {
-      const { action } = indexAction.parse(data);
-      if (action !== "tools") index.control(action);
+    if (command) {
+      if (command.action === "deletePrevious") {
+        if (!index.deletePrevious(command.generationId))
+          return json(
+            { error: "This index is no longer the previous version. Refresh and try again." },
+            409,
+          );
+      } else index.control(command.action);
       return json(index.status());
     }
     if (route === "journal") return json(journal.batch(Batch.parse(data)));

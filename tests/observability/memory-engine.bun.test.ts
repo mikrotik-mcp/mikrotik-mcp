@@ -81,6 +81,12 @@ test("dashboard separates model administration, scoped journal and versioned set
     expect((await call("indexes", { action: "pause" }, "https://outside.example")).status).toBe(
       403,
     );
+    const deletion = { action: "deletePrevious", generationId: 1 };
+    expect((await call("indexes", deletion)).status).toBe(400);
+    expect((await call("indexes", { ...deletion, generationId: 0, confirm: true })).status).toBe(
+      400,
+    );
+    expect((await call("indexes", { ...deletion, confirm: true })).status).toBe(409);
     expect((await call("indexes", { action: "pause" })).status).toBe(200);
     recordToolToMemory({
       tool: "get_system_identity",

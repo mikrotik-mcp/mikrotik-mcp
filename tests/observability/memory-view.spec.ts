@@ -1342,6 +1342,50 @@ test("model downloads run independently and selection confirms installed replace
   await act(async () => gate.resolve({}));
 });
 
+test("only the previous memory index can be deleted after explicit confirmation", async () => {
+  vi.stubGlobal("WebSocket", undefined);
+  const active = { id: 3, profile: "bge", state: "active", indexed: 104, pending: 0, failed: 0 };
+  const previous = {
+    id: 1,
+    profile: "mini",
+    state: "previous",
+    indexed: 94,
+    pending: 10,
+    failed: 0,
+  };
+  let generations = [active, previous];
+  vi.mocked(api).mockImplementation(async () => ({
+    engine: { mode: "hybrid", diskMB: 512, profile: "bge", toolProfile: "bge" },
+    models: [],
+    tools: { status: "building", done: 272, total: 1348 },
+    index: { generations, ready: true, serving: "bge" },
+    toolSearch: true,
+    rss: 1,
+  }));
+  vi.mocked(postJson).mockImplementationOnce(async () => {
+    generations = [active];
+    return { ok: true };
+  });
+  await act(async () => root.render(h(MemoryEngine, {})));
+  expect(button("Rollback")).toBeTruthy();
+  await click(button("Delete index"));
+  expect(document.body.textContent).toContain("Delete index #1 · mini?");
+  expect(document.body.textContent).toContain("MiniLM · Multilingual");
+  await click(button("Keep index"));
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Delete index"));
+  await click(button("Delete permanently"));
+  expect(postJson).toHaveBeenCalledExactlyOnceWith("/api/memory/indexes", {
+    action: "deletePrevious",
+    generationId: 1,
+    confirm: true,
+  });
+  expect(host.textContent).toContain("#3 · bge · active");
+  expect(host.textContent).not.toContain("#1 · mini");
+  expect(button("Rollback")).toBeUndefined();
+  expect(button("Delete index")).toBeUndefined();
+});
+
 test("model cards compare revisions explicitly and confirm before replacing or deleting files", async () => {
   vi.stubGlobal("WebSocket", undefined);
   const original = vi.mocked(api).getMockImplementation()!;

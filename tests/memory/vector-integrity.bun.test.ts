@@ -272,6 +272,41 @@ test("model swap keeps the old generation until complete, invalidates a late que
   expect((await reopened.search(query)).items.map((x) => x.content)).toContain("replacement");
 });
 
+test("deleting a previous index checks its identity and cascades only its vectors and jobs", async () => {
+  const s = await open();
+  seed(s, 2);
+  await s.index.drain();
+  const mini = s.index.status().generations[0].id;
+  configure("bge");
+  s.index.control("rebuild");
+  const bge = s.index.status().generations[0].id;
+  expect(s.index.deletePrevious(bge)).toBe(false);
+  await s.index.drain();
+  s.index.control("rollback");
+  // A stale confirmation for MiniLM must spare both the active and replacement previous index.
+  expect(s.index.deletePrevious(mini)).toBe(false);
+  s.index.control("rollback");
+  s.remember(RememberSchema.parse({ entityName: "east", content: "sensor 2" }));
+  expect(s.index.status().generations).toMatchObject([
+    { id: bge, state: "active", indexed: 2, pending: 1 },
+    { id: mini, state: "previous", indexed: 2, pending: 1 },
+  ]);
+  expect(s.index.deletePrevious(mini)).toBe(true);
+  expect(s.index.deletePrevious(mini)).toBe(false);
+  expect(() => s.index.control("rollback")).toThrow("No earlier index");
+  const db = new Database(path);
+  try {
+    expect(db.query("SELECT gen FROM memory_vectors").all()).toEqual([{ gen: bge }, { gen: bge }]);
+    expect(db.query("SELECT gen FROM embedding_jobs").all()).toEqual([{ gen: bge }]);
+    expect(db.query("SELECT count(*) AS n FROM observations").get()).toEqual({ n: 3 });
+  } finally {
+    db.close();
+  }
+  await s.index.drain();
+  expect(s.index.status().generations).toMatchObject([{ id: bge, state: "active", indexed: 3 }]);
+  expect((await s.search(query)).retrieval?.model).toBe("bge");
+});
+
 test("four failed attempts quarantine the entire batch, manual retry recovers after reopen", async () => {
   let fail = true;
   const s = await open(async () => (fail ? [vector(), vector(1, 10)] : [vector(), vector()]));
