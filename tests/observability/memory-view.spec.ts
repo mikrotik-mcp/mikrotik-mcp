@@ -1292,6 +1292,56 @@ test("startup prompts only for the current host boot and never downloads on its 
   }
 });
 
+test("model downloads run independently and selection confirms installed replacements", async () => {
+  vi.stubGlobal("WebSocket", undefined);
+  const model = {
+    installed: false,
+    present: false,
+    revision: "a".repeat(40),
+    repo: "test/model",
+    dim: 384,
+    bytes: 12000000,
+  };
+  vi.mocked(api).mockResolvedValue({
+    engine: { ...defaults, diskMB: 512 },
+    models: [
+      { ...model, key: "mini", installed: true, present: true },
+      { ...model, key: "english" },
+      { ...model, key: "mpnet", job: { status: "running", total: model.bytes, done: 10 } },
+    ],
+    tools: { status: "ready", done: 1, total: 1 },
+    index: null,
+    toolSearch: true,
+    rss: 1,
+  });
+  await act(async () => root.render(h(MemoryEngine, {})));
+  expect(button("Install").disabled).toBe(false);
+  expect(button("Re-download").disabled).toBe(false);
+  await click(button("Download models"));
+  expect(document.body.textContent).toContain("1 of 2 selected");
+  await click(button("Select all"));
+  expect(postJson).not.toHaveBeenCalled();
+  const gate = Promise.withResolvers<unknown>();
+  vi.mocked(postJson).mockReturnValueOnce(gate.promise);
+  await click(button("Download selected · 24.0 MB"));
+  expect(postJson).toHaveBeenCalledWith("/api/memory/models", {
+    key: "mini",
+    action: "redownload",
+  });
+  expect(postJson).toHaveBeenCalledWith("/api/memory/models", {
+    key: "english",
+    action: "install",
+  });
+  expect(postJson).toHaveBeenCalledTimes(2);
+  expect(button("Cancel").disabled).toBe(false);
+  await click(button("Cancel"));
+  expect(postJson).toHaveBeenLastCalledWith("/api/memory/models", {
+    key: "mpnet",
+    action: "cancel",
+  });
+  await act(async () => gate.resolve({}));
+});
+
 test("model cards compare revisions explicitly and confirm before replacing or deleting files", async () => {
   vi.stubGlobal("WebSocket", undefined);
   const original = vi.mocked(api).getMockImplementation()!;

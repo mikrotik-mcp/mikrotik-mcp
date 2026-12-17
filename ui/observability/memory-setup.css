@@ -439,6 +439,25 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.ms-downloads {
+  display: grid;
+  gap: 8px;
+}
+.ms-downloads .ms-download-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.ms-download-choice small,
+.ms-download-choice code {
+  display: block;
+  color: var(--text-secondary);
+  font: 11px/1.5 var(--font-mt);
+}
 .ms-versions {
   display: grid;
   gap: 7px;

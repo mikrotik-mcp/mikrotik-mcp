@@ -3,8 +3,8 @@ import type { Transfer } from "./transfer";
 import { transferStats } from "./transfer";
 import { notifyIndex } from "./events";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, renameSync, statSync } from "node:fs";
-import { mkdir, rm, statfs } from "node:fs/promises";
+import { existsSync, renameSync, statSync, statfsSync } from "node:fs";
+import { mkdir, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { getConfig } from "../core/runtime";
@@ -106,7 +106,7 @@ export async function indexWindow(
 }
 
 const jobs = new Map<LocalProfile, Transfer>();
-let controller: AbortController | undefined;
+const transfers = new Map<LocalProfile, { controller: AbortController; reserved: boolean }>();
 const removing = new Set<LocalProfile>();
 
 export function catalog() {
@@ -127,8 +127,25 @@ export function catalog() {
   });
 }
 
-export function cancelInstall() {
-  controller?.abort();
+export function cancelInstall(key: LocalProfile) {
+  const transfer = transfers.get(key);
+  if (!transfer) return false;
+  transfer.controller.abort();
+  return true;
+}
+
+/** Reserve the remaining staging bytes in the same turn as the free-space check.
+ * The old revision stays on disk until the entire replacement verifies. */
+function reserveSpace(key: LocalProfile, tmp: string, job: Transfer) {
+  const fs = statfsSync(tmp);
+  let required = job.total + 10 * 1024 ** 2;
+  for (const [other, transfer] of transfers) {
+    if (!transfer.reserved) continue;
+    const active = jobs.get(other)!;
+    required += active.total - active.done;
+  }
+  if (fs.bavail * fs.bsize < required) throw new Error("Storage limit");
+  transfers.get(key)!.reserved = true;
 }
 
 /** Stage exactly the pinned files, never a path or URL supplied by a dashboard client. */
@@ -138,9 +155,10 @@ export async function install(
 ) {
   const offline = action === "import";
   if (removing.has(key)) throw new Error("Removal in progress");
-  if (controller) throw new Error("A model installation is in progress");
+  if (transfers.has(key)) throw new Error("A transfer for this model is in progress");
   if (!offline && !settings().downloads) throw new Error("Model downloads disabled");
-  if (installed(key) && action !== "redownload") return;
+  const replacing = installed(key);
+  if (replacing && action !== "redownload") return;
   const dir = folder(key),
     tmp = `${dir}.${randomUUID()}`;
   const job: Transfer = {
@@ -151,19 +169,22 @@ export async function install(
     total: bytes(key),
     status: "running",
   };
-  controller = new AbortController();
+  const controller = new AbortController();
   const signal = controller.signal;
+  transfers.set(key, { controller, reserved: false });
   jobs.set(key, job);
   notifyIndex();
   try {
+    // Account for new installs before yielding. A pinned replacement doesn't
+    // increase the final footprint, even if the quota was lowered meanwhile.
+    const projected = catalog().reduce(
+      (n, x) => n + (x.installed || x.job?.status === "running" ? x.bytes : 0),
+      0,
+    );
+    if (!replacing && projected > settings().diskMB * 1048576) throw new Error("Storage limit");
     await mkdir(tmp, { recursive: true, mode: 0o700 });
-    const fs = await statfs(tmp);
-    if (
-      fs.bavail * fs.bsize < job.total + 10485760 ||
-      catalog().reduce((n, x) => n + (x.installed && x.key !== key ? x.bytes : 0), job.total) >
-        settings().diskMB * 1048576
-    )
-      throw new Error("Storage limit");
+    signal.throwIfAborted();
+    reserveSpace(key, tmp, job);
     const def = models[key];
     for (const [name, spec] of Object.entries(def.files)) {
       signal.throwIfAborted();
@@ -171,6 +192,7 @@ export async function install(
       notifyIndex();
       const target = join(tmp, name);
       await mkdir(dirname(target), { recursive: true, mode: 0o700 });
+      signal.throwIfAborted();
       const response = offline
         ? new Response(globalThis.Bun.file(join(home(), "imports", key, name)))
         : await fetch(`https://huggingface.co/${def.repo}/resolve/${def.revision}/${name}`, {
@@ -208,12 +230,13 @@ export async function install(
       if (replace) renameSync(previous, dir);
       throw error;
     }
+    job.status = "complete";
+    transfers.delete(key);
     if (!busy(key)) release(key);
     if (replace)
       await rm(previous, { recursive: true, force: true }).catch(() => {
         job.error = "Installed successfully. Could not clear the previous files.";
       });
-    job.status = "complete";
   } catch (e) {
     job.status = signal.aborted ? "cancelled" : "failed";
     if (!signal.aborted) {
@@ -230,7 +253,7 @@ export async function install(
     throw e;
   } finally {
     job.finishedAt = Date.now();
-    controller = undefined;
+    if (transfers.get(key)?.controller === controller) transfers.delete(key);
     notifyIndex();
     await rm(tmp, { recursive: true, force: true });
   }

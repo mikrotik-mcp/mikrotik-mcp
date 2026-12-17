@@ -168,15 +168,13 @@ export async function engineRoutes(
         return json({ checks: keys.map((key) => ({ key, check: revisionCheck(key) })) });
       }
       const { key, action } = modelAction.parse(data);
-      const models = catalog();
-      const model = models.find((x) => x.key === key)!;
+      const model = catalog().find((x) => x.key === key)!;
       if (model.removing) return json({ error: "Removal in progress." }, 409);
-      const job = models.find((x) => x.job?.status === "running");
+      const running = model.job?.status === "running";
       if (action === "cancel") {
-        if (job?.key !== key) return json({ error: "No matching install." }, 409);
-        cancelInstall();
+        if (!running || !cancelInstall(key)) return json({ error: "No matching install." }, 409);
       } else if (action === "install" || action === "redownload" || action === "import") {
-        if (job) return json({ error: "Wait for the current installation." }, 409);
+        if (running) return json({ error: "This model is already transferring." }, 409);
         if (action !== "import" && !settings().downloads)
           return json({ error: "Downloads are disabled." }, 403);
         if (model.installed && action !== "redownload")
@@ -192,7 +190,9 @@ export async function engineRoutes(
             if (settings().toolProfile === key) await rebuildTools();
           })
           .catch(notifyIndex);
-        return json({ job: catalog().find((x) => x.key === key)?.job }, 202);
+        const job = catalog().find((x) => x.key === key)?.job;
+        if (job?.status === "failed") return json({ error: job.error }, 409);
+        return json({ job }, 202);
       } else if (action === "test") {
         const start = performance.now();
         const [row] = await local(
@@ -204,8 +204,7 @@ export async function engineRoutes(
         return json({ dimensions: row.length, ms: Math.round(performance.now() - start) });
       } else if (action === "release") release(key);
       else {
-        if (job?.key === key)
-          return json({ error: "Cancel the transfer before removing this model." }, 409);
+        if (running) return json({ error: "Cancel the transfer before removing this model." }, 409);
         await removeModel(key);
         if (toolIndexStatus().profile === key || settings().toolProfile === key)
           resetSemanticIndex();

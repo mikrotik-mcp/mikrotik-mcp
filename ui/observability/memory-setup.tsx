@@ -60,15 +60,14 @@ const clock = (time: number) =>
 
 type Controls = {
   data: Snapshot;
-  busy: string;
+  busy: Partial<Record<LocalProfile | "index", string>>;
   run: (action: string, key?: LocalProfile) => Promise<void>;
 };
 function TransferRow({ model, controls }: { model: Model; controls: Controls }) {
   const { data, busy, run } = controls;
   const { key, job } = model;
   const running = job?.status === "running";
-  const blocked =
-    !!busy || data.models.some((other) => other.key !== key && other.job?.status === "running");
+  const blocked = !!busy[key] || model.removing;
   // Tick the display locally during slow files. The WebSocket supplies actual byte counts.
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -154,7 +153,7 @@ function TransferRow({ model, controls }: { model: Model; controls: Controls }) 
       {(running || !model.installed) && (
         <div className="me-actions">
           {running ? (
-            <MonitorButton disabled={!!busy} icon={<X />} onClick={() => void run("cancel", key)}>
+            <MonitorButton disabled={blocked} icon={<X />} onClick={() => void run("cancel", key)}>
               Cancel transfer
             </MonitorButton>
           ) : (
@@ -202,6 +201,9 @@ export function SetupPanel({ compact = false, ...controls }: Controls & { compac
         Number(b.job?.status === "running") - Number(a.job?.status === "running") ||
         Number(a.installed) - Number(b.installed),
     );
+  const available = selected.filter(
+    (m) => missing.includes(m.key) && !busy[m.key] && !m.removing && m.job?.status !== "running",
+  );
   const count = required.length - missing.length;
   const hybrid = !!index && engine.mode === "hybrid";
   const steps = [
@@ -284,14 +286,25 @@ export function SetupPanel({ compact = false, ...controls }: Controls & { compac
           </div>
         </div>
       )}
-      {missing.length > 0 && !selected.some((m) => m.job?.status === "running") && (
+      {available.length > 0 && (
         <div className="ms-guide">
           <p>
             {engine.downloads
-              ? "Download one model at a time from Hugging Face."
+              ? "Download models individually or in parallel from Hugging Face."
               : "Downloads are disabled. Use offline import."}{" "}
             The host checks SHA-256 and builds indexes automatically.
           </p>
+          {engine.downloads && available.length > 1 && (
+            <MonitorButton
+              size="sm"
+              icon={<Download />}
+              onClick={() => {
+                for (const m of available) void run("install", m.key);
+              }}
+            >
+              Download required ({available.length})
+            </MonitorButton>
+          )}
           <details>
             <summary>Offline import instructions</summary>
             <p>
@@ -317,7 +330,7 @@ export function SetupPanel({ compact = false, ...controls }: Controls & { compac
       ))}
       {setup.waiting && setup.manual && (
         <div className="ms-bypass">
-          <MonitorButton size="sm" disabled={!!busy} onClick={() => void run("continue")}>
+          <MonitorButton size="sm" disabled={!!busy.index} onClick={() => void run("continue")}>
             Allow calls without waiting
           </MonitorButton>
           <small>For this server session only. Search may use keywords.</small>

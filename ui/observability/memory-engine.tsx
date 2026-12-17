@@ -18,7 +18,7 @@ import type { Transfer } from "../../src/embeddings/transfer";
 import { labels, mb, Meter, SetupPanel } from "./memory-setup";
 import { api, withToken } from "./api";
 import { saveMemory } from "./memory-editors";
-import { tipProps } from "./kit";
+import { Checkbox, tipProps } from "./kit";
 import {
   MonitorButton,
   MonitorDialog,
@@ -173,14 +173,18 @@ function Metric({ label, value }: { label: string; value: string | number }) {
   );
 }
 function useModelActions(data: Snapshot | undefined, refresh: () => Promise<void>) {
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState<Partial<Record<LocalProfile | "index", string>>>({});
+  const pending = useRef(new Set<string>());
   const [confirmation, confirmModel] = useState<{
     model: Model;
     action: "remove" | "redownload";
   }>();
   const [tests, setTests] = useState<Record<string, string>>({});
   async function run(action: string, key?: LocalProfile) {
-    setBusy(action + (key ?? ""));
+    const target = key ?? "index";
+    if (pending.current.has(target)) return;
+    pending.current.add(target);
+    setBusy((old) => ({ ...old, [target]: action }));
     try {
       const result = await saveMemory<{ ms?: number; dimensions?: number }>(
         `/api/memory/${key ? "models" : "indexes"}`,
@@ -193,14 +197,15 @@ function useModelActions(data: Snapshot | undefined, refresh: () => Promise<void
       if (key && result.ms !== undefined)
         setTests((x) => ({ ...x, [key]: `${result.dimensions} outputs · ${result.ms} ms` }));
       if (action === "remove" || action === "redownload") {
-        confirmModel(undefined);
+        confirmModel((old) => (old?.model.key === key ? undefined : old));
         if (key) setTests((prev) => ({ ...prev, [key]: "" }));
       }
       await refresh();
     } catch (e) {
       toast.error(message(e));
     } finally {
-      setBusy("");
+      pending.current.delete(target);
+      setBusy((old) => ({ ...old, [target]: undefined }));
     }
   }
   return { busy, confirmation, confirmModel, tests, run };
@@ -293,6 +298,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
     }
   }
   const [filter, show] = useState<"all" | "installed" | "available">("all");
+  const [downloads, selectDownloads] = useState<Model[]>();
   if (error || !data)
     return (
       <MonitorPanel
@@ -320,7 +326,17 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
   const current = models.filter((m) => m.check?.status === "current").length;
   const selected = confirmation?.model;
   const deleting = confirmation?.action === "remove";
-  const installing = models.some((x) => x.job?.status === "running");
+  const eligible = models.filter((m) => !busy[m.key] && !m.removing && m.job?.status !== "running");
+  const chosen = eligible.filter((m) =>
+    downloads?.some((d) => d.key === m.key && d.installed === m.installed),
+  );
+  const transferBytes = chosen.reduce((sum, m) => sum + m.bytes, 0);
+  const addedBytes = chosen.reduce((sum, m) => sum + (m.installed ? 0 : m.bytes), 0);
+  const reserved = models.reduce(
+    (sum, m) => sum + (!m.installed && m.job?.status === "running" ? m.bytes : 0),
+    0,
+  );
+  const overQuota = addedBytes > 0 && bytes + reserved + addedBytes > quota;
   return (
     <section className="me-stack ms-page">
       <MonitorPanel
@@ -426,7 +442,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
                 ].map((a) => (
                   <MonitorButton
                     key={a}
-                    disabled={!!busy || engine.mode === "lexical"}
+                    disabled={!!busy.index || engine.mode === "lexical"}
                     onClick={() => void run(a)}
                   >
                     {a[0].toUpperCase() + a.slice(1)}
@@ -453,7 +469,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
             </div>
             <div className="me-actions">
               <MonitorButton
-                disabled={!!busy || !data.toolSearch || tools.status === "building"}
+                disabled={!!busy.index || !data.toolSearch || tools.status === "building"}
                 onClick={() => void run("tools")}
               >
                 Rebuild catalog
@@ -478,18 +494,28 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
         <div className="ms-versions">
           <div className="me-line">
             <strong>Model revisions</strong>
-            <MonitorButton
-              size="sm"
-              disabled={updating || !engine.downloads}
-              icon={
-                <RefreshCw
-                  className={updating ? "animate-spin motion-reduce:animate-none" : undefined}
-                />
-              }
-              onClick={() => void checkUpdates()}
-            >
-              {checking === "all" ? "Checking all…" : "Check all for updates"}
-            </MonitorButton>
+            <div className="me-actions">
+              <MonitorButton
+                size="sm"
+                disabled={!engine.downloads || !eligible.length}
+                icon={<Download />}
+                onClick={() => selectDownloads(eligible.filter((m) => !m.installed))}
+              >
+                Download models
+              </MonitorButton>
+              <MonitorButton
+                size="sm"
+                disabled={updating || !engine.downloads}
+                icon={
+                  <RefreshCw
+                    className={updating ? "animate-spin motion-reduce:animate-none" : undefined}
+                  />
+                }
+                onClick={() => void checkUpdates()}
+              >
+                {checking === "all" ? "Checking all…" : "Check all for updates"}
+              </MonitorButton>
+            </div>
           </div>
           <div className="me-line">
             <small>
@@ -633,10 +659,9 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
                         ) : undefined
                       }
                       disabled={
-                        !!busy ||
+                        !!busy[m.key] ||
                         m.removing ||
-                        ((a === "install" || a === "redownload") && !engine.downloads) ||
-                        (installing && ["redownload", "install", "import"].includes(a))
+                        ((a === "install" || a === "redownload") && !engine.downloads)
                       }
                       onClick={() =>
                         a === "remove" || a === "redownload"
@@ -644,7 +669,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
                           : void run(a, m.key)
                       }
                     >
-                      {busy === a + m.key
+                      {busy[m.key] === a
                         ? "Working…"
                         : a === "test"
                           ? "Test & warm"
@@ -659,6 +684,72 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
           })}
         </div>
       </MonitorPanel>
+      {downloads && (
+        <MonitorDialog
+          open
+          width={530}
+          onOpenChange={(open) => {
+            if (!open) selectDownloads(undefined);
+          }}
+          eyebrow="Local models"
+          title="Download models"
+          description="Selected models download in parallel. Each installed model keeps its pinned files until the replacement passes SHA-256 verification."
+          footer={
+            <>
+              <MonitorButton onClick={() => selectDownloads(undefined)}>Cancel</MonitorButton>
+              <MonitorButton
+                variant="primary"
+                disabled={!chosen.length || !engine.downloads || overQuota}
+                onClick={() => {
+                  selectDownloads(undefined);
+                  for (const m of chosen) void run(m.installed ? "redownload" : "install", m.key);
+                }}
+              >
+                Download selected · {mb(transferBytes)}
+              </MonitorButton>
+            </>
+          }
+        >
+          <div className="monitor-dialog-body ms-downloads">
+            <div className="me-line">
+              <strong>
+                {chosen.length} of {eligible.length} selected
+              </strong>
+              <MonitorButton
+                size="sm"
+                variant="ghost"
+                onClick={() => selectDownloads(chosen.length === eligible.length ? [] : eligible)}
+              >
+                {chosen.length === eligible.length ? "Clear selection" : "Select all"}
+              </MonitorButton>
+            </div>
+            {eligible.map((m) => (
+              <label className="monitor-check ms-download-choice" key={m.key}>
+                <Checkbox
+                  aria-label={labels[m.key]}
+                  checked={chosen.some((d) => d.key === m.key)}
+                  onCheckedChange={(checked) =>
+                    selectDownloads(
+                      checked ? [...chosen, m] : chosen.filter((d) => d.key !== m.key),
+                    )
+                  }
+                />
+                <span>
+                  {labels[m.key]}
+                  <small>{m.installed ? "Re-download" : "Install"}</small>
+                </span>
+                <code>{mb(m.bytes)}</code>
+              </label>
+            ))}
+            {overQuota && (
+              <MonitorNote tone="warn">
+                These models exceed the storage quota. Select fewer models or raise the quota in
+                Settings.
+              </MonitorNote>
+            )}
+          </div>
+        </MonitorDialog>
+      )}
       {selected && confirmation && (
         <MonitorDialog
           open
@@ -679,7 +770,9 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
               </MonitorButton>
               <MonitorButton
                 variant={deleting ? "danger" : "primary"}
-                disabled={!!busy || (!deleting && (installing || !engine.downloads))}
+                disabled={
+                  !eligible.some((m) => m.key === selected.key) || (!deleting && !engine.downloads)
+                }
                 onClick={() => void run(confirmation.action, selected.key)}
               >
                 {deleting ? "Remove files" : `Download ${mb(selected.bytes)}`}
