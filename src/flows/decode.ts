@@ -30,6 +30,8 @@ import type { PacketContext, Template, TemplateField } from "./templates";
 export interface FlowRecord {
   /** Exporter address; filled in by the collector, which knows the sender. */
   exporter?: string;
+  /** Live collector metadata only, unavailable on stored rows. */
+  domain?: number;
   /** Flow start / end as wall-clock epoch ms. */
   start: number;
   end: number;

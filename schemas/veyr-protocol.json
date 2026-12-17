@@ -1,0 +1,621 @@
+{
+  "version": "protocol-v1",
+  "order": [
+    "protocol",
+    "resp_p",
+    "orig_ip_bytes",
+    "resp_ip_bytes",
+    "src_2s",
+    "src_gap_ms",
+    "orig_pkts",
+    "resp_pkts",
+    "service_60s",
+    "state_code",
+    "src_60s",
+    "destinations_60s",
+    "ports_60s",
+    "failed_60s",
+    "proto_2s",
+    "proto_60s",
+    "proto_600s",
+    "unanswered_60s",
+    "proto_peers_60s",
+    "peer_repeats_60s",
+    "inbound_sources_60s",
+    "same_service_600s",
+    "handshake",
+    "payload_seen",
+    "retransmission",
+    "response_seen"
+  ],
+  "states": [
+    "unknown",
+    "S0",
+    "S1",
+    "SF",
+    "REJ",
+    "S2",
+    "S3",
+    "RSTO",
+    "RSTR",
+    "RSTOS0",
+    "RSTRH",
+    "SH",
+    "SHR",
+    "OTH"
+  ],
+  "windows_ms": [2000, 60000, 600000],
+  "gap_sentinel_ms": 601000,
+  "units": {
+    "src_gap_ms": "milliseconds",
+    "orig_ip_bytes": "IP bytes",
+    "resp_ip_bytes": "IP bytes",
+    "orig_pkts": "packets",
+    "resp_pkts": "packets",
+    "resp_p": "port",
+    "windows": "prior completions or distinct keys in [end-window,end)"
+  },
+  "codes": {
+    "protocol": {
+      "6": "TCP",
+      "17": "UDP"
+    },
+    "handshake": ["unavailable", "absent", "S", "h"],
+    "payload_seen": ["unavailable", "absent", "D", "d"],
+    "retransmission": ["unavailable", "absent", "T or t"],
+    "response_seen": ["no response packets", "response packets"]
+  },
+  "trace_unavailable": 0,
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "observation": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "at_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000000000
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "protocol": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 6
+                  },
+                  {
+                    "type": "number",
+                    "const": 17
+                  }
+                ]
+              },
+              "resp_p": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "orig_ip_bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "resp_ip_bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "src_2s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "src_gap_ms": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 601000
+              },
+              "orig_pkts": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "resp_pkts": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "service_60s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "state_code": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 13
+              },
+              "src_60s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "destinations_60s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "ports_60s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "failed_60s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "proto_2s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "proto_60s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "proto_600s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "unanswered_60s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "proto_peers_60s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "peer_repeats_60s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "inbound_sources_60s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "same_service_600s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000000
+              },
+              "handshake": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "payload_seen": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "retransmission": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "response_seen": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "protocol"
+              }
+            },
+            "required": [
+              "protocol",
+              "resp_p",
+              "orig_ip_bytes",
+              "resp_ip_bytes",
+              "src_2s",
+              "src_gap_ms",
+              "orig_pkts",
+              "resp_pkts",
+              "service_60s",
+              "state_code",
+              "src_60s",
+              "destinations_60s",
+              "ports_60s",
+              "failed_60s",
+              "proto_2s",
+              "proto_60s",
+              "proto_600s",
+              "unanswered_60s",
+              "proto_peers_60s",
+              "peer_repeats_60s",
+              "inbound_sources_60s",
+              "same_service_600s",
+              "handshake",
+              "payload_seen",
+              "retransmission",
+              "response_seen",
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": ["event_id", "at_ms", "data"],
+        "additionalProperties": false
+      },
+      "context": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\r\\n]+$"
+          },
+          "environment": {
+            "type": "string",
+            "const": "live"
+          },
+          "domain": {
+            "type": "string",
+            "const": "protocol"
+          },
+          "correlation": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        },
+        "required": ["device", "environment", "domain", "correlation"],
+        "additionalProperties": false
+      },
+      "questions": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string",
+            "const": "is_attack"
+          },
+          {
+            "type": "string",
+            "const": "needs_review"
+          }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "required": ["observation", "context", "questions"],
+    "additionalProperties": false
+  },
+  "fingerprint": "34bb38e7470c95b35025fd9c26562cf8ebe193dcadad8013cc6e562e9b3a0424",
+  "capabilities": {
+    "routeros_traffic_flow": {
+      "protocol": "directly_observed",
+      "resp_p": "insufficient_evidence",
+      "orig_ip_bytes": "insufficient_evidence",
+      "resp_ip_bytes": "insufficient_evidence",
+      "src_2s": "insufficient_evidence",
+      "src_gap_ms": "insufficient_evidence",
+      "orig_pkts": "insufficient_evidence",
+      "resp_pkts": "insufficient_evidence",
+      "service_60s": "insufficient_evidence",
+      "state_code": "insufficient_evidence",
+      "src_60s": "insufficient_evidence",
+      "destinations_60s": "insufficient_evidence",
+      "ports_60s": "insufficient_evidence",
+      "failed_60s": "insufficient_evidence",
+      "proto_2s": "insufficient_evidence",
+      "proto_60s": "insufficient_evidence",
+      "proto_600s": "insufficient_evidence",
+      "unanswered_60s": "insufficient_evidence",
+      "proto_peers_60s": "insufficient_evidence",
+      "peer_repeats_60s": "insufficient_evidence",
+      "inbound_sources_60s": "insufficient_evidence",
+      "same_service_600s": "insufficient_evidence",
+      "handshake": "unavailable_encoded",
+      "payload_seen": "unavailable_encoded",
+      "retransmission": "unavailable_encoded",
+      "response_seen": "insufficient_evidence"
+    },
+    "netflow_v9": {
+      "protocol": "directly_observed",
+      "resp_p": "insufficient_evidence",
+      "orig_ip_bytes": "insufficient_evidence",
+      "resp_ip_bytes": "insufficient_evidence",
+      "src_2s": "insufficient_evidence",
+      "src_gap_ms": "insufficient_evidence",
+      "orig_pkts": "insufficient_evidence",
+      "resp_pkts": "insufficient_evidence",
+      "service_60s": "insufficient_evidence",
+      "state_code": "insufficient_evidence",
+      "src_60s": "insufficient_evidence",
+      "destinations_60s": "insufficient_evidence",
+      "ports_60s": "insufficient_evidence",
+      "failed_60s": "insufficient_evidence",
+      "proto_2s": "insufficient_evidence",
+      "proto_60s": "insufficient_evidence",
+      "proto_600s": "insufficient_evidence",
+      "unanswered_60s": "insufficient_evidence",
+      "proto_peers_60s": "insufficient_evidence",
+      "peer_repeats_60s": "insufficient_evidence",
+      "inbound_sources_60s": "insufficient_evidence",
+      "same_service_600s": "insufficient_evidence",
+      "handshake": "unavailable_encoded",
+      "payload_seen": "unavailable_encoded",
+      "retransmission": "unavailable_encoded",
+      "response_seen": "insufficient_evidence"
+    },
+    "ipfix": {
+      "protocol": "directly_observed",
+      "resp_p": "insufficient_evidence",
+      "orig_ip_bytes": "insufficient_evidence",
+      "resp_ip_bytes": "insufficient_evidence",
+      "src_2s": "insufficient_evidence",
+      "src_gap_ms": "insufficient_evidence",
+      "orig_pkts": "insufficient_evidence",
+      "resp_pkts": "insufficient_evidence",
+      "service_60s": "insufficient_evidence",
+      "state_code": "insufficient_evidence",
+      "src_60s": "insufficient_evidence",
+      "destinations_60s": "insufficient_evidence",
+      "ports_60s": "insufficient_evidence",
+      "failed_60s": "insufficient_evidence",
+      "proto_2s": "insufficient_evidence",
+      "proto_60s": "insufficient_evidence",
+      "proto_600s": "insufficient_evidence",
+      "unanswered_60s": "insufficient_evidence",
+      "proto_peers_60s": "insufficient_evidence",
+      "peer_repeats_60s": "insufficient_evidence",
+      "inbound_sources_60s": "insufficient_evidence",
+      "same_service_600s": "insufficient_evidence",
+      "handshake": "unavailable_encoded",
+      "payload_seen": "unavailable_encoded",
+      "retransmission": "unavailable_encoded",
+      "response_seen": "insufficient_evidence"
+    },
+    "collector": {
+      "protocol": "directly_observed",
+      "resp_p": "insufficient_evidence",
+      "orig_ip_bytes": "insufficient_evidence",
+      "resp_ip_bytes": "insufficient_evidence",
+      "src_2s": "insufficient_evidence",
+      "src_gap_ms": "insufficient_evidence",
+      "orig_pkts": "insufficient_evidence",
+      "resp_pkts": "insufficient_evidence",
+      "service_60s": "insufficient_evidence",
+      "state_code": "insufficient_evidence",
+      "src_60s": "insufficient_evidence",
+      "destinations_60s": "insufficient_evidence",
+      "ports_60s": "insufficient_evidence",
+      "failed_60s": "insufficient_evidence",
+      "proto_2s": "insufficient_evidence",
+      "proto_60s": "insufficient_evidence",
+      "proto_600s": "insufficient_evidence",
+      "unanswered_60s": "insufficient_evidence",
+      "proto_peers_60s": "insufficient_evidence",
+      "peer_repeats_60s": "insufficient_evidence",
+      "inbound_sources_60s": "insufficient_evidence",
+      "same_service_600s": "insufficient_evidence",
+      "handshake": "unavailable_encoded",
+      "payload_seen": "unavailable_encoded",
+      "retransmission": "unavailable_encoded",
+      "response_seen": "insufficient_evidence"
+    },
+    "conntrack": {
+      "protocol": "directly_observed",
+      "resp_p": "insufficient_evidence",
+      "orig_ip_bytes": "insufficient_evidence",
+      "resp_ip_bytes": "insufficient_evidence",
+      "src_2s": "insufficient_evidence",
+      "src_gap_ms": "insufficient_evidence",
+      "orig_pkts": "insufficient_evidence",
+      "resp_pkts": "insufficient_evidence",
+      "service_60s": "insufficient_evidence",
+      "state_code": "insufficient_evidence",
+      "src_60s": "insufficient_evidence",
+      "destinations_60s": "insufficient_evidence",
+      "ports_60s": "insufficient_evidence",
+      "failed_60s": "insufficient_evidence",
+      "proto_2s": "insufficient_evidence",
+      "proto_60s": "insufficient_evidence",
+      "proto_600s": "insufficient_evidence",
+      "unanswered_60s": "insufficient_evidence",
+      "proto_peers_60s": "insufficient_evidence",
+      "peer_repeats_60s": "insufficient_evidence",
+      "inbound_sources_60s": "insufficient_evidence",
+      "same_service_600s": "insufficient_evidence",
+      "handshake": "unavailable_encoded",
+      "payload_seen": "unavailable_encoded",
+      "retransmission": "unavailable_encoded",
+      "response_seen": "insufficient_evidence"
+    },
+    "firewall_logs": {
+      "protocol": "directly_observed",
+      "resp_p": "insufficient_evidence",
+      "orig_ip_bytes": "insufficient_evidence",
+      "resp_ip_bytes": "insufficient_evidence",
+      "src_2s": "insufficient_evidence",
+      "src_gap_ms": "insufficient_evidence",
+      "orig_pkts": "insufficient_evidence",
+      "resp_pkts": "insufficient_evidence",
+      "service_60s": "insufficient_evidence",
+      "state_code": "insufficient_evidence",
+      "src_60s": "insufficient_evidence",
+      "destinations_60s": "insufficient_evidence",
+      "ports_60s": "insufficient_evidence",
+      "failed_60s": "insufficient_evidence",
+      "proto_2s": "insufficient_evidence",
+      "proto_60s": "insufficient_evidence",
+      "proto_600s": "insufficient_evidence",
+      "unanswered_60s": "insufficient_evidence",
+      "proto_peers_60s": "insufficient_evidence",
+      "peer_repeats_60s": "insufficient_evidence",
+      "inbound_sources_60s": "insufficient_evidence",
+      "same_service_600s": "insufficient_evidence",
+      "handshake": "unavailable_encoded",
+      "payload_seen": "unavailable_encoded",
+      "retransmission": "unavailable_encoded",
+      "response_seen": "insufficient_evidence"
+    },
+    "network_lab": {
+      "protocol": "insufficient_evidence",
+      "resp_p": "insufficient_evidence",
+      "orig_ip_bytes": "insufficient_evidence",
+      "resp_ip_bytes": "insufficient_evidence",
+      "src_2s": "insufficient_evidence",
+      "src_gap_ms": "insufficient_evidence",
+      "orig_pkts": "insufficient_evidence",
+      "resp_pkts": "insufficient_evidence",
+      "service_60s": "insufficient_evidence",
+      "state_code": "insufficient_evidence",
+      "src_60s": "insufficient_evidence",
+      "destinations_60s": "insufficient_evidence",
+      "ports_60s": "insufficient_evidence",
+      "failed_60s": "insufficient_evidence",
+      "proto_2s": "insufficient_evidence",
+      "proto_60s": "insufficient_evidence",
+      "proto_600s": "insufficient_evidence",
+      "unanswered_60s": "insufficient_evidence",
+      "proto_peers_60s": "insufficient_evidence",
+      "peer_repeats_60s": "insufficient_evidence",
+      "inbound_sources_60s": "insufficient_evidence",
+      "same_service_600s": "insufficient_evidence",
+      "handshake": "unavailable_encoded",
+      "payload_seen": "unavailable_encoded",
+      "retransmission": "unavailable_encoded",
+      "response_seen": "insufficient_evidence"
+    },
+    "packet_metadata": {
+      "protocol": "directly_observed",
+      "resp_p": "insufficient_evidence",
+      "orig_ip_bytes": "insufficient_evidence",
+      "resp_ip_bytes": "insufficient_evidence",
+      "src_2s": "insufficient_evidence",
+      "src_gap_ms": "insufficient_evidence",
+      "orig_pkts": "insufficient_evidence",
+      "resp_pkts": "insufficient_evidence",
+      "service_60s": "insufficient_evidence",
+      "state_code": "insufficient_evidence",
+      "src_60s": "insufficient_evidence",
+      "destinations_60s": "insufficient_evidence",
+      "ports_60s": "insufficient_evidence",
+      "failed_60s": "insufficient_evidence",
+      "proto_2s": "insufficient_evidence",
+      "proto_60s": "insufficient_evidence",
+      "proto_600s": "insufficient_evidence",
+      "unanswered_60s": "insufficient_evidence",
+      "proto_peers_60s": "insufficient_evidence",
+      "peer_repeats_60s": "insufficient_evidence",
+      "inbound_sources_60s": "insufficient_evidence",
+      "same_service_600s": "insufficient_evidence",
+      "handshake": "unavailable_encoded",
+      "payload_seen": "unavailable_encoded",
+      "retransmission": "unavailable_encoded",
+      "response_seen": "insufficient_evidence"
+    },
+    "management_logs": {
+      "protocol": "unsupported",
+      "resp_p": "unsupported",
+      "orig_ip_bytes": "unsupported",
+      "resp_ip_bytes": "unsupported",
+      "src_2s": "unsupported",
+      "src_gap_ms": "unsupported",
+      "orig_pkts": "unsupported",
+      "resp_pkts": "unsupported",
+      "service_60s": "unsupported",
+      "state_code": "unsupported",
+      "src_60s": "unsupported",
+      "destinations_60s": "unsupported",
+      "ports_60s": "unsupported",
+      "failed_60s": "unsupported",
+      "proto_2s": "unsupported",
+      "proto_60s": "unsupported",
+      "proto_600s": "unsupported",
+      "unanswered_60s": "unsupported",
+      "proto_peers_60s": "unsupported",
+      "peer_repeats_60s": "unsupported",
+      "inbound_sources_60s": "unsupported",
+      "same_service_600s": "unsupported",
+      "handshake": "unsupported",
+      "payload_seen": "unsupported",
+      "retransmission": "unsupported",
+      "response_seen": "unsupported"
+    },
+    "interface_stats": {
+      "protocol": "unsupported",
+      "resp_p": "unsupported",
+      "orig_ip_bytes": "unsupported",
+      "resp_ip_bytes": "unsupported",
+      "src_2s": "unsupported",
+      "src_gap_ms": "unsupported",
+      "orig_pkts": "unsupported",
+      "resp_pkts": "unsupported",
+      "service_60s": "unsupported",
+      "state_code": "unsupported",
+      "src_60s": "unsupported",
+      "destinations_60s": "unsupported",
+      "ports_60s": "unsupported",
+      "failed_60s": "unsupported",
+      "proto_2s": "unsupported",
+      "proto_60s": "unsupported",
+      "proto_600s": "unsupported",
+      "unanswered_60s": "unsupported",
+      "proto_peers_60s": "unsupported",
+      "peer_repeats_60s": "unsupported",
+      "inbound_sources_60s": "unsupported",
+      "same_service_600s": "unsupported",
+      "handshake": "unsupported",
+      "payload_seen": "unsupported",
+      "retransmission": "unsupported",
+      "response_seen": "unsupported"
+    },
+    "zeek": {
+      "protocol": "reliably_derived",
+      "resp_p": "directly_observed",
+      "orig_ip_bytes": "directly_observed",
+      "resp_ip_bytes": "directly_observed",
+      "src_2s": "reliably_derived",
+      "src_gap_ms": "reliably_derived",
+      "orig_pkts": "directly_observed",
+      "resp_pkts": "directly_observed",
+      "service_60s": "reliably_derived",
+      "state_code": "reliably_derived",
+      "src_60s": "reliably_derived",
+      "destinations_60s": "reliably_derived",
+      "ports_60s": "reliably_derived",
+      "failed_60s": "reliably_derived",
+      "proto_2s": "reliably_derived",
+      "proto_60s": "reliably_derived",
+      "proto_600s": "reliably_derived",
+      "unanswered_60s": "reliably_derived",
+      "proto_peers_60s": "reliably_derived",
+      "peer_repeats_60s": "reliably_derived",
+      "inbound_sources_60s": "reliably_derived",
+      "same_service_600s": "reliably_derived",
+      "handshake": "reliably_derived",
+      "payload_seen": "reliably_derived",
+      "retransmission": "reliably_derived",
+      "response_seen": "reliably_derived"
+    }
+  }
+}

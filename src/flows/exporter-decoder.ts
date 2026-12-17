@@ -78,6 +78,7 @@ export class ExporterFlowDecoder {
         this.sequences.set(key, sequence);
       }
     }
+    for (const record of result.records) record.domain = domain;
     this.health.set(key, state);
     return result;
   }
