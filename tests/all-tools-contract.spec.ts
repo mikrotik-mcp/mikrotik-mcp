@@ -1,7 +1,7 @@
 /**
- * Universal unit-test coverage for every registered MCP tool in `moduleCatalog` (all 1,197 tools).
+ * Universal unit-test coverage for every registered MCP tool in `moduleCatalog`.
  *
- * For every tool across all 188 modules this suite:
+ * For every tool across all modules this suite:
  *   1. Validates tool metadata (name, title, non-empty description, valid annotations).
  *   2. Synthesizes a schema-valid input payload directly from its Zod `inputSchema` (handling
  *      enums, numbers with min/max, booleans, arrays, records, unions, and defaults).
@@ -10,7 +10,10 @@
  *      runtime error, and that every emitted RouterOS command starts with a valid `/` or `:` prefix
  *      and contains no `undefined` or `[object Object]` serialization leaks.
  */
-import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
 import { moduleCatalog } from "../src/tools/index";
@@ -174,7 +177,14 @@ function buildValidArgs(inputSchema?: Readonly<Record<string, unknown>>): Record
   return parsed.success ? parsed.data : raw;
 }
 
+// A handler may turn a failed request into a normal result. Check calls outside the handler.
+const unexpectedFetch = vi.fn(async () => {
+  throw new Error("Contract tests require an explicit HTTP fixture");
+});
+
 beforeEach(() => {
+  unexpectedFetch.mockClear();
+  vi.stubGlobal("fetch", unexpectedFetch);
   command.mockReset();
   command.mockImplementation(async (cmd: string) => {
     if (cmd.includes("print count-only")) return "1";
@@ -183,9 +193,23 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  expect(unexpectedFetch).not.toHaveBeenCalled();
+});
+
 describe("All registered MCP tools — contract & handler execution suite", () => {
   for (const mod of moduleCatalog) {
     describe(`[${mod.slug}] ${mod.label}`, () => {
+      if (mod.slug === "firmware-repo") {
+        beforeEach(() => {
+          const dir = mkdtempSync(join(tmpdir(), "fw-contract-"));
+          vi.stubEnv("MIKROTIK_FIRMWARE_DIR", dir);
+          return () => rmSync(dir, { recursive: true, force: true });
+        });
+      }
+
       for (const tool of mod.tools) {
         test(`${tool.name}: metadata, schema & safe command execution`, async () => {
           expect(tool.name).toMatch(/^[a-z0-9_]+$/);
@@ -193,8 +217,28 @@ describe("All registered MCP tools — contract & handler execution suite", () =
           expect(tool.description.length).toBeGreaterThan(10);
           expect(tool.annotations).toBeDefined();
 
-          const args = buildValidArgs(tool.inputSchema);
+          if (tool.name === "firmware_repo_fetch") {
+            // This host-side tool uses HTTPS directly, bypassing the RouterOS connector.
+            const input = z
+              .object(tool.inputSchema)
+              .parse({ version: "7.25.1", architecture: "arm64" });
+            const download = vi.fn(async () => new Response("fixture package"));
+            vi.stubGlobal("fetch", download);
+            const result = await tool.handler(input as never, ctx);
+            const file = "routeros-7.25.1-arm64.npk";
+            expect(download).toHaveBeenCalledExactlyOnceWith(
+              `https://download.mikrotik.com/routeros/7.25.1/${file}`,
+              { redirect: "error" },
+            );
+            expect(result).toContain("sha256");
+            expect(readFileSync(join(process.env.MIKROTIK_FIRMWARE_DIR!, file), "utf8")).toBe(
+              "fixture package",
+            );
+            expect(command).not.toHaveBeenCalled();
+            return;
+          }
 
+          const args = buildValidArgs(tool.inputSchema);
           if (NON_ROUTEROS_SLUGS.has(mod.slug)) {
             // Host-side/stateful modules are exercised by their dedicated specs; validate schema metadata here.
             if (tool.inputSchema) {

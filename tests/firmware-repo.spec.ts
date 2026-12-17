@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 /** The local firmware repository: download once, stage by SFTP, finish after the reboot. */
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
@@ -26,6 +26,7 @@ beforeEach(() => {
   vi.stubEnv("MIKROTIK_FIRMWARE_DIR", dir);
   command.mockReset();
   upload.mockClear();
+  return () => rmSync(dir, { recursive: true, force: true });
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -85,6 +86,20 @@ test("fetch downloads only from MikroTik, keeps a checksum, and skips what it ha
   expect(
     schema.safeParse({ version: "7.25.1", architecture: "arm64", packages: ["../x"] }).success,
   ).toBe(false);
+});
+
+test("a failed firmware download leaves no cached package and can be retried", async () => {
+  const download = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("network offline"))
+    .mockResolvedValueOnce(new Response("PACKAGE-BYTES"));
+  vi.stubGlobal("fetch", download);
+  const input = { version: "7.25.1", architecture: "arm64" };
+  expect(await run("firmware_repo_fetch", input)).toContain("NOT downloaded: network offline");
+  expect(readdirSync(dir)).toEqual([]);
+  expect(await run("firmware_repo_fetch", input)).toContain("sha256");
+  expect(download).toHaveBeenCalledTimes(2);
+  expect(readdirSync(dir)).toEqual(["routeros-7.25.1-arm64.npk"]);
 });
 
 const router = (version: string) => async (cmd: string) => {
