@@ -8,6 +8,15 @@
       "pattern": "^\\S+$",
       "description": "Unique name for the new OpenVPN server instance"
     },
+    "enable_tun_ipv6": {
+      "description": "Allow IPv6 tunneling in IP (TUN) mode",
+      "type": "boolean"
+    },
+    "redirect_gateway": {
+      "description": "Push default routes to clients for IPv4 (def1), IPv6, both (def1,ipv6), or neither (disabled)",
+      "type": "string",
+      "enum": ["disabled", "def1", "ipv6", "def1,ipv6"]
+    },
     "port": {
       "default": 1194,
       "type": "integer",

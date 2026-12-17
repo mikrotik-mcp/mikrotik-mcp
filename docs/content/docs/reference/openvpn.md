@@ -106,46 +106,50 @@ No tool-specific parameters.
 
 **Configure OpenVPN Server** · Risk: **write-idempotent**
 
-Apply settings to the OpenVPN server singleton (`/interface ovpn-server server set`) — enables or disables the inbound server, sets the TLS certificate, auth algorithms (comma-separated, e.g. 'sha256,sha1'), cipher suites (e.g. 'aes256-cbc,aes256-gcm'), TCP/UDP port, protocol (RouterOS 7 supports both tcp and udp), ip or ethernet mode, netmask, max_mtu, default_profile, and client certificate requirements. To read current settings use get_ovpn_server. For managing outbound OVPN client tunnels use create_ovpn_client. Returns the updated server parameter block on success.
+Apply settings to the OpenVPN server singleton (`/interface ovpn-server server set`) — enables or disables the inbound server, sets the TLS certificate, auth algorithms (comma-separated, e.g. 'sha256,sha1'), cipher suites (e.g. 'aes256-cbc,aes256-gcm'), TCP/UDP port, protocol (RouterOS 7 supports both tcp and udp), ip or ethernet mode, netmask, max_mtu, default_profile, enable_tun_ipv6, redirect_gateway and client certificate requirements. To read current settings use get_ovpn_server. For outbound OVPN tunnels use create_ovpn_client. Returns the updated server parameter block on success.
 
-| Parameter                    | Required | Definition                                                         |
-| ---------------------------- | -------- | ------------------------------------------------------------------ |
-| `enabled`                    | No       | `{"type":"boolean"}`                                               |
-| `certificate`                | No       | `{"type":"string"}`                                                |
-| `auth`                       | No       | Comma-separated, e.g. 'sha256,sha1' `{"type":"string"}`            |
-| `cipher`                     | No       | Comma-separated, e.g. 'aes256-cbc,aes256-gcm' `{"type":"string"}`  |
-| `netmask`                    | No       | `{"type":"integer","minimum":0,"maximum":32}`                      |
-| `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                       |
-| `port`                       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                   |
-| `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                           |
-| `tls_version`                | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}` |
-| `default_profile`            | No       | `{"type":"string"}`                                                |
-| `require_client_certificate` | No       | `{"type":"boolean"}`                                               |
-| `max_mtu`                    | No       | `{"type":"integer","minimum":68,"maximum":65535}`                  |
+| Parameter                    | Required | Definition                                                                                                                                                      |
+| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`                    | No       | `{"type":"boolean"}`                                                                                                                                            |
+| `enable_tun_ipv6`            | No       | Allow IPv6 tunneling in IP (TUN) mode `{"type":"boolean"}`                                                                                                      |
+| `redirect_gateway`           | No       | Push default routes to clients for IPv4 (def1), IPv6, both (def1,ipv6), or neither (disabled) `{"type":"string","enum":["disabled","def1","ipv6","def1,ipv6"]}` |
+| `certificate`                | No       | `{"type":"string"}`                                                                                                                                             |
+| `auth`                       | No       | Comma-separated, e.g. 'sha256,sha1' `{"type":"string"}`                                                                                                         |
+| `cipher`                     | No       | Comma-separated, e.g. 'aes256-cbc,aes256-gcm' `{"type":"string"}`                                                                                               |
+| `netmask`                    | No       | `{"type":"integer","minimum":0,"maximum":32}`                                                                                                                   |
+| `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                                                                                                    |
+| `port`                       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                |
+| `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                                                                                                        |
+| `tls_version`                | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}`                                                                                              |
+| `default_profile`            | No       | `{"type":"string"}`                                                                                                                                             |
+| `require_client_certificate` | No       | `{"type":"boolean"}`                                                                                                                                            |
+| `max_mtu`                    | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                               |
 
 ## add_ovpn_server
 
 **Add Named OpenVPN Server** · Risk: **write**
 
-Add a named inbound OpenVPN server instance (`/interface ovpn-server server add`) — the RouterOS 7.17+ multi-server model, where several OVPN servers can run side by side, each on its own port/certificate/profile. Provide a unique name; port defaults to 1194. Supports protocol (tcp/udp), ip or ethernet mode, certificate, auth/cipher algorithm lists, netmask, max_mtu, default_profile, mac_address (ethernet mode) and require_client_certificate. For the legacy single-server (selector-less) menu on older RouterOS use set_ovpn_server. To remove a named server use remove_ovpn_server; to list them use list_ovpn_servers. For outbound tunnels use create_ovpn_client. Returns the created server's detail including its name.
+Add a named inbound OpenVPN server instance (`/interface ovpn-server server add`) — the RouterOS 7.17+ multi-server model, where several OVPN servers can run side by side, each on its own port/certificate/profile. Provide a unique name; port defaults to 1194. Supports protocol (tcp/udp), ip or ethernet mode, certificate, auth/cipher algorithm lists, netmask, max_mtu, default_profile, mac_address (ethernet mode), enable_tun_ipv6, redirect_gateway and require_client_certificate. For the legacy single-server menu on older RouterOS use set_ovpn_server. To remove a named server use remove_ovpn_server; to list them use list_ovpn_servers. For outbound tunnels use create_ovpn_client. Returns the created server's detail including its name.
 
-| Parameter                    | Required | Definition                                                                             |
-| ---------------------------- | -------- | -------------------------------------------------------------------------------------- |
-| `name`                       | Yes      | Unique name for the new OpenVPN server instance `{"type":"string","pattern":"^\\S+$"}` |
-| `port`                       | Yes      | `{"default":1194,"type":"integer","minimum":1,"maximum":65535}`                        |
-| `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                               |
-| `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                           |
-| `netmask`                    | No       | `{"type":"integer","minimum":0,"maximum":32}`                                          |
-| `mac_address`                | No       | Server MAC for ethernet mode `{"type":"string"}`                                       |
-| `certificate`                | No       | `{"type":"string"}`                                                                    |
-| `auth`                       | No       | Comma-separated, e.g. 'sha256,sha1' `{"type":"string"}`                                |
-| `cipher`                     | No       | Comma-separated, e.g. 'aes256-cbc,aes256-gcm' `{"type":"string"}`                      |
-| `tls_version`                | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}`                     |
-| `max_mtu`                    | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                      |
-| `default_profile`            | No       | `{"type":"string"}`                                                                    |
-| `require_client_certificate` | No       | `{"type":"boolean"}`                                                                   |
-| `comment`                    | No       | `{"type":"string"}`                                                                    |
-| `disabled`                   | Yes      | `{"default":false,"type":"boolean"}`                                                   |
+| Parameter                    | Required | Definition                                                                                                                                                      |
+| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                       | Yes      | Unique name for the new OpenVPN server instance `{"type":"string","pattern":"^\\S+$"}`                                                                          |
+| `enable_tun_ipv6`            | No       | Allow IPv6 tunneling in IP (TUN) mode `{"type":"boolean"}`                                                                                                      |
+| `redirect_gateway`           | No       | Push default routes to clients for IPv4 (def1), IPv6, both (def1,ipv6), or neither (disabled) `{"type":"string","enum":["disabled","def1","ipv6","def1,ipv6"]}` |
+| `port`                       | Yes      | `{"default":1194,"type":"integer","minimum":1,"maximum":65535}`                                                                                                 |
+| `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                                                                                                        |
+| `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                                                                                                    |
+| `netmask`                    | No       | `{"type":"integer","minimum":0,"maximum":32}`                                                                                                                   |
+| `mac_address`                | No       | Server MAC for ethernet mode `{"type":"string"}`                                                                                                                |
+| `certificate`                | No       | `{"type":"string"}`                                                                                                                                             |
+| `auth`                       | No       | Comma-separated, e.g. 'sha256,sha1' `{"type":"string"}`                                                                                                         |
+| `cipher`                     | No       | Comma-separated, e.g. 'aes256-cbc,aes256-gcm' `{"type":"string"}`                                                                                               |
+| `tls_version`                | No       | Accepted TLS version `{"type":"string","enum":["any","only-1.2"]}`                                                                                              |
+| `max_mtu`                    | No       | `{"type":"integer","minimum":68,"maximum":65535}`                                                                                                               |
+| `default_profile`            | No       | `{"type":"string"}`                                                                                                                                             |
+| `require_client_certificate` | No       | `{"type":"boolean"}`                                                                                                                                            |
+| `comment`                    | No       | `{"type":"string"}`                                                                                                                                             |
+| `disabled`                   | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                            |
 
 ## list_ovpn_servers
 
@@ -161,12 +165,14 @@ Add a named inbound OpenVPN server instance (`/interface ovpn-server server add`
 
 **Update Named OpenVPN Server** · Risk: **write-idempotent**
 
-Modify a named OpenVPN server instance (`/interface ovpn-server server set [find name=...]`) on the RouterOS 7.17+ multi-server model — change port, protocol, mode, certificate, auth/cipher, netmask, max_mtu, default_profile, mac_address, comment or require_client_certificate without recreating it. To toggle only the enabled state use enable_ovpn_server / disable_ovpn_server. To create a server use add_ovpn_server; to remove one use remove_ovpn_server. For the legacy single-server menu use set_ovpn_server. Returns the updated server's detail.
+Modify a named OpenVPN server instance (`/interface ovpn-server server set [find name=...]`) on the RouterOS 7.17+ multi-server model — change port, protocol, mode, certificate, auth/cipher, netmask, max_mtu, default_profile, mac_address, enable_tun_ipv6, redirect_gateway, comment or require_client_certificate without recreating it. To toggle only the enabled state use enable_ovpn_server / disable_ovpn_server. To create a server use add_ovpn_server; to remove one use remove_ovpn_server. For the legacy single-server menu use set_ovpn_server. Returns the updated server's detail.
 
 | Parameter                    | Required | Definition                                                                                                                                                                                                                                                   |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `unset`                      | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `name`                       | Yes      | Existing OpenVPN server instance name `{"type":"string"}`                                                                                                                                                                                                    |
+| `enable_tun_ipv6`            | No       | Allow IPv6 tunneling in IP (TUN) mode `{"type":"boolean"}`                                                                                                                                                                                                   |
+| `redirect_gateway`           | No       | Push default routes to clients for IPv4 (def1), IPv6, both (def1,ipv6), or neither (disabled) `{"type":"string","enum":["disabled","def1","ipv6","def1,ipv6"]}`                                                                                              |
 | `port`                       | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                             |
 | `protocol`                   | No       | `{"type":"string","enum":["tcp","udp"]}`                                                                                                                                                                                                                     |
 | `mode`                       | No       | `{"type":"string","enum":["ip","ethernet"]}`                                                                                                                                                                                                                 |

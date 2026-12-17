@@ -20,6 +20,16 @@ import {
 } from "../core/openvpn-sessions";
 import { AnalyzeOpenVpnUsageSchema, analyzeOpenVpnUsage } from "../core/openvpn-analytics";
 
+const serverRoutingFields = {
+  enable_tun_ipv6: z.boolean().optional().describe("Allow IPv6 tunneling in IP (TUN) mode"),
+  redirect_gateway: z
+    .enum(["disabled", "def1", "ipv6", "def1,ipv6"])
+    .optional()
+    .describe(
+      "Push default routes to clients for IPv4 (def1), IPv6, both (def1,ipv6), or neither (disabled)",
+    ),
+};
+
 export const openvpnTools: ToolModule = [
   defineTool({
     name: "analyze_ovpn_usage",
@@ -88,11 +98,12 @@ export const openvpnTools: ToolModule = [
       " enables or disables the inbound server, sets the TLS certificate, auth algorithms" +
       " (comma-separated, e.g. 'sha256,sha1'), cipher suites (e.g. 'aes256-cbc,aes256-gcm')," +
       " TCP/UDP port, protocol (RouterOS 7 supports both tcp and udp), ip or ethernet mode," +
-      " netmask, max_mtu, default_profile, and client certificate requirements. To read current" +
-      " settings use get_ovpn_server. For managing outbound OVPN client tunnels use" +
+      " netmask, max_mtu, default_profile, enable_tun_ipv6, redirect_gateway and client certificate" +
+      " requirements. To read current settings use get_ovpn_server. For outbound OVPN tunnels use" +
       " create_ovpn_client. Returns the updated server parameter block on success.",
     inputSchema: {
       enabled: z.boolean().optional(),
+      ...serverRoutingFields,
       certificate: z.string().optional(),
       auth: z.string().optional().describe("Comma-separated, e.g. 'sha256,sha1'"),
       cipher: z.string().optional().describe("Comma-separated, e.g. 'aes256-cbc,aes256-gcm'"),
@@ -108,7 +119,7 @@ export const openvpnTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Configuring OpenVPN server");
 
-      // Everything except the enable/disable toggle is version-stable.
+      // Keep the requested settings identical across both toggle syntaxes.
       const params = () =>
         new Cmd("/interface ovpn-server server set")
           .opt("certificate", a.certificate)
@@ -121,6 +132,8 @@ export const openvpnTools: ToolModule = [
           .opt("tls-version", a.tls_version)
           .opt("default-profile", a.default_profile)
           .bool("require-client-certificate", a.require_client_certificate)
+          .bool("enable-tun-ipv6", a.enable_tun_ipv6)
+          .opt("redirect-gateway", a.redirect_gateway)
           .opt("max-mtu", a.max_mtu);
 
       // RouterOS 7.17 replaced this menu's legacy `enabled` property with an
@@ -161,12 +174,14 @@ export const openvpnTools: ToolModule = [
       " RouterOS 7.17+ multi-server model, where several OVPN servers can run side by side, each on" +
       " its own port/certificate/profile. Provide a unique name; port defaults to 1194. Supports" +
       " protocol (tcp/udp), ip or ethernet mode, certificate, auth/cipher algorithm lists, netmask," +
-      " max_mtu, default_profile, mac_address (ethernet mode) and require_client_certificate. For the" +
-      " legacy single-server (selector-less) menu on older RouterOS use set_ovpn_server. To remove a" +
+      " max_mtu, default_profile, mac_address (ethernet mode), enable_tun_ipv6, redirect_gateway" +
+      " and require_client_certificate. For the legacy single-server menu on older RouterOS" +
+      " use set_ovpn_server. To remove a" +
       " named server use remove_ovpn_server; to list them use list_ovpn_servers. For outbound tunnels" +
       " use create_ovpn_client. Returns the created server's detail including its name.",
     inputSchema: {
       name: interfaceName("Unique name for the new OpenVPN server instance"),
+      ...serverRoutingFields,
       port: portNumber().default(1194),
       protocol: z.enum(["tcp", "udp"]).optional(),
       mode: z.enum(["ip", "ethernet"]).optional(),
@@ -198,6 +213,8 @@ export const openvpnTools: ToolModule = [
         .opt("max-mtu", a.max_mtu)
         .opt("default-profile", a.default_profile)
         .bool("require-client-certificate", a.require_client_certificate)
+        .bool("enable-tun-ipv6", a.enable_tun_ipv6)
+        .opt("redirect-gateway", a.redirect_gateway)
         .opt("comment", a.comment)
         // `.bool` so `disabled=false` emits an explicit `disabled=no` rather than
         // omitting it (which can leave the new interface/server disabled).
@@ -260,13 +277,15 @@ export const openvpnTools: ToolModule = [
     description:
       "Modify a named OpenVPN server instance (`/interface ovpn-server server set [find name=...]`) on" +
       " the RouterOS 7.17+ multi-server model — change port, protocol, mode, certificate, auth/cipher," +
-      " netmask, max_mtu, default_profile, mac_address, comment or require_client_certificate without" +
-      " recreating it. To toggle only the enabled state use enable_ovpn_server / disable_ovpn_server." +
+      " netmask, max_mtu, default_profile, mac_address, enable_tun_ipv6, redirect_gateway," +
+      " comment or require_client_certificate without recreating it. To toggle only the enabled" +
+      " state use enable_ovpn_server / disable_ovpn_server." +
       " To create a server use add_ovpn_server; to remove one use remove_ovpn_server. For the legacy" +
       " single-server menu use set_ovpn_server. Returns the updated server's detail.",
     inputSchema: {
       unset: unsetProperties,
       name: z.string().describe("Existing OpenVPN server instance name"),
+      ...serverRoutingFields,
       port: portNumber().optional(),
       protocol: z.enum(["tcp", "udp"]).optional(),
       mode: z.enum(["ip", "ethernet"]).optional(),
@@ -298,6 +317,8 @@ export const openvpnTools: ToolModule = [
         .opt("max-mtu", a.max_mtu)
         .opt("default-profile", a.default_profile)
         .bool("require-client-certificate", a.require_client_certificate)
+        .bool("enable-tun-ipv6", a.enable_tun_ipv6)
+        .opt("redirect-gateway", a.redirect_gateway)
         .bool("disabled", a.disabled)
         .opt("comment", a.comment)
         .unset(a.unset)

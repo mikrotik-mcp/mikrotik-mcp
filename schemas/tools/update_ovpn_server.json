@@ -15,6 +15,15 @@
       "type": "string",
       "description": "Existing OpenVPN server instance name"
     },
+    "enable_tun_ipv6": {
+      "description": "Allow IPv6 tunneling in IP (TUN) mode",
+      "type": "boolean"
+    },
+    "redirect_gateway": {
+      "description": "Push default routes to clients for IPv4 (def1), IPv6, both (def1,ipv6), or neither (disabled)",
+      "type": "string",
+      "enum": ["disabled", "def1", "ipv6", "def1,ipv6"]
+    },
     "port": {
       "type": "integer",
       "minimum": 1,

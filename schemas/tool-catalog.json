@@ -35825,13 +35825,22 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Apply settings to the OpenVPN server singleton (`/interface ovpn-server server set`) — enables or disables the inbound server, sets the TLS certificate, auth algorithms (comma-separated, e.g. 'sha256,sha1'), cipher suites (e.g. 'aes256-cbc,aes256-gcm'), TCP/UDP port, protocol (RouterOS 7 supports both tcp and udp), ip or ethernet mode, netmask, max_mtu, default_profile, and client certificate requirements. To read current settings use get_ovpn_server. For managing outbound OVPN client tunnels use create_ovpn_client. Returns the updated server parameter block on success.",
+      "description": "Apply settings to the OpenVPN server singleton (`/interface ovpn-server server set`) — enables or disables the inbound server, sets the TLS certificate, auth algorithms (comma-separated, e.g. 'sha256,sha1'), cipher suites (e.g. 'aes256-cbc,aes256-gcm'), TCP/UDP port, protocol (RouterOS 7 supports both tcp and udp), ip or ethernet mode, netmask, max_mtu, default_profile, enable_tun_ipv6, redirect_gateway and client certificate requirements. To read current settings use get_ovpn_server. For outbound OVPN tunnels use create_ovpn_client. Returns the updated server parameter block on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "enabled": {
             "type": "boolean"
+          },
+          "enable_tun_ipv6": {
+            "description": "Allow IPv6 tunneling in IP (TUN) mode",
+            "type": "boolean"
+          },
+          "redirect_gateway": {
+            "description": "Push default routes to clients for IPv4 (def1), IPv6, both (def1,ipv6), or neither (disabled)",
+            "type": "string",
+            "enum": ["disabled", "def1", "ipv6", "def1,ipv6"]
           },
           "certificate": {
             "type": "string"
@@ -35890,7 +35899,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Add a named inbound OpenVPN server instance (`/interface ovpn-server server add`) — the RouterOS 7.17+ multi-server model, where several OVPN servers can run side by side, each on its own port/certificate/profile. Provide a unique name; port defaults to 1194. Supports protocol (tcp/udp), ip or ethernet mode, certificate, auth/cipher algorithm lists, netmask, max_mtu, default_profile, mac_address (ethernet mode) and require_client_certificate. For the legacy single-server (selector-less) menu on older RouterOS use set_ovpn_server. To remove a named server use remove_ovpn_server; to list them use list_ovpn_servers. For outbound tunnels use create_ovpn_client. Returns the created server's detail including its name.",
+      "description": "Add a named inbound OpenVPN server instance (`/interface ovpn-server server add`) — the RouterOS 7.17+ multi-server model, where several OVPN servers can run side by side, each on its own port/certificate/profile. Provide a unique name; port defaults to 1194. Supports protocol (tcp/udp), ip or ethernet mode, certificate, auth/cipher algorithm lists, netmask, max_mtu, default_profile, mac_address (ethernet mode), enable_tun_ipv6, redirect_gateway and require_client_certificate. For the legacy single-server menu on older RouterOS use set_ovpn_server. To remove a named server use remove_ovpn_server; to list them use list_ovpn_servers. For outbound tunnels use create_ovpn_client. Returns the created server's detail including its name.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -35899,6 +35908,15 @@
             "type": "string",
             "pattern": "^\\S+$",
             "description": "Unique name for the new OpenVPN server instance"
+          },
+          "enable_tun_ipv6": {
+            "description": "Allow IPv6 tunneling in IP (TUN) mode",
+            "type": "boolean"
+          },
+          "redirect_gateway": {
+            "description": "Push default routes to clients for IPv4 (def1), IPv6, both (def1,ipv6), or neither (disabled)",
+            "type": "string",
+            "enum": ["disabled", "def1", "ipv6", "def1,ipv6"]
           },
           "port": {
             "default": 1194,
@@ -35993,7 +36011,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modify a named OpenVPN server instance (`/interface ovpn-server server set [find name=...]`) on the RouterOS 7.17+ multi-server model — change port, protocol, mode, certificate, auth/cipher, netmask, max_mtu, default_profile, mac_address, comment or require_client_certificate without recreating it. To toggle only the enabled state use enable_ovpn_server / disable_ovpn_server. To create a server use add_ovpn_server; to remove one use remove_ovpn_server. For the legacy single-server menu use set_ovpn_server. Returns the updated server's detail.",
+      "description": "Modify a named OpenVPN server instance (`/interface ovpn-server server set [find name=...]`) on the RouterOS 7.17+ multi-server model — change port, protocol, mode, certificate, auth/cipher, netmask, max_mtu, default_profile, mac_address, enable_tun_ipv6, redirect_gateway, comment or require_client_certificate without recreating it. To toggle only the enabled state use enable_ovpn_server / disable_ovpn_server. To create a server use add_ovpn_server; to remove one use remove_ovpn_server. For the legacy single-server menu use set_ovpn_server. Returns the updated server's detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36009,6 +36027,15 @@
           "name": {
             "type": "string",
             "description": "Existing OpenVPN server instance name"
+          },
+          "enable_tun_ipv6": {
+            "description": "Allow IPv6 tunneling in IP (TUN) mode",
+            "type": "boolean"
+          },
+          "redirect_gateway": {
+            "description": "Push default routes to clients for IPv4 (def1), IPv6, both (def1,ipv6), or neither (disabled)",
+            "type": "string",
+            "enum": ["disabled", "def1", "ipv6", "def1,ipv6"]
           },
           "port": {
             "type": "integer",

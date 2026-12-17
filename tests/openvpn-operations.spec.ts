@@ -12,6 +12,43 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 beforeEach(() => command.mockReset());
 
+test("updates IPv6 and both redirect flags on the selected OpenVPN server only", async () => {
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("name=office");
+  await run("update_ovpn_server", {
+    name: "office",
+    enable_tun_ipv6: true,
+    redirect_gateway: "def1,ipv6",
+  });
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    '/interface ovpn-server server print count-only where name="office"',
+    '/interface ovpn-server server set [find name="office"] enable-tun-ipv6=yes redirect-gateway=def1,ipv6',
+    '/interface ovpn-server server print detail where name="office"',
+  ]);
+});
+
+test("allows explicit IPv6 and redirect opt-out on the singleton server", async () => {
+  command.mockResolvedValue("");
+  await run("set_ovpn_server", { enable_tun_ipv6: false, redirect_gateway: "disabled" });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/interface ovpn-server server set enable-tun-ipv6=no redirect-gateway=disabled",
+  );
+});
+
+test.each(["def1", "ipv6"])("adds a server with only the %s redirect flag", async (flag) => {
+  command.mockResolvedValue("");
+  await run("add_ovpn_server", { name: "office", redirect_gateway: flag });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    `/interface ovpn-server server add name=office port=1194 redirect-gateway=${flag} disabled=no`,
+  );
+});
+
+test("rejects conflicting redirect flags before contacting RouterOS", async () => {
+  await expect(
+    run("update_ovpn_server", { name: "office", redirect_gateway: "disabled,ipv6" }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("monitors exactly one outbound client once and masks secrets", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("status: connected password=hidden");
   const result = await run("monitor_ovpn_client", { name: "vpn1" });
