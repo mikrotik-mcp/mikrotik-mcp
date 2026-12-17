@@ -2473,6 +2473,24 @@
       ]
     },
     {
+      "slug": "veyr",
+      "label": "Veyr",
+      "group": "Tools",
+      "description": "Device-scoped completed connections and causal protocol observations.",
+      "alwaysOn": true,
+      "tools": [
+        "veyr_next_observation",
+        "veyr_get_observations",
+        "veyr_get_health",
+        "veyr_get_stats",
+        "veyr_get_capabilities",
+        "veyr_get_feature_schema",
+        "veyr_get_device_coverage",
+        "veyr_get_observation_evidence",
+        "veyr_validate_observation"
+      ]
+    },
+    {
       "slug": "traffic-flow",
       "label": "Traffic Flow",
       "group": "Tools",
@@ -13674,6 +13692,78 @@
     {
       "name": "disable_traffic_monitor",
       "module": "tool-traffic-monitor",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "veyr_next_observation",
+      "module": "veyr",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "veyr_get_observations",
+      "module": "veyr",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "veyr_get_health",
+      "module": "veyr",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "veyr_get_stats",
+      "module": "veyr",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "veyr_get_capabilities",
+      "module": "veyr",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "veyr_get_feature_schema",
+      "module": "veyr",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "veyr_get_device_coverage",
+      "module": "veyr",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "veyr_get_observation_evidence",
+      "module": "veyr",
+      "group": "Tools",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "veyr_validate_observation",
+      "module": "veyr",
       "group": "Tools",
       "noDevice": false,
       "requires": null,

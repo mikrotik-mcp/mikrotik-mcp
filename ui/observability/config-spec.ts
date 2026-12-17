@@ -666,6 +666,22 @@ export const CONFIG_SECTIONS: CfgSection[] = [
     ],
   },
   {
+    id: "veyr",
+    title: "Veyr",
+    icon: "📡",
+    kind: "object",
+    path: "veyr",
+    enable: { key: "enabled", label: "Protocol observations" },
+    blurb: "Configure sensor and exporter mappings in the configuration file.",
+    fields: [
+      { key: "queueSize", label: "Queue entries per device", type: "number" },
+      { key: "historySize", label: "History records per sensor", type: "number" },
+      { key: "watermarkMs", label: "Allowed lateness (ms)", type: "number" },
+      { key: "evidenceTtlMs", label: "Evidence retention (ms)", type: "number" },
+      { key: "streamClients", label: "Maximum streams", type: "number" },
+    ],
+  },
+  {
     id: "flows",
     title: "Traffic Flows",
     icon: "🌊",

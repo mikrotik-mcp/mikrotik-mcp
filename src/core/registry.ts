@@ -93,6 +93,7 @@ export const PINNED_TOOLS: readonly string[] = [
   "submit_feedback",
   "find_feedback",
   "update_feedback",
+  "veyr_next_observation",
 ];
 const PINNED = new Set(PINNED_TOOLS);
 
@@ -546,15 +547,16 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
       // devices are still listed in the description as a hint.
       const selectorNames =
         multiDevice && deviceNames ? [...new Set([...deviceNames, ...(deviceAliases ?? [])])] : [];
-      let inputSchema: ZodRawShape | undefined = multiDevice
-        ? {
-            ...def.inputSchema,
-            device: z
-              .string()
-              .optional()
-              .describe(deviceSelectorDescription(selectorNames, deviceDirectory)),
-          }
-        : def.inputSchema;
+      let inputSchema: ZodRawShape | undefined =
+        multiDevice && !def.name.startsWith("veyr_")
+          ? {
+              ...def.inputSchema,
+              device: z
+                .string()
+                .optional()
+                .describe(deviceSelectorDescription(selectorNames, deviceDirectory)),
+            }
+          : def.inputSchema;
 
       const risk = riskOf(def.annotations);
 
@@ -1010,8 +1012,8 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             durationMs: Date.now() - ts,
             isError: result.isError === true,
             error: result.isError ? output : undefined,
-            args: input,
-            output,
+            args: def.name.startsWith("veyr_") ? {} : input,
+            output: def.name.startsWith("veyr_") ? "[redacted]" : output,
             hasStructured: result.structuredContent !== undefined,
             deviceTransport: ctx.transport,
             restFallback: ctx.restFallback,

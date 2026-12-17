@@ -135,6 +135,7 @@ import { smsTools } from "./tool-sms";
 import { speedTestTools } from "./tool-speed-test";
 import { trafficGeneratorTools } from "./tool-traffic-generator";
 import { trafficMonitorTools } from "./tool-traffic-monitor";
+import { veyrTools } from "./veyr";
 import { trafficFlowTools } from "./traffic-flow";
 import { bandwidthForecastTools } from "./bandwidth-forecast";
 import { wolTools } from "./tool-wol";
@@ -1553,6 +1554,13 @@ export const moduleCatalog: ModuleInfo[] = [
     tools: trafficMonitorTools,
   },
   {
+    label: "Veyr",
+    slug: "veyr",
+    group: "Tools",
+    description: "Device-scoped completed connections and causal protocol observations.",
+    tools: veyrTools,
+  },
+  {
     label: "Traffic Flow",
     slug: "traffic-flow",
     group: "Tools",
@@ -1788,6 +1796,7 @@ export const allToolModules: ToolModule[] = moduleCatalog.map((m) => m.tools);
  */
 export const ALWAYS_ON_MODULES = new Set([
   "tool-gateway",
+  "veyr",
   "memory",
   "feedback",
   "server-pulse",

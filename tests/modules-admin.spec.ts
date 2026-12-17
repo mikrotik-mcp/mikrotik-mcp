@@ -46,6 +46,7 @@ describe("moduleSurface", () => {
       "safe-mode",
       "server-pulse",
       "tool-gateway",
+      "veyr",
     ]);
   });
 });

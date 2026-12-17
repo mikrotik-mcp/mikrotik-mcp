@@ -11,6 +11,7 @@ import { SECRET_REF } from "./core/secret-ref";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { settings as veyrSettings } from "./veyr/settings";
 import { z } from "zod";
 import { ServiceProbeConfigSchema } from "./service-contracts/model";
 
@@ -909,6 +910,7 @@ export const MikrotikConfigSchema = z.object({
   vouchers: VouchersConfigSchema.optional(),
   gitMirror: GitMirrorConfigSchema.optional(),
   /** NetFlow/IPFIX collection (opt-in; binds a UDP port only when enabled). */
+  veyr: veyrSettings.optional(),
   flows: FlowsConfigSchema.default(() => FlowsConfigSchema.parse({})),
   /** Policy-as-code rule files (read-only linting against config snapshots). */
   policy: PolicyConfigSchema.default(() => PolicyConfigSchema.parse({})),
@@ -1022,6 +1024,7 @@ const PASSTHROUGH_BLOCKS = [
   "gitMirror",
   "vouchers",
   "flows",
+  "veyr",
   "policy",
   "schedules",
   "attacks",
