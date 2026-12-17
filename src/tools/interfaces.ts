@@ -216,8 +216,13 @@ export const interfaceTools: ToolModule = [
       const cleaned = a.interfaces.map((n: string) => n.trim()).filter(Boolean);
       if (cleaned.length === 0) return "Provide at least one interface name to monitor.";
       ctx.info(`Monitoring live traffic on: ${cleaned.join(", ")}`);
-      const list = cleaned.map((n: string) => quoted(n)).join(",");
-      const result = await executeMikrotikCommand(`/interface monitor-traffic ${list} once`, ctx);
+      // RouterOS requires parentheses to parse separately quoted names as one array.
+      const names = cleaned.map(quoted).join(",");
+      const cmd = new Cmd("/interface monitor-traffic")
+        .raw(cleaned.length > 1 ? `(${names})` : names)
+        .raw("once")
+        .build();
+      const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result))
         return `Failed to monitor interface traffic for ${cleaned.join(", ")}: ${result}`;
       return isEmpty(result)

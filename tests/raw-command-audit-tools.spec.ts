@@ -23,6 +23,19 @@ beforeEach(() => {
 });
 
 describe("new dedicated interface tools (worst-case & corner-case first)", () => {
+  test("monitor_interface_traffic passes multiple names as one RouterOS array expression", async () => {
+    run.mockResolvedValueOnce("name: ether3 wg-gre-nl2\nrx-bits-per-second: 5.6Mbps 915kbps");
+    const result = await invokeFrom(interfaceTools, "monitor_interface_traffic", {
+      interfaces: [" ether3 ", "wg-gre-nl2"],
+    });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledWith(
+      '/interface monitor-traffic ("ether3","wg-gre-nl2") once',
+      ctx,
+    );
+    expect(result).toContain("name: ether3 wg-gre-nl2");
+  });
+
   test("monitor_interface_traffic rejects empty array, trims whitespace, quotes special names, and surfaces RouterOS errors", async () => {
     const entry = interfaceTools.find((t) => t.name === "monitor_interface_traffic")!;
     const schema = z.object(entry.inputSchema ?? {});
@@ -48,17 +61,18 @@ describe("new dedicated interface tools (worst-case & corner-case first)", () =>
       interfaces: ["ether3"],
     });
     expect(emptyRes).toContain("No traffic data returned");
+    expect(run).toHaveBeenLastCalledWith('/interface monitor-traffic "ether3" once', ctx);
 
     // Happy path with special characters (<ovpn-ali>)
     run.mockResolvedValueOnce("rx-bits-per-second: 1.2Mbps");
     const okRes = await invokeFrom(interfaceTools, "monitor_interface_traffic", {
-      interfaces: ["ether3", "<ovpn-ali>"],
+      interfaces: ["wifi 5GHz", "<ovpn-ali>", 'a",b$1'],
     });
     expect(run).toHaveBeenLastCalledWith(
-      '/interface monitor-traffic "ether3","<ovpn-ali>" once',
+      String.raw`/interface monitor-traffic ("wifi 5GHz","<ovpn-ali>","a\",b\$1") once`,
       ctx,
     );
-    expect(okRes).toContain("INTERFACE TRAFFIC (ether3, <ovpn-ali>)");
+    expect(okRes).toContain('INTERFACE TRAFFIC (wifi 5GHz, <ovpn-ali>, a",b$1)');
   });
 
   test("get_ethernet_stats handles errors, empty output, and exact/partial quoting", async () => {
