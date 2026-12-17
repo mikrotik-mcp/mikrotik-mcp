@@ -90,6 +90,7 @@ import { startSiteActivityCollector } from "./site-activity-collector";
 import { routerScriptRoutes } from "./router-scripts";
 import { addressListRoutes } from "./address-list-routes";
 import { siteActivityRoutes } from "./site-activity-routes";
+import { veyrRoute } from "../veyr/http";
 import { getFlowCollector } from "../flows/collector";
 import { flowStore } from "../tools/traffic-flow";
 import { ipIntelligenceRoutes } from "./ip-intelligence-routes";
@@ -2189,6 +2190,15 @@ export async function runDashboard(
       });
     }
 
+    if (url.pathname.startsWith("/api/veyr/")) {
+      if (
+        !cfg.token ||
+        !["127.0.0.1", "localhost", "::1"].includes(cfg.host) ||
+        req.headers.get("authorization") !== `Bearer ${cfg.token}`
+      )
+        return new Response("Loopback bearer required", { status: 403 });
+      return veyrRoute(req, url, true);
+    }
     if (url.pathname === "/api/devices") {
       return json(devicesPayload(db));
     }

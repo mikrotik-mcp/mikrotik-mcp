@@ -172,6 +172,86 @@ type Picked = { t: "talker" | "exporter" | "conv"; key: string } | null;
 
 // ── View ────────────────────────────────────────────────────────────────────
 
+interface VeyrHealth {
+  requires_alias_adapter: boolean;
+  capacity: number;
+  consumers: number;
+  recent_count: number;
+  device: string;
+  reason: string;
+  eligible: number;
+  depth: number;
+  dropped: number;
+  lastAt?: number;
+  sources: {
+    domain: string;
+    history_coverage_ms: number;
+    rejected: number;
+    received: number;
+    latencyMs: number;
+    lastError: string;
+  }[];
+  exporters: { domain: number; status: string; unsupported?: number }[];
+}
+function VeyrPanel() {
+  const [rows, setRows] = useState<VeyrHealth[]>([]);
+  useEffect(() => {
+    let stopped = false;
+    async function refresh() {
+      try {
+        const data = await api<VeyrHealth[]>("/api/veyr/devices");
+        if (!stopped) setRows(data);
+      } catch {
+        if (!stopped) setRows([]);
+      }
+    }
+    void refresh();
+    const timer = setInterval(() => void refresh(), 5000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, []);
+  if (!rows.length || rows.every((row) => row.reason === "DISABLED")) return null;
+  return (
+    <MonitorPanel
+      title="Veyr · protocol-v1"
+      description="Completed connections only. Model decisions run in Veyr."
+    >
+      {rows.map((row) => (
+        <div key={row.device} style={{ paddingBlock: 8 }}>
+          <strong>{row.device}</strong> · {row.reason.replaceAll("_", " ").toLowerCase()} ·{" "}
+          {row.eligible} eligible · {row.depth}/{row.capacity} queued · {row.dropped} dropped
+          {row.capacity > 0 && (
+            <div>
+              <meter aria-label="Queue utilization" value={row.depth} max={row.capacity} /> ·{" "}
+              {row.recent_count} retained from last 10 s · {row.consumers} consumer cursors
+            </div>
+          )}
+          {row.reason === "NO_SENSOR" && (
+            <div>Map a trusted completed connection feed to this device.</div>
+          )}
+          {row.requires_alias_adapter && <div>Use the Veyr feed adapter for this alias.</div>}
+          {row.lastAt && (
+            <span> · Last observation {new Date(row.lastAt).toLocaleTimeString()}</span>
+          )}
+          {row.sources.map((s) => (
+            <div key={s.domain}>
+              {s.domain} · {s.received} received · {s.rejected} rejected · Warm-up{" "}
+              {Math.floor(s.history_coverage_ms / 1000)}/601 s · {s.latencyMs.toFixed(2)} ms ·{" "}
+              {s.lastError}
+            </div>
+          ))}
+          {row.exporters.map((e, i) => (
+            <div key={i}>
+              Domain {e.domain} · {e.status} · {e.unsupported ?? "Unknown"} partial records
+            </div>
+          ))}
+        </div>
+      ))}
+    </MonitorPanel>
+  );
+}
 export function FlowsView(): ReactNode {
   const [window, setWindow] = useState<Window>("1h");
   const [dimension, setDimension] = useState<Dimension>("source");
@@ -507,6 +587,7 @@ export function FlowsView(): ReactNode {
         }
       />
 
+      <VeyrPanel />
       {error && (
         <MonitorNote tone="bad" role="alert" icon={<TriangleAlert aria-hidden="true" />}>
           {error}

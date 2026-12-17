@@ -174,9 +174,11 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
   async function handleMcp(
     req: Request,
     cors: Record<string, string>,
-    origin: string,
+    routeUrl: URL,
   ): Promise<Response> {
+    const origin = routeUrl.origin;
     let rbacRoles: RbacRole[] | undefined;
+    let expires = Infinity;
     let rateKey = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "client";
 
     if (authCfg?.enabled) {
@@ -200,6 +202,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
         );
       }
       rbacRoles = auth.principal.roles;
+      if (typeof auth.principal.claims.exp === "number") expires = auth.principal.claims.exp * 1000;
       rateKey = `sub:${auth.principal.subject}`;
     }
 
@@ -222,6 +225,12 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
       );
     }
 
+    if (routeUrl.pathname.startsWith("/api/veyr/")) {
+      if (!authCfg?.enabled || !["localhost", "127.0.0.1", "::1"].includes(mcp.host))
+        return new Response(null, { status: 403 });
+      const { veyrRoute } = await import("../veyr/http");
+      return veyrRoute(req, routeUrl, rbacRoles?.includes("admin") === true, expires);
+    }
     const sid = req.headers.get("mcp-session-id");
     if (sid) {
       const session = sessions.get(sid);
@@ -270,8 +279,9 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
           headers: cors,
         });
       }
+      if (url.pathname.startsWith("/api/veyr/")) return handleMcp(req, {}, url);
       if (url.pathname === mcpPath || url.pathname === `${mcpPath}/`) {
-        const res = await handleMcp(req, cors, url.origin);
+        const res = await handleMcp(req, cors, url);
         if (Object.keys(cors).length === 0) return res;
         // Merge CORS onto the transport's response (its headers are preserved).
         const headers = new Headers(res.headers);
