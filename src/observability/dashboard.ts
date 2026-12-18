@@ -90,6 +90,7 @@ import { startSiteActivityCollector } from "./site-activity-collector";
 import { routerScriptRoutes } from "./router-scripts";
 import { addressListRoutes } from "./address-list-routes";
 import { siteActivityRoutes } from "./site-activity-routes";
+import { loadVeyrBearer, authorizeVeyr } from "./veyr-auth";
 import { veyrRoute } from "../veyr/http";
 import { getFlowCollector } from "../flows/collector";
 import { flowStore } from "../tools/traffic-flow";
@@ -1876,6 +1877,7 @@ export async function runDashboard(
   // the dashboard confirms within the rollback window.
   const configAdmin = getConfigAdmin();
 
+  const veyrBearer = loadVeyrBearer(process.env.MIKROTIK_VEYR_TOKEN_FILE, cfg.token);
   const tokenOk = (req: Request, url: URL): boolean => {
     if (!cfg.token) return true;
     const bearer = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
@@ -2190,15 +2192,6 @@ export async function runDashboard(
       });
     }
 
-    if (url.pathname.startsWith("/api/veyr/")) {
-      if (
-        !cfg.token ||
-        !["127.0.0.1", "localhost", "::1"].includes(cfg.host) ||
-        req.headers.get("authorization") !== `Bearer ${cfg.token}`
-      )
-        return new Response("Loopback bearer required", { status: 403 });
-      return veyrRoute(req, url, true);
-    }
     if (url.pathname === "/api/devices") {
       return json(devicesPayload(db));
     }
@@ -2507,6 +2500,15 @@ export async function runDashboard(
 
       if (!localDashboardOriginAllowed(req, url, cfg.host, cfg.token))
         return new Response("Untrusted dashboard origin", { status: 403 });
+      if (url.pathname.startsWith("/api/veyr/")) {
+        if (!authorizeVeyr(req, cfg.host, srv.requestIP(req)?.address, veyrBearer))
+          return new Response("Loopback bearer required", { status: 403 });
+        try {
+          return await veyrRoute(req, url, true);
+        } catch (e) {
+          return errorResponse(e);
+        }
+      }
       if (!tokenOk(req, url)) {
         return new Response("Unauthorized", { status: 401 });
       }

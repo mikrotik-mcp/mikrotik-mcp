@@ -144,10 +144,19 @@ commits the previous equal-time group. State is private to the sensor domain.
 
 Use Streamable HTTP with loopback host, configured MCP JWT authentication and
 a short-lived bearer. Give Veyr the matching VEYR_MCP_TOKEN_8000 environment
-variable when using port 8000. The independent dashboard listener requires
-its own dashboard bearer and loopback binding. Do not pass tokens in API URLs.
-The raw HTTP evidence route requires an admin JWT on MCP or the dashboard
-operator token. Evidence access is audited through the existing recorder.
+variable when using port 8000. The dashboard listener requires a loopback binding and a local client.
+Set `MIKROTIK_VEYR_TOKEN_FILE` in the server environment to the absolute path
+of a private file containing a random bearer (32–4096 printable ASCII characters
+without spaces, 4096 bytes maximum including the final newline). Use mode
+`0600` on Unix. For the Veyr client on port 9090, use
+`~/.config/veyr/dashboard-9090.token` and set `VEYR_DASHBOARD_9090=1` on the client.
+Restart both processes after rotation.
+
+This bearer authorizes `/api/veyr/` including raw evidence independently of
+dashboard sign-in. Send it only in the Authorization header. An invalid or
+unreadable file disables the Veyr routes. Only when the variable is unset
+does the listener use the legacy dashboard token. The MCP evidence endpoint
+still requires an admin JWT. Evidence access is audited through the existing recorder.
 Raw IPs stay out of feature vectors. TTL applies to retrievable evidence.
 Private source keys remain in history for feature engineering and in the
 operator-managed source file. Do not export those files, tokens or logs.
