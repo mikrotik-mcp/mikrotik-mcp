@@ -36,7 +36,11 @@ test("tasks survive inactivity, respect ownership and keep concurrent events att
     call.done();
     tasks.sweep(Date.now() + idleMs + 1);
     expect(tasks.detail(id)?.task.state).toBe("idle");
-    expect(tasks.list("", false, 0, "24h").live).toEqual([]);
+    const timedOut = tasks.list("", false, 0, "24h");
+    expect(timedOut.live).toEqual([]);
+    expect(timedOut.page[0]).toMatchObject({
+      clock: { since: null, ended: tasks.entries(id).at(-1)?.ts },
+    });
     expect(tasks.control(next, { action: "start", request }).matches?.[0]?.id).toBe(id);
     expect(tasks.control(next, { action: "resume", id, request: "ادامه" }).current?.id).toBe(id);
     const second = tasks.control(next, { action: "start", request: "DNS", fresh: true }).current!;

@@ -1,3 +1,4 @@
+import { taskTime } from "./task-time";
 import type { ToolAccess } from "../core/context";
 import type { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
@@ -354,7 +355,16 @@ export class TaskSessions {
       : "WHERE t.archived=?";
     const params = search ? [Number(archived), q, q, q, q, q, q, q] : [Number(archived)];
     const page = this.db
-      .query(
+      .query<
+        Task & {
+          calls: number;
+          commands: number;
+          duration: number;
+          errors: number;
+          devices: number;
+        },
+        (string | number)[]
+      >(
         `SELECT t.*, ${totals} FROM (SELECT ${fields} FROM task_sessions t ${clause} ORDER BY updated DESC LIMIT 100 OFFSET ?) t LEFT JOIN events e ON e.task_id=t.id GROUP BY t.id ORDER BY t.updated DESC`,
       )
       .all(...params, offset);
@@ -397,7 +407,31 @@ export class TaskSessions {
           )
           .all(row.id),
       }));
-    return { page, stats, live, activity: { start, width, count, buckets, tools } };
+    // One indexed batch for the displayed history and all active cards, without entry text.
+    const ids = [...new Set([...page, ...live].map((t) => t.id))];
+    const history = new Map<string, Pick<Entry, "kind" | "ts">[]>();
+    if (ids.length) {
+      const changes = this.db
+        .query<{ task: string; kind: string; ts: number }, [string]>(
+          "SELECT task,kind,ts FROM task_entries WHERE task IN (SELECT value FROM json_each(?)) ORDER BY task,ts,rowid",
+        )
+        .all(JSON.stringify(ids));
+      for (const row of changes) {
+        const list = history.get(row.task) ?? [];
+        list.push(row);
+        history.set(row.task, list);
+      }
+    }
+    const withTime = <T extends { id: string; created: number }>(row: T) => ({
+      ...row,
+      clock: taskTime(row.created, history.get(row.id) ?? []).clock,
+    });
+    return {
+      page: page.map(withTime),
+      stats,
+      live: live.map(withTime),
+      activity: { start, width, count, buckets, tools },
+    };
   }
   detail(id: string) {
     const task = this.db
