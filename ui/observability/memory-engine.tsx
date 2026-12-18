@@ -1,4 +1,5 @@
 import type { Provider } from "./memory-providers";
+import { SourcePicker } from "./source-picker";
 import { ProviderPanel } from "./memory-providers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -512,15 +513,12 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
           </div>
         </MonitorPanel>
       </div>
-      <MonitorPanel
-        title="Local subscriptions"
-        description="Usage from Codex and Claude Code on this host. Embeddings use the provider below."
-      >
+      <SourcePicker data={data} refresh={refresh}>
         <div className="me-columns">
           <Plan provider="ChatGPT" />
           <Plan provider="Claude" />
         </div>
-      </MonitorPanel>
+      </SourcePicker>
       <ProviderPanel data={data} refresh={refresh} />
       <MonitorPanel
         title="Local models"
