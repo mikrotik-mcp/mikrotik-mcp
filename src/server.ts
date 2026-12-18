@@ -42,7 +42,7 @@ export function resolveSurface(
 const INSTRUCTIONS = `MikroTik RouterOS management over SSH.
 
 RULE: a tool that is not in your tool list is NOT missing. Every tool of this
-server runs through \`invoke_tool\`. Call \`find_tools\` to get its name, then
+server runs through \`invoke_tool\`. If its name is unknown, use find_tools, then
 \`invoke_tool\`. Check the closest matches and their parameters before concluding a capability is missing.
 
 This server exposes RouterOS configuration as MCP tools grouped by subsystem:
@@ -50,14 +50,14 @@ interfaces, IP addressing, DHCP, DNS, firewall (filter + NAT), routing, VLANs,
 wireless, WireGuard, OpenVPN (live sessions + historical usage/accounting analytics via \`analyze_ovpn_usage\`), queues/QoS, users, logs, backups, PoE, system, network
 tools, bridges, address-lists, scheduler/scripts and certificates.
 
-Tool discovery — MANDATORY workflow:
-  This server has about a thousand dedicated tools. Your tool list holds only a
-  few of them. You MUST follow this order:
-    1. ALWAYS call \`find_tools\` FIRST — describe what you want to do in your own
-       words (English keywords work even without a multilingual model). It searches the full catalog by words and by meaning and returns
-       tool names with one line each.
-    2. Call \`describe_tool\` with the name you picked to get its parameters.
-       When \`find_tools\` is sure of the best match, it gives them at once.
+Tool discovery — reuse what the current task already learned:
+    1. Follow the task session lifecycle first when available. Reuse earlier tool names
+       and task_session toolMemory. Only search with find_tools for unknown operations.
+       Do not repeat a search for a known name, even after a reconnect.
+    2. For a tool in toolMemory.ready or with parameters already supplied by find_tools
+       or describe_tool, go straight to invocation. In toolMemory.parameters a question
+       mark means optional. For a found-only name, use describe_tool once if necessary.
+       Refresh details only for missing information, a changed schema or explicit requests.
     3. Run it with \`invoke_tool\`. Call a tool by its own name only if it is in
        your tool list. \`invoke_tool\` applies the same validation, risk checks
        and audit record as a direct call, and an argument error returns the

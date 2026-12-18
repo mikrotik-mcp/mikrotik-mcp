@@ -128,6 +128,38 @@ test("MCP lifecycle links a real connector attempt and keeps the task text out o
     expect(rows).toHaveLength(1);
     expect(rows[0]?.commands?.[0]?.text).toBe("/system clock print");
     expect(rows[0]?.commandCount).toBe(1);
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const response = await client.callTool({ name, arguments: args });
+      expect(response.isError).not.toBe(true);
+      return (response.content as { text: string }[])[0]!.text;
+    };
+    const query = { query: "get_system_clock", limit: 1 };
+    await call("find_tools", query);
+    expect(await call("find_tools", query)).toContain("Reused");
+    const status = JSON.parse(await call("task_session", { action: "status" }));
+    expect(status.toolMemory).toMatchObject({
+      found: ["get_system_clock"],
+      ready: ["get_system_clock"],
+      described: [],
+    });
+    await call("describe_tool", { name: "get_system_clock" });
+    expect(await call("describe_tool", { name: "get_system_clock" })).toContain(
+      "Already described",
+    );
+    await call("describe_tool", { name: "nonexistent_tool_for_session_test" });
+    await call("task_session", { action: "pause", id: id.id });
+    const other = JSON.parse(
+      await call("task_session", { action: "start", request: "A different topic", fresh: true }),
+    ).current;
+    expect(JSON.parse(await call("task_session", { action: "status" })).toolMemory.found).toEqual(
+      [],
+    );
+    expect(await call("find_tools", query)).not.toContain("Reused");
+    await call("task_session", { action: "finish", id: other.id });
+    const resumed = JSON.parse(await call("task_session", { action: "resume", id: id.id }));
+    expect(resumed.toolMemory.described).toEqual(["get_system_clock"]);
+    expect(resumed.toolMemory.parameters.get_system_clock).toBeDefined();
+    expect(store.tasks!.learned(id.id)).toHaveLength(1);
     expect(JSON.stringify(store.query({ tool: "task_session" }))).not.toContain(request);
     await client.callTool({
       name: "task_session",

@@ -33,7 +33,13 @@ import { WRITE, READ, defineTool, invokeCall } from "../core/registry";
 import type { RegisterableTool, ToolModule } from "../core/registry";
 import { buildToolIndex, cliToolForQuery, searchToolIndex } from "../core/tool-search";
 import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-search";
-import { fuseRanks, semanticRank, multilingual } from "../core/tool-semantic";
+import {
+  fuseRanks,
+  semanticRank,
+  multilingual,
+  semanticGeneration,
+  semanticReady,
+} from "../core/tool-semantic";
 import type { SemanticDoc } from "../core/tool-semantic";
 import { tryResolveDeviceName } from "../core/runtime";
 import {
@@ -55,6 +61,35 @@ interface GatewayState {
 }
 
 let cache: GatewayState | null = null;
+type LookupMemo = {
+  index: ToolSearchIndex;
+  generation: number;
+  ready: boolean;
+  searches: Map<string, ReturnType<typeof rankTools>>;
+  descriptions: Map<string, string>;
+};
+const lookups = new WeakMap<NonNullable<ToolContext["discovery"]>, LookupMemo>();
+function sessionMemo(ctx: ToolContext, index: ToolSearchIndex) {
+  if (!ctx.discovery) return;
+  const previous = lookups.get(ctx.discovery);
+  const generation = semanticGeneration(),
+    ready = semanticReady();
+  if (previous?.index === index && previous.generation === generation && previous.ready === ready)
+    return previous;
+  const next: LookupMemo = {
+    index,
+    generation,
+    ready,
+    searches: new Map(),
+    descriptions: new Map(),
+  };
+  lookups.set(ctx.discovery, next);
+  return next;
+}
+function rememberLookup<T>(map: Map<string, T>, key: string, value: T) {
+  if (map.size >= 32) map.delete(map.keys().next().value!);
+  map.set(key, value);
+}
 
 /**
  * Build (once) the search index and the name→tool map from the live catalog.
@@ -569,8 +604,8 @@ export const toolGatewayTools: ToolModule = [
     title: "Find Tools (catalog search)",
     annotations: READ,
     description:
-      "🔍 START HERE — this is the PRIMARY entry point for ANY MikroTik / RouterOS task. " +
-      "ALWAYS call this tool FIRST before attempting any other tool. A tool that is not in your tool " +
+      "Search for a new MikroTik capability. Reuse known names from this task without searching again. " +
+      "A tool that is not in your tool " +
       "list is NOT missing: this server has about a thousand tools and every one of them runs through " +
       "`invoke_tool`. Check the closest matches and their parameters before concluding a capability is missing.\n\n" +
       "You can also search by RouterOS CLI path, e.g. '/interface bridge monitor'. Omit argument values and secrets. " +
@@ -580,7 +615,7 @@ export const toolGatewayTools: ToolModule = [
       "'create a WireGuard peer'. The search matches words AND meaning, so you do not need the tool's " +
       "own terms. Returns a short list: each tool's exact name and one line on what it is for (no " +
       "schemas). When it is sure of the best match it adds that tool's parameters and a ready call.\n\n" +
-      "Workflow: find_tools → describe_tool (for the tool you picked) → invoke_tool. " +
+      "When parameters are supplied, go directly to invoke_tool. Otherwise describe the chosen tool once. " +
       "Use dedicated tools together for compound operations. Only for a missing capability or confirmed " +
       "dedicated-tool defect, run an authorized raw command and report it via submit_feedback. Use " +
       '`invoke_tool {"name":"run_routeros_command","arguments":{"command":"…"}}`. ' +
@@ -633,12 +668,18 @@ export const toolGatewayTools: ToolModule = [
       const eligible = (name: string) =>
         (!readIntent || !!byName.get(name)?.annotations.readOnlyHint) &&
         (!ctx.tools || ctx.tools.shape(name) !== undefined);
-      const ranked = await rankTools(
-        index,
-        a.query,
-        limit,
-        readIntent || ctx.tools ? eligible : undefined,
-      );
+      const memo = sessionMemo(ctx, index);
+      const key = JSON.stringify([limit, a.query]);
+      const prior = memo?.searches.get(key);
+      const lookup =
+        prior ?? rankTools(index, a.query, limit, readIntent || ctx.tools ? eligible : undefined);
+      if (memo && !prior) rememberLookup(memo.searches, key, lookup);
+      const ranked = await lookup.catch((error) => {
+        memo?.searches.delete(key);
+        throw error;
+      });
+      // Do not turn a transient embedding failure into a session-long lexical fallback.
+      if (memo?.ready && !ranked.semantic && ranked.hits[0]?.name !== q) memo.searches.delete(key);
       const { hits, sure } = ranked;
       const english =
         ALL_LATIN.test(a.query) || (ranked.semantic && multilingual())
@@ -666,15 +707,24 @@ export const toolGatewayTools: ToolModule = [
         return `${i + 1}. ${h.name}  [${h.module}] — ${h.title}. ${desc}\n   Run: ${howToRun(h.name, ctx, i === 0 && sure ? a.query : "")}`;
       });
       const top = byName.get(hits[0]!.name);
+      ctx.discovery?.record(
+        hits.map((h) => h.name),
+        "find",
+        sure ? top?.name : undefined,
+      );
       const detail =
         sure && top
           ? `\n\nBest match: ${top.name}. Its parameters:\n${paramLinesOf(top, ctx)}`
-          : "\n\nThe Run line gives only the required arguments. For every parameter of the tool you pick, call describe_tool with its name.";
+          : "\n\nThe Run line gives only required arguments. Reuse parameters already learned in this session. Call describe_tool only for missing details.";
       const plural = hits.length === 1 ? "" : "s";
-      return (
-        `Found ${hits.length} tool${plural} for "${a.query}" (best first).\n\n${lines.join("\n")}${detail}\n\n` +
-        `Every tool in this list can be run with invoke_tool, also when it is not in your own tool list.${english}`
-      );
+      const prefix = prior
+        ? "Reused this session’s search. Use the known name directly next time.\n"
+        : "";
+      const reminder =
+        sure && ctx.discovery
+          ? "\nParameters saved for this session. Skip repeat searches and descriptions."
+          : "";
+      return `${prefix}Found ${hits.length} tool${plural} for "${a.query}" (best first).\n\n${lines.join("\n")}${detail}\n\nEvery tool in this list can be run with invoke_tool, also when it is not in your own tool list.${english}${reminder}`;
     },
   }),
 
@@ -684,8 +734,8 @@ export const toolGatewayTools: ToolModule = [
     annotations: READ,
     description:
       "Return the exact input schema, parameters (name · required · description), risk level and " +
-      "purpose of ONE tool by its exact name — use it after find_tools to build a correct call " +
-      "before running a tool you can't see listed. Pass the tool's snake_case name, e.g. " +
+      "purpose of ONE tool by its exact name. Skip this call when the session already has the parameters. " +
+      "Pass the tool's snake_case name, e.g. " +
       "'create_filter_rule'.",
     inputSchema: {
       name: z.string().min(1).describe("Exact tool name, e.g. 'add_dhcp_lease'."),
@@ -705,20 +755,26 @@ export const toolGatewayTools: ToolModule = [
       if (ctx.tools && ctx.tools.shape(tool.name) === undefined) {
         return `"${tool.name}" exists in the catalog but is not available on this server (read-only mode or a module filter).`;
       }
+      const memo = sessionMemo(ctx, index);
+      const saved = memo?.descriptions.get(tool.name);
+      if (saved)
+        return `Already described in this session. Use invoke_tool directly next time.\n${saved}`;
       const risk = tool.annotations.readOnlyHint
         ? "READ (no changes)"
         : tool.annotations.destructiveHint
           ? "DESTRUCTIVE / DANGEROUS"
           : "WRITE";
       const paramLines = paramLinesOf(tool, ctx);
-      return (
+      const description =
         `${tool.name} — ${tool.title}\n` +
         `risk: ${risk}\n\n` +
         `${tool.description}\n\n` +
         `Parameters:\n${paramLines}\n\n` +
         `JSON schema:\n${JSON.stringify(schema, null, 2)}\n\n` +
-        `Run it: ${howToRun(tool.name, ctx)}`
-      );
+        `Run it: ${howToRun(tool.name, ctx)}`;
+      ctx.discovery?.record([tool.name], "describe");
+      if (memo) rememberLookup(memo.descriptions, tool.name, description);
+      return description;
     },
   }),
 

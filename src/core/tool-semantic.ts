@@ -66,6 +66,7 @@ export const toolIndexStatus = () => ({
   profile: state?.profile,
   dimension: state?.dim,
 });
+export const semanticGeneration = () => generation;
 export const semanticReady = () => state !== null;
 export const multilingual = () => !!state && state.profile !== "english";
 

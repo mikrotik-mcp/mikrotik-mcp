@@ -42,11 +42,11 @@ Lists recent saved MCP tool calls from this server's local observability databas
 
 **Find Tools (catalog search)** · Risk: **read**
 
-🔍 START HERE — this is the PRIMARY entry point for ANY MikroTik / RouterOS task. ALWAYS call this tool FIRST before attempting any other tool. A tool that is not in your tool list is NOT missing: this server has about a thousand tools and every one of them runs through `invoke_tool`. Check the closest matches and their parameters before concluding a capability is missing.
+Search for a new MikroTik capability. Reuse known names from this task without searching again. A tool that is not in your tool list is NOT missing: this server has about a thousand tools and every one of them runs through `invoke_tool`. Check the closest matches and their parameters before concluding a capability is missing.
 
 You can also search by RouterOS CLI path, e.g. '/interface bridge monitor'. Omit argument values and secrets. Describe what you want to do in your own words. Multilingual models can search across languages. For example, 'block a LAN client by MAC', 'change the nameservers the router uses', 'import a TLS certificate', 'list DHCP leases', 'create a WireGuard peer'. The search matches words AND meaning, so you do not need the tool's own terms. Returns a short list: each tool's exact name and one line on what it is for (no schemas). When it is sure of the best match it adds that tool's parameters and a ready call.
 
-Workflow: find_tools → describe_tool (for the tool you picked) → invoke_tool. Use dedicated tools together for compound operations. Only for a missing capability or confirmed dedicated-tool defect, run an authorized raw command and report it via submit_feedback. Use `invoke_tool {"name":"run_routeros_command","arguments":{"command":"…"}}`. For IPv4 vs IPv6, include 'ipv4' or 'ipv6' to disambiguate. For authorized changes that must be coordinated across multiple routers, search 'begin_transaction' BEFORE individual write tools (VPN tunnels, peering, routes or fleet ACLs). Discovery does not authorize verify_transaction or commit_transaction.
+When parameters are supplied, go directly to invoke_tool. Otherwise describe the chosen tool once. Use dedicated tools together for compound operations. Only for a missing capability or confirmed dedicated-tool defect, run an authorized raw command and report it via submit_feedback. Use `invoke_tool {"name":"run_routeros_command","arguments":{"command":"…"}}`. For IPv4 vs IPv6, include 'ipv4' or 'ipv6' to disambiguate. For authorized changes that must be coordinated across multiple routers, search 'begin_transaction' BEFORE individual write tools (VPN tunnels, peering, routes or fleet ACLs). Discovery does not authorize verify_transaction or commit_transaction.
 
 | Parameter | Required | Definition                                                                                                                                                                         |
 | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,7 +57,7 @@ Workflow: find_tools → describe_tool (for the tool you picked) → invoke_tool
 
 **Describe a Tool (exact schema)** · Risk: **read**
 
-Return the exact input schema, parameters (name · required · description), risk level and purpose of ONE tool by its exact name — use it after find_tools to build a correct call before running a tool you can't see listed. Pass the tool's snake_case name, e.g. 'create_filter_rule'.
+Return the exact input schema, parameters (name · required · description), risk level and purpose of ONE tool by its exact name. Skip this call when the session already has the parameters. Pass the tool's snake_case name, e.g. 'create_filter_rule'.
 
 | Parameter | Required | Definition                                                                |
 | --------- | -------- | ------------------------------------------------------------------------- |
