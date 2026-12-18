@@ -165,9 +165,11 @@ export const configSnapshotTools: ToolModule = [
       };
       store.insert(snap);
 
-      const drift = prev
-        ? `Changed since ${prev.id} (previous sha=${prev.sha}).`
-        : `First snapshot for this device.`;
+      const drift = !prev
+        ? `First snapshot for this device.`
+        : prev.sha === sha
+          ? `Unchanged since ${prev.id} (sha=${sha}; stored because force=true).`
+          : `Changed since ${prev.id} (previous sha=${prev.sha}).`;
       return `Snapshot captured:\n${describe(snap)}\n${drift}`;
     },
   }),

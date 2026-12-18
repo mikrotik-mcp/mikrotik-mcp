@@ -74,10 +74,23 @@ test("capture de-duplicates unchanged exports unless force is explicit", async (
     await call("capture_config_snapshot", { terse: true, show_sensitive: false, force: false }),
   ).toContain("No configuration change");
   expect(store.insert).toHaveBeenCalledTimes(1);
-  expect(
-    await call("capture_config_snapshot", { terse: true, show_sensitive: false, force: true }),
-  ).toContain("Changed since");
+  const forced = await call("capture_config_snapshot", {
+    terse: true,
+    show_sensitive: false,
+    force: true,
+  });
+  expect(forced).toContain("Unchanged since");
+  expect(forced).toContain("force=true");
+  expect(forced).not.toContain("Changed since");
   expect(store.insert).toHaveBeenCalledTimes(2);
+  mocks.command.mockResolvedValueOnce("# RouterOS 7.24\n/ip address add address=198.51.100.1/24");
+  const changed = await call("capture_config_snapshot", {
+    terse: true,
+    show_sensitive: false,
+    force: false,
+  });
+  expect(changed).toContain("Changed since");
+  expect(store.insert).toHaveBeenCalledTimes(3);
 });
 
 test("empty and failed device exports are not stored", async () => {
