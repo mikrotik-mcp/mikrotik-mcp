@@ -57,11 +57,15 @@ Open `http://127.0.0.1:9090`. The dashboard brings together:
 
 See [every dashboard page](https://mikrotik-mcp.usestrict.dev/docs/dashboard), with full-page previews and instructions for its controls and limitations.
 
-<!-- Keep the GitHub video attachment URL alone so GitHub renders a player. -->
+### MikroTik MCP in action
 
-https://github.com/user-attachments/assets/f6dba72e-60f8-47ef-9045-2e871d92c8f0
+A build passes, then p95 latency jumps to 246 ms. In **Trace 042**, a developer uses MikroTik MCP to recall a previous incident, identify the busiest sender from NetFlow records and test an upload limit on a simulated link.
 
-[Watch the dashboard film](https://mikrotik-mcp.usestrict.dev/motion/index.html) · [Download MP4](assets/motion/dashboard-film.mp4) · 60 seconds · 1080p · Synthetic demonstration data
+<!-- Keep the attachment URL in its own paragraph for inline playback on GitHub. -->
+
+https://github.com/user-attachments/assets/24b83c32-1e5f-402f-a299-28cc7c06d733
+
+93 seconds · English narration and captions · 720p · Synthetic NetFlow data
 
 ## Documentation
 
