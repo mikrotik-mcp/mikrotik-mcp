@@ -1,6 +1,18 @@
+import { taskTime, openMillis } from "../../src/observability/task-time";
+import type { TaskClock } from "../../src/observability/task-time";
 import { useEffect, useState } from "react";
 import {
   Activity,
+  Timer,
+  Flag,
+  CirclePlay,
+  History,
+  ChartNoAxesCombined,
+  Search,
+  BookOpen,
+  Settings2,
+  Layers,
+  CheckCircle2,
   Archive,
   ArrowRight,
   Check,
@@ -29,7 +41,6 @@ import {
   MonitorPanel,
   MonitorSearch,
   MonitorSelect,
-  PageIntro,
   formatMs,
 } from "./monitoring-ui";
 import { ScrollArea } from "./components/ui/scroll-area";
@@ -40,6 +51,7 @@ import "./task-sessions.css";
 
 type Metrics = { calls: number; commands: number; duration: number; errors: number };
 type Task = {
+  clock?: TaskClock;
   id: string;
   title: string;
   request: string;
@@ -56,7 +68,7 @@ type ActivityReport = {
   buckets: (Metrics & { slot: number })[];
   tools: { tool: string; calls: number }[];
 };
-type OpenTask = Pick<Task, "id" | "title" | "created" | "updated"> &
+type OpenTask = Pick<Task, "id" | "title" | "created" | "updated" | "clock"> &
   Metrics & {
     running: number;
     executing: string[];
@@ -230,6 +242,8 @@ function Journal({
   const [edit, rename] = useState<string>();
   const [busy, work] = useState(false);
   const { data, error } = useJournal<Detail>(`${endpoint}?id=${id}&offset=${offset}`, revision);
+  const [scope, setScope] = useState<"All" | "Commands" | "Failures">("All");
+  const [manage, setManage] = useState(false);
   const [frozen, freeze] = useState<Detail>();
   const snapshot = frozen ?? data;
   const task = data?.task;
@@ -238,6 +252,7 @@ function Journal({
     try {
       await postJson(endpoint, { id, action, title: action === "rename" ? edit : undefined });
       rename(undefined);
+      setManage(false);
       reload((v) => v + 1);
       refresh();
     } catch (e) {
@@ -249,6 +264,9 @@ function Journal({
   if (error || !snapshot || !data || !task)
     return <p role="status">{error || "Loading history…"}</p>;
   const calls = data.report.reduce((n, r) => n + r.calls, 0);
+  const failures = data.report.reduce((n, r) => n + r.errors, 0);
+  const commands = data.report.reduce((n, r) => n + r.commands, 0);
+  const duration = data.report.reduce((n, r) => n + r.duration, 0);
   const peak = Math.max(1, ...snapshot.events.map((e) => e.durationMs));
   const items: (Change | ToolEvent)[] = [
     ...snapshot.events,
@@ -258,6 +276,10 @@ function Journal({
         (offset + 100 >= calls || n.ts >= (snapshot.events.at(-1)?.ts ?? 0)),
     ),
   ].sort((a, b) => b.ts - a.ts);
+  const shown = items.filter(
+    (e) =>
+      scope === "All" || (!("kind" in e) && (scope === "Commands" ? e.commandCount : e.isError)),
+  );
   const action = (key: string, label: string, icon: React.ReactNode) => (
     <MonitorButton size="sm" disabled={busy} icon={icon} onClick={() => void change(key)}>
       {label}
@@ -266,12 +288,20 @@ function Journal({
   return (
     <div className="ts-detail">
       <article className="ts-cover">
-        <div className="ts-actions">
+        <div className="ts-actions ts-meta">
           <span className="ts-state" data-state={task.state}>
             {states[task.state]}
           </span>
           <code>#{id.slice(0, 8)}</code>
-          <span>{stamp(task.created)}</span>
+
+          <MonitorButton
+            size="sm"
+            variant="ghost"
+            icon={<Settings2 />}
+            onClick={() => setManage(true)}
+          >
+            Manage
+          </MonitorButton>
         </div>
         <h2 dir="auto">{task.title}</h2>
         {!task.request && (
@@ -279,29 +309,17 @@ function Journal({
         )}
         {task.request !== task.title && <p dir="auto">{task.request}</p>}
         {task.summary && (
-          <div className="ts-result">
-            <strong>Latest summary</strong>
-            <p dir="auto">{task.summary}</p>
+          <div className="ts-result" dir="auto">
+            <CheckCircle2 size={17} />
+            <p>{task.summary}</p>
           </div>
         )}
+        <SessionTime task={task} entries={data.entries} />
         <div className="ts-actions">
           <MonitorButton size="sm" variant="primary" icon={<Activity />} onClick={() => onFeed(id)}>
             Live Feed
           </MonitorButton>
-          {task.archived ? (
-            action("restore", "Restore", <RotateCcw />)
-          ) : (
-            <>
-              {task.state === "open" && action("pause", "Pause", <Pause />)}
-              {task.state !== "finished"
-                ? action("finish", "Complete", <Check />)
-                : action("reopen", "Reopen", <RotateCcw />)}
-              <MonitorButton size="sm" icon={<Pencil />} onClick={() => rename(task.title)}>
-                Rename
-              </MonitorButton>
-              {task.state !== "open" && action("archive", "Archive", <Archive />)}
-            </>
-          )}
+          {task.state === "open" && action("finish", "Complete", <Check />)}
           <MonitorButton
             size="sm"
             icon={<Download />}
@@ -319,9 +337,7 @@ function Journal({
           >
             Report
           </MonitorButton>
-        </div>
-        {!task.archived && task.state !== "open" && (
-          <div className="ts-actions">
+          {!task.archived && task.state !== "open" && (
             <MonitorButton
               size="sm"
               variant="ghost"
@@ -339,135 +355,206 @@ function Journal({
             >
               Copy resume prompt
             </MonitorButton>
-            <span>Paste in your MCP chat to continue.</span>
-          </div>
-        )}
-      </article>
-      {!!data.learned?.length && (
-        <details className="ts-learned">
-          <summary>
-            Session tools · {data.learned.filter((t) => t.found).length} found ·{" "}
-            {data.learned.filter((t) => t.described).length} described ·{" "}
-            {data.learned.filter((t) => t.parameters).length} ready
-          </summary>
-          {data.learned.map((t) => (
-            <div key={t.name}>
-              <code>{t.name}</code>
-              <span>
-                {t.described ? "Described" : t.parameters ? "Parameters from search" : "Found"}
-              </span>
-            </div>
-          ))}
-        </details>
-      )}
-      {calls > 0 && <ToolTiming tools={data.byTool} />}
-      {data.events.length > 0 && <CallTrace events={data.events} onInspect={onInspect} />}
-      {data.report.length > 0 && (
-        <div className="ts-routers">
-          {data.report.map((r) => (
-            <div key={r.device ?? ""}>
-              <strong>{r.device ?? "MCP host"}</strong>
-              <span>
-                {r.calls} {r.calls === 1 ? "call" : "calls"} · {r.commands}{" "}
-                {r.commands === 1 ? "command" : "commands"} · {formatMs(r.duration)}
-              </span>
-              <div className="ts-meter">
-                <i style={{ width: `${(100 * r.calls) / calls}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      <MonitorPanel
-        title="Execution timeline"
-        description="Newest first · Select a call for its captured input, output and logs."
-        extra={
-          <div className="ts-actions">
-            {(task.state === "open" || frozen) && (
-              <MonitorButton
-                size="sm"
-                icon={frozen ? <RotateCcw /> : <Pause />}
-                onClick={() => freeze(frozen ? undefined : data)}
-              >
-                {frozen
-                  ? `Show latest (+${Math.max(0, calls - frozen.report.reduce((n, r) => n + r.calls, 0))})`
-                  : "Freeze timeline"}
-              </MonitorButton>
-            )}
-            <Pages
-              total={calls}
-              offset={offset}
-              change={(n) => {
-                freeze(undefined);
-                page(n);
-              }}
-            />
-          </div>
-        }
-      >
-        <div className="ts-timeline" data-follow={task.state === "open" && !frozen && !offset}>
-          <div className="ts-head">
-            <HaloBadge live={task.state === "open" && !frozen && !offset}>
-              {frozen
-                ? "Frozen"
-                : offset
-                  ? "History"
-                  : task.state === "open"
-                    ? "Following"
-                    : "Recorded"}
-            </HaloBadge>
-            <span>{items.length} entries</span>
-          </div>
-          {items.map((e, i) =>
-            "kind" in e ? (
-              <div key={`${e.ts}-${e.kind}-${items.length - i}`} className="ts-entry">
-                <GitCommitHorizontal size={17} />
-                <div>
-                  <strong>{states[e.kind] ?? e.kind}</strong> · {stamp(e.ts)}
-                  {e.text && <p dir="auto">{e.text}</p>}
-                </div>
-              </div>
-            ) : (
-              <button
-                key={e.id}
-                className="ts-event"
-                data-error={e.isError}
-                onClick={() => onInspect(e)}
-              >
-                <Terminal size={16} />
-                <div>
-                  <div className="ts-step">
-                    <strong>{e.tool}</strong>
-                    <span>{e.isError ? "Failed" : "OK"}</span>
-                    <time title={stamp(e.ts)}>{new Date(e.ts).toLocaleTimeString()}</time>
-                  </div>
-                  <small>
-                    {new Date(e.ts).toLocaleDateString()} · {e.device ?? "MCP host"} · {e.risk}
-                  </small>
-                  <div
-                    className="ts-latency"
-                    title="Duration relative to the slowest call on this page"
-                  >
-                    <i>
-                      <b style={{ width: `${(e.durationMs * 100) / peak}%` }} />
-                    </i>
-                    {formatMs(e.durationMs)}
-                  </div>
-                  {e.commands?.map((c, j) => (
-                    <code key={j}>
-                      {c.device} › {c.text}
-                    </code>
-                  ))}
-                  {!!e.commandCount && e.commandCount > (e.commands?.length ?? 0) && (
-                    <small>Some command text omitted by capture settings.</small>
-                  )}
-                </div>
-                <ArrowRight size={15} />
-              </button>
-            ),
           )}
         </div>
-      </MonitorPanel>
+      </article>
+      {manage && (
+        <MonitorDialog open onOpenChange={setManage} title="Manage session">
+          <div className="ts-actions">
+            {" "}
+            {task.archived ? (
+              action("restore", "Restore", <RotateCcw />)
+            ) : (
+              <>
+                {task.state === "open" && action("pause", "Pause", <Pause />)}
+                {task.state !== "finished"
+                  ? action("finish", "Complete", <Check />)
+                  : action("reopen", "Reopen", <RotateCcw />)}
+                <MonitorButton
+                  size="sm"
+                  icon={<Pencil />}
+                  onClick={() => {
+                    setManage(false);
+                    rename(task.title);
+                  }}
+                >
+                  Rename
+                </MonitorButton>
+                {task.state !== "open" && action("archive", "Archive", <Archive />)}
+              </>
+            )}
+          </div>
+        </MonitorDialog>
+      )}
+      <div className="ts-instruments">
+        <div className="ts-vitals">
+          <div>
+            <span>Tool calls</span>
+            <strong>{calls}</strong>
+          </div>
+          <div>
+            <span>Commands</span>
+            <strong>{commands}</strong>
+          </div>
+          <div>
+            <span>Success</span>
+            <strong>
+              {calls ? `${Number(((100 * (calls - failures)) / calls).toFixed(1))}%` : "—"}
+            </strong>
+          </div>
+          <div>
+            <span>Call time</span>
+            <strong>{formatMs(duration)}</strong>
+          </div>
+        </div>
+        {snapshot.events.length > 0 && <CallTrace events={snapshot.events} onInspect={onInspect} />}
+      </div>
+      <div className="ts-review">
+        <aside className="ts-info">
+          {!!data.learned?.length && (
+            <details className="ts-learned" open>
+              <summary>
+                Session tools <span>{data.learned.filter((t) => t.parameters).length} ready</span>
+              </summary>
+              {data.learned.map((t) => (
+                <div key={t.name}>
+                  <code>{t.name}</code>
+                  <span>
+                    {t.described ? "Described" : t.parameters ? "Parameters from search" : "Found"}
+                  </span>
+                </div>
+              ))}
+            </details>
+          )}
+          {calls > 0 && <ToolTiming tools={data.byTool} />}
+
+          {data.report.length > 0 && (
+            <div className="ts-routers">
+              {data.report.map((r) => (
+                <div key={r.device ?? ""}>
+                  <strong>
+                    <Router size={15} />
+                    {r.device ?? "MCP host"}
+                  </strong>
+                  <span>
+                    {r.calls} {r.calls === 1 ? "call" : "calls"} · {r.commands}{" "}
+                    {r.commands === 1 ? "command" : "commands"} · {formatMs(r.duration)}
+                  </span>
+                  <div className="ts-meter">
+                    <i style={{ width: `${(100 * r.calls) / calls}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </aside>
+        <MonitorPanel
+          title="Timeline"
+
+          extra={
+            <div className="ts-actions">
+              {(task.state === "open" || frozen) && (
+                <MonitorButton
+                  size="sm"
+                  icon={frozen ? <RotateCcw /> : <Pause />}
+                  onClick={() => freeze(frozen ? undefined : data)}
+                >
+                  {frozen
+                    ? `Show latest (+${Math.max(0, calls - frozen.report.reduce((n, r) => n + r.calls, 0))})`
+                    : "Freeze timeline"}
+                </MonitorButton>
+              )}
+              <Pages
+                total={calls}
+                offset={offset}
+                change={(n) => {
+                  freeze(undefined);
+                  page(n);
+                }}
+              />
+            </div>
+          }
+        >
+          <div className="ts-timeline" data-follow={task.state === "open" && !frozen && !offset}>
+            <div className="ts-head">
+              <HaloBadge live={task.state === "open" && !frozen && !offset}>
+                {frozen
+                  ? "Frozen"
+                  : offset
+                    ? "History"
+                    : task.state === "open"
+                      ? "Following"
+                      : "Recorded"}
+              </HaloBadge>
+              <div className="ts-scopes" aria-label="Filter this timeline page">
+                {(["All", "Commands", "Failures"] as const).map((key) => (
+                  <button key={key} aria-pressed={scope === key} onClick={() => setScope(key)}>
+                    {key}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {!shown.length && (
+              <p className="ts-none">
+                {scope === "Failures"
+                  ? "No failed calls"
+                  : scope === "Commands"
+                    ? "No router commands"
+                    : "No entries"}{" "}
+                on this page.
+              </p>
+            )}
+            {shown.map((e, i) =>
+              "kind" in e ? (
+                <div key={`${e.ts}-${e.kind}-${shown.length - i}`} className="ts-entry">
+                  <GitCommitHorizontal size={17} />
+                  <div>
+                    <strong>{states[e.kind] ?? e.kind}</strong> · {stamp(e.ts)}
+                    {e.text && <p dir="auto">{e.text}</p>}
+                  </div>
+                </div>
+              ) : (
+                <button
+                  key={e.id}
+                  className="ts-event"
+                  data-error={e.isError}
+                  onClick={() => onInspect(e)}
+                >
+                  <StageIcon event={e} />
+                  <div>
+                    <div className="ts-step">
+                      <strong>{e.tool}</strong>
+                      <span>{e.isError ? "Failed" : "OK"}</span>
+                      <time title={stamp(e.ts)}>{new Date(e.ts).toLocaleTimeString()}</time>
+                    </div>
+                    <small>
+                      {new Date(e.ts).toLocaleDateString()} · {e.device ?? "MCP host"} · {e.risk}
+                    </small>
+                    <div
+                      className="ts-latency"
+                      title="Duration relative to the slowest call on this page"
+                    >
+                      <i>
+                        <b style={{ width: `${(e.durationMs * 100) / peak}%` }} />
+                      </i>
+                      {formatMs(e.durationMs)}
+                    </div>
+                    {e.commands?.map((c, j) => (
+                      <code key={j}>
+                        {c.device} › {c.text}
+                      </code>
+                    ))}
+                    {!!e.commandCount && e.commandCount > (e.commands?.length ?? 0) && (
+                      <small>Some command text omitted by capture settings.</small>
+                    )}
+                  </div>
+                  <ArrowRight size={15} />
+                </button>
+              ),
+            )}
+          </div>
+        </MonitorPanel>
+      </div>
       {edit !== undefined && (
         <MonitorDialog
           open
@@ -499,7 +586,13 @@ function Journal({
   );
 }
 
-/** The active page of calls, in execution order. Each column opens the audited call. */
+function StageIcon({ event }: { event: ToolEvent }) {
+  const Icon =
+    event.tool === "find_tools" ? Search : event.tool === "describe_tool" ? BookOpen : Terminal;
+  return <Icon size={16} />;
+}
+
+/** The trace uses call order for spacing and square-root scaling to keep short calls visible. */
 function CallTrace({
   events,
   onInspect,
@@ -507,33 +600,72 @@ function CallTrace({
   events: ToolEvent[];
   onInspect: (e: ToolEvent) => void;
 }) {
-  const rows = [...events].reverse();
-  const peak = Math.max(1, ...rows.map((e) => e.durationMs));
+  const rows = events.toReversed();
+  const [focus, show] = useState<string>();
+  const peak = Math.max(0, ...rows.map((e) => e.durationMs));
+  const points = rows.map((e, i) => ({
+    x: ((i + 0.5) * 100) / rows.length,
+    y: 84 - 68 * Math.sqrt(e.durationMs / (peak || 1)),
+  }));
+  let path = `M0 ${points[0]!.y}`;
+  let prev = { x: 0, y: points[0]!.y };
+  for (const pt of [...points, { x: 100, y: points.at(-1)!.y }]) {
+    const mid = (prev.x + pt.x) / 2;
+    path += ` C${mid} ${prev.y} ${mid} ${pt.y} ${pt.x} ${pt.y}`;
+    prev = pt;
+  }
+  const active = rows.find((e) => e.id === focus);
   return (
-    <div className="ts-trace">
-      <div className="ts-actions">
-        <strong>Call duration</strong>
-        <span>Peak {formatMs(peak)}</span>
-        <small>Oldest → newest</small>
+    <section className="ts-trace">
+      <header>
+        <span>
+          <Activity size={15} />
+          Call duration
+        </span>
+        <span>
+          {active
+            ? `${active.tool} · ${formatMs(active.durationMs)}`
+            : `Peak ${formatMs(peak)} · Oldest → newest`}
+        </span>
+      </header>
+      <div className="ts-wave" onMouseLeave={() => show(undefined)}>
+        <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ts-area" x1="0" x2="0" y1="0" y2="1">
+              <stop stopColor="currentColor" stopOpacity=".32" />
+              <stop offset="1" stopColor="currentColor" stopOpacity=".015" />
+            </linearGradient>
+          </defs>
+          <path d={`${path} L100 100 H0 Z`} fill="url(#ts-area)" />
+          <path
+            d={path}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        {rows.map((e, i) => (
+          <button
+            key={e.id}
+            aria-label={`${e.tool} · ${formatMs(e.durationMs)}`}
+            data-failed={e.isError}
+            onClick={() => onInspect(e)}
+            onMouseEnter={() => show(e.id)}
+            onFocus={() => show(e.id)}
+            onBlur={() => show(undefined)}
+          >
+            <i style={{ top: `${points[i]!.y}%` }} />
+            {rows.length <= 8 && (
+              <span>
+                <StageIcon event={e} />
+                <b>{formatMs(e.durationMs)}</b>
+              </span>
+            )}
+          </button>
+        ))}
       </div>
-      <div className="ts-bars">
-        {rows.map((e) => {
-          const label = `${e.tool} · ${e.device ?? "MCP host"} · ${formatMs(e.durationMs)} · ${e.isError ? "Failed" : "OK"}`;
-          return (
-            <button
-              key={e.id}
-              type="button"
-              aria-label={label}
-              title={label}
-              onClick={() => onInspect(e)}
-              data-failed={e.isError}
-            >
-              <i style={{ height: `${Math.max(7, (e.durationMs / peak) * 100)}%` }} />
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    </section>
   );
 }
 
@@ -603,6 +735,7 @@ export function TaskSessionsPage({
   onFeed: (id: string) => void;
   download: (name: string, value: string, mime: string) => void;
 }) {
+  const [tab, setTab] = useState<"session" | "history" | "analytics">("session");
   const [range, setRange] = useState("24h");
   const [draft, compose] = useState(false);
   const [q, search] = useState("");
@@ -620,6 +753,7 @@ export function TaskSessionsPage({
     data?.page.find((t) => t.id === selected) ??
     data?.live?.[0] ??
     data?.page[0];
+  const historyNow = useClock(tab === "history" && !!data?.page.some((t) => t.state === "open"));
   const currentId = current?.id;
   useEffect(() => {
     if (currentId && !selected) select(currentId);
@@ -627,119 +761,163 @@ export function TaskSessionsPage({
   }, [currentId, selected, offset, data]);
   return (
     <section className="ts-page">
-      <PageIntro
-        eyebrow="Task history"
-        heading="Sessions"
-        controls={
-          <div className="ts-actions">
-            <MonitorButton
-              size="sm"
-              variant="ghost"
-              icon={<Archive />}
+      <header className="ts-mast">
+        <h1>Sessions</h1>
+        <nav aria-label="Session views">
+          {(
+            [
+              ["session", "Workspace", Layers],
+              ["history", "History", History],
+              ["analytics", "Analytics", ChartNoAxesCombined],
+            ] as const
+          ).map(([key, title, Icon]) => (
+            <button
+              key={key}
+              aria-pressed={!draft && tab === key}
               onClick={() => {
-                archive(!archived);
-                page(0);
-                search("");
                 compose(false);
+                setTab(key);
               }}
             >
-              {archived ? "Recent" : "Archived"}
-            </MonitorButton>
-            <MonitorButton
-              size="sm"
-              icon={draft ? <ArrowRight /> : <Plus />}
-              onClick={() => compose(!draft)}
-            >
-              {draft ? "Back to sessions" : "New prompt"}
-            </MonitorButton>
-          </div>
-        }
-        lead="Totals cover all matching sessions. Choose a time window for activity."
-      />
-      {!draft && !!data?.live?.length && (
+              <Icon size={15} />
+              {title}
+            </button>
+          ))}
+        </nav>
+        <MonitorButton
+          size="sm"
+          icon={draft ? <ArrowRight /> : <Plus />}
+          onClick={() => compose(!draft)}
+        >
+          {draft ? "Back to sessions" : "New prompt"}
+        </MonitorButton>
+      </header>
+      {!draft && (q || archived) && (
+        <div className="ts-actions">
+          <MonitorButton size="sm" icon={<Search />} onClick={() => setTab("history")}>
+            {archived ? "Archived" : "Recent"} {q && `· ${q}`}
+          </MonitorButton>
+          <MonitorButton
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              search("");
+              archive(false);
+              page(0);
+            }}
+          >
+            Clear filters
+          </MonitorButton>
+        </div>
+      )}
+      {!draft && tab === "session" && !!data?.live?.length && (
         <LiveDeck tasks={data.live} mode={liveMode} selected={currentId} select={select} />
       )}
-      {!draft && <SessionReport report={data} range={range} change={setRange} />}
-      {draft || (data && stats?.total === 0 && !q && !archived && !error) ? (
+      {error && <p role="alert">{error}</p>}
+      {draft ? (
         <SessionStarter />
-      ) : (
+      ) : tab === "analytics" ? (
         <>
-          <div className="ts-layout">
-            <aside className="ts-index">
-              <MonitorSearch
-                label="Search sessions"
-                placeholder="Request, tool, device or summary"
-                value={q}
-                onChange={(v) => {
-                  search(v);
-                  page(0);
-                }}
-              />
-              <div className="ts-actions">
-                {[false, true].map((a) => (
-                  <MonitorButton
-                    key={String(a)}
-                    size="sm"
-                    aria-pressed={archived === a}
-                    variant={archived === a ? "glass" : "ghost"}
-                    onClick={() => {
-                      archive(a);
-                      page(0);
-                    }}
-                  >
-                    {a ? "Archived" : "Recent"}
-                  </MonitorButton>
-                ))}
-              </div>
-              <ScrollArea className="ts-scroll">
-                {data?.page.map((t) => (
-                  <button
-                    key={t.id}
-                    aria-pressed={current?.id === t.id}
-                    className="ts-row"
-                    onClick={() => select(t.id)}
-                  >
-                    <span className="ts-actions">
-                      <span className="ts-state" data-state={t.state}>
-                        {states[t.state]}
-                      </span>
-                      {stamp(t.updated)}
-                    </span>
-                    <strong dir="auto">{t.title}</strong>
-                    <small>
-                      {t.calls} {t.calls === 1 ? "call" : "calls"} · {t.commands}{" "}
-                      {t.commands === 1 ? "command" : "commands"} · {t.errors} failed
-                    </small>
-                  </button>
-                ))}
-              </ScrollArea>
-              <Pages total={stats?.total ?? 0} offset={offset} change={page} />
-            </aside>
-            {error ? (
-              <p role="alert">{error}</p>
-            ) : current ? (
-              <Journal
-                key={current.id}
-                id={current.id}
-                onInspect={onInspect}
-                onFeed={onFeed}
-                refresh={() => reload((v) => v + 1)}
-                download={download}
-              />
-            ) : (
-              <div className="ts-empty">
-                <FolderClock size={42} />
-                <h2>
-                  {!data
-                    ? "Loading sessions…"
-                    : q || archived
-                      ? "No matching sessions"
-                      : "Start with a request"}
-                </h2>
-              </div>
-            )}
+          <div className="ts-caption">
+            <strong>Session analytics</strong>
+            <span>Totals across matching sessions · Time range applies to activity</span>
           </div>
+          <SessionReport report={data} range={range} change={setRange} />
         </>
+      ) : tab === "history" ? (
+        <aside className="ts-index">
+          <div className="ts-browse">
+            <MonitorSearch
+              label="Search sessions"
+              placeholder="Request, tool, device or summary"
+              value={q}
+              onChange={(v) => {
+                search(v);
+                page(0);
+              }}
+            />
+            <div className="ts-actions">
+              {[false, true].map((a) => (
+                <MonitorButton
+                  key={String(a)}
+                  size="sm"
+                  aria-pressed={archived === a}
+                  variant={archived === a ? "glass" : "ghost"}
+                  onClick={() => {
+                    archive(a);
+                    page(0);
+                  }}
+                >
+                  {a ? "Archived" : "Recent"}
+                </MonitorButton>
+              ))}
+            </div>
+          </div>
+          <ScrollArea className="ts-scroll">
+            {data && !data.page.length && <p>No matching sessions</p>}
+            {data?.page.map((t) => (
+              <button
+                key={t.id}
+                aria-pressed={current?.id === t.id}
+                className="ts-row"
+                onClick={() => {
+                  select(t.id);
+                  setTab("session");
+                }}
+              >
+                <span className="ts-actions">
+                  <span className="ts-state" data-state={t.state}>
+                    {states[t.state]}
+                  </span>
+                  {t.clock && (
+                    <span className="ts-row-duration">
+                      <Timer size={14} />
+                      {elapsed(openMillis(t.clock, historyNow))} open
+                    </span>
+                  )}
+                </span>
+                <strong dir="auto">{t.title}</strong>
+                <span className="ts-history-time">
+                  <Instant ts={t.created} /> →{" "}
+                  {t.clock?.ended != null ? (
+                    <Instant ts={t.clock.ended} />
+                  ) : t.state === "open" ? (
+                    "Live"
+                  ) : (
+                    "—"
+                  )}
+                </span>
+                <small>
+                  {t.calls} {t.calls === 1 ? "call" : "calls"} · {t.commands}{" "}
+                  {t.commands === 1 ? "command" : "commands"} · {t.errors} failed
+                </small>
+              </button>
+            ))}
+          </ScrollArea>
+          <Pages total={stats?.total ?? 0} offset={offset} change={page} />
+        </aside>
+      ) : data && !stats?.total && !q && !archived && !error ? (
+        <SessionStarter />
+      ) : current ? (
+        <Journal
+          key={current.id}
+          id={current.id}
+          onInspect={onInspect}
+          onFeed={onFeed}
+          refresh={() => reload((v) => v + 1)}
+          download={download}
+        />
+      ) : (
+        <div className="ts-empty">
+          <FolderClock size={42} />
+          <h2>
+            {!data
+              ? "Loading sessions…"
+              : q || archived
+                ? "No matching sessions"
+                : "Start with a request"}
+          </h2>
+        </div>
       )}
     </section>
   );
@@ -880,26 +1058,45 @@ function ToolTiming({ tools }: { tools: Detail["byTool"] }) {
   const total = tools.reduce((sum, t) => sum + t.duration, 0);
   const rows = tools.toSorted((a, b) => b.duration - a.duration);
   if (!total) return null;
+  const palette = [
+    "var(--sig)",
+    "var(--ts-blue)",
+    "var(--entity-3)",
+    "var(--warning)",
+    "var(--text-secondary)",
+  ];
+  const segments = rows.slice(0, 4).map((t) => t.duration);
+  if (rows.length > 4) segments.push(rows.slice(4).reduce((s, t) => s + t.duration, 0));
   return (
-    <details className="ts-cost">
-      <summary>
-        Tool timing <span>{formatMs(total)} combined</span>
-      </summary>
-      <div className="ts-cost-row">
-        <span>Tool · share of time</span>
-        <span>Calls</span>
-        <span>Mean</span>
-        <span>Total</span>
+    <details className="ts-cost" open>
+      <summary>Tool timing</summary>
+      <div className="ts-donut">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          {segments.map((d, i) => (
+            <circle
+              key={i}
+              cx="60"
+              cy="60"
+              r="52"
+              pathLength="100"
+              stroke={palette[i]}
+              strokeDasharray={`${(100 * d) / total} 100`}
+              strokeDashoffset={(-100 * segments.slice(0, i).reduce((a, b) => a + b, 0)) / total}
+            />
+          ))}
+        </svg>
+        <strong>{formatMs(total)}</strong>
+        <small>Call time</small>
       </div>
-      {rows.map((t) => (
-        <div key={JSON.stringify([t.tool, t.risk])} className="ts-cost-row">
-          <div>
-            <code>{t.tool}</code> · {Math.round((100 * t.duration) / total)}%
-            <i style={{ width: `${(100 * t.duration) / total}%` }} />
-          </div>
-          <span>{t.calls}</span>
-          <span>{formatMs(t.duration / t.calls)}</span>
+      {rows.map((t, i) => (
+        <div className="ts-cost-row" key={JSON.stringify([t.tool, t.risk])}>
+          <i style={{ background: palette[Math.min(i, 4)] }} />
+          <code>{t.tool}</code>
           <strong>{formatMs(t.duration)}</strong>
+          <small>
+            {t.calls} {t.calls === 1 ? "call" : "calls"} · {formatMs(t.duration / t.calls)} avg ·{" "}
+            {Number(((100 * t.duration) / total).toFixed(1))}%
+          </small>
         </div>
       ))}
     </details>
@@ -918,17 +1115,7 @@ function LiveDeck({
   selected?: string;
   select: (id: string) => void;
 }) {
-  const [now, tick] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => tick(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  function elapsed(ts: number) {
-    const seconds = Math.max(0, Math.floor((now - ts) / 1000));
-    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-      .map((v) => String(v).padStart(2, "0"))
-      .join(":");
-  }
+  const now = useClock(true);
   return (
     <section className="ts-air" aria-label="Open sessions">
       <header>
@@ -956,7 +1143,12 @@ function LiveDeck({
                         ? "Listening"
                         : "Awaiting first call"}
                   </span>
-                  <time title="Since session creation">{elapsed(t.created)}</time>
+                  <span>
+                    Started <Instant ts={t.created} />
+                  </span>
+                  <time title="Time open, excluding pauses">
+                    {elapsed(t.clock ? openMillis(t.clock, now) : now - t.created)} open
+                  </time>
                 </div>
                 <strong dir="auto">{t.title}</strong>
                 <div>
@@ -992,6 +1184,110 @@ function LiveDeck({
           })}
         </div>
       </ScrollArea>
+    </section>
+  );
+}
+
+function useClock(active: boolean) {
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+  return now;
+}
+function elapsed(ms: number) {
+  if (ms > 0 && ms < 1000) return "<1s";
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}
+const localDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const localTime = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+function Instant({ ts }: { ts: number }) {
+  return (
+    <time dateTime={new Date(ts).toISOString()} title={new Date(ts).toString()}>
+      <span>{localDate.format(ts)}</span> {localTime.format(ts)}
+    </time>
+  );
+}
+
+/** A proportional strip shows when work was open and where it stopped between visits. */
+function SessionTime({ task, entries }: { task: Task; entries: Change[] }) {
+  const { clock, periods } = taskTime(task.created, entries);
+  const live = clock.since !== null;
+  const now = useClock(live);
+  const stop = clock.ended ?? Math.max(now, clock.since ?? task.created);
+  const span = Math.max(1, stop - task.created);
+  const duration = openMillis(clock, now);
+  const gap = Math.max(0, stop - task.created - duration);
+  const label =
+    task.state === "idle"
+      ? "Timed out"
+      : task.state === "paused"
+        ? "Paused"
+        : task.state === "ready"
+          ? "Last closed"
+          : "Ended";
+  return (
+    <section className="ts-life" data-active={live} aria-label="Session time">
+      <div className="ts-bookend">
+        <span>
+          <CirclePlay />
+          Started
+        </span>
+        <Instant ts={task.created} />
+      </div>
+      <div className="ts-elapsed">
+        <span>
+          <Timer />
+          Time open
+        </span>
+        <strong>{elapsed(duration)}</strong>
+      </div>
+      <div className="ts-bookend">
+        <span>
+          <Flag />
+          {live ? "In progress" : label}
+        </span>
+        {live ? <strong>Live</strong> : <Instant ts={stop} />}
+      </div>
+      <div className="ts-ribbon" aria-hidden="true">
+        {periods.map(({ start, end }, i) => (
+          <i
+            key={i}
+            style={{
+              left: `${((start - task.created) * 100) / span}%`,
+              width: `${(Math.max(0, (end ?? stop) - start) * 100) / span}%`,
+            }}
+          />
+        ))}
+      </div>
+      {gap > 0 && (
+        <details>
+          <summary>
+            {periods.length} open {periods.length === 1 ? "period" : "periods"} · {elapsed(gap)}{" "}
+            excluded
+          </summary>
+          {periods.map(({ start, end }, i) => (
+            <div key={i}>
+              <Instant ts={start} /> → {end === null ? "Live" : <Instant ts={end} />}{" "}
+              <b>{elapsed((end ?? stop) - start)}</b>
+            </div>
+          ))}
+        </details>
+      )}
     </section>
   );
 }
