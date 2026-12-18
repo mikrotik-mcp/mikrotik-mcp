@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { TaskSessionsPage, SessionFilter } from "./task-sessions";
 import { api, deleteEvents, postJson } from "./api";
 import {
   Check,
@@ -710,6 +711,14 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
       "Steering, the channel plan, auto-balance, FT and HA each ask you to confirm, then change the router right away.",
     ],
   },
+  sessions: {
+    what: "One session follows a user request across routers and reconnects.",
+    tips: [
+      "Use task_session in your MCP client to start or resume work.",
+      "Inactive tasks close after five minutes. Copy the resume instruction to continue in your client.",
+      "Reports reflect retained events. Command text follows capture and redaction settings.",
+    ],
+  },
   feed: {
     what: "Every tool call as it happens — tool, device, risk, duration, and success/error — with full request/response detail on click.",
     tips: [
@@ -1205,6 +1214,7 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
         <path d="M12 13.4V20" />
       </>
     ),
+    sessions: <path d="M5 4h14v5H5zM5 15h14v5H5zM9 9v6m6-6v6" />,
     feed: <path d="M4 6h16M4 12h16M4 18h10" />,
   };
   return (
@@ -1243,6 +1253,7 @@ function App(): ReactNode {
   const [guideOpen, setGuideOpen] = useState(false);
   // A device entry seeded from the topology map's "Add to config →" action.
   const [seed, setSeed] = useState<{ name: string; body: Record<string, unknown> } | null>(null);
+  const [taskFilter, setTaskFilter] = useState("");
   const [feed, setFeed] = useState<ToolEvent[]>([]);
   const { panel: feedPanel, mark: markArrival } = useFeedMotion(feed);
   const backlogRequest = useRef<AbortController | null>(null);
@@ -1285,6 +1296,7 @@ function App(): ReactNode {
   // The Live Feed call shown in the side inspector (wide screens only).
   const [inspected, setInspected] = useState<ToolEvent | null>(null);
   const [lookupOpen, setLookupOpen] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   // Per-device counter bumped on each live event — feeds the connectivity graph's
   // round-trip "burst" so a new tool call visibly travels out and back.
@@ -1369,6 +1381,8 @@ function App(): ReactNode {
   useLiveStream(
     useCallback(
       (e: ToolEvent) => {
+        if (e.taskId || e.tool === "task_session")
+          window.dispatchEvent(new CustomEvent("task-update", { detail: e }));
         if (pausedRef.current) return;
         setLastLiveEvent(e);
         setLastLiveEventAt(Date.now());
@@ -1396,6 +1410,7 @@ function App(): ReactNode {
     const timer = setInterval(() => setFeedClock(Date.now()), 15000);
     return () => clearInterval(timer);
   }, [fullFeed, paused]);
+  const taskQuery = fullFeed && taskFilter ? `&taskId=${encodeURIComponent(taskFilter)}` : "";
   const loadBacklog = useCallback(() => {
     if (paused) return;
     backlogRequest.current?.abort();
@@ -1403,7 +1418,7 @@ function App(): ReactNode {
     backlogRequest.current = request;
     duringLoad.current = [];
     void api<{ events: ToolEvent[] }>(
-      `/api/events?limit=${FEED_CAP}${fullFeed ? "" : "&summary=1"}`,
+      `/api/events?limit=${FEED_CAP}${fullFeed ? taskQuery : "&summary=1"}`,
       request.signal,
     )
       .then((r) => {
@@ -1418,10 +1433,10 @@ function App(): ReactNode {
         }
         if (!request.signal.aborted) setFeedLoading(false);
       });
-  }, [fullFeed, paused]);
+  }, [fullFeed, paused, taskQuery]);
 
   const refreshContext = useRef("");
-  refreshContext.current = `${view}:${windowMs}`;
+  refreshContext.current = `${view}:${windowMs}:${taskQuery}`;
   const refreshDashboard = async () => {
     const requestContext = refreshContext.current;
     const signal = AbortSignal.timeout(10_000);
@@ -1429,7 +1444,7 @@ function App(): ReactNode {
       if (pausedRef.current) return;
       const before = new Set(feed.map((event) => event.id));
       const [backlog, metadata] = await Promise.all([
-        api<{ events: ToolEvent[] }>(`/api/events?limit=${FEED_CAP}`, signal),
+        api<{ events: ToolEvent[] }>(`/api/events?limit=${FEED_CAP}${taskQuery}`, signal),
         api<Meta>("/api/meta", signal),
       ]);
       if (refreshContext.current !== requestContext || pausedRef.current) return;
@@ -1652,6 +1667,7 @@ function App(): ReactNode {
     const q = filter.q.trim().toLowerCase();
     return journal
       .filter((e) => {
+        if (taskFilter && e.taskId !== taskFilter) return false;
         if (e.ts < feedStart) return false;
         if (filter.tool && e.tool !== filter.tool) return false;
         if (filter.risk && e.risk !== filter.risk) return false;
@@ -1670,12 +1686,13 @@ function App(): ReactNode {
         return true;
       })
       .sort((a, b) => b.ts - a.ts); // newest first
-  }, [journal, filter, feedStart]);
+  }, [journal, filter, feedStart, taskFilter]);
   const feedSummary = useMemo(
     () => (fullFeed ? summarizeCalls(visible) : null),
     [visible, fullFeed],
   );
   const hasFilters = Boolean(
+    taskFilter ||
     feedWindow !== "all" ||
     filter.tool ||
     filter.risk ||
@@ -1685,6 +1702,10 @@ function App(): ReactNode {
   );
 
   function clearFeedFilters() {
+    setTaskFilter("");
+    setSelectedIds(new Set());
+    setInspected(null);
+    setConfirmingDelete(false);
     setFeedWindow("all");
     setFilter({ tool: "", risk: "", device: "", status: "", q: "" });
   }
@@ -1773,8 +1794,6 @@ function App(): ReactNode {
       return next;
     });
   }, [shownIds]);
-
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const deleteSelected = useCallback(async () => {
     const ids = [...selectedIds];
@@ -2305,10 +2324,24 @@ function App(): ReactNode {
                     mobile={isMobile}
                     onExit={() => setView("overview")}
                     onFailedCalls={(tool) => {
+                      setTaskFilter("");
                       setFeedWindow("all");
                       setFilter({ tool, risk: "", device: "", status: "error", q: "" });
                       setView("feed");
                     }}
+                  />
+                )}
+                {view === "sessions" && (
+                  <TaskSessionsPage
+                    liveMode={liveMode}
+                    onInspect={openDetail}
+                    onFeed={(id) => {
+                      clearFeedFilters();
+                      setPaused(false);
+                      setTaskFilter(id);
+                      setView("feed");
+                    }}
+                    download={download}
                   />
                 )}
                 {view === "feedback" && <FeedbackView />}
@@ -2445,6 +2478,15 @@ function App(): ReactNode {
                             placeholder="Search tool, input, error or call ID"
                             value={filter.q}
                             onChange={(q) => setFilter((f) => ({ ...f, q }))}
+                          />
+                          <SessionFilter
+                            value={taskFilter}
+                            onChange={(v) => {
+                              setTaskFilter(v);
+                              setInspected(null);
+                              setSelectedIds(new Set());
+                              setConfirmingDelete(false);
+                            }}
                           />
                           <FeedFilterSelects
                             segmented={

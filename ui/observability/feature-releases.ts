@@ -64,6 +64,7 @@ export const FEATURE_RELEASES: Record<ViewId, string | null> = {
   alerts: null,
   releases: null,
   capsman: null,
+  sessions: "7.7.0",
   feed: null,
 };
 

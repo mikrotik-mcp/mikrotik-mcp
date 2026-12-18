@@ -23,6 +23,7 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
       "flows",
       "site-activity",
       "feed",
+      "sessions",
       "alerts",
       "schedules",
     ],

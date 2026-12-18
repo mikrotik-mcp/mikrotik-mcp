@@ -67,6 +67,9 @@ export function useLiveStream(
       if (closed) return;
       es = new EventSource(withToken("/api/sse"));
       es.addEventListener("hello", () => onModeRef.current("sse"));
+      es.addEventListener("task", (ev) =>
+        window.dispatchEvent(new CustomEvent("task-update", { detail: { taskId: ev.data } })),
+      );
       es.addEventListener("tool", (ev) => {
         try {
           onEventRef.current(JSON.parse((ev as MessageEvent).data) as ToolEvent);
@@ -93,9 +96,12 @@ export function useLiveStream(
         try {
           const msg = JSON.parse(m.data) as {
             type: string;
+            taskId?: string;
             event?: ToolEvent;
             update?: TxnUpdate | RolloutUpdate;
           };
+          if (msg.type === "task")
+            window.dispatchEvent(new CustomEvent("task-update", { detail: msg }));
           if (msg.type === "event" && msg.event) onEventRef.current(msg.event);
           if (msg.type === "txn" && msg.update) emitTxn(msg.update as TxnUpdate);
           if (msg.type === "rollout" && msg.update) emitRollout(msg.update as RolloutUpdate);

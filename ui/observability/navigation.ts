@@ -59,6 +59,7 @@ export type ViewId =
   | "alerts"
   | "releases"
   | "capsman"
+  | "sessions"
   | "feed";
 export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
   {
@@ -267,6 +268,7 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
   },
   { id: "releases", label: "Releases", sub: "Update, downgrade & read every version's notes" },
   { id: "capsman", label: "CAPsMAN", sub: "Wi-Fi fabric: coverage, weak signal, load, FT & HA" },
+  { id: "sessions", label: "Sessions", sub: "Requests, router commands and outcomes" },
   { id: "feed", label: "Live Feed", sub: "Every tool call, in real time" },
 ];
 

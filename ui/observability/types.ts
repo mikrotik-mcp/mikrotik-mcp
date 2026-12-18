@@ -8,6 +8,9 @@ export interface ToolEvent {
   risk: Risk;
   device?: string;
   /** Display hint only. Older events may have no client attribution. */
+  taskId?: string;
+  commandCount?: number;
+  commands?: { device: string; text: string; at: number }[];
   clientSource?: "veyr" | "other";
   /** MCP transport the call arrived on (`stdio`/`http`) — not the device link. */
   transport?: string;
