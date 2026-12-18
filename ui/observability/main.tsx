@@ -2454,7 +2454,10 @@ function App(): ReactNode {
                           </div>
                         </header>
                         <div className="live-feed-filters flex flex-wrap items-center gap-2 px-[18px] py-[14px]">
-                          <label className="flex items-center gap-2 text-sm">
+                          <label
+                            className="flex items-center gap-2 text-sm"
+                            title="Only changes this feed. Veyr monitoring continues."
+                          >
                             <MonitorSwitch
                               label="Show Veyr"
                               checked={showVeyr}

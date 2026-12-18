@@ -121,3 +121,46 @@ test("only groups legacy log probes from the same device and time window", () =>
   ]);
   expect(withoutVeyr([system, clock, other])).toEqual([system, clock, other]);
 });
+
+test("matches concurrent legacy Veyr discovery only around a conntrack poll", () => {
+  const tool = "list_firewall_connections";
+  const find = event(1, {
+    ts: 1000,
+    device: "default",
+    tool: "find_tools",
+    input: JSON.stringify({ query: tool }),
+  });
+  const describe = event(2, {
+    ts: 1100,
+    device: "default",
+    tool: "describe_tool",
+    input: JSON.stringify({ name: tool }),
+  });
+  const sample = event(3, {
+    ts: 1300,
+    device: "home",
+    tool,
+    input: JSON.stringify({
+      protocol_filter: "tcp",
+      tcp_state: "time-wait",
+      detail: true,
+      show_ids: true,
+      limit: 80,
+    }),
+  });
+  const named = { ...find, clientSource: "other" as const };
+  const task = { ...describe, taskId: "user" };
+  const unrelated = { ...find, input: JSON.stringify({ query: "get_logs" }) };
+  expect(
+    withoutVeyr([sample, describe, { ...describe }, named, task, find, { ...find }, unrelated]),
+  ).toEqual([sample, named, task, unrelated]);
+  expect(withoutVeyr([find, describe])).toEqual([find, describe]);
+  const late = { ...sample, ts: 9999 };
+  expect(withoutVeyr([find, describe, late])).toEqual([find, describe, late]);
+  expect(
+    withoutVeyr([
+      { ...find, clientSource: "veyr" },
+      { ...describe, clientSource: "veyr" },
+    ]),
+  ).toEqual([]);
+});

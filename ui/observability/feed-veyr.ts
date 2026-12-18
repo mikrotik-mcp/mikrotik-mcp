@@ -39,6 +39,46 @@ function legacyProbe(event: ToolEvent): Probe | null {
   return null;
 }
 
+/** Older Python clients discover both conntrack tools on reconnect. Gateway calls
+ * carry the default device, so match their precise sequence against the TCP sample
+ * instead of grouping them by the target router. Never infer a named or task client. */
+function hideConntrackDiscovery(events: ToolEvent[], hidden: Set<ToolEvent>) {
+  const candidates = events.filter(
+    (e) =>
+      !e.clientSource &&
+      !e.taskId &&
+      e.risk === "READ" &&
+      (e.tool === "find_tools" || e.tool === "describe_tool" || probes.get(e) === "connections"),
+  );
+  const pending = new Map<string, ToolEvent[]>();
+  const pairs: { find: ToolEvent; describe: ToolEvent }[] = [];
+  for (const e of candidates.sort((a, b) => a.ts - b.ts)) {
+    if (probes.get(e) === "connections") {
+      for (const { find, describe } of pairs) {
+        if (e.ts - find.ts <= 5000) {
+          hidden.add(find);
+          hidden.add(describe);
+        }
+      }
+      pairs.length = 0;
+      continue;
+    }
+    const key = e.tool === "find_tools" ? "query" : "name";
+    const tool = ["get_connection_tracking_settings", "list_firewall_connections"].find(
+      (name) => e.input === `{"${key}":"${name}"}`,
+    );
+    if (!tool) continue;
+    if (key === "query") {
+      const queue = pending.get(tool) ?? [];
+      queue.push(e);
+      pending.set(tool, queue);
+    } else {
+      const find = pending.get(tool)?.pop();
+      if (find && e.ts - find.ts <= 2000) pairs.push({ find, describe: e });
+    }
+  }
+}
+
 /** Preserve the raw history. Only infer old polling bursts when multiple probes agree on a device. */
 export function withoutVeyr(events: ToolEvent[]) {
   const hidden = new Set<ToolEvent>();
@@ -56,6 +96,7 @@ export function withoutVeyr(events: ToolEvent[]) {
     group.push({ event: e, kind });
     byDevice.set(e.device, group);
   }
+  hideConntrackDiscovery(events, hidden);
   for (const group of byDevice.values()) {
     group.sort((a, b) => a.event.ts - b.event.ts);
     let system = -Infinity,
