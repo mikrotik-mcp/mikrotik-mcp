@@ -970,10 +970,12 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         ctx.reportProgress(0, 100, `Starting ${def.name}`);
         const timing: { handlerStart?: number; handlerEnd?: number } = {};
         let result: CallToolResult;
+        const client = server.server?.getClientVersion?.();
+        const agent = client?.name?.trim().slice(0, 120);
         const finish = trackCall(id, {
           tool: def.name,
           device: recordedDevice ?? "Host",
-          agent: server.server?.getClientVersion?.()?.name?.trim().slice(0, 120) || "MCP",
+          agent: agent || "MCP",
           at: ts,
           write: risk !== "READ",
           phase: () => (awaitingInput ? "approval" : timing.handlerStart ? "running" : "waiting"),
@@ -1007,6 +1009,13 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             tool: def.name,
             title: def.title,
             risk,
+            // A display hint only. Never persist arbitrary client names or use them for access control.
+            clientSource:
+              agent?.toLowerCase() === "veyr"
+                ? "veyr"
+                : agent === "mcp" && client?.version === "0.1.0"
+                  ? undefined
+                  : "other",
             device: recordedDevice,
             ts,
             durationMs: Date.now() - ts,

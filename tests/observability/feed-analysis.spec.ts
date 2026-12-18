@@ -1,3 +1,4 @@
+import { withoutVeyr } from "../../ui/observability/feed-veyr";
 import { expect, test } from "vite-plus/test";
 import {
   callBuckets,
@@ -88,4 +89,35 @@ test("report downloads contain only aggregates and never leak message bodies or 
   expect(text).toContain("1\t1\tversion");
   expect(text).toContain("1\t1\tWRITE");
   expect(text).not.toContain("SENSITIVE");
+});
+
+test("hides Veyr polling without suppressing the same tools from named clients", () => {
+  const manual = event(1, { tool: "get_system_clock", clientSource: "other" });
+  const poll = event(2, { tool: manual.tool, clientSource: "veyr" });
+  const evidence = event(3, { tool: "veyr_get_observation_evidence" });
+  const rows = [manual, poll, evidence];
+  expect(withoutVeyr(rows)).toEqual([manual]);
+  expect(rows).toHaveLength(3);
+});
+
+test("only groups legacy log probes from the same device and time window", () => {
+  const log = (topics: string, ts: number, device = "home") =>
+    event(ts, {
+      device,
+      ts,
+      tool: "get_logs",
+      input: JSON.stringify({ topics, limit: 500, print_as: "terse" }),
+    });
+  const system = log("system", 1000);
+  const firewall = log("firewall", 2000);
+  const other = log("system", 1500, "office");
+  const later = log("system", 90000);
+  const clock = event(4, { ts: 1600, device: "home", tool: "get_system_clock", input: "{}" });
+  const manual = { ...clock, clientSource: "other" as const };
+  expect(withoutVeyr([later, firewall, manual, clock, other, system])).toEqual([
+    later,
+    manual,
+    other,
+  ]);
+  expect(withoutVeyr([system, clock, other])).toEqual([system, clock, other]);
 });

@@ -91,6 +91,7 @@ import {
   MonitorPageProvider,
   MonitorPanel,
   MonitorSearch,
+  MonitorSwitch,
   MonitorSelect,
   PageIntro,
   RiskBadge,
@@ -129,6 +130,7 @@ import { ConfigEditor } from "./config-editor";
 import { selectConfigScope } from "../../src/config-device-draft";
 import { DevicesView } from "./devices-view";
 import { DetailDrawer } from "./detail-drawer";
+import { withoutVeyr } from "./feed-veyr";
 import { clock, FEED_CAP, num, sval } from "./format";
 import { JsonView } from "./highlight";
 import { useLiveStream, useReveals } from "./hooks";
@@ -1635,9 +1637,20 @@ function App(): ReactNode {
     feedWindow === "all"
       ? -Infinity
       : (Math.floor(feedClock / 60000) + 1) * 60000 - ranges[feedWindow];
+  const [showVeyr, setShowVeyr] = useState(() => {
+    try {
+      return localStorage.getItem("mt-feed-show-veyr") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const journal = useMemo(
+    () => (fullFeed && !showVeyr ? withoutVeyr(feed) : feed),
+    [feed, fullFeed, showVeyr],
+  );
   const visible = useMemo(() => {
     const q = filter.q.trim().toLowerCase();
-    return feed
+    return journal
       .filter((e) => {
         if (e.ts < feedStart) return false;
         if (filter.tool && e.tool !== filter.tool) return false;
@@ -1657,7 +1670,7 @@ function App(): ReactNode {
         return true;
       })
       .sort((a, b) => b.ts - a.ts); // newest first
-  }, [feed, filter, feedStart]);
+  }, [journal, filter, feedStart]);
   const feedSummary = useMemo(
     () => (fullFeed ? summarizeCalls(visible) : null),
     [visible, fullFeed],
@@ -2313,7 +2326,7 @@ function App(): ReactNode {
                     <PageIntro
                       eyebrow="Tool call monitor"
                       heading={<LiveHeading offline={liveMode === "off"} paused={paused} />}
-                      status={<FeedStatusLine events={feed} offline={liveMode === "off"} />}
+                      status={<FeedStatusLine events={journal} offline={liveMode === "off"} />}
                       controls={
                         <>
                           {selectedIds.size > 0 &&
@@ -2401,10 +2414,31 @@ function App(): ReactNode {
                                 Reset filters
                               </MonitorButton>
                             )}
-                            <span>{num(visible.length)} matching calls</span>
+                            <span>
+                              {num(visible.length)} matching{" "}
+                              {visible.length === 1 ? "call" : "calls"}
+                            </span>
                           </div>
                         </header>
                         <div className="live-feed-filters flex flex-wrap items-center gap-2 px-[18px] py-[14px]">
+                          <label className="flex items-center gap-2 text-sm">
+                            <MonitorSwitch
+                              label="Show Veyr"
+                              checked={showVeyr}
+                              onChange={(on) => {
+                                setShowVeyr(on);
+                                setSelectedIds(new Set());
+                                setConfirmingDelete(false);
+                                setInspected(null);
+                                try {
+                                  localStorage.setItem("mt-feed-show-veyr", on ? "1" : "0");
+                                } catch {
+                                  /* Session only */
+                                }
+                              }}
+                            />
+                            Show Veyr
+                          </label>
                           <MonitorSearch
                             className="flex-[1_1_300px]"
                             label="Filter tool calls"
@@ -2478,21 +2512,26 @@ function App(): ReactNode {
                                       </MonitorButton>
                                     }
                                   >
-                                    {num(feed.length)} {feed.length === 1 ? "call is" : "calls are"}{" "}
-                                    in memory. Widen the search or reset a filter.
+                                    {num(journal.length)}{" "}
+                                    {journal.length === 1 ? "call is" : "calls are"} in memory.
+                                    Widen the search or reset a filter.
                                   </MonitorEmpty>
                                 ) : (
                                   <MonitorEmpty
                                     icon={<Radio />}
                                     title={
-                                      liveMode === "off"
-                                        ? "Live stream offline"
-                                        : "Waiting for the first call"
+                                      feed.length && !journal.length
+                                        ? "Veyr calls are hidden"
+                                        : liveMode === "off"
+                                          ? "Live stream offline"
+                                          : "Waiting for the first call"
                                     }
                                   >
-                                    {liveMode === "off"
-                                      ? "It reconnects on its own."
-                                      : "Calls from any MCP client show up here the moment they finish."}
+                                    {feed.length && !journal.length
+                                      ? "Turn on Show Veyr to include these calls."
+                                      : liveMode === "off"
+                                        ? "It reconnects on its own."
+                                        : "Calls from any MCP client show up here the moment they finish."}
                                   </MonitorEmpty>
                                 )
                               ) : (
@@ -2735,12 +2774,13 @@ function App(): ReactNode {
                                 <PhoneSwitch
                                   phone={
                                     <span className="flex-1 tabular-nums">
-                                      {num(shownRows.length)} of {num(feed.length)}
+                                      {num(shownRows.length)} of {num(journal.length)}
                                     </span>
                                   }
                                 >
                                   <span className="tabular-nums">
-                                    Showing {num(shownRows.length)} of {num(feed.length)} in memory
+                                    Showing {num(shownRows.length)} of {num(journal.length)} in
+                                    memory
                                   </span>
                                   <span className="flex-1" />
                                   <span>Need an older call?</span>
@@ -2761,34 +2801,36 @@ function App(): ReactNode {
                               )}
                             </div>
                           </PanelScrollArea>
-                          {inspected && (
-                            <FeedInspector
-                              event={inspected}
-                              onClose={() => setInspected(null)}
-                              onOpenFull={() => setSelected(inspected)}
-                              nav={(() => {
-                                const at = shownRows.findIndex((x) => x.id === inspected.id);
-                                if (at < 0) return undefined;
-                                return {
-                                  index: at,
-                                  total: shownRows.length,
-                                  onPrev:
-                                    at > 0 ? () => void inspect(shownRows[at - 1]!) : undefined,
-                                  onNext:
-                                    at < shownRows.length - 1
-                                      ? () => void inspect(shownRows[at + 1]!)
-                                      : undefined,
-                                };
-                              })()}
-                              p95={
-                                stats?.byTool.find((t) => t.tool === inspected.tool)?.p95Ms ?? null
-                              }
-                              sameTool={feed.filter(
-                                (x) => x.tool === inspected.tool && x.id !== inspected.id,
-                              )}
-                              onPick={(x) => void inspect(x)}
-                            />
-                          )}
+                          {inspected &&
+                            (showVeyr || journal.some((row) => row.id === inspected.id)) && (
+                              <FeedInspector
+                                event={inspected}
+                                onClose={() => setInspected(null)}
+                                onOpenFull={() => setSelected(inspected)}
+                                nav={(() => {
+                                  const at = shownRows.findIndex((x) => x.id === inspected.id);
+                                  if (at < 0) return undefined;
+                                  return {
+                                    index: at,
+                                    total: shownRows.length,
+                                    onPrev:
+                                      at > 0 ? () => void inspect(shownRows[at - 1]!) : undefined,
+                                    onNext:
+                                      at < shownRows.length - 1
+                                        ? () => void inspect(shownRows[at + 1]!)
+                                        : undefined,
+                                  };
+                                })()}
+                                p95={
+                                  stats?.byTool.find((t) => t.tool === inspected.tool)?.p95Ms ??
+                                  null
+                                }
+                                sameTool={journal.filter(
+                                  (x) => x.tool === inspected.tool && x.id !== inspected.id,
+                                )}
+                                onPick={(x) => void inspect(x)}
+                              />
+                            )}
                           <SelectionBar
                             count={selectedIds.size}
                             noun={selectedIds.size === 1 ? "call" : "calls"}

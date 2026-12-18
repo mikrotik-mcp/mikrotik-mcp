@@ -122,6 +122,7 @@ function rowToEvent(r: Row): ToolEvent {
     hasStructured: r.has_structured === 1,
     truncated: r.truncated === 1,
     reason: r.reason ? redactAuditText(r.reason) : undefined,
+    clientSource: diagnostics.clientSource,
     phases: diagnostics.phases,
     logs: diagnostics.logs,
     logsTruncated: diagnostics.logsTruncated,
@@ -212,6 +213,7 @@ class SqliteEventStore implements EventStore {
         $trunc: e.truncated ? 1 : 0,
         $reason: e.reason ?? null,
         $diagnostics: JSON.stringify({
+          clientSource: e.clientSource,
           phases: e.phases,
           logs: e.logs,
           logsTruncated: e.logsTruncated,
