@@ -40,6 +40,9 @@ export interface ToolEvent {
   /** Target device name, when resolvable. */
   device?: string;
   /** Display hint only. Older events may have no client attribution. */
+  taskId?: string;
+  commandCount?: number;
+  commands?: { device: string; text: string; at: number }[];
   clientSource?: "veyr" | "other";
   /** Transport the call arrived on (`stdio` / `http`). */
   transport?: string;
@@ -223,6 +226,9 @@ export interface RawCall {
   title: string;
   risk: Risk;
   device?: string;
+  taskId?: string;
+  commandCount?: number;
+  commands?: { device: string; text: string; at: number }[];
   clientSource?: "veyr" | "other";
   transport?: string;
   deviceTransport?: "ssh" | "rest" | "mac-telnet";
@@ -278,6 +284,9 @@ export function buildEvent(raw: RawCall, id: string, opts: CaptureOptions): Tool
     title: raw.title,
     risk: raw.risk,
     device: raw.device,
+    taskId: raw.taskId,
+    commandCount: raw.commandCount,
+    commands: opts.captureBody ? raw.commands : undefined,
     clientSource: raw.clientSource,
     transport: raw.transport,
     deviceTransport: raw.deviceTransport,

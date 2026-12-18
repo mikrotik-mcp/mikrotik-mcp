@@ -2860,6 +2860,7 @@
       "description": "Persistent knowledge-graph memory — entities, relations and observations that survive across sessions. Create, search and manage structured knowledge the AI can reference.",
       "alwaysOn": true,
       "tools": [
+        "task_session",
         "memory_prepare",
         "memory_record_batch",
         "memory_find_lessons",
@@ -15521,6 +15522,14 @@
       "name": "apply_config_template",
       "module": "config-template",
       "group": "Automation",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "task_session",
+      "module": "memory",
+      "group": "Memory",
       "noDevice": true,
       "requires": null,
       "ui": null

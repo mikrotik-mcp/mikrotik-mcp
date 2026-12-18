@@ -176,6 +176,7 @@ import { getDeviceGeo, ipGeoRoute, startGeoLookups, stopGeoLookups } from "./geo
 import { flagSvg } from "./flags";
 import { observeToolCall, renderMetrics } from "./metrics";
 import { detailFor, renderDetail } from "./metrics-detail";
+import { taskEdit, subscribeTasks } from "./task-sessions";
 import { configureRecorder, getEventStore, subscribe, subscriberCount } from "./recorder";
 import { readTrafficSample, subscribeTraffic } from "./traffic-hub";
 import { interfaceStatsResponse } from "./interface-stats";
@@ -343,6 +344,7 @@ function filterFromQuery(url: URL): EventFilter {
   };
   const status = q.get("status");
   return {
+    taskId: q.get("taskId") || undefined,
     limit: num("limit"),
     offset: num("offset"),
     tool: q.get("tool") || undefined,
@@ -515,6 +517,7 @@ export function configPayload(): unknown {
  * comments, and unsubscribe on `cancel` when the client disconnects.
  */
 function sseResponse(transportLabel: string): Response {
+  let stopTasks: (() => void) | undefined;
   let unsub: (() => void) | undefined;
   let ping: ReturnType<typeof setInterval> | undefined;
   const stream = new ReadableStream({
@@ -528,11 +531,13 @@ function sseResponse(transportLabel: string): Response {
         }
       };
       send(`event: hello\ndata: ${JSON.stringify({ transport: transportLabel })}\n\n`);
+      stopTasks = subscribeTasks((id) => send(`event: task\ndata: ${id}\n\n`));
       unsub = subscribe((e: ToolEvent) => send(`event: tool\ndata: ${JSON.stringify(e)}\n\n`));
       ping = setInterval(() => send(`: ping\n\n`), 15_000);
     },
     cancel() {
       unsub?.();
+      stopTasks?.();
       if (ping) clearInterval(ping);
     },
   });
@@ -2138,6 +2143,36 @@ export async function runDashboard(
     const db = getEventStore();
     if (!db) return json({ error: "recorder not active" }, 503);
 
+    if (url.pathname === "/api/task-sessions" && db.tasks) {
+      if (req.method === "GET") {
+        const p = url.searchParams;
+        const id = p.get("id");
+        if (id) {
+          const detail = db.tasks.detail(id);
+          if (!detail) return json({ error: "Unknown session" }, 404);
+          const offset = Math.max(0, Number.parseInt(p.get("offset") ?? "0", 10) || 0);
+          return json({ ...detail, events: db.query({ taskId: id, limit: 100, offset }) });
+        }
+        return json(
+          db.tasks.list(
+            (p.get("q") ?? "").slice(0, 200),
+            p.get("archived") === "1",
+            Math.max(0, Number.parseInt(p.get("offset") ?? "0", 10) || 0),
+            p.get("range") ?? "",
+          ),
+        );
+      }
+      if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const edit = taskEdit.safeParse(await readJson(req));
+      if (!edit.success) return json({ error: "Invalid session change" }, 400);
+      try {
+        db.tasks.edit(edit.data);
+        return json({ ok: true });
+      } catch {
+        return json({ error: "Check session state. Pause active sessions before archiving." }, 409);
+      }
+    }
+
     // Delete selected events (`{ ids: [...] }`) or every event (`{ all: true }`).
     // Gated by the same bearer token as every other route (checked above).
     if (url.pathname === "/api/events" && req.method === "DELETE") {
@@ -2571,10 +2606,12 @@ export async function runDashboard(
           };
           // The tool feed and the transaction lanes share this one socket —
           // a second socket per page is exactly what the dashboard avoids.
+          const stopTasks = subscribeTasks((taskId) => send({ type: "task", taskId }));
           const unsubEvents = subscribe((e: ToolEvent) => send({ type: "event", event: e }));
           const unsubTxn = subscribeTxn((update) => send({ type: "txn", update }));
           const unsubRollout = subscribeRollout((update) => send({ type: "rollout", update }));
           ws.data.unsub = () => {
+            stopTasks();
             unsubEvents();
             unsubTxn();
             unsubRollout();

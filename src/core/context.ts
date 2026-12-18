@@ -13,6 +13,9 @@ import { redactAuditText } from "../observability/event";
 export interface ToolContext {
   /** Correlates this invocation with its result and saved activity record. */
   callId?: string;
+  discovery?: import("../observability/task-sessions").TaskDiscovery;
+  taskControl?: (input: import("../observability/task-sessions").TaskInput) => unknown;
+  recordCommand?: (device: string, text: string) => void;
   /** Informational progress message. */
   info: (message: string) => void;
   /** Error / failure message. */

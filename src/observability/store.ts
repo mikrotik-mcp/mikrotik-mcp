@@ -20,12 +20,14 @@ import {
   openSync,
 } from "node:fs";
 import { dirname } from "node:path";
+import { TaskSessions } from "./task-sessions";
 import type { Database } from "bun:sqlite";
 import { auditArguments, auditOutput, redactAuditText } from "./event";
 import type { Risk, ToolEvent } from "./event";
 
 /** Filters accepted by {@link EventStore.query}. */
 export interface EventFilter {
+  taskId?: string;
   limit?: number;
   offset?: number;
   tool?: string;
@@ -45,6 +47,7 @@ type SummaryWindow = Pick<EventFilter, "since" | "limit">;
 
 /** Storage interface (a SQLite implementation today; swappable for tests). */
 export interface EventStore {
+  tasks?: TaskSessions;
   insert(e: ToolEvent): void;
   query(filter: EventFilter): ToolEvent[];
   /** Dashboard aggregations do not need captured commands, bodies or diagnostic logs. */
@@ -73,6 +76,8 @@ interface Row {
   risk: string;
   device: string | null;
   transport: string | null;
+  task_id: string | null;
+  command_count: number;
   device_transport: string | null;
   rest_fallback: string | null;
   duration_ms: number;
@@ -122,6 +127,9 @@ function rowToEvent(r: Row): ToolEvent {
     hasStructured: r.has_structured === 1,
     truncated: r.truncated === 1,
     reason: r.reason ? redactAuditText(r.reason) : undefined,
+    taskId: r.task_id ?? undefined,
+    commandCount: r.command_count || undefined,
+    commands: diagnostics.commands,
     clientSource: diagnostics.clientSource,
     phases: diagnostics.phases,
     logs: diagnostics.logs,
@@ -160,6 +168,8 @@ const SCHEMA_STATEMENTS = [
 
 /** Column additions for existing databases (idempotent — new DBs already have them). */
 const MIGRATIONS = [
+  "ALTER TABLE events ADD COLUMN task_id TEXT",
+  "ALTER TABLE events ADD COLUMN command_count INTEGER DEFAULT 0",
   "ALTER TABLE events ADD COLUMN reason TEXT",
   "ALTER TABLE events ADD COLUMN device_transport TEXT",
   "ALTER TABLE events ADD COLUMN rest_fallback TEXT",
@@ -167,6 +177,7 @@ const MIGRATIONS = [
 ];
 
 class SqliteEventStore implements EventStore {
+  readonly tasks: TaskSessions;
   private readonly db: Database;
   constructor(db: Database) {
     this.db = db;
@@ -180,6 +191,7 @@ class SqliteEventStore implements EventStore {
         /* column already exists */
       }
     }
+    this.tasks = new TaskSessions(db);
   }
 
   insert(e: ToolEvent): void {
@@ -188,12 +200,14 @@ class SqliteEventStore implements EventStore {
         `INSERT OR REPLACE INTO events
          (id, ts, tool, title, risk, device, transport, device_transport, rest_fallback,
           duration_ms, is_error, error,
-          input, output, output_bytes, has_structured, truncated, reason, diagnostics)
+          input, output, output_bytes, has_structured, truncated, reason, diagnostics,task_id,command_count)
          VALUES ($id,$ts,$tool,$title,$risk,$device,$transport,$devtransport,$restfallback,
                  $dur,$err,$errmsg,
-          $input,$output,$obytes,$structured,$trunc,$reason,$diagnostics)`,
+          $input,$output,$obytes,$structured,$trunc,$reason,$diagnostics,$task,$commands)`,
       )
       .run({
+        $task: e.taskId ?? null,
+        $commands: e.commandCount ?? 0,
         $id: e.id,
         $ts: e.ts,
         $tool: e.tool,
@@ -213,6 +227,7 @@ class SqliteEventStore implements EventStore {
         $trunc: e.truncated ? 1 : 0,
         $reason: e.reason ?? null,
         $diagnostics: JSON.stringify({
+          commands: e.commands,
           clientSource: e.clientSource,
           phases: e.phases,
           logs: e.logs,
@@ -249,7 +264,7 @@ class SqliteEventStore implements EventStore {
     // redaction on the MCP event loop, including for large legacy captures.
     const clause = since == null ? "" : "WHERE ts >= $since";
     const rows = this.db
-      .query(`SELECT id, ts, tool, title, risk, device, transport, device_transport, duration_ms, is_error, output_bytes, error, has_structured, truncated
+      .query(`SELECT id, task_id,command_count,ts, tool, title, risk, device, transport, device_transport, duration_ms, is_error, output_bytes, error, has_structured, truncated
       FROM events ${clause} ORDER BY ts DESC LIMIT $limit`)
       .all({
         ...(since == null ? {} : { $since: since }),
@@ -257,6 +272,8 @@ class SqliteEventStore implements EventStore {
       }) as Omit<Row, "input" | "output" | "reason" | "diagnostics" | "rest_fallback">[];
     return rows.map((r) => ({
       title: r.title,
+      taskId: r.task_id ?? undefined,
+      commandCount: r.command_count || undefined,
       transport: r.transport ?? undefined,
       deviceTransport: (r.device_transport ?? undefined) as ToolEvent["deviceTransport"],
       hasStructured: r.has_structured === 1,
@@ -278,6 +295,10 @@ class SqliteEventStore implements EventStore {
   query(filter: EventFilter): ToolEvent[] {
     const where: string[] = [];
     const params: Record<string, string | number> = {};
+    if (filter.taskId) {
+      where.push("task_id = $task");
+      params.$task = filter.taskId;
+    }
     if (filter.tool) {
       where.push("tool = $tool");
       params.$tool = filter.tool;
@@ -389,6 +410,7 @@ class SqliteEventStore implements EventStore {
   }
 
   close(): void {
+    this.tasks.close();
     this.db.close();
   }
 }

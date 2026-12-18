@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "task_session",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["prepare", "start", "resume", "status", "pause", "finish"]
+    },
+    "request": {
+      "description": "User request, in their language. Remove credentials and private configuration.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "id": {
+      "description": "Required for resume, pause and finish.",
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "fresh": {
+      "description": "Start a different task despite related unfinished sessions.",
+      "type": "boolean"
+    },
+    "remember": {
+      "description": "Save a useful, non-sensitive finish summary in enabled knowledge memory.",
+      "type": "boolean"
+    }
+  },
+  "required": ["action"],
+  "additionalProperties": false
+}

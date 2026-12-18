@@ -35,7 +35,8 @@ import { recordToolToMemory } from "../memory/auto-record";
 import { emitAlertEvent } from "../alerts/engine";
 import { memoryWaitResult } from "../embeddings/setup";
 import { trackCall } from "../observability/active-calls";
-import { isRecording, recordToolCall } from "../observability/recorder";
+import { taskLink } from "../observability/task-sessions";
+import { getEventStore, isRecording, recordToolCall } from "../observability/recorder";
 import { recordOtelSpan } from "../observability/otel";
 
 /**
@@ -210,6 +211,7 @@ export function unreachableToolHint(
 
 /** Options threaded into every tool registration. */
 export interface RegisterOptions {
+  taskOwner?: string;
   /**
    * `full` (default) lists every tool. `core` lists only {@link PINNED_TOOLS}
    * plus `coreTools`; every other tool still runs, by its own name or through
@@ -665,7 +667,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         }
 
         // A setup retry must never spend an approval or touch a device.
-        const wait = memoryWaitResult();
+        const wait = def.name === "task_session" ? undefined : memoryWaitResult();
         if (wait) return wait;
 
         // ── Human approval. After the access check, before any device I/O: a
@@ -972,6 +974,57 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         let result: CallToolResult;
         const client = server.server?.getClientVersion?.();
         const agent = client?.name?.trim().slice(0, 120);
+        const journal = getEventStore()?.tasks;
+        const control = def.name === "task_session";
+        const link = journal ? taskLink(server, opts.taskOwner, agent ?? "unknown") : undefined;
+        if (journal && link && control)
+          ctx.taskControl = (input) => {
+            const result = journal.control(link, input);
+            if (result.current && ctx.tools && input.action !== "start")
+              return { ...result, toolMemory: journal.toolMemory(result.current.id, ctx.tools) };
+            return result;
+          };
+        const legacyMonitor = agent === "mcp" && client?.version === "0.1.0";
+        const implicit =
+          agent &&
+          !legacyMonitor &&
+          agent.toLowerCase() !== "veyr" &&
+          !def.name.startsWith("veyr_") &&
+          !def.noDevice &&
+          !def.hostOnly &&
+          !def.dispatcher;
+        let task: ReturnType<NonNullable<typeof journal>["begin"]>;
+        if (journal && link && !control) {
+          try {
+            const discoveryCall = def.name === "find_tools" || def.name === "describe_tool";
+            const fallback =
+              discoveryCall && agent && !legacyMonitor && agent.toLowerCase() !== "veyr"
+                ? "Tool discovery"
+                : undefined;
+            task = journal.begin(link, fallback, def.name);
+            if (task && discoveryCall) ctx.discovery = journal.discovery(server, task.id);
+          } catch {
+            /* A recorder failure must not block a tool. */
+          }
+        }
+        const commands: { device: string; text: string; at: number }[] = [];
+        let commandCount = 0,
+          bytes = 0;
+        if (journal && link && (task || implicit))
+          ctx.recordCommand = (target, message) => {
+            if (!task) {
+              try {
+                task = journal.begin(link, `${def.title} · ${target}`, def.name);
+              } catch {
+                return;
+              }
+            }
+            commandCount++;
+            const safe = redactAuditText(message);
+            bytes += Buffer.byteLength(safe);
+            if (bytes <= (getConfig().dashboard.maxBodyBytes || 65536))
+              commands.push({ device: target, text: safe, at: Date.now() });
+          };
         const finish = trackCall(id, {
           tool: def.name,
           device: recordedDevice ?? "Host",
@@ -995,6 +1048,11 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
           };
         } finally {
           finish();
+          try {
+            task?.done();
+          } catch {
+            /* Recorder may be shutting down. */
+          }
         }
         ctx.reportProgress?.(100, 100, `Completed ${def.name}`);
         // The delegated tool's own callback recorded the call and added its ID.
@@ -1021,8 +1079,11 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             durationMs: Date.now() - ts,
             isError: result.isError === true,
             error: result.isError ? output : undefined,
-            args: def.name.startsWith("veyr_") ? {} : input,
-            output: def.name.startsWith("veyr_") ? "[redacted]" : output,
+            taskId: task?.id,
+            commands: commands.length ? commands : undefined,
+            commandCount: commandCount || undefined,
+            args: control || def.name.startsWith("veyr_") ? {} : input,
+            output: control || def.name.startsWith("veyr_") ? "[redacted]" : output,
             hasStructured: result.structuredContent !== undefined,
             deviceTransport: ctx.transport,
             restFallback: ctx.restFallback,
@@ -1047,6 +1108,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         });
         result._meta = {
           ...result._meta,
+          ...(task ? { "mikrotik/taskSession": task.id } : {}),
           "mikrotik/toolCallId": id,
           "mikrotik/recorded": recorded,
         };

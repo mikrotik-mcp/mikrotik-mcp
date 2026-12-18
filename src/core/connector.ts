@@ -183,6 +183,7 @@ export async function executeMikrotikCommand(
   // which turns them into a proper `isError` tool result. Device-reported
   // command errors (syntax/failure) come back as normal output and are handled
   // by each tool via looksLikeError().
+  ctx.recordCommand?.(deviceName, redactSecrets(containerCommandForLog(command)));
   if ((safe.isActive || safe.requiresRecovery) && !bypassesSafeMode(command, ctx)) {
     ctx.info(
       `[${deviceName}] Executing (safe mode): ${redactSecrets(containerCommandForLog(command))}`,
@@ -264,6 +265,7 @@ async function tryRestJson(
     return null;
   }
   try {
+    ctx.recordCommand?.(name, redactSecrets(containerCommandForLog(command)));
     const rows = await client.runJson(command);
     ctx.transport = "rest";
     ctx.restFallback = undefined;

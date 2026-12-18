@@ -87,6 +87,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
   // what tells an MCP client to initialize again. A new transport here would
   // answer 400 "Server not initialized", which clients do not recover from.
   interface Session {
+    taskOwner?: string;
     transport: WebStandardStreamableHTTPServerTransport;
     server: { close: () => Promise<void> };
     lastSeen: number;
@@ -141,15 +142,20 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     req: Request,
     body: unknown,
     rbacRoles?: RbacRole[],
+    taskOwner?: string,
   ): Promise<Response> {
-    const { server } = createServer({ rbacRoles });
+    const local = ["localhost", "127.0.0.1", "::1"].includes(mcp.host);
+    const { server } = createServer({
+      rbacRoles,
+      taskOwner: taskOwner ?? (local ? undefined : randomUUID()),
+    });
     const transport: WebStandardStreamableHTTPServerTransport =
       new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
         enableJsonResponse: true,
         ...security,
         onsessioninitialized: (id) => {
-          sessions.set(id, { transport, server, lastSeen: Date.now() });
+          sessions.set(id, { transport, server, taskOwner, lastSeen: Date.now() });
           logger.info(`MCP session ${id} created; ${sessions.size} open`);
         },
       });
@@ -178,6 +184,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
   ): Promise<Response> {
     const origin = routeUrl.origin;
     let rbacRoles: RbacRole[] | undefined;
+    let taskOwner: string | undefined;
     let expires = Infinity;
     let rateKey = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "client";
 
@@ -202,6 +209,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
         );
       }
       rbacRoles = auth.principal.roles;
+      taskOwner = JSON.stringify([auth.principal.subject, [...rbacRoles].sort()]);
       if (typeof auth.principal.claims.exp === "number") expires = auth.principal.claims.exp * 1000;
       rateKey = `sub:${auth.principal.subject}`;
     }
@@ -234,7 +242,8 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     const sid = req.headers.get("mcp-session-id");
     if (sid) {
       const session = sessions.get(sid);
-      if (!session) return jsonError(404, -32001, "Session not found", cors);
+      if (!session || session.taskOwner !== taskOwner)
+        return jsonError(404, -32001, "Session not found", cors);
       session.lastSeen = Date.now();
       // The SDK closes the transport on DELETE, which evicts the session.
       if (req.method === "DELETE") session.closeReason = "deleted by client";
@@ -253,7 +262,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     );
     if (!isInitialize)
       return jsonError(400, -32000, "Bad Request: Mcp-Session-Id header is required", cors);
-    return openSession(req, body, rbacRoles);
+    return openSession(req, body, rbacRoles, taskOwner);
   }
 
   const mcpPath = "/mcp";
