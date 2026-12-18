@@ -14,7 +14,14 @@ import {
 import type { Profile } from "../embeddings/settings";
 import { profiles } from "../embeddings/settings";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+  readdirSync,
+  unlinkSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { logger } from "../logger";
@@ -43,14 +50,16 @@ interface State {
 
 let state: State | null = null;
 let generation = 0;
-let progress = { done: 0, total: 0, status: "idle", startedAt: 0 };
+let progress = { done: 0, reused: 0, total: 0, status: "idle", startedAt: 0 };
 export const toolIndexStatus = () => ({
   ...progress,
   etaSeconds:
-    progress.status === "building" && progress.done && progress.total > progress.done
+    progress.status === "building" &&
+    progress.done > progress.reused &&
+    progress.total > progress.done
       ? Math.ceil(
           ((Date.now() - progress.startedAt) * (progress.total - progress.done)) /
-            progress.done /
+            (progress.done - progress.reused) /
             1000,
         )
       : null,
@@ -63,7 +72,7 @@ export const multilingual = () => !!state && state.profile !== "english";
 export function resetSemanticIndex() {
   generation++;
   state = null;
-  progress = { done: 0, total: 0, status: "idle", startedAt: 0 };
+  progress = { done: 0, reused: 0, total: 0, status: "idle", startedAt: 0 };
 }
 
 /** Where the vectors are kept: `MIKROTIK_TOOL_VECTORS`, or `~/.mikrotik-mcp/tool-vectors.bin`. */
@@ -76,9 +85,14 @@ function checksum(key: string, body: Uint8Array) {
   return createHash("sha256").update(key).update(body).digest("hex");
 }
 
-function loadCache(key: string, count: number, DIM: number): Float32Array | null {
+function loadCache(
+  key: string,
+  count: number,
+  DIM: number,
+  path = cacheFile(),
+): Float32Array | null {
   try {
-    const file = readFileSync(cacheFile());
+    const file = readFileSync(path);
     const body = file.subarray(64);
     if (
       body.byteLength !== count * DIM * 4 ||
@@ -91,9 +105,8 @@ function loadCache(key: string, count: number, DIM: number): Float32Array | null
   }
 }
 
-function saveCache(key: string, vectors: Float32Array) {
+function saveCache(key: string, vectors: Float32Array, path = cacheFile()) {
   try {
-    const path = cacheFile();
     mkdirSync(dirname(path), { recursive: true });
     const tmp = `${path}.${crypto.randomUUID()}`;
     const body = Buffer.from(vectors.buffer, vectors.byteOffset, vectors.byteLength);
@@ -102,8 +115,10 @@ function saveCache(key: string, vectors: Float32Array) {
       flag: "wx",
     });
     renameSync(tmp, path);
+    return true;
   } catch {
     logger.debug("[tool-search] Could not persist local vectors");
+    return false;
   }
 }
 
@@ -116,6 +131,7 @@ export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed,
   const active = (progress = {
     total: docs.length,
     done: 0,
+    reused: 0,
     status: "building",
     startedAt: Date.now(),
   });
@@ -133,45 +149,110 @@ export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed,
     const dim = dimensions(profile),
       texts = docs.map(semanticText);
     const key = createHash("sha256")
-      .update(JSON.stringify([fingerprint(profile), dim, docs.map((d) => d.name), texts]))
+      .update(
+        JSON.stringify([
+          fingerprint(profile),
+          dim,
+          docs.map((d) => d.name),
+          texts,
+          ...(batchSize === 8 ? [] : [batchSize]),
+        ]),
+      )
       .digest("hex");
     const cached = force || testEmbed ? null : loadCache(key, docs.length, dim);
     const vectors = cached ?? new Float32Array(docs.length * dim);
     if (!cached) {
       const current = () => id === generation;
-      for (let offset = 0; offset < texts.length && current();) {
+      // Dynamic quantization can couple rows. Reuse only identical ordered batches.
+      const parts = `${cacheFile()}.parts`;
+      const checkpoint =
+        !testEmbed && profile !== "openai" && profile !== "ollama" && texts.length > batchSize;
+      const keep = new Set<string>();
+      const queue: { start: number; batch: string[]; hash: string }[] = [];
+      for (let start = 0; start < texts.length; start += batchSize) {
+        const batch = texts.slice(start, start + batchSize);
+        const names = docs.slice(start, start + batch.length).map((d) => d.name);
+        const hash = createHash("sha256")
+          .update(JSON.stringify([fingerprint(profile), dim, names, batch]))
+          .digest("hex");
+        keep.add(hash);
+        const part = checkpoint && !force && loadCache(hash, batch.length, dim, join(parts, hash));
+        if (
+          part &&
+          batch.every((_, i) => validEmbedding(part.subarray(i * dim, (i + 1) * dim), dim))
+        ) {
+          vectors.set(part, start * dim);
+          active.done += batch.length;
+        } else queue.push({ start, batch, hash });
+      }
+      active.reused = active.done;
+      if (active.reused) notifyIndex();
+      // Start expensive batches first to reduce the tail without changing their padding.
+      if (checkpoint && settings().workerLimit > 1 && queue.length > settings().workerLimit) {
+        const cost = (batch: string[]) =>
+          batch.length * Math.max(...batch.map((text) => text.length));
+        queue.sort((a, b) => cost(b.batch) - cost(a.batch));
+      }
+      const pending = new Set<Promise<void>>();
+      let next = 0;
+      let failed = false;
+      const running = () => current() && !failed;
+      while (next < queue.length && running()) {
         await indexWindow(
           profile,
           async (width) => {
-            const batches: Promise<void>[] = [];
-            // Keep the original batch boundaries, even as the concurrency limit changes.
-            for (let slot = 0; slot < width && offset < texts.length; slot++) {
-              const start = offset;
-              const batch = texts.slice(start, start + batchSize);
-              offset += batch.length;
+            // Refill a free slot without waiting for the slowest batch in the window.
+            while (
+              pending.size < settings().workerLimit &&
+              width-- > 0 &&
+              next < queue.length &&
+              running()
+            ) {
+              const { start, batch, hash } = queue[next++];
               const encoded = testEmbed ? run(batch) : embed(profile, batch, "tools", true);
-              batches.push(
-                encoded.then((rows) => {
-                  if (!current() || active.status !== "building") return;
+              const task = encoded
+                .then((rows) => {
+                  if (!running()) return;
                   if (rows.length !== batch.length) throw new Error("Incomplete embedding batch");
                   for (const [i, v] of rows.entries()) {
                     if (!validEmbedding(v, dim)) throw new Error("Invalid catalog embedding");
                     vectors.set(v, (start + i) * dim);
                   }
+                  if (checkpoint)
+                    saveCache(
+                      hash,
+                      vectors.subarray(start * dim, (start + batch.length) * dim),
+                      join(parts, hash),
+                    );
                   active.done += rows.length;
                   notifyIndex();
-                }),
-              );
+                })
+                .catch(() => {
+                  failed = true;
+                })
+                .finally(() => pending.delete(task));
+              pending.add(task);
             }
-            await Promise.all(batches);
+            await Promise.race(pending);
           },
-          current,
+          running,
         );
         await new Promise((resolve) => setImmediate(resolve));
       }
-      if (id !== generation) return;
-      if (!testEmbed) saveCache(key, vectors);
+      await Promise.all(pending);
+      if (!current()) return;
+      if (failed || active.done !== docs.length) throw new Error("Incomplete catalog");
+      if (!testEmbed && saveCache(key, vectors) && checkpoint) {
+        try {
+          for (const file of readdirSync(parts)) {
+            if (/^[a-f0-9]{64}$/.test(file) && !keep.has(file)) unlinkSync(join(parts, file));
+          }
+        } catch {
+          logger.debug("[tool-search] Could not prune old checkpoints");
+        }
+      }
     }
+    if (cached) active.reused = docs.length;
     active.done = docs.length;
     active.status = "ready";
     state = { names: docs.map((d) => d.name), vectors, dim, profile, run };

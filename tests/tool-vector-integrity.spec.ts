@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
@@ -282,4 +282,71 @@ test("technical aliases affect only lexical scoring and never imply model agreem
   expect(encode).toHaveBeenCalledWith("mini", [query], "tools");
   expect(result.names).toContain(target);
   expect(result.text).not.toContain("Best match:");
+});
+
+test("resume verifies each completed batch and recomputes only changed or corrupt batches", async () => {
+  const config = getConfig();
+  setConfig({
+    ...config,
+    memory: {
+      ...config.memory,
+      engine: { ...config.memory.engine!, batchSize: 1, workerLimit: 1 },
+    },
+  });
+  encode.mockResolvedValueOnce([basis(0)]).mockRejectedValueOnce(new Error("interrupted"));
+  await startSemanticIndex(docs);
+  expect(toolIndexStatus()).toMatchObject({ status: "failed", done: 1 });
+  resetSemanticIndex();
+  encode.mockClear();
+  await startSemanticIndex(docs);
+  expect(toolIndexStatus()).toMatchObject({ status: "ready", reused: 1 });
+  expect(encode).toHaveBeenCalledTimes(1);
+  const changed = [docs[0], { ...docs[1], title: "Ports" }];
+  encode.mockClear();
+  await startSemanticIndex(changed);
+  expect(encode).toHaveBeenCalledTimes(1);
+  const reference = readFileSync(cache);
+  rmSync(cache);
+  const parts = `${cache}.parts`;
+  writeFileSync(join(parts, readdirSync(parts)[0]), "invalid");
+  encode.mockClear();
+  await startSemanticIndex(changed);
+  expect(encode).toHaveBeenCalledTimes(1);
+  expect(readFileSync(cache)).toEqual(reference);
+  encode.mockClear();
+  await startSemanticIndex(changed, undefined, true);
+  expect(encode).toHaveBeenCalledTimes(2);
+  expect(readFileSync(cache)).toEqual(reference);
+});
+
+test("a free worker continues while a slower batch is still in flight", async () => {
+  const capacity = vi.spyOn(host, "sampleHost").mockReturnValue({
+    cores: 8,
+    idle: 7,
+    available: 8 * 2 ** 30,
+    total: 16 * 2 ** 30,
+  });
+  const first = Promise.withResolvers<Float32Array[]>();
+  try {
+    const config = getConfig();
+    setConfig({
+      ...config,
+      memory: {
+        ...config.memory,
+        engine: { ...config.memory.engine!, batchSize: 1, workerLimit: 2 },
+      },
+    });
+    const slow = { ...docs[0], title: "Routes with a very long description" };
+    const catalog = [docs[1], slow, { ...docs[1], name: "ports", title: "Ports" }];
+    encode.mockReturnValueOnce(first.promise);
+    const building = startSemanticIndex(catalog);
+    await vi.waitFor(() => expect(encode).toHaveBeenCalledTimes(3));
+    expect(toolIndexStatus()).toMatchObject({ status: "building", done: 2 });
+    first.resolve([basis(0)]);
+    await building;
+    expect((await semanticRank("Routes", 1))?.[0].name).toBe(slow.name);
+  } finally {
+    first.resolve([]);
+    capacity.mockRestore();
+  }
 });

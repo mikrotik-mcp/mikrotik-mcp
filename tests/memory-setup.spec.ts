@@ -83,6 +83,7 @@ test("verification, queued vectors and tool catalog each hold startup independen
     p95: 10,
   };
   const tools = {
+    reused: 0,
     status: "building",
     startedAt: 1,
     done: 3,

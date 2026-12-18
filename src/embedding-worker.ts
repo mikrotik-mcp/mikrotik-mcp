@@ -1,31 +1,36 @@
 /** Model files are always local. Only the installer is allowed to contact the model host. */
 import { createHash } from "node:crypto";
-import * as ort from "onnxruntime-web";
+import * as wasm from "onnxruntime-web";
 import { Tokenizer } from "@huggingface/tokenizers";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import models from "./embeddings/models.json";
 import type { LocalProfile } from "./embeddings/settings";
 
-ort.env.wasm.numThreads = 1;
-ort.env.wasm.proxy = false;
+wasm.env.wasm.numThreads = 1;
+wasm.env.wasm.proxy = false;
 let tokenizer: Tokenizer;
-let session: ort.InferenceSession;
+let session: wasm.InferenceSession;
 let loaded = "";
+let ort = wasm;
+let backend = "wasm";
+let rejected = false;
 interface Request {
+  provider?: "cpu" | "coreml";
   profile: LocalProfile;
   dir: string;
   texts: string[];
   pairs?: string[];
   pixels?: Uint8Array;
 }
-async function infer({ profile, dir, texts, pairs, pixels }: Request) {
+async function infer({ profile, dir, texts, pairs, pixels, provider }: Request) {
   const def = models[profile];
   const model = Object.keys(def.files).find(
     (name) =>
       name.endsWith(".onnx") && (profile !== "clip" || name.includes(pixels ? "vision_" : "text_")),
   )!;
-  if (loaded !== dir + model) {
+  const identity = dir + model + (provider ?? "wasm");
+  if (loaded !== identity) {
     if (session) await session.release();
     loaded = "";
     const checked = (name: string) => {
@@ -41,13 +46,35 @@ async function infer({ profile, dir, texts, pairs, pixels }: Request) {
     };
     const json = (name: string) => JSON.parse(checked(name).toString());
     tokenizer = new Tokenizer(json("tokenizer.json"), json("tokenizer_config.json"));
-    session = await ort.InferenceSession.create(checked(model), {
-      executionProviders: ["wasm"],
-      graphOptimizationLevel: "all",
-    });
-    loaded = dir + model;
+    const bytes = checked(model);
+    ort = wasm;
+    backend = "wasm";
+    if (provider && !rejected && profile === "bge") {
+      try {
+        const packageName = "onnxruntime-node";
+        const native = await import(packageName);
+        if (!native.listSupportedBackends().some((ep: { name: string }) => ep.name === provider))
+          throw new Error("Provider unavailable");
+        session = await native.InferenceSession.create(bytes, {
+          executionProviders: [provider],
+          intraOpNumThreads: 4,
+          interOpNumThreads: 1,
+          graphOptimizationLevel: "all",
+        });
+        ort = native;
+        backend = provider;
+      } catch {
+        rejected = true;
+      }
+    }
+    if (backend === "wasm")
+      session = await wasm.InferenceSession.create(bytes, {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "all",
+      });
+    loaded = identity;
   }
-  const inputs: Record<string, ort.Tensor> = {};
+  const inputs: Record<string, wasm.Tensor> = {};
   let width = 1;
   const lengths: number[] = [];
   if (pixels) {
@@ -112,9 +139,37 @@ const worker = globalThis as unknown as {
   onmessage: (e: MessageEvent<Request>) => void;
   postMessage: (v: unknown) => void;
 };
+// Only the isolated benchmark requests raw candidate outputs. The serving worker
+// checks every native result and stops trying that provider on the first mismatch.
+async function verified(data: Request) {
+  const preferred = process.env.MIKROTIK_BGE_PROVIDER;
+  if (
+    data.provider ||
+    data.profile !== "bge" ||
+    rejected ||
+    (preferred !== "cpu" && preferred !== "coreml")
+  )
+    return infer(data);
+  let candidate: Float32Array[] | undefined;
+  try {
+    candidate = await infer({ ...data, provider: preferred });
+    if (backend === "wasm") return candidate;
+  } catch {
+    rejected = true;
+  }
+  const reference = await infer(data);
+  if (
+    candidate &&
+    candidate.length === reference.length &&
+    candidate.every((row, i) => Buffer.from(row.buffer).equals(Buffer.from(reference[i].buffer)))
+  )
+    return candidate;
+  rejected = true;
+  return reference;
+}
 worker.onmessage = ({ data }) => {
-  void infer(data).then(
-    (vectors) => worker.postMessage({ vectors }),
+  void verified(data).then(
+    (vectors) => worker.postMessage({ vectors, backend }),
     (e) => worker.postMessage({ error: String(e).slice(0, 200) }),
   );
 };

@@ -15,7 +15,7 @@ export const EngineSchema = z.strictObject({
   mode: z.enum(["lexical", "hybrid"]).default("hybrid"),
   rerank: z.boolean().default(true),
   rerankLimit: z.number().int().min(2).max(16).default(16),
-  workerLimit: z.number().int().min(1).max(4).default(2),
+  workerLimit: z.number().int().min(1).max(4).default(4),
   ramMB: z.number().int().min(0).max(65536).default(0),
   activityLimit: z.number().int().min(100).max(100000).default(10000),
   candidates: z.number().int().min(5).max(100).default(100),

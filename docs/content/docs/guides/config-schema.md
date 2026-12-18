@@ -1627,7 +1627,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
           "maximum": 16
         },
         "workerLimit": {
-          "default": 2,
+          "default": 4,
           "type": "integer",
           "minimum": 1,
           "maximum": 4

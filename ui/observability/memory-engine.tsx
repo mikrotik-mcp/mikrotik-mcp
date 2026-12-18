@@ -69,7 +69,7 @@ export type Snapshot = {
   };
   free: number | null;
   toolSearch: boolean;
-  tools: { status: string; done: number; total: number; profile?: string };
+  tools: { status: string; done: number; total: number; profile?: string; reused?: number };
   index: null | {
     generations: Generation[];
     sampledAt: number;
@@ -483,6 +483,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
                 </code>
               </div>
               <Meter label="Tool index" done={tools.done} total={tools.total} />
+              {!!tools.reused && <small>{tools.reused} tools restored from cache</small>}
             </div>
             <div className="me-actions">
               <MonitorButton
