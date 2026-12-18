@@ -35,7 +35,7 @@ RUN bun build src/cli.ts src/index.ts src/embedding-worker.ts --target=bun --pac
 FROM oven/bun:${BUN_VERSION}-alpine AS runtime
 LABEL org.opencontainers.image.title="MikroTik MCP" \
       org.opencontainers.image.description="Model Context Protocol (MCP) server for managing MikroTik RouterOS routers over SSH, with an optional web dashboard for monitoring and configuration." \
-      org.opencontainers.image.version="7.5.0" \
+      org.opencontainers.image.version="7.6.0" \
       org.opencontainers.image.source="https://github.com/mikrotik-mcp/mikrotik-mcp" \
       org.opencontainers.image.authors="Ali Torki"
 WORKDIR /app
