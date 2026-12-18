@@ -1345,3 +1345,130 @@
     }
   }
 }
+@layer components {
+  .ts-manager {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ts-subject {
+    display: grid;
+    gap: 9px;
+  }
+  .ts-subject > div,
+  .ts-edit-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ts-subject > div {
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  .ts-subject .ts-state {
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+  .ts-subject strong {
+    font:
+      600 15px/1.8 Estedad,
+      system-ui,
+      sans-serif;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    text-align: start;
+  }
+  .ts-options {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--overlay-03);
+  }
+  .ts-options button {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 37px minmax(0, 1fr) 16px;
+    gap: 13px;
+    align-items: center;
+    padding: 15px 14px;
+    text-align: start;
+    cursor: pointer;
+  }
+  .ts-options button:first-child {
+    border-radius: 13px 13px 0 0;
+  }
+  .ts-options button:last-child {
+    border-radius: 0 0 13px 13px;
+  }
+  .ts-options button:only-child {
+    border-radius: 13px;
+  }
+  .ts-options button + button {
+    border-top: 1px solid var(--line);
+  }
+  .ts-options button:hover,
+  .ts-options button:focus-visible {
+    background: var(--glass-3);
+  }
+  .ts-options button:focus-visible {
+    outline: 2px solid var(--sig);
+    outline-offset: 1px;
+  }
+  .ts-options button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+  }
+  .ts-options button > svg:first-child {
+    width: 37px;
+    height: 37px;
+    padding: 9px;
+    background: var(--sig-soft);
+    color: var(--sig);
+    border-radius: 11px;
+  }
+  .ts-options button[data-action="rename"] > svg:first-child {
+    color: var(--entity-3);
+    background: color-mix(in srgb, var(--entity-3) 12%, transparent);
+  }
+  .ts-options button:is([data-action="archive"], [data-action="pause"]) > svg:first-child {
+    color: var(--warning);
+    background: color-mix(in srgb, var(--warning) 12%, transparent);
+  }
+  .ts-options button > svg:last-child {
+    width: 16px;
+    color: var(--text-secondary);
+  }
+  .ts-options strong,
+  .ts-edit {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .ts-options small,
+  .ts-edit small {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.55;
+    margin-top: 3px;
+  }
+  .ts-edit {
+    display: grid;
+    gap: 6px;
+  }
+  .ts-edit small {
+    text-align: end;
+  }
+  .ts-edit-foot {
+    width: 100%;
+  }
+  @media (max-width: 500px) {
+    .monitor-dialog-body.ts-manager {
+      padding: 16px;
+    }
+    .ts-options button {
+      padding: 12px 10px;
+      gap: 9px;
+    }
+  }
+}

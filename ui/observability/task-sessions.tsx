@@ -280,6 +280,23 @@ function Journal({
     (e) =>
       scope === "All" || (!("kind" in e) && (scope === "Commands" ? e.commandCount : e.isError)),
   );
+  const option = (key: string, label: string, hint: string, Icon: typeof Archive) => (
+    <button
+      type="button"
+      key={key}
+      data-action={key}
+      disabled={busy}
+      aria-label={label}
+      onClick={() => (key === "rename" ? rename(task.title) : void change(key))}
+    >
+      <Icon aria-hidden="true" />
+      <span>
+        <strong>{label}</strong>
+        <small>{hint}</small>
+      </span>
+      <ChevronRight aria-hidden="true" />
+    </button>
+  );
   const action = (key: string, label: string, icon: React.ReactNode) => (
     <MonitorButton size="sm" disabled={busy} icon={icon} onClick={() => void change(key)}>
       {label}
@@ -359,29 +376,109 @@ function Journal({
         </div>
       </article>
       {manage && (
-        <MonitorDialog open onOpenChange={setManage} title="Manage session">
-          <div className="ts-actions">
-            {" "}
-            {task.archived ? (
-              action("restore", "Restore", <RotateCcw />)
-            ) : (
-              <>
-                {task.state === "open" && action("pause", "Pause", <Pause />)}
-                {task.state !== "finished"
-                  ? action("finish", "Complete", <Check />)
-                  : action("reopen", "Reopen", <RotateCcw />)}
-                <MonitorButton
-                  size="sm"
-                  icon={<Pencil />}
-                  onClick={() => {
-                    setManage(false);
-                    rename(task.title);
-                  }}
-                >
-                  Rename
+        <MonitorDialog
+          open
+          width={488}
+          closeDisabled={busy}
+          dismissible={!busy}
+          onOpenChange={(open) => {
+            setManage(open);
+            if (!open) rename(undefined);
+          }}
+          title={edit === undefined ? "Manage session" : "Rename session"}
+          footer={
+            edit !== undefined ? (
+              <div className="ts-edit-foot">
+                <MonitorButton disabled={busy} variant="ghost" onClick={() => rename(undefined)}>
+                  Back
                 </MonitorButton>
-                {task.state !== "open" && action("archive", "Archive", <Archive />)}
-              </>
+                <MonitorButton
+                  variant="primary"
+                  icon={<Check />}
+                  disabled={busy || !edit.trim() || edit.trim() === task.title}
+                  onClick={() => void change("rename")}
+                >
+                  Save title
+                </MonitorButton>
+              </div>
+            ) : undefined
+          }
+        >
+          <div className="monitor-dialog-body ts-manager">
+            <div className="ts-subject">
+              <div>
+                <span className="ts-state" data-state={task.state}>
+                  {task.archived ? "Archived" : states[task.state]}
+                </span>
+                <code>#{id.slice(0, 8)}</code>
+              </div>
+              <strong dir="auto">{task.title}</strong>
+            </div>
+            {edit !== undefined ? (
+              <label className="ts-edit">
+                New title
+                <Input
+                  dir="auto"
+                  className="ts-title-input"
+                  aria-label="Session title"
+                  value={edit}
+                  disabled={busy}
+                  maxLength={140}
+                  onChange={(e) => rename(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.nativeEvent.isComposing &&
+                      edit.trim() &&
+                      edit.trim() !== task.title
+                    )
+                      void change("rename");
+                  }}
+                />
+                <small>{edit.length} / 140</small>
+              </label>
+            ) : (
+              <div className="ts-options">
+                {task.archived ? (
+                  option(
+                    "restore",
+                    "Restore",
+                    "Move this session back to recent history.",
+                    RotateCcw,
+                  )
+                ) : (
+                  <>
+                    {task.state === "open" &&
+                      option("pause", "Pause", "Stop the timer and keep your place.", Pause)}
+                    {task.state === "finished"
+                      ? option(
+                          "reopen",
+                          "Reopen",
+                          "Mark as ready to resume in your MCP client.",
+                          RotateCcw,
+                        )
+                      : option(
+                          "finish",
+                          "Complete",
+                          "Close this session and keep its history.",
+                          Check,
+                        )}
+                    {option(
+                      "rename",
+                      "Rename",
+                      "Change how this session appears in history.",
+                      Pencil,
+                    )}
+                    {task.state !== "open" &&
+                      option(
+                        "archive",
+                        "Archive",
+                        "Move out of recent history. Restore anytime.",
+                        Archive,
+                      )}
+                  </>
+                )}
+              </div>
             )}
           </div>
         </MonitorDialog>
@@ -555,33 +652,6 @@ function Journal({
           </div>
         </MonitorPanel>
       </div>
-      {edit !== undefined && (
-        <MonitorDialog
-          open
-          onOpenChange={(v) => {
-            if (!v) rename(undefined);
-          }}
-          title="Rename session"
-          footer={
-            <MonitorButton
-              variant="primary"
-              disabled={!edit.trim() || busy}
-              onClick={() => void change("rename")}
-            >
-              Save title
-            </MonitorButton>
-          }
-        >
-          <Input
-            dir="auto"
-            className="ts-title-input"
-            aria-label="Session title"
-            value={edit}
-            maxLength={140}
-            onChange={(e) => rename(e.target.value)}
-          />
-        </MonitorDialog>
-      )}
     </div>
   );
 }
