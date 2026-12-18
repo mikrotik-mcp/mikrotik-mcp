@@ -1595,13 +1595,29 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
       "properties": {
         "profile": {
           "default": "bge",
-          "type": "string",
-          "enum": ["mini", "mpnet", "bge", "english", "ollama", "openai"]
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["mini", "mpnet", "bge", "english", "ollama", "openai"]
+            },
+            {
+              "type": "string",
+              "pattern": "^custom:[a-f0-9]{64}$"
+            }
+          ]
         },
         "toolProfile": {
           "default": "bge",
-          "type": "string",
-          "enum": ["mini", "mpnet", "bge", "english", "ollama", "openai"]
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["mini", "mpnet", "bge", "english", "ollama", "openai"]
+            },
+            {
+              "type": "string",
+              "pattern": "^custom:[a-f0-9]{64}$"
+            }
+          ]
         },
         "allowCloudMemory": {
           "default": false,

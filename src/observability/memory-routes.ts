@@ -96,7 +96,7 @@ export async function memoryRoutes(req: Request, url: URL): Promise<Response | n
       }
     }
     if (
-      /^\/api\/memory\/(engine|indexes|jobs|health|models|journal|goals|lessons|duplicates|archive|images)$/.test(
+      /^\/api\/memory\/(engine|indexes|jobs|health|models|providers|journal|goals|lessons|duplicates|archive|images)$/.test(
         p,
       )
     ) {

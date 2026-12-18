@@ -1,17 +1,18 @@
+import type { EngineSettings, LocalProfile, Profile } from "./settings";
+import { defaults, isCustom, localProfiles } from "./settings";
+import { headers, providerDimension, resolveProvider } from "./providers";
 import { capacity, sampleHost } from "./capacity";
 import type { Transfer } from "./transfer";
 import { transferStats } from "./transfer";
 import { notifyIndex } from "./events";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, renameSync, statSync, statfsSync } from "node:fs";
+import { existsSync, renameSync, statfsSync, statSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { getConfig } from "../core/runtime";
 import { assertMemorySafe } from "../memory/knowledge";
 import models from "./models.json";
-import type { EngineSettings, LocalProfile, Profile } from "./settings";
-import { defaults, localProfiles } from "./settings";
 
 import { PROJECT_ROOT } from "../paths";
 
@@ -34,13 +35,21 @@ export const home = () =>
   process.env.MIKROTIK_MODELS_DIR || join(homedir(), ".mikrotik-mcp", "models");
 export const folder = (key: LocalProfile) => join(home(), key, models[key].revision);
 export const fingerprint = (key: Profile) =>
-  key === "ollama"
-    ? "ollama:nomic-embed-text"
-    : key === "openai"
-      ? "openai:text-embedding-3-small"
-      : `${key}:${models[key].revision}:int8:v1`;
+  isCustom(key)
+    ? key
+    : key === "ollama"
+      ? "ollama:nomic-embed-text"
+      : key === "openai"
+        ? "openai:text-embedding-3-small"
+        : `${key}:${models[key].revision}:int8:v1`;
 export const dimensions = (key: Profile) =>
-  key === "ollama" ? 768 : key === "openai" ? 1536 : models[key].dim;
+  isCustom(key)
+    ? providerDimension(key)
+    : key === "ollama"
+      ? 768
+      : key === "openai"
+        ? 1536
+        : models[key].dim;
 
 export function installed(key: LocalProfile) {
   return Object.entries(models[key].files).every(
@@ -50,13 +59,14 @@ export function installed(key: LocalProfile) {
 }
 
 export function ready(key: Profile, corpus: "memory" | "tools") {
-  if (key !== "openai" && key !== "ollama") return installed(key);
+  if (!isCustom(key) && key !== "openai" && key !== "ollama") return installed(key);
   // A generation can outlive a provider change. An old vector must never authorize further egress.
   const s = settings();
   if ((corpus === "tools" ? s.toolProfile : s.profile) !== key) return false;
   return (
     key === "ollama" ||
-    (!!process.env.OPENAI_API_KEY && (corpus === "tools" ? s.allowCloudTools : s.allowCloudMemory))
+    ((isCustom(key) ? !!resolveProvider(key) : !!process.env.OPENAI_API_KEY) &&
+      (corpus === "tools" ? s.allowCloudTools : s.allowCloudMemory))
   );
 }
 
@@ -84,7 +94,7 @@ export async function indexWindow(
   dispatch: (width: number) => Promise<void>,
   current: () => boolean,
 ) {
-  if (key === "openai" || key === "ollama") {
+  if (isCustom(key) || key === "openai" || key === "ollama") {
     if (current()) await dispatch(1);
     return;
   }
@@ -403,23 +413,27 @@ export async function embed(
   indexing = false,
 ) {
   if (!ready(key, corpus)) throw new Error("Model unavailable");
-  if (key !== "openai" && key !== "ollama")
+  if (!isCustom(key) && key !== "openai" && key !== "ollama")
     return local(key, texts, undefined, undefined, indexing ? corpus : undefined);
-  const cloud = key === "openai";
+  const custom = isCustom(key) ? resolveProvider(key) : null;
+  if (isCustom(key) && !custom) throw new Error("Missing provider");
+  const cloud = key !== "ollama";
   if (cloud) for (const text of texts) assertMemorySafe(text);
   const response = await fetch(
-    cloud ? "https://api.openai.com/v1/embeddings" : "http://127.0.0.1:11434/api/embed",
+    custom
+      ? `${custom.url}/embeddings`
+      : cloud
+        ? "https://api.openai.com/v1/embeddings"
+        : "http://127.0.0.1:11434/api/embed",
     {
       method: "POST",
       redirect: "error",
       signal: AbortSignal.timeout(settings().timeoutMs),
-      headers: {
-        "content-type": "application/json",
-        ...(cloud ? { authorization: `Bearer ${process.env.OPENAI_API_KEY}` } : {}),
-      },
+      headers: headers(custom ? custom.key : cloud ? (process.env.OPENAI_API_KEY ?? "") : ""),
       body: JSON.stringify({
         input: texts,
-        model: cloud ? "text-embedding-3-small" : "nomic-embed-text",
+        ...(custom ? { encoding_format: "float" } : {}),
+        model: custom ? custom.model : cloud ? "text-embedding-3-small" : "nomic-embed-text",
       }),
     },
   );

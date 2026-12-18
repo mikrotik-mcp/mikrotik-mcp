@@ -1,4 +1,5 @@
-import type { EngineSettings, LocalProfile } from "./settings";
+import { isCustom } from "./settings";
+import type { CustomProfile, EngineSettings, LocalProfile } from "./settings";
 import type { MemoryIndex } from "../memory/indexer";
 import type { catalog } from "./runtime";
 import type { toolIndexStatus } from "../core/tool-semantic";
@@ -23,8 +24,9 @@ type Tools = ReturnType<typeof toolIndexStatus>;
 /** Only selected local profiles need files. One model can serve both corpora. */
 export function requiredModels(engine: EngineSettings, enabled: boolean, toolSearch: boolean) {
   const roles = new Map<LocalProfile, string[]>();
-  function add(key: LocalProfile | "ollama" | "openai", role: string) {
-    if (key !== "openai" && key !== "ollama") roles.set(key, [...(roles.get(key) ?? []), role]);
+  function add(key: LocalProfile | CustomProfile | "ollama" | "openai", role: string) {
+    if (!isCustom(key) && key !== "openai" && key !== "ollama")
+      roles.set(key, [...(roles.get(key) ?? []), role]);
   }
   if (enabled) {
     if (engine.mode === "hybrid") {

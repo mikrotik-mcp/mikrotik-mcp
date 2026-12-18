@@ -1,0 +1,245 @@
+.monitor-dialog:has(.pc-kicker) {
+  --pc: var(--primary);
+  --pc-line: color-mix(in srgb, var(--pc) 22%, var(--border));
+  --pc-pad: clamp(17px, 3vw, 30px);
+  overflow: hidden;
+}
+.monitor-dialog:has(.pc-kicker) .monitor-dialog-head {
+  position: relative;
+  isolation: isolate;
+  padding: 28px var(--pc-pad);
+  background: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--pc) 6%, transparent),
+    transparent 54%,
+    color-mix(in srgb, var(--entity-3) 9%, transparent)
+  );
+  border-color: var(--pc-line);
+}
+.monitor-dialog-head:has(.pc-kicker)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(var(--muted-foreground) 0.7px, transparent 1px) 0 0/14px 14px;
+  opacity: 0.24;
+  mask-image: linear-gradient(90deg, transparent 30%, black);
+}
+.pc-art {
+  position: absolute;
+  height: 100%;
+  width: 41%;
+  top: 0;
+  right: 4%;
+  z-index: -1;
+  pointer-events: none;
+}
+.pc-kicker,
+.pc-bar,
+.pc-footer,
+.pc-footer span,
+.pc-trace,
+.pc-trace span,
+.pc-results,
+.pc-eye {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pc-kicker {
+  color: var(--pc);
+  font: 600 10.5px var(--font-mt);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.monitor-dialog-head:has(.pc-kicker) h2 {
+  font-size: clamp(21px, 3vw, 27px);
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  margin: 10px 0 6px;
+}
+.monitor-dialog-head:has(.pc-kicker) p:last-child {
+  max-width: 57%;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.monitor-dialog-head:has(.pc-kicker) .monitor-icon-btn {
+  position: absolute;
+  right: 13px;
+  top: 13px;
+}
+.monitor-dialog-body.pc-connect {
+  display: grid;
+  gap: 21px;
+  padding: 24px var(--pc-pad);
+  min-width: 0;
+  font-size: 13px;
+}
+.pc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 18px;
+}
+.pc-connect label {
+  display: grid;
+  gap: 9px;
+  font-weight: 550;
+  min-width: 0;
+}
+.pc-connect label b {
+  color: var(--pc);
+}
+.pc-connect label small,
+.pc-discover p,
+.pc-footer span {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.pc-connect label small {
+  margin-left: 7px;
+}
+.pc-connect .kit-input {
+  min-height: 42px;
+  border-radius: 10px;
+  font-weight: 400;
+}
+.pc-connect .kit-input svg,
+.pc-trace svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.pc-eye {
+  padding: 4px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.pc-eye:hover {
+  color: var(--pc);
+}
+.pc-discover {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--pc) 5%, transparent),
+    color-mix(in srgb, var(--page-accent) 4%, transparent)
+  );
+  border: 1px solid var(--pc-line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+.pc-bar > svg,
+.pc-results > svg {
+  color: var(--pc);
+}
+.pc-bar strong {
+  font-size: 14px;
+  letter-spacing: -0.02em;
+}
+.pc-bar button {
+  margin-left: auto;
+}
+.pc-discover p {
+  line-height: 1.55;
+  margin: 0;
+}
+.pc-trace {
+  min-width: 0;
+  gap: 10px;
+  font: 12px var(--font-mt);
+  color: var(--foreground);
+}
+.pc-trace code {
+  color: var(--pc);
+  border: 1px solid var(--pc-line);
+  padding: 3px 6px;
+  border-radius: 5px;
+  font: 600 11px var(--font-mt);
+  background: color-mix(in srgb, var(--pc) 8%, transparent);
+}
+.pc-trace span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.pc-trace svg {
+  color: var(--muted-foreground);
+}
+.pc-trace i {
+  height: 1px;
+  flex: 1;
+  min-width: 12px;
+  background: repeating-linear-gradient(90deg, var(--pc-line) 0 4px, transparent 4px 7px);
+  position: relative;
+}
+.pc-trace i:after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pc);
+}
+.pc-results .monitor-kit-select {
+  flex: 1;
+  min-width: 0;
+}
+.monitor-dialog:has(.pc-kicker) .monitor-dialog-foot {
+  padding: 17px var(--pc-pad);
+}
+.pc-footer {
+  width: 100%;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.pc-footer span {
+  margin-right: auto;
+}
+.pc-footer .monitor-btn[data-variant="primary"] {
+  min-height: 39px;
+  padding-inline: 18px;
+}
+@media (max-width: 640px) {
+  .pc-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+  .pc-art {
+    right: -2%;
+    width: 36%;
+  }
+  .monitor-dialog-head:has(.pc-kicker) p:last-child {
+    max-width: 67%;
+    font-size: 12px;
+  }
+  .monitor-dialog:has(.pc-kicker) .monitor-dialog-head {
+    padding-block: 19px;
+  }
+  .pc-footer span,
+  .pc-trace span:last-child,
+  .pc-trace i:last-of-type {
+    display: none;
+  }
+  .monitor-dialog-body.pc-connect {
+    padding-block: 18px;
+    gap: 16px;
+  }
+  .pc-discover {
+    padding: 12px;
+    gap: 11px;
+  }
+  .pc-bar strong {
+    font-size: 12px;
+  }
+  .pc-bar {
+    gap: 5px;
+  }
+  .pc-trace {
+    font-size: 11px;
+    gap: 6px;
+  }
+}

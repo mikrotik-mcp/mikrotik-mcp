@@ -12,7 +12,7 @@ import {
   validEmbedding,
 } from "../embeddings/runtime";
 import type { Profile } from "../embeddings/settings";
-import { profiles } from "../embeddings/settings";
+import { profiles, isCustom } from "../embeddings/settings";
 import { createHash } from "node:crypto";
 import {
   mkdirSync,
@@ -127,7 +127,9 @@ export async function startSemanticIndex(docs: SemanticDoc[], testEmbed?: Embed,
   const id = ++generation;
   const { toolProfile, batchSize } = settings();
   // Only a known model identifier can enter the cache fingerprint.
-  const profile = profiles.find((candidate) => candidate === toolProfile);
+  const profile = isCustom(toolProfile)
+    ? toolProfile
+    : profiles.find((candidate) => candidate === toolProfile);
   const active = (progress = {
     total: docs.length,
     done: 0,

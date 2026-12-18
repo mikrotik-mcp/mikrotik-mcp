@@ -179,8 +179,8 @@ export const hotspotBuilderTools: ToolModule = [
     title: "Generate Hotspot Vouchers",
     annotations: WRITE,
     description:
-      "Creates `count` random guest login codes as `/ip hotspot user` entries (username = password = " +
-      "code), each with an optional uptime limit and hotspot user profile — the printable vouchers you " +
+      "Creates `count` random guest login codes as `/ip hotspot user` entries (the same code serves as " +
+      "both username and password), each with an optional uptime limit and hotspot user profile — the printable vouchers you " +
       "hand to guests. DEFAULTS TO A DRY RUN (`apply=false`) that just shows the codes it would create; " +
       "set `apply=true` to add them. Every voucher of one call belongs to a batch (the `batch` name, " +
       "or one made from the date), so `list_voucher_batches` can count how many were used and " +

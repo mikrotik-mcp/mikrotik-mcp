@@ -1,3 +1,4 @@
+import { manageProvider, providerList, resolveProvider } from "../embeddings/providers";
 import { createHash } from "node:crypto";
 import { statfs } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -6,7 +7,7 @@ import { getConfigSource } from "../config";
 import { atomicWrite, serializeConfig } from "../config-write";
 import { getConfig, setConfig } from "../core/runtime";
 import { resetSemanticIndex, startSemanticIndex, toolIndexStatus } from "../core/tool-semantic";
-import { EngineSchema, localProfiles, validateProviders } from "../embeddings/settings";
+import { EngineSchema, isCustom, localProfiles, validateProviders } from "../embeddings/settings";
 import {
   cancelInstall,
   catalog,
@@ -95,6 +96,7 @@ export async function engineRoutes(
           waiting: waitingForMemory(),
         },
         engine: settings(),
+        providers: providerList(),
         version: engineVersion(),
         source: getConfigSource().fromFile ? "Config file" : "Runtime defaults / overrides",
         models,
@@ -135,6 +137,21 @@ export async function engineRoutes(
   const data = await body(req);
   if (cfg !== getConfig()) return json({ error: "Settings changed since review." }, 409);
   try {
+    if (route === "providers") {
+      try {
+        return json(await manageProvider(data, () => [settings().profile, settings().toolProfile]));
+      } catch (e) {
+        return json(
+          {
+            error:
+              e instanceof Error && e.message === "Provider in use"
+                ? "Switch active profiles before removing this provider."
+                : "Check the provider URL, credentials and embedding support. No changes were saved.",
+          },
+          400,
+        );
+      }
+    }
     if (route === "engine") {
       const update = changes.parse(data),
         before = settings();
@@ -143,8 +160,12 @@ export async function engineRoutes(
         return json({ error: "Settings changed. Reload before saving." }, 409);
       try {
         validateProviders(update.engine);
+        for (const target of [update.engine.profile, update.engine.toolProfile]) {
+          if (isCustom(target) && !resolveProvider(target))
+            return json({ error: "Verify the provider model before selecting it." }, 400);
+        }
       } catch {
-        return json({ error: "Allow external processing for each OpenAI profile first." }, 400);
+        return json({ error: "Allow external processing for each external profile first." }, 400);
       }
       const next = { ...cfg, memory: { ...cfg.memory, engine: update.engine } };
       try {

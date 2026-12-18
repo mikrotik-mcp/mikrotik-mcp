@@ -1,7 +1,12 @@
+/// <reference types="node" />
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { manageProvider, providerList } from "../src/embeddings/providers";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { getConfig, setConfig } from "../src/core/runtime";
 import { dimensions, embed, unit } from "../src/embeddings/runtime";
-import { EngineSchema } from "../src/embeddings/settings";
+import { EngineSchema, validateProviders } from "../src/embeddings/settings";
 
 const request = vi.fn();
 let previous: ReturnType<typeof getConfig>;
@@ -85,4 +90,82 @@ test("permission, credentials and content checks precede any outbound request", 
   vi.stubEnv("OPENAI_API_KEY", "");
   await expect(embed("openai", ["alpha"], "memory")).rejects.toThrow();
   expect(request).not.toHaveBeenCalled();
+});
+
+test("custom providers discover models, verify dimensions and keep authorization scoped", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "embedding-provider-"));
+  const path = join(dir, "credentials.json");
+  vi.stubEnv("MIKROTIK_EMBEDDING_PROVIDERS", path);
+  try {
+    const add = {
+      action: "add",
+      name: "Test",
+      url: "https://example.test/v1/",
+      key: "private-test-key",
+    };
+    for (const url of [
+      "http://example.test/v1",
+      "https://user:pass@example.test",
+      "https://example.test/?key=x",
+    ])
+      await expect(manageProvider({ ...add, url }, () => [])).rejects.toThrow();
+    expect(request).not.toHaveBeenCalled();
+    request.mockResolvedValueOnce(Response.json({ data: [{ id: "sample" }] }));
+    const preview = await manageProvider(
+      { action: "discover", url: add.url, key: add.key },
+      () => [],
+    );
+    expect(preview).toMatchObject({ models: ["sample"] });
+    expect(JSON.stringify(preview)).not.toContain(add.key);
+    expect(providerList()).toEqual([]);
+    request.mockResolvedValueOnce(
+      Response.json({ data: [{ id: "sample" }, { id: "sample" }, { id: "chat" }] }),
+    );
+    const result = await manageProvider(add, () => []);
+    expect(result.providers[0].models).toEqual(["chat", "sample"]);
+    expect(JSON.stringify(result)).not.toContain(add.key);
+    expect(request).toHaveBeenCalledWith(
+      "https://example.test/v1/models",
+      expect.objectContaining({
+        redirect: "error",
+        headers: expect.objectContaining({ authorization: "Bearer private-test-key" }),
+      }),
+    );
+    const verify = { action: "verify", id: result.id, model: "sample" };
+    request.mockResolvedValueOnce(Response.json({ data: [{ index: 0, embedding: [0, 0] }] }));
+    await expect(manageProvider(verify, () => [])).rejects.toThrow();
+    request.mockResolvedValueOnce(Response.json({ data: [{ index: 0, embedding: [0, 1] }] }));
+    const { profile } = await manageProvider(verify, () => []);
+    expect(profile).toMatch(/^custom:/);
+    if (!profile) throw new Error("Missing profile");
+    expect(dimensions(profile)).toBe(2);
+    expect(JSON.stringify(providerList())).not.toContain(add.key);
+    const engine = EngineSchema.parse({ profile, toolProfile: profile, allowCloudMemory: true });
+    expect(() => validateProviders(engine)).toThrow();
+    setConfig({ ...previous, memory: { ...previous.memory, engine } });
+    request.mockClear();
+    await expect(embed(profile, ["alpha"], "tools")).rejects.toThrow();
+    await expect(embed(profile, ["password=private"], "memory")).rejects.toThrow();
+    expect(request).not.toHaveBeenCalled();
+    request.mockResolvedValueOnce(
+      Response.json({
+        data: [
+          { index: 1, embedding: [0, 2] },
+          { index: 0, embedding: [1, 0] },
+        ],
+      }),
+    );
+    const vectors = await embed(profile, ["a", "b"], "memory");
+    expect(vectors.map((v) => Array.from(v))).toEqual([
+      [1, 0],
+      [0, 1],
+    ]);
+    const remove = { action: "remove", id: result.id };
+    await expect(manageProvider(remove, () => [profile])).rejects.toThrow();
+    await manageProvider(remove, () => []);
+    await expect(embed(profile, ["a"], "memory")).rejects.toThrow();
+    expect(providerList()).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

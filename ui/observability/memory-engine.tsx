@@ -1,3 +1,5 @@
+import type { Provider } from "./memory-providers";
+import { ProviderPanel } from "./memory-providers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -53,6 +55,7 @@ type Generation = {
   oldest: number | null;
 };
 export type Snapshot = {
+  providers?: Provider[];
   setup?: Setup & { bootId: string; waiting: boolean };
   engine: EngineSettings;
   version: string;
@@ -316,6 +319,14 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
       </MonitorPanel>
     );
   const { engine, index, tools, models } = data;
+  function profileName(key: string) {
+    if (!key.startsWith("custom:")) return key;
+    for (const p of data?.providers ?? []) {
+      const match = p.verified.find((v) => v.profile === key);
+      if (match) return `${p.name} · ${match.model}`;
+    }
+    return "Unavailable provider";
+  }
   const active = index?.generations.find((x) => x.state === "active");
   const previous = index?.generations.find((x) => x.state === "previous");
   const building = index?.generations.find((x) => ["building", "paused"].includes(x.state));
@@ -406,7 +417,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
           title="Memory index"
           extra={
             <StatusBadge tone={index?.serving ? "good" : "default"}>
-              {index ? `Serving · ${index.serving ?? "lexical"}` : "Disabled"}
+              {index ? `Serving · ${profileName(index.serving ?? "lexical")}` : "Disabled"}
             </StatusBadge>
           }
           description={
@@ -424,7 +435,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
               <div key={g.id}>
                 <div className="me-line">
                   <span className="me-actions">
-                    #{g.id} · {g.profile} · {g.state}
+                    #{g.id} · {profileName(g.profile)} · {g.state}
                     {g.state === "previous" && (
                       <MonitorButton
                         size="sm"
@@ -475,7 +486,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
             <div>
               <div className="me-line">
                 <span>
-                  {tools.profile ?? engine.toolProfile} ·{" "}
+                  {profileName(tools.profile ?? engine.toolProfile)} ·{" "}
                   {data.toolSearch ? tools.status : "disabled"}
                 </span>
                 <code>
@@ -499,6 +510,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
           </div>
         </MonitorPanel>
       </div>
+      <ProviderPanel data={data} refresh={refresh} />
       <MonitorPanel
         title="Local models"
         description="Quantized ONNX · CPU · Verified SHA-256. Import reads the host’s models/imports/<profile> folder."
@@ -710,7 +722,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
             if (!open) selectIndex(undefined);
           }}
           eyebrow="Previous memory index"
-          title={`Delete index #${previous.id} · ${previous.profile}?`}
+          title={`Delete index #${previous.id} · ${profileName(previous.profile)}?`}
           description="You won’t be able to roll back to this index. Your memories, model files and active index will stay in place."
           footer={
             <>
@@ -729,7 +741,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
           }
         >
           <div className="monitor-dialog-body me-stack ms-confirm">
-            <strong>{labels[previous.profile] ?? previous.profile}</strong>
+            <strong>{labels[previous.profile] ?? profileName(previous.profile)}</strong>
             <span>
               {previous.indexed} indexed · {previous.pending} pending
             </span>

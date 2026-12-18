@@ -1,3 +1,4 @@
+/// <reference lib="es2024" />
 // @vitest-environment happy-dom
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
@@ -188,7 +189,7 @@ test("engine changes survive filters and require review before a single versione
     host.querySelector<HTMLInputElement>('[aria-label="Filter preferences"]')!,
     "memory.allowCloudMemory",
   );
-  await click(host.querySelector<HTMLElement>('[aria-label="OpenAI for memory"]')!);
+  await click(host.querySelector<HTMLElement>('[aria-label="External providers for memory"]')!);
   await click(button("Review changes"));
   expect(document.body.textContent).toContain("Enable cloud access");
   expect(document.body.textContent).toContain("Rerank results");
@@ -1784,4 +1785,47 @@ test("empty error windows are distinct from request failures and can be refreshe
   expect(host.querySelectorAll(".err-buckets i")).toHaveLength(72);
   expect(host.querySelector(".err-overview")?.getAttribute("data-clear")).toBe("true");
   expect(postJson).not.toHaveBeenCalled();
+});
+
+test("verified external models require explicit consent before routing both indexes", async () => {
+  vi.stubGlobal("WebSocket", undefined);
+  const profile = `custom:${"f".repeat(64)}`;
+  vi.mocked(api).mockImplementation(async () => ({
+    engine: { ...defaults, profile: "bge", toolProfile: "bge" },
+    version: "fixture",
+    models: [],
+    providers: [
+      {
+        id: "fixture",
+        name: "Lab",
+        url: "https://example.test/v1",
+        models: ["chat", "embed-large"],
+        verified: [{ model: "embed-large", dim: 3072, profile }],
+      },
+    ],
+    tools: { status: "ready", done: 1, total: 1 },
+    index: null,
+    toolSearch: true,
+    rss: 1,
+  }));
+  await act(async () => root.render(h(MemoryEngine, {})));
+  expect(host.textContent).toContain("1 OF 2 MODELS");
+  await click(button("Show all"));
+  expect(host.textContent).toContain("2 OF 2 MODELS");
+  await click(button("Use for both"));
+  expect(document.body.textContent).toContain("memories, tool descriptions");
+  await click(button("Cancel"));
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Use for both"));
+  await act(async () => document.querySelector<HTMLFormElement>("#mp-form")!.requestSubmit());
+  expect(postJson).toHaveBeenCalledExactlyOnceWith("/api/memory/engine", {
+    version: "fixture",
+    engine: {
+      ...defaults,
+      profile,
+      toolProfile: profile,
+      allowCloudMemory: true,
+      allowCloudTools: true,
+    },
+  });
 });

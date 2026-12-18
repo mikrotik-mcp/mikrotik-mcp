@@ -3,13 +3,21 @@ import { z } from "zod";
 export const localProfiles = ["mini", "mpnet", "bge", "english", "rerank", "clip"] as const;
 export type LocalProfile = (typeof localProfiles)[number];
 export const profiles = ["mini", "mpnet", "bge", "english", "ollama", "openai"] as const;
-export type Profile = (typeof profiles)[number];
+export type CustomProfile = `custom:${string}`;
+export type Profile = (typeof profiles)[number] | CustomProfile;
+export const isCustom = (value: unknown): value is CustomProfile =>
+  typeof value === "string" && /^custom:[a-f0-9]{64}$/.test(value);
+export const externalProfile = (value: unknown) => value === "openai" || isCustom(value);
+export const profileSchema = z.union([
+  z.enum(profiles),
+  z.string().regex(/^custom:[a-f0-9]{64}$/) as z.ZodType<CustomProfile>,
+]);
 
 /** Only an administrator can opt in to an external provider per corpus. */
 export const EngineSchema = z.strictObject({
   // Both indexes can share a model and its pool of inference workers.
-  profile: z.enum(profiles).default("bge"),
-  toolProfile: z.enum(profiles).default("bge"),
+  profile: profileSchema.default("bge"),
+  toolProfile: profileSchema.default("bge"),
   allowCloudMemory: z.boolean().default(false),
   allowCloudTools: z.boolean().default(false),
   mode: z.enum(["lexical", "hybrid"]).default("hybrid"),
@@ -39,8 +47,8 @@ export const defaults = EngineSchema.parse({});
 
 export function validateProviders(s: EngineSettings) {
   if (
-    (s.profile === "openai" && !s.allowCloudMemory) ||
-    (s.toolProfile === "openai" && !s.allowCloudTools)
+    (externalProfile(s.profile) && !s.allowCloudMemory) ||
+    (externalProfile(s.toolProfile) && !s.allowCloudTools)
   )
     throw new Error("Enable external processing for the selected corpus first.");
 }

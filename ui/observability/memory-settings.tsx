@@ -10,7 +10,12 @@ import {
   ScanSearch,
   ShieldCheck,
 } from "lucide-react";
-import { defaults, EngineSchema } from "../../src/embeddings/settings";
+import {
+  defaults,
+  EngineSchema,
+  profiles as builtin,
+  externalProfile,
+} from "../../src/embeddings/settings";
 import type { EngineSettings } from "../../src/embeddings/settings";
 import { NumberInput, TextInput, tipProps } from "./kit";
 import { message, options, useSnapshot } from "./memory-engine";
@@ -58,13 +63,13 @@ const fields = {
   downloads: ["privacy", "Manual downloads", "Allow model downloads and update checks."],
   allowCloudMemory: [
     "privacy",
-    "OpenAI for memory",
+    "External providers for memory",
     "Allow external processing of knowledge and queries.",
     true,
   ],
   allowCloudTools: [
     "privacy",
-    "OpenAI for tools",
+    "External providers for tools",
     "Allow external processing of tool descriptions and queries.",
     true,
   ],
@@ -91,7 +96,7 @@ const modes = EngineSchema.shape.mode.unwrap().options.map((value) => ({
   value,
   label: value.charAt(0).toUpperCase() + value.slice(1),
 }));
-const profiles = options(EngineSchema.shape.profile.unwrap().options);
+const profiles = options([...builtin]);
 
 function MemoryStack() {
   const id = useId();
@@ -276,11 +281,13 @@ function display(key: Key, value: EngineSettings[Key]) {
 
 function Control({
   name,
+  choices,
   value,
   disabled,
   update,
 }: {
   name: Key;
+  choices: typeof profiles;
   value: EngineSettings[Key];
   disabled: boolean;
   update: (value: EngineSettings[Key]) => void;
@@ -310,7 +317,7 @@ function Control({
         label={label}
         disabled={disabled}
         value={String(value)}
-        options={name === "mode" ? modes : profiles}
+        options={name === "mode" ? modes : choices}
         onChange={(v) => update(schema.parse(v))}
       />
     );
@@ -333,7 +340,15 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
   const [review, showReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+  const choices = [
+    ...profiles,
+    ...(data?.providers ?? []).flatMap((p) =>
+      p.verified.map((v) => ({ value: v.profile, label: `${p.name} · ${v.model}` })),
+    ),
+  ];
   const saved = data?.engine;
+  const showValue = (k: Key, v: EngineSettings[Key]) =>
+    choices.find((x) => x.value === v)?.label ?? display(k, v);
   const engine = draft?.engine ?? saved;
   const changed = keys.filter((k) => engine?.[k] !== saved?.[k]);
   const conflict = draft && draft.version !== data?.version;
@@ -346,14 +361,14 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
     return normalize(`memory.${k} ${groups[group].title} ${label} ${hint}`).includes(term);
   });
   const external = changed.some(
-    (k) => (k.startsWith("allowCloud") && engine?.[k] === true) || engine?.[k] === "openai",
+    (k) => (k.startsWith("allowCloud") && engine?.[k] === true) || externalProfile(engine?.[k]),
   );
   const invalidField =
     draft && changed.find((k) => !EngineSchema.shape[k].safeParse(draft.engine[k]).success);
   const needsPermission =
     engine &&
-    ((engine.profile === "openai" && !engine.allowCloudMemory) ||
-      (engine.toolProfile === "openai" && !engine.allowCloudTools));
+    ((externalProfile(engine.profile) && !engine.allowCloudMemory) ||
+      (externalProfile(engine.toolProfile) && !engine.allowCloudTools));
   const invalid = !!invalidField || needsPermission;
   function section(group: Group) {
     const list = matches.filter((k) => fields[k][0] === group);
@@ -380,7 +395,7 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
                   sub: `memory.${k}`,
                   rows: [
                     { label: "Default", value: base },
-                    { label: "Saved", value: display(k, saved[k]) },
+                    { label: "Saved", value: showValue(k, saved[k]) },
                   ],
                 })}
               >
@@ -400,7 +415,13 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
                     onClick={() => update(k, defaults[k])}
                   />
                 )}
-                <Control name={k} value={engine[k]} update={(v) => update(k, v)} disabled={busy} />
+                <Control
+                  choices={choices}
+                  name={k}
+                  value={engine[k]}
+                  update={(v) => update(k, v)}
+                  disabled={busy}
+                />
               </div>
             </div>
           );
@@ -408,7 +429,7 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
         {group === "search" && list.some((k) => k === "profile" || k === "toolProfile") && (
           <p>
             Changing a profile creates a separate index once the model is available. Ollama runs
-            locally. OpenAI processes selected content externally.
+            locally. External providers receive selected content and queries.
           </p>
         )}
       </section>
@@ -416,7 +437,7 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
   }
   function update(key: Key, value: EngineSettings[Key]) {
     if (!engine || !data) return;
-    if (value === "openai") toggle(true);
+    if (externalProfile(value)) toggle(true);
     const next = { ...engine, [key]: value };
     setDraft(
       keys.some((k) => next[k] !== data.engine[k])
@@ -533,8 +554,8 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
                       <small>Enter a valid value for {fields[invalidField][1]}.</small>
                     ) : needsPermission ? (
                       <small>
-                        Allow OpenAI for the selected profile in Advanced settings under Privacy
-                        &amp; downloads, or choose another profile.
+                        Allow external processing for the selected profile in Advanced settings
+                        under Privacy &amp; downloads, or choose another profile.
                       </small>
                     ) : null}
                   </div>
@@ -584,15 +605,14 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
                   <div className="monitor-dialog-body me-stack">
                     {external && (
                       <MonitorNote tone="warn">
-                        OpenAI can receive selected content and queries outside this host using the
-                        server’s OPENAI_API_KEY.
+                        Selected providers can receive content and queries outside this host.
                       </MonitorNote>
                     )}
                     {changed.map((k) => (
                       <div key={k} className="me-line">
                         <strong>{fields[k][1]}</strong>
                         <span>
-                          {display(k, saved[k])} → {display(k, engine[k])}
+                          {showValue(k, saved[k])} → {showValue(k, engine[k])}
                         </span>
                       </div>
                     ))}

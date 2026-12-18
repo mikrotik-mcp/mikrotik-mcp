@@ -220,6 +220,18 @@ Use **Memory → Models & indexes** to install files, repair a failed index or a
 
 ### Model files and providers
 
+#### Custom embedding providers
+
+In **Memory → Models & indexes → Embedding providers**, choose **Add provider** and enter an OpenAI-compatible base URL such as `https://example.com/v1`. HTTPS is required except for loopback servers. Leave the key empty for an unauthenticated local server.
+
+Use **Find models** to preview `GET /models` without saving credentials. **Connect & load** fetches the latest list and saves the connection. The selector highlights likely embedding models by name. Choose **Show all** for custom names or **Refresh models** to reload the catalog. **Verify model** sends one synthetic input to `POST /embeddings` to check the response and determine the vector dimension. Chat-only models cannot be used for embeddings.
+
+Choose **Memory**, **Tool catalog** or **Use for both** and review the data transfer before applying. Memory sends text and queries, while tool search sends tool descriptions and queries. Providers may bill for requests. Switching to a new profile builds a separate index. To disconnect, change the selected profiles in Settings first.
+
+The server keeps credentials in `~/.mikrotik-mcp/embedding-providers.json` (override with `MIKROTIK_EMBEDDING_PROVIDERS`). The file contains plaintext credentials. Restrict its permissions and keep it outside version control. The main config references a profile digest bound to the connection, endpoint, model and dimension. Preserve both files when migrating a server.
+
+#### Local models
+
 | Local ID  | Model                                 | Role                                             |
 | --------- | ------------------------------------- | ------------------------------------------------ |
 | `mini`    | paraphrase-multilingual-MiniLM-L12-v2 | Multilingual, 384 dimensions                     |
@@ -230,7 +242,7 @@ Use **Memory → Models & indexes** to install files, repair a failed index or a
 | `clip`    | clip-vit-base-patch32                 | Optional 512-dimensional image and text matching |
 
 - **Files.** `MIKROTIK_MODELS_DIR` defaults to `~/.mikrotik-mcp/models`. Use **Models & indexes → Install** on a connected host. The server verifies sizes and SHA-256 against `src/embeddings/models.json` before activation. Copy the complete `<id>/<revision>` directory to the same location on an offline host before startup. Alternatively copy its contents, including the `onnx` subdirectory, to `imports/<id>/` below the model root and click **Import**. The revision and relative filenames must match the running build. Keep enough free space for staging. The model directory must be writable only by trusted operators.
-- **Catalog checkpoints.** The server writes verified local batches next to the vector cache in a `.parts` directory. Normal startup resumes completed batches. Only batches with identical model revision, dimensions, ordered names and input texts qualify for reuse. A change to one tool invalidates its whole batch because quantization may depend on neighboring inputs. A manual rebuild bypasses both caches. The last complete index stays available during a rebuild.
+- **Catalog checkpoints.** The server writes verified batches for local models and custom providers next to the vector cache in a `.parts` directory. Normal startup resumes completed batches. Only batches with identical model revision, dimensions, ordered names and input texts qualify for reuse. A change to one tool invalidates its whole batch because quantization may depend on neighboring inputs. A manual rebuild bypasses both caches. The last complete index stays available during a rebuild.
 - **BGE performance checks.** Run `bun --no-env-file scripts/bench-catalog-cache.ts` with BGE installed to compare concurrency, checkpoint reuse and incremental updates in a temporary directory. Run `bun --no-env-file scripts/bench-catalog.ts` to compare WASM with the optional native CPU provider and CoreML on macOS. Native outputs are isolated from the serving index. Search uses the reference WASM provider on Windows, macOS and Linux. For verification only, set `MIKROTIK_BGE_PROVIDER=cpu` or `MIKROTIK_BGE_PROVIDER=coreml` (macOS). This runs an extra comparison against WASM on each batch, disables the candidate in that worker on any mismatch and falls back when native bindings are missing. Leave it unset for normal operation.
 - **Concurrent transfers.** In **Memory → Models & indexes**, use **Install** or **Re-download** on one card, or choose **Download models** to start a selection together. Each model has its own progress, cancellation and retry. A model can have one transfer at a time. New installs reserve quota while in progress. A pinned replacement needs temporary disk space but adds no permanent usage. Existing files remain available until verification succeeds.
 - **Parallel indexing.** Memory and the tool catalog share a pool of local ONNX workers. The server samples idle CPU and available RAM before dispatching more batches. It can run several copies of the same model. The total ceiling is `workerLimit` (default 4, maximum 4). Set it to 1 for serial local inference. **Memory → Models & indexes** shows active indexing workers by task and estimated host capacity.
