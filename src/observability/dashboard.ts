@@ -2512,6 +2512,25 @@ export async function runDashboard(
       }
 
       try {
+        if (url.pathname === "/api/memory/subscription") {
+          const peer = srv.requestIP(req)?.address;
+          if (
+            req.method !== "GET" ||
+            !peer ||
+            !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(peer) ||
+            !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+            (req.headers.has("sec-fetch-site") &&
+              req.headers.get("sec-fetch-site") !== "same-origin")
+          )
+            return new Response("Local dashboard only", { status: 403 });
+          const provider = url.searchParams.get("provider");
+          if (provider !== "ChatGPT" && provider !== "Claude")
+            return new Response(null, { status: 400 });
+          const { subscription } = await import("./subscriptions");
+          return Response.json(await subscription(provider), {
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
         return await dashboardRoute(req, url, srv, configAdmin, transportLabel);
       } catch (e) {
         logger.error(`Dashboard request failed (${url.pathname}): ${logError(e)}`);

@@ -146,3 +146,76 @@
     }
   }
 }
+
+@layer components {
+  .sub-card {
+    --sub-color: var(--sig);
+    display: grid;
+    gap: 16px;
+    align-content: start;
+    padding: 14px 16px 17px;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background:
+      radial-gradient(
+        ellipse at top left,
+        color-mix(in srgb, var(--sub-color) 9%, transparent),
+        transparent 65%
+      ),
+      var(--overlay-03);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .sub-card[data-provider="Claude"] {
+    --sub-color: var(--entity-3);
+  }
+  .sub-card .me-line {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sub-card strong {
+    font-size: 15px;
+  }
+  .sub-card .sub-logo {
+    color: var(--sub-color);
+    margin-right: 3px;
+  }
+  .sub-plan {
+    text-transform: capitalize;
+    margin-right: auto;
+    color: var(--sub-color);
+  }
+  .sub-reset {
+    margin-left: auto;
+    color: var(--text-secondary);
+  }
+  .sub-meter {
+    margin: 9px 0 0;
+    background: var(--line-2);
+    height: 6px;
+    border-radius: 6px;
+  }
+  .sub-meter div {
+    height: 100%;
+    border-radius: inherit;
+  }
+  .sub-info,
+  .sub-card small {
+    display: flex;
+    gap: 8px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+  .sub-info {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  .sub-info svg {
+    flex: none;
+    margin-top: 3px;
+  }
+  .sub-card small {
+    margin-top: 8px;
+  }
+}

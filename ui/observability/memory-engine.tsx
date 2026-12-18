@@ -31,6 +31,8 @@ import {
 } from "./monitoring-ui";
 import { toast } from "./toast-action";
 import "./memory-engine.css";
+import { SubscriptionCard } from "./subscription-card";
+import type { Account } from "../../src/observability/subscriptions";
 
 export type Model = {
   key: LocalProfile;
@@ -510,6 +512,15 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
           </div>
         </MonitorPanel>
       </div>
+      <MonitorPanel
+        title="Local subscriptions"
+        description="Usage from Codex and Claude Code on this host. Embeddings use the provider below."
+      >
+        <div className="me-columns">
+          <Plan provider="ChatGPT" />
+          <Plan provider="Claude" />
+        </div>
+      </MonitorPanel>
       <ProviderPanel data={data} refresh={refresh} />
       <MonitorPanel
         title="Local models"
@@ -923,4 +934,9 @@ function RevisionInfo({
       )}
     </div>
   );
+}
+
+function Plan({ provider }: { provider: Account["provider"] }) {
+  const snapshot = useSnapshot<Account>(`subscription?provider=${provider}`, false);
+  return <SubscriptionCard provider={provider} {...snapshot} />;
 }
