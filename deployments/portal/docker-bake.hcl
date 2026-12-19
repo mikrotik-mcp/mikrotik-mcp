@@ -9,7 +9,7 @@ target "portal" {
 }
 
 variable "PORTAL_VERSION" {
-  default = "1.7.2"
+  default = "1.7.3"
 }
 
 target "portal-release" {

@@ -537,6 +537,10 @@ test("managed Portal Atlas starts require an official platform config digest", (
       "74819b71c40c3d0899feeb2f776b810325ec04333c6f40feac4dcc2b8709d7b2",
       "8a4b3fa13372af23df98ff0dc79d7b0651764f288aedf749af909dcd9f016166",
     ],
+    "1.7.3": [
+      "57a547a72624ccc901c2f86ab679dfb9dd89fed0104a61de712478f41c450cb8",
+      "e8cc6fa58a9548f034ec16006392d8ef70334d1ad77e0bb164aad302715909ee",
+    ],
   };
   for (const [version, digests] of Object.entries(configDigests)) {
     for (const digest of digests) {

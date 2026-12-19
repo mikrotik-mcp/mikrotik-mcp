@@ -90,6 +90,13 @@ const atlasManagedImages: ReadonlyMap<string, ReadonlySet<string>> = new Map([
       "8a4b3fa13372af23df98ff0dc79d7b0651764f288aedf749af909dcd9f016166",
     ]),
   ],
+  [
+    "1.7.3",
+    new Set<string>([
+      "57a547a72624ccc901c2f86ab679dfb9dd89fed0104a61de712478f41c450cb8",
+      "e8cc6fa58a9548f034ec16006392d8ef70334d1ad77e0bb164aad302715909ee",
+    ]),
+  ],
 ]);
 
 export function isManagedWhatsAppImage(tag: unknown, id: unknown) {
