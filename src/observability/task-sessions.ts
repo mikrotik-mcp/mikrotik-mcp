@@ -3,7 +3,7 @@ import type { ToolAccess } from "../core/context";
 import type { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { redactAuditText } from "./event";
+import { cleanSessionText as clean, requestTitle } from "./session-text";
 
 export const taskInput = z.strictObject({
   action: z.enum([
@@ -111,19 +111,6 @@ export function taskLink(server: object, subject: string | undefined, agent: str
       .update(subject ?? `local:${agent}`)
       .digest("hex"),
   };
-}
-function clean(s: string) {
-  // Structured redaction serializes JSON. Preserve original spacing when nothing was masked.
-  let safe = redactAuditText(s);
-  if (safe !== s && /^\s*(?:\[|\{)/.test(s)) {
-    // Comparing the original tokens also guards against duplicate keys lost by JSON.parse.
-    const compact = s.replace(/"(?:\\.|[^"\\])*"|\s+/g, (part) => (part[0] === '"' ? part : ""));
-    if (compact === safe) safe = s;
-  }
-  return safe.replace(/\b(?:sk-[\w-]{12,}|Bearer\s+[\w.~-]+)\b/gi, "[redacted]");
-}
-function requestTitle(text: string) {
-  return text.trim().split(/\r?\n/, 1)[0]!.slice(0, 100);
 }
 function terms(s: string) {
   return new Set(

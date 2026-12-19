@@ -34,4 +34,15 @@ export default defineConfig([
     external,
     noExternal,
   },
+  {
+    name: "codex-session-hook",
+    entry: ["src/codex-session-hook.ts"],
+    format: ["esm"],
+    outDir: "dist",
+    target: "bun",
+    splitting: false,
+    clean: false,
+    dts: false,
+    noExternal,
+  },
 ]);
