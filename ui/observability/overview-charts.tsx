@@ -4,7 +4,7 @@
  * the map's nodes settle into place; nothing moves with reduced motion.
  */
 import { smoothPath } from "./kit/curve";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { animate, createScope, stagger, svg } from "animejs";
 import type { Scope } from "animejs";
@@ -38,6 +38,7 @@ export function CallsLine({
   bucketMs?: number;
 }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
+  const areaId = useId();
   useLineDraw(root, values.join(","));
   const n = values.length;
   const max = Math.max(1, ...values);
@@ -94,7 +95,13 @@ export function CallsLine({
         ))}
         {n > 1 && (
           <>
-            <path d={`${d} L${W},${H} L0,${H} Z`} fill="var(--sig-fill)" />
+            <defs>
+              <linearGradient id={areaId} x1="0" x2="0" y1="0" y2="1">
+                <stop stopColor="var(--sig)" stopOpacity={0.29} />
+                <stop offset="1" stopColor="var(--sig)" stopOpacity={0.015} />
+              </linearGradient>
+            </defs>
+            <path d={`${d} L${W},${H} L0,${H} Z`} fill={`url(#${areaId})`} />
             <path
               data-draw
               d={d}

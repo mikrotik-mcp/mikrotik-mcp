@@ -13,10 +13,11 @@ import type { TipCard } from "./kit";
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
 
-export type ChartTone = "good" | "warn" | "bad" | "brand" | "muted";
+export type ChartTone = "info" | "good" | "warn" | "bad" | "brand" | "muted";
 
 /** The token behind each tone. `good` is the signal teal. */
 export const TONE_COLOR: Record<ChartTone, string> = {
+  info: "var(--chart-1)",
   good: "var(--sig)",
   warn: "var(--warning)",
   bad: "var(--destructive)",
@@ -138,7 +139,12 @@ export function Sparkline({
       aria-hidden={tip ? undefined : "true"}
     >
       {fill && (
-        <path d={`${d} L${width},${height} L0,${height} Z`} fill="var(--sig-fill)" stroke="none" />
+        <path
+          d={`${d} L${width},${height} L0,${height} Z`}
+          fill={color}
+          fillOpacity={0.14}
+          stroke="none"
+        />
       )}
       <path
         data-line

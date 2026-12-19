@@ -402,7 +402,7 @@ export function Metric({
       {showSpark && (
         <Sparkline
           values={spark}
-          tone={tone === "bad" ? "bad" : "good"}
+          tone={tone === "default" ? "good" : tone}
           name={label}
           labels={sparkLabels}
           format={sparkFormat}

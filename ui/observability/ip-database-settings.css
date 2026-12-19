@@ -12,7 +12,7 @@
   gap: 12px;
 }
 .atlas-file {
-  --ink: #36a998;
+  --ink: var(--sig);
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -26,7 +26,7 @@
   );
 }
 .atlas-file[data-kind="asn"] {
-  --ink: #9185df;
+  --ink: var(--entity-3);
 }
 .atlas-art {
   position: absolute;
@@ -161,7 +161,7 @@
   border-radius: 16px;
   background-image: radial-gradient(
     ellipse at top left,
-    color-mix(in srgb, #40bca9 16%, transparent),
+    color-mix(in srgb, var(--sig) 16%, transparent),
     transparent 70%
   );
 }
@@ -171,7 +171,7 @@
   aspect-ratio: 1;
   border-radius: 50%;
   justify-self: center;
-  color: #36a998;
+  color: var(--sig);
   background: repeating-conic-gradient(currentColor 0deg 2deg, transparent 2deg 30deg);
   border: 3px solid color-mix(in srgb, currentColor 32%, transparent);
 }
@@ -180,7 +180,7 @@
   position: absolute;
   inset: 4px;
   border-radius: 50%;
-  background: var(--popover, #151e2f);
+  background: var(--popover);
 }
 .atlas-clock-face i {
   position: absolute;

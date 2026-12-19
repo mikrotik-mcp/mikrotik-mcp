@@ -3,7 +3,7 @@
   display: grid;
   min-width: 0;
   gap: 12px;
-  --wire: var(--entity-2, #28bba5);
+  --wire: var(--entity-2);
 }
 .mp-route,
 .mp-empty {

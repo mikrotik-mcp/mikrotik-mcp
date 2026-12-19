@@ -175,7 +175,7 @@
     margin-top: 2px;
   }
   .ts-event[data-error="true"] svg:first-child {
-    color: var(--entity-7);
+    color: var(--destructive);
   }
   .ts-entry svg {
     color: var(--entity-3);
@@ -318,7 +318,7 @@
 }
 @layer components {
   .ts-page {
-    --ts-blue: color-mix(in srgb, #3785f7 76%, currentColor);
+    --ts-blue: var(--entity-8);
     --ts-soft: color-mix(in srgb, var(--ts-blue) 12%, transparent);
     container-type: inline-size;
   }
@@ -497,7 +497,7 @@
     color: var(--text-secondary);
   }
   .ts-event[data-error="true"] {
-    background: color-mix(in srgb, var(--entity-7) 6%, transparent);
+    background: color-mix(in srgb, var(--destructive) 6%, transparent);
   }
   .ts-timeline[data-follow="true"] > .ts-run:first-child:not([data-error="true"]) {
     background: var(--sig-soft);
@@ -537,7 +537,7 @@
     color: var(--sig);
   }
   .ts-event[data-error="true"] .ts-step span {
-    color: var(--entity-7);
+    color: var(--destructive);
     background: var(--overlay-03);
   }
 }
@@ -711,7 +711,7 @@
     box-shadow: 0 0 0 5px var(--sig-soft);
   }
   .ts-wave button[data-failed="true"] i {
-    border-color: var(--entity-7);
+    border-color: var(--destructive);
   }
   .ts-wave button:hover i {
     background: var(--sig);

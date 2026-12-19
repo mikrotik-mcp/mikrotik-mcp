@@ -45,8 +45,8 @@ const BUTTON_TONE: Record<GeistType, string> = {
   default: "",
   secondary: "",
   error: "",
-  success: "bg-success text-white hover:bg-success/90",
-  warning: "bg-warning text-white hover:bg-warning/90",
+  success: "bg-success text-on-sig hover:bg-success/90",
+  warning: "bg-warning text-on-sig hover:bg-warning/90",
   accent: "bg-brand text-brand-foreground hover:bg-brand/90",
 };
 

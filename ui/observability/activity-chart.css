@@ -1,16 +1,13 @@
 .activity-chart {
   --activity-ok: var(--success);
   --activity-error: var(--destructive);
-  --activity-dot: #d0d6e0;
+  --activity-dot: var(--chart-dot);
   --activity-grid: var(--border);
   --activity-cursor: var(--muted-foreground);
   --activity-surface: var(--card);
   display: grid;
   gap: 12px;
   min-width: 0;
-}
-.dark .activity-chart {
-  --activity-dot: #3e3e44;
 }
 .activity-toolbar {
   display: flex;

@@ -860,19 +860,6 @@ function cssVarTriplet(name: `--${string}`): [number, number, number] {
   return probeCssColorToRgb01(`var(${name})`);
 }
 
-function clamp01(n: number) {
-  return Math.min(1, Math.max(0, n));
-}
-
-function saturateRgb(rgb: [number, number, number], amount: number): [number, number, number] {
-  const lum = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-  return [
-    clamp01(lum + (rgb[0] - lum) * amount),
-    clamp01(lum + (rgb[1] - lum) * amount),
-    clamp01(lum + (rgb[2] - lum) * amount),
-  ];
-}
-
 function useResolvedIsDark(): boolean {
   const [theme] = useTheme();
   return theme === "dark";
@@ -984,8 +971,8 @@ function CobeScanlineTitle({ className, title }: { className?: string; title: st
             "relative z-0 text-center font-extrabold font-mono tracking-[-0.07em]",
             "text-[clamp(2rem,8.5vw,3.85rem)]",
             "text-chart-3 dark:text-chart-2",
-            "drop-shadow-[0_0_40px_oklch(from_var(--color-chart-3)_l_c_h/0.28)]",
-            "dark:drop-shadow-[0_0_36px_oklch(from_var(--color-chart-2)_l_c_h/0.25)]",
+            "drop-shadow-[0_0_40px_oklch(from_var(--color-chart-1)_l_c_h/0.18)]",
+            "dark:drop-shadow-[0_0_36px_oklch(from_var(--color-chart-1)_l_c_h/0.12)]",
           )}
         >
           {title}
@@ -1012,6 +999,7 @@ export type GlobeMarkerInput = {
   location: [number, number];
   label?: string;
   size?: number;
+  colorToken?: `--${string}`;
   color?: [number, number, number];
 };
 
@@ -1089,16 +1077,18 @@ export function DefaultShowcaseGlobe({
     [arcs, markers],
   );
 
-  const cobeMarkers = React.useMemo(
-    () =>
-      resolvedMarkers.map((m) => ({
-        id: m.id,
-        location: m.location,
-        size: m.size ?? demoConfig.markerSize,
-        ...(m.color ? { color: m.color } : {}),
-      })),
-    [resolvedMarkers],
-  );
+  // WebGL needs numeric colors. Resolve each status once per update, never per frame.
+  const cobeMarkersRef = React.useRef<GlobeMarkerInput[]>([]);
+  React.useEffect(() => {
+    const colors = new Map<string, [number, number, number]>();
+    cobeMarkersRef.current = resolvedMarkers.map(({ id, location, size, color, colorToken }) => {
+      if (colorToken) {
+        color = colors.get(colorToken) ?? cssVarTriplet(colorToken);
+        colors.set(colorToken, color);
+      }
+      return { id, location, size: size ?? demoConfig.markerSize, ...(color ? { color } : {}) };
+    });
+  }, [resolvedMarkers, isDark]);
   const cobeArcs = React.useMemo(
     () =>
       resolvedArcs.map((a) => ({
@@ -1110,10 +1100,10 @@ export function DefaultShowcaseGlobe({
     [resolvedArcs],
   );
 
-  const cobeMarkersRef = React.useRef(cobeMarkers);
-  cobeMarkersRef.current = cobeMarkers;
   const cobeArcsRef = React.useRef(cobeArcs);
-  cobeArcsRef.current = cobeArcs;
+  React.useEffect(() => {
+    cobeArcsRef.current = cobeArcs;
+  }, [cobeArcs]);
 
   const focusLat = focusLocation?.[0] ?? null;
   const focusLng = focusLocation?.[1] ?? null;
@@ -1204,37 +1194,13 @@ export function DefaultShowcaseGlobe({
     const logicalSize = bufferSize;
     const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 640 ? 1.8 : 2);
 
-    let baseColor: [number, number, number];
-    let markerColor: [number, number, number];
-    let arcColor: [number, number, number];
-    let glowColor: [number, number, number];
-    let dark: number;
-    let mapBrightness: number;
-    let opacity: number;
-
-    if (isDark) {
-      const cardRgb = cssVarTriplet("--card");
-      const mutedRgb = cssVarTriplet("--muted");
-      baseColor = [
-        cardRgb[0] * 0.52 + 0.03,
-        cardRgb[1] * 0.55 + 0.05,
-        Math.min(0.96, cardRgb[2] * 0.6 + 0.1),
-      ];
-      markerColor = saturateRgb(cssVarTriplet("--chart-3"), 1.28);
-      arcColor = saturateRgb(cssVarTriplet("--chart-4"), 1.18);
-      glowColor = mutedRgb.map((c) => Math.min(1, c * 0.55)) as [number, number, number];
-      dark = 1;
-      mapBrightness = 6.8;
-      opacity = 0.88;
-    } else {
-      baseColor = demoConfig.baseColor;
-      markerColor = demoConfig.markerColor;
-      arcColor = demoConfig.arcColor;
-      glowColor = [0.94, 0.93, 0.91];
-      dark = demoConfig.dark;
-      mapBrightness = demoConfig.mapBrightness;
-      opacity = 0.72;
-    }
+    const baseColor = cssVarTriplet("--card");
+    const markerColor = cssVarTriplet("--sig");
+    const arcColor = cssVarTriplet("--chart-1");
+    const glowColor = cssVarTriplet("--background");
+    const dark = isDark ? 1 : demoConfig.dark;
+    const mapBrightness = isDark ? 6.8 : demoConfig.mapBrightness;
+    const opacity = isDark ? 0.88 : 0.72;
 
     const globe = createGlobe(canvas, {
       devicePixelRatio: dpr,

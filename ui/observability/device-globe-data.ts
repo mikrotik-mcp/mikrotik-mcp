@@ -134,18 +134,12 @@ function clusterStatus(devices: DeviceInfo[]): GlobeDeviceStatus {
   return "disabled";
 }
 
-function statusMarkerColor(status: GlobeDeviceStatus): [number, number, number] {
-  switch (status) {
-    case "online":
-      return [0.22, 0.78, 0.48];
-    case "offline":
-      return [0.92, 0.32, 0.34];
-    case "pending":
-      return [0.94, 0.7, 0.24];
-    case "disabled":
-      return [0.55, 0.58, 0.64];
-  }
-}
+const markerInk = {
+  online: "--success",
+  offline: "--destructive",
+  pending: "--warning",
+  disabled: "--muted-foreground",
+} as const satisfies Record<GlobeDeviceStatus, `--${string}`>;
 
 function safeAnchorId(raw: string, index: number): string {
   const slug = raw
@@ -236,7 +230,7 @@ export function buildFleetGlobeData(devices: DeviceInfo[]): FleetGlobeData {
     location: c.location,
     label: c.city ? `${c.city} · ${c.countryCode.toUpperCase()}` : c.country,
     size: c.devices.length > 1 ? 0.042 : 0.032,
-    color: statusMarkerColor(c.status),
+    colorToken: markerInk[c.status],
   }));
 
   const arcs: GlobeArcInput[] = [];

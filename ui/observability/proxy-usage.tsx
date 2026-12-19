@@ -32,10 +32,10 @@ export const historyPeriods: { value: HistoryPeriod; label: string }[] = [
 ];
 const config = {
   downloadBytes: { label: "Download", color: "var(--proxy-accent)" },
-  uploadBytes: { label: "Upload", color: "var(--warning)" },
+  uploadBytes: { label: "Upload", color: "var(--chart-4)" },
   bytes: { label: "Transfer", color: "var(--proxy-accent)" },
   connections: { label: "Connections", color: "var(--proxy-accent)" },
-  peakActive: { label: "Peak concurrent", color: "var(--chart-4)" },
+  peakActive: { label: "Peak concurrent", color: "var(--chart-3)" },
 };
 const metricViews = [
   { value: "traffic", label: "Traffic" },

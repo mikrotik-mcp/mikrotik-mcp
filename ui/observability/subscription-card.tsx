@@ -94,7 +94,7 @@ export function SubscriptionCard({
               <div
                 style={{
                   width: `${left}%`,
-                  background: left <= 10 ? "var(--entity-7)" : "var(--sub-color)",
+                  background: left <= 10 ? "var(--destructive)" : "var(--sub-color)",
                 }}
               />
             </div>

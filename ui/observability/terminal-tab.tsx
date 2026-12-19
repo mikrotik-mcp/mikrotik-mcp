@@ -13,6 +13,16 @@ import { TextInput } from "./kit";
 /** Colour names; terminal.css maps each to a colour (`[data-pane-color]`). */
 export const PANE_COLORS = ["cyan", "green", "amber", "rose", "violet", "blue", "slate"] as const;
 export type PaneColor = (typeof PANE_COLORS)[number];
+// Keep persisted workspace keys stable when the display palette changes.
+const paneLabels: Record<PaneColor, string> = {
+  cyan: "Pewter",
+  green: "Ink",
+  amber: "Sand",
+  rose: "Rose",
+  violet: "Mauve",
+  blue: "Steel",
+  slate: "Slate",
+};
 
 export function PaneTab(
   props: IDockviewPanelHeaderProps<{ device: string; color?: string }>,
@@ -139,9 +149,9 @@ export function PaneTab(
                   key={name}
                   type="button"
                   data-pane-color={name}
-                  aria-label={name}
+                  aria-label={paneLabels[name]}
                   aria-pressed={color === name}
-                  title={name}
+                  title={paneLabels[name]}
                   onClick={() => paint(name)}
                 />
               ))}

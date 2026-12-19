@@ -57,7 +57,7 @@
 }
 .section-dock button[aria-pressed="true"] {
   transition-delay: 75ms;
-  color: #052f30;
+  color: var(--on-sig);
   font-weight: 650;
 }
 .section-dock button i {
@@ -73,12 +73,7 @@
   position: absolute;
   inset-inline: 4px;
   border-radius: 12px;
-  background: linear-gradient(
-    140deg,
-    color-mix(in srgb, var(--sig) 76%, white),
-    var(--sig) 62%,
-    color-mix(in srgb, var(--sig) 65%, var(--entity-1))
-  );
+  background: var(--sig);
   box-shadow:
     inset 0 1px 0 #ffffff66,
     0 5px 16px var(--sig-soft);

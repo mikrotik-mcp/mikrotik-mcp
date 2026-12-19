@@ -507,7 +507,7 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
     what: "Point-in-time captures of a device’s full configuration (/export), stored locally so you can diff any two and see exactly what changed.",
     tips: [
       "Capture a snapshot before a risky change, then diff after to audit the delta.",
-      "The diff is line-level: green added, red removed.",
+      "The diff shows added and removed lines separately.",
       "Snapshots are device config exports — for the dashboard’s OWN config history see the Config page.",
     ],
   },
@@ -624,7 +624,7 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
   txn: {
     what: "Coordinate one change across several routers: each participant stages it in Safe Mode, the assertions run while nothing is committed, then every device commits — or none does.",
     tips: [
-      "Green/amber/red cells show where a distributed operation actually is.",
+      "Each cell shows the status of one step on one router.",
       "PARTIAL is the case to act on: some devices committed, and the report names the snapshot to restore each from.",
       "Start one with begin_transaction; abort a live one from its detail panel.",
     ],
@@ -698,7 +698,7 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
   releases: {
     what: "Every published version of the server on a timeline, with its release notes. Upgrade to the latest, or install any specific version to upgrade or downgrade.",
     tips: [
-      "The green dot marks the version you're running now; the brand dot marks the latest.",
+      "The current badge marks the version you’re running. The latest badge marks the newest release.",
       "Install runs `bun i -g @usex/mikrotik-mcp@<version>` on the server, then it self-restarts onto that version (the connection drops briefly).",
       "Click a version to expand its release notes; the latest is expanded by default.",
     ],
@@ -706,7 +706,7 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
   capsman: {
     what: "The CAPsMAN Wi-Fi fabric for this controller: managed APs grouped by floor with per-radio health (client load, CPU, co-channel conflicts), weak-signal clients with the recommended neighbor AP to steer toward, and a roaming (802.11r FT) + HA redundancy audit.",
     tips: [
-      "Radio cards are colored by health; a red 'co-ch' badge means an adjacent radio shares its channel — the proposed channel is shown as →N.",
+      "A 'co-ch' badge means an adjacent radio shares this channel. Look for →N to see the proposed channel.",
       "Floors come from the AP identity/comment tag (e.g. AP-F3-E); unfloored APs are grouped by inferred signal adjacency.",
       "Steering, the channel plan, auto-balance, FT and HA each ask you to confirm, then change the router right away.",
     ],

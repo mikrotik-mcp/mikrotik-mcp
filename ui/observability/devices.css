@@ -102,9 +102,9 @@
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
 .dv-globe-hud-pill[data-state="warn"] {
-  color: var(--warning, #eab308);
-  background: color-mix(in srgb, var(--warning, #eab308) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning, #eab308) 32%, transparent);
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 32%, transparent);
 }
 .dv-globe-hud-pill[data-state="live"] {
   color: var(--sig);
@@ -215,7 +215,7 @@
   box-shadow: 0 0 8px color-mix(in srgb, var(--destructive) 80%, transparent);
 }
 .dv-globe-beacon[data-status="pending"] .dv-globe-beacon-core {
-  background: var(--warning, #eab308);
+  background: var(--warning);
 }
 .dv-globe-beacon[data-status="disabled"] .dv-globe-beacon-core {
   background: transparent;
@@ -370,7 +370,7 @@
   box-shadow: 0 0 10px color-mix(in srgb, var(--destructive) 65%, transparent);
 }
 .dv-globe-router[data-status="pending"] .dv-globe-router-rail {
-  background: var(--warning, #eab308);
+  background: var(--warning);
   opacity: 0.85;
 }
 .dv-globe-router[data-status="disabled"] {
@@ -486,10 +486,10 @@
   background: var(--success);
 }
 .dv-globe-sig[data-quality="mid"] .dv-globe-sig-bar[data-lit] {
-  background: var(--warning, #eab308);
+  background: var(--warning);
 }
 .dv-globe-sig[data-quality="slow"] .dv-globe-sig-bar[data-lit] {
-  background: #f97316;
+  background: var(--destructive);
 }
 .dv-globe-sig[data-quality="bad"] .dv-globe-sig-bar {
   background: color-mix(in srgb, var(--destructive) 35%, transparent);
@@ -521,8 +521,8 @@
   color: var(--destructive);
 }
 .dv-globe-state-tag[data-status="pending"] {
-  background: color-mix(in srgb, var(--warning, #eab308) 15%, transparent);
-  color: var(--warning, #eab308);
+  background: color-mix(in srgb, var(--warning) 15%, transparent);
+  color: var(--warning);
 }
 .dv-globe-chips {
   display: flex;
@@ -555,13 +555,13 @@
   color: var(--muted-foreground);
 }
 .dv-globe-chip[data-kind="loss"] {
-  background: color-mix(in srgb, var(--warning, #eab308) 12%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning, #eab308) 34%, transparent);
-  color: var(--warning, #eab308);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 34%, transparent);
+  color: var(--warning);
   font-weight: 500;
 }
 .dv-globe-chip[data-kind="loss"] svg {
-  color: var(--warning, #eab308);
+  color: var(--warning);
 }
 .dv-globe-router-err {
   display: flex;

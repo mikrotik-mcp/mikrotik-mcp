@@ -269,7 +269,7 @@
   }
   .tsh-stats span[data-failed="true"],
   .tsh-stats span[data-failed="true"] svg {
-    color: var(--entity-7);
+    color: var(--destructive);
   }
   .tsh-days[data-compact="true"] .tsh-entry {
     padding: 10px 14px;
@@ -338,7 +338,7 @@
   }
   .tsr-panel [data-metric="errors"],
   .tsr-panel[data-metric="errors"] {
-    --accent: var(--entity-7);
+    --accent: var(--destructive);
   }
   .tsr-activity {
     background-image: radial-gradient(
@@ -503,7 +503,7 @@
     opacity: 0.6;
   }
   .tsr-gauge circle[data-errors="true"] {
-    stroke: var(--entity-7);
+    stroke: var(--destructive);
   }
   .tsr-gauge circle:nth-child(3) {
     stroke: var(--sig);
@@ -535,7 +535,7 @@
     color: var(--sig);
   }
   .tsr-quality dl > div:nth-child(2) dd {
-    color: var(--entity-7);
+    color: var(--destructive);
   }
   .tsr-tools {
     display: grid;

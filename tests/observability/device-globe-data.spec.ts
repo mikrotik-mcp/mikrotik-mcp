@@ -151,6 +151,8 @@ describe("buildFleetGlobeData", () => {
     expect(ams.placeLabel).toBe("Amsterdam, Netherlands");
     expect(ams.devices.map((d) => d.name)).toEqual(["netherlands-v2", "Netherlands v3"]);
     expect(ams.status).toBe("online");
+    expect(data.markers.find((m) => m.id === tehran.id)?.colorToken).toBe("--destructive");
+    expect(data.markers.find((m) => m.id === ams.id)?.colorToken).toBe("--success");
 
     // Jump hop arc connects Tehran bastion to Amsterdam target
     expect(data.arcs).toHaveLength(1);

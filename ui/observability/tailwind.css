@@ -11,7 +11,7 @@
  *   --accent  is shadcn's MUTED HOVER SURFACE (`hover:bg-accent`). It is NOT a
  *             brand colour. An earlier revision aliased it to the bright
  *             per-view accent, which lights up every hover state.
- *   --brand   is the indigo identity (nav, focus ring, links),
+ *   --brand   is the identity colour (nav, focus ring, links),
  *             separate from success/warning/error semantics.
  */
 /* Must precede every other rule: `@import url()` is only legal at the top of a
@@ -30,187 +30,137 @@
 /* shadcn's dark variant keys off a `.dark` class on <html>, set by main.tsx. */
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Values come from the approved "Signal" redesign: a night-time operations
- * room. Ink ground, frosted glass panels, one luminous teal (`--sig`) for
- * healthy paths, rose gold (`--destructive`) for failure, amber (`--warning`) for
- * strain and indigo (`--brand`, `--chart-1`) for neutral data. Dark is the
- * default; light is its daytime counterpart. Glass layers are translucent, so
- * they sit on the page glow in both themes.
- */
-
-/* ── Light ────────────────────────────────────────────────────────────────── */
+/* Neutral surfaces are shared by the shell, pages, charts and body portals.
+   Mint signals activity, blue identifies data, and amber and coral flag problems. */
 :root {
-  --background: #f4f6fb;
-  --foreground: #0b1324;
-  /* Glass: the panel and KPI card surface. */
-  --card: rgba(255, 255, 255, 0.72);
-  --card-foreground: #0b1324;
-  --popover: #ffffff;
-  --popover-foreground: #0b1324;
-  /* The one decisive action per view: the teal signal button. */
-  --primary: #12b393;
-  --primary-foreground: #ffffff;
-  --secondary: rgba(255, 255, 255, 0.92);
-  --secondary-foreground: #0b1324;
-  --muted: #eef1f8;
-  --muted-foreground: #5c6884;
-  --accent: rgba(255, 255, 255, 0.92);
-  --accent-foreground: #0b1324;
-  --destructive: #a4553a;
-  --destructive-foreground: #ffffff;
-  /* Text-safe teal on white; `--sig` is the brighter fill. */
-  --success: #0a7d67;
-  --warning: #b86a00;
-  --border: rgba(20, 40, 90, 0.1);
-  --input: rgba(20, 40, 90, 0.18);
   --radius: 0.625rem;
-  --shell-sidebar: rgba(255, 255, 255, 0.6);
-  --shell-selected: rgba(18, 179, 147, 0.12);
-  --shell-shadow: inset 0 0 0 1px rgba(20, 40, 90, 0.1);
+  --background: #f6f6f7;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: var(--chart-1);
+  --primary-foreground: #ffffff;
+  --secondary: #ececee;
+  --secondary-foreground: var(--foreground);
+  --muted: #ededf0;
+  --muted-foreground: #606067;
+  --accent: #e7e7ea;
+  --accent-foreground: var(--foreground);
+  --destructive: #b42341;
+  --destructive-foreground: var(--primary-foreground);
+  --success: #006840;
+  --warning: #874700;
+  --border: rgba(15, 15, 18, 0.12);
+  --input: rgba(15, 15, 18, 0.23);
+  --shell-sidebar: #fbfbfc;
+  --shell-selected: color-mix(in srgb, var(--sig) 10%, var(--shell-sidebar));
+  --shell-shadow: inset 0 0 0 1px var(--line);
 
-  /* Signal surfaces and accents. */
   --surface-2: #ffffff;
-  --surface-3: #eef1f8;
-  --glass: rgba(255, 255, 255, 0.72);
-  --glass-2: rgba(255, 255, 255, 0.92);
-  --glass-3: #ffffff;
-  --line: rgba(20, 40, 90, 0.1);
-  --line-2: rgba(20, 40, 90, 0.18);
-  --sig: #12b393;
-  --sig-fill: rgba(18, 179, 147, 0.1);
-  --sig-soft: rgba(18, 179, 147, 0.12);
-  --acc-soft: rgba(59, 91, 219, 0.1);
-  --warn-soft: rgba(184, 106, 0, 0.1);
-  --bad-soft: rgba(164, 85, 58, 0.1);
-  --on-sig: #ffffff;
-  --scrim: rgba(15, 23, 42, 0.36);
-  /* LED glow spread: none in daylight. */
+  --surface-3: #f0f0f2;
+  --console: #fafafa;
+  --glass: rgba(255, 255, 255, 0.88);
+  --glass-2: #f4f4f5;
+  --glass-3: #e4e4e7;
+  --line: var(--border);
+  --line-2: var(--input);
+  --sig: #006651;
+  --sig-fill: color-mix(in srgb, var(--sig) 12%, transparent);
+  --sig-soft: color-mix(in srgb, var(--sig) 9%, transparent);
+  --acc-soft: color-mix(in srgb, var(--brand) 10%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warning) 9%, transparent);
+  --bad-soft: color-mix(in srgb, var(--destructive) 9%, transparent);
+  --on-sig: var(--primary-foreground);
+  --scrim: rgba(9, 9, 11, 0.36);
   --glow: 0 0 0;
-  --shadow-overlay: 0 24px 64px rgba(15, 23, 42, 0.18);
-  --page-glow:
-    radial-gradient(1200px 600px at 75% -10%, rgba(18, 179, 147, 0.07), transparent 60%),
-    radial-gradient(900px 500px at 0% 110%, rgba(59, 91, 219, 0.06), transparent 60%), #f4f6fb;
+  --shadow-overlay: 0 24px 64px rgba(9, 9, 11, 0.18);
+  --page-glow: var(--background);
 
-  /* Older names, kept for the pages that use them. */
-  --overlay-02: rgba(20, 40, 90, 0.03);
-  --overlay-03: rgba(20, 40, 90, 0.045);
-  --overlay-08: rgba(20, 40, 90, 0.08);
-  --text-faint: #8792a8;
-  --text-emphasis: #060b17;
-  --chart-grid: rgba(20, 40, 90, 0.1);
-  --text-secondary: #33405b;
-  --on-accent: #ffffff;
-  --shadow-button: inset 0 0 0 1px rgba(20, 40, 90, 0.18);
-
-  --page-accent: #3b5bdb;
-  --page-accent-2: #5c6884;
+  --overlay-02: rgba(15, 15, 18, 0.025);
+  --overlay-03: rgba(15, 15, 18, 0.04);
+  --overlay-04: rgba(15, 15, 18, 0.06);
+  --overlay-08: rgba(15, 15, 18, 0.08);
+  --text-faint: #69696f;
+  --text-emphasis: #08080a;
+  --chart-grid: var(--line);
+  --text-secondary: #44444b;
+  --on-accent: var(--primary-foreground);
+  --shadow-button: inset 0 0 0 1px var(--line-2);
+  --page-accent: var(--chart-3);
+  --page-accent-2: var(--chart-1);
   --brand: var(--page-accent);
-  --brand-foreground: #ffffff;
+  --brand-foreground: var(--primary-foreground);
   --ring: var(--sig);
 
-  /* Data-visualisation palette: neutral data, healthy, strain, failure, muted. */
-  --chart-1: #3b5bdb;
-  --chart-2: #12b393;
-  --chart-3: #b86a00;
-  --chart-4: #a4553a;
-  --chart-5: #5c6884;
-
-  /*
-   * Categorical palette for the memory graph's entity types, which hashes a type
-   * name onto a hue. Ten of them, so it needs more than the five chart series —
-   * and they are darkened here because the dark set (e.g. #facc15) is illegible
-   * on white.
-   */
-  --entity-1: #0068d6;
-  --entity-2: #087a52;
-  --entity-3: #6d3fc4;
-  --entity-4: #a35200;
-  --entity-5: #c02a2a;
-  --entity-6: #0f8a7e;
-  --entity-7: #c0267a;
-  --entity-8: #2563eb;
-  --entity-9: #8a6a00;
-  --entity-10: #b4530f;
+  /* Chart series stay distinct from the alarm colours, including on light cards. */
+  --chart-1: #125bb6;
+  --chart-2: var(--sig);
+  --chart-3: #6940c4;
+  --chart-4: #a33f04;
+  --chart-5: #ac227b;
+  --chart-dot: #d6d6da;
+  /* Distinct silver, graphite and stone tones for categorical legends. */
+  --entity-1: var(--chart-1);
+  --entity-2: var(--sig);
+  --entity-3: var(--chart-3);
+  --entity-4: var(--chart-4);
+  --entity-5: var(--destructive);
+  --entity-6: #00677a;
+  --entity-7: var(--chart-5);
+  --entity-8: #464ac3;
+  --entity-9: #516909;
+  --entity-10: #934c1a;
 }
 
-/* ── Dark (the dashboard's default) ───────────────────────────────────────── */
 .dark {
-  --background: #070b14;
-  --foreground: #eef3ff;
-  --card: rgba(148, 178, 255, 0.045);
-  --card-foreground: #eef3ff;
-  --popover: #0b1120;
-  --popover-foreground: #eef3ff;
-  --primary: #5ee6c8;
-  --primary-foreground: #04120f;
-  --secondary: rgba(148, 178, 255, 0.09);
-  --secondary-foreground: #eef3ff;
-  --muted: #111a2e;
-  --muted-foreground: #8592ae;
-  --accent: rgba(148, 178, 255, 0.09);
-  --accent-foreground: #eef3ff;
-  /* White on the rose gold is under 4.5:1, so text on the danger fill is ink. */
-  --destructive: #e8a08c;
-  --destructive-foreground: #070b14;
-  --success: #5ee6c8;
-  --warning: #ffb547;
-  --border: rgba(148, 178, 255, 0.12);
-  --input: rgba(148, 178, 255, 0.22);
-  --page-accent: #8aa6ff;
-  --page-accent-2: #8592ae;
-  --brand-foreground: #070b14;
-  --shell-sidebar: rgba(7, 11, 20, 0.7);
-  --shell-selected: rgba(94, 230, 200, 0.14);
-  --shell-shadow: inset 0 0 0 1px rgba(148, 178, 255, 0.12);
-
-  --surface-2: #0b1120;
-  --surface-3: #111a2e;
-  --glass: rgba(148, 178, 255, 0.045);
-  --glass-2: rgba(148, 178, 255, 0.09);
-  --glass-3: rgba(148, 178, 255, 0.14);
-  --line: rgba(148, 178, 255, 0.12);
-  --line-2: rgba(148, 178, 255, 0.22);
-  --sig: #5ee6c8;
-  --sig-fill: rgba(94, 230, 200, 0.1);
-  --sig-soft: rgba(94, 230, 200, 0.14);
-  --acc-soft: rgba(138, 166, 255, 0.14);
-  --warn-soft: rgba(255, 181, 71, 0.12);
-  --bad-soft: rgba(232, 160, 140, 0.13);
-  --on-sig: #04120f;
-  --scrim: rgba(3, 6, 12, 0.66);
-  --glow: 0 0 10px;
-  --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.5);
-  --page-glow:
-    radial-gradient(1200px 600px at 75% -10%, rgba(94, 230, 200, 0.07), transparent 60%),
-    radial-gradient(900px 500px at 0% 110%, rgba(138, 166, 255, 0.07), transparent 60%), #070b14;
-
-  --overlay-02: rgba(148, 178, 255, 0.03);
-  --overlay-03: rgba(148, 178, 255, 0.045);
-  --overlay-08: rgba(148, 178, 255, 0.09);
-  --text-faint: #5d6984;
+  --background: #0b0b0c;
+  --foreground: #f5f5f6;
+  --card: #141416;
+  --popover: #18181b;
+  --sig: #49e8c1;
+  --primary-foreground: #0b0b0c;
+  --secondary: #202023;
+  --muted: #1b1b1f;
+  --muted-foreground: #a0a0a8;
+  --accent: #242428;
+  --destructive: #ff7084;
+  --success: #58e69a;
+  --warning: #ffc052;
+  --border: rgba(255, 255, 255, 0.095);
+  --input: rgba(255, 255, 255, 0.19);
+  --shell-sidebar: #0d0d0e;
+  --surface-2: #131315;
+  --surface-3: #1e1e21;
+  --console: #08080a;
+  --glass: rgba(255, 255, 255, 0.036);
+  --glass-2: rgba(255, 255, 255, 0.065);
+  --glass-3: rgba(255, 255, 255, 0.11);
+  --sig-fill: color-mix(in srgb, var(--sig) 14%, transparent);
+  --sig-soft: color-mix(in srgb, var(--sig) 11%, transparent);
+  --acc-soft: color-mix(in srgb, var(--brand) 13%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warning) 12%, transparent);
+  --bad-soft: color-mix(in srgb, var(--destructive) 12%, transparent);
+  --scrim: rgba(0, 0, 0, 0.7);
+  --glow: 0 0 7px;
+  --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.56);
+  --overlay-02: rgba(255, 255, 255, 0.02);
+  --overlay-03: rgba(255, 255, 255, 0.03);
+  --overlay-04: rgba(255, 255, 255, 0.045);
+  --overlay-08: rgba(255, 255, 255, 0.08);
+  --text-faint: #919199;
   --text-emphasis: #ffffff;
-  --chart-grid: rgba(148, 178, 255, 0.12);
-  --text-secondary: #b9c4dc;
-  --on-accent: #04120f;
-  --shadow-button: inset 0 0 0 1px rgba(148, 178, 255, 0.22);
-
-  --chart-1: #8aa6ff;
-  --chart-2: #5ee6c8;
-  --chart-3: #ffb547;
-  --chart-4: #e8a08c;
-  --chart-5: #8592ae;
-
-  --entity-1: #3291ff;
-  --entity-2: #34d399;
-  --entity-3: #a78bfa;
-  --entity-4: #f59e0b;
-  --entity-5: #ef4444;
-  --entity-6: #2dd4bf;
-  --entity-7: #f472b6;
-  --entity-8: #60a5fa;
-  --entity-9: #facc15;
-  --entity-10: #fb923c;
+  --text-secondary: #bdbdc5;
+  --chart-1: #62bbff;
+  --chart-3: #b89aff;
+  --chart-4: #ff9858;
+  --chart-5: #ff86d3;
+  --chart-dot: #3e3e44;
+  --entity-6: #50d9f6;
+  --entity-8: #929aff;
+  --entity-9: #bbdf64;
+  --entity-10: #e8ab77;
 }
 
 /* Expose the tokens to Tailwind as `bg-*`, `text-*`, `border-*`, `rounded-*`. */
@@ -304,7 +254,6 @@
 
   body {
     @apply text-foreground font-sans antialiased;
-    /* The page glow stays put while the content scrolls over it. */
     background: var(--page-glow);
     background-attachment: fixed;
   }

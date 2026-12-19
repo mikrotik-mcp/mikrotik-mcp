@@ -9,12 +9,12 @@
 
 /* ── console surface and inks ────────────────────────────────────────── */
 .term-page {
-  --cons: #fbfcfe;
-  --cons2: #f1f4fa;
+  --cons: var(--console);
+  --cons2: var(--surface-3);
   --term-select: color-mix(in oklab, var(--sig) 22%, transparent);
-  --term-shadow: rgba(15, 23, 42, 0.14);
-  --term-shadow-pop: rgba(15, 23, 42, 0.16);
-  --term-ansi-black: #33405b;
+  --term-shadow: rgba(9, 9, 11, 0.14);
+  --term-shadow-pop: rgba(9, 9, 11, 0.16);
+  --term-ansi-black: var(--text-secondary);
   --term-ansi-red: var(--destructive);
   --term-ansi-green: var(--success);
   --term-ansi-yellow: var(--warning);
@@ -30,7 +30,7 @@
   --term-ansi-bright-magenta: var(--entity-3);
   --term-ansi-bright-cyan: var(--entity-6);
   --term-ansi-bright-white: var(--text-emphasis);
-  /* Syntax inks (terminal-highlight.ts): paths indigo, words bright, keywords amber. */
+  /* Syntax inks (terminal-highlight.ts): paths in accent, words bright, keywords amber. */
   --term-syn-path: var(--page-accent);
   --term-syn-command: var(--text-emphasis);
   --term-syn-argument: var(--text-emphasis);
@@ -49,11 +49,10 @@
   color: var(--foreground);
 }
 .dark .term-page {
-  --cons: #060912;
-  --cons2: #0b1120;
+  --cons2: var(--surface-2);
   --term-shadow: rgba(0, 0, 0, 0.45);
   --term-shadow-pop: rgba(0, 0, 0, 0.4);
-  --term-ansi-black: #1c2740;
+  --term-ansi-black: var(--text-faint);
   --term-ansi-white: var(--text-secondary);
 }
 .term-page :where(button) {

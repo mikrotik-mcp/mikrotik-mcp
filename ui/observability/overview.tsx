@@ -35,7 +35,7 @@ const DEVICES_HASH = "devices";
 
 const RISKS: Risk[] = ["READ", "WRITE", "WRITE_IDEMPOTENT", "DESTRUCTIVE", "DANGEROUS"];
 const RISK_TONE: Record<Risk, ChartTone> = {
-  READ: "muted",
+  READ: "info",
   WRITE: "warn",
   WRITE_IDEMPOTENT: "brand",
   DESTRUCTIVE: "bad",
@@ -398,7 +398,9 @@ export function OverviewView({
           />
           <Metric
             label="Routers online"
-            tone={offline.length ? "warn" : "default"}
+            tone={
+              offline.length ? "warn" : online > 0 && online === routers.length ? "good" : "default"
+            }
             value={
               devices ? (
                 <>
@@ -427,7 +429,7 @@ export function OverviewView({
       <div className="overview-row overview-row-chart">
         <MonitorPanel
           title={`Calls over ${spanPhrase(windowMs)}`}
-          description={`Each point is ${intervalPhrase(bucketMs)}. Pink dots are failed calls.`}
+          description={`Each point is ${intervalPhrase(bucketMs)}. Dots mark intervals with failed calls.`}
           extra={
             <span className="monitor-legend">
               <span>

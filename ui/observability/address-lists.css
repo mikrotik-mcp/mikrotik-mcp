@@ -92,8 +92,8 @@
   }
 }
 .addr-page {
-  --atlas-blue: light-dark(#29519a, #94b6ff);
-  --atlas-violet: light-dark(#6654aa, #b6a3f5);
+  --atlas-blue: var(--entity-1);
+  --atlas-violet: var(--entity-3);
   gap: 18px;
 }
 .addr-overview {

@@ -306,14 +306,14 @@
   --method-color: var(--atlas-blue);
 }
 .site-identity[data-kind="wireguard"] {
-  --method-color: #b19cf0;
+  --method-color: var(--entity-3);
 }
 .site-identity[data-kind="wifi"] {
   --method-color: var(--primary);
 }
 .site-identity[data-kind="lan"],
 .site-identity[data-kind="lan-wifi"] {
-  --method-color: #c49357;
+  --method-color: var(--entity-4);
 }
 .site-identity-icon {
   display: grid;
@@ -436,10 +436,10 @@
   border-radius: 18px;
   background: var(--popover);
   color: var(--foreground);
-  box-shadow: 0 24px 80px #03081688;
+  box-shadow: var(--shadow-overlay);
 }
 .site-add-dialog::backdrop {
-  background: #080c16a8;
+  background: var(--scrim);
   backdrop-filter: blur(4px);
 }
 .site-add-head,

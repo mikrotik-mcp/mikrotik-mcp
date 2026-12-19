@@ -73,6 +73,7 @@ function gradeTone(grade: string): ChartTone {
 const GRADE_TEXT: Record<ChartTone, string> = {
   bad: "text-destructive",
   warn: "text-warning",
+  info: "text-chart-1",
   good: "text-success",
   brand: "text-brand",
   muted: "text-faint",

@@ -57,6 +57,67 @@ describe("observability dashboard", () => {
     expect(tw).toMatch(/--brand:\s*var\(--page-accent/);
   });
 
+  test("chart series and status labels remain distinct and readable on both themes", () => {
+    const css = readFileSync(join(UI_DIR, "tailwind.css"), "utf8");
+    const tokens = new Map<string, string>();
+    for (const selector of [":root", ".dark"]) {
+      const block = css.split(`${selector} {`)[1]!.split("}")[0]!;
+      for (const [, name, value] of block.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
+        tokens.set(name!, value!);
+      }
+      const rgb = (name: string): number[] => {
+        const value = tokens.get(name)!;
+        const alias = /^var\(--([\w-]+)\)$/.exec(value);
+        if (alias) return rgb(alias[1]!);
+        expect(value).toMatch(/^#[\da-f]{6}$/i);
+        return value
+          .slice(1)
+          .match(/../g)!
+          .map((c) => Number.parseInt(c, 16));
+      };
+      const luminance = (channels: number[]): number => {
+        const [r, g, b] = channels.map((n) => {
+          const v = n / 255;
+          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const names = [
+        "chart-1",
+        "chart-2",
+        "chart-3",
+        "chart-4",
+        "chart-5",
+        "success",
+        "warning",
+        "destructive",
+      ];
+      const inks = names.map(rgb);
+      expect(new Set(inks.map(String)).size).toBe(names.length);
+      const surface = luminance(rgb("surface-3"));
+      for (const ink of inks) {
+        const light = luminance(ink);
+        expect(
+          (Math.max(light, surface) + 0.05) / (Math.min(light, surface) + 0.05),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  test("page styles use shared theme tokens for non-neutral colors", () => {
+    const offenders: string[] = [];
+    for (const file of readdirSync(UI_DIR, { recursive: true, encoding: "utf8" })) {
+      if (!file.endsWith(".css") || file === "tailwind.css") continue;
+      const css = readFileSync(join(UI_DIR, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const match of css.matchAll(/#([0-9a-f]{6})(?:[0-9a-f]{2})?\b/gi)) {
+        const hex = match[1]!;
+        if (hex.slice(0, 2) !== hex.slice(2, 4) || hex.slice(2, 4) !== hex.slice(4))
+          offenders.push(`${file} ${match[0]}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   /**
    * Colours must come from tokens so both themes resolve them. SVG attributes and
    * inline styles can't take a utility class, so `var(--token)` is the escape

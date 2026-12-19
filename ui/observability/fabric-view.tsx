@@ -293,7 +293,7 @@ export function FabricView(): ReactNode {
           {data.ports.length > 0 && (
             <MonitorPanel
               title="Bridge ports"
-              description="Each dot is a host seen behind that port. Indigo is an uplink, teal an access port, amber hybrid."
+              description="Each dot represents a host seen behind that port. The legend identifies the port role."
               extra={
                 <span className="monitor-legend">
                   {(["uplink", "access", "hybrid"] as const).map((r) => (

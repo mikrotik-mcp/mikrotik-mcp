@@ -47,6 +47,7 @@ type Dimension = (typeof DIMENSIONS)[number]["id"];
 /** Protocol colours in share order; everything after the third is "Other". */
 const PROTOCOL_TONES: ChartTone[] = ["good", "brand", "warn"];
 const TONE_BG: Record<ChartTone, string> = {
+  info: "bg-chart-1",
   good: "bg-sig",
   brand: "bg-brand",
   warn: "bg-warning",

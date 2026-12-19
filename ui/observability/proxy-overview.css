@@ -8,7 +8,7 @@
 }
 .proxy-workspace[data-protocol="mtproxy"] {
   --proxy-accent: var(--chart-1);
-  --proxy-halo: var(--acc-soft);
+  --proxy-halo: color-mix(in srgb, var(--proxy-accent) 13%, transparent);
 }
 .proxy-hero {
   overflow: hidden;

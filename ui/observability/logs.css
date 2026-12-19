@@ -204,10 +204,10 @@
   }
 }
 .log-view {
-  --track-lilac: light-dark(#8148bd, #c99bff);
-  --track-sky: light-dark(#097695, #62cef8);
-  --track-rose: light-dark(#b63575, #ff84bd);
-  --track-lime: light-dark(#597709, #b4ce6f);
+  --track-lilac: var(--entity-3);
+  --track-sky: var(--entity-8);
+  --track-rose: var(--entity-7);
+  --track-lime: var(--entity-9);
 }
 .lt {
   --rail: clamp(218px, 23%, 290px);

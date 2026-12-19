@@ -224,8 +224,7 @@ function AdherenceReport({ data: a }: { data: Report }) {
           <Info size={15} />
           <div>
             <p>
-              Prepare calls count as reads. A teal line marks days with at least one prepare call
-              (UTC).
+              Prepare calls count as reads. A line marks days with at least one prepare call (UTC).
             </p>
             {tips.map((tip, i) => (
               <p key={i}>{tip}</p>

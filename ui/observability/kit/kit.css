@@ -227,7 +227,7 @@
   :root:not(.dark) .kit-toast {
     box-shadow:
       inset 0 0 0 1px var(--line-2),
-      0 18px 48px rgba(15, 23, 42, 0.16);
+      0 18px 48px rgba(9, 9, 11, 0.16);
   }
   .kit-menu::before {
     content: "";

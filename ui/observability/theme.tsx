@@ -29,6 +29,11 @@ export function useTheme(): [Theme, (t: Theme) => void] {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta)
+      meta.content = getComputedStyle(document.documentElement)
+        .getPropertyValue("--background")
+        .trim();
   }, [theme]);
 
   // Several toggles can be mounted (header, search palette). Follow the class

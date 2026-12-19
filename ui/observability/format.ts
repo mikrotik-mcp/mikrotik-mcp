@@ -48,9 +48,9 @@ export const sval = (v: unknown): string => {
  */
 export const HEALTH_COLOR = {
   cpu: "var(--chart-1)", // blue
-  mem: "var(--chart-5)", // violet
+  mem: "var(--chart-3)", // violet
   disk: "var(--chart-2)", // teal
-  latency: "var(--chart-4)", // amber
+  latency: "var(--chart-4)", // orange
 } as const;
 
 /**
@@ -60,20 +60,20 @@ export const HEALTH_COLOR = {
  * reach — a `var()` can.
  */
 export const RISK_COLOR: Record<Risk, string> = {
-  READ: "var(--chart-3)", // green — read-only, safe
-  WRITE: "var(--chart-1)", // blue — normal write
-  WRITE_IDEMPOTENT: "var(--chart-2)", // teal — idempotent write
-  DESTRUCTIVE: "var(--chart-4)", // amber — removes/replaces config
+  READ: "var(--chart-1)", // blue — read-only
+  WRITE: "var(--warning)", // amber — normal write
+  WRITE_IDEMPOTENT: "var(--brand)", // violet — idempotent write
+  DESTRUCTIVE: "var(--destructive)", // coral — removes/replaces config
   DANGEROUS: "var(--destructive)", // red — can lock you out
 };
 
 /** Tailwind text/background classes per risk, for the feed's risk pills. */
 export const RISK_CLASS: Record<Risk, string> = {
-  READ: "border-chart-3/40 text-chart-3",
-  WRITE: "border-chart-1/40 text-chart-1",
-  WRITE_IDEMPOTENT: "border-chart-2/40 text-chart-2",
-  DESTRUCTIVE: "border-chart-4/40 text-chart-4",
-  DANGEROUS: "border-destructive/40 text-destructive",
+  READ: "border-chart-1/40 text-chart-1",
+  WRITE: "border-warning/40 text-warning",
+  WRITE_IDEMPOTENT: "border-brand/40 text-brand",
+  DESTRUCTIVE: "border-destructive/40 text-destructive",
+  DANGEROUS: "bg-destructive text-destructive-foreground",
 };
 
 export const WINDOWS: [string, number][] = [
