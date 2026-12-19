@@ -189,16 +189,16 @@ function users(time: number) {
       .map((entry, index) => {
         const appear = ease((time - index * 0.18) / 0.75);
         const y = 90 + index * 103;
-        return (
-          `<g opacity="${appear}" transform="translate(${(1 - appear) * 35} 0)">` +
-          rect(0, y, 880, 86) +
-          dot(34, y + 42) +
-          text(60, y + 38, entry[0]!, 22, "#E7EDF7", 500) +
-          text(60, y + 65, "OpenVPN session", 13, muted) +
-          text(290, y + 50, entry[1]!, 21, blue) +
-          text(635, y + 50, entry[2]!, 24) +
-          `</g>`
-        );
+        return [
+          `<g opacity="${appear}" transform="translate(${(1 - appear) * 35} 0)">`,
+          rect(0, y, 880, 86),
+          dot(34, y + 42),
+          text(60, y + 38, entry[0]!, 22, "#E7EDF7", 500),
+          text(60, y + 65, "OpenVPN session", 13, muted),
+          text(290, y + 50, entry[1]!, 21, blue),
+          text(635, y + 50, entry[2]!, 24),
+          `</g>`,
+        ].join("");
       })
       .join("") +
     rect(0, 421, 880, 87, "#202D40", 18) +
@@ -215,11 +215,11 @@ function diagnostics(time: number) {
     labels
       .map((label, index) => {
         const x = 80 + index * 240;
-        return (
-          `<circle cx="${x}" cy="126" r="32" fill="#16273A" stroke="${time > index * 0.55 ? mint : "#405573"}" stroke-width="2"/>` +
-          text(x, 134, String(index + 1), 23, blue, 500, 'text-anchor="middle"') +
-          text(x, 192, label, 19, "#E7EDF7", 500, 'text-anchor="middle"')
-        );
+        return [
+          `<circle cx="${x}" cy="126" r="32" fill="#16273A" stroke="${time > index * 0.55 ? mint : "#405573"}" stroke-width="2"/>`,
+          text(x, 134, String(index + 1), 23, blue, 500, 'text-anchor="middle"'),
+          text(x, 192, label, 19, "#E7EDF7", 500, 'text-anchor="middle"'),
+        ].join("");
       })
       .join("") +
     rect(0, 252, 880, 252, "#101C2C", 20, "#334A66") +
@@ -230,12 +230,13 @@ function diagnostics(time: number) {
       "Preserve the incident with Flight Recorder",
       "Export a minimised support bundle",
     ]
-      .map(
-        (label, index) =>
-          `<g opacity="${ease((time - 0.8 - index * 0.25) / 0.6)}">` +
-          dot(32, 331 + index * 45, blue, 3) +
-          text(52, 338 + index * 45, label, 21) +
+      .map((label, index) =>
+        [
+          `<g opacity="${ease((time - 0.8 - index * 0.25) / 0.6)}">`,
+          dot(32, 331 + index * 45, blue, 3),
+          text(52, 338 + index * 45, label, 21),
           `</g>`,
+        ].join(""),
       )
       .join("")
   );
@@ -252,14 +253,14 @@ function security(time: number) {
     rows
       .map((row, index) => {
         const y = 52 + index * 117;
-        return (
-          `<g opacity="${ease((time - index * 0.15) / 0.7)}">` +
-          rect(0, y, 880, 96) +
-          rect(0, y + 20, 3, 56, row[2]!, 1) +
-          text(25, y + 39, row[0]!, 23) +
-          text(25, y + 72, row[1]!, 17, muted) +
-          `<path d="M813 ${y + 40}l10 10-10 10" fill="none" stroke="${row[2]}" stroke-width="2"/></g>`
-        );
+        return [
+          `<g opacity="${ease((time - index * 0.15) / 0.7)}">`,
+          rect(0, y, 880, 96),
+          rect(0, y + 20, 3, 56, row[2]!, 1),
+          text(25, y + 39, row[0]!, 23),
+          text(25, y + 72, row[1]!, 17, muted),
+          `<path d="M813 ${y + 40}l10 10-10 10" fill="none" stroke="${row[2]}" stroke-width="2"/></g>`,
+        ].join("");
       })
       .join("") +
     line(0, 439, 880, 439) +
@@ -281,9 +282,9 @@ function configuration(time: number) {
     text(0, 0, "Make the intended change visible", 30, "#E7EDF7", 500) +
     rect(0, 43, 880, 322, "#0F1A2B", 18, "#354966") +
     lines
-      .map(
-        (entry, index) =>
-          `<g opacity="${ease((time - index * 0.12) / 0.6)}">` +
+      .map((entry, index) =>
+        [
+          `<g opacity="${ease((time - index * 0.12) / 0.6)}">`,
           text(
             26,
             85 + index * 39,
@@ -292,8 +293,9 @@ function configuration(time: number) {
             entry[1]!,
             400,
             'font-family="Menlo, monospace"',
-          ) +
+          ),
           `</g>`,
+        ].join(""),
       )
       .join("") +
     ["Inspect", "Preview", "Approve"]
@@ -330,14 +332,14 @@ function recovery(time: number) {
       .map((label, index) => {
         const x = index * 300;
         const p = ease((time - index * 0.2) / 1);
-        return (
-          `<g transform="translate(0 ${(1 - p) * 28})" opacity="${p}">` +
-          rect(x, 57, 280, 235) +
-          `<path d="M${x + 108} 115l32-17 32 17v45l-32 17-32-17zM${x + 108} 115l32 17 32-17M${x + 140} 132v45" fill="none" stroke="${index === 1 ? orange : blue}" stroke-width="2" stroke-linejoin="round"/>` +
-          text(x + 140, 222, label, 24, "#E7EDF7", 500, 'text-anchor="middle"') +
-          text(x + 140, 259, "Review & verify", 15, muted, 400, 'text-anchor="middle"') +
-          `</g>`
-        );
+        return [
+          `<g transform="translate(0 ${(1 - p) * 28})" opacity="${p}">`,
+          rect(x, 57, 280, 235),
+          `<path d="M${x + 108} 115l32-17 32 17v45l-32 17-32-17zM${x + 108} 115l32 17 32-17M${x + 140} 132v45" fill="none" stroke="${index === 1 ? orange : blue}" stroke-width="2" stroke-linejoin="round"/>`,
+          text(x + 140, 222, label, 24, "#E7EDF7", 500, 'text-anchor="middle"'),
+          text(x + 140, 259, "Review & verify", 15, muted, 400, 'text-anchor="middle"'),
+          `</g>`,
+        ].join("");
       })
       .join("") +
     line(30, 367, 850, 367, "#48617F") +
@@ -357,13 +359,14 @@ function workspace(time: number) {
     rect(0, 55, 425, 337) +
     text(25, 100, "Memory", 29, blue, 500) +
     ["Device context", "Shared knowledge", "Sources & freshness"]
-      .map(
-        (label, index) =>
-          `<g opacity="${ease((time - index * 0.2) / 0.8)}">` +
-          line(39, 150 + index * 77, 39, 215 + index * 77) +
-          dot(39, 150 + index * 77, orange, 6) +
-          text(60, 158 + index * 77, label, 21) +
+      .map((label, index) =>
+        [
+          `<g opacity="${ease((time - index * 0.2) / 0.8)}">`,
+          line(39, 150 + index * 77, 39, 215 + index * 77),
+          dot(39, 150 + index * 77, orange, 6),
+          text(60, 158 + index * 77, label, 21),
           `</g>`,
+        ].join(""),
       )
       .join("") +
     rect(452, 55, 428, 337) +

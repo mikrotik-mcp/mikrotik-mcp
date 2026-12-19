@@ -11,12 +11,12 @@ type Row = Record<string, unknown>;
 const path = (device: string) =>
   `/api/router-scripts?${new URLSearchParams({ device, section: "scripts" })}`;
 async function read(device: string, id?: string) {
-  return (await api<{ rows: Row[] }>(path(device) + (id ? "&id=" + encodeURIComponent(id) : "")))
+  return (await api<{ rows: Row[] }>(path(device) + (id ? `&id=${encodeURIComponent(id)}` : "")))
     .rows;
 }
 function snapshot(row: Row | undefined): ScriptSnapshot {
   if (typeof row?.source !== "string" || typeof row.name !== "string")
-    throw new Error("Script source is unavailable. Refresh the selection.");
+    throw new TypeError("Script source is unavailable. Refresh the selection.");
   return {
     name: row.name,
     source: row.source,

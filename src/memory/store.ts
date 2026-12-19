@@ -1165,7 +1165,7 @@ class SqliteMemoryStore implements MemoryStore {
     const data = AsOfSchema.parse(input);
     const at = typeof data.at === "number" ? data.at : Date.parse(data.at);
     if (!Number.isFinite(at))
-      throw new Error('Invalid time: use epoch milliseconds or text such as "2026-11-01"');
+      throw new TypeError('Invalid time: use epoch milliseconds or text such as "2026-11-01"');
     if (data.entityName) this.scope(data.entityName); // Exact lookup, as in recall.
     const rows = this.db
       .query(

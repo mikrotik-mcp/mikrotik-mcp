@@ -33,7 +33,7 @@ export async function invoke(device: string, name: string, args: Record<string, 
   try {
     const result = await tool.handler(z.object(tool.inputSchema ?? {}).parse(args), ctx);
     if (typeof result !== "string" && result.isError)
-      throw new Error("The router could not complete this operation.");
+      throw new TypeError("The router could not complete this operation.");
     ok = true;
     return typeof result === "string" ? result : result.text;
   } finally {

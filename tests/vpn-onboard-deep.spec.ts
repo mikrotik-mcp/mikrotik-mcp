@@ -31,7 +31,7 @@ test("onboard adds peer with generated key and returns matching private config",
   const result = await run("onboard_wireguard_user", args);
   const add = command.mock.calls[2][0] as string;
   const clientPub = add.match(/public-key=([^ ]+)/)?.[1];
-  if (typeof result !== "string") throw new Error("Expected WireGuard configuration text");
+  if (typeof result !== "string") throw new TypeError("Expected WireGuard configuration text");
   const privateKey = result.match(/PrivateKey = ([A-Za-z0-9+/]{43}=)/)?.[1];
   expect(Buffer.from(clientPub!, "base64")).toHaveLength(32);
   expect(Buffer.from(privateKey!, "base64")).toHaveLength(32);

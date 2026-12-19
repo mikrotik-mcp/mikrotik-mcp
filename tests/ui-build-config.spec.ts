@@ -3,7 +3,8 @@ import { rolldown } from "vite/rolldown";
 import dashboardConfig from "../ui/vite.observability.config";
 
 const configFor = async (isSsrBuild = false) => {
-  if (typeof dashboardConfig !== "function") throw new Error("Expected dashboard config factory");
+  if (typeof dashboardConfig !== "function")
+    throw new TypeError("Expected dashboard config factory");
   return dashboardConfig({ command: "build", mode: "production", isSsrBuild });
 };
 

@@ -34,6 +34,6 @@ export async function inspectRouter(ctx: ToolContext) {
   const raw = await executeMikrotikCommand(cmd, ctx, { maxMs: 10000 });
   if (raw.length > 512000) throw new Error("Review limit exceeded");
   const scripts = JSON.parse(raw);
-  if (!Array.isArray(scripts)) throw new Error("Incomplete script list");
+  if (!Array.isArray(scripts)) throw new TypeError("Incomplete script list");
   return { inspections: inspectScripts(scripts) };
 }

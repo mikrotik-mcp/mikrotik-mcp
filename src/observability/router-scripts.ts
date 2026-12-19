@@ -109,7 +109,7 @@ export async function routerScriptRoutes(req: Request, url: URL) {
     };
     const capture = async (key: string, row: Record<string, unknown>) => {
       if (typeof row.source !== "string" || typeof row.name !== "string")
-        throw new Error("Cannot snapshot incomplete script");
+        throw new TypeError("Cannot snapshot incomplete script");
       const { observeScript } = await import("./script-versions");
       return observeScript(config.dashboard.dbPath, device, key, {
         name: row.name,

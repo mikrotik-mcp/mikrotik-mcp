@@ -34,7 +34,7 @@ export function InvestigationClients({
     void api<{ devices: ClientOption[] }>(`/api/clients?device=${encodeURIComponent(device)}`)
       .then((r) => {
         if (disposed) return;
-        if (!Array.isArray(r.devices)) throw new Error("Missing client list");
+        if (!Array.isArray(r.devices)) throw new TypeError("Missing client list");
         setClients(r.devices);
       })
       .catch(() => {

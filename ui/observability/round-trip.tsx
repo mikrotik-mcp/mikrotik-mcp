@@ -174,7 +174,7 @@ export function RoundTripView(): ReactNode {
     setResult(null);
     try {
       const data = await api<{ devices: RouterChoice[] }>("/api/round-trip/options");
-      if (!Array.isArray(data.devices)) throw new Error("Invalid response");
+      if (!Array.isArray(data.devices)) throw new TypeError("Invalid response");
       if (alive.current && id === loadId.current) setChoices(data.devices);
     } catch {
       if (alive.current && id === loadId.current)
@@ -202,7 +202,7 @@ export function RoundTripView(): ReactNode {
       const data = await api<{ interfaces: string[] }>(
         `/api/round-trip/options?device=${encodeURIComponent(device)}&id=${encodeURIComponent(id)}`,
       );
-      if (!Array.isArray(data.interfaces)) throw new Error("Invalid response");
+      if (!Array.isArray(data.interfaces)) throw new TypeError("Invalid response");
       if (alive.current) setInterfaces((all) => ({ ...all, [key]: { values: data.interfaces } }));
     } catch {
       if (alive.current)

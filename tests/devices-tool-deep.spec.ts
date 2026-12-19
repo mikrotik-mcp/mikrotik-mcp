@@ -32,7 +32,7 @@ afterEach(() => setConfig(initial));
 
 test("inventory reports names, default, auth and endpoints without credentials", async () => {
   const result = await deviceTools[0].handler({} as never, ctx);
-  if (typeof result !== "string") throw new Error("Expected device inventory text");
+  if (typeof result !== "string") throw new TypeError("Expected device inventory text");
   expect(result).toContain("CONFIGURED MIKROTIK DEVICES (2)");
   expect(result).toContain("main (default): admin@192.0.2.1:2222 [auth: password]");
   expect(result).toContain("backup: operator@198.51.100.2:22 [auth: key]");

@@ -48,7 +48,7 @@ beforeEach(() => {
 describe("Security Shield handlers", () => {
   test("preview orders trusted accept before drops and never touches device", async () => {
     const result = await run("harden_firewall", { preset: "basic", trusted_sources: "admins" });
-    if (typeof result !== "string") throw new Error("Expected a preview string");
+    if (typeof result !== "string") throw new TypeError("Expected a preview string");
     expect(result).toContain("DRY RUN");
     expect(result.indexOf("# trusted")).toBeLessThan(result.indexOf("# state_hygiene"));
     expect(result).toContain("src-address-list=admins");

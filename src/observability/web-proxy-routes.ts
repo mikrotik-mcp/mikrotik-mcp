@@ -70,7 +70,7 @@ export async function webProxyRoutes(req: Request, url: URL, history?: ProxyHist
             ctx,
           );
           records = JSON.parse(result);
-          if (!Array.isArray(records)) throw new Error("Invalid rule list");
+          if (!Array.isArray(records)) throw new TypeError("Invalid rule list");
         } catch {
           const raw = await executeMikrotikCommand("/ip proxy access print detail", ctx);
           if (looksLikeError(raw)) throw new Error(raw);
@@ -115,7 +115,7 @@ export async function webProxyRoutes(req: Request, url: URL, history?: ProxyHist
       ok = false;
     try {
       const output = await tool.handler(input as never, ctx);
-      if (typeof output !== "string") throw new Error("Unexpected web proxy response.");
+      if (typeof output !== "string") throw new TypeError("Unexpected web proxy response.");
       message = output;
       ok =
         !looksLikeError(message) && !/^(?:Refusing|Failed|No updates)|not found\./i.test(message);

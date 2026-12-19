@@ -22,7 +22,7 @@ export async function vpnEvidence(ctx: ToolContext) {
         string,
         string
       >[];
-      if (!Array.isArray(values)) throw new Error("Missing session table");
+      if (!Array.isArray(values)) throw new TypeError("Missing session table");
       let i = 0;
       for (const r of values) {
         if (isYes(r.disabled ?? "") || (kind === "OpenVPN" && r.service !== "ovpn")) continue;

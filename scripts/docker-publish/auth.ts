@@ -57,7 +57,7 @@ function parseConfig(raw: string | undefined): DockerConfig {
     if (config.credsStore !== undefined && typeof config.credsStore !== "string")
       throw new Error("Invalid credential store");
     for (const value of Object.values(config.credHelpers ?? {})) {
-      if (typeof value !== "string") throw new Error("Invalid credential helper");
+      if (typeof value !== "string") throw new TypeError("Invalid credential helper");
     }
     for (const value of Object.values(config.auths ?? {})) {
       if (!value || typeof value !== "object" || Array.isArray(value))
@@ -119,7 +119,7 @@ async function readCredential(io: AuthIO): Promise<Credential | undefined> {
       const value = JSON.parse(result.stdout);
       if (value.Username === "<token>") return undefined;
       if (typeof value.Username !== "string" || typeof value.Secret !== "string")
-        throw new Error("Invalid credential shape");
+        throw new TypeError("Invalid credential shape");
       if (!value.Username || !value.Secret) return undefined;
       if (!validNamespace(value.Username)) throw new Error("Invalid account name");
       return { username: value.Username, secret: value.Secret };

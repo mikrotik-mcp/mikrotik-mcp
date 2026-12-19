@@ -203,7 +203,7 @@ test("orchestrator keeps explicit finding scope and safe category order", async 
     confirm: false,
   });
   expect(typeof preview).toBe("string");
-  if (typeof preview !== "string") throw new Error("Expected text preview");
+  if (typeof preview !== "string") throw new TypeError("Expected text preview");
   expect(preview.indexOf("fw-tail")).toBeLessThan(preview.indexOf("kernel-syncookies"));
   expect(preview).toContain("Unknown finding_id(s): unknown");
   expect(preview).toContain("Manual-review (no auto-fix): fw-review");

@@ -115,7 +115,7 @@ test("dashboard runs two installs together and only cancels the named transfer",
     download.mockImplementation(
       Object.assign(
         async (url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
-          if (typeof url !== "string") throw new Error("Expected model URL");
+          if (typeof url !== "string") throw new TypeError("Expected model URL");
           const key = keys.find((k) => url.includes(models[k].repo))!;
           const signal = init!.signal!;
           gates.set(key, signal);

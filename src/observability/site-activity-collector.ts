@@ -24,7 +24,7 @@ export function parseProxyLogRows(
 ): { id: string; client: string; host: string }[] {
   if (output.length > MAX_LOG_BYTES) throw new Error("Proxy log response exceeds limit");
   const rows: unknown = JSON.parse(output);
-  if (!Array.isArray(rows)) throw new Error("Invalid proxy log response");
+  if (!Array.isArray(rows)) throw new TypeError("Invalid proxy log response");
   return rows.flatMap((row) => {
     if (!row || typeof row !== "object") return [];
     const r = row as Record<string, unknown>;
@@ -50,7 +50,7 @@ export function parseProxyConnections(
 ): { client: string; destination: string; bytes: number }[] {
   if (output.length > MAX_LOG_BYTES) throw new Error("Proxy connection response exceeds limit");
   const rows: unknown = JSON.parse(output);
-  if (!Array.isArray(rows)) throw new Error("Invalid proxy connections response");
+  if (!Array.isArray(rows)) throw new TypeError("Invalid proxy connections response");
   return rows.flatMap((row) => {
     if (!row || typeof row !== "object") return [];
     const r = row as Record<string, unknown>;

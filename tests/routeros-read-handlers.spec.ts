@@ -214,7 +214,7 @@ test.each(cases)(
   async ({ tool, args, menu }) => {
     const result = await tool.handler(args as never, ctx);
     expect(result).toBeTypeOf("string");
-    if (typeof result !== "string") throw new Error("Expected a rendered inventory report");
+    if (typeof result !== "string") throw new TypeError("Expected a rendered inventory report");
     expect(result.trim().length).toBeGreaterThan(0);
     expect(read).toHaveBeenCalled();
     for (const [command, commandContext] of read.mock.calls) {
@@ -238,7 +238,7 @@ test.each(cases)(
     read.mockImplementation(async (issued) => (issued.includes("count-only") ? "0" : ""));
     const result = await tool.handler(args as never, ctx);
     expect(result).toBeTypeOf("string");
-    if (typeof result !== "string") throw new Error("Expected an empty-inventory explanation");
+    if (typeof result !== "string") throw new TypeError("Expected an empty-inventory explanation");
     expect(result.trim().length).toBeGreaterThan(0);
     expect(read).toHaveBeenCalled();
     expect(read.mock.calls.some(([issued]) => issued.includes(menu))).toBe(true);

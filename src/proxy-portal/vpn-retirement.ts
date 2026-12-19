@@ -73,7 +73,7 @@ export async function assertOpenVpnForwarder(device: string, user: string) {
   let servers: Record<string, unknown>[] = [];
   try {
     const rows = JSON.parse(radius.trim());
-    if (!Array.isArray(rows)) throw new Error("Unsupported RADIUS inventory format.");
+    if (!Array.isArray(rows)) throw new TypeError("Unsupported RADIUS inventory format.");
     servers = rows.filter(
       (r) =>
         typeof r === "object" &&

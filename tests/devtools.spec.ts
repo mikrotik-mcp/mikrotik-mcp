@@ -22,7 +22,7 @@ describe("development-only dashboard tooling", () => {
     expect(generated).toEqual(JSON.parse(JSON.stringify(buildDevtoolsManifest())));
   });
   it("keeps normal development and every production build free of DevFrame", async () => {
-    if (typeof dashboardConfig !== "function") throw new Error("Expected a config factory");
+    if (typeof dashboardConfig !== "function") throw new TypeError("Expected a config factory");
     for (const [command, mode] of [
       ["build", "production"],
       ["build", "devtools"],

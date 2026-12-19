@@ -212,7 +212,7 @@ function SnapshotViewer({
       const rows = table
         ? next.rows
         : Object.entries(next.values).map(([property, value]) => ({ property, value }));
-      if (!Array.isArray(rows)) throw new Error("Invalid snapshot");
+      if (!Array.isArray(rows)) throw new TypeError("Invalid snapshot");
       setData(
         table
           ? next

@@ -88,17 +88,15 @@ export class Journal {
     private store: MemoryStore,
   ) {
     db.transaction(() => db.run(schema)).immediate();
-    {
-      this.maintenance = setInterval(() => {
-        if (settings().autoArchive)
-          try {
-            this.archive();
-          } catch {
-            /* Retry at the next tick. */
-          }
-      }, 3600000);
-      this.maintenance.unref();
-    }
+    this.maintenance = setInterval(() => {
+      if (settings().autoArchive)
+        try {
+          this.archive();
+        } catch {
+          /* Retry at the next tick. */
+        }
+    }, 3600000);
+    this.maintenance.unref();
   }
   close() {
     clearInterval(this.maintenance);

@@ -66,7 +66,7 @@ describe("connector transport lifecycle", () => {
       (e: unknown) => e,
     );
     expect(error).toBeInstanceOf(Error);
-    if (!(error instanceof Error)) throw new Error("expected connection error");
+    if (!(error instanceof Error)) throw new TypeError("expected connection error");
     expect(error.message).toContain("handshake refused");
     expect(mocks.run).not.toHaveBeenCalled();
     expect(mocks.disconnect).toHaveBeenCalledOnce();
@@ -77,7 +77,7 @@ describe("connector transport lifecycle", () => {
     const error = await executeMikrotikCommand("/ip address set", createContext()).catch(
       (e: unknown) => e,
     );
-    if (!(error instanceof Error)) throw new Error("expected command error");
+    if (!(error instanceof Error)) throw new TypeError("expected command error");
     expect(error.message).toBe("outcome unknown");
     expect(mocks.disconnect).toHaveBeenCalledOnce();
   });

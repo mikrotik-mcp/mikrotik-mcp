@@ -16,7 +16,7 @@ type Session = { user: string; started: string | null };
 
 /** Store only identity and start time; never retain addresses or other session details. */
 function sessionRows(rows: unknown): Map<string, Session> {
-  if (!Array.isArray(rows)) throw new Error("Invalid session page");
+  if (!Array.isArray(rows)) throw new TypeError("Invalid session page");
   const result = new Map<string, Session>();
   for (const row of rows) {
     if (!row || typeof row !== "object" || Array.isArray(row))
