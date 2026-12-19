@@ -1,7 +1,7 @@
 {
   "name": "@usex/mikrotik-mcp",
   "version": "7.13.1",
-  "description": "MCP server for MikroTik RouterOS — 780+ tools over SSH for firewall, NAT, routing, DHCP, DNS, WireGuard, wireless, QoS and more.",
+  "description": "MCP server for MikroTik RouterOS — 1300+ tools over SSH for firewall, NAT, routing, DHCP, DNS, WireGuard, wireless, QoS and more.",
   "keywords": [
     "claude",
     "codex",
