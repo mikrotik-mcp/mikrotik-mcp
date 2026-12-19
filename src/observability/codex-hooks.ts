@@ -26,7 +26,13 @@ type Settings = PluginSettings & {
   hooks?: Record<string, unknown>;
   mcp_servers?: Record<string, Connection>;
 };
-type Options = { dbPath: string; host: string; port: number; stdio: boolean };
+type Options = {
+  dbPath: string;
+  host: string;
+  port: number;
+  stdio: boolean;
+  captureUpdates?: boolean;
+};
 const labels: Record<string, string> = {
   UserPromptSubmit: "Receive new request",
   PostToolUse: "Link MikroTik tool call",
@@ -113,6 +119,8 @@ export async function codexHooks(
   matched?: number;
   plugin?: boolean;
   canUpgrade?: boolean;
+  captureUpdates?: boolean;
+  updateAvailable?: boolean;
   reason?: string;
 }> {
   const dir = join(resolve(home), folder);
@@ -203,7 +211,15 @@ export async function codexHooks(
               : seen
                 ? "listening"
                 : "pending";
-      return { state, seen, matched, plugin, canUpgrade: !plugin && !!bin && !source.conflict };
+      return {
+        state,
+        seen,
+        matched,
+        plugin,
+        canUpgrade: !plugin && !!bin && !source.conflict,
+        captureUpdates: previous.captureUpdates === true,
+        updateAvailable: previous.revision !== 2,
+      };
     }
     if ((plugin || source.installed) && !bin) return { state: "blocked", reason: "cli" };
     if (bin && source.conflict) return { state: "blocked", reason: "conflict" };
@@ -283,9 +299,20 @@ export async function codexHooks(
         atomic(disabled, JSON.stringify({ dbPath, port, stdio }));
         rmSync(config, { force: true });
       } else {
+        const captureUpdates = opts.captureUpdates ?? previous?.captureUpdates === true;
         atomic(
           config,
-          JSON.stringify({ server, command, file, dbPath, port, stdio, plugin: usePlugin }),
+          JSON.stringify({
+            server,
+            command,
+            file,
+            dbPath,
+            port,
+            stdio,
+            plugin: usePlugin,
+            revision: 2,
+            captureUpdates,
+          }),
         );
         rmSync(disabled, { force: true });
       }

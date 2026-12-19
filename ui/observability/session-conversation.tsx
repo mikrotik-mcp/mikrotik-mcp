@@ -120,6 +120,7 @@ const roles = {
   answer: ["Your answer", Reply],
   paused: ["Handoff", Pause],
   finished: ["Final response", Sparkles],
+  reply: ["Final response", Sparkles],
   summary: ["Saved summary", FileText],
 } as const;
 
@@ -196,7 +197,7 @@ function Message({
   return (
     <article
       className="sc-message"
-      data-role={user ? "user" : note.kind}
+      data-role={user ? "user" : note.kind === "reply" ? "finished" : note.kind}
       id={exchange && `sc-${note.kind}-${note.questionId}`}
       tabIndex={exchange ? -1 : undefined}
     >
@@ -262,7 +263,7 @@ export function Conversation({
     notes.unshift({ kind: "start", text: request, ts: created });
   if (
     summary &&
-    !notes.some((n) => (n.kind === "finished" || n.kind === "paused") && n.text === summary)
+    !notes.some((n) => ["finished", "reply", "paused"].includes(n.kind) && n.text === summary)
   )
     notes.push({ kind: "summary", text: summary, ts: 0 });
   const exchanges = new Map<string, Exchange>();

@@ -1,6 +1,14 @@
 /// <reference types="bun" />
 import { expect, spyOn, test } from "bun:test";
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { handleCodexEvent } from "../src/codex-session-hook";
@@ -142,13 +150,121 @@ test("only exact calls bind simultaneous turns, secrets are masked and explicit 
     expect(tasks.entries(b.id).map((x) => x.kind)).toEqual(["start", "finished"]);
     expect(tasks.detail(b.id)?.task.summary).toBe("Explicit");
     expect((await codexHooks(options, "status", home, null)).state).toBe("verified");
+    for (const mode of ["idle", "finish", "paused", "resumed", "archived"]) {
+      fire(mode, "UserPromptSubmit", { prompt: mode });
+      const { id, callId, link } = call();
+      match(mode, callId, id);
+      if (mode === "finish") tasks.edit({ id, action: "finish" });
+      else if (mode === "paused") tasks.edit({ id, action: "pause" });
+      else tasks.sweep(Date.now() + 301000);
+      if (mode === "resumed") tasks.control(link, { action: "resume", id, request: "New turn" });
+      if (mode === "archived") tasks.edit({ id, action: "archive" });
+      const before = tasks.detail(id)!.task;
+      const allowed = mode === "idle" || mode === "finish";
+      fire(mode, "Stop", { last_assistant_message: "**Final**" });
+      fire(mode, "Stop", { last_assistant_message: "Duplicate" });
+      expect(tasks.detail(id)!.task).toEqual({ ...before, summary: allowed ? "**Final**" : "" });
+      expect(tasks.entries(id).filter((e) => e.text === "**Final**")).toHaveLength(allowed ? 1 : 0);
+    }
     fire("d", "UserPromptSubmit", { prompt: "Cancel" });
     fire("d", "Interrupt");
     expect(readdirSync(dir).filter((n) => n.endsWith(".turn"))).toEqual([]);
     fire("e", "UserPromptSubmit", { prompt: "Discard on disable" });
     expect((await codexHooks(options, "disable", home, null)).state).toBe("disabled");
     expect(readdirSync(dir).filter((n) => n.endsWith(".turn"))).toEqual([]);
-    expect(tasks.list().page).toHaveLength(2);
+    expect(tasks.list().page).toHaveLength(6);
+  } finally {
+    store.close();
+    clean();
+  }
+});
+
+test("opt-in capture only reads new public messages for the exact matched turn", async () => {
+  const { options, home, dir, clean } = setup();
+  const store = await openSqliteStore(options.dbPath);
+  const tasks = store.tasks!;
+  try {
+    const session_id = crypto.randomUUID();
+    mkdirSync(join(home, "sessions"));
+    const transcript_path = join(home, "sessions", `rollout-${session_id}.jsonl`);
+    const message = (text: string, phase = "commentary", role = "assistant") =>
+      `${JSON.stringify({
+        type: "response_item",
+        payload: {
+          role,
+          type: "message",
+          phase,
+          content: [{ type: "output_text", text }],
+        },
+      })}\n`;
+    writeFileSync(transcript_path, message("before submit"));
+    for (const mode of ["off", "on", "changed"]) {
+      const captureUpdates = mode !== "off";
+      expect(await codexHooks({ ...options, captureUpdates }, "enable", home, null)).toMatchObject({
+        captureUpdates,
+        updateAvailable: false,
+      });
+      const fire = (hook_event_name: string, rest = {}) =>
+        handleCodexEvent(dir, {
+          session_id,
+          turn_id: mode,
+          transcript_path,
+          hook_event_name,
+          ...rest,
+        });
+      fire("UserPromptSubmit", { prompt: "New prompt" });
+      if (mode === "changed")
+        appendFileSync(
+          transcript_path,
+          `${JSON.stringify({ type: "turn_context", payload: { turn_id: "another" } })}\n`,
+        );
+      appendFileSync(
+        transcript_path,
+        message("not public", "unknown") +
+          message("user", "commentary", "user") +
+          message("**Checking**") +
+          message("second").trimEnd(),
+      );
+      const run = tasks.begin(taskLink({}, undefined, "codex"), "Search", "find_tools")!;
+      const callId = crypto.randomUUID();
+      store.insert(
+        buildEvent(
+          {
+            taskId: run.id,
+            hasStructured: false,
+            tool: "find_tools",
+            title: "Search",
+            risk: "READ",
+            ts: Date.now(),
+            args: {},
+            durationMs: 1,
+            isError: false,
+            output: "",
+          },
+          callId,
+          { captureBody: false, maxBodyBytes: 1024 },
+        ),
+      );
+      run.done();
+      const link = {
+        tool_name: "mcp__MikroTik__find_tools",
+        tool_response: { _meta: { "mikrotik/toolCallId": callId } },
+      };
+      fire("PostToolUse", link);
+      expect(tasks.entries(run.id).map((e) => e.text)).toEqual(
+        mode === "on" ? ["New prompt", "**Checking**"] : ["New prompt"],
+      );
+      appendFileSync(transcript_path, "\n");
+      fire("PostToolUse", link);
+      fire("PostToolUse", link);
+      appendFileSync(transcript_path, message("**Done**", "final_answer"));
+      fire("Stop", mode === "on" ? {} : { last_assistant_message: "Done" });
+      expect(tasks.entries(run.id).map((e) => e.text)).toEqual(
+        mode === "on"
+          ? ["New prompt", "**Checking**", "second", "**Done**"]
+          : ["New prompt", "Done"],
+      );
+    }
   } finally {
     store.close();
     clean();

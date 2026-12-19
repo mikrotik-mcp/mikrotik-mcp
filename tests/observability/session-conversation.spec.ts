@@ -28,6 +28,20 @@ test("stored prompts and Markdown summaries remain visible without transcript ro
   expect(transcript([], "", "**result**")).toContain("<strong>result</strong>");
 });
 
+test("a reply received after idle closure renders once as the final response", () => {
+  const html = transcript(
+    [
+      { kind: "idle", text: "", ts: 2 },
+      { kind: "reply", text: "**پایان**", ts: 3 },
+    ],
+    "Prompt",
+    "**پایان**",
+  );
+  expect(html).toContain("Final response");
+  expect(html.match(/<strong>پایان<\/strong>/g)).toHaveLength(1);
+  expect(html).not.toContain("Saved summary");
+});
+
 test("the conversation shows original messages once, including progress and questions", () => {
   const html = transcript(
     [

@@ -2560,15 +2560,24 @@ export async function runDashboard(
           )
             return Response.json({ state: "unavailable", reason: "local" }, { status: 403 });
           let action: "status" | "enable" | "disable" = "status";
+          let captureUpdates: boolean | undefined;
           if (req.method === "POST") {
             if (
               req.headers.get("origin") !== url.origin ||
               !req.headers.get("content-type")?.startsWith("application/json")
             )
               return new Response("Same-origin JSON required", { status: 403 });
-            const body = (await readJson(req)) as { action?: unknown } | null;
+            const body = (await readJson(req)) as {
+              action?: unknown;
+              captureUpdates?: unknown;
+            } | null;
             if (body?.action !== "enable" && body?.action !== "disable")
               return new Response(null, { status: 400 });
+            if (body.captureUpdates !== undefined) {
+              if (typeof body.captureUpdates !== "boolean" || body.action !== "enable")
+                return new Response(null, { status: 400 });
+              captureUpdates = body.captureUpdates;
+            }
             action = body.action;
           } else if (req.method !== "GET") return new Response(null, { status: 405 });
           const { codexHooks } = await import("./codex-hooks");
@@ -2582,6 +2591,7 @@ export async function runDashboard(
                     dbPath: cfg.dbPath,
                     port: mcp.port,
                     stdio: mcp.transport === "stdio",
+                    captureUpdates,
                   },
                   action,
                 );

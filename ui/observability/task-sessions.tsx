@@ -123,6 +123,7 @@ const states: Record<string, string> = {
   ready: "Ready to resume",
   idle: "Timed out",
   finished: "Completed",
+  reply: "Final response",
   start: "Request",
   progress: "Progress",
   question: "Question",

@@ -8,7 +8,7 @@ const endpoint = "/api/task-sessions/codex";
 const states = {
   pending: [
     "Waiting for Codex",
-    "No prompt received yet. If you already approved the hooks, start a new turn.",
+    "No prompt received yet. Check Settings → Hooks for modified commands after an update. Review them, then start a new turn.",
   ],
   listening: [
     "Listening",
@@ -73,6 +73,8 @@ type Capture = {
   endpoint?: string;
   plugin?: boolean;
   canUpgrade?: boolean;
+  captureUpdates?: boolean;
+  updateAvailable?: boolean;
   reason?: keyof typeof reasons;
   state: keyof typeof states;
   seen?: number;
@@ -91,11 +93,11 @@ export function SessionCapture() {
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(0);
 
-  async function check(action?: "enable" | "disable") {
+  async function check(action?: "enable" | "disable", captureUpdates?: boolean) {
     setBusy(true);
     try {
       const result = action
-        ? await postJson<Capture>(endpoint, { action })
+        ? await postJson<Capture>(endpoint, { action, captureUpdates })
         : await api<Capture>(endpoint);
       setStatus(result?.state ? result : { state: "error" });
     } catch (error) {
@@ -162,14 +164,24 @@ export function SessionCapture() {
                 Disable
               </MonitorButton>
             )}
-            {(upgrade || state === "disabled" || state === "incomplete" || state === "failed") && (
+            {(status.updateAvailable ||
+              upgrade ||
+              state === "disabled" ||
+              state === "incomplete" ||
+              state === "failed") && (
               <MonitorButton
                 variant="primary"
                 icon={<Power />}
                 disabled={busy}
                 onClick={() => void check("enable")}
               >
-                {upgrade ? "Use named plugin" : installed ? "Repair" : "Enable capture"}
+                {status.updateAvailable
+                  ? "Update hooks"
+                  : upgrade
+                    ? "Use named plugin"
+                    : installed
+                      ? "Repair"
+                      : "Enable capture"}
               </MonitorButton>
             )}
           </div>
@@ -261,9 +273,26 @@ export function SessionCapture() {
               </p>
             </section>
           ) : null}
+          {installed && (
+            <section className="sc-hook-guide" lang="en" dir="ltr">
+              <h3>Public progress messages</h3>
+              <p>
+                For new turns matched to MikroTik, read only newly appended local transcript records
+                at MikroTik tool calls and when the turn ends. Only visible assistant messages are
+                saved. Temporary chats may have no transcript.
+              </p>
+              <MonitorButton
+                disabled={busy}
+                aria-pressed={!!status.captureUpdates}
+                onClick={() => void check("enable", !status.captureUpdates)}
+              >
+                {status.captureUpdates ? "Stop capturing progress" : "Capture public progress"}
+              </MonitorButton>
+            </section>
+          )}
           <p>
             New prompts are held temporarily on this device. Only turns linked to a MikroTik call
-            share the prompt and final reply with the local dashboard. No chat history is read.
+            share the prompt and final reply with the local dashboard.
           </p>
           <p>
             For live updates, questions and answers, the client can also use{" "}
