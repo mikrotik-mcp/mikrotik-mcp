@@ -284,14 +284,14 @@ export function Conversation({
           <p role="status">
             {active
               ? "Waiting for messages from the MCP client."
-              : "No chat messages were recorded. The MCP client must share them via task_session."}
+              : "No chat messages were recorded. Check Codex capture or use task_session for new messages."}
           </p>
         )}
       </header>
       {active && sessionId && missingRequest && (
         <div className="sc-capture">
           <span>
-            Only public messages sent via <code>task_session</code> appear here.
+            Waiting for Codex capture or a public message from <code>task_session</code>.
           </span>
           <button
             type="button"

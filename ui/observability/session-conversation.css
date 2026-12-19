@@ -413,3 +413,135 @@
     color: var(--sig);
   }
 }
+
+@layer components {
+  .sc-hook-actions,
+  .sc-hook-status,
+  .sc-hook ol li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .sc-hook-icon[data-state="verified"],
+  .sc-hook-icon[data-state="listening"],
+  .sc-hook code {
+    color: var(--sig);
+  }
+
+  .sc-hook-icon[data-state="pending"],
+  .sc-hook-icon[data-state="incomplete"] {
+    color: var(--warning);
+  }
+
+  .sc-hook-icon[data-state="failed"],
+  .sc-hook-icon[data-state="error"] {
+    color: var(--destructive);
+  }
+
+  .sc-hook {
+    display: grid;
+    gap: 12px;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .sc-hook-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sc-hook-brand img {
+    flex: none;
+  }
+
+  .sc-hook-brand p {
+    font-size: 12px;
+  }
+
+  .sc-hook-status strong {
+    font-size: 16px;
+  }
+
+  .sc-hook-status small,
+  .sc-hook ol li b {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sc-hook-status small,
+  .sc-hook p {
+    color: var(--muted-foreground);
+  }
+
+  .sc-hook ol {
+    background: var(--overlay-03);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 3px 12px;
+  }
+
+  .sc-hook ol li {
+    padding: 8px 0;
+  }
+
+  .sc-hook ol li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .sc-hook ol li svg {
+    color: var(--brand);
+  }
+
+  .sc-hook-guide {
+    display: grid;
+    gap: 7px;
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--sig) 22%, var(--line));
+    background: color-mix(in srgb, var(--sig) 5%, transparent);
+    text-align: start;
+  }
+
+  .sc-hook-guide h3 {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .sc-hook-guide p {
+    color: var(--text-secondary);
+  }
+
+  .sc-hook-guide strong {
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+
+  .sc-hook-guide a {
+    color: var(--sig);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .sc-hook-guide ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 6px;
+  }
+
+  .sc-hook-guide code {
+    display: block;
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: var(--background);
+    font: 12px/1.5 var(--font-mt);
+    text-align: center;
+  }
+
+  .sc-hook ol li b {
+    font-weight: 500;
+    font-size: 12px;
+  }
+}

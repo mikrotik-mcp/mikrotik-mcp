@@ -22,6 +22,18 @@ Pass the original user message to prepare and start or resume without translatio
 
 Only messages forwarded by the host or model are available. For guaranteed matching, integrate the client at the message boundary and forward the same public strings used in chat. Avoid duplicate submissions if both the model and the host can report messages. Do not enable optional knowledge memory for replies containing private material.
 
+## Local Codex capture
+
+On startup a writable loopback dashboard checks the local Codex configuration for this MCP server. For a matching local MikroTik HTTP endpoint or a configured mikrotik-mcp stdio command, it registers four commands. With the Codex plugin CLI installed, new installations use the local **MikroTik MCP** plugin (`mikrotik-mcp@mikrotik-local`) with the project logo. The plugin supplies hooks only and uses the existing server connection. Its marketplace lives under `$CODEX_HOME/mikrotik-mcp-sessions/marketplace`. If the CLI is absent, the commands appear in user hooks (`~/.codex/hooks.json` by default).
+
+Existing user hooks stay in place on startup. To migrate them, open **Sessions → Codex → Use named plugin** with the Codex CLI available. This verifies the plugin before removing the matching user commands. Other hooks and trust settings are preserved. Reopen Codex if the list has not refreshed and review the new source. Remote servers and separate container home directories cannot configure a desktop client.
+
+1. Review the MikroTik hooks in Codex **Settings → Hooks** or run `/hooks` in the CLI. Codex requires approval before executing new hooks.
+2. Start a new turn and call a MikroTik tool. In **Sessions → Codex**, select **Check status**. Listening indicates prompt receipt. Verified indicates a recorded tool call was matched. The timestamps show the last observed activity.
+3. **Disable** removes these registrations and temporary turn files and prevents automatic setup on restart. **Enable capture** opts back in. Review changed definitions again in Codex.
+
+`UserPromptSubmit` temporarily stores each new redacted prompt in a private local file keyed by conversation and turn. `PostToolUse` links it only through a matching MikroTik call ID in the local events database. `Stop` records the public final answer for the still-open binding. An explicit session finish takes precedence. Unmatched prompts are discarded on stop or interruption. A new prompt clears abandoned files older than one hour. Capture never reads earlier transcripts. Dashboard viewers can read recorded messages. Use `task_session` for intermediate updates and questions.
+
 ## Reusing discovered tools
 
 The session keeps the names returned by successful `find_tools` calls and tracks which tools supplied parameters inline or through `describe_tool`. The current task's `prepare`, `resume` and `status` responses include `toolMemory`. Use a name from `ready` directly with `invoke_tool` when you have enough information. A name in `found` alone may still need a description. Optional arguments in the compact parameter list end in `?` before the type.

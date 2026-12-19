@@ -54,6 +54,7 @@ import "./task-sessions.css";
 import "./session-reports.css";
 import type { SessionNote } from "./session-conversation";
 import { Conversation, TimelineMessage } from "./session-conversation";
+import { SessionCapture } from "./session-capture";
 
 type Metrics = { calls: number; commands: number; duration: number; errors: number };
 type Task = {
@@ -1004,13 +1005,16 @@ export function TaskSessionsPage({
             </button>
           ))}
         </nav>
-        <MonitorButton
-          size="sm"
-          icon={draft ? <ArrowRight /> : <Plus />}
-          onClick={() => compose(!draft)}
-        >
-          {draft ? "Back to sessions" : "New prompt"}
-        </MonitorButton>
+        <div className="sc-hook-actions">
+          <SessionCapture />
+          <MonitorButton
+            size="sm"
+            icon={draft ? <ArrowRight /> : <Plus />}
+            onClick={() => compose(!draft)}
+          >
+            {draft ? "Back to sessions" : "New prompt"}
+          </MonitorButton>
+        </div>
       </header>
       {!draft && (q || archived) && (
         <div className="ts-actions">
