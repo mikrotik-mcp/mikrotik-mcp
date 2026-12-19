@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 // Types
 import type { NextConfig } from "next";
 
-const withMDX = createMDX();
+const withMDX = createMDX({ macro: { include: ["lib/source.ts"] } });
 // The homepage preview and offline download share the standalone document.
 copyFileSync(
   fileURLToPath(new URL("../architecture.html", import.meta.url)),
