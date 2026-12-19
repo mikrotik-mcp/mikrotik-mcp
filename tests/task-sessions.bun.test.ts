@@ -26,6 +26,32 @@ test("session text preserves JSON formatting without restoring masked or shadowe
   }
 });
 
+test("only the original live connection can attach a prompt to an automatic session", async () => {
+  const store = await openSqliteStore(":memory:");
+  try {
+    const tasks = store.tasks!;
+    const link = taskLink({}, "owner", "agent");
+    const run = tasks.begin(link, "Tool discovery", "find_tools")!;
+    run.done();
+    const { id } = run;
+    const request = "  بررسی ساعت\n\npassword=hidden123  ";
+    const input = { action: "start", request, id } as const;
+    expect(() => tasks.control(taskLink({}, "owner", "agent"), input)).toThrow();
+    expect(() => tasks.control(taskLink({}, "other", "agent"), input)).toThrow();
+    expect(() => tasks.control(link, { ...input, fresh: true })).toThrow();
+    expect(tasks.detail(id)?.task.request).toBe("");
+    expect(tasks.control(link, input).current?.id).toBe(id);
+    expect(tasks.control(link, input).current?.request).not.toContain("hidden123");
+    expect(tasks.entries(id)).toHaveLength(1);
+    expect(() => tasks.control(link, { ...input, request: "Changed prompt" })).toThrow();
+    tasks.control(link, { action: "finish", id, summary: "Done" });
+    expect(() => tasks.control(link, input)).toThrow();
+    expect(tasks.list().page).toHaveLength(1);
+  } finally {
+    store.close();
+  }
+});
+
 test("questions survive idle resume and accept only one answer from the correct session", async () => {
   const store = await openSqliteStore(":memory:");
   try {
@@ -206,24 +232,47 @@ test("MCP lifecycle links a real connector attempt and keeps the task text out o
     await server.connect(st);
     await client.connect(ct);
     expect((await client.listTools()).tools.some((t) => t.name === "task_session")).toBe(true);
+    const discovery = await client.callTool({
+      name: "find_tools",
+      arguments: { query: "get_system_clock", limit: 1 },
+    });
+    const auto = store.tasks!.list().page[0]!;
+    expect(JSON.stringify(discovery.content)).toContain(`Automatic session ${auto.id}`);
+    expect(JSON.stringify(store.query({ taskId: auto.id }))).not.toContain("Automatic session");
+    const again = await client.callTool({
+      name: "find_tools",
+      arguments: { query: "get_system_clock", limit: 1 },
+    });
+    expect(JSON.stringify(again.content)).not.toContain("Automatic session");
     const request = "  Test the gateway clock\n\nساعت **روتر**  ";
     const start = await client.callTool({
-      name: "task_session",
-      arguments: { action: "start", request },
+      name: "invoke_tool",
+      arguments: { name: "task_session", arguments: { action: "start", request, id: auto.id } },
     });
     expect(start.isError).not.toBe(true);
     const id = store.tasks!.list().page[0] as { id: string };
     const clock = await client.callTool({ name: "get_system_clock", arguments: {} });
     expect(clock.isError).toBe(true);
     const rows = store.query({ taskId: id.id });
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.commands?.[0]?.text).toBe("/system clock print");
-    expect(rows[0]?.commandCount).toBe(1);
+    expect(id.id).toBe(auto.id);
+    expect(rows).toHaveLength(3);
+    expect(rows.find((e) => e.tool === "get_system_clock")?.commands?.[0]?.text).toBe(
+      "/system clock print",
+    );
+    expect(rows.find((e) => e.tool === "get_system_clock")?.commandCount).toBe(1);
     const call = async (name: string, args: Record<string, unknown>) => {
       const response = await client.callTool({ name, arguments: args });
       expect(response.isError).not.toBe(true);
       return (response.content as { text: string }[])[0]!.text;
     };
+    const rejected = await client.callTool({
+      name: "invoke_tool",
+      arguments: { name: "task_session", arguments: { action: "unknown", request } },
+    });
+    expect(rejected.isError).toBe(true);
+    expect(JSON.stringify(store.query({ tool: "invoke_tool" }))).not.toContain(
+      "Test the gateway clock",
+    );
     expect(store.tasks!.detail(id.id)?.task.request).toBe(request);
     const message = "  بررسی **ساعت**\n\n`get_system_clock`  ";
     await call("task_session", { action: "progress", id: id.id, message });

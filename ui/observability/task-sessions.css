@@ -117,8 +117,7 @@
     color: var(--text-secondary);
   }
   .ts-empty code,
-  .ts-common code,
-  .ts-event code {
+  .ts-commands code {
     background: var(--overlay-03);
     border: 1px solid var(--line);
     padding: 9px 12px;
@@ -811,8 +810,7 @@
     content: "·";
     margin-right: 8px;
   }
-  .ts-common code,
-  .ts-event code {
+  .ts-commands code {
     padding: 4px 8px;
     margin-top: 3px;
     font-size: 12px;
@@ -1211,9 +1209,53 @@
     margin-inline-start: 8px;
     color: var(--text-secondary);
   }
-  .ts-common code {
+  .ts-commands code {
     display: block;
   }
+  .ts-call .ts-commands,
+  .ts-reason {
+    margin: -4px 12px 5px 39px;
+  }
+  .ts-reason {
+    padding-block: 4px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ts-reason strong {
+    color: var(--text-secondary);
+  }
+  .ts-commands summary {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    gap: 5px;
+    cursor: pointer;
+    list-style: none;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    padding: 3px 4px;
+    border-radius: 5px;
+  }
+  .ts-commands summary::-webkit-details-marker {
+    display: none;
+  }
+  .ts-commands summary:hover,
+  .ts-commands[open] summary {
+    color: var(--sig);
+    background: var(--sig-soft);
+  }
+  .ts-commands[open] summary svg:first-child {
+    transform: rotate(90deg);
+  }
+  .ts-commands small {
+    color: var(--text-secondary);
+    font-size: 11px;
+  }
+  .ts-commands code {
+    user-select: text;
+  }
+
   .ts-timeline .ts-run[data-group="true"] .ts-event {
     margin: 2px 0 0 38px;
     width: calc(100% - 46px);

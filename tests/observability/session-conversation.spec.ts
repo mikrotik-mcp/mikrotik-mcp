@@ -49,3 +49,40 @@ test("the conversation shows original messages once, including progress and ques
     "Saved summary",
   );
 });
+
+test("an active automatic session offers public message recording instructions without inventing a prompt", () => {
+  const html = renderToStaticMarkup(
+    createElement(Conversation, {
+      entries: [],
+      request: "",
+      summary: "",
+      created: 1,
+      active: true,
+      sessionId: "automatic",
+    }),
+  );
+  expect(html).toContain("Copy recording prompt");
+  expect(html).toContain("task_session");
+  expect(html).not.toContain('data-role="user"');
+  expect(transcript([])).not.toContain("Copy recording prompt");
+});
+
+test("conversation keeps early and repeated messages across multiple tool pages", () => {
+  const entries = Array.from({ length: 110 }, (_, ts) => ({
+    ts,
+    kind: "progress",
+    text: "Checking",
+  }));
+  const html = transcript(
+    [
+      ...entries,
+      { ts: 111, kind: "resume", text: "پیگیری" },
+      { ts: 112, kind: "finished", text: "**Done**" },
+    ],
+    "Original",
+    "**Done**",
+  );
+  expect(html.match(/Checking/g)).toHaveLength(110);
+  expect(html).toContain("پیگیری");
+  expect(html.match(/<strong>Done<\/strong>/g)).toHaveLength(1);
+});

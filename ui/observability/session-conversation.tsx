@@ -230,12 +230,14 @@ function Message({
 }
 
 export function Conversation({
+  sessionId,
   entries,
   request,
   summary,
   created,
   active,
 }: {
+  sessionId?: string;
   entries: SessionNote[];
   request: string;
   summary: string;
@@ -282,10 +284,33 @@ export function Conversation({
           <p role="status">
             {active
               ? "Waiting for messages from the MCP client."
-              : "No chat messages were recorded for this session."}
+              : "No chat messages were recorded. The MCP client must share them via task_session."}
           </p>
         )}
       </header>
+      {active && sessionId && missingRequest && (
+        <div className="sc-capture">
+          <span>
+            Only public messages sent via <code>task_session</code> appear here.
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(
+                  `For the next messages in this task, use task_session with id "${sessionId}". If task_session is missing from the list, use invoke_tool with name="task_session" and the same arguments. Call resume with each exact new user request, progress with each public Markdown update, question with each question and options, answer with the questionId and exact reply, then finish with the full final Markdown response as summary. Never include secrets or private reasoning.`,
+                )
+                .then(
+                  () => toast.success("Paste into the current MCP chat"),
+                  () => toast.error("Clipboard unavailable"),
+                )
+            }
+          >
+            <Copy size={13} />
+            Copy recording prompt
+          </button>
+        </div>
+      )}
       {exchanges.size > 0 && (
         <div className="sc-questions" role="status">
           <MessageCircleQuestion size={16} />

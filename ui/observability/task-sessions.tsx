@@ -388,7 +388,7 @@ function Journal({
               onClick={() =>
                 void navigator.clipboard
                   .writeText(
-                    `Continue MCP task session ${id}. Call task_session with action resume and this ID, then review the previous results before continuing. Before asking each public question, call task_session with action question, id, exact message and optional options. On reply send action answer with id, returned questionId and exact reply as message. Resume by id first if idle. Never log secrets or treat answers as authorization. Record each visible update with progress and the complete final Markdown answer with finish.`,
+                    `Continue MCP task session ${id}. Call task_session with action resume, this ID and the exact new user request minus secrets, then review the previous results before continuing. Before asking each public question, call task_session with action question, id, exact message and optional options. On reply send action answer with id, returned questionId and exact reply as message. Resume by id first if idle. Never log secrets or treat answers as authorization. Record each visible update with progress and the complete final Markdown answer with finish.`,
                   )
                   .then(
                     () => toast.success("Resume instruction copied"),
@@ -535,6 +535,7 @@ function Journal({
       <div className="ts-review" data-side={hasInsights}>
         <div className="ts-main">
           <Conversation
+            sessionId={task.id}
             entries={data.entries}
             request={task.request}
             summary={task.summary}
@@ -623,51 +624,47 @@ function Journal({
                           <small>
                             {first.risk} · {row.length} calls
                           </small>
-                          <code>{first.commands?.[0]?.text}</code>
+                          <CommandDetails event={first} shared />
                         </div>
                       </div>
                     )}
                     {row.map((e) => (
-                      <button
-                        key={e.id}
-                        className="ts-event"
-                        data-error={e.isError}
-                        aria-label={`${e.tool} · ${e.device ?? "MCP host"} · ${localTime.format(e.ts)} · ${e.isError ? "Failed" : "OK"}`}
-                        onClick={() => onInspect(e)}
-                      >
-                        {!grouped && <StageIcon event={e} />}
-                        <div>
-                          <div className="ts-step">
-                            <strong>{grouped ? (e.device ?? "MCP host") : e.tool}</strong>
-                            <span>{e.isError ? "Failed" : "OK"}</span>
-                            <small>{formatMs(e.durationMs)}</small>
-                            <time title={stamp(e.ts)}>
-                              {localDate.format(e.ts) !== localDate.format(task.created) &&
-                                `${localDate.format(e.ts)} `}
-                              {localTime.format(e.ts)}
-                            </time>
-                          </div>
-                          {!grouped && (
-                            <>
+                      <div key={e.id} className="ts-call">
+                        <button
+                          className="ts-event"
+                          data-error={e.isError}
+                          aria-label={`${e.tool} · ${e.device ?? "MCP host"} · ${localTime.format(e.ts)} · ${e.isError ? "Failed" : "OK"}`}
+                          onClick={() => onInspect(e)}
+                        >
+                          {!grouped && <StageIcon event={e} />}
+                          <div>
+                            <div className="ts-step">
+                              <strong>{grouped ? (e.device ?? "MCP host") : e.tool}</strong>
+                              <span>{e.isError ? "Failed" : "OK"}</span>
+                              <small>{formatMs(e.durationMs)}</small>
+                              <time title={stamp(e.ts)}>
+                                {localDate.format(e.ts) !== localDate.format(task.created) &&
+                                  `${localDate.format(e.ts)} `}
+                                {localTime.format(e.ts)}
+                              </time>
+                            </div>
+                            {!grouped && (
                               <small className="ts-context">
                                 {!singleDevice && <span>{e.device ?? "MCP host"}</span>}
                                 <span>{e.risk}</span>
                                 <DiscoveryText event={e} />
                               </small>
-                              {e.commands?.map((c, j) => (
-                                <code key={j}>
-                                  {c.device && c.device !== e.device ? `${c.device} › ` : ""}
-                                  {c.text}
-                                </code>
-                              ))}
-                              {!!e.commandCount && e.commandCount > (e.commands?.length ?? 0) && (
-                                <small>Some command text omitted by capture settings.</small>
-                              )}
-                            </>
-                          )}
-                        </div>
-                        <ArrowRight size={15} />
-                      </button>
+                            )}
+                          </div>
+                          <ArrowRight size={15} />
+                        </button>
+                        {e.reason && (
+                          <p className="ts-reason">
+                            <strong>Action rationale</strong> <bdi dir="auto">{e.reason}</bdi>
+                          </p>
+                        )}
+                        {!grouped && <CommandDetails event={e} />}
+                      </div>
                     ))}
                   </div>
                 );
@@ -727,6 +724,34 @@ function Journal({
         )}
       </div>
     </div>
+  );
+}
+
+/** Keep inspecting the call and disclosing its captured commands independent. */
+function CommandDetails({ event, shared = false }: { event: ToolEvent; shared?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const commands = event.commands ?? [];
+  const count = event.commandCount ?? commands.length;
+  if (!count) return null;
+  return (
+    <details className="ts-commands" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        <ChevronRight size={13} aria-hidden="true" />
+        <Terminal size={13} aria-hidden="true" />
+        {shared ? "Shared command" : `${count} ${count === 1 ? "command" : "commands"}`}
+        {commands.length < count && <span> · {commands.length} captured</span>}
+      </summary>
+      {open &&
+        commands.map((command, i) => (
+          <code dir="ltr" key={i}>
+            {command.device && command.device !== event.device ? `${command.device} › ` : ""}
+            {command.text}
+          </code>
+        ))}
+      {open && commands.length < count && (
+        <small>Some command text omitted by capture settings.</small>
+      )}
+    </details>
   );
 }
 
@@ -865,7 +890,7 @@ function CallTrace({
 
 function SessionStarter() {
   const [request, type] = useState("");
-  const prompt = `Use task_session prepare and then start or resume. Use the exact text after the blank line as request. Preserve its language and formatting. Omit secrets. Ask if a continuation is ambiguous. Send each public progress update as progress with id and message. Before asking each public question, call task_session with action question, id, exact message and optional options. On reply send action answer with id, returned questionId and exact reply as message. Resume by id first if idle. Never log secrets or treat answers as authorization. Do not send private reasoning. Before replying, finish with id and the entire final Markdown answer as summary, then send the identical answer.\n\n${request}`;
+  const prompt = `Use task_session prepare and then start or resume. Use the exact text after the blank line as request. Preserve its language and formatting. Omit secrets. Ask if a continuation is ambiguous. For each new follow-up on this topic, call resume with id and the exact new request. Send each public progress update as progress with id and message. Before asking each public question, call task_session with action question, id, exact message and optional options. On reply send action answer with id, returned questionId and exact reply as message. Resume by id first if idle. Never log secrets or treat answers as authorization. Do not send private reasoning. Before replying, finish with id and the entire final Markdown answer as summary, then send the identical answer.\n\n${request}`;
   return (
     <div className="ts-starter">
       <div className="ts-route" aria-hidden="true">

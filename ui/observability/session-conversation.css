@@ -51,6 +51,7 @@
     background: var(--glass-3);
   }
   .sc-title button,
+  .sc-capture button,
   .sc-message button {
     margin-left: auto;
     color: var(--text-secondary);
@@ -65,6 +66,7 @@
   }
   .sc-title button[aria-pressed="true"],
   .sc-title button:hover,
+  .sc-capture button:hover,
   .sc-message button:hover {
     background: var(--sig-soft);
     color: var(--sig);
@@ -391,5 +393,23 @@
       gap: 5px;
       flex-wrap: wrap;
     }
+  }
+}
+
+@layer components {
+  .sc-capture,
+  .sc-capture button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sc-capture {
+    padding: 0 var(--gutter) 10px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .sc-capture code {
+    color: var(--sig);
   }
 }

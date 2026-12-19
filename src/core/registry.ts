@@ -976,6 +976,11 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         const agent = client?.name?.trim().slice(0, 120);
         const journal = getEventStore()?.tasks;
         const control = def.name === "task_session";
+        // Keep chat text out of audit bodies even if the gateway rejects malformed arguments.
+        const privatePayload =
+          control ||
+          def.name.startsWith("veyr_") ||
+          (def.dispatcher && typeof args.name === "string" && args.name.trim() === "task_session");
         const link = journal ? taskLink(server, opts.taskOwner, agent ?? "unknown") : undefined;
         if (journal && link && control)
           ctx.taskControl = (input) => {
@@ -1082,8 +1087,8 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
             taskId: task?.id,
             commands: commands.length ? commands : undefined,
             commandCount: commandCount || undefined,
-            args: control || def.name.startsWith("veyr_") ? {} : input,
-            output: control || def.name.startsWith("veyr_") ? "[redacted]" : output,
+            args: privatePayload ? {} : input,
+            output: privatePayload ? "[redacted]" : output,
             hasStructured: result.structuredContent !== undefined,
             deviceTransport: ctx.transport,
             restFallback: ctx.restFallback,
@@ -1101,6 +1106,14 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         if (ctx.tools && !ctx.noHint) {
           const hint = unreachableToolHint(output, ctx.tools, def.name);
           if (hint) result.content.push({ type: "text", text: hint });
+        }
+        // A client may skip initialization instructions. Guide it once, outside recorded
+        // tool output, while keeping the first call and discovery cache on this same task.
+        if (task?.created && boundOf(server).get("task_session")?.listed) {
+          result.content.push({
+            type: "text",
+            text: `Automatic session ${task.id}. Call task_session(action="start", id="${task.id}", request=<exact current user request>) to attach the prompt here. If task_session is missing from your list, use invoke_tool with name="task_session" and the same arguments. Send each public update via progress, questions via question, replies via answer, follow-ups via resume, and finish with the full final Markdown as summary. Omit secrets and private reasoning.`,
+          });
         }
         result.content.push({
           type: "text",

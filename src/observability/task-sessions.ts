@@ -122,6 +122,9 @@ function clean(s: string) {
   }
   return safe.replace(/\b(?:sk-[\w-]{12,}|Bearer\s+[\w.~-]+)\b/gi, "[redacted]");
 }
+function requestTitle(text: string) {
+  return text.trim().split(/\r?\n/, 1)[0]!.slice(0, 100);
+}
 function terms(s: string) {
   return new Set(
     s
@@ -233,6 +236,7 @@ export class TaskSessions {
   /** Snapshot association before execution so concurrent completion cannot reassign a call. */
   begin(link: Link, fallbackTitle?: string, tool = "") {
     let active = this.current(link);
+    const created = !active && !!fallbackTitle;
     if (!active && fallbackTitle) {
       // Clients that did not supply a chat message still get an honest command history.
       const id = randomUUID(),
@@ -253,6 +257,7 @@ export class TaskSessions {
     changed(id);
     return {
       id,
+      created,
       done: () => {
         if (!calls.delete(currentCall)) return;
         if (!calls.size) this.running.delete(id);
@@ -320,6 +325,21 @@ export class TaskSessions {
         if (action === "resume" && !id) throw new Error("Provide the session ID to resume.");
         if (action === "prepare" || action === "start") {
           if (!text.trim()) throw new Error("Provide the user request without credentials.");
+          // A first tool call may have opened a session before the client supplied its prompt.
+          // Require the exact live binding and ID. Never merge by title or similarity.
+          if (action === "start" && id) {
+            if (!current || current.id !== id || input.fresh)
+              throw new Error("Provide the current automatic session ID without fresh.");
+            if (current.request) {
+              if (current.request === text) return { current };
+              throw new Error("Request already recorded. Use resume for a follow-up.");
+            }
+            this.db
+              .query("UPDATE task_sessions SET request=?,title=?,updated=? WHERE id=?")
+              .run(text, requestTitle(text), Date.now(), id);
+            this.note(id, "start", text, current.created);
+            return { current: this.current(link) };
+          }
           const matches = this.candidates(link.owner, text);
           if (action === "prepare" || (matches.length && !input.fresh))
             return { current, matches, choiceRequired: matches.length > 0 };
@@ -364,15 +384,7 @@ export class TaskSessions {
           .query(
             "INSERT INTO task_sessions(id,owner,binding,title,request,state,created,updated) VALUES(?,?,?,?,?,'open',?,?)",
           )
-          .run(
-            key,
-            link.owner,
-            link.binding,
-            text.trim().split(/\r?\n/, 1)[0]!.slice(0, 100),
-            text,
-            now,
-            now,
-          );
+          .run(key, link.owner, link.binding, requestTitle(text), text, now, now);
         this.note(key, "start", text, now);
         return { current: this.current(link) };
       })
