@@ -1,5 +1,5 @@
 //! PAP requests on the trusted RADIUS network require authenticated replies.
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use md5::{Digest, Md5};
 use std::io;
 use std::net::{SocketAddrV4, UdpSocket};
@@ -124,7 +124,7 @@ pub fn login(
         return Err(invalid());
     }
     let mut nonce = [0; 17];
-    getrandom::getrandom(&mut nonce).map_err(|e| io::Error::other(e.to_string()))?;
+    getrandom::fill(&mut nonce).map_err(|e| io::Error::other(e.to_string()))?;
     let p = request(secret, username, password, nonce)?;
     let sock = UdpSocket::bind("0.0.0.0:0")?;
     sock.connect(server)?;

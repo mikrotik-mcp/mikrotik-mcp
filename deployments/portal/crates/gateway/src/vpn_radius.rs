@@ -2,7 +2,7 @@
 //! authenticator and upstream keying attributes by using the same secret on both hops.
 use crate::{central::Central, sessions::valid_credential};
 use anyhow::{ensure, Result};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use md5::{Digest, Md5};
 use std::{
     io,

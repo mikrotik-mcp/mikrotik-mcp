@@ -23,7 +23,7 @@ pub fn now() -> u64 {
 }
 pub fn nonce() -> io::Result<String> {
     let mut a = [0u8; 16];
-    getrandom::getrandom(&mut a).map_err(|e| io::Error::other(e.to_string()))?;
+    getrandom::fill(&mut a).map_err(|e| io::Error::other(e.to_string()))?;
     Ok(format!("{:032x}", u128::from_be_bytes(a)))
 }
 #[derive(Clone, Serialize, Deserialize)]

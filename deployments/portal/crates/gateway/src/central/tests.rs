@@ -1,6 +1,6 @@
 use super::*;
 use crate::{form::Endpoint, identity::Identity, leases::Leases};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use md5::{Digest, Md5};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, UdpSocket};

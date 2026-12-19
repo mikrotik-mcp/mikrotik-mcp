@@ -59,7 +59,9 @@ pub struct Form<'a> {
 }
 impl Form<'_> {
     pub fn render(&self) -> Result<String, minijinja::Error> {
-        TEMPLATES.get_template("login.html")?.render(self)
+        TEMPLATES
+            .get_template("login.html")?
+            .render(minijinja::value::Serde(self))
     }
 }
 #[test]

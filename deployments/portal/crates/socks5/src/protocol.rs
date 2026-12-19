@@ -53,7 +53,10 @@ pub fn authenticate(
     if username.len() > 253 || username.chars().any(char::is_control) || password.contains(&0) {
         return Err(invalid());
     }
-    let digest = format!("{:x}", Sha256::digest(username.as_bytes()));
+    let digest: String = Sha256::digest(username.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     let denied = || io::Error::new(io::ErrorKind::PermissionDenied, "access denied");
     if !allowed(directory, &digest) {
         return Err(denied());

@@ -44,7 +44,8 @@ impl Pair {
             "certificate not yet valid"
         );
         let key = PrivateKeyDer::from_pem_slice(self.key.as_bytes())?;
-        let ck = CertifiedKey::from_der(chain, key, &rustls::crypto::ring::default_provider())?;
+        let ck =
+            CertifiedKey::from_der(chain, key, &rustls::crypto::aws_lc_rs::default_provider())?;
         let mut resolver = ResolvesServerCertUsingSni::new();
         resolver.add(hostname, ck)?;
         Ok((resolver, expiry))
@@ -72,12 +73,12 @@ impl ResolvesServerCert for Certificates {
 }
 impl Certificates {
     pub fn configuration(self: &Arc<Self>) -> Result<ServerConfig> {
-        Ok(
-            ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-                .with_safe_default_protocol_versions()?
-                .with_no_client_auth()
-                .with_cert_resolver(self.clone()),
-        )
+        Ok(ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()?
+        .with_no_client_auth()
+        .with_cert_resolver(self.clone()))
     }
     pub fn fixed(host: &str, dir: &Path) -> Result<Arc<Self>> {
         let state = Self::default();
@@ -249,6 +250,12 @@ impl Manager {
 mod tests {
     use super::*;
     use crate::{audit::nonce, listener::Web};
+
+    #[test]
+    fn acme_client_can_select_a_tls_provider() {
+        Account::builder().expect("ACME must initialize before certificate renewal");
+    }
+
     #[tokio::test]
     #[ignore = "requires local Pebble with HTTP-01 validation on port 5002"]
     async fn pebble_issues_and_restores_chain() {

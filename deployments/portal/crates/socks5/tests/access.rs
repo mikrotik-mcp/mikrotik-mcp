@@ -10,6 +10,13 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+fn digest(user: &[u8]) -> String {
+    Sha256::digest(user)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 struct Policy(PathBuf);
 impl Policy {
     fn new() -> Self {
@@ -19,7 +26,7 @@ impl Policy {
         Self(path)
     }
     fn marker(&self, user: &[u8]) -> PathBuf {
-        self.0.join(format!("deny-{:x}", Sha256::digest(user)))
+        self.0.join(format!("deny-{}", digest(user)))
     }
 }
 impl Drop for Policy {
@@ -111,7 +118,7 @@ fn radius_sees_the_exact_authorized_identity_and_credentials() {
         let mut backend = Wire::new(&[5, 2, 1, 0]);
         let principal = protocol::authenticate(&mut &auth[..], &mut backend, &dir.0).unwrap();
         assert_eq!(principal.username.as_bytes(), username);
-        assert_eq!(principal.digest, format!("{:x}", Sha256::digest(username)));
+        assert_eq!(principal.digest, digest(username));
         assert_eq!(backend.output, [&[5, 1, 2][..], &auth].concat());
     }
     let mut no_auth_backend = Wire::new(&[5, 0]);

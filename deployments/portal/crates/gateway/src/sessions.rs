@@ -82,7 +82,7 @@ pub fn cookie_id(token: &str) -> Option<String> {
 }
 pub fn random_token<const N: usize>() -> io::Result<String> {
     let mut bytes = [0; N];
-    getrandom::getrandom(&mut bytes).map_err(|e| io::Error::other(e.to_string()))?;
+    getrandom::fill(&mut bytes).map_err(|e| io::Error::other(e.to_string()))?;
     Ok(hex_encode(&bytes))
 }
 pub fn valid_credential(s: &str, max: usize) -> bool {

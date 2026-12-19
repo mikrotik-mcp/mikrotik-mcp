@@ -9,7 +9,7 @@ use std::{
 
 fn nonce() -> io::Result<String> {
     let mut bytes = [0; 16];
-    getrandom::getrandom(&mut bytes).map_err(|e| io::Error::other(e.to_string()))?;
+    getrandom::fill(&mut bytes).map_err(|e| io::Error::other(e.to_string()))?;
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 

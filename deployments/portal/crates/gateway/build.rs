@@ -59,7 +59,11 @@ fn build_central_release() {
         digest.update((bytes.len() as u64).to_be_bytes());
         digest.update(bytes);
     }
-    let hash = format!("{:x}", digest.finalize());
+    let hash: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     let build = &hash[..16];
     println!("cargo:rustc-env=PORTAL_BUILD_ID={build}");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
