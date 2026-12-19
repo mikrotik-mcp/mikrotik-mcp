@@ -6,16 +6,57 @@ import { z } from "zod";
 import { redactAuditText } from "./event";
 
 export const taskInput = z.strictObject({
-  action: z.enum(["prepare", "start", "resume", "status", "pause", "finish"]),
+  action: z.enum([
+    "prepare",
+    "start",
+    "resume",
+    "status",
+    "progress",
+    "question",
+    "answer",
+    "pause",
+    "finish",
+  ]),
   request: z
     .string()
-    .trim()
     .min(1)
-    .max(4000)
+    .max(65536)
     .optional()
-    .describe("User request, in their language. Remove credentials and private configuration."),
-  id: z.string().uuid().optional().describe("Required for resume, pause and finish."),
-  summary: z.string().trim().min(1).max(2000).optional(),
+    .describe(
+      "Copy the user message verbatim including language, whitespace and Markdown. Omit secrets and private configuration.",
+    ),
+  id: z
+    .string()
+    .uuid()
+    .optional()
+    .describe("Required for resume, progress, question, answer, pause and finish."),
+  message: z
+    .string()
+    .min(1)
+    .max(16384)
+    .optional()
+    .describe(
+      "Exact public progress update, assistant question or user answer. Omit credentials, private reasoning and system messages.",
+    ),
+  questionId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe("For answer, the questionId returned by question."),
+  options: z
+    .array(z.string().min(1).max(1024))
+    .min(1)
+    .max(20)
+    .optional()
+    .describe("For question only. Exact choice labels in display order, if offered."),
+  summary: z
+    .string()
+    .min(1)
+    .max(65536)
+    .optional()
+    .describe(
+      "On finish, the full final reply in the original Markdown, not a paraphrase. On pause, a handoff note. Omit secrets.",
+    ),
   fresh: z
     .boolean()
     .optional()
@@ -43,7 +84,14 @@ type Task = {
   archived: number;
 };
 type Link = { owner: string; binding: string };
-type Entry = { kind: string; text: string; ts: number };
+type Entry = { kind: string; text: string; ts: number; questionId?: string; options?: string[] };
+
+/** Keep question metadata on the same row without changing the table used by older servers. */
+function readEntry(row: Entry): Entry {
+  if (row.kind !== "question" && row.kind !== "answer") return row;
+  const { text, questionId, options } = JSON.parse(row.text) as Entry;
+  return { ...row, text, questionId, ...(options && { options }) };
+}
 type LearnedTool = { name: string; found: number; described: number; parameters: number };
 export interface TaskDiscovery {
   record: (names: string[], kind: "find" | "describe", inline?: string) => void;
@@ -65,7 +113,14 @@ export function taskLink(server: object, subject: string | undefined, agent: str
   };
 }
 function clean(s: string) {
-  return redactAuditText(s).replace(/\b(?:sk-[\w-]{12,}|Bearer\s+[\w.~-]+)\b/gi, "[redacted]");
+  // Structured redaction serializes JSON. Preserve original spacing when nothing was masked.
+  let safe = redactAuditText(s);
+  if (safe !== s && /^\s*(?:\[|\{)/.test(s)) {
+    // Comparing the original tokens also guards against duplicate keys lost by JSON.parse.
+    const compact = s.replace(/"(?:\\.|[^"\\])*"|\s+/g, (part) => (part[0] === '"' ? part : ""));
+    if (compact === safe) safe = s;
+  }
+  return safe.replace(/\b(?:sk-[\w-]{12,}|Bearer\s+[\w.~-]+)\b/gi, "[redacted]");
 }
 function terms(s: string) {
   return new Set(
@@ -127,6 +182,18 @@ export class TaskSessions {
   private note(id: string, kind: string, text = "", now = Date.now()) {
     this.db.query("INSERT INTO task_entries VALUES(?,?,?,?)").run(id, now, kind, text);
     changed(id);
+  }
+  /** Return unresolved questions even when the last eight entries no longer contain them. */
+  private pendingQuestions(id: string) {
+    return this.db
+      .query<Entry, [string, string]>(
+        `SELECT kind,text,ts FROM task_entries WHERE task=? AND kind='question'
+       AND json_extract(text,'$.questionId') NOT IN
+       (SELECT json_extract(text,'$.questionId') FROM task_entries WHERE task=? AND kind='answer')
+       ORDER BY ts,rowid`,
+      )
+      .all(id, id)
+      .map(readEntry);
   }
   private transition(id: string, state: Task["state"], summary = "", now = Date.now()) {
     this.db
@@ -224,15 +291,42 @@ export class TaskSessions {
     return this.db
       .transaction(() => {
         const current = this.current(link);
-        if (action === "status") return { current };
+        if (input.options && action !== "question")
+          throw new Error("Options belong to a question.");
+        if (input.questionId && action !== "answer")
+          throw new Error("Only answers use questionId.");
+        if (action === "status")
+          return { current, pendingQuestions: current ? this.pendingQuestions(current.id) : [] };
+        if (action === "progress" || action === "question" || action === "answer") {
+          if (!current || current.id !== id) throw new Error("Use the active task ID.");
+          if (!input.message?.trim()) throw new Error("Provide a user-visible message.");
+          if (input.options?.some((choice) => !choice.trim())) throw new Error("Empty choice.");
+          const questionId = action === "question" ? randomUUID() : input.questionId;
+          if (
+            action === "answer" &&
+            (!questionId ||
+              !this.pendingQuestions(id).some((entry) => entry.questionId === questionId))
+          )
+            throw new Error("Use a pending questionId from this session.");
+          const now = Date.now();
+          const text = clean(input.message);
+          const body = questionId
+            ? JSON.stringify({ questionId, text, options: input.options?.map(clean) })
+            : text;
+          this.note(id, action, body, now);
+          this.db.query("UPDATE task_sessions SET updated=? WHERE id=?").run(now, id);
+          return { id, state: current.state, recorded: true, questionId };
+        }
         if (action === "resume" && !id) throw new Error("Provide the session ID to resume.");
         if (action === "prepare" || action === "start") {
-          if (!text) throw new Error("Provide the user request without credentials.");
+          if (!text.trim()) throw new Error("Provide the user request without credentials.");
           const matches = this.candidates(link.owner, text);
           if (action === "prepare" || (matches.length && !input.fresh))
             return { current, matches, choiceRequired: matches.length > 0 };
         }
         if (action === "finish" || action === "pause") {
+          if (input.summary !== undefined && !summary.trim())
+            throw new Error("Provide a non-empty summary.");
           if (!current || current.id !== id) throw new Error("Use the active task ID.");
           this.transition(current.id, action === "finish" ? "finished" : "paused", summary);
           return { id: current.id, state: action === "finish" ? "finished" : "paused", summary };
@@ -261,6 +355,7 @@ export class TaskSessions {
             current: this.current(link),
             recent,
             history: this.entries(target.id).slice(-8),
+            pendingQuestions: this.pendingQuestions(target.id),
           };
         }
         if (current) this.transition(current.id, "paused");
@@ -269,7 +364,15 @@ export class TaskSessions {
           .query(
             "INSERT INTO task_sessions(id,owner,binding,title,request,state,created,updated) VALUES(?,?,?,?,?,'open',?,?)",
           )
-          .run(key, link.owner, link.binding, text.slice(0, 100), text, now, now);
+          .run(
+            key,
+            link.owner,
+            link.binding,
+            text.trim().split(/\r?\n/, 1)[0]!.slice(0, 100),
+            text,
+            now,
+            now,
+          );
         this.note(key, "start", text, now);
         return { current: this.current(link) };
       })
@@ -346,7 +449,8 @@ export class TaskSessions {
       .query<Entry, [string]>(
         "SELECT kind,text,ts FROM task_entries WHERE task=? ORDER BY ts,rowid",
       )
-      .all(id);
+      .all(id)
+      .map(readEntry);
   }
   list(search = "", archived = false, offset = 0, range = "") {
     const q = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
@@ -424,7 +528,11 @@ export class TaskSessions {
     }
     const withTime = <T extends { id: string; created: number }>(row: T) => ({
       ...row,
-      clock: taskTime(row.created, history.get(row.id) ?? []).clock,
+      pendingCount: (history.get(row.id) ?? []).reduce(
+        (n, item) => n + Number(item.kind === "question") - Number(item.kind === "answer"),
+        0,
+      ),
+      ...taskTime(row.created, history.get(row.id) ?? []),
     });
     return {
       page: page.map(withTime),

@@ -10,6 +10,89 @@ import { configureRecorder, shutdownRecorder } from "../src/observability/record
 import { createServer } from "../src/server";
 import { buildEvent } from "../src/observability/event";
 
+test("session text preserves JSON formatting without restoring masked or shadowed keys", async () => {
+  const store = await openSqliteStore(":memory:");
+  try {
+    const link = taskLink({}, "owner", "agent");
+    const request = '  {\n  "test": "a b"\n}\n';
+    const { current } = store.tasks!.control(link, { action: "start", request });
+    expect(current?.request).toBe(request);
+    const id = current!.id;
+    const message = '{ "password": "hidden123", "password": null, "token": "hidden456" }';
+    store.tasks!.control(link, { action: "progress", id, message });
+    expect(store.tasks!.entries(id).at(-1)?.text).not.toContain("hidden");
+  } finally {
+    store.close();
+  }
+});
+
+test("questions survive idle resume and accept only one answer from the correct session", async () => {
+  const store = await openSqliteStore(":memory:");
+  try {
+    const tasks = store.tasks!;
+    const link = taskLink({}, "owner", "agent");
+    const id = tasks.control(link, { action: "start", request: "Check WAN" }).current!.id;
+    const message = "  کدام **مسیر**؟\n";
+    const ask = { action: "question", id, message } as const;
+    expect(() => tasks.control(link, { ...ask, options: [" "] })).toThrow();
+    const questionId = tasks.control(link, {
+      ...ask,
+      options: ["WAN", "password=secret123"],
+    }).questionId!;
+    const other = tasks.control(link, { ...ask, message: "When?" }).questionId!;
+    const answer = { action: "answer", id, message: "  ساعت ۴\n", questionId: other } as const;
+    expect(tasks.list("", false, 0, "24h").live).toMatchObject([{ id, pendingCount: 2 }]);
+    expect(() => tasks.control(taskLink({}, "owner", "agent"), answer)).toThrow();
+    expect(() => tasks.control(link, { ...answer, questionId: undefined })).toThrow();
+    tasks.control(link, answer);
+    expect(() => tasks.control(link, answer)).toThrow();
+    expect(tasks.entries(id).at(-1)).toMatchObject({
+      text: answer.message,
+      questionId: other,
+      kind: "answer",
+    });
+    expect(JSON.stringify(tasks.entries(id))).not.toContain("secret123");
+    for (let n = 0; n < 9; n++) tasks.control(link, { action: "progress", id, message: "Step" });
+    tasks.sweep(Date.now() + idleMs + 1);
+    expect(() => tasks.control(link, { ...answer, questionId })).toThrow();
+    const next = taskLink({}, "owner", "agent");
+    const resumed = tasks.control(next, { action: "resume", id });
+    expect(resumed.pendingQuestions).toMatchObject([{ questionId, text: message }]);
+    expect(resumed.history?.some((note) => note.kind === "question")).toBe(false);
+    const second = tasks.control(next, { action: "start", request: "DNS", fresh: true }).current!
+      .id;
+    expect(() => tasks.control(next, { ...answer, id: second, questionId })).toThrow();
+    tasks.control(next, { action: "resume", id });
+    tasks.control(next, { ...answer, questionId, message: "WAN" });
+    expect(tasks.control(next, { action: "status" }).pendingQuestions).toEqual([]);
+    expect(tasks.list("مسیر", false, 0, "24h").live).toMatchObject([{ id, pendingCount: 0 }]);
+  } finally {
+    store.close();
+  }
+});
+
+test("history splits the session duration at a pause and resume", async () => {
+  const store = await openSqliteStore(":memory:");
+  try {
+    const tasks = store.tasks!;
+    const link = taskLink({}, "owner", "agent");
+    const id = tasks.control(link, { action: "start", request: "Inspect uptime" }).current!.id;
+    tasks.control(link, { action: "pause", id });
+    tasks.control(link, { action: "resume", id });
+    tasks.control(link, { action: "finish", id });
+    const [start, pause, resume, finish] = tasks.entries(id).map((entry) => entry.ts);
+    expect(tasks.list("", false, 0, "24h").page[0]).toMatchObject({
+      periods: [
+        { start, end: pause },
+        { start: resume, end: finish },
+      ],
+      clock: { elapsed: pause! - start! + (finish! - resume!), ended: finish },
+    });
+  } finally {
+    store.close();
+  }
+});
+
 test("tasks survive inactivity, respect ownership and keep concurrent events attached", async () => {
   const store = await openSqliteStore(":memory:");
   try {
@@ -23,6 +106,10 @@ test("tasks survive inactivity, respect ownership and keep concurrent events att
     expect(tasks.control(b, { action: "prepare", request }).matches).toHaveLength(0);
     expect(() => tasks.control(b, { action: "resume", id })).toThrow();
     expect(() => tasks.control(next, { action: "resume", id })).toThrow();
+    expect(() => tasks.control(b, { action: "progress", id, message: "Other owner" })).toThrow();
+    expect(() => tasks.control(next, { action: "progress", id, message: "Other link" })).toThrow();
+    expect(() => tasks.control(a, { action: "progress", id, message: "  " })).toThrow();
+    expect(tasks.entries(id)).toHaveLength(1);
     const call = tasks.begin(a)!;
     const parallel = tasks.begin(a, undefined, "get_logs")!;
     expect(tasks.list("", false, 0, "24h").live).toMatchObject([
@@ -119,7 +206,7 @@ test("MCP lifecycle links a real connector attempt and keeps the task text out o
     await server.connect(st);
     await client.connect(ct);
     expect((await client.listTools()).tools.some((t) => t.name === "task_session")).toBe(true);
-    const request = "Test the gateway clock";
+    const request = "  Test the gateway clock\n\nساعت **روتر**  ";
     const start = await client.callTool({
       name: "task_session",
       arguments: { action: "start", request },
@@ -137,6 +224,26 @@ test("MCP lifecycle links a real connector attempt and keeps the task text out o
       expect(response.isError).not.toBe(true);
       return (response.content as { text: string }[])[0]!.text;
     };
+    expect(store.tasks!.detail(id.id)?.task.request).toBe(request);
+    const message = "  بررسی **ساعت**\n\n`get_system_clock`  ";
+    await call("task_session", { action: "progress", id: id.id, message });
+    expect(store.tasks!.entries(id.id).at(-1)).toMatchObject({ kind: "progress", text: message });
+    await call("task_session", { action: "progress", id: id.id, message: "password=hidden123" });
+    expect(store.tasks!.entries(id.id).at(-1)?.text).not.toContain("hidden123");
+    const { questionId } = JSON.parse(
+      await call("task_session", {
+        action: "question",
+        id: id.id,
+        message: "Which **clock**?",
+        options: ["Local", "Router"],
+      }),
+    );
+    expect(questionId).toBeString();
+    await call("task_session", { action: "answer", id: id.id, questionId, message: "Router" });
+    expect(store.tasks!.entries(id.id).slice(-2)).toMatchObject([
+      { kind: "question", questionId, options: ["Local", "Router"] },
+      { kind: "answer", questionId, text: "Router" },
+    ]);
     const query = { query: "get_system_clock", limit: 1 };
     await call("find_tools", query);
     expect(await call("find_tools", query)).toContain("Reused");
@@ -165,11 +272,10 @@ test("MCP lifecycle links a real connector attempt and keeps the task text out o
     expect(resumed.toolMemory.parameters.get_system_clock).toBeDefined();
     expect(store.tasks!.learned(id.id)).toHaveLength(1);
     expect(JSON.stringify(store.query({ tool: "task_session" }))).not.toContain(request);
-    await client.callTool({
-      name: "task_session",
-      arguments: { action: "finish", id: id.id, summary: "Offline test" },
-    });
-    expect(store.tasks!.detail(id.id)?.task.state).toBe("finished");
+    const summary = `  ## نتیجه\n\n${"**Offline**\n\n".repeat(200)}`;
+    await call("task_session", { action: "finish", id: id.id, summary });
+    expect(store.tasks!.detail(id.id)?.task).toMatchObject({ state: "finished", summary });
+    expect(store.tasks!.entries(id.id).at(-1)).toMatchObject({ kind: "finished", text: summary });
   } finally {
     await client.close();
     await server.close();

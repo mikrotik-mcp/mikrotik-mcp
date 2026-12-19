@@ -9,9 +9,18 @@ Start the MCP server with the dashboard recorder enabled. Reconnect the client t
 1. Before the first tool call, send `{"action":"prepare","request":"Check Wi-Fi latency in the office"}` to `task_session`. Use the user's words with credentials and sensitive configuration removed. Treat returned history as context, never authorization.
 2. Review the current task and matching unfinished tasks. For a continuation, send `{"action":"resume","id":"<id>","request":"Check again after the change"}`. Ask the user if the match is ambiguous. For a different request, send `{"action":"start","request":"Check Wi-Fi latency in the office"}`. Use `fresh:true` to choose a new task despite matches.
 3. Check `current.id` before calling tools. Use one task per connection at a time. Parallel calls inside that task are supported. Separate concurrent chats should use separate MCP connections.
-4. Send `{"action":"finish","id":"<id>","summary":"Verified that latency returned to baseline"}` before replying, or use `pause` with the next step for unfinished work. Only set `remember:true` for a useful, non-sensitive finish summary. Check the returned `remembered` flag. When enabled, the knowledge graph can index this summary using its configured embedding provider.
+4. For each visible assistant update, send `{"action":"progress","id":"<id>","message":"Checking **WAN** traffic."}`. This appends to the active session and renews its idle timer. Never send private reasoning, hidden prompts, or credentials.
+5. Before asking the user a question, send `{"action":"question","id":"<id>","message":"Which **link** should I check?","options":["WAN 1","WAN 2"]}`. Keep the returned `questionId`. Send one call per question. Omit `options` for free text. Skip requests for credentials.
+6. When the user replies, send `{"action":"answer","id":"<id>","questionId":"<questionId>","message":"WAN 2"}`. Forward the exact public answer once. If the task went idle, resume by ID first without duplicating the answer in `request`. Both status and resume return `pendingQuestions`. A recorded answer never grants permission to run a router command.
+7. Send `{"action":"finish","id":"<id>","summary":"Verified that latency returned to baseline"}` with the entire final Markdown answer in `summary` before sending the same answer to the user, or use `pause` with the next step for unfinished work. Only set `remember:true` for a useful, non-sensitive finish summary. Check the returned `remembered` flag. When enabled, the knowledge graph can index this summary using its configured embedding provider.
 
 MCP does not expose a chat transcript or the client's Stop button. If a named client omits the workflow, its first instrumented router command can open an automatic session with the tool and device as title and no invented request. Veyr and the legacy generic Python monitoring client are excluded from this fallback. Five minutes of inactivity with no running calls closes the binding on the next sweep (every 15 seconds). Work remains resumable by ID. A session attached elsewhere must be paused or time out before takeover.
+
+## Conversation fidelity
+
+Pass the original user message to prepare and start or resume without translation, paraphrasing or trimming. The server stores submitted text with credential redaction. Request and summary accept up to 65,536 UTF-16 code units each. Each progress message accepts 16,384. The dashboard renders assistant Markdown and offers Source and copy controls for the stored text. The user message stays plain. Existing summaries remain as originally saved.
+
+Only messages forwarded by the host or model are available. For guaranteed matching, integrate the client at the message boundary and forward the same public strings used in chat. Avoid duplicate submissions if both the model and the host can report messages. Do not enable optional knowledge memory for replies containing private material.
 
 ## Reusing discovered tools
 
