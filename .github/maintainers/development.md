@@ -5,7 +5,7 @@ source. Bun runs the `.ts` entry points directly.
 
 ## Prerequisites
 
-- **[Bun](https://bun.sh) ≥ 1.4.5** (the repo pins `bun@1.4.5` via
+- **[Bun](https://bun.sh) ≥ 1.4.5** (the repo pins `bun@1.5.0` via
   `packageManager`).
 
 ```bash
@@ -38,7 +38,7 @@ All scripts are defined in `package.json`.
 ## Testing & type-checking
 
 Type-checking uses **TypeScript 7**: `@typescript/native` is an npm alias for
-`typescript@^7.0.2` and supplies the local `tsc` executable. Run `bun install`
+`typescript@^7.1.2` and supplies the local `tsc` executable. Run `bun install`
 before checking types so scripts use the project compiler.
 
 The `typescript` dependency aliases `@typescript/typescript6`, which preserves
