@@ -1,0 +1,51 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vite-plus/test";
+import { Conversation } from "../../ui/observability/session-conversation";
+import type { SessionNote } from "../../ui/observability/session-conversation";
+
+function transcript(entries: SessionNote[], request = "", summary = "", active = false) {
+  return renderToStaticMarkup(
+    createElement(Conversation, { entries, request, summary, created: 1, active }),
+  );
+}
+
+test("automatic sessions keep a visible conversation panel even before receiving messages", () => {
+  const idle = transcript([{ kind: "idle", text: "", ts: 2 }]);
+  expect(idle).toContain('aria-label="Conversation"');
+  expect(idle).toContain("No chat messages were recorded");
+  expect(idle).not.toContain("Show original Markdown");
+  expect(transcript([], "", "", true)).toContain("Waiting for messages");
+});
+
+test("stored prompts and Markdown summaries remain visible without transcript rows", () => {
+  const html = transcript([], "  بررسی **روتر**  ", "**نتیجه**");
+  expect(html).toContain("  بررسی **روتر**  ");
+  expect(html).toContain("<strong>نتیجه</strong>");
+  expect(html).toContain("Saved summary");
+  expect(html).not.toContain("1970-01-01T00:00:00.000Z");
+  expect(transcript([], "", "**result**")).toContain("<strong>result</strong>");
+});
+
+test("the conversation shows original messages once, including progress and questions", () => {
+  const html = transcript(
+    [
+      { kind: "start", text: "Prompt", ts: 1 },
+      { kind: "progress", text: "**Checking**", ts: 2 },
+      { kind: "question", text: "Which router?", questionId: "a", ts: 3 },
+      { kind: "answer", text: "Office", questionId: "a", ts: 4 },
+      { kind: "finished", text: "Complete", ts: 5 },
+    ],
+    "Prompt",
+    "Complete",
+  );
+  expect(html.match(/Prompt/g)).toHaveLength(1);
+  expect(html.match(/Complete/g)).toHaveLength(1);
+  expect(html).toContain("<strong>Checking</strong>");
+  expect(html).toContain("Which router?");
+  expect(html).toContain("Office");
+  expect(html).not.toContain("Saved summary");
+  expect(transcript([{ kind: "paused", text: "Pending", ts: 3 }], "", "Pending")).not.toContain(
+    "Saved summary",
+  );
+});

@@ -1,0 +1,395 @@
+@layer components {
+  .sc-thread {
+    min-width: 0;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--overlay-03);
+    --gutter: 14px;
+    overflow: hidden;
+  }
+  .sc-title,
+  .sc-title button,
+  .sc-message header {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .sc-title {
+    padding: 7px var(--gutter);
+    border-bottom: 1px solid var(--line);
+  }
+  .sc-title svg {
+    color: var(--sig);
+  }
+  .sc-thread[data-empty="true"] .sc-title {
+    border-bottom: 0;
+    flex-wrap: wrap;
+    gap: 5px 8px;
+    padding-block: 10px;
+  }
+  .sc-title p {
+    color: var(--text-secondary);
+    font-size: 12px;
+    margin-inline-start: auto;
+  }
+  .ts-context .ts-discovery bdi[dir] {
+    color: var(--foreground);
+    margin-inline-start: 4px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .sc-title h2 {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .sc-title > span {
+    padding: 2px 7px;
+    border-radius: 9px;
+    font: 12px var(--font-mt);
+    color: var(--text-secondary);
+    background: var(--glass-3);
+  }
+  .sc-title button,
+  .sc-message button {
+    margin-left: auto;
+    color: var(--text-secondary);
+    font: 500 12px system-ui;
+    cursor: pointer;
+    border-radius: 8px;
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+  }
+  .sc-title button svg {
+    color: inherit;
+  }
+  .sc-title button[aria-pressed="true"],
+  .sc-title button:hover,
+  .sc-message button:hover {
+    background: var(--sig-soft);
+    color: var(--sig);
+  }
+  .sc-stream {
+    padding: 0 var(--gutter) 12px;
+  }
+  .sc-message {
+    position: relative;
+    --ink: var(--sig);
+    padding-top: 10px;
+  }
+  .sc-message[data-role="user"] {
+    --ink: var(--ts-blue);
+  }
+  .sc-message[data-role="paused"] {
+    --ink: var(--warning);
+  }
+  .sc-message[data-role="progress"] {
+    --ink: var(--entity-3);
+  }
+  .sc-message:not(:last-child):before {
+    content: "";
+    position: absolute;
+    inset: 50px auto -16px 16px;
+    width: 1px;
+    background: var(--line-2);
+  }
+  .sc-icon {
+    display: grid;
+    place-items: center;
+    width: 33px;
+    height: 33px;
+    color: var(--ink);
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
+  }
+  .sc-message header strong {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .sc-message time {
+    font: 11px var(--font-mt);
+    color: var(--text-secondary);
+  }
+  .sc-message button {
+    border-color: transparent;
+    padding: 7px;
+    display: grid;
+    place-items: center;
+  }
+  .sc-message > .sc-plain,
+  .sc-message > .sc-markdown {
+    margin: 6px 0 0 42px;
+  }
+  .sc-message[data-role="user"] > .sc-plain {
+    padding: 8px 12px;
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+    border-radius: 4px 15px 15px 15px;
+  }
+  .sc-message:is([data-role="finished"], [data-role="summary"]) > .sc-markdown {
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--sig) 4%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sig) 20%, transparent);
+  }
+  .sc-message[data-role="progress"] > .sc-markdown {
+    color: var(--text-secondary);
+  }
+  .sc-plain {
+    white-space: pre-wrap;
+    unicode-bidi: plaintext;
+  }
+  .ts-page .sc-question li[dir] > .sc-plain,
+  .ts-page .sc-plain[dir],
+  .ts-page .sc-markdown[dir],
+  .ts-page .sc-markdown [dir="auto"] {
+    font:
+      400 14px/1.95 Estedad,
+      system-ui,
+      sans-serif;
+    overflow-wrap: anywhere;
+    letter-spacing: normal;
+  }
+  .ts-page .sc-plain[dir]:dir(rtl),
+  .ts-page .sc-markdown [dir="auto"]:dir(rtl) {
+    font-size: 15px;
+  }
+  .sc-markdown :where(h1, h2, h3, h4, h5, h6) {
+    font-size: 1.12em;
+    font-weight: 650;
+    line-height: 1.7;
+  }
+  .sc-markdown :where(h1, h2) {
+    font-size: 1.3em;
+  }
+  .sc-markdown > * + * {
+    margin-block-start: 10px;
+  }
+  .sc-markdown :where(ul, ol) {
+    padding-inline-start: 1.55em;
+    list-style: disc;
+  }
+  .sc-markdown ol {
+    list-style: decimal;
+  }
+  .sc-markdown li::marker {
+    color: var(--sig);
+  }
+  .sc-markdown a {
+    color: var(--sig);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .sc-markdown a svg {
+    display: inline;
+  }
+  .sc-markdown blockquote {
+    border-inline-start: 3px solid var(--ts-blue);
+    padding-inline-start: 12px;
+    color: var(--text-secondary);
+  }
+  .sc-markdown code {
+    background: var(--glass-3);
+    padding: 2px 5px;
+    border-radius: 5px;
+    color: var(--sig);
+    font: 12px/1.7 var(--font-mt);
+    direction: ltr;
+    unicode-bidi: isolate;
+    white-space: pre-wrap;
+  }
+  .sc-markdown pre {
+    background: var(--background);
+    padding: 12px;
+    text-align: left;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    white-space: pre-wrap;
+  }
+  .sc-markdown pre code {
+    padding: 0;
+    background: none;
+  }
+  .sc-table {
+    max-width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+  }
+  .sc-table table {
+    border-collapse: collapse;
+    min-width: 100%;
+  }
+  .sc-table :is(td, th) {
+    border-bottom: 1px solid var(--line);
+    padding: 5px 10px;
+    white-space: nowrap;
+  }
+  .ts-page .sc-table th[dir] {
+    font-weight: 600;
+    background: var(--glass-3);
+  }
+  .sc-note {
+    margin-top: 5px;
+  }
+  .sc-note summary,
+  .sc-empty {
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  .sc-note summary {
+    cursor: pointer;
+  }
+  .sc-empty {
+    padding-top: 10px;
+  }
+  @container (max-width:490px) {
+    .sc-title p {
+      flex-basis: 100%;
+      margin-inline-start: 0;
+    }
+    .sc-title {
+      gap: 6px;
+    }
+    .sc-title button {
+      gap: 5px;
+      padding: 6px;
+    }
+    .sc-message > .sc-markdown,
+    .sc-message > .sc-plain {
+      margin: 9px 0 0;
+    }
+    .sc-message:not(:last-child):before {
+      display: none;
+    }
+    .sc-message[data-role="finished"] > .sc-markdown,
+    .sc-message[data-role="user"] > .sc-plain {
+      padding: 10px 12px;
+    }
+  }
+}
+
+@layer components {
+  .sc-questions,
+  .sc-questions button,
+  .sc-question footer,
+  .sc-question footer button,
+  .sc-message button.sc-back {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .sc-questions {
+    padding: 9px var(--gutter);
+    background: var(--overlay-03);
+    border-bottom: 1px solid var(--line);
+  }
+  .sc-questions svg,
+  .sc-question[data-answered="true"] footer button {
+    color: var(--sig);
+  }
+  .sc-questions button,
+  .sc-questions button svg,
+  .ts-deck .sc-pending {
+    color: var(--warning);
+  }
+  .sc-questions button {
+    margin-left: auto;
+    cursor: pointer;
+  }
+  .sc-message[data-role="question"] {
+    --ink: var(--warning);
+  }
+  .sc-message:focus {
+    outline: 2px solid color-mix(in srgb, var(--ink) 45%, transparent);
+    outline-offset: 4px;
+    border-radius: 12px;
+  }
+  .sc-qnum {
+    color: var(--ink);
+    font: 11px var(--font-mt);
+    letter-spacing: 0.06em;
+  }
+  .sc-question {
+    margin: 8px 0 0 42px;
+    border-radius: 4px 16px 16px;
+    padding: 14px 16px 0;
+    border: 1px solid color-mix(in srgb, var(--ink) 32%, transparent);
+    background:
+      radial-gradient(
+        ellipse at 98% 0%,
+        color-mix(in srgb, var(--ink) 9%, transparent),
+        transparent 68%
+      ),
+      var(--overlay-03);
+  }
+  .sc-question > ol {
+    display: grid;
+    gap: 6px;
+    margin: 13px 0;
+  }
+  .sc-question > ol > li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--overlay-03);
+  }
+  .sc-question > ol > li > span {
+    display: grid;
+    place-items: center;
+    flex: none;
+    border-radius: 6px;
+    width: 22px;
+    height: 22px;
+    background: var(--glass-3);
+    color: var(--text-secondary);
+    font: 12px var(--font-mt);
+  }
+  .sc-question > ol > li[data-picked="true"] {
+    background: var(--sig-soft);
+    border-color: color-mix(in srgb, var(--sig) 42%, transparent);
+  }
+  .sc-question li[data-picked="true"] > span {
+    color: var(--sig);
+    background: var(--sig-soft);
+  }
+  .sc-question footer {
+    border-top: 1px dashed var(--line-2);
+    margin-top: 12px;
+    padding-block: 4px;
+    min-height: 41px;
+    color: var(--ink);
+  }
+  .sc-question footer button {
+    margin: 0;
+    padding: 4px 0;
+  }
+  .sc-message button.sc-back {
+    margin: 6px 0 0 42px;
+    max-width: calc(100% - 42px);
+    border-radius: 6px;
+    background: var(--overlay-03);
+  }
+  @container (max-width:490px) {
+    .sc-message button.sc-back,
+    .sc-question {
+      margin-left: 0;
+      max-width: 100%;
+    }
+    .sc-question {
+      padding-inline: 12px;
+    }
+    .sc-questions {
+      flex-wrap: wrap;
+    }
+    .sc-message:has(.sc-qnum) header {
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+  }
+}
