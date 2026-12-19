@@ -8,7 +8,7 @@
 .mset-page :is(h2, h3, p) {
   margin: 0;
 }
-.mset-page header,
+.mset-page > header,
 .mset-tools,
 .mset-tools label,
 .mset-storage h3,
@@ -22,19 +22,19 @@
   align-items: center;
   gap: 10px;
 }
-.mset-page header,
+.mset-page > header,
 .mset-actions,
 .mset-save,
 .mset-storage h3,
 .mset-row {
   flex-wrap: wrap;
 }
-.mset-page header,
+.mset-page > header,
 .mset-row,
 .mset-save {
   justify-content: space-between;
 }
-.mset-page h2 {
+.mset-page > header h2 {
   font-size: 26px;
   font-weight: 650;
   letter-spacing: -0.045em;
@@ -377,4 +377,72 @@
   .mset-controls .kit-step {
     width: 148px;
   }
+}
+
+.mset-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mset-nav [role="radiogroup"] {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.mset-worker-layout {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr);
+  align-items: start;
+}
+.mset-worker-layout aside {
+  padding: var(--mset-pad);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 10% 0%, var(--sig-soft), transparent 85%), var(--surface-2);
+}
+.mset-worker-layout aside svg {
+  color: var(--sig);
+}
+.mset-worker-layout aside h3 {
+  font-weight: 600;
+  font-size: 16px;
+}
+.mset-worker-layout aside p {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+@container memory-settings (max-width:790px) {
+  .mset-worker-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mset-worker-layout dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  margin: 18px 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.mset-worker-layout dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mset-worker-layout dd {
+  margin: 0;
+  text-align: end;
+  font: 550 12px var(--font-mt);
+}
+.mset-worker-layout aside p svg {
+  display: inline;
+  vertical-align: text-bottom;
+  margin-inline-end: 4px;
 }

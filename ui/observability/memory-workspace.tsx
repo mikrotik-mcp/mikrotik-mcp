@@ -1,6 +1,7 @@
 import { MemoryNavigation, lastPage } from "./memory-explorer/navigation";
 import { MemoryExplorer, isExplorerView } from "./memory-explorer/explorer";
 import { MemoryJournal } from "./memory-journal";
+import type { SettingsPage } from "./memory-settings";
 import { MemorySettings } from "./memory-settings";
 import { MemoryEngine } from "./memory-engine";
 import { PanelScrollArea } from "./dashboard-scroll";
@@ -487,6 +488,7 @@ export function MemoryView({
   const [page, setPage] = useState<MemoryPage | null>(null);
   const [activity, setActivity] = useState<MemoryActivityEntry[]>([]);
   const [version, setVersion] = useState(0);
+  const [settingsPage, setSettingsPage] = useState<SettingsPage>("general");
   const [tab, setTab] = useState<string>(() =>
     modelsRequested ? "models" : initialSection === "explorer" ? lastPage() : initialSection,
   );
@@ -738,6 +740,7 @@ export function MemoryView({
     if (!enabled && next !== "library" && next !== "models" && next !== "settings") return;
 
     setInitialEntityKind(entityKind);
+    setSettingsPage("general");
     setTab(next);
   };
 
@@ -1281,7 +1284,14 @@ export function MemoryView({
       {tab === "journal" && enabled && (
         <MemoryJournal key={entity} entity={entity} onChange={refresh} />
       )}
-      {tab === "models" && <MemoryEngine onSettings={() => setTab("settings")} />}
+      {tab === "models" && (
+        <MemoryEngine
+          onSettings={(target) => {
+            setSettingsPage(target);
+            setTab("settings");
+          }}
+        />
+      )}
       {tab === "sharing" && (
         <MemorySharing
           key={entity}
@@ -1391,6 +1401,7 @@ export function MemoryView({
       {tab === "settings" &&
         (config ? (
           <MemorySettings
+            initialPage={settingsPage}
             key={`${config.dbPath}:${config.enabled}`}
             config={config}
             revision={version}

@@ -238,6 +238,7 @@ export function SetupPanel({ compact = false, ...controls }: Controls & { compac
     },
   ];
   const active = setup.phase !== "ready";
+  if (!compact && !active && !setup.waiting && !selected.length) return null;
   const headline =
     setup.phase === "downloading"
       ? "Downloading model files"
@@ -250,20 +251,22 @@ export function SetupPanel({ compact = false, ...controls }: Controls & { compac
             : setup.message;
   return (
     <section className="ms-setup" aria-label="Model setup">
-      <div className="ms-pipeline">
-        {steps.map(({ label, detail, icon: Icon, ready, progress }) => (
-          <div key={label} data-ready={ready}>
-            <span className="ms-step-icon">
-              <Icon />
-            </span>
-            <div>
-              <strong>{label}</strong>
-              <small>{detail}</small>
+      {compact && (
+        <div className="ms-pipeline">
+          {steps.map(({ label, detail, icon: Icon, ready, progress }) => (
+            <div key={label} data-ready={ready}>
+              <span className="ms-step-icon">
+                <Icon />
+              </span>
+              <div>
+                <strong>{label}</strong>
+                <small>{detail}</small>
+              </div>
+              {ready ? <CircleCheck /> : progress > 0 ? <b>{progress}%</b> : <Clock3 />}
             </div>
-            {ready ? <CircleCheck /> : progress > 0 ? <b>{progress}%</b> : <Clock3 />}
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
       {(active || setup.waiting || compact) && (
         <div className="ms-status" role="status">
           {setup.manual ? (

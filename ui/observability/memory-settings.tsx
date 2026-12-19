@@ -1,3 +1,7 @@
+import type { Account } from "../../src/observability/subscriptions";
+import { SubscriptionCard } from "./subscription-card";
+import { ProviderPanel } from "./memory-providers";
+import { SourcePicker } from "./source-picker";
 import { useId, useState } from "react";
 import {
   ArrowUpRight,
@@ -5,6 +9,8 @@ import {
   Cpu,
   Database,
   FolderCog,
+  Network,
+  Cable,
   History,
   RotateCcw,
   ScanSearch,
@@ -18,7 +24,7 @@ import {
 } from "../../src/embeddings/settings";
 import type { EngineSettings } from "../../src/embeddings/settings";
 import { NumberInput, TextInput, tipProps } from "./kit";
-import { message, options, useSnapshot } from "./memory-engine";
+import { IndexWorkers, message, options, useSnapshot } from "./memory-engine";
 import type { Snapshot } from "./memory-engine";
 import { saveMemory } from "./memory-editors";
 import {
@@ -29,6 +35,7 @@ import {
   MonitorSearch,
   MonitorSelect,
   MonitorSwitch,
+  Segmented,
 } from "./monitoring-ui";
 import { toast } from "./toast-action";
 import type { MemoryConfig } from "./types";
@@ -39,14 +46,15 @@ const groups = {
   search: { title: "Search & models", icon: ScanSearch },
   journal: { title: "Journal & retention", icon: History },
   privacy: { title: "Privacy & downloads", icon: ShieldCheck },
-  resources: { title: "Resources", icon: Cpu },
+  resources: { title: "Storage & timeouts", icon: FolderCog },
+  workers: { title: "Indexing workers", icon: Cpu },
 };
 type Group = keyof typeof groups;
 
 // Copy and layout live here. Choices, ranges and reset values come from the server schema.
 const fields = {
-  profile: ["search", "Memory profile", "Embed knowledge and queries."],
-  toolProfile: ["search", "Tool profile", "Find tools by meaning."],
+  profile: ["search", "Memory profile", "Embed knowledge and queries.", true],
+  toolProfile: ["search", "Tool profile", "Find tools by meaning.", true],
   mode: ["search", "Retrieval", "Choose hybrid or keyword search."],
   rerank: ["search", "Rerank results", "Refine matches with MS MARCO."],
   images: ["search", "Index images", "Use CLIP for image search.", true],
@@ -74,21 +82,26 @@ const fields = {
     true,
   ],
   workerLimit: [
-    "resources",
+    "workers",
     "Model workers",
-    "Maximum across local models. Indexing adapts to available CPU and RAM. Set 1 for serial processing.",
-    true,
+    "Maximum shared by local models. Set 1 for serial indexing.",
   ],
-  batchSize: ["resources", "Batch size", "Items per indexing batch.", true],
+  batchSize: ["workers", "Batch size", "Records or tools per batch, including external providers."],
   ramMB: [
-    "resources",
+    "workers",
     "Load budget",
-    "Soft limit for loading models. Zero uses host memory estimates only.",
-    true,
+    "Soft limit for loading models. Set 0 to use available memory automatically.",
+    false,
     "MB",
   ],
+  idleSeconds: [
+    "workers",
+    "Unload after",
+    "Release an idle model after this many seconds.",
+    false,
+    "s",
+  ],
   diskMB: ["resources", "Model quota", "Disk budget for local models.", true, "MB"],
-  idleSeconds: ["resources", "Unload after", "Release idle models.", true, "s"],
   timeoutMs: ["resources", "Time budget", "Search timeout in milliseconds.", true, "ms"],
 } satisfies Record<Key, [Group, string, string, boolean?, string?]>;
 const keys = Object.keys(fields) as Key[];
@@ -326,11 +339,63 @@ function Control({
   );
 }
 
-type Props = { config: MemoryConfig; revision: number; onSaved: () => void; onModels: () => void };
-export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
+/** Show which configured indexes can actually consume local worker slots. */
+function WorkerRouting({ data }: { data: Snapshot }) {
+  const { engine } = data;
+  const route = (profile: EngineSettings["profile"], enabled: boolean) => {
+    if (!enabled) return "Off";
+    if (profile === "ollama") return "Ollama";
+    return externalProfile(profile) ? "Provider" : "Local pool";
+  };
+  const memory = route(engine.profile, !!data.index && engine.mode === "hybrid");
+  const tools = route(engine.toolProfile, data.toolSearch);
+  return (
+    <aside>
+      <h3>Index routing</h3>
+      <dl>
+        <dt>
+          <Database size={15} />
+          Memory
+        </dt>
+        <dd>{memory}</dd>
+        <dt>
+          <Network size={15} />
+          Tool catalog
+        </dt>
+        <dd>{tools}</dd>
+      </dl>
+      <p>
+        <Cpu size={15} /> Local models share a worker limit. Free CPU and RAM determine how many can
+        run at once.
+      </p>
+      <p>
+        <Cable size={15} /> Providers and Ollama handle their own requests. Only batch size applies
+        to those routes.
+      </p>
+    </aside>
+  );
+}
+
+export type SettingsPage = "general" | "sources" | "workers";
+type Props = {
+  initialPage?: SettingsPage;
+  config: MemoryConfig;
+  revision: number;
+  onSaved: () => void;
+  onModels: () => void;
+};
+export function MemorySettings({
+  initialPage = "general",
+  config,
+  revision,
+  onSaved,
+  onModels,
+}: Props) {
+  const [page, setPage] = useState<SettingsPage>(initialPage);
+  const general = page === "general";
   const { data, error, refresh } = useSnapshot<Snapshot>(
-    config.enabled ? "engine" : null,
-    false,
+    config.enabled || !general ? "engine" : null,
+    page === "workers",
     revision,
   );
   const [storage, editStorage] = useState(false);
@@ -357,7 +422,7 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
   const term = normalize(query);
   const matches = keys.filter((k) => {
     const [group, label, hint, extra] = fields[k];
-    if (!term) return advanced || !extra;
+    if (!term) return group === "workers" ? page === "workers" : advanced || !extra;
     return normalize(`memory.${k} ${groups[group].title} ${label} ${hint}`).includes(term);
   });
   const external = changed.some(
@@ -465,7 +530,25 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
     <div className="mset-page">
       <header>
         <h2>Settings</h2>
-        {config.enabled && (
+        <MonitorButton disabled={dirty || busy} variant="ghost" onClick={onModels}>
+          Models &amp; indexes <ArrowUpRight />
+        </MonitorButton>
+      </header>
+      <div className="mset-nav">
+        <Segmented<SettingsPage>
+          label="Memory settings"
+          value={page}
+          onChange={(next) => {
+            search("");
+            setPage(next);
+          }}
+          options={[
+            { label: "General", value: "general" },
+            { label: "Embedding sources", value: "sources" },
+            { label: "Workers", value: "workers" },
+          ]}
+        />
+        {general && config.enabled && (
           <div className="mset-tools">
             <MonitorSearch
               label="Filter preferences"
@@ -479,37 +562,36 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
             </label>
           </div>
         )}
-      </header>
-      <section className="mset-storage" data-enabled={config.enabled}>
-        <MemoryStack />
-        <div>
-          <div className="mset-eyebrow">
-            <Database size={14} />
-            Local storage
+      </div>
+      {general && (
+        <section className="mset-storage" data-enabled={config.enabled}>
+          <MemoryStack />
+          <div>
+            <div className="mset-eyebrow">
+              <Database size={14} />
+              Local storage
+            </div>
+            <h3>
+              Knowledge memory <span>{config.enabled ? "Enabled" : "Disabled"}</span>
+            </h3>
+            <code dir="ltr">{config.dbPath}</code>
+            <div className="mset-actions">
+              <MonitorButton
+                disabled={dirty || busy}
+                title={dirty ? "Save or discard engine changes first" : undefined}
+                icon={<FolderCog />}
+                onClick={() => editStorage(true)}
+              >
+                Manage storage
+              </MonitorButton>
+            </div>
           </div>
-          <h3>
-            Knowledge memory <span>{config.enabled ? "Enabled" : "Disabled"}</span>
-          </h3>
-          <code dir="ltr">{config.dbPath}</code>
-          <div className="mset-actions">
-            <MonitorButton
-              disabled={dirty || busy}
-              title={dirty ? "Save or discard engine changes first" : undefined}
-              icon={<FolderCog />}
-              onClick={() => editStorage(true)}
-            >
-              Manage storage
-            </MonitorButton>
-            <MonitorButton disabled={dirty || busy} variant="ghost" onClick={onModels}>
-              Models &amp; indexes <ArrowUpRight />
-            </MonitorButton>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
       {storage && (
         <StorageEditor config={config} onSaved={onSaved} close={() => editStorage(false)} />
       )}
-      {config.enabled && (
+      {(config.enabled || !general || draft) && (
         <>
           {error ? (
             <MonitorNote tone="bad" role="alert">
@@ -523,7 +605,31 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
           )}
           {data && (
             <>
-              {matches.length ? (
+              {page === "sources" ? (
+                dirty ? (
+                  <MonitorNote tone="warn">
+                    Save or discard your pending changes before switching embedding sources.
+                  </MonitorNote>
+                ) : (
+                  <>
+                    <SourcePicker data={data} refresh={refresh}>
+                      <div className="me-columns">
+                        <Plan provider="ChatGPT" />
+                        <Plan provider="Claude" />
+                      </div>
+                    </SourcePicker>
+                    <ProviderPanel data={data} refresh={refresh} />
+                  </>
+                )
+              ) : page === "workers" ? (
+                <>
+                  <IndexWorkers data={data} onRefresh={refresh} />
+                  <div className="mset-worker-layout">
+                    {section("workers")}
+                    <WorkerRouting data={data} />
+                  </div>
+                </>
+              ) : !config.enabled ? null : matches.length ? (
                 <div className="mset-grid">
                   <div>
                     {section("search")}
@@ -533,6 +639,7 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
                     {section("journal")}
                     {!expanded && section("privacy")}
                     {section("resources")}
+                    {term && section("workers")}
                   </div>
                 </div>
               ) : (
@@ -632,4 +739,9 @@ export function MemorySettings({ config, revision, onSaved, onModels }: Props) {
       )}
     </div>
   );
+}
+
+function Plan({ provider }: { provider: Account["provider"] }) {
+  const snapshot = useSnapshot<Account>(`subscription?provider=${provider}`, false);
+  return <SubscriptionCard provider={provider} {...snapshot} />;
 }

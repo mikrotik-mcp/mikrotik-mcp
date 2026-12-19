@@ -2,8 +2,7 @@
   .me-stack,
   .me-columns,
   .me-grid,
-  .me-card,
-  .me-metrics {
+  .me-card {
     display: grid;
     min-width: 0;
     gap: 14px;
@@ -18,7 +17,6 @@
   }
   .me-line,
   .me-actions,
-  .me-health,
   .me-status {
     display: flex;
     align-items: center;
@@ -32,21 +30,6 @@
   .me-actions {
     gap: 6px;
     margin-top: auto;
-  }
-  .me-health {
-    padding: 10px 0 16px;
-    gap: 24px;
-  }
-  .me-metrics {
-    flex: 1;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 18px;
-  }
-  .me-metrics strong {
-    display: block;
-    font: 600 16px var(--font-mt);
-    margin-top: 5px;
-    font-variant-numeric: tabular-nums;
   }
   .me-stack small,
   .me-card code,
@@ -135,9 +118,6 @@
     .memory-workspace .monitor-tab {
       padding-inline: 7px;
       font-size: 12px;
-    }
-    .me-metrics {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (prefers-reduced-motion: no-preference) {

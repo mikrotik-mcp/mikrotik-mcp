@@ -1,9 +1,12 @@
 import type { Provider } from "./memory-providers";
-import { SourcePicker } from "./source-picker";
-import { ProviderPanel } from "./memory-providers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
+  Network,
+  SlidersHorizontal,
+  Cable,
+  HardDrive,
+  MemoryStick,
   Box,
   Cpu,
   Database,
@@ -32,8 +35,6 @@ import {
 } from "./monitoring-ui";
 import { toast } from "./toast-action";
 import "./memory-engine.css";
-import { SubscriptionCard } from "./subscription-card";
-import type { Account } from "../../src/observability/subscriptions";
 
 export type Model = {
   key: LocalProfile;
@@ -147,37 +148,137 @@ export function useSnapshot<T>(path: string | null, live = true, revision = 0) {
   }, [refresh, live, path, revision, cancel]);
   return { data, error, refresh };
 }
-function IndexWorkers({ resources }: { resources: NonNullable<Snapshot["resources"]> }) {
-  const { memory, tools, idle, cores, limit, available } = resources;
+export function IndexWorkers({
+  data,
+  onConfigure,
+  onRefresh,
+}: {
+  data: Snapshot;
+  onConfigure?: () => void;
+  onRefresh?: () => void;
+}) {
+  const { resources } = data;
   return (
-    <div className="ms-workers" aria-label="Local indexing" role="group">
-      <strong>
-        <Cpu size={15} /> Auto · {memory + tools}/{limit} workers
-      </strong>
-      <span className="ms-worker-slots" aria-hidden="true">
-        {Array.from({ length: limit }, (_, i) => (
-          <i key={i} data-job={i < memory ? "memory" : i < memory + tools ? "tools" : "idle"} />
-        ))}
-      </span>
-      <span>
-        Memory {memory} · Catalog {tools}
-      </span>
-      <span className="ms-idle-cpu">
-        Idle CPU {idle.toFixed(1)}/{cores} cores
-      </span>
-      <span>Available RAM ≈ {mb(available)}</span>
+    <section className="ms-host" aria-label="Local indexing">
+      <div className="ms-host-title">
+        <h3>
+          <Cpu size={17} />
+          Local workers
+        </h3>
+        {onConfigure && (
+          <MonitorButton size="sm" icon={<SlidersHorizontal />} onClick={onConfigure}>
+            Worker settings
+          </MonitorButton>
+        )}
+        {onRefresh && (
+          <MonitorButton size="sm" icon={<RefreshCw />} onClick={onRefresh}>
+            Refresh
+          </MonitorButton>
+        )}
+      </div>
+      <div className="ms-telemetry">
+        {resources && (
+          <>
+            <div className="ms-pool">
+              <strong>
+                Auto · {resources.memory + resources.tools}/{resources.limit} workers
+              </strong>
+              <span className="ms-worker-slots" aria-hidden="true">
+                {Array.from(
+                  { length: Math.max(resources.limit, resources.memory + resources.tools) },
+                  (_, i) => (
+                    <i
+                      key={i}
+                      data-job={
+                        i < resources.memory
+                          ? "memory"
+                          : i < resources.memory + resources.tools
+                            ? "tools"
+                            : "idle"
+                      }
+                    />
+                  ),
+                )}
+              </span>
+              <small>
+                Memory {resources.memory} · Catalog {resources.tools}
+              </small>
+            </div>
+            <div>
+              <small>Idle CPU </small>
+              <strong>
+                {resources.idle.toFixed(1)}/{resources.cores} cores
+              </strong>
+              <meter
+                min={0}
+                max={resources.cores}
+                value={resources.idle}
+                aria-label="Idle CPU cores"
+              />
+            </div>
+            <div>
+              <small>
+                <MemoryStick size={14} />
+                Available RAM{" "}
+              </small>
+              <strong>≈ {mb(resources.available)}</strong>
+            </div>
+          </>
+        )}
+        <div>
+          <small>Host process</small>
+          <strong>{mb(data.rss)}</strong>
+        </div>
+        <div>
+          <small>
+            <HardDrive size={14} />
+            Disk free
+          </small>
+          <strong>{data.free != null ? mb(data.free) : "—"}</strong>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Coverage is independent of readiness. An empty index has no measurable percentage. */
+function Coverage({ label, done, total }: { label: string; done: number; total: number }) {
+  const ratio = total > 0 ? Math.min(1, Math.max(0, done / total)) : null;
+  return (
+    <div
+      className="ms-dial"
+      role="img"
+      aria-label={total > 0 ? `${label}: ${done} of ${total}` : `${label}: no total`}
+    >
+      <svg viewBox="0 0 100 100" aria-hidden="true" fill="none">
+        <circle
+          cx="50"
+          cy="50"
+          r="46"
+          stroke="currentColor"
+          opacity=".55"
+          strokeWidth="5"
+          pathLength="120"
+          strokeDasharray=".6 1.4"
+        />
+        <circle cx="50" cy="50" r="38" stroke="var(--line-2)" strokeWidth="5" />
+        <circle
+          cx="50"
+          cy="50"
+          r="38"
+          stroke="currentColor"
+          strokeWidth="5"
+          pathLength="100"
+          strokeDasharray="100"
+          strokeDashoffset={100 - (ratio ?? 0) * 100}
+          transform="rotate(-90 50 50)"
+        />
+      </svg>
+      <strong>{ratio === null ? "—" : `${Math.floor((done * 100) / total)}%`}</strong>
     </div>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div>
-      <small>{label}</small>
-      <strong>{value}</strong>
-    </div>
-  );
-}
 function useModelActions(data: Snapshot | undefined, refresh: () => Promise<void>) {
   const [busy, setBusy] = useState<Partial<Record<LocalProfile | "index", string>>>({});
   const pending = useRef(new Set<string>());
@@ -294,7 +395,11 @@ export function MemoryStartup({
   );
 }
 
-export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
+export function MemoryEngine({
+  onSettings,
+}: {
+  onSettings?: (page: "sources" | "workers") => void;
+}) {
   const { data, error, refresh } = useSnapshot<Snapshot>("engine");
   const { busy, confirmation, confirmModel, tests, run } = useModelActions(data, refresh);
   const [checking, setChecking] = useState<LocalProfile | "all">();
@@ -361,165 +466,229 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
   const overQuota = addedBytes > 0 && bytes + reserved + addedBytes > quota;
   return (
     <section className="me-stack ms-page">
-      <MonitorPanel
-        title="Models & indexes"
-        description="Retrieval health"
-        extra={
-          <div className="me-actions">
-            {data.setup && (
-              <StatusBadge
-                tone={
-                  data.setup.waiting ? "warn" : data.setup.phase === "ready" ? "good" : "default"
-                }
-              >
-                {data.setup.waiting
-                  ? "Calls waiting"
-                  : data.setup.phase === "ready"
-                    ? "Ready"
-                    : "Setup needed"}
-              </StatusBadge>
-            )}
-            <MonitorButton icon={<RefreshCw />} onClick={() => void refresh()}>
-              Refresh
-            </MonitorButton>
-          </div>
-        }
-      >
-        <SetupPanel data={data} busy={busy} run={run} />
-        {data.resources && <IndexWorkers resources={data.resources} />}
-        <div className="me-health">
-          <div className="me-metrics">
-            <Metric label={building ? "Building" : "Indexed"} value={focus?.indexed ?? 0} />
-            <Metric label="Pending" value={focus?.pending ?? 0} />
-            <Metric label="Failed" value={focus?.failed ?? 0} />
-            <Metric
-              label="Oldest job"
-              value={
-                focus?.oldest
-                  ? `${Math.max(0, Math.round(((index?.sampledAt ?? focus.oldest) - focus.oldest) / 1000))} s`
-                  : "—"
-              }
-            />
-            <Metric label="Vector p50" value={index?.p50 != null ? `${index.p50} ms` : "—"} />
-            <Metric label="Vector p95" value={index?.p95 != null ? `${index.p95} ms` : "—"} />
-            <Metric label="Host process" value={mb(data.rss)} />
-            <Metric label="Disk free" value={data.free ? mb(data.free) : "—"} />
-          </div>
-        </div>
-        {index && !data.setup?.waiting && (!index.ready || engine.mode === "lexical") && (
-          <MonitorNote tone="warn">
-            {engine.mode === "lexical"
-              ? "Lexical mode is selected."
-              : "Selected provider is unavailable. Install its model or check the provider configuration."}{" "}
-            Keyword search remains available.
-          </MonitorNote>
+      <header className="ms-heading">
+        <h2>Models &amp; indexes</h2>
+        {data.setup && (
+          <StatusBadge
+            tone={data.setup.waiting ? "warn" : data.setup.phase === "ready" ? "good" : "default"}
+          >
+            {data.setup.waiting
+              ? "Calls waiting"
+              : data.setup.phase === "ready"
+                ? "Ready"
+                : "Setup needed"}
+          </StatusBadge>
         )}
-      </MonitorPanel>
+        <MonitorButton icon={<RefreshCw />} onClick={() => void refresh()}>
+          Refresh
+        </MonitorButton>
+
+        {onSettings && (
+          <MonitorButton icon={<Cable />} onClick={() => onSettings("sources")}>
+            Embedding sources
+          </MonitorButton>
+        )}
+      </header>
+      <SetupPanel data={data} busy={busy} run={run} />
+      {index && !data.setup?.waiting && (!index.ready || engine.mode === "lexical") && (
+        <MonitorNote tone="warn">
+          {engine.mode === "lexical"
+            ? "Lexical mode is selected."
+            : "Selected provider is unavailable. Install its model or check the provider configuration."}{" "}
+          Keyword search remains available.
+        </MonitorNote>
+      )}
       <div className="me-columns">
-        <MonitorPanel
-          title="Memory index"
-          extra={
-            <StatusBadge tone={index?.serving ? "good" : "default"}>
-              {index ? `Serving · ${profileName(index.serving ?? "lexical")}` : "Disabled"}
+        <article className="ms-index">
+          <div className="ms-index-head">
+            <h3>
+              <Database size={17} />
+              Memory index
+            </h3>
+            <StatusBadge
+              tone={index?.paused ? "warn" : index?.serving ? "good" : "default"}
+              pulse={!!index?.busy}
+            >
+              {!index
+                ? "Disabled"
+                : index.paused
+                  ? "Paused"
+                  : index.busy
+                    ? "Processing"
+                    : building
+                      ? "Building"
+                      : index.serving
+                        ? "Serving"
+                        : "Lexical"}
             </StatusBadge>
-          }
-          description={
-            index?.paused
-              ? "Paused"
-              : index?.busy
-                ? "Processing a batch"
-                : index?.lastBatchPerSecond
-                  ? `Last batch · ${index.lastBatchPerSecond} records/s`
-                  : "Persistent SQLite queue"
-          }
-        >
-          <div className="me-stack">
-            {index?.generations.map((g) => (
-              <div key={g.id}>
-                <div className="me-line">
-                  <span className="me-actions">
-                    #{g.id} · {profileName(g.profile)} · {g.state}
-                    {g.state === "previous" && (
-                      <MonitorButton
-                        size="sm"
-                        variant="ghost"
-                        icon={<Trash2 />}
-                        disabled={!!busy.index}
-                        onClick={() => selectIndex(g.id)}
-                      >
-                        Delete index
-                      </MonitorButton>
-                    )}
-                  </span>
-                  <code>
-                    {g.indexed} / {g.indexed + g.pending}
-                  </code>
-                </div>
-                <Meter
-                  label={`Memory index ${g.id}`}
-                  done={g.indexed}
-                  total={g.indexed + g.pending}
-                />
-              </div>
-            ))}
-            {!!index && (
-              <div className="me-actions">
-                {[
-                  "rebuild",
-                  index.paused ? "resume" : "pause",
-                  ...(building ? ["cancel"] : []),
-                  ...(index.generations.some((x) => x.failed) ? ["retry"] : []),
-                  ...(previous && !building ? ["rollback"] : []),
-                ].map((a) => (
-                  <MonitorButton
-                    key={a}
-                    disabled={!!busy.index || engine.mode === "lexical"}
-                    onClick={() => void run(a)}
-                  >
-                    {a[0].toUpperCase() + a.slice(1)}
-                  </MonitorButton>
-                ))}
-              </div>
-            )}
-            {!index && "Enable knowledge memory to index notes."}
           </div>
-        </MonitorPanel>
-        <MonitorPanel title="Tool catalog" description="Independent index for find_tools">
-          <div className="me-stack">
+          <div className="ms-readout">
+            <Coverage
+              label="Memory index"
+              done={focus?.indexed ?? 0}
+              total={focus ? focus.indexed + focus.pending : 0}
+            />
             <div>
-              <div className="me-line">
+              {focus ? (
+                <>
+                  <div className="ms-total">
+                    <strong>{focus.indexed}</strong> / {focus.indexed + focus.pending} records
+                  </div>
+                  <b>
+                    #{focus.id} · {profileName(focus.profile)} · {focus.state}
+                  </b>
+                </>
+              ) : index ? (
+                "No vector index"
+              ) : (
+                "Enable knowledge memory to index notes."
+              )}
+              {index?.serving && index.serving !== focus?.profile && (
+                <small>Serving · {profileName(index.serving)}</small>
+              )}
+              {!!index?.lastBatchPerSecond && (
+                <small>Last batch · {index.lastBatchPerSecond} records/s</small>
+              )}
+            </div>
+          </div>
+          {index && (
+            <div className="ms-queue">
+              {focus && (
+                <>
+                  <span>
+                    Pending <b>{focus.pending}</b>
+                  </span>
+                  <span>
+                    Failed <b data-failed={!!focus.failed}>{focus.failed}</b>
+                  </span>
+                  {!!focus.oldest && (
+                    <span>
+                      Oldest job{" "}
+                      <b>{Math.max(0, Math.round((index.sampledAt - focus.oldest) / 1000))} s</b>
+                    </span>
+                  )}
+                </>
+              )}
+              {index.p50 != null && (
                 <span>
-                  {profileName(tools.profile ?? engine.toolProfile)} ·{" "}
-                  {data.toolSearch ? tools.status : "disabled"}
+                  Vector p50 <b>{index.p50} ms</b>
+                </span>
+              )}
+              {index.p95 != null && (
+                <span>
+                  p95 <b>{index.p95} ms</b>
+                </span>
+              )}
+            </div>
+          )}
+          {index?.generations
+            .filter((g) => g !== focus)
+            .map((g) => (
+              <div className="ms-generation" key={g.id}>
+                <span>
+                  #{g.id} · {profileName(g.profile)} · {g.state}
                 </span>
                 <code>
-                  {tools.done} / {tools.total}
+                  {g.indexed} / {g.indexed + g.pending}
                 </code>
+                {g.state === "previous" && (
+                  <MonitorButton
+                    size="sm"
+                    variant="ghost"
+                    icon={<Trash2 />}
+                    disabled={!!busy.index}
+                    onClick={() => selectIndex(g.id)}
+                  >
+                    Delete index
+                  </MonitorButton>
+                )}
               </div>
-              <Meter label="Tool index" done={tools.done} total={tools.total} />
-              {!!tools.reused && <small>{tools.reused} tools restored from cache</small>}
-            </div>
+            ))}
+          {!!index && (
             <div className="me-actions">
-              <MonitorButton
-                disabled={!!busy.index || !data.toolSearch || tools.status === "building"}
-                onClick={() => void run("tools")}
-              >
-                Rebuild catalog
-              </MonitorButton>
-              <MonitorButton variant="ghost" onClick={onSettings}>
-                Change profiles
-              </MonitorButton>
+              {[
+                "rebuild",
+                index.paused ? "resume" : "pause",
+                ...(building ? ["cancel"] : []),
+                ...(index.generations.some((x) => x.failed) ? ["retry"] : []),
+                ...(previous && !building ? ["rollback"] : []),
+              ].map((a) => (
+                <MonitorButton
+                  key={a}
+                  disabled={!!busy.index || engine.mode === "lexical"}
+                  onClick={() => void run(a)}
+                >
+                  {a[0].toUpperCase() + a.slice(1)}
+                </MonitorButton>
+              ))}
+            </div>
+          )}
+          {!index && "Enable knowledge memory to index notes."}
+        </article>
+        <article className="ms-index ms-tools">
+          <div className="ms-index-head">
+            <h3>
+              <Network size={17} />
+              Tool catalog
+            </h3>
+            <StatusBadge
+              tone={
+                !data.toolSearch
+                  ? "default"
+                  : tools.status === "ready"
+                    ? "good"
+                    : tools.status === "failed"
+                      ? "bad"
+                      : "default"
+              }
+              pulse={data.toolSearch && tools.status === "building"}
+            >
+              {data.toolSearch
+                ? tools.status.charAt(0).toUpperCase() + tools.status.slice(1)
+                : "Disabled"}
+            </StatusBadge>
+          </div>
+          <div className="ms-readout">
+            <Coverage
+              label="Tool index"
+              done={tools.done}
+              total={data.toolSearch ? tools.total : 0}
+            />
+            <div>
+              <div className="ms-total">
+                {data.toolSearch ? (
+                  <>
+                    <strong>{tools.done}</strong> / {tools.total} tools
+                  </>
+                ) : (
+                  "Tool search disabled"
+                )}
+              </div>
+              <b>{profileName(tools.profile ?? engine.toolProfile)}</b>
             </div>
           </div>
-        </MonitorPanel>
+          <div className="ms-queue">
+            <code>find_tools</code>
+            {data.toolSearch && !!tools.reused && (
+              <span>
+                <b>{tools.reused}</b> restored from cache
+              </span>
+            )}
+          </div>
+          <div className="me-actions">
+            <MonitorButton
+              disabled={!!busy.index || !data.toolSearch || tools.status === "building"}
+              onClick={() => void run("tools")}
+            >
+              Rebuild catalog
+            </MonitorButton>
+          </div>
+        </article>
       </div>
-      <SourcePicker data={data} refresh={refresh}>
-        <div className="me-columns">
-          <Plan provider="ChatGPT" />
-          <Plan provider="Claude" />
-        </div>
-      </SourcePicker>
-      <ProviderPanel data={data} refresh={refresh} />
+      <IndexWorkers
+        data={data}
+        onConfigure={onSettings ? () => onSettings("workers") : undefined}
+      />
       <MonitorPanel
         title="Local models"
         description="Quantized ONNX · CPU · Verified SHA-256. Import reads the host’s models/imports/<profile> folder."
@@ -532,7 +701,14 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
       >
         <div className="ms-versions">
           <div className="me-line">
-            <strong>Model revisions</strong>
+            {data.setup?.required.length ? (
+              <span className="me-status">
+                <ShieldCheck />
+                {data.setup.required.length - data.setup.missing.length} of{" "}
+                {data.setup.required.length} required{" "}
+                {data.setup.required.length === 1 ? "file" : "files"} installed
+              </span>
+            ) : null}
             <div className="me-actions">
               <MonitorButton
                 size="sm"
@@ -586,7 +762,7 @@ export function MemoryEngine({ onSettings }: { onSettings?: () => void }) {
               },
             ]}
           />
-          <span>
+          <span data-over={bytes > quota}>
             Model storage · {quota ? Math.round((bytes * 100) / quota) : 0}% of {engine.diskMB} MiB
           </span>
         </div>
@@ -932,9 +1108,4 @@ function RevisionInfo({
       )}
     </div>
   );
-}
-
-function Plan({ provider }: { provider: Account["provider"] }) {
-  const snapshot = useSnapshot<Account>(`subscription?provider=${provider}`, false);
-  return <SubscriptionCard provider={provider} {...snapshot} />;
 }

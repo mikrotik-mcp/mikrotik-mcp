@@ -162,7 +162,7 @@ test("settings expose each engine field once, find advanced keys and stage reset
   await render();
   await click(button("Settings"));
   expect(button("Storage & engine")).toBeUndefined();
-  expect(host.querySelectorAll(".mset-row")).toHaveLength(8);
+  expect(host.querySelectorAll(".mset-row")).toHaveLength(6);
   const filter = host.querySelector<HTMLInputElement>('[aria-label="Filter preferences"]')!;
   await fill(filter, "memory.diskMB");
   expect(host.querySelectorAll(".mset-row")).toHaveLength(1);
@@ -170,6 +170,9 @@ test("settings expose each engine field once, find advanced keys and stage reset
   await fill(filter, "");
   await click(host.querySelector<HTMLElement>('[aria-label="Show advanced"]')!);
   const names = Array.from(host.querySelectorAll(".mset-label code"), (el) => el.textContent);
+  await click(button("Workers"));
+  names.push(...Array.from(host.querySelectorAll(".mset-label code"), (el) => el.textContent));
+  await click(button("General"));
   expect(names.sort()).toEqual(
     Object.keys(defaults)
       .map((k) => `memory.${k}`)
@@ -213,10 +216,12 @@ test("engine review validates numeric fields and preserves drafts on version con
   await render();
   await click(button("Settings"));
   await click(host.querySelector<HTMLElement>('[aria-label="Show advanced"]')!);
+  await click(button("Workers"));
   const workers = host.querySelector<HTMLInputElement>('[aria-label="Model workers"]')!;
   await fill(workers, "2.5");
   expect(button("Review changes").disabled).toBe(true);
   await fill(workers, "3");
+  await click(button("General"));
   await click(host.querySelector<HTMLElement>('[aria-label="Increase Minimum match"]')!);
   await click(button("Review changes"));
   expect(document.body.textContent).toContain("35% → 36%");
@@ -231,7 +236,8 @@ test("engine review validates numeric fields and preserves drafts on version con
   );
   expect(document.body.textContent).toContain("Settings changed. Reload before saving.");
   await click(button("Cancel"));
-  expect(workers.value).toBe("3");
+  await click(button("Workers"));
+  expect(host.querySelector<HTMLInputElement>('[aria-label="Model workers"]')!.value).toBe("3");
 });
 test("refresh cancels a stale engine request without rebasing unsaved changes", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
@@ -438,6 +444,59 @@ test("verification outside Needs review does not advance to a different record",
   expect(document.querySelector(".memory-detail-content")!.textContent).toBe("Review memory 1");
   expect(postJson).toHaveBeenCalledTimes(1);
   expect(button("Verify & next")).toBeUndefined();
+});
+
+test("catalog settings stay accessible without memory and identify provider work outside the pool", async () => {
+  enabled = false;
+  vi.stubGlobal("WebSocket", undefined);
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) =>
+    path === "/api/memory/engine"
+      ? {
+          engine: { ...defaults, toolProfile: "openai", allowCloudTools: true },
+          models: [],
+          index: null,
+          toolSearch: true,
+          tools: { status: "building", done: 51, total: 100 },
+          rss: 1,
+        }
+      : original(path, signal),
+  );
+  await render();
+  await click(button("Models & indexes"));
+  expect(host.querySelector('[aria-label="Tool index: 51 of 100"] strong')?.textContent).toBe(
+    "51%",
+  );
+  expect(host.querySelector('[aria-label="Memory index: no total"] strong')?.textContent).toBe("—");
+  await click(button("Worker settings"));
+  expect(
+    Array.from(host.querySelectorAll(".mset-worker-layout dd"), (el) => el.textContent),
+  ).toEqual(["Off", "Provider"]);
+  await click(button("Embedding sources"));
+  expect(button("Add provider")).toBeTruthy();
+  expect(postJson).not.toHaveBeenCalled();
+});
+
+test("worker shortcut opens editable limits and keeps source changes separate from pending edits", async () => {
+  vi.stubGlobal("WebSocket", undefined);
+  await render();
+  await click(button("Models & indexes"));
+  await click(button("Worker settings"));
+  expect(host.querySelectorAll(".mset-row")).toHaveLength(4);
+  expect(host.textContent).toContain("Auto · 2/3 workers");
+  await fill(host.querySelector<HTMLInputElement>('[aria-label="Model workers"]')!, "1");
+  await fill(host.querySelector<HTMLInputElement>('[aria-label="Batch size"]')!, "12");
+  await click(button("Embedding sources"));
+  expect(host.textContent).toContain("Save or discard");
+  expect(button("Add provider")).toBeUndefined();
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Review changes"));
+  await click(button("Save engine settings"));
+  expect(postJson).toHaveBeenCalledExactlyOnceWith("/api/memory/engine", {
+    version: "demo",
+    engine: { ...defaults, profile: "mini", toolProfile: "mini", workerLimit: 1, batchSize: 12 },
+  });
+  expect(button("Add provider")).toBeTruthy();
 });
 
 test("memory administration distinguishes unavailable vectors from an empty journal", async () => {
@@ -1790,25 +1849,34 @@ test("empty error windows are distinct from request failures and can be refreshe
 test("verified external models require explicit consent before routing both indexes", async () => {
   vi.stubGlobal("WebSocket", undefined);
   const profile = `custom:${"f".repeat(64)}`;
-  vi.mocked(api).mockImplementation(async () => ({
-    engine: { ...defaults, profile: "bge", toolProfile: "bge" },
-    version: "fixture",
-    models: [],
-    providers: [
-      {
-        id: "fixture",
-        name: "Lab",
-        url: "https://example.test/v1",
-        models: ["chat", "embed-large"],
-        verified: [{ model: "embed-large", dim: 3072, profile }],
-      },
-    ],
-    tools: { status: "ready", done: 1, total: 1 },
-    index: null,
-    toolSearch: true,
-    rss: 1,
-  }));
-  await act(async () => root.render(h(MemoryEngine, {})));
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, signal) =>
+    path !== "/api/memory/engine"
+      ? original(path, signal)
+      : {
+          engine: { ...defaults, profile: "bge", toolProfile: "bge" },
+          version: "fixture",
+          models: [],
+          providers: [
+            {
+              id: "fixture",
+              name: "Lab",
+              url: "https://example.test/v1",
+              models: ["chat", "embed-large"],
+              verified: [{ model: "embed-large", dim: 3072, profile }],
+            },
+          ],
+          tools: { status: "ready", done: 1, total: 1 },
+          index: null,
+          toolSearch: true,
+          rss: 1,
+        },
+  );
+  await render();
+  await click(button("Models & indexes"));
+  expect(button("Add provider")).toBeUndefined();
+  await click(button("Embedding sources"));
+  expect(button("Add provider")).toBeTruthy();
   expect(host.textContent).toContain("1 OF 2 MODELS");
   await click(button("Show all"));
   expect(host.textContent).toContain("2 OF 2 MODELS");
