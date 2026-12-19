@@ -1,3 +1,4 @@
+import type { Legend } from "./memory-explorer/journal";
 import type { ToolEvent } from "./types";
 
 export type FeedWindow = "30m" | "24h" | "all";
@@ -107,4 +108,67 @@ export function reportText(s: FeedSummary, scope: string, at: number) {
       ),
     ]),
   ].join("\n");
+}
+
+export type CallTrack = "device" | "result";
+const midnight = (ts: number) => new Date(ts).setHours(0, 0, 0, 0);
+const bucket = (ts: number, minutes: number) =>
+  ts - (new Date(ts).getMinutes() % minutes) * minute - (ts % minute);
+
+/** Group only rendered calls so every density target is reachable and range selection stays in order. */
+export function callJournal(rows: ToolEvent[], devices: string[], track: CallTrack) {
+  const first = rows[0]?.ts ?? 0,
+    last = rows.at(-1)?.ts ?? 0;
+  const interval: "day" | "hour" | "5 min" =
+    midnight(first) !== midnight(last)
+      ? "day"
+      : bucket(first, 60) !== bucket(last, 60)
+        ? "hour"
+        : "5 min";
+  const names = new Set(rows.flatMap(({ device }) => (device ? [device] : [])));
+  // Keep the dashboard's device order even as calls arrive. Reserve one lane for overflow.
+  const ordered = [...new Set([...devices, ...Array.from(names).sort()])];
+  const named = ordered.filter((d) => names.has(d)).slice(0, 8);
+  const colors = new Set<number>();
+  const lanes: Legend[] =
+    track === "result"
+      ? [
+          { key: "ok", label: "OK", color: "var(--success)", count: 0 },
+          { key: "error", label: "Failed", color: "var(--destructive)", count: 0 },
+        ]
+      : named.map((d) => {
+          let color = ordered.indexOf(d) % 10;
+          while (colors.has(color)) color = (color + 1) % 10;
+          colors.add(color);
+          return { key: d, label: d, color: `var(--entity-${color + 1})`, count: 0 };
+        });
+  const other = {
+    key: "",
+    label: names.size > named.length ? "Other" : "No device",
+    color: "var(--muted-foreground)",
+    count: 0,
+  };
+  const groups: {
+    stamp: number;
+    count: number;
+    distribution: Map<Legend, number>;
+    entries: { event: ToolEvent; lane: Legend }[];
+  }[] = [];
+  for (const event of rows) {
+    const stamp =
+      interval === "day" ? midnight(event.ts) : bucket(event.ts, interval === "hour" ? 60 : 5);
+    if (groups.at(-1)?.stamp !== stamp)
+      groups.push({ stamp, count: 0, distribution: new Map(), entries: [] });
+    const group = groups.at(-1)!;
+    const lane =
+      track === "result"
+        ? lanes[event.isError ? 1 : 0]
+        : (lanes[named.indexOf(event.device ?? "")] ?? other);
+    lane.count++;
+    group.count++;
+    group.distribution.set(lane, (group.distribution.get(lane) ?? 0) + 1);
+    group.entries.push({ event, lane });
+  }
+  if (other.count) lanes.push(other);
+  return { groups, interval, lanes: lanes.filter((lane) => lane.count) };
 }

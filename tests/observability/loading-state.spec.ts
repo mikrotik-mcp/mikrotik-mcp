@@ -5,7 +5,7 @@ import { expect, test } from "vite-plus/test";
 import { LoadingState } from "../../ui/observability/loading-state";
 
 /** Loading previews must never become interactive or masquerade as real router data. */
-test.each(["table", "cards", "chart", "form"] as const)(
+test.each(["table", "cards", "chart", "form", "feed"] as const)(
   "%s skeleton has an accessible status and no interactive sample data",
   async (layout) => {
     const host = document.createElement("div");
@@ -19,6 +19,20 @@ test.each(["table", "cards", "chart", "form"] as const)(
       expect(host.textContent).toContain("Loading network");
       expect(host.querySelector("[aria-hidden=true]")).not.toBeNull();
       expect(host.querySelector("button, input, a, select")).toBeNull();
+      if (layout === "feed") {
+        for (const selector of [
+          ".fr-dial",
+          ".fr-signal",
+          ".fr-ranks",
+          ".fr-bookmarks",
+          ".live-feed-filters",
+          ".jt-toolbar",
+          ".jt-density",
+          ".cj-row",
+        ]) {
+          expect(host.querySelector(selector), selector).not.toBeNull();
+        }
+      }
       await act(async () => root.render(createElement("p", null, "No results")));
       expect(host.querySelector("[skullet-loading]")).toBeNull();
       expect(host.textContent).toBe("No results");

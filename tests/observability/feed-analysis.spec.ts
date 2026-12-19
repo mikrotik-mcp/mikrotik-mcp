@@ -2,6 +2,7 @@ import { withoutVeyr } from "../../ui/observability/feed-veyr";
 import { expect, test } from "vite-plus/test";
 import {
   callBuckets,
+  callJournal,
   mergeFeed,
   reportText,
   summarizeCalls,
@@ -163,4 +164,45 @@ test("matches concurrent legacy Veyr discovery only around a conntrack poll", ()
       { ...describe, clientSource: "veyr" },
     ]),
   ).toEqual([]);
+});
+
+test("journal density follows local time and never changes range selection order", () => {
+  const local = (day: number, hour: number, minute: number) =>
+    new Date(2026, 11, day, hour, minute, 17).getTime();
+  const calls = [
+    event(4, { ts: local(19, 14, 12), device: "b" }),
+    event(3, { ts: local(19, 14, 9), device: "a", isError: true }),
+    event(2, { ts: local(19, 13, 57) }),
+    event(1, { ts: local(18, 23, 59), device: "b" }),
+  ];
+  const byDay = callJournal(calls, ["a", "b"], "device");
+  expect(byDay.interval).toBe("day");
+  expect(byDay.groups.map((g) => g.count)).toEqual([3, 1]);
+  expect(byDay.groups.flatMap((g) => g.entries.map((e) => e.event))).toEqual(calls);
+  expect(byDay.lanes.map((l) => [l.label, l.count])).toEqual([
+    ["a", 1],
+    ["b", 2],
+    ["No device", 1],
+  ]);
+  const byHour = callJournal(calls.slice(0, 3), [], "result");
+  expect(byHour.interval).toBe("hour");
+  expect(byHour.lanes.map((l) => byHour.groups[0].distribution.get(l))).toEqual([1, 1]);
+  const recent = callJournal(calls.slice(0, 2), ["a", "b"], "device");
+  expect(recent.interval).toBe("5 min");
+  expect(recent.groups.map((g) => new Date(g.stamp).getMinutes())).toEqual([10, 5]);
+});
+
+test("extra devices share one track and remain individually inspectable", () => {
+  const calls = Array.from({ length: 12 }, (_, i) => event(12 - i, { device: `router-${i}` }));
+  const journal = callJournal(calls, [], "device");
+  const sparse = callJournal(
+    [calls[0], calls[10]],
+    calls.map((c) => c.device!),
+    "device",
+  );
+  expect(sparse.lanes[0].color).not.toBe(sparse.lanes[1].color);
+  expect(journal.lanes.at(-1)).toMatchObject({ label: "Other", count: 4 });
+  expect(journal.groups.flatMap((g) => g.entries.map((e) => e.event.id))).toEqual(
+    calls.map((e) => e.id),
+  );
 });

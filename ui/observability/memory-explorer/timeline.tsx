@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { ChevronRight } from "lucide-react";
 import { MonitorButton, MonitorEmpty, Segmented } from "../monitoring-ui";
@@ -6,17 +6,9 @@ import { PanelScrollArea } from "../dashboard-scroll";
 import { Read, useWorkspace } from "./shared";
 import type { MemoryEvent } from "./shared";
 import { journalIndex, journalRows, sharedEntity } from "./journal";
-import type { Day, Legend, Row } from "./journal";
-import "./timeline.css";
+import type { Legend, Row } from "./journal";
+import { Density, Filters, heading, tone, useJournalNavigation } from "../journal-controls";
 
-const heading = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-const compactDate = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit" });
-const tone = (color: string) => ({ "--ink": color }) as CSSProperties;
 const views = [
   { value: "project", label: "Project" },
   { value: "shared", label: "Shared entity" },
@@ -33,97 +25,6 @@ function age(timestamp: number) {
   if (elapsed < 3600) return `${Math.floor(elapsed / 60)}m ago`;
   if (elapsed < 86400) return `${Math.floor(elapsed / 3600)}h ago`;
   return `${Math.floor(elapsed / 86400)}d ago`;
-}
-
-function Filters({
-  name,
-  items,
-  total,
-  value,
-  choose,
-}: {
-  name: string;
-  items: Legend[];
-  total: number;
-  value: string | null;
-  choose: (key: string | null) => void;
-}) {
-  return (
-    <div className="jt-filter" role="group" aria-label={name}>
-      <span className="jt-caption">{name}</span>
-      <div className="jt-chips">
-        <MonitorButton
-          variant="ghost"
-          className="jt-chip"
-          aria-pressed={value === null}
-          onClick={() => choose(null)}
-        >
-          All <small>{total}</small>
-        </MonitorButton>
-        {items.map((item) => (
-          <MonitorButton
-            key={item.key}
-            variant="ghost"
-            className="jt-chip"
-            style={tone(item.color)}
-            aria-pressed={value === item.key}
-            onClick={() => choose(item.key === value ? null : item.key)}
-          >
-            <i />
-            {item.label}
-            <small>{item.count}</small>
-          </MonitorButton>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Density({
-  days,
-  lanes,
-  jump,
-}: {
-  days: Day[];
-  lanes: Legend[];
-  jump: (stamp: number) => void;
-}) {
-  return (
-    <aside className="jt-density">
-      <div className="jt-caption">Density</div>
-      <PanelScrollArea
-        className="jt-density-scroll"
-        viewportProps={{ "aria-label": "Daily event density" }}
-      >
-        <div className="jt-days">
-          {days.map((day) => {
-            const label = `${heading.format(day.stamp)} · ${day.count} ${day.count === 1 ? "event" : "events"}`;
-            return (
-              <MonitorButton
-                key={day.stamp}
-                variant="ghost"
-                className="jt-date"
-                aria-label={label}
-                title={label}
-                onClick={() => jump(day.stamp)}
-              >
-                <span>{compactDate.format(day.stamp).replace(/\.$/, "")}</span>
-                <b>{day.count}</b>
-                <span className="jt-distribution" aria-hidden="true">
-                  {lanes.map((lane) => {
-                    const count = day.distribution.get(lane);
-                    return count ? (
-                      <i key={lane.key} style={{ flex: count, background: lane.color }} />
-                    ) : null;
-                  })}
-                </span>
-              </MonitorButton>
-            );
-          })}
-        </div>
-      </PanelScrollArea>
-    </aside>
-  );
 }
 
 /** All rows occupy one unit in the SVG, including headings and collapsed runs. */
@@ -205,8 +106,7 @@ function Journal({ events }: { events: MemoryEvent[] }) {
   const [view, setView] = useState("project"),
     [collapse, setCollapse] = useState("auto");
   const [expanded, setExpanded] = useState(new Set<string>());
-  const viewport = useRef<HTMLDivElement>(null);
-  const dates = useRef(new Map<number, HTMLHeadingElement>());
+  const { viewport, jump, anchor } = useJournalNavigation();
   const { lanes, types, days } = useMemo(() => journalIndex(events), [events]);
   const chosen = lanes.some((item) => item.key === project) ? project : null;
   const kind = types.some((item) => item.key === type) ? type : null;
@@ -215,13 +115,6 @@ function Journal({ events }: { events: MemoryEvent[] }) {
     () => journalRows(days, collapse === "auto" && !filtered, expanded),
     [days, collapse, filtered, expanded],
   );
-  function jump(stamp: number) {
-    const root = viewport.current,
-      target = dates.current.get(stamp);
-    if (!root || !target) return;
-    root.scrollTop += target.getBoundingClientRect().top - root.getBoundingClientRect().top;
-    target.focus({ preventScroll: true });
-  }
   function toggle(id: string) {
     const next = new Set(expanded);
     if (next.has(id)) next.delete(id);
@@ -293,14 +186,7 @@ function Journal({ events }: { events: MemoryEvent[] }) {
               {rows.map((row) => {
                 if (row.kind === "date")
                   return (
-                    <h3
-                      key={row.day.stamp}
-                      tabIndex={-1}
-                      ref={(el) => {
-                        if (el) dates.current.set(row.day.stamp, el);
-                        else dates.current.delete(row.day.stamp);
-                      }}
-                    >
+                    <h3 key={row.day.stamp} tabIndex={-1} ref={anchor(row.day.stamp)}>
                       {heading.format(row.day.stamp)}
                     </h3>
                   );

@@ -1,13 +1,8 @@
-/**
- * Live Feed pieces from the Live Feed boards: the "Live" heading with its LED,
- * the status line, the phone filter toggle and the
- * phone call list. main.tsx keeps the feed state and the table.
- */
 import { useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { ListFilter } from "lucide-react";
 import { num } from "./format";
-import { formatMs, MonitorButton, RiskBadge, StatusDot } from "./monitoring-ui";
+import { MonitorButton, StatusDot } from "./monitoring-ui";
 import type { ToolEvent } from "./types";
 import "./live-feed.css";
 
@@ -100,56 +95,5 @@ export function FeedFilterSelects({
         Filters
       </MonitorButton>
     </>
-  );
-}
-
-/** The phone call list: tool and LED, then time · device · error; risk and duration on the right. */
-export function FeedPhoneRows({
-  rows,
-  hhmm,
-  onOpen,
-}: {
-  rows: ToolEvent[];
-  hhmm: (ts: number) => string;
-  onOpen: (e: ToolEvent) => void;
-}): ReactNode {
-  return (
-    <div className="live-feed-phone-rows">
-      {rows.map((e) => (
-        <button
-          key={e.id}
-          type="button"
-          className="monitor-row live-feed-phone-row"
-          data-call-id={e.id}
-          data-outcome={e.isError ? "failed" : "ok"}
-          data-failed={e.isError || undefined}
-          aria-label={`${e.tool}, ${e.isError ? "failed" : "ok"}, ${hhmm(e.ts)}`}
-          onClick={() => onOpen(e)}
-        >
-          <span className="flex min-w-0 flex-col gap-[3px]">
-            <span className="flex min-w-0 items-center gap-2">
-              <StatusDot tone={e.isError ? "bad" : "good"} />
-              <span className="p truncate font-mono text-[12px]">{e.tool}</span>
-            </span>
-            <span className="text-muted-foreground truncate pl-[15px] text-[12px]">
-              <span className="font-mono">{hhmm(e.ts)}</span> ·{" "}
-              <span className="font-mono">{e.device ?? "—"}</span>
-              {e.isError && (
-                <>
-                  {" "}
-                  · <span className="text-destructive">{e.error ?? "Failed"}</span>
-                </>
-              )}
-            </span>
-          </span>
-          <span className="flex flex-col items-end gap-1">
-            <RiskBadge risk={e.risk} short />
-            <span className="text-muted-foreground text-[12px] tabular-nums">
-              {formatMs(e.durationMs)}
-            </span>
-          </span>
-        </button>
-      ))}
-    </div>
   );
 }
