@@ -2549,6 +2549,44 @@ export async function runDashboard(
       }
 
       try {
+        if (url.pathname === "/api/task-sessions/codex") {
+          const peer = srv.requestIP(req)?.address;
+          if (
+            !peer ||
+            !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(peer) ||
+            !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+            (req.headers.has("sec-fetch-site") &&
+              req.headers.get("sec-fetch-site") !== "same-origin")
+          )
+            return new Response("Local dashboard only", { status: 403 });
+          let action: "status" | "enable" | "disable" = "status";
+          if (req.method === "POST") {
+            if (
+              req.headers.get("origin") !== url.origin ||
+              !req.headers.get("content-type")?.startsWith("application/json")
+            )
+              return new Response("Same-origin JSON required", { status: 403 });
+            const body = (await readJson(req)) as { action?: unknown } | null;
+            if (body?.action !== "enable" && body?.action !== "disable")
+              return new Response(null, { status: 400 });
+            action = body.action;
+          } else if (req.method !== "GET") return new Response(null, { status: 405 });
+          const { codexHooks } = await import("./codex-hooks");
+          const { mcp, readOnly } = getConfig();
+          const status =
+            readOnly && action !== "disable"
+              ? { state: "unavailable" }
+              : await codexHooks(
+                  {
+                    host: cfg.host,
+                    dbPath: cfg.dbPath,
+                    port: mcp.port,
+                    stdio: mcp.transport === "stdio",
+                  },
+                  action,
+                );
+          return Response.json(status, { headers: { "Cache-Control": "no-store" } });
+        }
         if (url.pathname === "/api/memory/subscription") {
           const peer = srv.requestIP(req)?.address;
           if (

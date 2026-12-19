@@ -33,6 +33,7 @@
   },
   "workspaces": [],
   "files": [
+    "assets/icon.png",
     "dist",
     "policies",
     "prompts",

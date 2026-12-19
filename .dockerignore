@@ -29,6 +29,7 @@
 !policies/
 !policies/**
 !assets/
+!assets/icon.png
 !assets/flags/
 !assets/flags/**
 # Exclude generated/local files even inside the allow-listed source folders.

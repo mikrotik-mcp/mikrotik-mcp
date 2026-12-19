@@ -379,6 +379,25 @@ async function main(): Promise<void> {
     if (!cfg.dashboard.enabled) return;
     try {
       await runDashboard(cfg.dashboard, cfg.mcp.transport);
+      if (!cfg.readOnly) {
+        const { codexHooks } = await import("./observability/codex-hooks");
+        void codexHooks(
+          {
+            host: cfg.dashboard.host,
+            dbPath: cfg.dashboard.dbPath,
+            port: cfg.mcp.port,
+            stdio: cfg.mcp.transport === "stdio",
+          },
+          "auto",
+        ).then(({ state }) => {
+          if (state === "pending")
+            logger.info("Codex session hook installed. Review it in /hooks before use.");
+          if (state === "error")
+            logger.warn(
+              "Cannot configure the Codex session hook. Check Sessions in the dashboard.",
+            );
+        });
+      }
     } catch (e) {
       allowToolCalls();
       logger.error(
