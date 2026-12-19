@@ -7,10 +7,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent, ReactNode } from "react";
+import { arrayMove } from "@dnd-kit/sortable";
+import { PinBoard, usePinShortcuts } from "./pinned-navigation";
 import { createPortal } from "react-dom";
 import {
   Activity,
   Archive,
+  ArrowUp,
   Layers,
   Menu,
   Network,
@@ -109,8 +112,8 @@ export function useSidebarCollapsed(): [boolean, (next: boolean) => void] {
 export function BrandMark(): ReactNode {
   return (
     <svg className="shell-ico" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M5 6l7 7 7-7M12 13v6" />
-      <circle cx="12" cy="13" r="2.2" fill="currentColor" />
+      <path d="M4 8l8 -5 8 5v8l-8 5-8-5zM4 8l8 5 8-5M12 13v8" />
+      <circle cx="12" cy="13" r="2.1" fill="currentColor" />
     </svg>
   );
 }
@@ -256,39 +259,44 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
     return () => desktop.removeEventListener("change", close);
   }, [onMobileOpenChange]);
 
-  // The digit keys 1 to 9 open the pinned pages, in the order of the board.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1];
-      const id = digit ? pins[Number(digit) - 1] : undefined;
-      if (!id) return;
-      const el = document.activeElement as HTMLElement | null;
-      if (el && (el.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-      if (document.querySelector("[role=dialog][data-state=open], [role=menu], [role=listbox]"))
-        return;
-      event.preventDefault();
-      setSection({ view: id, id: viewGroup(id).id });
-      onNavigate(id);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [pins, onNavigate]);
-
   const choose = (id: ViewId): void => {
     setSection({ view: id, id: viewGroup(id).id });
     onNavigate(id);
     onMobileOpenChange(false);
     setFlyout(null);
   };
-  const togglePin = (id: ViewId): void => {
-    const next = toggleNavigationPin(pins, id);
+  usePinShortcuts(pins, choose);
+  const persistPins = (next: ViewId[], notice: string) => {
     setPins(next);
     const saved = saveNavigationPins(next);
-    const label = VIEWS.find((item) => item.id === id)!.label;
     setPinNotice(
-      `${label} ${next.includes(id) ? "pinned" : "unpinned"}.${saved ? "" : " Browser storage unavailable; kept for this session only."}`,
+      notice + (saved ? "" : " Browser storage unavailable; kept for this session only."),
     );
+  };
+  const togglePin = (id: ViewId): void => {
+    const next = toggleNavigationPin(pins, id);
+    const label = VIEWS.find((item) => item.id === id)!.label;
+    persistPins(next, `${label} ${next.includes(id) ? "pinned" : "unpinned"}.`);
+  };
+  const movePin = (from: number, to: number) => {
+    const label = VIEWS.find((item) => item.id === pins[from])!.label;
+    persistPins(
+      arrayMove(pins, from, to),
+      `${label} moved to position ${to + 1} of ${pins.length}.`,
+    );
+  };
+  const jumpWithinMenu = (toPins: boolean) => {
+    const viewport = navigationViewport.current;
+    const target = viewport?.querySelector<HTMLElement>(
+      toPins ? ".shell-pinned" : ".shell-section-pages",
+    );
+    if (!viewport || !target) return;
+    target.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
+    viewport.scrollTop = toPins
+      ? viewport.scrollTop +
+        target.getBoundingClientRect().top -
+        viewport.getBoundingClientRect().top
+      : 0;
   };
   const pageLabel = (item: (typeof VIEWS)[number]): string => {
     const release = newFeatureRelease(item.id, version);
@@ -347,7 +355,8 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
   };
 
   /** One row of the pinned board: its number key, the page, its group, its live number. */
-  const pinnedRow = (item: (typeof VIEWS)[number], index: number): ReactNode => {
+  const pinnedRow = (id: ViewId, index: number): ReactNode => {
+    const item = VIEWS.find((page) => page.id === id)!;
     const release = newFeatureRelease(item.id, version);
     const active = view === item.id;
     const note =
@@ -357,7 +366,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
           ? { text: feedCount > 999 ? "999+" : String(feedCount), tone: "ok" }
           : null;
     return (
-      <div className="shell-nav-row" key={item.id}>
+      <>
         <a
           href={`#${item.id}`}
           className="it shell-nav-link shell-pin"
@@ -372,10 +381,14 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
             choose(item.id);
           }}
         >
-          {renderIcon(item.id)}
-          <kbd className="shell-pin-key" aria-hidden="true">
-            {index < 9 ? index + 1 : "·"}
-          </kbd>
+          <span className="shell-pin-icon" data-group={viewGroup(item.id).id} aria-hidden="true">
+            {renderIcon(item.id)}
+          </span>
+          {index < 9 && (
+            <kbd className="shell-pin-key" aria-hidden="true">
+              {index + 1}
+            </kbd>
+          )}
           <span className="shell-pin-text">
             <span className="lbl">{item.label}</span>
             <span className="shell-pin-group">{viewGroup(item.id).label}</span>
@@ -404,7 +417,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
         >
           <PinOff aria-hidden="true" />
         </button>
-      </div>
+      </>
     );
   };
 
@@ -424,7 +437,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
       </span>
       <span className="brand">
         <b>MikroTik MCP</b>
-        <small>{transport ? `Observability · ${transport}` : "Observability"}</small>
+        <small>{transport || "Observability"}</small>
       </span>
     </a>
   );
@@ -433,6 +446,15 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
     <div className="shell-sidebar-inner" id={`${instance}-content`}>
       <div className="sb-top">
         {brand}
+        {!drawer && (
+          <svg className="shell-traces" viewBox="0 0 86 48" aria-hidden="true">
+            <path d="M1 24h18l15-15h52M19 24h67M29 24l15 15h42M52 24l9-9h25" />
+            <circle cx="19" cy="24" r="3" />
+            <circle cx="49" cy="9" r="2.5" />
+            <circle cx="64" cy="39" r="2.5" />
+            <circle cx="73" cy="24" r="2.5" />
+          </svg>
+        )}
         {drawer && (
           <button
             type="button"
@@ -458,6 +480,17 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
       <div className="shell-section-switch">
         <div className="shell-section-caption">
           <label htmlFor={`${instance}-section`}>Browse section</label>
+          {pins.length > 0 && (
+            <button
+              className="shell-pin-jump"
+              type="button"
+              onClick={() => jumpWithinMenu(true)}
+              aria-label={`Jump to ${pins.length} pinned pages`}
+            >
+              <Pin size={12} />
+              {pins.length}
+            </button>
+          )}
           {firingCount > 0 && currentSection.id !== "monitoring" && (
             <a
               href="#alerts"
@@ -503,19 +536,20 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
           {pins.length > 0 && (
             <section className="sec shell-pinned" aria-label="Pinned pages">
               <div className="ngl">
-                Pinned
+                <Pin size={13} aria-hidden="true" /> Pinned
                 <span className="shell-pin-keys">
                   {pins.length === 1 ? "press 1" : `press 1 to ${Math.min(pins.length, 9)}`}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => jumpWithinMenu(false)}
+                  title="Back to section"
+                  aria-label="Back to section"
+                >
+                  <ArrowUp size={14} />
+                </button>
               </div>
-              <div className="nav">
-                {pins.map((id, index) =>
-                  pinnedRow(
-                    VIEWS.find((item) => item.id === id)!,
-                    index,
-                  ),
-                )}
-              </div>
+              <PinBoard pins={pins} move={movePin} renderRow={pinnedRow} />
             </section>
           )}
           <p
@@ -907,6 +941,7 @@ function MobileDrawer({
         tabIndex={-1}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
+            if (event.currentTarget.querySelector("[data-reordering=true]")) return;
             event.preventDefault();
             onClose();
             return;

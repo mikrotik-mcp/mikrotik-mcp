@@ -386,3 +386,72 @@ test("a digit key opens its pinned page, but not while typing", async () => {
   input.remove();
   expect(navigate).not.toHaveBeenCalled();
 });
+
+test("keyboard drops save the order and update shortcuts while Escape leaves it untouched", async () => {
+  const initial = '["feed","alerts","terminal"]';
+  window.localStorage.setItem(NAVIGATION_PINS_KEY, initial);
+  await mount("openvpn");
+  navigate.mockClear();
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const index = [...host.querySelectorAll(".shell-pin-row")].indexOf(this);
+    return index < 0 ? new DOMRect() : new DOMRect(0, 100 + index * 48, 240, 44);
+  });
+  const grip = host.querySelector<HTMLButtonElement>(".shell-grip")!;
+  const key = async (code: string) => {
+    await act(async () => {
+      grip.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          code,
+          key: code === "Space" ? " " : code,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      // KeyboardSensor installs its document listener after the pickup event.
+      if (code === "Space") await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  };
+  grip.focus();
+  await key("Space");
+  expect(host.querySelector("[data-reordering=true]")).toBeTruthy();
+  await key("ArrowDown");
+  await key("Digit1");
+  await key("Escape");
+  expect(window.localStorage.getItem(NAVIGATION_PINS_KEY)).toBe(initial);
+  await key("Space");
+  await key("ArrowDown");
+  await key("Enter");
+  expect(navigate).not.toHaveBeenCalled();
+  expect(window.localStorage.getItem(NAVIGATION_PINS_KEY)).toBe('["alerts","feed","terminal"]');
+  expect(host.querySelector('.shell-pin[aria-keyshortcuts="1"]')?.getAttribute("href")).toBe(
+    "#alerts",
+  );
+  await key("Numpad1");
+  expect(navigate).toHaveBeenLastCalledWith("alerts");
+});
+
+test("pin shortcuts respect dialogs and the latest order from another tab", async () => {
+  window.localStorage.setItem(NAVIGATION_PINS_KEY, '["feed","alerts"]');
+  await mount("openvpn");
+  navigate.mockClear();
+  await act(async () => {
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: NAVIGATION_PINS_KEY,
+        storageArea: window.localStorage,
+        newValue: '["alerts","feed"]',
+      }),
+    );
+  });
+  const dialog = document.createElement("div");
+  dialog.setAttribute("role", "dialog");
+  dialog.dataset.state = "open";
+  host.append(dialog);
+  const press = () =>
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "۱", code: "Digit1", bubbles: true }));
+  press();
+  dialog.remove();
+  expect(navigate).not.toHaveBeenCalled();
+  press();
+  expect(navigate).toHaveBeenCalledExactlyOnceWith("alerts");
+});

@@ -10,7 +10,7 @@
  * is forwarded to every API call and the live stream when the server requires it.
  */
 import { IpDatabaseSettings } from "./ip-database-settings";
-import { isLetterKey } from "./kit/keys";
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import { LoadingState } from "./loading-state";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1852,21 +1852,24 @@ function App(): ReactNode {
     if (isMobile) setMobileNavOpen((open) => !open);
     else setSidebarCollapsed(!sidebarCollapsed);
   }, [isMobile, sidebarCollapsed, setSidebarCollapsed]);
-  // Ctrl/⌘ B toggles the navigation; Ctrl/⌘ K opens the search palette.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-      if (isLetterKey(event, "b")) {
-        event.preventDefault();
-        toggleNavigation();
-      } else if (isLetterKey(event, "k")) {
-        event.preventDefault();
-        setPaletteOpen((open) => !open);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [toggleNavigation]);
+  useHotkeys(
+    [
+      {
+        hotkey: { default: "Control+B", alternates: ["Meta+B"] },
+        callback: toggleNavigation,
+        options: { requireReset: true },
+      },
+      {
+        hotkey: { default: "Control+K", alternates: ["Meta+K"] },
+        callback: () => {
+          setMobileNavOpen(false);
+          setPaletteOpen((open) => !open);
+        },
+        options: { requireReset: true },
+      },
+    ],
+    { target: window, ignoreInputs: false, ignoreDefaultPrevented: true, stopPropagation: false },
+  );
   useEffect(() => rememberRecentPage(view), [view]);
   const paletteActions: PaletteAction[] = [
     isMobile
