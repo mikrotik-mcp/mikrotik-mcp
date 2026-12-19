@@ -1,109 +1,102 @@
 import type { ViewId } from "./navigation";
 
+interface Topic {
+  label: string;
+  views: ViewId[];
+}
+
 export interface NavigationSection {
   id: string;
   label: string;
   description: string;
+  topics: Topic[];
   views: ViewId[];
 }
 
-/** Group by the operator's task, not by whether a page happens to contain a chart.
- * Route IDs stay stable: bookmarks, cross-page links and pinned-page preferences
- * do not need migration when the information architecture changes.
- */
-export const NAVIGATION_SECTIONS: NavigationSection[] = [
+/** One ordered tree drives the browser, palette, rail and existing page bookmarks. */
+const sections: Omit<NavigationSection, "views">[] = [
   {
     id: "monitoring",
     label: "Monitoring",
     description: "Health, traffic, activity and scheduled alerts",
-    views: [
-      "overview",
-      "home-internet",
-      "service-contracts",
-      "flows",
-      "site-activity",
-      "feed",
-      "sessions",
-      "alerts",
-      "schedules",
+    topics: [
+      { label: "Health", views: ["overview", "home-internet", "service-contracts"] },
+      { label: "Traffic", views: ["flows", "site-activity"] },
+      { label: "Activity", views: ["feed", "sessions"] },
+      { label: "Automation", views: ["alerts", "schedules"] },
     ],
   },
   {
     id: "network",
     label: "Network",
     description: "Routers, interfaces, Wi-Fi and routing",
-    views: ["devices", "interfaces", "topology", "fabric", "capsman", "service-routing"],
+    topics: [
+      { label: "Infrastructure", views: ["devices", "interfaces", "topology"] },
+      { label: "Connectivity", views: ["fabric", "capsman", "service-routing"] },
+    ],
   },
   {
     id: "users-vpn",
     label: "Users & VPN",
     description: "LAN clients, VPN connections and user accounting",
-    views: [
-      "clients",
-      "portal-atlas",
-      "openvpn",
-      "wireguard-users",
-      "socks5",
-      "mtproxy",
-      "whatsapp-proxy",
-      "http-proxy",
-      "aaa",
+    topics: [
+      { label: "Client access", views: ["clients", "portal-atlas"] },
+      { label: "VPN tunnels", views: ["openvpn", "wireguard-users"] },
+      { label: "Proxy services", views: ["socks5", "mtproxy", "whatsapp-proxy", "http-proxy"] },
+      { label: "Accounting", views: ["aaa"] },
     ],
   },
   {
     id: "diagnostics",
     label: "Diagnostics",
     description: "Troubleshoot paths, inspect packets and collect evidence",
-    views: [
-      "investigations",
-      "ip-intelligence",
-      "client-checks",
-      "network-lab",
-      "bandwidth",
-      "round-trip",
-      "simulator",
-      "packets",
-      "flight-recorder",
-      "support-bundles",
+    topics: [
+      { label: "Investigate", views: ["investigations", "ip-intelligence", "client-checks"] },
+      { label: "Performance lab", views: ["network-lab", "bandwidth", "round-trip", "simulator"] },
+      { label: "Capture & evidence", views: ["packets", "flight-recorder", "support-bundles"] },
     ],
   },
   {
     id: "security",
     label: "Security",
     description: "Attack detection, vulnerabilities and compliance",
-    views: ["attacks", "vulns", "policies"],
+    topics: [{ label: "Security", views: ["attacks", "vulns", "policies"] }],
   },
   {
     id: "configuration",
     label: "Router configuration",
     description: "Understand, plan and audit router changes",
-    views: [
-      "terminal",
-      "files",
-      "logs",
-      "scripts",
-      "routeros-inventory",
-      "routeros-operations",
-      "address-lists",
-      "explain",
-      "plan",
-      "txn",
-      "drift",
+    topics: [
+      { label: "Router tools", views: ["terminal", "files", "logs", "scripts"] },
+      { label: "RouterOS", views: ["routeros-inventory", "routeros-operations", "address-lists"] },
+      { label: "Change control", views: ["explain", "plan", "txn", "drift"] },
     ],
   },
   {
     id: "recovery",
     label: "Backup & recovery",
     description: "Snapshots, backup vaults and replacement routers",
-    views: ["snapshots", "backups", "s3", "router-migration", "recovery-lab"],
+    topics: [
+      { label: "Backup storage", views: ["snapshots", "backups", "s3"] },
+      { label: "Restore & migrate", views: ["router-migration", "recovery-lab"] },
+    ],
   },
   {
     id: "workspace",
     label: "MCP workspace",
     description: "AI context, tool permissions and server settings",
-    views: ["prompts", "memory", "feedback", "modules", "access", "config", "releases"],
+    topics: [
+      { label: "AI context", views: ["prompts", "memory", "feedback"] },
+      { label: "Tools & access", views: ["modules", "access"] },
+      { label: "Server", views: ["config", "releases"] },
+    ],
   },
 ];
+
+export const NAVIGATION_SECTIONS: NavigationSection[] = sections.map((section) => ({
+  ...section,
+  views: section.topics.flatMap((topic) => topic.views),
+}));
 
 /** Common operator vocabulary for pages whose product names are less obvious. */
 export const PAGE_SEARCH_TERMS: Partial<Record<ViewId, string>> = {

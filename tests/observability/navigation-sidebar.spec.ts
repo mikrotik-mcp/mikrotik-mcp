@@ -115,20 +115,15 @@ async function mount(view: ViewId = "openvpn") {
     ),
   );
 }
-const sectionPicker = () =>
-  host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Browse section"]')!;
+const sectionTitle = () => host.querySelector<HTMLElement>(".section-title strong")!;
 const pages = () => host.querySelector<HTMLElement>(".shell-section-pages")!;
-async function browse(label: string) {
-  await act(async () => sectionPicker().click());
-  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) =>
-    item.textContent?.includes(label),
-  )!;
-  await act(async () => option.click());
-}
-
+const click = async (selector: string) => {
+  await act(async () => host.querySelector<HTMLElement>(selector)!.click());
+};
+const browse = (label: string) => click(`.section-dock button[aria-label="${label}"]`);
 test("opens the current section and keeps firing alerts reachable from another section", async () => {
   await mount();
-  expect(sectionPicker().textContent).toContain("Users & VPN");
+  expect(sectionTitle().textContent).toContain("Users & VPN");
   expect(pages().querySelectorAll("a")).toHaveLength(9);
   expect(pages().querySelector('a[href="#portal-atlas"]')).toBeTruthy();
   expect(pages().querySelector('a[href="#socks5"]')).toBeTruthy();
@@ -139,8 +134,7 @@ test("opens the current section and keeps firing alerts reachable from another s
   expect(host.querySelector('a[aria-label="2 alerts firing"]')?.getAttribute("href")).toBe(
     "#alerts",
   );
-  await act(async () => sectionPicker().click());
-  expect(document.querySelectorAll('[role="option"]')).toHaveLength(8);
+  expect(host.querySelectorAll(".section-dock [data-destination]")).toHaveLength(8);
 });
 
 test("browsing a different section previews its pages and route changes reveal the destination", async () => {
@@ -149,10 +143,87 @@ test("browsing a different section previews its pages and route changes reveal t
   expect(pages().getAttribute("aria-label")).toBe("Backup & recovery");
   expect(navigate).not.toHaveBeenCalled();
   await mount("capsman");
-  expect(sectionPicker().textContent).toContain("Network");
+  expect(sectionTitle().textContent).toContain("Network");
   expect(pages().querySelector('[aria-current="page"]')?.getAttribute("href")).toBe("#capsman");
   await mount("openvpn");
-  expect(sectionPicker().textContent).toContain("Users & VPN");
+  expect(sectionTitle().textContent).toContain("Users & VPN");
+});
+
+test("drills into a topic with arrow keys and restores focus on the way back", async () => {
+  navigate.mockClear();
+  await mount("sessions");
+  const key = async (key: string) => {
+    await act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+    });
+  };
+  host.querySelector<HTMLButtonElement>('[data-destination="monitoring"]')!.focus();
+  await key("ArrowDown");
+  expect(document.activeElement?.getAttribute("data-destination")).toBe("network");
+  await key("ArrowRight");
+  await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  expect(document.activeElement?.textContent).toContain("Infrastructure");
+  await key("ArrowRight");
+  await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  expect(document.activeElement?.getAttribute("href")).toBe("#devices");
+  await key("ArrowLeft");
+  expect(document.activeElement?.textContent).toContain("Infrastructure");
+  await key("ArrowLeft");
+  expect(document.activeElement?.getAttribute("data-destination")).toBe("network");
+  await key("Escape");
+  expect(document.activeElement?.getAttribute("data-destination")).toBe("monitoring");
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+test("topics fold independently, expose every page and allow returning without navigating", async () => {
+  navigate.mockClear();
+  await mount("sessions");
+  await browse("Network");
+  await click('[data-topic="Infrastructure"] .topic-toggle');
+  expect([...pages().querySelectorAll("a")].map((el) => el.hash)).toEqual([
+    "#fabric",
+    "#capsman",
+    "#service-routing",
+  ]);
+  await click('[aria-label="Expand all topics"]');
+  expect(pages().querySelectorAll("a")).toHaveLength(6);
+  await click('[aria-label="Collapse all topics"]');
+  expect(pages().querySelectorAll("a")).toHaveLength(0);
+  await browse("Security");
+  expect(pages().querySelectorAll("a")).toHaveLength(3);
+  expect(pages().querySelector(".topic-toggle")).toBeNull();
+  await click(".route-return");
+  expect(sectionTitle().textContent).toBe("Monitoring");
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+test("the dedicated pin view restores the preview and recovers after the last removal", async () => {
+  window.localStorage.setItem(NAVIGATION_PINS_KEY, '["devices"]');
+  await mount("sessions");
+  await browse("Network");
+  await click(".dock-pins");
+  expect(sectionTitle().textContent).toBe("Pinned");
+  expect(pages()).toBeNull();
+  await click('[aria-label="Close pinned pages"]');
+  expect(sectionTitle().textContent).toBe("Network");
+  await click(".dock-pins");
+  await click('.shell-pinned [aria-label="Unpin Devices"]');
+  expect(host.querySelector(".dock-pins")).toBeNull();
+  expect(sectionTitle().textContent).toBe("Monitoring");
+  expect(pages().querySelector('[aria-current="page"]')?.getAttribute("href")).toBe("#sessions");
+});
+
+test("a route change supersedes a nested preview without losing pins", async () => {
+  window.localStorage.setItem(NAVIGATION_PINS_KEY, '["devices","feed"]');
+  await mount("sessions");
+  await click('[data-destination="network"]');
+  await click('.shell-section-pages [aria-label="Pin Topology"]');
+  expect(window.localStorage.getItem(NAVIGATION_PINS_KEY)).toBe('["devices","feed","topology"]');
+  await mount("openvpn");
+  expect(sectionTitle().textContent).toContain("Users & VPN");
+  expect(host.querySelectorAll(".shell-pin")).toHaveLength(3);
 });
 
 test("reveals a below-fold active page by scrolling only the menu viewport", async () => {

@@ -13,7 +13,6 @@ import { createPortal } from "react-dom";
 import {
   Activity,
   Archive,
-  ArrowUp,
   Layers,
   Menu,
   Network,
@@ -30,9 +29,10 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { animate } from "animejs";
-import { Select } from "./kit/select";
-import { PaneDivider, usePaneSize } from "./pane-divider";
 import { ScrollArea } from "./components/ui/scroll-area";
+import { SectionBrowser } from "./section-browser";
+import type { SectionPath } from "./section-browser";
+import { PaneDivider, usePaneSize } from "./pane-divider";
 import { navigationGroups, viewGroup, VIEWS } from "./navigation";
 import {
   NAVIGATION_PINS_KEY,
@@ -112,8 +112,9 @@ export function useSidebarCollapsed(): [boolean, (next: boolean) => void] {
 export function BrandMark(): ReactNode {
   return (
     <svg className="shell-ico" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4 8l8 -5 8 5v8l-8 5-8-5zM4 8l8 5 8-5M12 13v8" />
-      <circle cx="12" cy="13" r="2.1" fill="currentColor" />
+      <path d="M2 19 6 5l6 9 6-9 4 14" strokeWidth="2.6" />
+      <path d="M7 19h10" strokeWidth="2.6" />
+      <circle cx="12" cy="14" r="2.2" fill="currentColor" />
     </svg>
   );
 }
@@ -227,9 +228,10 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
   }, []);
 
   const activeGroup = viewGroup(view).id;
-  const [section, setSection] = useState({ view, id: activeGroup });
+  const [section, setSection] = useState<SectionPath>({ view, id: activeGroup });
   // Back/forward, pinned shortcuts and palette navigation all reveal the destination.
-  if (section.view !== view) setSection({ view, id: activeGroup });
+  if (section.view !== view || (section.pinned && !pins.length))
+    setSection({ view, id: activeGroup });
   const groups = navigationGroups("");
   const currentSection = groups.find((group) => group.id === section.id)!;
 
@@ -285,19 +287,6 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
       `${label} moved to position ${to + 1} of ${pins.length}.`,
     );
   };
-  const jumpWithinMenu = (toPins: boolean) => {
-    const viewport = navigationViewport.current;
-    const target = viewport?.querySelector<HTMLElement>(
-      toPins ? ".shell-pinned" : ".shell-section-pages",
-    );
-    if (!viewport || !target) return;
-    target.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
-    viewport.scrollTop = toPins
-      ? viewport.scrollTop +
-        target.getBoundingClientRect().top -
-        viewport.getBoundingClientRect().top
-      : 0;
-  };
   const pageLabel = (item: (typeof VIEWS)[number]): string => {
     const release = newFeatureRelease(item.id, version);
     return release ? `${item.label} · New in v${release}` : item.label;
@@ -312,6 +301,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
         <a
           href={`#${item.id}`}
           className="it shell-nav-link"
+          title={item.label}
           data-active={active || undefined}
           aria-current={active ? "page" : undefined}
           aria-label={release ? pageLabel(item) : undefined}
@@ -370,6 +360,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
         <a
           href={`#${item.id}`}
           className="it shell-nav-link shell-pin"
+          title={`${item.label} · ${viewGroup(item.id).label}`}
           data-pinned
           data-active={active || undefined}
           aria-current={active ? "page" : undefined}
@@ -446,14 +437,17 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
     <div className="shell-sidebar-inner" id={`${instance}-content`}>
       <div className="sb-top">
         {brand}
-        {!drawer && (
-          <svg className="shell-traces" viewBox="0 0 86 48" aria-hidden="true">
-            <path d="M1 24h18l15-15h52M19 24h67M29 24l15 15h42M52 24l9-9h25" />
-            <circle cx="19" cy="24" r="3" />
-            <circle cx="49" cy="9" r="2.5" />
-            <circle cx="64" cy="39" r="2.5" />
-            <circle cx="73" cy="24" r="2.5" />
-          </svg>
+        {!drawer && version && (
+          <button
+            type="button"
+            className="shell-version-link"
+            onClick={onReleaseNotes}
+            disabled={!onReleaseNotes}
+            title="What's new"
+            aria-label={`What's new in v${version}`}
+          >
+            {releaseAvailable && <span className="shell-dot" data-tone="int" />}v{version}
+          </button>
         )}
         {drawer && (
           <button
@@ -477,21 +471,23 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
         <span className="ph">Jump to a page</span>
         <kbd className="kbd2">{shortcutLabel("K")}</kbd>
       </button>
-      <div className="shell-section-switch">
-        <div className="shell-section-caption">
-          <label htmlFor={`${instance}-section`}>Browse section</label>
-          {pins.length > 0 && (
-            <button
-              className="shell-pin-jump"
-              type="button"
-              onClick={() => jumpWithinMenu(true)}
-              aria-label={`Jump to ${pins.length} pinned pages`}
-            >
-              <Pin size={12} />
-              {pins.length}
-            </button>
-          )}
-          {firingCount > 0 && currentSection.id !== "monitoring" && (
+      <SectionBrowser
+        key={view}
+        pinCount={pins.length}
+        instance={instance}
+        group={currentSection}
+        groups={groups}
+        path={section}
+        change={setSection}
+        viewport={navigationViewport}
+        groupIcon={(id) => {
+          const Icon = GROUP_ICONS[id] ?? Layers;
+          return <Icon aria-hidden="true" />;
+        }}
+        pageRow={pageRow}
+        alerts={
+          firingCount > 0 &&
+          (currentSection.id !== "monitoring" || section.pinned) && (
             <a
               href="#alerts"
               aria-label={`${firingCount} alerts firing`}
@@ -503,63 +499,42 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
             >
               {firingCount} firing
             </a>
-          )}
-        </div>
-        <Select
-          id={`${instance}-section`}
-          label="Browse section"
-          className="shell-section-select"
-          value={currentSection.id}
-          onChange={(id) => {
-            setSection({ view, id });
-            if (navigationViewport.current) navigationViewport.current.scrollTop = 0;
-          }}
-          options={groups.map((group) => {
-            const Icon = GROUP_ICONS[group.id] ?? Layers;
-            return {
-              value: group.id,
-              label: group.label,
-              icon: <Icon aria-hidden="true" />,
-              meta: group.items.length,
-            };
-          })}
-        />
-      </div>
-      <ScrollArea className="shell-nav-scroll" viewportProps={{ ref: navigationViewport }}>
-        <div className="sb-scroll">
+          )
+        }
+      >
+        {pins.length > 0 && (
           <section
-            className="shell-nav-group shell-section-pages"
-            aria-label={currentSection.label}
+            className="sec shell-pinned"
+            data-full={section.pinned || undefined}
+            aria-label="Pinned pages"
           >
-            <div className="nav">{currentSection.items.map((item) => pageRow(item))}</div>
-          </section>
-          {pins.length > 0 && (
-            <section className="sec shell-pinned" aria-label="Pinned pages">
-              <div className="ngl">
-                <Pin size={13} aria-hidden="true" /> Pinned
-                <span className="shell-pin-keys">
-                  {pins.length === 1 ? "press 1" : `press 1 to ${Math.min(pins.length, 9)}`}
-                </span>
+            <div className="ngl">
+              {!section.pinned && (
                 <button
                   type="button"
-                  onClick={() => jumpWithinMenu(false)}
-                  title="Back to section"
-                  aria-label="Back to section"
+                  title="Show only pins"
+                  onClick={() => {
+                    setSection({ ...section, pinned: true });
+                    navigationViewport.current?.scrollTo({ top: 0 });
+                  }}
                 >
-                  <ArrowUp size={14} />
+                  <Pin aria-hidden="true" /> Pinned
                 </button>
-              </div>
-              <PinBoard pins={pins} move={movePin} renderRow={pinnedRow} />
-            </section>
-          )}
-          <p
-            className={pinNotice.includes("unavailable") ? "sec-d shell-pin-hint" : "sr-only"}
-            role="status"
-          >
-            {pinNotice}
-          </p>
-        </div>
-      </ScrollArea>
+              )}
+              <span className="shell-pin-keys">
+                {pins.length === 1 ? "press 1" : `press 1 to ${Math.min(pins.length, 9)}`}
+              </span>
+            </div>
+            <PinBoard pins={pins} move={movePin} renderRow={pinnedRow} />
+          </section>
+        )}
+        <p
+          className={pinNotice.includes("unavailable") ? "sec-d shell-pin-hint" : "sr-only"}
+          role="status"
+        >
+          {pinNotice}
+        </p>
+      </SectionBrowser>
       <footer className="sb-foot">
         <div className="shell-instance">
           <StreamStatus mode={liveMode} />
@@ -572,31 +547,33 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
           </span>
         </div>
         <div className="shell-server-controls">{controls}</div>
-        <div className="shell-version">
-          <span
-            className="shell-dot"
-            data-tone="int"
-            data-live={releaseAvailable || undefined}
-            {...(releaseAvailable
-              ? { role: "img", "aria-label": "New release" }
-              : { "aria-hidden": true })}
-          />
-          <span title={version ? `MikroTik MCP v${version}` : undefined}>
-            {version ? `v${version}` : "—"}
-          </span>
-          {onReleaseNotes && (
-            <button
-              type="button"
-              className="shell-link"
-              onClick={() => {
-                if (drawer) onMobileOpenChange(false);
-                onReleaseNotes();
-              }}
-            >
-              What's new
-            </button>
-          )}
-        </div>
+        {drawer && (
+          <div className="shell-version">
+            <span
+              className="shell-dot"
+              data-tone="int"
+              data-live={releaseAvailable || undefined}
+              {...(releaseAvailable
+                ? { role: "img", "aria-label": "New release" }
+                : { "aria-hidden": true })}
+            />
+            <span title={version ? `MikroTik MCP v${version}` : undefined}>
+              {version ? `v${version}` : "—"}
+            </span>
+            {onReleaseNotes && (
+              <button
+                type="button"
+                className="shell-link"
+                onClick={() => {
+                  if (drawer) onMobileOpenChange(false);
+                  onReleaseNotes();
+                }}
+              >
+                What's new
+              </button>
+            )}
+          </div>
+        )}
       </footer>
     </div>
   );
@@ -650,49 +627,50 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
       >
         <Search aria-hidden="true" />
       </button>
-      {pinnedViews.length > 0 && (
-        <>
-          <span className="rsep" aria-hidden="true" />
-          <div className="rail-groups" role="group" aria-label="Pinned pages">
-            {pinnedViews.map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                className="ri"
-                aria-label={`${pageLabel(item)} (pinned)`}
-                title={pageLabel(item)}
-                aria-current={view === item.id ? "page" : undefined}
-                onClick={(event) => {
-                  if (!plainClick(event)) return;
-                  event.preventDefault();
-                  choose(item.id);
-                }}
-              >
-                {renderIcon(item.id)}
-                <NewFeatureBadge view={item.id} version={version} placement="icon" />
-              </a>
-            ))}
-          </div>
-        </>
-      )}
-      <span className="rsep" aria-hidden="true" />
-      <div className="rail-groups">
-        {groups.map((group) => (
-          <RailGroup
-            key={group.id}
-            group={group}
-            active={group.id === activeGroup}
-            alerts={group.views.includes("alerts") ? firingCount : 0}
-            open={flyout === group.id}
-            onOpenChange={(open) =>
-              setFlyout((current) => (open ? group.id : current === group.id ? null : current))
-            }
-          >
-            {group.items.map((item) => pageRow(item, true))}
-          </RailGroup>
-        ))}
-      </div>
-      <span className="rail-spacer" />
+      <ScrollArea className="rail-scroll">
+        {pinnedViews.length > 0 && (
+          <>
+            <span className="rsep" aria-hidden="true" />
+            <div className="rail-groups" role="group" aria-label="Pinned pages">
+              {pinnedViews.map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  className="ri"
+                  aria-label={`${pageLabel(item)} (pinned)`}
+                  title={pageLabel(item)}
+                  aria-current={view === item.id ? "page" : undefined}
+                  onClick={(event) => {
+                    if (!plainClick(event)) return;
+                    event.preventDefault();
+                    choose(item.id);
+                  }}
+                >
+                  {renderIcon(item.id)}
+                  <NewFeatureBadge view={item.id} version={version} placement="icon" />
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+        <span className="rsep" aria-hidden="true" />
+        <div className="rail-groups">
+          {groups.map((group) => (
+            <RailGroup
+              key={group.id}
+              group={group}
+              active={group.id === activeGroup}
+              alerts={group.views.includes("alerts") ? firingCount : 0}
+              open={flyout === group.id}
+              onOpenChange={(open) =>
+                setFlyout((current) => (open ? group.id : current === group.id ? null : current))
+              }
+            >
+              {group.items.map((item) => pageRow(item, true))}
+            </RailGroup>
+          ))}
+        </div>
+      </ScrollArea>
       <div className="rail-foot">
         <span
           className="ri"
