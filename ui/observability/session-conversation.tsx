@@ -66,6 +66,24 @@ const renderers: Components = {
 };
 const plugins = [remarkGfm];
 
+const titleElements = ["strong", "em", "del", "code", "img"];
+const titleRenderers: Components = { img: renderers.img };
+
+/** Session cards are already buttons. Keep link labels and image alt text without nested controls. */
+export const SessionTitle = memo(({ text }: { text: string }) => (
+  <span className="sc-title-text">
+    <Markdown
+      skipHtml
+      remarkPlugins={plugins}
+      allowedElements={titleElements}
+      unwrapDisallowed
+      components={titleRenderers}
+    >
+      {text}
+    </Markdown>
+  </span>
+));
+
 /** Render public session text without executing HTML or fetching embedded resources. */
 const SessionMarkdown = memo(({ text, source = false }: { text: string; source?: boolean }) => {
   if (source)

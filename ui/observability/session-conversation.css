@@ -203,6 +203,10 @@
     padding-inline-start: 12px;
     color: var(--text-secondary);
   }
+  .sc-title-text strong {
+    font-weight: 800;
+  }
+  .sc-title-text code,
   .sc-markdown code {
     background: var(--glass-3);
     padding: 2px 5px;
@@ -212,6 +216,10 @@
     direction: ltr;
     unicode-bidi: isolate;
     white-space: pre-wrap;
+  }
+  .sc-title-text code {
+    font-size: 0.88em;
+    white-space: inherit;
   }
   .sc-markdown pre {
     background: var(--background);

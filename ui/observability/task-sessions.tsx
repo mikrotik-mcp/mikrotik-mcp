@@ -53,7 +53,7 @@ import { toast } from "./toast-action";
 import "./task-sessions.css";
 import "./session-reports.css";
 import type { SessionNote } from "./session-conversation";
-import { Conversation, TimelineMessage } from "./session-conversation";
+import { Conversation, SessionTitle, TimelineMessage } from "./session-conversation";
 import { SessionCapture } from "./session-capture";
 
 type Metrics = { calls: number; commands: number; duration: number; errors: number };
@@ -341,7 +341,9 @@ function Journal({
           </span>
           <code>#{id.slice(0, 8)}</code>
           {task.title !== task.request.trim().split(/\r?\n/, 1)[0]?.slice(0, 100) && (
-            <h2 dir="auto">{task.title}</h2>
+            <h2 dir="auto">
+              <SessionTitle text={task.title} />
+            </h2>
           )}
           {singleDevice && (
             <span className="ts-device">
@@ -462,7 +464,9 @@ function Journal({
                 </span>
                 <code>#{id.slice(0, 8)}</code>
               </div>
-              <strong dir="auto">{task.title}</strong>
+              <strong dir="auto">
+                <SessionTitle text={task.title} />
+              </strong>
             </div>
             {edit !== undefined ? (
               <label className="ts-edit">
@@ -1230,7 +1234,9 @@ function HistoryGroups({
                     )}
                     <ChevronRight className="tsh-next" size={16} />
                   </span>
-                  <strong dir="auto">{t.title}</strong>
+                  <strong dir="auto">
+                    <SessionTitle text={t.title} />
+                  </strong>
                   <span className="tsh-foot">
                     <span className="tsh-time">
                       <time title={new Date(t.created).toLocaleString()}>
@@ -1648,7 +1654,9 @@ function LiveDeck({
           {others.map((t) => (
             <button type="button" key={t.id} title={t.title} onClick={() => select(t.id)}>
               <code>#{t.id.slice(0, 8)}</code>
-              <strong dir="auto">{t.title}</strong>
+              <strong dir="auto">
+                <SessionTitle text={t.title} />
+              </strong>
               {t.pendingCount ? (
                 <span className="sc-pending">{t.pendingCount} awaiting reply</span>
               ) : t.running ? (

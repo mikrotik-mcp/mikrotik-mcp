@@ -275,7 +275,7 @@
     padding: 10px 14px;
     gap: 4px;
   }
-  .tsh-days[data-compact="true"] .tsh-entry strong {
+  .tsh-days[data-compact="true"] .tsh-entry > strong {
     font-size: 14px;
     -webkit-line-clamp: 1;
   }
@@ -295,7 +295,7 @@
     .tsh-days[data-compact="true"] .tsh-duration {
       font-size: 12px;
     }
-    .tsh-days[data-compact="true"] .tsh-entry strong {
+    .tsh-days[data-compact="true"] .tsh-entry > strong {
       grid-column: 1;
       grid-row: 1;
     }

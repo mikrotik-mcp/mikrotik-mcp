@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vite-plus/test";
-import { Conversation } from "../../ui/observability/session-conversation";
+import { Conversation, SessionTitle } from "../../ui/observability/session-conversation";
 import type { SessionNote } from "../../ui/observability/session-conversation";
 
 function transcript(entries: SessionNote[], request = "", summary = "", active = false) {
@@ -86,4 +86,24 @@ test("conversation keeps early and repeated messages across multiple tool pages"
   expect(html.match(/Checking/g)).toHaveLength(110);
   expect(html).toContain("پیگیری");
   expect(html.match(/<strong>Done<\/strong>/g)).toHaveLength(1);
+});
+
+test("history titles render inline Markdown without nesting interactive elements in the card", () => {
+  const title = renderToStaticMarkup(
+    createElement(SessionTitle, {
+      text: "برای تست **Conversation**، ساعت روتر `home-ax3` را بخوان.",
+    }),
+  );
+  expect(title).toContain("<strong>Conversation</strong>");
+  expect(title).toContain("<code>home-ax3</code>");
+  expect(title).not.toMatch(/\*\*|`|<p>/);
+  const links = renderToStaticMarkup(
+    createElement(SessionTitle, {
+      text: "## [*Open*](https://example.org) ![Router](https://example.org/pixel) ~~old~~",
+    }),
+  );
+  expect(links).toContain("<em>Open</em>");
+  expect(links).toContain("Router");
+  expect(links).toContain("<del>old</del>");
+  expect(links).not.toMatch(/<a |<img|<h2|example\.org/);
 });
