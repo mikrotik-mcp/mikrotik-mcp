@@ -49,13 +49,41 @@ const states = {
   ],
   checking: ["Checking…", "Reading the local hook configuration."],
 } as const;
+const reasons = {
+  local:
+    "Start MCP with --dashboard-host 127.0.0.1 and open the dashboard on the Mac or PC running Codex. A container cannot install hooks on the host.",
+  database: "Use a persistent dashboard database to link Codex messages to tool calls.",
+  readOnly: "This MCP server is in read-only mode. Capture requires a writable dashboard.",
+  config:
+    "No local Codex config.toml found. Run Codex and MCP as the same user with the same CODEX_HOME.",
+  connection: "No enabled MikroTik connection in Codex matches this MCP server.",
+  configRead: "Could not read Codex config.toml. Check its permissions and TOML syntax.",
+  hookRead: "Could not read the hook configuration. Check hooks.json and file permissions.",
+  cli: "The Codex CLI is needed to manage the installed plugin. Check the MCP service’s PATH.",
+  conflict:
+    "Another marketplace already uses the name mikrotik-local. Its settings were preserved.",
+  write:
+    "Could not save hooks. Check write access to CODEX_HOME and wait for any other installation to finish.",
+  bundle: "The capture script could not be loaded. Reinstall the MikroTik MCP package.",
+  plugin:
+    "Codex could not finish plugin setup. Check the installed plugins and update the Codex CLI before retrying.",
+  auth: "Check the dashboard token and reload this page.",
+} as const;
 type Capture = {
+  endpoint?: string;
   plugin?: boolean;
   canUpgrade?: boolean;
+  reason?: keyof typeof reasons;
   state: keyof typeof states;
   seen?: number;
   matched?: number;
 };
+
+function captureError(error: unknown): Capture {
+  const status = (error as { status?: number } | null)?.status;
+  if (status === 403) return { state: "unavailable", reason: "local" };
+  return { state: "error", reason: status === 401 ? "auth" : undefined };
+}
 
 export function SessionCapture() {
   const [open, setOpen] = useState(false);
@@ -69,9 +97,9 @@ export function SessionCapture() {
       const result = action
         ? await postJson<Capture>(endpoint, { action })
         : await api<Capture>(endpoint);
-      setStatus(result);
-    } catch {
-      setStatus({ state: "error" });
+      setStatus(result?.state ? result : { state: "error" });
+    } catch (error) {
+      setStatus(captureError(error));
     } finally {
       setBusy(false);
       setChecked(Date.now());
@@ -85,8 +113,8 @@ export function SessionCapture() {
       try {
         const result = await api<Capture>(endpoint, controller.signal);
         if (!controller.signal.aborted) setStatus(result);
-      } catch {
-        if (!controller.signal.aborted) setStatus({ state: "error" });
+      } catch (error) {
+        if (!controller.signal.aborted) setStatus(captureError(error));
       } finally {
         if (!controller.signal.aborted) setChecked(Date.now());
       }
@@ -104,6 +132,7 @@ export function SessionCapture() {
     state,
   );
   const upgrade = installed && status.canUpgrade;
+  const needsSetup = status.reason === "config" || status.reason === "connection";
   return (
     <>
       <MonitorButton
@@ -152,20 +181,20 @@ export function SessionCapture() {
             <strong>{label}</strong>
             <small>{checked ? `Checked ${new Date(checked).toLocaleTimeString()}` : ""}</small>
           </div>
-          {status.plugin || upgrade ? (
+          {installed ? (
             <div className="sc-hook-brand">
               <img src={logo} width={34} height={34} alt="" />
               <div>
                 <strong>MikroTik MCP</strong>
                 <p>
-                  {upgrade
-                    ? "Currently listed under user hooks. Switching to the plugin requires a new review."
-                    : "Codex plugin · Settings → Hooks"}
+                  {status.plugin
+                    ? "Codex plugin · Settings → Hooks"
+                    : "User hooks · CODEX_HOME/hooks.json"}
                 </p>
               </div>
             </div>
           ) : null}
-          <p>{detail}</p>
+          <p role="status">{(status.reason && reasons[status.reason]) || detail}</p>
           <ol>
             <li>
               <ShieldCheck size={16} />
@@ -180,28 +209,58 @@ export function SessionCapture() {
               Last matched call <b>{matched ? new Date(matched).toLocaleString() : "—"}</b>
             </li>
           </ol>
-          <section className="sc-hook-guide" lang="en" dir="ltr" aria-labelledby="codex-hook-guide">
-            <h3 id="codex-hook-guide">Set up conversation capture</h3>
-            <p>
-              In Codex, open <strong>Settings → Hooks</strong>. Find <strong>MikroTik MCP</strong>,
-              then review and approve all four hooks.
-            </p>
-            <ul>
-              {["UserPromptSubmit", "PostToolUse", "Stop", "Interrupt"].map((event) => (
-                <li key={event}>
-                  <code>{event}</code>
-                </li>
-              ))}
-            </ul>
-            <p>
-              Ask Codex to run a MikroTik tool, such as checking your router’s clock. Return to{" "}
-              <a href="#sessions" onClick={() => setOpen(false)}>
-                Sessions
-              </a>
-              , open <strong>Codex</strong> and select <strong>Check status</strong>.{" "}
-              <strong>Verified</strong> means the request was linked to a tool call.
-            </p>
-          </section>
+          {needsSetup ? (
+            <section className="sc-hook-guide" lang="en" dir="ltr">
+              <h3>Connect Codex first</h3>
+              <p>
+                Open <strong>Codex</strong> in the ChatGPT desktop sidebar if available, or use
+                Codex CLI. Regular ChatGPT chats do not trigger these hooks.
+              </p>
+              <p>
+                In Codex, add or enable the MCP server <code>MikroTik</code>
+                {status.endpoint ? (
+                  <>
+                    {" "}
+                    at <code>{status.endpoint}</code>
+                  </>
+                ) : (
+                  <> using this local server’s connection settings</>
+                )}
+                . Then select <strong>Check status</strong> and <strong>Enable capture</strong>.
+              </p>
+            </section>
+          ) : installed ? (
+            <section
+              className="sc-hook-guide"
+              lang="en"
+              dir="ltr"
+              aria-labelledby="codex-hook-guide"
+            >
+              <h3 id="codex-hook-guide">Set up conversation capture</h3>
+              <p>
+                In Codex, open <strong>Settings → Hooks</strong>.{" "}
+                {installed && !status.plugin
+                  ? "Look under user hooks for the MikroTik MCP commands in mikrotik-mcp-sessions."
+                  : "Find MikroTik MCP."}{" "}
+                Review and approve all four hooks.
+              </p>
+              <ul>
+                {["UserPromptSubmit", "PostToolUse", "Stop", "Interrupt"].map((event) => (
+                  <li key={event}>
+                    <code>{event}</code>
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Ask Codex to run a MikroTik tool, such as checking your router’s clock. Return to{" "}
+                <a href="#sessions" onClick={() => setOpen(false)}>
+                  Sessions
+                </a>
+                , open <strong>Codex</strong> and select <strong>Check status</strong>.{" "}
+                <strong>Verified</strong> means the request was linked to a tool call.
+              </p>
+            </section>
+          ) : null}
           <p>
             New prompts are held temporarily on this device. Only turns linked to a MikroTik call
             share the prompt and final reply with the local dashboard. No chat history is read.

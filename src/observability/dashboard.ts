@@ -2558,7 +2558,7 @@ export async function runDashboard(
             (req.headers.has("sec-fetch-site") &&
               req.headers.get("sec-fetch-site") !== "same-origin")
           )
-            return new Response("Local dashboard only", { status: 403 });
+            return Response.json({ state: "unavailable", reason: "local" }, { status: 403 });
           let action: "status" | "enable" | "disable" = "status";
           if (req.method === "POST") {
             if (
@@ -2575,7 +2575,7 @@ export async function runDashboard(
           const { mcp, readOnly } = getConfig();
           const status =
             readOnly && action !== "disable"
-              ? { state: "unavailable" }
+              ? { state: "unavailable", reason: "readOnly" }
               : await codexHooks(
                   {
                     host: cfg.host,
@@ -2585,7 +2585,17 @@ export async function runDashboard(
                   },
                   action,
                 );
-          return Response.json(status, { headers: { "Cache-Control": "no-store" } });
+          const needsSetup = status.reason === "config" || status.reason === "connection";
+          const localHost =
+            mcp.host === "0.0.0.0" ? "127.0.0.1" : mcp.host === "::1" ? "[::1]" : mcp.host;
+          return Response.json(
+            needsSetup &&
+              mcp.transport === "streamable-http" &&
+              ["127.0.0.1", "localhost", "[::1]"].includes(localHost)
+              ? { ...status, endpoint: `http://${localHost}:${mcp.port}/mcp` }
+              : status,
+            { headers: { "Cache-Control": "no-store" } },
+          );
         }
         if (url.pathname === "/api/memory/subscription") {
           const peer = srv.requestIP(req)?.address;

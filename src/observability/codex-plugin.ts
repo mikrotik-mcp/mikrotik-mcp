@@ -28,10 +28,20 @@ export type PluginSettings = {
 };
 
 export function codexExecutable() {
-  if (!globalThis.Bun?.which) return null;
-  return (
-    globalThis.Bun.which("codex") ?? globalThis.Bun.which(join(homedir(), ".local", "bin", "codex"))
-  );
+  const Bun = globalThis.Bun;
+  if (!Bun?.which) return null;
+  const cli = Bun.which("codex") ?? Bun.which(join(homedir(), ".local/bin/codex"));
+  if (cli || process.platform !== "darwin") return cli;
+  // launchd services don't inherit the user's interactive shell PATH.
+  for (const apps of [join(homedir(), "Applications"), "/Applications"]) {
+    const codex = join(apps, "ChatGPT.app/Contents/Resources/codex-cli");
+    const bundled =
+      Bun.which(join(codex, "CodexCLI.app/Contents/MacOS/codex")) ??
+      Bun.which(join(codex, "bin/codex")) ??
+      Bun.which(join(apps, "Codex.app/Contents/Resources/codex"));
+    if (bundled) return bundled;
+  }
+  return Bun.which("/opt/homebrew/bin/codex") ?? Bun.which("/usr/local/bin/codex");
 }
 
 /** Never claim a similarly named marketplace belonging to a different source. */

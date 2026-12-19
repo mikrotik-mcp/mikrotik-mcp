@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -151,6 +151,62 @@ test("only exact calls bind simultaneous turns, secrets are masked and explicit 
     expect(tasks.list().page).toHaveLength(2);
   } finally {
     store.close();
+    clean();
+  }
+});
+
+test.skipIf(process.platform !== "darwin")("finds Codex inside ChatGPT without a shell CLI", () => {
+  const app =
+    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
+  const which = spyOn(globalThis.Bun, "which").mockImplementation((path) =>
+    path === app ? app : null,
+  );
+  try {
+    expect(codexExecutable()).toBe(app);
+  } finally {
+    which.mockRestore();
+  }
+});
+
+test("a fresh install falls back to user hooks when the plugin CLI cannot run", async () => {
+  const { options, home, file, config, clean } = setup();
+  try {
+    const original = { hooks: { Stop: [{ hooks: [{ type: "command", command: "other" }] }] } };
+    const before = readFileSync(config, "utf8");
+    writeFileSync(file, JSON.stringify(original));
+    const bin = join(home, "missing-codex");
+    for (const action of ["enable", "status"] as const) {
+      expect(await codexHooks(options, action, home, bin)).toMatchObject({
+        state: "pending",
+        plugin: false,
+      });
+    }
+    const { hooks } = JSON.parse(readFileSync(file, "utf8"));
+    expect(hooks.Stop).toHaveLength(2);
+    for (const event of ["UserPromptSubmit", "PostToolUse", "Interrupt"]) {
+      expect(hooks[event]).toHaveLength(1);
+    }
+    expect(hooks.PostToolUse[0].matcher).toBe("^mcp__MikroTik__.*$");
+    expect(readFileSync(config, "utf8")).toBe(before);
+    expect((await codexHooks(options, "disable", home, bin)).state).toBe("disabled");
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(original);
+  } finally {
+    clean();
+  }
+});
+
+test("setup distinguishes missing config, mismatched connections and invalid hook files", async () => {
+  const { options, home, file, config, clean } = setup();
+  try {
+    const check = () => codexHooks(options, "enable", home, null);
+    writeFileSync(file, "{");
+    expect(await check()).toEqual({ state: "error", reason: "hookRead" });
+    writeFileSync(config, "[mcp_servers]");
+    expect(await check()).toEqual({ state: "unavailable", reason: "connection" });
+    rmSync(config);
+    expect(await check()).toEqual({ state: "unavailable", reason: "config" });
+    expect(readFileSync(file, "utf8")).toBe("{");
+  } finally {
     clean();
   }
 });

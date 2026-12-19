@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { PROJECT_ROOT } from "../paths";
 import type { PluginSettings } from "./codex-plugin";
 import { codexExecutable, localPlugin, pluginFiles, registerPlugin } from "./codex-plugin";
@@ -112,21 +113,21 @@ export async function codexHooks(
   matched?: number;
   plugin?: boolean;
   canUpgrade?: boolean;
+  reason?: string;
 }> {
   const dir = join(resolve(home), folder);
   const target = join(home, "hooks.json");
   const config = join(dir, "enabled.json");
   const disabled = join(dir, "disabled");
-  if (
-    !local.includes(opts.host) ||
-    opts.dbPath === ":memory:" ||
-    !existsSync(join(home, "config.toml"))
-  )
-    return { state: "unavailable" };
+  const settingsPath = join(home, "config.toml");
+  if (!local.includes(opts.host)) return { state: "unavailable", reason: "local" };
+  if (opts.dbPath === ":memory:") return { state: "unavailable", reason: "database" };
+  if (!existsSync(settingsPath)) return { state: "unavailable", reason: "config" };
+  let stage = "configRead";
   try {
-    const settings = globalThis.Bun.TOML.parse(
-      readFileSync(join(home, "config.toml"), "utf8"),
-    ) as Settings;
+    const settingsText = readFileSync(settingsPath, "utf8");
+    const settings = globalThis.Bun.TOML.parse(settingsText) as Settings;
+    stage = "hookRead";
     const dbPath = resolve(opts.dbPath);
     const previous = JSON.parse(read(config) || "null");
     const source = localPlugin(dir, settings);
@@ -137,7 +138,7 @@ export async function codexHooks(
     // A dev dashboard may share its events database with the configured server.
     const { port, stdio } = prior?.dbPath === dbPath && prior.port != null ? prior : opts;
     const server = connection(settings, { ...opts, port, stdio });
-    if (!previous && !server) return { state: "unavailable" };
+    if (!previous && !server) return { state: "unavailable", reason: "connection" };
     if (action === "auto" && (previous || existsSync(disabled))) return { state: "unchanged" };
     if (
       action !== "disable" &&
@@ -204,15 +205,19 @@ export async function codexHooks(
                 : "pending";
       return { state, seen, matched, plugin, canUpgrade: !plugin && !!bin && !source.conflict };
     }
-    if ((plugin && !bin) || (bin && source.conflict)) return { state: "blocked" };
+    if ((plugin || source.installed) && !bin) return { state: "blocked", reason: "cli" };
+    if (bin && source.conflict) return { state: "blocked", reason: "conflict" };
     if (action === "disable" && !previous) return { state: "disabled" };
-    if (action !== "disable" && !server) return { state: "unavailable" };
+    if (action !== "disable" && !server) return { state: "unavailable", reason: "connection" };
+    stage = "write";
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     if (!lstatSync(dir).isDirectory()) return { state: "blocked" };
     const lock = join(dir, "update.lock");
     writeFileSync(lock, "", { flag: "wx", mode: 0o600 });
     try {
+      stage = "bundle";
       const code = action === "disable" ? "" : await script();
+      stage = "write";
       const file = hookPath(dir, code);
       const command = hookCommand(file);
       if (code && read(file) !== code) atomic(file, code);
@@ -238,14 +243,36 @@ export async function codexHooks(
           ],
         };
         next[key] = [group];
-        if (!bin) {
-          groups[key] = [...kept, group];
-          changed = true;
-        }
       }
       // Verify the new source before retiring any existing user hook.
-      if (bin && (code || plugin))
-        await registerPlugin(home, bin, source, code ? next : null, atomic);
+      let usePlugin = !!bin;
+      if (bin && (code || plugin)) {
+        stage = "plugin";
+        try {
+          await registerPlugin(home, bin, source, code ? next : null, atomic);
+        } catch (error) {
+          // A CLI on PATH may lack plugin support. Never duplicate a partial install
+          // or replace existing hooks during a failed upgrade or removal.
+          if (previous || !code || source.installed) throw error;
+          const current = globalThis.Bun.TOML.parse(readFileSync(settingsPath, "utf8")) as Settings;
+          const latest = localPlugin(dir, current);
+          if (
+            latest.installed ||
+            latest.conflict ||
+            pluginFiles(home) ||
+            !isDeepStrictEqual(current.features, settings.features) ||
+            !isDeepStrictEqual(current.hooks, settings.hooks) ||
+            !isDeepStrictEqual(current.mcp_servers, settings.mcp_servers)
+          )
+            throw error;
+          usePlugin = false;
+        }
+        stage = "write";
+      }
+      if (code && !usePlugin) {
+        for (const key of events) groups[key] = [...(groups[key] ?? []), ...next[key]];
+        changed = true;
+      }
       if (changed) {
         if (read(target) !== before) throw new Error("Hook configuration changed");
         if (before && !existsSync(join(dir, "hooks.original.json")))
@@ -258,7 +285,7 @@ export async function codexHooks(
       } else {
         atomic(
           config,
-          JSON.stringify({ server, command, file, dbPath, port, stdio, plugin: !!bin }),
+          JSON.stringify({ server, command, file, dbPath, port, stdio, plugin: usePlugin }),
         );
         rmSync(disabled, { force: true });
       }
@@ -270,7 +297,7 @@ export async function codexHooks(
         }
       } else {
         rmSync(join(dir, "failed"), { force: true });
-        if (plugin !== !!bin) {
+        if (plugin !== usePlugin) {
           rmSync(join(dir, "seen"), { force: true });
           rmSync(join(dir, "matched"), { force: true });
         }
@@ -280,6 +307,6 @@ export async function codexHooks(
     }
     return codexHooks(opts, "status", home, bin);
   } catch {
-    return { state: "error" };
+    return { state: "error", reason: stage };
   }
 }
