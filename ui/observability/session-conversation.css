@@ -123,7 +123,7 @@
   .sc-message > .sc-markdown {
     margin: 6px 0 0 42px;
   }
-  .sc-message[data-role="user"] > .sc-plain {
+  .sc-message[data-role="user"] > :is(.sc-plain, .sc-markdown) {
     padding: 8px 12px;
     background: color-mix(in srgb, var(--ink) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
@@ -142,7 +142,6 @@
     white-space: pre-wrap;
     unicode-bidi: plaintext;
   }
-  .ts-page .sc-question li[dir] > .sc-plain,
   .ts-page .sc-plain[dir],
   .ts-page .sc-markdown[dir],
   .ts-page .sc-markdown [dir="auto"] {
@@ -156,6 +155,12 @@
   .ts-page .sc-plain[dir]:dir(rtl),
   .ts-page .sc-markdown [dir="auto"]:dir(rtl) {
     font-size: 15px;
+  }
+  .sc-markdown {
+    min-width: 0;
+  }
+  .sc-markdown p {
+    white-space: pre-line;
   }
   .sc-markdown :where(h1, h2, h3, h4, h5, h6) {
     font-size: 1.12em;
@@ -174,6 +179,13 @@
   }
   .sc-markdown ol {
     list-style: decimal;
+  }
+  .sc-markdown .task-list-item {
+    list-style: none;
+  }
+  .sc-markdown .task-list-item input {
+    accent-color: var(--sig);
+    margin-inline-end: 4px;
   }
   .sc-markdown li::marker {
     color: var(--sig);
@@ -227,7 +239,7 @@
     padding: 5px 10px;
     white-space: nowrap;
   }
-  .ts-page .sc-table th[dir] {
+  .ts-page .sc-table th {
     font-weight: 600;
     background: var(--glass-3);
   }
@@ -265,7 +277,7 @@
       display: none;
     }
     .sc-message[data-role="finished"] > .sc-markdown,
-    .sc-message[data-role="user"] > .sc-plain {
+    .sc-message[data-role="user"] > :is(.sc-plain, .sc-markdown) {
       padding: 10px 12px;
     }
   }

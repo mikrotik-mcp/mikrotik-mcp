@@ -18,7 +18,7 @@ MCP does not expose a chat transcript or the client's Stop button. If a named cl
 
 ## Conversation fidelity
 
-Pass the original user message to prepare and start or resume without translation, paraphrasing or trimming. The server stores submitted text with credential redaction. Request and summary accept up to 65,536 UTF-16 code units each. Each progress message accepts 16,384. The dashboard renders assistant Markdown and offers Source and copy controls for the stored text. The user message stays plain. Existing summaries remain as originally saved.
+Pass the original user message to prepare and start or resume without translation, paraphrasing or trimming. The server stores submitted text with credential redaction. Request and summary accept up to 65,536 UTF-16 code units each. Each progress message accepts 16,384. Conversation and expanded timeline messages render GitHub-flavored Markdown, including user messages and assistant replies. Question choices also support Markdown. Source and copy controls preserve the stored text. Existing summaries remain as originally saved.
 
 Only messages forwarded by the host or model are available. For guaranteed matching, integrate the client at the message boundary and forward the same public strings used in chat. Avoid duplicate submissions if both the model and the host can report messages. Do not enable optional knowledge memory for replies containing private material.
 

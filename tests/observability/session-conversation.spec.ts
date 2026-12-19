@@ -20,7 +20,8 @@ test("automatic sessions keep a visible conversation panel even before receiving
 
 test("stored prompts and Markdown summaries remain visible without transcript rows", () => {
   const html = transcript([], "  بررسی **روتر**  ", "**نتیجه**");
-  expect(html).toContain("  بررسی **روتر**  ");
+  expect(html).toContain("بررسی <strong>روتر</strong>");
+  expect(html).toContain("Show original Markdown");
   expect(html).toContain("<strong>نتیجه</strong>");
   expect(html).toContain("Saved summary");
   expect(html).not.toContain("1970-01-01T00:00:00.000Z");

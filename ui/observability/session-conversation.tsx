@@ -54,16 +54,26 @@ const renderers: Components = {
     ),
   img: ({ alt }) => <span>{alt}</span>,
   pre: ({ children }) => <pre dir="ltr">{children}</pre>,
-  table: ({ children }) => <Table scrollAreaProps={{ className: "sc-table" }}>{children}</Table>,
+  // Let the first strong header character set the column order across the scroll viewport.
+  table: ({ children }) => (
+    <Table dir="auto" scrollAreaProps={{ className: "sc-table" }}>
+      {children}
+    </Table>
+  ),
   p: ({ children }) => <p dir="auto">{children}</p>,
   li: ({ children }) => <li dir="auto">{children}</li>,
   td: ({ children }) => <td dir="auto">{children}</td>,
-  th: ({ children }) => <th dir="auto">{children}</th>,
 };
 const plugins = [remarkGfm];
 
 /** Render public session text without executing HTML or fetching embedded resources. */
-const SessionMarkdown = memo(({ text }: { text: string }) => {
+const SessionMarkdown = memo(({ text, source = false }: { text: string; source?: boolean }) => {
+  if (source)
+    return (
+      <div className="sc-plain" dir="auto">
+        {text}
+      </div>
+    );
   return (
     <div dir="auto" className="sc-markdown">
       <Markdown skipHtml remarkPlugins={plugins} components={renderers}>
@@ -79,14 +89,7 @@ export function TimelineMessage({ note }: { note: SessionNote }) {
   return (
     <details className="sc-note" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>View message</summary>
-      {open &&
-        (isUser(note) ? (
-          <div className="sc-plain" dir="auto">
-            {note.text}
-          </div>
-        ) : (
-          <SessionMarkdown text={note.text} />
-        ))}
+      {open && <SessionMarkdown text={note.text} />}
     </details>
   );
 }
@@ -117,13 +120,7 @@ function Question({
   const seconds = answer && Math.max(0, Math.round((answer.ts - question.ts) / 1000));
   return (
     <div className="sc-question" data-answered={!!answer}>
-      {source ? (
-        <div className="sc-plain" dir="auto">
-          {question.text}
-        </div>
-      ) : (
-        <SessionMarkdown text={question.text} />
-      )}
+      <SessionMarkdown text={question.text} source={source} />
       {choices.length > 0 && (
         <ol aria-label="Choices" dir="auto">
           {choices.map((choice, index) => {
@@ -140,7 +137,7 @@ function Question({
                     String.fromCharCode(65 + index)
                   )}
                 </span>
-                <div className="sc-plain">{choice}</div>
+                <SessionMarkdown text={choice} source={source} />
               </li>
             );
           })}
@@ -218,12 +215,8 @@ function Message({
       )}
       {exchange && note.kind === "question" ? (
         <Question exchange={exchange} active={active} source={source} />
-      ) : source || user ? (
-        <div className="sc-plain" dir="auto">
-          {note.text}
-        </div>
       ) : (
-        <SessionMarkdown text={note.text} />
+        <SessionMarkdown text={note.text} source={source} />
       )}
     </article>
   );

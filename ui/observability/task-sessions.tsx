@@ -536,6 +536,7 @@ function Journal({
       <div className="ts-review" data-side={hasInsights}>
         <div className="ts-main">
           <Conversation
+            key={task.id}
             sessionId={task.id}
             entries={data.entries}
             request={task.request}
