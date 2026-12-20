@@ -21,6 +21,10 @@ export function deviceBinding(d: DeviceConfig) {
 const vault = new Map<string, { endpoint: string; read: () => string }>();
 const rotated = new Map<string, { username: string; password: string; at: number }>();
 
+export function clearVaultBindings() {
+  vault.clear();
+}
+
 export function bindVault(dc: DeviceConfig, read: () => string) {
   if (!dc.vaultEntry) throw new Error("Missing KeePass entry ID.");
   vault.set(dc.vaultEntry, { endpoint: deviceBinding(dc), read });
