@@ -224,6 +224,7 @@ export interface CreatedServer {
 export function createServer(
   opts: {
     taskOwner?: string;
+    requester?: string;
     sendLog?: SendLog;
     rbacRoles?: Array<"viewer" | "vpn-operator" | "firewall-admin" | "operator" | "admin">;
   } = {},
@@ -355,6 +356,7 @@ export function createServer(
     appViews: getConfig().mcp.appViews,
     readOnly,
     taskOwner: opts.taskOwner,
+    requester: opts.requester,
     rbacRoles: opts.rbacRoles,
     surface: resolveSurface(
       getConfig().mcp.toolSurface,

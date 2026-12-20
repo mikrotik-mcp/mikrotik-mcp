@@ -23,7 +23,8 @@ import {
 } from "./runtime";
 import { evaluateAccess, getAccessPolicy, recordDenial } from "./access";
 import { evaluateRbac } from "../transport/auth";
-import { checkApproval, needsApproval } from "./approvals";
+import { deviceBinding } from "./managed-credentials";
+import { consumeElicited, checkApproval, needsApproval } from "./approvals";
 import type { ToolRequires } from "./capability";
 import { explainUnmet } from "./capability";
 import { getCapabilities, peekCapabilities } from "./capability-cache";
@@ -212,6 +213,7 @@ export function unreachableToolHint(
 /** Options threaded into every tool registration. */
 export interface RegisterOptions {
   taskOwner?: string;
+  requester?: string;
   /**
    * `full` (default) lists every tool. `core` lists only {@link PINNED_TOOLS}
    * plus `coreTools`; every other tool still runs, by its own name or through
@@ -682,33 +684,43 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         if (!def.dispatcher && needsApproval(approvals, risk)) {
           const targetDevice = def.noDevice ? undefined : resolveDeviceName(deviceName);
           const decision = checkApproval(approvals!, {
+            requester: opts.requester,
+            target: targetDevice ? deviceBinding(getConfig().devices[targetDevice]!) : undefined,
             tool: def.name,
             title: def.title,
             risk,
             device: targetDevice,
             args: rest,
             shownArgs: redact(rest),
-            reason: typeof reason === "string" ? reason : undefined,
+            reason: typeof reason === "string" ? redactAuditText(reason).slice(0, 500) : undefined,
           });
           if (!decision.allowed) {
             // If the MCP client supports interactive Elicitation, ask the user
             // right away in a structured confirmation dialog before failing.
-            const elicited = await ctx.elicit?.({
-              message: `Confirm ${risk} action "${def.title}" (${def.name})${targetDevice ? ` on device "${targetDevice}"` : ""}?`,
-              requestedSchema: {
-                type: "object",
-                properties: {
-                  approved: {
-                    type: "boolean",
-                    title: "Approve action",
-                    description: "Check to authorize this RouterOS change immediately.",
-                    default: false,
-                  },
-                },
-                required: ["approved"],
-              },
-            });
-            if (elicited?.action === "accept" && elicited.content?.approved === true) {
+            const elicited =
+              approvals?.fourEyes || approvals?.persist || !decision.pendingId
+                ? undefined
+                : await ctx.elicit?.({
+                    message: `Confirm ${risk} action "${def.title}" (${def.name})${targetDevice ? ` on device "${targetDevice}"` : ""}?`,
+                    requestedSchema: {
+                      type: "object",
+                      properties: {
+                        approved: {
+                          type: "boolean",
+                          title: "Approve action",
+                          description: "Check to authorize this RouterOS change immediately.",
+                          default: false,
+                        },
+                      },
+                      required: ["approved"],
+                    },
+                  });
+            if (
+              elicited?.action === "accept" &&
+              elicited.content?.approved === true &&
+              decision.pendingId &&
+              consumeElicited(decision.pendingId)
+            ) {
               ctx.info(`Approved interactively via MCP Elicitation for ${def.name}`);
             } else {
               logger.info(`Approval needed for ${def.name}`);
@@ -984,6 +996,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         // Keep chat text out of audit bodies even if the gateway rejects malformed arguments.
         const privatePayload =
           control ||
+          def.name === "read_fleet" ||
           def.name.startsWith("veyr_") ||
           (def.dispatcher && typeof args.name === "string" && args.name.trim() === "task_session");
         const link = journal ? taskLink(server, opts.taskOwner, agent ?? "unknown") : undefined;

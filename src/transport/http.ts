@@ -143,10 +143,12 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     body: unknown,
     rbacRoles?: RbacRole[],
     taskOwner?: string,
+    requester?: string,
   ): Promise<Response> {
     const local = ["localhost", "127.0.0.1", "::1"].includes(mcp.host);
     const { server } = createServer({
       rbacRoles,
+      requester,
       taskOwner: taskOwner ?? (local ? undefined : randomUUID()),
     });
     const transport: WebStandardStreamableHTTPServerTransport =
@@ -185,6 +187,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     const origin = routeUrl.origin;
     let rbacRoles: RbacRole[] | undefined;
     let taskOwner: string | undefined;
+    let requester: string | undefined;
     let expires = Infinity;
     let rateKey = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "client";
 
@@ -209,6 +212,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
         );
       }
       rbacRoles = auth.principal.roles;
+      requester = auth.principal.subject;
       taskOwner = JSON.stringify([auth.principal.subject, [...rbacRoles].sort()]);
       if (typeof auth.principal.claims.exp === "number") expires = auth.principal.claims.exp * 1000;
       rateKey = `sub:${auth.principal.subject}`;
@@ -262,7 +266,7 @@ export async function runHttp(mcp: McpServerSettings): Promise<void> {
     );
     if (!isInitialize)
       return jsonError(400, -32000, "Bad Request: Mcp-Session-Id header is required", cors);
-    return openSession(req, body, rbacRoles, taskOwner);
+    return openSession(req, body, rbacRoles, taskOwner, requester);
   }
 
   const mcpPath = "/mcp";
