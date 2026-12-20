@@ -65,7 +65,8 @@ Tool discovery — reuse what the current task already learned:
     4. Use multiple dedicated tools for compound operations. Use raw CLI only when those tools
        cannot perform the authorized operation or a confirmed defect prevents it. Access denials
        still apply. Supply \`fallback_reason\` describing the exact gap or defect without secrets.
-       Report the fallback and call ID through \`submit_feedback\`. Never bundle independent
+       The server automatically records raw fallbacks in Feedback with the call ID.
+       Do not submit a duplicate report. Never bundle independent
        commands in a script for convenience. Verify changes with dedicated read tools.
   Dedicated tools have schema validation, structured output, and correct risk
   annotations — a raw command has none of these. Always prefer the dedicated
@@ -76,8 +77,7 @@ Tool discovery — reuse what the current task already learned:
   \`invoke_tool\` when it is not listed.
 
 Tool feedback & continuous improvement:
-  When \`find_tools\` lacks a dedicated tool and you must fall back to
-  \`run_routeros_command\`, when a tool fails due to a schema/command-builder bug,
+  When a tool fails due to a schema/command-builder bug,
   or when a parameter or output is confusing, call \`submit_feedback\` immediately
   without asking the user (format important tool names, paths, and key terms in
   **bold**). Built-in deduplication automatically merges repeat

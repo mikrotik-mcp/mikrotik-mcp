@@ -4,8 +4,52 @@ import { MikrotikConfigSchema } from "../src/config";
 import { setConfig } from "../src/core/runtime";
 import { FEEDBACK_MEMORY_ENTITY, syncFeedbackToMemory } from "../src/feedback/memory-sync";
 import { openFeedbackStore } from "../src/feedback/store";
+import { getFeedbackStore, closeFeedbackStore } from "../src/feedback/accessor";
+import { recordRawFallback } from "../src/feedback/raw-fallback";
 import { closeMemoryStore, installMemoryStore } from "../src/memory/accessor";
 import { openMemoryStore } from "../src/memory/store";
+
+test("raw CLI reports track each call without storing arguments or merging unrelated paths", async () => {
+  const config = MikrotikConfigSchema.parse({
+    devices: { lab: { host: "192.0.2.1" } },
+    defaultDevice: "lab",
+    feedback: { enabled: true, dbPath: ":memory:" },
+  });
+  setConfig(config);
+  const ctx = { callId: "call-1", info: () => {}, error: () => {} };
+  try {
+    const store = await getFeedbackStore();
+    const id = await recordRawFallback(
+      '/future feature print where name="private-value"',
+      undefined,
+      ctx,
+    );
+    expect(
+      await recordRawFallback("/future/feature/print detail", "Missing field", {
+        ...ctx,
+        callId: "call-2",
+      }),
+    ).toBe(id);
+    const saved = store.get(id)!;
+    expect(saved.issue).toMatchObject({
+      kind: "missing_tool",
+      status: "open",
+      occurrences: 2,
+      lastDevice: "lab",
+      lastCallId: "call-2",
+    });
+    expect(new Set(saved.occurrences.map((o) => o.callId))).toEqual(new Set(["call-1", "call-2"]));
+    expect(JSON.stringify(saved)).not.toContain("private-value");
+    expect(await recordRawFallback("/future feature remove *A", undefined, ctx)).not.toBe(id);
+    const script = await recordRawFallback(':put "private-value"', undefined, ctx);
+    expect(JSON.stringify(store.get(script))).not.toContain("private-value");
+    setConfig({ ...config, feedback: { ...config.feedback, enabled: false } });
+    await expect(recordRawFallback("/future print", undefined, ctx)).rejects.toThrow("disabled");
+  } finally {
+    closeFeedbackStore();
+    setConfig(config);
+  }
+});
 
 test("feedback store deduplicates exact and fuzzy reports, increments occurrences, and reopens resolved regressions", async () => {
   const store = await openFeedbackStore(":memory:");

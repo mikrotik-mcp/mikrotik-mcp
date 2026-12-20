@@ -1,6 +1,6 @@
 ---
 title: "RouterOS CLI"
-description: "Use run_routeros_command for an authorized operation only when dedicated tools lack the capability or have a confirmed defect. Report the fallback with submit_feedback."
+description: "Use run_routeros_command for an authorized operation only when dedicated tools lack the capability or have a confirmed defect. The server records each fallback in Feedback before execution."
 ---
 
 ## Tools
@@ -12,7 +12,7 @@ description: "Use run_routeros_command for an authorized operation only when ded
 
 **Run a RouterOS Command (raw CLI)** · Risk: **write**
 
-⚠️ LAST RESORT — do NOT call this tool directly. ALWAYS call `find_tools` first to locate the dedicated tool for your task, then run it via `invoke_tool`. Dedicated tools provide schema validation, structured output, and accurate risk annotations that this raw command lacks. Use raw CLI only for an authorized operation after checking that no dedicated tool or combination covers it, or identifying a defect in the matching tool. An access denial also applies to raw CLI. If a matching tool cannot do the job, supply fallback_reason with the specific gap or defect. After a fallback, call submit_feedback with the missing capability or defect and the call ID, omitting secrets.
+⚠️ LAST RESORT — do NOT call this tool directly. ALWAYS call `find_tools` first to locate the dedicated tool for your task, then run it via `invoke_tool`. Dedicated tools provide schema validation, structured output, and accurate risk annotations that this raw command lacks. Use raw CLI only for an authorized operation after checking that no dedicated tool or combination covers it, or identifying a defect in the matching tool. An access denial also applies to raw CLI. Describe the missing capability in fallback_reason without secrets. The server records a local Feedback issue before execution. If recording fails, the command is refused. Do not file a second report.
 
 When you do use it: pass one RouterOS CLI command exactly as typed in the terminal. The command is executed as-is with NO validation — it can be destructive, so review carefully. By default the command is first parsed on the router WITHOUT running it; a command the router does not know (a wrong menu, a misspelled parameter, RouterOS v6 syntax) is refused with the place of the problem, and nothing runs. Verify changes with dedicated read tools. For multi-command scripts use add_script + run_script instead.
 

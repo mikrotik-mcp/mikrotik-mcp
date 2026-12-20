@@ -2,6 +2,8 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 const command = vi.hoisted(() => vi.fn());
+const record = vi.hoisted(() => vi.fn());
+vi.mock("../src/feedback/raw-fallback", () => ({ recordRawFallback: record }));
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
 
 const { checkSyntax, describeProblem, readParseAnswer } = await import("../src/core/syntax-check");
@@ -12,7 +14,10 @@ const tool = (name: string) => rawCommandTools.find((t) => t.name === name)!;
 const text = (result: unknown): string =>
   typeof result === "string" ? result : (result as { text: string }).text;
 
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  command.mockReset();
+  record.mockReset().mockResolvedValue(1);
+});
 
 test("the parser's answer is read as valid or as a problem with its place", () => {
   expect(readParseAnswer("(evl /ip/address/print)\r\n", "/ip address print")).toBeNull();
@@ -60,6 +65,7 @@ test("run_routeros_command refuses a command the router does not know, and runs 
   expect(text(refused)).toContain("Not run");
   expect(text(refused)).toContain("bad command name adress at line 1, column 5");
   expect((refused as { isError: boolean }).isError).toBe(true);
+  expect(record).not.toHaveBeenCalled();
   expect(command).toHaveBeenCalledTimes(1);
 
   command.mockReset();

@@ -7,6 +7,12 @@ description: "Triage recurring reports about tools, missing parameters and worka
 
 Open **MCP workspace → Feedback** to see all four columns of the board. Select a report title to open its details without leaving the board.
 
+## Automatic raw CLI reports
+
+Before `run_routeros_command` dispatches a fallback, MCP records a local **Missing tool** issue tagged `raw-fallback`. The report links to the call ID and device. Describe the missing capability in `fallback_reason` without including command arguments or credentials. Matching reports add a sighting to the same issue. There is no need to call `submit_feedback` again.
+
+Rejected requests and syntax errors caught before dispatch do not create reports. A failure during execution keeps the report. If Feedback is disabled or the report cannot be saved, MCP refuses the raw command. GitHub publication remains a separate action.
+
 ## Read the statistics
 
 The figures above the board cover **all reports**, even when a search, filter or page limits the visible cards. On a narrow screen, select **Show breakdown** to expand the charts.

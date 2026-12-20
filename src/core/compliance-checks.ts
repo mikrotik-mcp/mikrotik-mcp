@@ -1017,7 +1017,7 @@ export function renderComplianceReport(
       lines.push("# For manual use, paste the reviewed commands into a RouterOS terminal.");
       lines.push("# For MCP, search find_tools for each fix and use its dedicated tool.");
       lines.push(
-        "# Use run_routeros_command only for a missing capability or confirmed tool bug, then report it with submit_feedback.",
+        "# Use run_routeros_command only for a missing capability or confirmed tool bug. Feedback is recorded automatically.",
       );
       for (const f of fixes) lines.push(f);
       lines.push("");

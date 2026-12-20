@@ -150,6 +150,8 @@ valid on a router with the `wireless` package and not valid on one with `wifi`.
 `run_routeros_command` makes the same check first and refuses a command the
 router does not know; nothing runs. Pass `check_syntax=false` to skip it.
 
+Every raw fallback requires a successful local Feedback recording before execution, even with `check_syntax=false`. When dedicated tools match, explain the unsupported operation in `fallback_reason` without including secrets.
+
 Limits to know:
 
 - Values that are only looked up when the command runs are not checked: an

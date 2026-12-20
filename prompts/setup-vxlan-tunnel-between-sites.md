@@ -81,7 +81,7 @@ VTEP as a remote VTEP under this VXLAN interface. Search `find_tools` for
 when it supports the operation. If the operation is missing or the tool has a
 confirmed bug, use the authorized raw command for that step
 (`/interface vxlan vteps add interface=vxlan{{vni}} remote-ip=<peer VTEP IP>`)
-and report the gap or defect with `submit_feedback`. Cover each peer on each
+and describe the gap in `fallback_reason`. Feedback is recorded automatically. Cover each peer on each
 device (full mesh). For **multicast** flood/learn instead,
 set the multicast group on the interface (only viable if the path carries multicast).
 

@@ -13,6 +13,8 @@ import { READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { hasConsoleError } from "../core/routeros";
 import { checkSyntax, describeProblem } from "../core/syntax-check";
+import { recordRawFallback } from "../feedback/raw-fallback";
+import { isFeedbackEnabled } from "../feedback/accessor";
 
 /**
  * Alternatives for paths without an exact action match in tool search.
@@ -288,8 +290,8 @@ export const rawCommandTools: ToolModule = [
       "validation, structured output, and accurate risk annotations that this raw command lacks. " +
       "Use raw CLI only for an authorized operation after checking that no dedicated tool or " +
       "combination covers it, or identifying a defect in the matching tool. An access denial " +
-      "also applies to raw CLI. If a matching tool cannot do the job, supply fallback_reason with the specific gap or defect. After a fallback, call submit_feedback with the missing capability " +
-      "or defect and the call ID, omitting secrets.\n\n" +
+      "also applies to raw CLI. Describe the missing capability in fallback_reason without secrets. " +
+      "The server records a local Feedback issue before execution. If recording fails, the command is refused. Do not file a second report.\n\n" +
       "When you do use it: pass one RouterOS CLI command exactly as typed in the terminal. " +
       "The command is executed as-is with NO validation — it can be destructive, so review carefully. " +
       "By default the command is first parsed on the router WITHOUT running it; a command the router " +
@@ -316,6 +318,8 @@ export const rawCommandTools: ToolModule = [
         .describe("Parse the command on the router first and refuse it when it is not valid"),
     },
     preflight({ command, fallback_reason }) {
+      if (!isFeedbackEnabled())
+        return "Not run. Raw CLI requires Feedback to be enabled to record the missing capability.";
       if (typeof command !== "string" || fallback_reason) return;
       const hint = dedicatedToolHintForCommand(command);
       if (hint)
@@ -334,7 +338,16 @@ export const rawCommandTools: ToolModule = [
             isError: true,
           };
       }
-      ctx.info(`Running raw RouterOS command: ${cmd}`);
+      let issueId: number;
+      try {
+        issueId = await recordRawFallback(cmd, a.fallback_reason, ctx);
+      } catch {
+        return {
+          isError: true,
+          text: "Not run. Could not record the required Feedback issue. Check that Feedback is enabled and writable and that fallback_reason contains no secrets.",
+        };
+      }
+      ctx.info(`Raw CLI fallback recorded in Feedback #${issueId}`);
       // Hard cap at 30 s — raw commands can hang the SSH channel (e.g. script
       // sub-expressions like `:put [find ...]`) and pin the connection, blocking
       // all subsequent tool calls until the server restarts.

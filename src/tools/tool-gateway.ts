@@ -617,7 +617,7 @@ export const toolGatewayTools: ToolModule = [
       "schemas). When it is sure of the best match it adds that tool's parameters and a ready call.\n\n" +
       "When parameters are supplied, go directly to invoke_tool. Otherwise describe the chosen tool once. " +
       "Use dedicated tools together for compound operations. Only for a missing capability or confirmed " +
-      "dedicated-tool defect, explain the gap in fallback_reason on run_routeros_command and report it via submit_feedback. " +
+      "dedicated-tool defect, explain the gap in fallback_reason on run_routeros_command. Feedback is filed automatically. " +
       "For IPv4 vs IPv6, include 'ipv4' or 'ipv6' to disambiguate. " +
       "For authorized changes that must be coordinated across multiple routers, search " +
       "'begin_transaction' BEFORE individual write tools (VPN tunnels, peering, routes or fleet ACLs). " +
@@ -693,7 +693,7 @@ export const toolGatewayTools: ToolModule = [
         return (
           `No tools matched "${a.query}". Try different keywords (a RouterOS scope like ` +
           "'firewall', 'dhcp', 'wireguard', 'certificate'). If no dedicated tool covers the authorized operation, use " +
-          `${howToRun("run_routeros_command", ctx)} and report the gap with submit_feedback.`
+          `${howToRun("run_routeros_command", ctx)}. Include fallback_reason without secrets. Feedback is filed automatically.`
         );
       }
       // For each tool: the name, what it is for, and a ready call. No schema

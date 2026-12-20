@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import { MikrotikConfigSchema } from "../src/config";
-import { setConfig } from "../src/core/runtime";
+import { getConfig, setConfig } from "../src/core/runtime";
 import { registerTools, toolAccess } from "../src/core/registry";
 import { executeMikrotikCommand } from "../src/core/connector";
 import { auditOutput } from "../src/observability/event";
@@ -12,8 +12,14 @@ import { inventoryTools } from "../src/tools/routeros-inventory";
 import { toolGatewayTools } from "../src/tools/tool-gateway";
 
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: vi.fn() }));
+const submit = vi.hoisted(() => vi.fn());
+vi.mock("../src/feedback/accessor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/feedback/accessor")>()),
+  getFeedbackStore: async () => ({ submit }),
+}));
 const exec = vi.mocked(executeMikrotikCommand);
 beforeEach(() => {
+  submit.mockReset().mockReturnValue({ issue: { id: 42 } });
   exec.mockReset().mockResolvedValue("");
   setConfig(
     MikrotikConfigSchema.parse({
@@ -55,6 +61,52 @@ test("direct and delegated raw calls stop before syntax and write verification",
     expect(text).not.toContain("never-echo");
   }
   expect(exec).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+});
+test("unknown commands record a linked issue before dispatch, even on device failure", async () => {
+  const api = gateway();
+  exec.mockResolvedValueOnce("").mockResolvedValueOnce("failure: no such item");
+  const result = await api.run("run_routeros_command", {
+    command: '/future/feature/print where password="secret-value"',
+    check_syntax: false,
+  });
+  expect(result?.isError).toBe(true);
+  expect(submit).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      operation: "/future/feature/print",
+      device: "home",
+      kind: "missing_tool",
+      call_id: result?._meta?.["mikrotik/toolCallId"],
+    }),
+    "llm",
+  );
+  expect(JSON.stringify(submit.mock.calls)).not.toContain("secret-value");
+  expect(submit.mock.invocationCallOrder[0]).toBeLessThan(exec.mock.invocationCallOrder[1]!);
+});
+test("disabled Feedback rejects raw CLI before any router I/O", async () => {
+  const config = getConfig();
+  setConfig({ ...config, feedback: { ...config.feedback, enabled: false } });
+  const result = await gateway().run("run_routeros_command", {
+    command: "/future print",
+    check_syntax: true,
+  });
+  expect(result?.isError).toBe(true);
+  expect(JSON.stringify(result?.content)).toContain("Feedback");
+  expect(submit).not.toHaveBeenCalled();
+  expect(exec).not.toHaveBeenCalled();
+});
+test("failure to save feedback prevents raw execution and omits the underlying error", async () => {
+  submit.mockImplementationOnce(() => {
+    throw new Error("private db path");
+  });
+  const result = await gateway().run("invoke_tool", {
+    name: "run_routeros_command",
+    arguments: { command: "/future print", check_syntax: false },
+  });
+  expect(result?.isError).toBe(true);
+  expect(JSON.stringify(result?.content)).toContain("required Feedback issue");
+  expect(JSON.stringify(result?.content)).not.toContain("private db path");
+  expect(exec.mock.calls.map(([cmd]) => cmd)).toEqual(["/system history print"]);
 });
 test("specific fallback still runs the original command through write verification", async () => {
   const api = gateway();
@@ -68,6 +120,13 @@ test("specific fallback still runs the original command through write verificati
     },
   };
   expect((await api.run("invoke_tool", args))?.isError).not.toBe(true);
+  expect(submit).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      operation: "/container/print",
+      detail: args.arguments.fallback_reason,
+    }),
+    "llm",
+  );
   expect(exec.mock.calls.map(([cmd]) => cmd)).toEqual([
     "/system history print",
     command,

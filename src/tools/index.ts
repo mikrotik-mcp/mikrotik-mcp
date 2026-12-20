@@ -389,7 +389,7 @@ export const moduleCatalog: ModuleInfo[] = [
     group: "System & Ops",
     description:
       "Use run_routeros_command for an authorized operation only when dedicated tools lack the capability " +
-      "or have a confirmed defect. Report the fallback with submit_feedback.",
+      "or have a confirmed defect. The server records each fallback in Feedback before execution.",
     tools: rawCommandTools,
   },
   // ── Layer 2 / interfaces ─────────────────────────────────────────────────
