@@ -20,6 +20,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 FROM dependencies AS build
 # .dockerignore is an allow-list: local configs, keys and databases never enter.
 COPY . .
+RUN bun --no-env-file test ./tests/memory/rosetta-graph.bun.test.ts
 # The Docker-only Bun bundler handles centrs' raw TS exports directly. The npm
 # library still uses bunup with centrs external; its packaging is unchanged.
 # SDK and Zod stay in the same bundle. Only file-backed runtime packages remain.

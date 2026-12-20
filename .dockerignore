@@ -22,6 +22,7 @@
 !ui/**
 !scripts/
 !scripts/**
+!tests/memory/rosetta-graph.bun.test.ts
 !prompts/
 !prompts/**
 !schemas/

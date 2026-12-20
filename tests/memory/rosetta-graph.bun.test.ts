@@ -81,6 +81,18 @@ async function call(name: string, args: Record<string, unknown>) {
   if (typeof result !== "string") throw new TypeError("Expected memory JSON");
   return JSON.parse(result);
 }
+test("builds and reopens the index with a URI-escaped Rosetta path", async () => {
+  const library = join(home, "RouterOS #1%.db");
+  fixture(library, "Custom library");
+  configure({ atlas: { library } });
+  const source = readFileSync(library);
+  const graph = await referenceGraph({ query: "Custom" });
+  const page = graph?.matches.find((hit) => hit.title === "Custom library");
+  expect(page).toBeDefined();
+  expect((await referenceGraph({ node: page!.id }))?.focus?.title).toBe("Custom library");
+  expect(readFileSync(library)).toEqual(source);
+});
+
 test("every page is reachable, linked in both directions and readable beyond an excerpt", async () => {
   const before = readFileSync(snapshot(baseline));
   const results = await Promise.all(

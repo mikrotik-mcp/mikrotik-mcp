@@ -90,8 +90,12 @@ function metadata(db: Database) {
 }
 
 async function connect(cache: string, file: string, write: boolean) {
-  const { Database } = await import("bun:sqlite");
-  const db = new Database(cache, write ? { create: true } : { readonly: true });
+  const { Database, constants } = await import("bun:sqlite");
+  const flags = write
+    ? constants.SQLITE_OPEN_READWRITE | constants.SQLITE_OPEN_CREATE
+    : constants.SQLITE_OPEN_READONLY;
+  // Linux SQLite needs URI handling on the connection to honor mode=ro in ATTACH.
+  const db = new Database(cache, flags | constants.SQLITE_OPEN_URI);
   try {
     db.run("PRAGMA trusted_schema=OFF");
     db.run("PRAGMA busy_timeout=100");
