@@ -209,6 +209,7 @@ import { driftRoutes } from "./drift-routes";
 import { postureRoutes } from "./posture-routes";
 import { portalAdminRoutes, startPortalPolicyReconciliation } from "./portal-admin-routes";
 import { createAccessSettingsRoutes } from "./access-settings";
+import { atlasRoutes } from "./atlas-routes";
 import { approvalRoutes } from "./approval-routes";
 import { voucherIssueRoute } from "./voucher-issue";
 import { webProxyRoutes } from "./web-proxy-routes";
@@ -2008,6 +2009,8 @@ export async function runDashboard(
     if (mtproxyResp) return mtproxyResp;
     const wireguardResp = await wireguardRoutes(req, url);
     if (wireguardResp) return wireguardResp;
+    const atlasResp = await atlasRoutes(req, url);
+    if (atlasResp) return atlasResp;
     const approvalResp = await approvalRoutes(req, url);
     if (approvalResp) return approvalResp;
     const portalResp = await portalAdminRoutes(
