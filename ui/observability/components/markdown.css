@@ -88,8 +88,19 @@
   }
   .sc-table :is(td, th) {
     border-bottom: 1px solid var(--line);
-    padding: 5px 10px;
-    white-space: nowrap;
+    padding: 8px 10px;
+    min-width: 12ch;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* Size each path as a unit. Long commands can still wrap inside the code span. */
+  .sc-table :is(td, th) code {
+    display: inline-block;
+    width: max-content;
+    max-width: 34ch;
+    vertical-align: baseline;
+    white-space: pre-wrap;
   }
   .sc-markdown .sc-table th {
     font-weight: 600;
