@@ -527,6 +527,117 @@ test("memory administration distinguishes unavailable vectors from an empty jour
   expect(postJson).not.toHaveBeenCalled();
 });
 
+test("RouterOS knowledge shares the network canvas, preserves layout and opens only read-only references", async () => {
+  vi.useFakeTimers();
+  const original = vi.mocked(api).getMockImplementation()!;
+  const info = {
+    generation: "0000000000000001",
+    nodes: 2,
+    edges: 1,
+    pages: 1,
+    builtAt: Date.now(),
+  };
+  const manual = {
+    id: `rosetta:${info.generation}:2`,
+    title: "WireGuard",
+    kind: "manual",
+    excerpt: "RouterOS manual passage",
+    url: "https://example.test/guide",
+  };
+  const field = {
+    id: `rosetta:${info.generation}:3`,
+    title: "/interface/wireguard · mtu",
+    kind: "field",
+    excerpt: "Field description",
+  };
+  vi.mocked(api).mockImplementation(async (path, signal) => {
+    if (path.endsWith("/dashboard/stats"))
+      return { workspace: { events: { total: 0 } }, graph: { n_entities: 0, n_edges: 0 } };
+    if (path.includes("/dashboard/graph?")) return { nodes: [], edges: [] };
+    const params = new URL(path, "http://localhost").searchParams;
+    if (path.includes("/dashboard/knowledge-map?")) {
+      const empty = params.get("query") === "missing";
+      return {
+        source: "Rosetta · local file",
+        info,
+        focus: params.has("node") ? 3 : undefined,
+        more: false,
+        seeds: empty ? [] : [2],
+        nodes: empty
+          ? []
+          : [manual, field].map((n, i) => ({
+              id: i + 2,
+              name: n.title,
+              kind: n.kind,
+              mentions: 1,
+              last_seen: 0,
+            })),
+        edges: empty ? [] : [{ source: 2, target: 3, weight: 3, relation: "field" }],
+      };
+    }
+    if (path.includes("/dashboard/knowledge?")) {
+      const opened = params.get("node") === field.id;
+      return {
+        source: "Rosetta · local file",
+        info,
+        focus: opened ? field : manual,
+        links: [
+          { ...(opened ? manual : field), relation: "field", direction: opened ? "in" : "out" },
+        ],
+        more: false,
+      };
+    }
+    return original(path, signal);
+  });
+  await render();
+  await openSection("explorer");
+  const controls = () => [...host.querySelectorAll(".mx-toolbar button")].map((b) => b.textContent);
+  const network = controls();
+  await click(button("RouterOS knowledge"));
+  expect(controls()).toEqual(network.map((t) => (t === "Within project" ? "Within cluster" : t)));
+  const layer = () => host.querySelector<HTMLElement>('[aria-label="RouterOS knowledge graph"]')!;
+  expect(layer().textContent).toContain("Read only");
+  expect(layer().querySelectorAll(".mx-graph [data-node]")).toHaveLength(2);
+  expect(layer().querySelectorAll(".mx-graph line")).toHaveLength(1);
+  expect(layer().querySelector('[data-node="3"] text')?.textContent).toBe("mtu");
+  await click(button("Radial"));
+  await click(button("By cluster"));
+  const search = host.querySelector<HTMLInputElement>('[aria-label="Search memory"]')!;
+  await fill(search, "WireGuard");
+  await act(async () => vi.advanceTimersByTimeAsync(300));
+  expect(button("Radial").getAttribute("aria-checked")).toBe("true");
+  expect(button("By cluster").getAttribute("aria-checked")).toBe("true");
+  expect(layer().querySelectorAll(".mx-node")).toHaveLength(2);
+  await act(async () => {
+    layer()
+      .querySelector('[data-node="2"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  expect(layer().textContent).toContain("RouterOS manual passage");
+  expect(layer().querySelector("a")?.getAttribute("href")).toBe(manual.url);
+  await click(button("Open in library"));
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    "RouterOS manual passage",
+  );
+  await click(document.querySelector<HTMLElement>('[role="dialog"] [aria-label="Close"]')!);
+  await click(button("Links"));
+  await click(
+    layer().querySelector<HTMLElement>('.mx-links button[title="/interface/wireguard · mtu"]')!,
+  );
+  expect(layer().textContent).toContain("Field description");
+  await click(button("Back"));
+  expect(layer().textContent).not.toContain("Field description");
+  await fill(search, "missing");
+  await act(async () => vi.advanceTimersByTimeAsync(300));
+  expect(layer().textContent).toContain("No matching references");
+  await click(button("Clear filters"));
+  expect(search.value).toBe("");
+  expect(layer().querySelectorAll(".mx-node")).toHaveLength(2);
+  await click(button("Network memory"));
+  expect(layer()).toBeNull();
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.includes("/entity_events?"))).toBe(false);
+  expect(postJson).not.toHaveBeenCalled();
+});
 test("the native map opens related records in Knowledge and stops refreshing after leaving", async () => {
   vi.useFakeTimers();
   const original = vi.mocked(api).getMockImplementation()!;
