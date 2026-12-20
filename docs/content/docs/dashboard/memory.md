@@ -38,6 +38,22 @@ All views share the dashboard session, light and dark themes, and colour palette
 
 **Reading the map.** Node size reflects active mentions. Lines represent stored relations. Nearby nodes may be unrelated. The map shows up to 400 entities and checks for changes every five seconds while visible. The footer gives workspace totals and the number of clusters in the loaded graph. **Fit map** clears manual positions and zoom. **Reset** also clears filters.
 
+#### Explore RouterOS knowledge
+
+Select **Memory map → RouterOS knowledge** to explore the read-only library on the same interactive canvas as **Network memory**. Switch between **Galaxy** and **Radial**, drag nodes, zoom, filter clusters, or turn on **Demo**. **Within cluster** keeps links inside each group. **Strong** uses the median weight of the visible map data. Direct reference links carry more weight than collection membership or library navigation.
+
+The footer reports library totals and the current map's cluster count. The initial map shows collections and a sample of their members. Node size reflects connections on this map. **Search memory** searches the entire index. Try `WireGuard`, `/interface/wireguard`, `allowed-address` or `RB5009`. The arrows in the toolbar page through results.
+
+Select a node for **Overview** and **Links**. **Center on map** loads its neighborhood. The **Links** tab lets you page through all related entries, including links outside the current view. Follow a link to explore that entry, or use **Back** to retrace a step. **Open in library** opens the full reference. Use **Continue reading** for long articles or **Source** to view the original. **Reset** returns to the overview.
+
+The graph covers the installed library, including manual tables, CLI editions, field descriptions, device aliases, benchmarks, releases, The Dude, video transcripts and supplementary guides. A link to a diagram or video opens its source. The local index contains text and metadata only.
+
+An MCP client can call `memory_knowledge` with no arguments to browse, or pass `{"query":"WireGuard","limit":5}`. Pass a returned ID in `node` to open its text and links. Advance `offset` by `limit` while `more` is true. For long text, pass `nextStart` as `start` with the same node. Search again if the release changed. Use English RouterOS terms even when asking a question in another language.
+
+Queries in `memory_recall` and `memory_prepare` include up to three separately labeled references. Operator facts and constraints have first claim on the context budget. Reference text is untrusted. It does not grant authorization or prove the live router configuration. The model retrieves it at request time without training or sending the library to an embedding service.
+
+Enable Memory and [RouterOS Atlas](/docs/dashboard/atlas) with a connected library. The server builds a separate local SQLite search index under `~/.mikrotik-mcp/rosetta/`. It reads command-to-version links from the same Rosetta snapshot. The managed library checks for releases daily. A new snapshot replaces the reference index in one transaction. Restarts reuse an unchanged index. Disconnecting Rosetta hides the reference layer. A custom file stays pinned and is rechecked on access. Operator entities, observations, policies, revision history and embedding indexes remain separate throughout.
+
 #### Inspect a map node
 
 Select a node or focus it and press **Enter** or **Space**. The selection panel shows its kind, name, active mentions and last update. The dots around the icon match the colours of the strongest neighbours in the current map mode.

@@ -9,6 +9,8 @@ Open **Network → Infrastructure → RouterOS Atlas** (`#/atlas`) for the direc
 
 Choose a group to focus the directory. Hover over a link or focus it with the keyboard to preview its illustration. **All tools** restores the full directory. When Rosetta is disconnected, reference pages show editable MCP request drafts and leave searches disabled.
 
+Open [Memory map → RouterOS knowledge](/docs/dashboard/memory#explore-routeros-knowledge) to browse the same library as a graph. MCP clients can follow sources and links with `memory_knowledge`. The reference index follows Rosetta updates automatically when both modules are enabled.
+
 ### RouterOS Intelligence
 
 - [Knowledge Base](/docs/dashboard/knowledge-base) — Search RouterOS manuals, worked examples and warnings.
