@@ -3,14 +3,14 @@ import { act, createElement as h } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { ToolCallLookup } from "../../ui/observability/tool-call-lookup";
-import { DetailDrawer } from "../../ui/observability/detail-drawer";
-import { api } from "../../ui/observability/api";
+import { ToolCallLookup } from "../../ui/observability/components/tool-call-lookup";
+import { DetailDrawer } from "../../ui/observability/components/detail-drawer";
+import { api } from "../../ui/observability/services/api";
 import type { ToolEvent } from "../../ui/observability/types";
 
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn() }));
-vi.mock("../../ui/observability/sheet", () => ({
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn() }));
+vi.mock("../../ui/observability/components/sheet", () => ({
   Sheet: ({ children, title }: { children: ReactNode; title: ReactNode }) =>
     h("section", null, title, children),
 }));

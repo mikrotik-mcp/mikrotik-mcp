@@ -2,17 +2,17 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { ServiceRoutingView } from "../../ui/observability/service-routing";
+import { ServiceRoutingView } from "../../ui/observability/pages/service-routing/service-routing";
 import {
   RouterRoutingInventory,
   useRoutingInventory,
-} from "../../ui/observability/service-routing-inventory";
-import { api, postJson } from "../../ui/observability/api";
-import { routingAddressCache } from "../../ui/observability/service-routing-address-browser";
+} from "../../ui/observability/pages/service-routing/service-routing-inventory";
+import { api, postJson } from "../../ui/observability/services/api";
+import { routingAddressCache } from "../../ui/observability/pages/service-routing/service-routing-address-browser";
 import { routingSections } from "../../src/service-routing/inventory";
 import type { RoutingInventory } from "../../src/service-routing/inventory";
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const inventory: RoutingInventory = {

@@ -1,6 +1,12 @@
 import { expect, test } from "vite-plus/test";
-import { buildTripInput, returnSteps } from "../../ui/observability/round-trip-form";
-import type { RouterChoice, TripForm } from "../../ui/observability/round-trip-form";
+import {
+  buildTripInput,
+  returnSteps,
+} from "../../ui/observability/pages/round-trip/round-trip-form";
+import type {
+  RouterChoice,
+  TripForm,
+} from "../../ui/observability/pages/round-trip/round-trip-form";
 import { roundTripInput, validatePath } from "../../src/paths/round-trip";
 
 const choices: RouterChoice[] = [

@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vite-plus/test";
-import { LoadingState } from "../../ui/observability/loading-state";
+import { LoadingState } from "../../ui/observability/components/loading-state";
 
 /** Loading previews must never become interactive or masquerade as real router data. */
 test.each(["table", "cards", "chart", "form", "feed"] as const)(

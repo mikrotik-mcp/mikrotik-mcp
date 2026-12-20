@@ -2,11 +2,11 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { ClientsView } from "../../ui/observability/clients";
-import { api, postJson } from "../../ui/observability/api";
+import { ClientsView } from "../../ui/observability/pages/clients/clients";
+import { api, postJson } from "../../ui/observability/services/api";
 
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
-vi.mock("../../ui/observability/api", () => ({
+vi.mock("../../ui/observability/services/api", () => ({
   api: vi.fn(),
   postJson: vi.fn(),
   withToken: (path: string) => path,

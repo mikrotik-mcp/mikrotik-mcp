@@ -2,13 +2,13 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vite-plus/test";
-import { AddressSets } from "../../ui/observability/address-sets";
-import { api, postJson } from "../../ui/observability/api";
+import { AddressSets } from "../../ui/observability/pages/address-lists/address-sets";
+import { api, postJson } from "../../ui/observability/services/api";
 import { routingSections } from "../../src/service-routing/inventory";
 import type { RouterRoutingSnapshot } from "../../src/service-routing/inventory";
 import type { AddressSetRevision } from "../../src/address-sets/model";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
 test("saving and previewing never publish until explicit command consent", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

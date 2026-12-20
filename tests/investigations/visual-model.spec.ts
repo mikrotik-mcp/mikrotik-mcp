@@ -3,7 +3,7 @@ import type { CaseEvidence, Investigation } from "../../src/investigations/model
 import {
   pingObservation,
   tunnelInventory,
-} from "../../ui/observability/investigation-visual-model";
+} from "../../ui/observability/pages/investigations/investigation-visual-model";
 
 function evidence(source: string, rows: Record<string, string>[], device = "edge"): CaseEvidence {
   return {

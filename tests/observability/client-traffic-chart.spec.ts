@@ -2,7 +2,7 @@
 import { expect, test } from "vite-plus/test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TrafficChart } from "../../ui/observability/clients";
+import { TrafficChart } from "../../ui/observability/pages/clients/clients";
 
 test("client traffic chart fills its container without letterboxing or scaling its strokes", () => {
   const host = document.createElement("div");

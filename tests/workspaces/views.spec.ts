@@ -2,12 +2,12 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { ClientChecksView } from "../../ui/observability/client-checks";
-import { RouterMigrationView } from "../../ui/observability/router-migration";
-import { SupportBundlesView } from "../../ui/observability/support-bundles";
-import { api, postJson } from "../../ui/observability/api";
+import { ClientChecksView } from "../../ui/observability/pages/clients/client-checks";
+import { RouterMigrationView } from "../../ui/observability/routing/router-migration";
+import { SupportBundlesView } from "../../ui/observability/pages/support-bundles/support-bundles";
+import { api, postJson } from "../../ui/observability/services/api";
 import { choose, toggle } from "../_stubs/kit";
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
 vi.hoisted(() => {
   Reflect.deleteProperty(Element.prototype, "animate");
 });

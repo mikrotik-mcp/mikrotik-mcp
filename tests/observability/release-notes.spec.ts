@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
-import { parseRelease, releasedAgo } from "../../ui/observability/release-notes";
+import {
+  parseRelease,
+  releasedAgo,
+} from "../../ui/observability/components/whats-new/release-notes";
 
 const BODY = [
   "# MikroTik MCP 6.15.0",

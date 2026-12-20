@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { api, deleteEvents, deleteJson, postJson } from "../../ui/observability/api";
+import { api, deleteEvents, deleteJson, postJson } from "../../ui/observability/services/api";
 
 afterEach(() => vi.unstubAllGlobals());
 

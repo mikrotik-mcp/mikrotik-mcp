@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 /** The Explain document: its Mermaid diagram is parsed and laid out, its Markdown set as a page. */
 import { expect, test } from "vite-plus/test";
-import { readDoc } from "../../ui/observability/explain-doc";
-import { sanitizeMarkdownHtml } from "../../ui/observability/safe-markdown";
-import { layoutFlow, parseFlow, related } from "../../ui/observability/explain-flow-lib";
-import { renderMarkdown } from "../../ui/observability/markdown";
+import { readDoc } from "../../ui/observability/pages/explain/explain-doc";
+import { sanitizeMarkdownHtml } from "../../ui/observability/lib/safe-markdown";
+import {
+  layoutFlow,
+  parseFlow,
+  related,
+} from "../../ui/observability/pages/explain/explain-flow-lib";
+import { renderMarkdown } from "../../ui/observability/lib/markdown";
 
 const SOURCE = `graph LR
   router["Home"]

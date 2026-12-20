@@ -3,12 +3,15 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { ratePoint } from "../../ui/observability/wireguard-traffic";
-import type { Peer } from "../../ui/observability/wireguard-traffic";
-import { api, postJson } from "../../ui/observability/api";
-import { WireguardUsersView, copyLabel } from "../../ui/observability/wireguard-users";
+import { ratePoint } from "../../ui/observability/pages/wireguard/wireguard-traffic";
+import type { Peer } from "../../ui/observability/pages/wireguard/wireguard-traffic";
+import { api, postJson } from "../../ui/observability/services/api";
+import {
+  WireguardUsersView,
+  copyLabel,
+} from "../../ui/observability/pages/wireguard/wireguard-users";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
 
 let host: HTMLElement;
 let root: Root;

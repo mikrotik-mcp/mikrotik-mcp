@@ -2,8 +2,8 @@
 import { expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { SessionNote } from "../ui/observability/session-conversation";
-import { Conversation } from "../ui/observability/session-conversation";
+import type { SessionNote } from "../ui/observability/pages/sessions/session-conversation";
+import { Conversation } from "../ui/observability/pages/sessions/session-conversation";
 
 function render(entries: SessionNote[], request = "", summary = "") {
   return renderToStaticMarkup(

@@ -23,7 +23,12 @@ import { PROJECT_ROOT } from "../src/paths";
 const UI_DIR = join(PROJECT_ROOT, "ui", "observability");
 
 /** The dashboard's own React source — not the vendored shadcn primitives. */
-const sourceFiles: [string, string][] = readdirSync(UI_DIR)
+const sourceFiles: [string, string][] = readdirSync(UI_DIR, { recursive: true, encoding: "utf8" })
+  .filter((f) => !/^(components\/(ui|beui)|kit|vendor)\//.test(f))
+  // These two existing workspaces were separate from the flat page modules.
+  .filter(
+    (f) => !f.startsWith("pages/network-lab/") && !f.startsWith("pages/memory/memory-explorer/"),
+  )
   .filter((f: string) => f.endsWith(".tsx") || f.endsWith(".ts"))
   .map((f: string) => [f, readFileSync(join(UI_DIR, f), "utf8")]);
 
@@ -44,7 +49,7 @@ describe("observability dashboard", () => {
 
     const tw = readFileSync(join(UI_DIR, "tailwind.css"), "utf8");
     expect(tw).toContain('@import "tailwindcss"'); // Preflight, which shadcn assumes
-    expect(tw).toContain('@import "./viz.css"'); // keyframes/filters utilities can't express
+    expect(tw).toContain('@import "./styles/viz.css"'); // keyframes/filters utilities can't express
   });
 
   test("defines both colour schemes", () => {
@@ -141,7 +146,7 @@ describe("observability dashboard", () => {
 
   /** GSAP's ScrollTrigger queries `.reveal`; it is a behavioural hook, not styling. */
   test("the GSAP reveal hook survives", () => {
-    const hooks = readFileSync(join(UI_DIR, "hooks.ts"), "utf8");
+    const hooks = readFileSync(join(UI_DIR, "hooks/index.ts"), "utf8");
     expect(hooks).toContain(".reveal");
     const tw = readFileSync(join(UI_DIR, "tailwind.css"), "utf8");
     expect(tw).toContain(".js-motion .reveal");
@@ -205,15 +210,5 @@ describe("observability dashboard", () => {
         offenders.push(`${name}: chart without a tooltip`);
     }
     expect(offenders, offenders.join("\n")).toEqual([]);
-  });
-
-  /** Every page in the sidebar is rendered by main.tsx; a lost mount leaves a blank page. */
-  test("every navigation page is mounted", () => {
-    const main = readFileSync(join(UI_DIR, "main.tsx"), "utf8");
-    const nav = readFileSync(join(UI_DIR, "navigation.ts"), "utf8");
-    const ids = [...nav.matchAll(/\{\s*id:\s*"([a-z0-9-]+)"/g)].map((m) => m[1]!);
-    expect(ids.length).toBeGreaterThan(30);
-    const missing = ids.filter((id) => !main.includes(`view === "${id}"`));
-    expect(missing, `pages with no render in main.tsx: ${missing.join(", ")}`).toEqual([]);
   });
 });

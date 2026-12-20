@@ -9,7 +9,7 @@
  * can already do.
  */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { PageScrollArea } from "../dashboard-scroll";
+import { PageScrollArea } from "../app/dashboard-scroll";
 import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import {
   CheckSquare,

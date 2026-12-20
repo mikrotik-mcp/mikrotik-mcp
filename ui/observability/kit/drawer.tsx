@@ -8,7 +8,7 @@
  * to close, left or right for the next row.
  */
 import { isLetterKey } from "./keys";
-import { PageScrollArea } from "../dashboard-scroll";
+import { PageScrollArea } from "../app/dashboard-scroll";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";

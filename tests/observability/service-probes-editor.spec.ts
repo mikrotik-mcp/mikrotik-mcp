@@ -2,12 +2,12 @@
 import { act, createElement as h, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { ServiceProbesEditor } from "../../ui/observability/service-probes-editor";
-import { ConfigEditor } from "../../ui/observability/config-editor";
-import { ServiceProbePicker } from "../../ui/observability/service-probe-picker";
-import { api, postJson } from "../../ui/observability/api";
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
-vi.mock("../../ui/observability/toast-action", () => ({
+import { ServiceProbesEditor } from "../../ui/observability/pages/service-contracts/service-probes-editor";
+import { ConfigEditor } from "../../ui/observability/pages/config/config-editor";
+import { ServiceProbePicker } from "../../ui/observability/pages/service-contracts/service-probe-picker";
+import { api, postJson } from "../../ui/observability/services/api";
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/lib/toast-action", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;

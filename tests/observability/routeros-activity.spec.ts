@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { routerosActivity } from "../../ui/observability/routeros-activity";
+import { routerosActivity } from "../../ui/observability/pages/routeros/routeros-activity";
 import type { ToolEvent } from "../../ui/observability/types";
 
 test("recent operations keep the selected router, eligible tools and newest failures separate", () => {

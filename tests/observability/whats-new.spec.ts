@@ -2,10 +2,10 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { api } from "../../ui/observability/api";
-import { useWhatsNew, WhatsNewModal } from "../../ui/observability/whats-new";
+import { api } from "../../ui/observability/services/api";
+import { useWhatsNew, WhatsNewModal } from "../../ui/observability/components/whats-new/whats-new";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn() }));
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
 
 function Dashboard({ installed }: { installed: string }) {

@@ -3,6 +3,7 @@
 # Logs
 
 logs
+!ui/observability/pages/logs/
 _.log
 npm-debug.log_
 yarn-debug.log*

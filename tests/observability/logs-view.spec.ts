@@ -1,4 +1,4 @@
-import { buildPattern } from "../../ui/observability/find-pattern";
+import { buildPattern } from "../../ui/observability/lib/find-pattern";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import {
   activity,
@@ -9,8 +9,8 @@ import {
   mergeLogs,
   matchLogs,
   followLogs,
-} from "../../ui/observability/logs-lib";
-import type { Snapshot, BufferState } from "../../ui/observability/logs-lib";
+} from "../../ui/observability/pages/logs/logs-lib";
+import type { Snapshot, BufferState } from "../../ui/observability/pages/logs/logs-lib";
 
 const sample = (id: number, topics = ["system", "info"]) => ({
   id: `*${id}`,

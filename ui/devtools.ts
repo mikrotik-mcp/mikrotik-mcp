@@ -6,7 +6,7 @@ import type { DataSourceEntry } from "@devframes/plugin-data-inspector/registry"
 import { createInspectDevframe } from "@devframes/plugin-inspect";
 import { viteDevframeHub } from "@devframes/vite/hub";
 import type { Plugin } from "vite-plus";
-import { NAV_GROUPS, VIEWS } from "./observability/navigation";
+import { NAV_GROUPS, VIEWS } from "./observability/routing/navigation";
 import { mcpInspector } from "./devtools-inspector";
 
 /** Fixed public inputs only. Never expose runtime config, env, handlers or live objects to Jora. */

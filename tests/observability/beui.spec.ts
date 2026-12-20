@@ -3,8 +3,8 @@ import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "vite-plus/test";
 import manifest from "../../ui/observability/components/beui/registry-manifest.json";
-import { VIEWS, parseViewHash } from "../../ui/observability/navigation";
-import { DASHBOARD_API_PATH } from "../../ui/observability/dev-routing";
+import { VIEWS, parseViewHash } from "../../ui/observability/routing/navigation";
+import { DASHBOARD_API_PATH } from "../../ui/observability/routing/dev-routing";
 
 const base = resolve(import.meta.dirname, "../../ui/observability/components/beui");
 

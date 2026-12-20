@@ -3,13 +3,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
-import { api, postJson } from "../../ui/observability/api";
-import { ReleasesView } from "../../ui/observability/releases";
-import { ReleaseDowngradeButton } from "../../ui/observability/release-actions";
+import { api, postJson } from "../../ui/observability/services/api";
+import { ReleasesView } from "../../ui/observability/pages/releases/releases";
+import { ReleaseDowngradeButton } from "../../ui/observability/pages/releases/release-actions";
 
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
-vi.mock("../../ui/observability/toast-action", () => ({
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/lib/toast-action", () => ({
   toast: { loading: vi.fn(), success: vi.fn(), error: vi.fn() },
 }));
 

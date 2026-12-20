@@ -2,17 +2,17 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { BackupsView } from "../../ui/observability/backups";
-import { api, postJson } from "../../ui/observability/api";
-import { toast } from "../../ui/observability/toast-action";
+import { BackupsView } from "../../ui/observability/pages/backups/backups";
+import { api, postJson } from "../../ui/observability/services/api";
+import { toast } from "../../ui/observability/lib/toast-action";
 
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
-vi.mock("../../ui/observability/api", () => ({
+vi.mock("../../ui/observability/services/api", () => ({
   api: vi.fn(),
   postJson: vi.fn(),
   withToken: (path: string) => path,
 }));
-vi.mock("../../ui/observability/toast-action", () => ({
+vi.mock("../../ui/observability/lib/toast-action", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 

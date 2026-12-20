@@ -2,7 +2,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vite-plus/test";
-import { LossBand, LossCell, lossPct, lossTone } from "../../ui/observability/device-loss";
+import {
+  LossBand,
+  LossCell,
+  lossPct,
+  lossTone,
+} from "../../ui/observability/pages/devices/device-loss";
 import type { DeviceInfo } from "../../ui/observability/types";
 
 const minute = 60_000;

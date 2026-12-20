@@ -1,8 +1,10 @@
 /** Terminal find bar: how a query becomes a pattern, and what it matches. */
 import { expect, test, vi } from "vite-plus/test";
-import { buildPattern, findMatches } from "../../ui/observability/terminal-search";
+import { buildPattern, findMatches } from "../../ui/observability/pages/terminal/terminal-search";
 
-vi.mock("../../ui/observability/terminal-lib", () => ({ workspace: { activePane: "" } }));
+vi.mock("../../ui/observability/pages/terminal/terminal-lib", () => ({
+  workspace: { activePane: "" },
+}));
 // The kit pulls in the dashboard api (needs `location`); these tests only cover the pattern logic.
 vi.mock("../../ui/observability/kit", () => ({ SearchInput: () => null }));
 

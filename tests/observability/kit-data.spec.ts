@@ -11,7 +11,9 @@ import {
   tipProps,
 } from "../../ui/observability/kit";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(async () => ({ devices: [] })) }));
+vi.mock("../../ui/observability/services/api", () => ({
+  api: vi.fn(async () => ({ devices: [] })),
+}));
 vi.hoisted(() => {
   Reflect.deleteProperty(Element.prototype, "animate");
 });

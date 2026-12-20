@@ -2,13 +2,13 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { IpIntelligenceView } from "../../ui/observability/ip-intelligence";
-import { postJson } from "../../ui/observability/api";
-import { saveDownload } from "../../ui/observability/workspace-ui";
+import { IpIntelligenceView } from "../../ui/observability/pages/ip-intelligence/ip-intelligence";
+import { postJson } from "../../ui/observability/services/api";
+import { saveDownload } from "../../ui/observability/components/workspace-ui";
 
-vi.mock("../../ui/observability/workspace-ui", () => ({ saveDownload: vi.fn() }));
+vi.mock("../../ui/observability/components/workspace-ui", () => ({ saveDownload: vi.fn() }));
 
-vi.mock("../../ui/observability/api", () => ({
+vi.mock("../../ui/observability/services/api", () => ({
   postJson: vi.fn(),
   withToken: (url: string) => url,
 }));

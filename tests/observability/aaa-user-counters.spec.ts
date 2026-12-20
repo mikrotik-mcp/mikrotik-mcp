@@ -3,16 +3,16 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { AaaView } from "../../ui/observability/aaa";
-import { api } from "../../ui/observability/api";
+import { AaaView } from "../../ui/observability/pages/aaa/aaa";
+import { api } from "../../ui/observability/services/api";
 import type { UmUserCounters } from "../../src/observability/um-reports";
 import { choose } from "../_stubs/kit";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
-vi.mock("../../ui/observability/um-reports", () => ({
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/pages/aaa/um-reports", () => ({
   UmReports: ({ tabs }: { tabs: unknown }) => tabs,
 }));
-vi.mock("../../ui/observability/toast-action", () => ({
+vi.mock("../../ui/observability/lib/toast-action", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));

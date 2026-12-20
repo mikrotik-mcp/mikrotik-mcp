@@ -13,7 +13,9 @@ import {
 } from "../../ui/observability/kit";
 import { choose, kitControl, kitValue, optionsOf, toggle, typeInto } from "../_stubs/kit";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(async () => ({ devices: [] })) }));
+vi.mock("../../ui/observability/services/api", () => ({
+  api: vi.fn(async () => ({ devices: [] })),
+}));
 vi.hoisted(() => {
   Reflect.deleteProperty(Element.prototype, "animate");
 });

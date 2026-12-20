@@ -5,7 +5,7 @@ import {
   islandDeviceState,
   islandRecentEvents,
   islandAge,
-} from "../../ui/observability/operations-island-model";
+} from "../../ui/observability/components/operations/operations-island-model";
 import type { DeviceInfo, SSHPoolPayload, ToolEvent } from "../../ui/observability/types";
 
 const now = 1_800_000_000_000;

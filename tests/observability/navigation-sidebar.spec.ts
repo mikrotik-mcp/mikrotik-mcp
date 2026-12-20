@@ -7,16 +7,16 @@ import {
   DashboardSidebar,
   SIDEBAR_COLLAPSED_KEY,
   useSidebarCollapsed,
-} from "../../ui/observability/dashboard-shell";
-import { CommandPalette } from "../../ui/observability/command-palette";
-import { DashboardMain, PageScrollArea } from "../../ui/observability/dashboard-scroll";
-import { NAVIGATION_PINS_KEY } from "../../ui/observability/navigation-pins";
+} from "../../ui/observability/app/dashboard-shell";
+import { CommandPalette } from "../../ui/observability/components/navigation/command-palette";
+import { DashboardMain, PageScrollArea } from "../../ui/observability/app/dashboard-scroll";
+import { NAVIGATION_PINS_KEY } from "../../ui/observability/routing/navigation-pins";
 import {
   readRecentPages,
   rememberRecentPage,
   RECENT_PAGES_KEY,
-} from "../../ui/observability/recent-pages";
-import type { ViewId } from "../../ui/observability/navigation";
+} from "../../ui/observability/routing/recent-pages";
+import type { ViewId } from "../../ui/observability/routing/navigation";
 
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
 let host: HTMLDivElement;

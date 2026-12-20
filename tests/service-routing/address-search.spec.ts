@@ -2,8 +2,8 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import {
   createAddressIndexCache,
   searchAddressEntries,
-} from "../../ui/observability/routing-address-search";
-import type { AddressEntry } from "../../ui/observability/routing-address-search";
+} from "../../ui/observability/pages/service-routing/routing-address-search";
+import type { AddressEntry } from "../../ui/observability/pages/service-routing/routing-address-search";
 
 const rows = Array.from({ length: 205 }, (_, i) => ({
   ".id": `*${i}`,

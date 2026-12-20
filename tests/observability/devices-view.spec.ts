@@ -4,17 +4,17 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { beforeEach, afterEach, expect, test, vi } from "vite-plus/test";
-import { DevicesView } from "../../ui/observability/devices-view";
-import { DeviceResources } from "../../ui/observability/health";
-import { DeviceAddressStatus } from "../../ui/observability/device-address-status";
-import { ConfigEditor } from "../../ui/observability/config-editor";
+import { DevicesView } from "../../ui/observability/pages/devices/devices-view";
+import { DeviceResources } from "../../ui/observability/components/health";
+import { DeviceAddressStatus } from "../../ui/observability/pages/devices/device-address-status";
+import { ConfigEditor } from "../../ui/observability/pages/config/config-editor";
 import type { DeviceInfo, DevicesPayload, SSHPoolPayload } from "../../ui/observability/types";
 
 vi.hoisted(() => {
   Reflect.deleteProperty(Element.prototype, "animate");
 });
 // Isolate the globe canvas from table interactions.
-vi.mock("../../ui/observability/device-globe", () => ({
+vi.mock("../../ui/observability/pages/devices/device-globe", () => ({
   DevicesGlobe: ({ devices }: { devices: DeviceInfo[] }) =>
     h("div", { "data-testid": "globe" }, devices.map((d) => d.name).join(",")),
 }));

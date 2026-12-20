@@ -2,7 +2,7 @@ import { expect, test } from "vite-plus/test";
 import {
   clientIdentifier,
   filterClientOptions,
-} from "../../ui/observability/investigation-client-options";
+} from "../../ui/observability/pages/investigations/investigation-client-options";
 
 const clients = [
   { host: "Office laptop", ip: "192.0.2.10", mac: "AA:BB:CC:DD:EE:01", iface: "bridge" },

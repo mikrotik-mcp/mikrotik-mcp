@@ -3,9 +3,9 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { DeviceEditor } from "../../ui/observability/device-editor";
+import { DeviceEditor } from "../../ui/observability/pages/devices/device-editor";
 import { mergeConfigDraft } from "../../src/config-write";
-import { jumpHostIssue } from "../../ui/observability/device-jump-host";
+import { jumpHostIssue } from "../../ui/observability/pages/devices/device-jump-host";
 import { typeInto } from "../_stubs/kit";
 
 vi.hoisted(() => {

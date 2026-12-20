@@ -2,7 +2,7 @@
  * Choices (Kit-Choices): checkbox, switch, radio cards, segmented control and
  * slider. Built on Radix for keyboard and screen reader behaviour.
  */
-import { PanelScrollArea } from "../dashboard-scroll";
+import { PanelScrollArea } from "../app/dashboard-scroll";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { animate } from "animejs";

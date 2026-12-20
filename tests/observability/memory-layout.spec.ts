@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { analyze, layout } from "../../ui/observability/memory-explorer/graph";
+import { analyze, layout } from "../../ui/observability/pages/memory/memory-explorer/graph";
 
 const nodes = Array.from({ length: 10 }, (_, i) => ({
   id: i + 1,

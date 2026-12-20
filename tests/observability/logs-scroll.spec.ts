@@ -2,18 +2,18 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vite-plus/test";
-import { LogsView } from "../../ui/observability/logs";
+import { LogsView } from "../../ui/observability/pages/logs/logs";
 
 const control = vi.hoisted(() => vi.fn());
 const stop = vi.fn();
 let push: (snapshot: unknown) => void;
-vi.mock("../../ui/observability/api", () => ({
+vi.mock("../../ui/observability/services/api", () => ({
   postJson: control,
   api: async () => ({ routers: ["edge", "branch"], defaultRouter: "edge" }),
   withToken: (path: string) => path,
 }));
-vi.mock("../../ui/observability/logs-lib", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../ui/observability/logs-lib")>()),
+vi.mock("../../ui/observability/pages/logs/logs-lib", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ui/observability/pages/logs/logs-lib")>()),
   followLogs: (_connect: unknown, receive: (snapshot: unknown) => void) => {
     push = receive;
     receive({

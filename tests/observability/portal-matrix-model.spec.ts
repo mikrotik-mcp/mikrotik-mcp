@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { readMatrixColumns, matrixRows } from "../../ui/observability/portal-matrix-model";
+import {
+  readMatrixColumns,
+  matrixRows,
+} from "../../ui/observability/pages/portal/portal-matrix-model";
 
 const account = { username: "current", globalDisabled: false };
 const base = {

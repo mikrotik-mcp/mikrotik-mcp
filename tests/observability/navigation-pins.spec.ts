@@ -5,7 +5,7 @@ import {
   readNavigationPins,
   saveNavigationPins,
   toggleNavigationPin,
-} from "../../ui/observability/navigation-pins";
+} from "../../ui/observability/routing/navigation-pins";
 
 describe("pinned dashboard pages", () => {
   it("keeps existing shortcuts and their order when pages move between categories", () => {

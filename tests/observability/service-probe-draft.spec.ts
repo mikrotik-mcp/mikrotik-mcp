@@ -4,7 +4,7 @@ import {
   parseProbeDraft,
   probeTargets,
   updateProbeTarget,
-} from "../../ui/observability/service-probe-draft";
+} from "../../ui/observability/pages/service-contracts/service-probe-draft";
 import { ProbeTargetSchema } from "../../src/service-contracts/model";
 const draft = {
   ...newProbeDraft(),

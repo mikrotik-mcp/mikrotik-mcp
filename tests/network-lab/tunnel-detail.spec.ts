@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { inspectPath, tracePoints } from "../../ui/observability/network-lab/tunnel-detail";
+import { inspectPath, tracePoints } from "../../ui/observability/pages/network-lab/tunnel-detail";
 
 const base = { name: "shared", protocol: "interface", intervalSeconds: 1 };
 

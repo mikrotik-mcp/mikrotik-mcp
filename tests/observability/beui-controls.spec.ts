@@ -21,12 +21,12 @@ import {
   TabsTrigger,
   TabsContent,
 } from "../../ui/observability/components/ui/tabs";
-import { OperationsIsland } from "../../ui/observability/operations-island";
-import { DashboardRefresh } from "../../ui/observability/dashboard-refresh";
-import { FeedActions } from "../../ui/observability/feed-actions";
-import { DashboardSidebar } from "../../ui/observability/dashboard-shell";
-import type { ViewId } from "../../ui/observability/navigation";
-import { NewFeatureBadge } from "../../ui/observability/new-feature-badge";
+import { OperationsIsland } from "../../ui/observability/components/operations/operations-island";
+import { DashboardRefresh } from "../../ui/observability/app/dashboard-refresh";
+import { FeedActions } from "../../ui/observability/pages/feed/feed-actions";
+import { DashboardSidebar } from "../../ui/observability/app/dashboard-shell";
+import type { ViewId } from "../../ui/observability/routing/navigation";
+import { NewFeatureBadge } from "../../ui/observability/components/navigation/new-feature-badge";
 import { PullToRefresh } from "../../ui/observability/components/beui/registry/components/motion/pull-to-refresh";
 
 // Happy DOM's partial WAAPI rejects cancelled animations. Exercise Motion's JS

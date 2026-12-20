@@ -2,11 +2,11 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { api, postJson } from "../../ui/observability/api";
-import { PortalOperationsPanel } from "../../ui/observability/portal-operations";
-import { GlobalRule, UserRule } from "../../ui/observability/portal-policy-editors";
+import { api, postJson } from "../../ui/observability/services/api";
+import { PortalOperationsPanel } from "../../ui/observability/pages/portal/portal-operations";
+import { GlobalRule, UserRule } from "../../ui/observability/pages/portal/portal-policy-editors";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
 
 const props = {
   protocol: "whatsapp" as const,

@@ -4,7 +4,7 @@ import * as Bun from "bun";
 import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
-import { NAV_GROUPS, VIEWS } from "../ui/observability/navigation";
+import { NAV_GROUPS, VIEWS } from "../ui/observability/routing/navigation";
 
 // A local, deterministic product film. Never connects to a router or dashboard API.
 export const FILM = { width: 1920, height: 1080, fps: 30, duration: 60, sceneDuration: 6 };

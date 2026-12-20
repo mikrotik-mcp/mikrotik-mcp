@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { ChartTipLayer, hideTip } from "../../ui/observability/kit";
-import { TopologyMap } from "../../ui/observability/topology";
+import { TopologyMap } from "../../ui/observability/pages/topology/topology";
 import type { TopologyPayload } from "../../ui/observability/types";
 
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));

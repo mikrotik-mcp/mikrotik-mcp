@@ -21,11 +21,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 /* SVG geometry, filters and @keyframes that utilities cannot express. */
-@import "./viz.css";
-@import "./dashboard-shell.css";
-@import "./section-browser.css";
-@import "./devices.css";
-@import "./monitoring.css";
+@import "./styles/viz.css";
+@import "./app/dashboard-shell.css";
+@import "./components/navigation/section-browser.css";
+@import "./pages/devices/devices.css";
+@import "./styles/monitoring.css";
 
 /* shadcn's dark variant keys off a `.dark` class on <html>, set by main.tsx. */
 @custom-variant dark (&:is(.dark *));

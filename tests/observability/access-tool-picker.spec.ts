@@ -3,7 +3,7 @@ import { act, createElement as h, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { beforeEach, afterEach, expect, test, vi } from "vite-plus/test";
-import { AccessToolPicker } from "../../ui/observability/access-tool-picker";
+import { AccessToolPicker } from "../../ui/observability/pages/access/access-tool-picker";
 import { globMatch } from "../../src/core/tool-pattern";
 
 vi.hoisted(() => {

@@ -3,9 +3,9 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { UmReports } from "../../ui/observability/um-reports";
-import { api } from "../../ui/observability/api";
-import { saveDownload } from "../../ui/observability/workspace-ui";
+import { UmReports } from "../../ui/observability/pages/aaa/um-reports";
+import { api } from "../../ui/observability/services/api";
+import { saveDownload } from "../../ui/observability/components/workspace-ui";
 import {
   buildUmReport,
   parseUmReportQuery,
@@ -13,8 +13,8 @@ import {
 } from "../../src/observability/um-reports";
 import type { UmSnapshot } from "../../src/observability/um-reports";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn() }));
-vi.mock("../../ui/observability/workspace-ui", () => ({ saveDownload: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn() }));
+vi.mock("../../ui/observability/components/workspace-ui", () => ({ saveDownload: vi.fn() }));
 vi.mock("../../src/core/connector", () => ({ executeMikrotikCommand: vi.fn() }));
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
 

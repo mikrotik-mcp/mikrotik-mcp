@@ -11,8 +11,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import schema from "../../schemas/config.schema.json" with { type: "json" };
 import * as raycastSpec from "../../raycast/src/config-spec";
-import { CONFIG_SECTIONS, DEVICE_FIELDS } from "../../ui/observability/config-spec";
-import type { CfgField } from "../../ui/observability/config-spec";
+import { CONFIG_SECTIONS, DEVICE_FIELDS } from "../../ui/observability/pages/config/config-spec";
+import type { CfgField } from "../../ui/observability/pages/config/config-spec";
 
 type Node = Record<string, any>;
 

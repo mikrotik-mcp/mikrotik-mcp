@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { Toaster as Sonner } from "sonner";
-import { useTheme } from "@/theme";
+import { useTheme } from "@/components/theme";
 
 type ToasterProps = ComponentProps<typeof Sonner>;
 

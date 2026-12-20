@@ -2,7 +2,7 @@
 // beui.dev/components/motion/theme-toggle
 
 import { Moon, Sun } from "lucide-react";
-import { useTheme as useDashboardTheme } from "@/theme";
+import { useTheme as useDashboardTheme } from "@/components/theme";
 import { useReducedMotion } from "motion/react";
 import { useEffect } from "react";
 import type { ComponentPropsWithoutRef } from "react";

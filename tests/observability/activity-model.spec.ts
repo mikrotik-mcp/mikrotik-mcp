@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { activityModel, sameActivitySeries } from "../../ui/observability/activity-model";
+import {
+  activityModel,
+  sameActivitySeries,
+} from "../../ui/observability/components/activity-model";
 
 describe("activity chart data", () => {
   const series = [

@@ -5,18 +5,18 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { defaults } from "../../src/embeddings/settings";
-import { lastPage } from "../../ui/observability/memory-explorer/navigation";
-import { MemoryEngine, MemoryStartup } from "../../ui/observability/memory-engine";
-import { MemoryView } from "../../ui/observability/memory";
-import { api, postJson } from "../../ui/observability/api";
-import { toast } from "../../ui/observability/toast-action";
-vi.mock("../../ui/observability/api", () => ({
+import { lastPage } from "../../ui/observability/pages/memory/memory-explorer/navigation";
+import { MemoryEngine, MemoryStartup } from "../../ui/observability/pages/memory/memory-engine";
+import { MemoryView } from "../../ui/observability/pages/memory/memory";
+import { api, postJson } from "../../ui/observability/services/api";
+import { toast } from "../../ui/observability/lib/toast-action";
+vi.mock("../../ui/observability/services/api", () => ({
   api: vi.fn(),
   withToken: (path: string) => path,
   postJson: vi.fn(),
   deleteJson: vi.fn(),
 }));
-vi.mock("../../ui/observability/toast-action", () => ({
+vi.mock("../../ui/observability/lib/toast-action", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));

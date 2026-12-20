@@ -1,0 +1,1301 @@
+@layer components {
+  .ts-page,
+  .ts-detail,
+  .ts-cover,
+  .ts-timeline {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    gap: 14px;
+  }
+  .ts-page {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .ts-cover,
+  .ts-empty,
+  .ts-routers {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--overlay-03);
+  }
+  .ts-routers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+    gap: 16px;
+    padding: 18px;
+  }
+  .ts-routers > div {
+    display: grid;
+    gap: 6px;
+  }
+  .ts-event:hover {
+    background: var(--glass-3);
+  }
+  .ts-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ts-routers span,
+  .ts-cover .ts-actions,
+  .ts-event small,
+  .ts-empty span {
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  .ts-state {
+    color: var(--entity-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ts-state:before {
+    content: "";
+    width: 7px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 14%, transparent);
+  }
+  .ts-state[data-state="open"],
+  .ts-cover code,
+  .ts-empty svg,
+  .ts-entry > svg {
+    color: var(--sig);
+  }
+  .ts-state[data-state="idle"],
+  .ts-state[data-state="paused"] {
+    color: var(--warning);
+  }
+  .ts-empty {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: 22px;
+    background:
+      radial-gradient(
+        ellipse at top right,
+        color-mix(in srgb, var(--entity-3) 14%, transparent),
+        transparent 65%
+      ),
+      var(--overlay-03);
+  }
+  .ts-empty:before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(var(--line-2) 1px, transparent 1px) 0 0/14px 14px;
+    mask-image: linear-gradient(90deg, transparent 35%, black);
+    pointer-events: none;
+  }
+  .ts-cover h2,
+  .ts-empty h2 {
+    font-size: clamp(18px, 2vw, 24px);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .ts-cover p,
+  .ts-entry p,
+  .ts-empty p {
+    white-space: pre-wrap;
+    line-height: 1.8;
+  }
+
+  .ts-empty {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 16px;
+    min-height: 380px;
+    text-align: center;
+  }
+  .ts-empty p {
+    max-width: 48ch;
+    color: var(--text-secondary);
+  }
+  .ts-empty code,
+  .ts-commands code {
+    background: var(--overlay-03);
+    border: 1px solid var(--line);
+    padding: 9px 12px;
+    border-radius: 8px;
+    color: var(--sig);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ts-meter {
+    height: 4px;
+    background: var(--line);
+    border-radius: 8px;
+  }
+  .ts-meter i {
+    display: block;
+    height: 100%;
+    background: var(--sig);
+    border-radius: inherit;
+  }
+  .ts-timeline {
+    gap: 4px;
+    position: relative;
+  }
+  .ts-timeline:before {
+    content: "";
+    position: absolute;
+    inset: 18px auto 18px 18px;
+    width: 1px;
+    background: linear-gradient(var(--sig), var(--entity-3), var(--line));
+  }
+  .ts-event,
+  .ts-entry {
+    position: relative;
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: start;
+    text-align: start;
+    gap: 14px;
+    padding: 13px 10px;
+    border-radius: 10px;
+    line-height: 1.6;
+  }
+  .ts-event {
+    cursor: pointer;
+    width: 100%;
+  }
+  .ts-event > div {
+    display: grid;
+    gap: 5px;
+  }
+  .ts-event svg:first-child,
+  .ts-entry svg {
+    background: var(--background);
+    color: var(--sig);
+    margin-top: 2px;
+  }
+  .ts-event[data-error="true"] svg:first-child {
+    color: var(--destructive);
+  }
+  .ts-entry svg {
+    color: var(--entity-3);
+  }
+  .ts-filter {
+    max-width: min(100%, 240px);
+    min-width: 0;
+  }
+  .ts-filter > * {
+    max-width: 100%;
+  }
+  @media (max-width: 850px) {
+    .ts-cover {
+      padding: 15px;
+    }
+  }
+}
+@layer components {
+  .ts-starter {
+    display: grid;
+    justify-items: center;
+    gap: 18px;
+    border-radius: 20px;
+    padding: clamp(20px, 5vw, 68px) 18px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(
+        ellipse at 50% 12%,
+        color-mix(in srgb, var(--entity-3) 14%, transparent),
+        transparent 55%
+      ),
+      radial-gradient(var(--line) 1px, transparent 1px) 0 0/19px 19px;
+    text-align: center;
+  }
+  .ts-starter h2 {
+    font-size: clamp(22px, 3vw, 34px);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .ts-starter p,
+  .ts-starter small {
+    max-width: 56ch;
+    line-height: 1.75;
+    color: var(--text-secondary);
+  }
+  .ts-starter textarea {
+    width: min(100%, 600px);
+    padding: 16px;
+    border: 1px solid var(--line-2);
+    border-radius: 14px;
+    background: var(--background);
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .ts-starter .ts-actions {
+    justify-content: center;
+  }
+  .ts-route {
+    width: min(100%, 420px);
+    display: flex;
+    align-items: center;
+    color: var(--sig);
+    margin-bottom: 10px;
+  }
+  .ts-route svg {
+    flex: none;
+    padding: 13px;
+    width: 52px;
+    height: 52px;
+    border: 1px solid currentColor;
+    border-radius: 16px;
+    background: var(--sig-soft);
+  }
+  .ts-route svg:nth-child(3) {
+    width: 70px;
+    height: 70px;
+    padding: 17px;
+    color: var(--entity-3);
+    background: color-mix(in srgb, currentColor 10%, var(--background));
+    box-shadow:
+      0 0 0 8px color-mix(in srgb, currentColor 8%, transparent),
+      0 0 0 18px color-mix(in srgb, currentColor 4%, transparent);
+  }
+  .ts-route i {
+    flex: 1;
+    height: 2px;
+    background: linear-gradient(90deg, var(--sig), var(--entity-3));
+    position: relative;
+  }
+  .ts-route i:after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 45%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--sig);
+    box-shadow: 0 0 10px var(--sig);
+  }
+  .ts-route i:nth-child(4) {
+    transform: rotate(180deg);
+  }
+}
+@layer components {
+  .ts-learned {
+    padding: 14px 18px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--overlay-03);
+  }
+  .ts-learned summary {
+    cursor: pointer;
+    font-weight: 600;
+    line-height: 1.6;
+  }
+  .ts-learned > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-top: 10px;
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+  .ts-learned code {
+    color: var(--sig);
+  }
+  .ts-learned span {
+    color: var(--text-secondary);
+  }
+}
+@font-face {
+  font-family: Estedad;
+  src: url("../../../../deployments/portal/crates/gateway/central/fonts/estedad-9fe77153.woff2")
+    format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
+@layer components {
+  .ts-page {
+    --ts-blue: var(--entity-8);
+    --ts-soft: color-mix(in srgb, var(--ts-blue) 12%, transparent);
+    container-type: inline-size;
+  }
+  .ts-page [dir="auto"],
+  .ts-page input,
+  .ts-title-input {
+    font-family: Estedad, system-ui, sans-serif;
+    line-height: 1.85;
+    letter-spacing: normal;
+    text-align: start;
+  }
+  .ts-page [dir="auto"]:dir(rtl) {
+    font-size: 1.1em;
+  }
+  .ts-page h2[dir="auto"]:dir(rtl) {
+    font-size: 1.55em;
+  }
+}
+@layer components {
+  .ts-cost {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+    background: var(--overlay-03);
+  }
+  .ts-cost summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .ts-donut {
+    position: relative;
+    width: 124px;
+    aspect-ratio: 1;
+    margin: 18px auto;
+    display: grid;
+    place-content: center;
+    text-align: center;
+  }
+  .ts-donut svg {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+    fill: none;
+    stroke-width: 10;
+  }
+  .ts-donut strong {
+    font: 600 19px var(--font-mt);
+  }
+  .ts-cost small {
+    color: var(--text-secondary);
+    font-size: 11px;
+  }
+  .ts-cost-row {
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 7px minmax(0, 1fr) auto;
+    gap: 4px 7px;
+    align-items: center;
+    padding: 11px 0;
+    font-size: 11px;
+  }
+  .ts-cost-row code {
+    grid-column: 2/-1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ts-cost-row i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .ts-cost-row small {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .ts-cost-row strong {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .ts-scopes {
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .ts-scopes button {
+    border-radius: 7px;
+    padding: 5px 8px;
+    cursor: pointer;
+    font-size: 11px;
+  }
+  .ts-scopes button:hover {
+    background: var(--overlay-03);
+  }
+  .ts-scopes button[aria-pressed="true"] {
+    color: var(--sig);
+    background: var(--sig-soft);
+  }
+  .ts-none {
+    padding: 18px 34px;
+    color: var(--text-secondary);
+  }
+}
+@layer components {
+  .ts-air,
+  .ts-deck,
+  .ts-deck button,
+  .ts-device,
+  .ts-running {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ts-air {
+    min-width: 0;
+    gap: 12px;
+    color: var(--text-secondary);
+  }
+  .ts-air > span {
+    white-space: nowrap;
+  }
+  .ts-deck-scroll {
+    min-width: 0;
+  }
+  .ts-deck {
+    width: max-content;
+    padding-bottom: 5px;
+  }
+  .ts-deck button {
+    padding: 5px 10px;
+    border-radius: 9px;
+    font-size: 12px;
+    cursor: pointer;
+    background: var(--overlay-03);
+  }
+  .ts-deck button:hover {
+    background: var(--ts-soft);
+  }
+  .ts-deck button > strong {
+    max-width: min(36cqw, 240px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--foreground);
+  }
+  .ts-deck code,
+  .ts-running svg {
+    color: var(--sig);
+  }
+  .ts-running {
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .ts-timeline:before {
+    inset: 18px auto 18px 23px;
+    background: var(--line-2);
+  }
+  .ts-timeline .ts-event,
+  .ts-timeline .ts-entry {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    padding: 7px 6px;
+    gap: 9px;
+  }
+  .ts-timeline .ts-event > svg:first-child,
+  .ts-timeline .ts-entry > svg {
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+    border-radius: 8px;
+    outline: 1px solid var(--line);
+    background: var(--background);
+  }
+  .ts-event time {
+    font: 500 11px var(--font-mt);
+    color: var(--text-secondary);
+  }
+  .ts-event[data-error="true"] {
+    background: color-mix(in srgb, var(--destructive) 6%, transparent);
+  }
+  .ts-timeline[data-follow="true"] > .ts-run:first-child:not([data-error="true"]) {
+    background: var(--sig-soft);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ts-timeline[data-follow="true"] > .ts-run:first-child:not([data-error="true"]) {
+      animation: ts-arrival 0.32s ease-out;
+    }
+  }
+  @keyframes ts-arrival {
+    from {
+      opacity: 0.55;
+      transform: translateY(-5px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+@layer components {
+  .ts-step {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .ts-step time {
+    margin-left: auto;
+  }
+  .ts-step span {
+    font-size: 10px;
+    font-weight: 600;
+    border-radius: 6px;
+    padding: 1px 6px;
+    background: var(--sig-soft);
+    color: var(--sig);
+  }
+  .ts-event[data-error="true"] .ts-step span {
+    color: var(--destructive);
+    background: var(--overlay-03);
+  }
+}
+@layer components {
+  .ts-mast,
+  .ts-mast nav,
+  .ts-mast nav button,
+  .ts-meta,
+  .ts-trace header,
+  .ts-trace header span,
+  .ts-routers strong {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ts-mast {
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0 8px;
+    flex-wrap: wrap;
+  }
+  .ts-mast h1 {
+    font-size: clamp(23px, 3cqw, 31px);
+    letter-spacing: -0.04em;
+    font-weight: 650;
+  }
+  .ts-mast nav {
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--overlay-03);
+    gap: 3px;
+  }
+  .ts-mast nav button {
+    border-radius: 8px;
+    padding: 7px 12px;
+    color: var(--text-secondary);
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .ts-mast nav button[aria-pressed="true"] {
+    color: var(--sig);
+    background: var(--sig-soft);
+  }
+  .ts-mast nav button:hover {
+    background: var(--glass-3);
+  }
+  .ts-detail {
+    gap: 10px;
+  }
+  .ts-detail > .ts-cover {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 14px 12px;
+    gap: 9px 14px;
+    border-radius: 14px;
+  }
+  .ts-device {
+    color: var(--text-secondary);
+    font-size: 12px;
+    gap: 5px;
+  }
+  .ts-cover .ts-state {
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: var(--overlay-03);
+    font-weight: 600;
+  }
+  .ts-state[data-state="finished"] {
+    color: var(--sig);
+    background: var(--sig-soft);
+  }
+  .ts-cover > .ts-actions {
+    gap: 6px;
+    min-width: 0;
+  }
+  .ts-cover > .ts-actions:nth-child(2) {
+    margin-left: auto;
+  }
+  .ts-page .ts-meta h2[dir="auto"] {
+    font-size: 16px;
+    line-height: 1.55;
+    text-wrap: pretty;
+    margin-inline: 5px;
+  }
+  .ts-summary {
+    display: grid;
+    align-items: start;
+    gap: 14px;
+    flex-basis: 100%;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  .ts-vitals {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ts-vitals > div {
+    display: grid;
+    gap: 5px;
+    justify-items: end;
+  }
+  .ts-vitals span,
+  .ts-trace header span:last-child {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .ts-vitals strong {
+    font: 600 16px var(--font-mt);
+    letter-spacing: -0.03em;
+  }
+  .ts-vitals div:nth-child(3) strong {
+    color: var(--sig);
+  }
+  .ts-trace {
+    padding-top: 12px;
+    overflow: hidden;
+  }
+  .ts-trace header {
+    padding-inline: 14px;
+    justify-content: space-between;
+    font-weight: 600;
+    flex-wrap: wrap;
+  }
+  .ts-trace header svg {
+    color: var(--sig);
+  }
+  .ts-trace header span:last-child {
+    font-size: 11px;
+    font-weight: 400;
+    text-align: right;
+  }
+  .ts-wave {
+    display: flex;
+    height: 76px;
+    position: relative;
+    margin: 8px 0 0;
+    background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 33%);
+    color: var(--sig);
+  }
+  .ts-wave > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .ts-wave button {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    cursor: pointer;
+    padding: 0;
+  }
+  .ts-wave button:hover,
+  .ts-wave button:focus-visible {
+    background: var(--sig-soft);
+  }
+  .ts-wave i {
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--background);
+    border: 2px solid var(--sig);
+    width: min(10px, 90%);
+    aspect-ratio: 1;
+    box-shadow: 0 0 0 5px var(--sig-soft);
+  }
+  .ts-wave button[data-failed="true"] i {
+    border-color: var(--destructive);
+  }
+  .ts-wave button:hover i {
+    background: var(--sig);
+  }
+  .ts-review {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(266px, 31%, 350px);
+    gap: 10px;
+    align-items: start;
+  }
+  .ts-review[data-side="false"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ts-main,
+  .ts-info {
+    display: grid;
+    min-width: 0;
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ts-info {
+    gap: 0;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--overlay-03);
+    overflow: hidden;
+  }
+  .ts-info > :is(.ts-routers, .ts-learned, .ts-cost) {
+    border: 0;
+    background: none;
+    border-radius: 0;
+    padding: 12px 14px;
+  }
+  .ts-info > :is(.ts-routers, .ts-learned, .ts-cost):not(:first-child) {
+    border-top: 1px solid var(--line);
+  }
+  .ts-info .ts-routers {
+    display: block;
+  }
+  .ts-routers summary {
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ts-routers summary span {
+    float: right;
+    font-weight: 400;
+  }
+  .ts-info .ts-routers > div {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+  }
+  .ts-routers strong {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .ts-routers strong svg {
+    color: var(--sig);
+  }
+  .ts-routers .ts-meter {
+    flex-basis: 100%;
+    height: 3px;
+  }
+  .ts-journal .monitor-panel-head {
+    padding: 8px 13px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ts-journal .monitor-panel-head > div:first-child {
+    flex: 1 0 auto;
+  }
+  .ts-journal .ts-actions {
+    gap: 6px;
+  }
+  .ts-journal .ts-scopes {
+    margin: 0;
+  }
+  .ts-journal .ts-timeline {
+    padding: 5px;
+    gap: 2px;
+  }
+  .ts-journal .ts-event > div {
+    gap: 2px;
+  }
+  .ts-event .ts-context {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    align-items: center;
+    font-size: 11px;
+  }
+  .ts-context span + span::before {
+    content: "·";
+    margin-right: 8px;
+  }
+  .ts-commands code {
+    padding: 4px 8px;
+    margin-top: 3px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .ts-entry > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .ts-entry .sc-note {
+    margin: 0;
+  }
+  .ts-entry .sc-note[open] {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .ts-learned summary span {
+    float: right;
+    font-weight: 400;
+  }
+  .ts-info .ts-learned > div {
+    font-size: 11px;
+    gap: 3px;
+    border-top: 1px solid var(--line);
+    margin-top: 10px;
+    display: grid;
+  }
+  .ts-info .ts-learned code {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ts-timeline .ts-step strong {
+    font-family: var(--font-mt);
+    font-size: 12px;
+  }
+  @container (max-width:690px) {
+    .ts-mast nav {
+      order: 3;
+      flex: 1 0 100%;
+      justify-content: space-between;
+    }
+    .ts-mast nav button {
+      flex: 1;
+      justify-content: center;
+      font-size: 12px;
+      padding: 7px 3px;
+      gap: 5px;
+    }
+    .ts-review {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ts-summary {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+    .ts-vitals > div {
+      justify-items: start;
+    }
+    .ts-vitals span {
+      font-size: 11px;
+    }
+    .ts-vitals strong {
+      font-size: 14px;
+    }
+    .ts-cover > .ts-actions:nth-child(2) {
+      margin: 0;
+    }
+    .ts-detail > .ts-cover {
+      padding: 10px 12px;
+    }
+    .ts-journal .monitor-panel-extra {
+      max-width: 100%;
+    }
+    .ts-entry .sc-note {
+      flex-basis: 100%;
+    }
+  }
+  @container (max-width:390px) {
+    .ts-mast nav svg {
+      display: none;
+    }
+    .ts-step time {
+      margin-left: 0;
+    }
+  }
+}
+@layer components {
+  .ts-life {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 10px;
+    align-items: start;
+    font-variant-numeric: tabular-nums;
+  }
+  .ts-life[data-active="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ts-bookend,
+  .ts-elapsed {
+    display: grid;
+    gap: 5px;
+  }
+  .ts-bookend:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .ts-elapsed {
+    grid-column: -2;
+    grid-row: 1;
+  }
+  .ts-life svg {
+    width: 14px;
+    height: 14px;
+    color: var(--ts-blue);
+  }
+  .ts-life > div > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .ts-life .ts-elapsed svg,
+  .ts-life strong {
+    color: var(--sig);
+  }
+  .ts-elapsed strong {
+    font: 600 17px var(--font-mt);
+    letter-spacing: 0.015em;
+  }
+  .ts-life time {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 3px;
+    font: 550 16px var(--font-mt);
+  }
+  .ts-life time span {
+    font: 400 11px system-ui;
+    color: var(--text-secondary);
+  }
+  .ts-ribbon {
+    position: relative;
+    grid-column: 1/-1;
+    background: var(--line-2);
+    height: 4px;
+    border-radius: 4px;
+    margin: 6px 5px;
+  }
+  .ts-ribbon i {
+    position: absolute;
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--ts-blue), var(--sig));
+    min-width: 2px;
+  }
+  .ts-ribbon:after,
+  .ts-ribbon:before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    width: 10px;
+    height: 10px;
+    z-index: 1;
+    background: var(--background);
+    border: 2px solid var(--ts-blue);
+    left: -5px;
+  }
+  .ts-ribbon:after {
+    right: -5px;
+    left: auto;
+    border-color: var(--sig);
+    background: var(--sig);
+    box-shadow: 0 0 0 4px var(--sig-soft);
+  }
+  .ts-ribbon i:after {
+    content: "";
+    position: absolute;
+    inset: -3px 4px;
+    background: repeating-linear-gradient(90deg, transparent 0 9px, var(--line-2) 9px 10px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ts-life[data-active="true"] .ts-ribbon:after {
+      animation: ts-beat 1.8s ease-out infinite;
+    }
+  }
+  @keyframes ts-beat {
+    to {
+      box-shadow: 0 0 0 11px transparent;
+    }
+  }
+  .ts-life details {
+    grid-column: 1/-1;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .ts-life summary {
+    cursor: pointer;
+  }
+  .ts-life details > div {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+  .ts-life details time {
+    display: inline;
+    font-size: 12px;
+  }
+  .ts-life details b {
+    margin-left: auto;
+  }
+  @container (max-width:500px) {
+    .ts-summary .ts-life {
+      column-gap: 5px;
+    }
+    .ts-life time,
+    .ts-life .ts-elapsed strong {
+      font-size: 14px;
+    }
+    .ts-life > div > span {
+      font-size: 11px;
+      gap: 4px;
+    }
+    .ts-life details time span {
+      display: block;
+    }
+  }
+}
+@layer components {
+  .ts-manager {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ts-subject {
+    display: grid;
+    gap: 9px;
+  }
+  .ts-subject > div,
+  .ts-edit-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ts-subject > div {
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  .ts-subject .ts-state {
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+  .ts-subject strong {
+    font:
+      600 15px/1.8 Estedad,
+      system-ui,
+      sans-serif;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    text-align: start;
+  }
+  .ts-options {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--overlay-03);
+  }
+  .ts-options button {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 37px minmax(0, 1fr) 16px;
+    gap: 13px;
+    align-items: center;
+    padding: 15px 14px;
+    text-align: start;
+    cursor: pointer;
+  }
+  .ts-options button:first-child {
+    border-radius: 13px 13px 0 0;
+  }
+  .ts-options button:last-child {
+    border-radius: 0 0 13px 13px;
+  }
+  .ts-options button:only-child {
+    border-radius: 13px;
+  }
+  .ts-options button + button {
+    border-top: 1px solid var(--line);
+  }
+  .ts-options button:hover,
+  .ts-options button:focus-visible {
+    background: var(--glass-3);
+  }
+  .ts-options button:focus-visible {
+    outline: 2px solid var(--sig);
+    outline-offset: 1px;
+  }
+  .ts-options button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+  }
+  .ts-options button > svg:first-child {
+    width: 37px;
+    height: 37px;
+    padding: 9px;
+    background: var(--sig-soft);
+    color: var(--sig);
+    border-radius: 11px;
+  }
+  .ts-options button[data-action="rename"] > svg:first-child {
+    color: var(--entity-3);
+    background: color-mix(in srgb, var(--entity-3) 12%, transparent);
+  }
+  .ts-options button:is([data-action="archive"], [data-action="pause"]) > svg:first-child {
+    color: var(--warning);
+    background: color-mix(in srgb, var(--warning) 12%, transparent);
+  }
+  .ts-options button > svg:last-child {
+    width: 16px;
+    color: var(--text-secondary);
+  }
+  .ts-options strong,
+  .ts-edit {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .ts-options small,
+  .ts-edit small {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.55;
+    margin-top: 3px;
+  }
+  .ts-edit {
+    display: grid;
+    gap: 6px;
+  }
+  .ts-edit small {
+    text-align: end;
+  }
+  .ts-edit-foot {
+    width: 100%;
+  }
+  @media (max-width: 500px) {
+    .monitor-dialog-body.ts-manager {
+      padding: 16px;
+    }
+    .ts-options button {
+      padding: 12px 10px;
+      gap: 9px;
+    }
+  }
+}
+
+@layer components {
+  .ts-run {
+    border-radius: 10px;
+    min-width: 0;
+  }
+  .ts-run[data-group="true"] {
+    padding-bottom: 4px;
+  }
+  .ts-common {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 9px;
+    padding: 8px 8px 6px 6px;
+    align-items: start;
+    position: relative;
+  }
+  .ts-common > svg {
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+    color: var(--sig);
+    background: var(--background);
+    border-radius: 7px;
+    outline: 1px solid var(--line);
+  }
+  .ts-common strong {
+    font: 600 12px var(--font-mt);
+  }
+  .ts-common small {
+    margin-inline-start: 8px;
+    color: var(--text-secondary);
+  }
+  .ts-commands code {
+    display: block;
+  }
+  .ts-call .ts-commands,
+  .ts-reason {
+    margin: -4px 12px 5px 39px;
+  }
+  .ts-reason {
+    padding-block: 4px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ts-reason strong {
+    color: var(--text-secondary);
+  }
+  .ts-commands summary {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    gap: 5px;
+    cursor: pointer;
+    list-style: none;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    padding: 3px 4px;
+    border-radius: 5px;
+  }
+  .ts-commands summary::-webkit-details-marker {
+    display: none;
+  }
+  .ts-commands summary:hover,
+  .ts-commands[open] summary {
+    color: var(--sig);
+    background: var(--sig-soft);
+  }
+  .ts-commands[open] summary svg:first-child {
+    transform: rotate(90deg);
+  }
+  .ts-commands small {
+    color: var(--text-secondary);
+    font-size: 11px;
+  }
+  .ts-commands code {
+    user-select: text;
+  }
+
+  .ts-timeline .ts-run[data-group="true"] .ts-event {
+    margin: 2px 0 0 38px;
+    width: calc(100% - 46px);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 5px 8px;
+    border-radius: 7px;
+  }
+  .ts-run[data-group="true"] .ts-step strong {
+    font-family: inherit;
+  }
+  .ts-run .ts-step small {
+    font: 11px var(--font-mt);
+  }
+  .ts-event > svg:last-child {
+    color: var(--text-secondary);
+  }
+  .ts-event:hover > svg:last-child {
+    color: var(--sig);
+  }
+  @container (max-width:500px) {
+    .ts-meta > button {
+      margin-left: auto;
+    }
+    .ts-meta .ts-device,
+    .ts-meta h2 {
+      order: 1;
+    }
+    .ts-page .ts-meta h2[dir="auto"] {
+      margin: 0;
+    }
+    .ts-timeline .ts-run[data-group="true"] .ts-event {
+      margin-left: 26px;
+      width: calc(100% - 31px);
+    }
+    .ts-run .ts-step {
+      gap: 4px 7px;
+    }
+    .ts-run .ts-step small {
+      font-size: 10px;
+    }
+  }
+}

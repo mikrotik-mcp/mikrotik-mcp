@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { Check } from "lucide-react";
 import { popIn } from "./motion";
-import { PageScrollArea } from "../dashboard-scroll";
+import { PageScrollArea } from "../app/dashboard-scroll";
 
 export type Tone = "ok" | "bad" | "warn" | "acc" | "off";
 

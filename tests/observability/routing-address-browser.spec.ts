@@ -5,9 +5,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import {
   RoutingAddressBrowser,
   routingAddressCache,
-} from "../../ui/observability/service-routing-address-browser";
-import { api } from "../../ui/observability/api";
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn() }));
+} from "../../ui/observability/pages/service-routing/service-routing-address-browser";
+import { api } from "../../ui/observability/services/api";
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn() }));
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const rows = Array.from({ length: 201 }, (_, i) => ({
   ".id": `*${i}`,

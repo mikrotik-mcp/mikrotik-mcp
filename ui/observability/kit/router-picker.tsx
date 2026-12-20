@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { api } from "../api";
+import { api } from "../services/api";
 import type { DeviceInfo, DevicesPayload } from "../types";
 import { Select } from "./select";
 import type { KitOption } from "./listbox";

@@ -2,10 +2,10 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vite-plus/test";
-import { PromptsView } from "../../ui/observability/prompts";
-import { api } from "../../ui/observability/api";
+import { PromptsView } from "../../ui/observability/pages/prompts/prompts";
+import { api } from "../../ui/observability/services/api";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn() }));
 vi.hoisted(() => {
   Reflect.deleteProperty(Element.prototype, "animate");
 });

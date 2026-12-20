@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import type { CaseEvidence, Investigation } from "../../src/investigations/model";
-import { journeyModel } from "../../ui/observability/investigation-journey-model";
+import { journeyModel } from "../../ui/observability/pages/investigations/investigation-journey-model";
 
 const evidence = (
   source: string,

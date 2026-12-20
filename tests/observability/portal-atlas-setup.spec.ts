@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vite-plus/test";
-import { PortalAtlasSetup } from "../../ui/observability/portal-atlas-setup";
+import { PortalAtlasSetup } from "../../ui/observability/pages/portal/portal-atlas-setup";
 
 const projectRoot = resolve(import.meta.dirname, "../..");
 

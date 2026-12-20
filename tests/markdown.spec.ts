@@ -9,7 +9,7 @@
  * marker; the renderer now does too.
  */
 import { describe, expect, test } from "vite-plus/test";
-import { renderMarkdown } from "../ui/observability/markdown";
+import { renderMarkdown } from "../ui/observability/lib/markdown";
 
 /** The v4.3.0 release body, verbatim from the GitHub API (CRLF, 2-space indent). */
 const REAL_BODY = [

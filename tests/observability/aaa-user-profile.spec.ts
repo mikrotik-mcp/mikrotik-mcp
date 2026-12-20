@@ -3,17 +3,17 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { AaaView } from "../../ui/observability/aaa";
-import { api, postJson } from "../../ui/observability/api";
-import { generateUserPassword } from "../../ui/observability/aaa-user-credentials";
-import { toast } from "../../ui/observability/toast-action";
+import { AaaView } from "../../ui/observability/pages/aaa/aaa";
+import { api, postJson } from "../../ui/observability/services/api";
+import { generateUserPassword } from "../../ui/observability/pages/aaa/aaa-user-credentials";
+import { toast } from "../../ui/observability/lib/toast-action";
 import { choose as chooseKit, kitControl, kitValue } from "../_stubs/kit";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
-vi.mock("../../ui/observability/um-reports", () => ({
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/pages/aaa/um-reports", () => ({
   UmReports: ({ tabs }: { tabs: unknown }) => tabs,
 }));
-vi.mock("../../ui/observability/toast-action", () => ({
+vi.mock("../../ui/observability/lib/toast-action", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));

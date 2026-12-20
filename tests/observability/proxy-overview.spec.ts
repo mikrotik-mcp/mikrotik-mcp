@@ -2,16 +2,16 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, afterEach, expect, test, vi } from "vite-plus/test";
-import { api, postJson } from "../../ui/observability/api";
-import { WhatsAppProxyView } from "../../ui/observability/whatsapp-proxy";
-import { whatsappShareLink } from "../../ui/observability/whatsapp-connection";
-import { MtProxyView } from "../../ui/observability/mtproxy";
-import { SocksProxyView } from "../../ui/observability/socks-proxy";
-import { ProxySessionAudit } from "../../ui/observability/proxy-session-audit";
+import { api, postJson } from "../../ui/observability/services/api";
+import { WhatsAppProxyView } from "../../ui/observability/pages/proxies/whatsapp-proxy";
+import { whatsappShareLink } from "../../ui/observability/pages/alerts/whatsapp-connection";
+import { MtProxyView } from "../../ui/observability/pages/proxies/mtproxy";
+import { SocksProxyView } from "../../ui/observability/pages/proxies/socks-proxy";
+import { ProxySessionAudit } from "../../ui/observability/pages/proxies/proxy-session-audit";
 import type { DevicesPayload } from "../../ui/observability/types";
 import type { ProxyUsageHistory } from "../../src/observability/proxy-usage-history";
 
-vi.mock("../../ui/observability/api", () => ({
+vi.mock("../../ui/observability/services/api", () => ({
   api: vi.fn(),
   postJson: vi.fn(),
   withToken: (path: string) => path,

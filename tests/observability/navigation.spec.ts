@@ -5,8 +5,8 @@ import {
   navigationGroups,
   parseViewHash,
   viewGroup,
-} from "../../ui/observability/navigation";
-import type { ViewId } from "../../ui/observability/navigation";
+} from "../../ui/observability/routing/navigation";
+import type { ViewId } from "../../ui/observability/routing/navigation";
 
 test("grouped navigation preserves every page exactly once", () => {
   const ids = NAV_GROUPS.flatMap((group) => group.views);

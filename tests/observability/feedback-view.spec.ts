@@ -2,16 +2,16 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { FeedbackView } from "../../ui/observability/feedback";
-import { api, postJson } from "../../ui/observability/api";
+import { FeedbackView } from "../../ui/observability/pages/feedback/feedback";
+import { api, postJson } from "../../ui/observability/services/api";
 
-vi.mock("../../ui/observability/api", () => ({
+vi.mock("../../ui/observability/services/api", () => ({
   api: vi.fn(),
   postJson: vi.fn(),
   deleteJson: vi.fn(),
   withToken: (url: string) => url,
 }));
-vi.mock("../../ui/observability/toast-action", () => ({
+vi.mock("../../ui/observability/lib/toast-action", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
@@ -155,4 +155,19 @@ test("same-column and external drops do nothing, and a rejected move leaves the 
   );
   expect(lane("open").querySelectorAll(".fb-card")).toHaveLength(2);
   expect(lane("in_progress").querySelector(".fb-card")).toBeNull();
+});
+
+test("router filter remains available on a page of unscoped reports", async () => {
+  const devices = {
+    server: "test",
+    defaultDevice: "edge",
+    devices: [{ name: "edge" }, { name: "retired", disabled: true }],
+  } as import("../../ui/observability/types").DevicesPayload;
+  await act(async () => root.render(h(FeedbackView, { devices })));
+  await act(async () => host.querySelector<HTMLButtonElement>(".feedback-filter-toggle")!.click());
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Router"]')!.click(),
+  );
+  expect(document.body.textContent).toContain("edge");
+  expect(document.body.textContent).not.toContain("retired");
 });

@@ -3,12 +3,12 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { CapsmanView } from "../../ui/observability/capsman";
-import { api, postJson } from "../../ui/observability/api";
+import { CapsmanView } from "../../ui/observability/pages/capsman/capsman";
+import { api, postJson } from "../../ui/observability/services/api";
 import { choose, kitControl } from "../_stubs/kit";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
-vi.mock("../../ui/observability/toast-action", () => ({
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/lib/toast-action", () => ({
   toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn() },
 }));
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));

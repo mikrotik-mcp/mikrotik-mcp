@@ -2,7 +2,11 @@ import { expect, test } from "vite-plus/test";
 import { z } from "zod";
 import { labs } from "../../src/network-lab";
 import { tunnel } from "../../src/network-lab/tunnel";
-import { keyPositions, pretty, reviewDraft } from "../../ui/observability/network-lab/input-draft";
+import {
+  keyPositions,
+  pretty,
+  reviewDraft,
+} from "../../ui/observability/pages/network-lab/input-draft";
 
 test("the input editor can validate and generate JSON hints for every Network Lab analysis", () => {
   for (const lab of labs) {

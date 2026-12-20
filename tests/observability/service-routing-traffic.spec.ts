@@ -2,13 +2,13 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { RoutingTrafficPanel } from "../../ui/observability/service-routing-traffic";
-import { RoutingDomainFields } from "../../ui/observability/service-routing-domain-fields";
-import { api } from "../../ui/observability/api";
+import { RoutingTrafficPanel } from "../../ui/observability/pages/service-routing/service-routing-traffic";
+import { RoutingDomainFields } from "../../ui/observability/pages/service-routing/service-routing-domain-fields";
+import { api } from "../../ui/observability/services/api";
 import { kitToggle, toggle } from "../_stubs/kit";
 import type { RoutingPolicy } from "../../src/service-routing/model";
 import type { RoutingTraffic } from "../../src/service-routing/traffic-model";
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn() }));
 const p = {
   id: "policy",
   device: "lab",

@@ -3,7 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { beforeEach, afterEach, expect, test, vi } from "vite-plus/test";
-import { AccessView } from "../../ui/observability/access-view";
+import { AccessView } from "../../ui/observability/pages/access/access-view";
 import type { AccessSettings } from "../../src/observability/access-settings";
 import { kitControl } from "../_stubs/kit";
 

@@ -2,18 +2,23 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { api, postJson } from "../../ui/observability/api";
-import { RadiusMtproxyAccess } from "../../ui/observability/radius-mtproxy-access";
-import { telegramConnection } from "../../ui/observability/telegram-connection";
-import { matrixProtocolLabels } from "../../ui/observability/portal-matrix-model";
-import { PortalPolicyPanel } from "../../ui/observability/portal-policy";
+import { api, postJson } from "../../ui/observability/services/api";
+import { RadiusMtproxyAccess } from "../../ui/observability/pages/proxies/radius-mtproxy-access";
+import { telegramConnection } from "../../ui/observability/pages/alerts/telegram-connection";
+import { matrixProtocolLabels } from "../../ui/observability/pages/portal/portal-matrix-model";
+import { PortalPolicyPanel } from "../../ui/observability/pages/portal/portal-policy";
+import { DashboardContext } from "../../ui/observability/hooks/use-dashboard";
+import { PortalAtlasView } from "../../ui/observability/pages/portal/portal-atlas";
 import type { PortalUserRule } from "../../src/observability/portal-access";
-import { AaaView } from "../../ui/observability/aaa";
-import { parseViewHash, protocolAccessHash } from "../../ui/observability/navigation";
-import { SocksUserAccess, WhatsAppUserAccess } from "../../ui/observability/socks-user-access";
+import { AaaView } from "../../ui/observability/pages/aaa/aaa";
+import { parseViewHash, protocolAccessHash } from "../../ui/observability/routing/navigation";
+import {
+  SocksUserAccess,
+  WhatsAppUserAccess,
+} from "../../ui/observability/pages/proxies/socks-user-access";
 import type { DevicesPayload } from "../../ui/observability/types";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
 const devices = (name = "home") =>
   ({ server: "test", defaultDevice: name, devices: [{ name }] }) as DevicesPayload;
 let host: HTMLDivElement;
@@ -888,4 +893,32 @@ test("camera and app links carry the same Telegram server, port and exact secret
   expect(new URL(connection.appLink).search).toBe(new URL(connection.webLink).search);
   expect(telegramConnection("tg://proxy?server=a&port=80&secret=x&secret=y")).toBeNull();
   expect(telegramConnection("https://example.test/proxy?server=a&port=443&secret=x")).toBeNull();
+});
+
+test("Portal Atlas explains an unavailable RADIUS matrix for the selected router", async () => {
+  vi.mocked(api).mockImplementation(async (path) => {
+    if (path.startsWith("/api/portal-admin/matrix"))
+      throw new Error("Cannot verify account metadata.");
+    return {};
+  });
+  await act(async () => root.render(h(PortalAtlasView, { devices: devices("branch") })));
+  expect(host.textContent).toContain("RADIUS policies are unavailable on branch");
+  expect(host.textContent).toContain("Cannot verify account metadata.");
+  expect(postJson).not.toHaveBeenCalled();
+});
+
+test("a router without User Manager skips matrix polling but still allows an explicit retry", async () => {
+  const branch = devices("branch");
+  loadProtocolMatrix(branch);
+  const value = {
+    capabilities: { branch: { packages: ["routeros"] } },
+  } as unknown as React.ContextType<typeof DashboardContext>;
+  await act(async () =>
+    root.render(h(DashboardContext.Provider, { value }, h(PortalAtlasView, { devices: branch }))),
+  );
+  expect(host.textContent).toContain("no active User Manager");
+  expect(reads("/api/portal-admin/matrix")).toHaveLength(0);
+  await click("Refresh", host);
+  expect(reads("/api/portal-admin/matrix")).toHaveLength(1);
+  expect(postJson).not.toHaveBeenCalled();
 });

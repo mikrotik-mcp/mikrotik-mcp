@@ -2,7 +2,7 @@
 import { expect, test, vi } from "vite-plus/test";
 
 vi.stubGlobal("location", { search: "" });
-const lib = await import("../../ui/observability/files-lib");
+const lib = await import("../../ui/observability/pages/files/files-lib");
 
 const file = (name: string, size: number, mtime = 100) => ({ name, size, mtime, dir: false });
 

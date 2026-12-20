@@ -4,7 +4,7 @@ import * as React from "react";
 import { Check, Copy } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
-import { toast } from "../../toast-action";
+import { toast } from "../../lib/toast-action";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 

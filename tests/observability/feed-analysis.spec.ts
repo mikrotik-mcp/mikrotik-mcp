@@ -1,4 +1,4 @@
-import { withoutVeyr } from "../../ui/observability/feed-veyr";
+import { withoutVeyr } from "../../ui/observability/pages/feed/feed-veyr";
 import { expect, test } from "vite-plus/test";
 import {
   callBuckets,
@@ -6,7 +6,7 @@ import {
   mergeFeed,
   reportText,
   summarizeCalls,
-} from "../../ui/observability/feed-analysis";
+} from "../../ui/observability/pages/feed/feed-analysis";
 import type { ToolEvent } from "../../ui/observability/types";
 
 function event(n: number, extra: Partial<ToolEvent> = {}): ToolEvent {

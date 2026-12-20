@@ -1,8 +1,8 @@
 import { expect, test, vi } from "vite-plus/test";
 import { labs } from "../../src/network-lab";
-import { api } from "../../ui/observability/api";
-import { sources } from "../../ui/observability/network-lab/sources";
-vi.mock("../../ui/observability/api", () => ({
+import { api } from "../../ui/observability/services/api";
+import { sources } from "../../ui/observability/pages/network-lab/sources";
+vi.mock("../../ui/observability/services/api", () => ({
   api: vi.fn(),
   postJson: vi.fn(async (_path: string, { channel }: { channel: string }) => {
     const frame = {

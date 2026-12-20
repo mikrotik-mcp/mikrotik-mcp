@@ -1,8 +1,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vite-plus/test";
-import { Conversation, SessionTitle } from "../../ui/observability/session-conversation";
-import type { SessionNote } from "../../ui/observability/session-conversation";
+import {
+  Conversation,
+  SessionTitle,
+} from "../../ui/observability/pages/sessions/session-conversation";
+import type { SessionNote } from "../../ui/observability/pages/sessions/session-conversation";
 
 function transcript(entries: SessionNote[], request = "", summary = "", active = false) {
   return renderToStaticMarkup(

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   buildFleetGlobeData,
   resolveDeviceLocation,
-} from "../../ui/observability/device-globe-data";
+} from "../../ui/observability/pages/devices/device-globe-data";
 import type { DeviceInfo } from "../../ui/observability/types";
 
 function makeDevice(overrides: Partial<DeviceInfo> & { name: string }): DeviceInfo {

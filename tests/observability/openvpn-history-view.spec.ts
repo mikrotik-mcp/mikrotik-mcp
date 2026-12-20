@@ -6,9 +6,12 @@ import {
   OpenVpnHistory,
   historyTreemapPercent,
   historyTreemapRows,
-} from "../../ui/observability/openvpn-history";
-import { api } from "../../ui/observability/api";
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), withToken: (s: string) => s }));
+} from "../../ui/observability/pages/openvpn/openvpn-history";
+import { api } from "../../ui/observability/services/api";
+vi.mock("../../ui/observability/services/api", () => ({
+  api: vi.fn(),
+  withToken: (s: string) => s,
+}));
 vi.mock("../../ui/observability/components/ui/chart", () => ({
   ChartContainer: ({ children }: { children: unknown }) => children,
   ChartTooltip: () => null,

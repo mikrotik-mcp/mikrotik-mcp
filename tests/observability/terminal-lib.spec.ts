@@ -5,7 +5,7 @@ vi.stubGlobal("location", { search: "" });
 vi.mock("@xterm/xterm", () => ({ Terminal: class {} }));
 vi.mock("@xterm/addon-fit", () => ({ FitAddon: class {} }));
 vi.mock("@xterm/xterm/css/xterm.css", () => ({}));
-const lib = await import("../../ui/observability/terminal-lib");
+const lib = await import("../../ui/observability/pages/terminal/terminal-lib");
 
 const blocks = [
   {
@@ -193,7 +193,7 @@ describe("undo", () => {
 
 test("a recording is read frame by frame, and a cut-off last line is skipped", async () => {
   const { castSize, frameTimes, parseCast } =
-    await import("../../ui/observability/terminal-recordings");
+    await import("../../ui/observability/pages/terminal/terminal-recordings");
   const cast =
     '{"version":2,"width":80,"height":24}\n[0.1,"o","hello"]\n[0.5,"i","x"]\n[1.2,"o","\\r\\nworld"]\n[2.0,"o","cut';
   expect(parseCast(cast)).toEqual([

@@ -2,10 +2,10 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { IpNetwork, networkIp } from "../../ui/observability/ip-network";
-import { api } from "../../ui/observability/api";
+import { IpNetwork, networkIp } from "../../ui/observability/pages/ip-intelligence/ip-network";
+import { api } from "../../ui/observability/services/api";
 
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn() }));
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;

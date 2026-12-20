@@ -1,7 +1,7 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vite-plus/test";
-import { RoutingGateway } from "../../ui/observability/routing-gateway";
+import { RoutingGateway } from "../../ui/observability/pages/service-routing/routing-gateway";
 
 test.each([
   "45.87.6.145%ether1",

@@ -7,8 +7,8 @@ import {
   BandwidthView,
   bandwidthMeasurement,
   bandwidthStatistics,
-} from "../../ui/observability/bandwidth";
-import { navigationGroups, parseViewHash } from "../../ui/observability/navigation";
+} from "../../ui/observability/pages/bandwidth/bandwidth";
+import { navigationGroups, parseViewHash } from "../../ui/observability/routing/navigation";
 import { kitControl, optionsOf } from "../_stubs/kit";
 
 // Happy DOM rejects cancelled WAAPI animations; exercise the real controls with Motion's JS fallback.

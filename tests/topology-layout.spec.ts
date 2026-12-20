@@ -15,7 +15,7 @@ import {
   layout,
   OUTER_Y,
   sweepPath,
-} from "../ui/observability/topology-layout";
+} from "../ui/observability/pages/topology/topology-layout";
 
 const dev = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `dev${i}` }));
 const nbr = (n: number, parent: string) => ({

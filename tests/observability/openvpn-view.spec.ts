@@ -2,11 +2,11 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { OpenVpnConnections } from "../../ui/observability/openvpn";
-import { api, postJson } from "../../ui/observability/api";
+import { OpenVpnConnections } from "../../ui/observability/pages/openvpn/openvpn";
+import { api, postJson } from "../../ui/observability/services/api";
 import type { OpenVpnSnapshot } from "../../src/core/openvpn-sessions-model";
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
-vi.mock("../../ui/observability/api", () => ({
+vi.mock("../../ui/observability/services/api", () => ({
   api: vi.fn(),
   postJson: vi.fn(),
   withToken: (path: string) => `${path}?token=example`,

@@ -2,7 +2,7 @@ import * as React from "react";
 import createGlobe from "cobe";
 import { motion, useInView, useReducedMotion } from "motion/react";
 import type { Variants } from "motion/react";
-import { useTheme } from "@/theme";
+import { useTheme } from "@/components/theme";
 
 import { cn } from "@/lib/utils";
 import { layoutGlobeLabels } from "./globe-labels";

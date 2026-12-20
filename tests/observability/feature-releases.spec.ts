@@ -3,8 +3,8 @@ import {
   FEATURE_RELEASES,
   newFeatureRelease,
   releaseVersion,
-} from "../../ui/observability/feature-releases";
-import { VIEWS } from "../../ui/observability/navigation";
+} from "../../ui/observability/lib/feature-releases";
+import { VIEWS } from "../../ui/observability/routing/navigation";
 
 test("every dashboard page declares its feature release", () => {
   expect(Object.keys(FEATURE_RELEASES).sort()).toEqual(VIEWS.map((view) => view.id).sort());

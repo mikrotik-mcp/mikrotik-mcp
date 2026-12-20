@@ -1,6 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { parseInterfaceStats } from "../../src/observability/interface-stats";
-import { interfaceProtocol, protocolGroups } from "../../ui/observability/interface-protocols";
+import {
+  interfaceProtocol,
+  protocolGroups,
+} from "../../ui/observability/pages/interfaces/interface-protocols";
 
 test.each([
   ["wg", "WireGuard"],

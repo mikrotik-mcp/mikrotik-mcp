@@ -4,7 +4,7 @@ import {
   EMPTY_TRAFFIC,
   MINI_SAMPLES,
   trafficX,
-} from "../ui/observability/clients-traffic";
+} from "../ui/observability/pages/clients/clients-traffic";
 import type { BulkTrafficPayload } from "../src/tools/connected-devices";
 
 const sample: BulkTrafficPayload = {

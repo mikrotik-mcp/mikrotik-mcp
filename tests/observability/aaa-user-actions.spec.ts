@@ -3,7 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { UserActionRow } from "../../ui/observability/aaa-user-actions";
+import { UserActionRow } from "../../ui/observability/pages/aaa/aaa-user-actions";
 
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
 let host: HTMLDivElement;

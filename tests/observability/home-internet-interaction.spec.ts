@@ -2,12 +2,12 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { HomeInternetView } from "../../ui/observability/home-internet";
-import { api, postJson } from "../../ui/observability/api";
+import { HomeInternetView } from "../../ui/observability/pages/home-internet/home-internet";
+import { api, postJson } from "../../ui/observability/services/api";
 import type { HomeClient, PolicyPlan } from "../../src/home/model";
 
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
-vi.mock("../../ui/observability/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
 
 const client: HomeClient = {
   mac: "02:00:00:00:00:01",

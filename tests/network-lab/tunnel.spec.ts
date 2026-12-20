@@ -2,8 +2,8 @@
 import { test, expect } from "vite-plus/test";
 import { parseBandwidthResult } from "../../src/bandwidth/model";
 import { tunnel } from "../../src/network-lab/tunnel";
-import { linkTraffic } from "../../ui/observability/network-lab/traffic";
-import type { Frame } from "../../ui/observability/network-lab/evidence";
+import { linkTraffic } from "../../ui/observability/pages/network-lab/traffic";
+import type { Frame } from "../../ui/observability/pages/network-lab/evidence";
 test("keeps measured frames and excludes failed runs", () => {
   const raw =
     "status: running\nduration: 1s\nrx-current: 8Mbps\nstatus: done testing\nduration: 2s\nrx-current: 0bps\nrx-total-average: 4Mbps";
