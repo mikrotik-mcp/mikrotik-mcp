@@ -86,9 +86,24 @@ interface Pending {
   revision: string;
 }
 
+export type ConfigPatch = Pick<MikrotikConfig, "atlas" | "approvals"> &
+  Partial<Pick<MikrotikConfig, "tools">>;
+
+// A dashboard instance can have CLI overrides (notably a different port) on a shared file.
+function patchSource(contents: string, patch: ConfigPatch) {
+  const raw = JSON.parse(contents);
+  const base = raw.devices === undefined ? { devices: raw } : raw;
+  const merged = {
+    ...base,
+    ...patch,
+    ...(patch.atlas ? { atlas: { ...base.atlas, ...patch.atlas } } : {}),
+  };
+  return `${JSON.stringify(merged, null, 2)}\n`;
+}
+
 export interface ConfigAdmin {
   /** Back up, write `parsed`, hot-swap, and arm rollback (0 ⇒ no timer). */
-  applyConfig: (parsed: MikrotikConfig, rollbackMs: number) => ApplyResult;
+  applyConfig: (parsed: MikrotikConfig, rollbackMs: number, patch?: ConfigPatch) => ApplyResult;
   /** Confirm a pending apply, cancelling its rollback timer. */
   keepConfig: (id: string) => boolean;
   /** Revert a pending apply to its backup now. Also fired automatically on timeout. */
@@ -144,7 +159,11 @@ export function createConfigAdmin(deps: AdminDeps): ConfigAdmin {
     return true;
   };
 
-  const applyConfig = (parsed: MikrotikConfig, rollbackMs: number): ApplyResult => {
+  const applyConfig = (
+    parsed: MikrotikConfig,
+    rollbackMs: number,
+    patch?: ConfigPatch,
+  ): ApplyResult => {
     if ((currentPending()?.rollbackMs ?? 0) > 0)
       throw new Error(
         "Another configuration change awaits confirmation. Keep or roll it back first.",
@@ -160,7 +179,7 @@ export function createConfigAdmin(deps: AdminDeps): ConfigAdmin {
     // no file exists yet), then write the new config and hot-swap it live.
     const backupPath = backupName(src.path, ts);
     const existing = deps.readFile(src.path) ?? serializeConfig(previous);
-    const contents = serializeConfig(parsed);
+    const contents = patch && src.fromFile ? patchSource(existing, patch) : serializeConfig(parsed);
     const nextRevision = fingerprint(parsed, src, contents);
     deps.writeText(backupPath, existing);
     deps.writeText(src.path, contents);
