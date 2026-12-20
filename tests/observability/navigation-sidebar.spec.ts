@@ -188,7 +188,7 @@ test("topics fold independently, expose every page and allow returning without n
     "#service-routing",
   ]);
   await click('[aria-label="Expand all topics"]');
-  expect(pages().querySelectorAll("a")).toHaveLength(6);
+  expect(pages().querySelectorAll("a")).toHaveLength(7);
   await click('[aria-label="Collapse all topics"]');
   expect(pages().querySelectorAll("a")).toHaveLength(0);
   await browse("Security");

@@ -31,7 +31,7 @@ const sections: Omit<NavigationSection, "views">[] = [
     label: "Network",
     description: "Routers, interfaces, Wi-Fi and routing",
     topics: [
-      { label: "Infrastructure", views: ["devices", "interfaces", "topology"] },
+      { label: "Infrastructure", views: ["devices", "interfaces", "topology", "atlas"] },
       { label: "Connectivity", views: ["fabric", "capsman", "service-routing"] },
     ],
   },

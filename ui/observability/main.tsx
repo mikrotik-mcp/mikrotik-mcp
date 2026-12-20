@@ -118,6 +118,7 @@ import { IpIntelligenceView } from "./ip-intelligence";
 import { NetworkLab } from "./network-lab";
 import { BandwidthView } from "./bandwidth";
 import { FlightRecorderView } from "./flight-recorder";
+import { Atlas } from "./atlas";
 import { RecoveryLabView } from "./recovery-lab";
 import { RoundTripView } from "./round-trip";
 import { PageBoundary } from "./page-boundary";
@@ -253,6 +254,14 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
       "Submitted addresses are looked up on the MCP host using the local City and ASN files.",
       "Search every returned field, compare the sources or export the full JSON report.",
       "Results are cached for five minutes; partial failures for thirty seconds. Provider claims are not identity or routing evidence.",
+    ],
+  },
+  atlas: {
+    what: "Explore a local RouterOS reference, compare releases and read across your fleet.",
+    tips: [
+      "Use a local Rosetta database for manuals, video transcripts and hardware tests.",
+      "Upgrade checks only inspect the latest stored snapshot.",
+      "Fleet reads apply access checks separately for each router.",
     ],
   },
   "recovery-lab": {
@@ -948,6 +957,7 @@ function NavIcon({ name }: { name: ViewId }): ReactNode {
         <path d="M6 12h3l2-4 3 8 2-4h2" />
       </>
     ),
+    atlas: <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zm6-2v16m6-14v16M5 10l2 2 5-4 5 5 2-1" />,
     "recovery-lab": (
       <>
         <path d="M8 3h8M10 3v6l-6 10a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2L14 9V3M7 15h10" />
@@ -2087,6 +2097,7 @@ function App(): ReactNode {
                 {view === "network-lab" && <NetworkLab />}
                 {view === "bandwidth" && <BandwidthView />}
                 {view === "flight-recorder" && <FlightRecorderView />}
+                {view === "atlas" && <Atlas />}
                 {view === "recovery-lab" && <RecoveryLabView />}
                 {view === "round-trip" && <RoundTripView />}
 

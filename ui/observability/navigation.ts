@@ -18,6 +18,7 @@ export type ViewId =
   | "portal-atlas"
   | "http-proxy"
   | "wireguard-users"
+  | "atlas"
   | "recovery-lab"
   | "flight-recorder"
   | "service-routing"
@@ -111,6 +112,11 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     id: "wireguard-users",
     label: "WireGuard Users",
     sub: "Add remote users with a QR code, set an end date, revoke",
+  },
+  {
+    id: "atlas",
+    label: "RouterOS Atlas",
+    sub: "Manuals, release changes, hardware comparisons, fleet reads and credentials",
   },
   {
     id: "recovery-lab",

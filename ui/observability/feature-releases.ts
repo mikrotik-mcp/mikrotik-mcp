@@ -25,6 +25,7 @@ export const FEATURE_RELEASES: Record<ViewId, string | null> = {
   "wireguard-users": "6.16.0",
   "service-routing": null,
   "flight-recorder": null,
+  atlas: null,
   "recovery-lab": null,
   "client-checks": "5.17.0",
   "router-migration": "5.17.0",
