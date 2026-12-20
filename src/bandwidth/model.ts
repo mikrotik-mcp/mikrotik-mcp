@@ -158,7 +158,8 @@ export function expectedRoute(job: BandwidthJob, rows: Record<string, string>[])
   if (
     ["true", "yes"].includes(route.blackhole) ||
     ["blackhole", "unreachable", "prohibit"].includes(route.type) ||
-    /B/.test(route.flags ?? "")
+    ["true", "yes"].includes(route.ecmp) ||
+    /[B+]/.test(route.flags ?? "")
   )
     return false;
   const gateway = route["immediate-gw"] || route.gateway || "";

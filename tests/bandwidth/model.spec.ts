@@ -163,6 +163,9 @@ test("longest-prefix route validates direct /32 and refuses ECMP, inactive, wron
   ).toBe(true);
   for (const patch of [
     { flags: "I" },
+    { flags: "DAc+" },
+    { ecmp: "yes" },
+    { ecmp: "true" },
     { gateway: "ether1" },
     { gateway: "wg0,ether1" },
     { "pref-src": "10.0.0.99" },
@@ -172,6 +175,16 @@ test("longest-prefix route validates direct /32 and refuses ECMP, inactive, wron
     expect(expectedRoute(job, [{ ...route, ...patch }])).toBe(false);
   expect(expectedRoute(job, [route, route])).toBe(false);
   expect(expectedRoute(job, [])).toBe(false);
+});
+
+test("a single ECMP-marked row cannot fall back to a less-specific tunnel route", () => {
+  for (const prefix of ["", "1 "]) {
+    const { rows } = parseRecords(
+      `0 As dst-address=10.0.0.0/24 gateway=wg0\r\n${prefix}As+ dst-address=10.0.0.2/32 gateway=wg0`,
+    );
+    expect(rows[1]?.flags).toBe("As+");
+    expect(expectedRoute(job, rows)).toBe(false);
+  }
 });
 
 test("more-specific discard route wins over a less-specific tunnel route and fails preflight", () => {

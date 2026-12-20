@@ -301,15 +301,15 @@ export interface ParsedRecords {
 /** A record starts with an index and whitespace before flags or fields. */
 const INDEX_LINE = /^\s*(\d+)\s+/;
 // Connected routes can omit the display index, including among numbered rows.
-const UNNUMBERED_FLAGS_LINE = /^\s*[A-Z][A-Za-z]*\s+[A-Za-z][\w.-]*=/;
+const UNNUMBERED_FLAGS_LINE = /^\s*[A-Z][A-Za-z]*\+?\s+[A-Za-z][\w.-]*=/;
 /**
  * Leading flag letters on a record line. RouterOS v6 flags are uppercase only
  * (R, X, D); v7 mixes upper and lower case — routes use `As` (active+static),
  * `DAd` (dynamic+active+dynamic-route), etc. The flag token is a contiguous run
- * of ASCII letters that must start with an uppercase letter (so we don't eat a
- * lowercase `key=value` name) and be followed by whitespace or end-of-string.
+ * of ASCII letters starting with an uppercase letter, optionally followed by
+ * the ECMP marker (+). Keep the marker so route checks can reject ambiguous paths.
  */
-const LEADING_FLAGS = /^([A-Z][A-Za-z]*)(?=\s|$)/;
+const LEADING_FLAGS = /^([A-Z][A-Za-z]*\+?)(?=\s|$)/;
 
 /** Build the ordered union of keys seen across rows (first-seen order). */
 export function unionColumns(rows: Record<string, string>[]): string[] {
