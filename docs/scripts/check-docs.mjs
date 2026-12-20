@@ -5,8 +5,11 @@ import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import GithubSlugger from "github-slugger";
 import { toString } from "mdast-util-to-string";
-import { VIEWS } from "../../ui/observability/navigation.ts";
+import { VIEWS, rootView } from "../../ui/observability/routing/navigation.ts";
 import { listPrompts } from "../../src/prompts/index.ts";
+
+// Nested Memory tabs share a single routed workspace and guide.
+const dashboardPages = VIEWS.filter(({ id }) => rootView(id) === id);
 
 const root = new URL("../", import.meta.url);
 const content = new URL("content/docs/", root);
@@ -130,7 +133,7 @@ assert.deepEqual(
   catalog.tools.map((tool) => tool.name).sort((a, b) => a.localeCompare(b)),
   "Tool reference coverage mismatch",
 );
-for (const view of VIEWS) {
+for (const view of dashboardPages) {
   assert(
     existsSync(new URL(`dashboard/${view.id}.md`, content)),
     `Missing dashboard guide: ${view.id}`,
@@ -153,7 +156,7 @@ for (const view of VIEWS) {
 }
 const pending = coverage.dashboard.filter((page) => !page.detailsReviewed);
 process.stdout.write(
-  `${pages.length} pages; ${documented.length} tools; ${VIEWS.length} dashboard pages and screenshots; internal links resolve.\n`,
+  `${pages.length} pages; ${documented.length} tools; ${dashboardPages.length} dashboard pages and screenshots; internal links resolve.\n`,
 );
 process.stdout.write(`${pending.length} dashboard detail reviews remain.\n`);
 if (process.argv.includes("--complete"))

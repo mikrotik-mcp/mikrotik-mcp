@@ -42,7 +42,7 @@ Import the matching **public** key into the intended RouterOS user, then verify 
 
 ## Explore the dashboard
 
-[RouterOS Atlas](docs/content/docs/dashboard/atlas.md) brings offline manuals, version checks, hardware comparisons, fleet reads and credential status into **Network → RouterOS Atlas**.
+[RouterOS Atlas](docs/content/docs/dashboard/atlas.md) links 14 dedicated pages in **RouterOS Intelligence**, **Fleet Operations** and **Security & Governance**. Open **Network → RouterOS Atlas → Connections** to verify a local Rosetta file and manage the MCP tools.
 
 ```sh
 mikrotik-mcp serve --config /absolute/path/devices.json \

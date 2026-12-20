@@ -3,9 +3,40 @@ title: "RouterOS Atlas"
 description: "Search the offline RouterOS manual, compare versions and equipment, and inspect several routers at once."
 ---
 
-Open **Network → RouterOS Atlas** (`#atlas`). Reference, Releases and Hardware use a local [Rosetta](https://github.com/tikoci/rosetta) SQLite database. Fleet and Trust work independently. All five views use the dashboard session. Keep the dashboard on a trusted network and protect its token.
+Open **Network → Infrastructure → RouterOS Atlas** (`#/atlas`) for the directory. All fourteen destinations are available from the dashboard navigation, page search and pins. Each has a direct URL. The directory preserves existing `#atlas` bookmarks.
 
-![Hardware comparison with RAM and Ethernet port layouts](/screenshots/atlas.jpg)
+![RouterOS Atlas directory](/screenshots/atlas.jpg)
+
+Choose a group to focus the directory. Hover over a link or focus it with the keyboard to preview its illustration. **All tools** restores the full directory. When Rosetta is disconnected, reference pages show editable MCP request drafts and leave searches disabled.
+
+### RouterOS Intelligence
+
+- [Knowledge Base](/docs/dashboard/knowledge-base) — Search RouterOS manuals, worked examples and warnings.
+- [Command Explorer](/docs/dashboard/command-explorer) — Look up a CLI property or trace a command across RouterOS versions.
+- [Version Intelligence](/docs/dashboard/version-intelligence) — Compare command trees and read release notes by version.
+- [Upgrade Analyzer](/docs/dashboard/upgrade-analyzer) — Check a saved router snapshot against a target release.
+- [Hardware Explorer](/docs/dashboard/hardware-explorer) — Compare boards, inspect benchmarks and size your next router.
+- [The Dude](/docs/dashboard/the-dude) — Explore archived guides for maps, discovery and probes.
+- [Video Library](/docs/dashboard/video-library) — Search transcripts and jump to the matching moment.
+
+### Fleet Operations
+
+- [Parallel Execution](/docs/dashboard/parallel-execution) — Run one read across selected routers, four at a time.
+- [Query Builder](/docs/dashboard/query-builder) — Filter, group, sort and project router records with a visual query or jq.
+- [Result Explorer](/docs/dashboard/result-explorer) — Compare the latest fleet response by device, status and content.
+
+### Security & Governance
+
+- [Approval Center](/docs/dashboard/approval-center) — Set review thresholds and decide which requests may proceed.
+- [Four-Eyes Review](/docs/dashboard/four-eyes-review) — Require a second administrator to review each protected change.
+- [Credential Vault](/docs/dashboard/credential-vault) — Connect KeePass and review the source of each router identity.
+- [Password Rotation](/docs/dashboard/password-rotation) — Plan startup password changes for dedicated REST accounts.
+
+## Configure Atlas
+
+On any Atlas page, open **Connections** and turn on **Use local file**. Select a detected Rosetta database or enter the absolute path on the MCP host. Choose **Review changes** to check the file, then **Save changes**. The dashboard reads from the new database immediately. The same panel controls the Atlas tool module. Reconnect MCP clients after a module or inventory change. Existing access policy continues to apply.
+
+Each governance page has its own controls, including when a feature is off. New settings are saved through the server's backed-up configuration writer. A server started without a config file must load the saved file on its next start. Configured Atlas sources take precedence over their environment defaults. An explicit `null` disconnects the corresponding source. Protect the dashboard with a token when listening outside loopback. Different servers using the same config file share its settings. Reload the other instance to pick up saved changes. Dashboard-created rotation plans run only on the designated dashboard port. Use separate files and accounts for independent servers.
 
 ## Install a reference database
 
@@ -18,13 +49,27 @@ export MIKROTIK_ROSETTA_DB="$HOME/.mikrotik-mcp/ros-help-0.12.1.db"
 sqlite3 "$MIKROTIK_ROSETTA_DB" 'PRAGMA journal_mode=DELETE; PRAGMA quick_check;'
 ```
 
-Check for `ok` and start the MCP service with that environment variable. Containers need the path inside the container. To update, prepare a separate file and point the service at it on restart. The server opens each query read-only and sends no search terms to Rosetta. Links open external sources when selected. Treat examples and transcripts as reference material. Review commands before use.
+Check for `ok` and use **Connections** to select the file or start the MCP service with that environment variable. Containers need the path inside the container. To update, prepare a separate file and point the service at it on restart. The server opens each query read-only and sends no search terms to Rosetta. Links open external sources when selected. Treat examples and transcripts as reference material. Review commands before use.
 
 To check a local copy against every search section and both benchmark profiles, run the optional integration test from the project root.
 
 ```sh
 MIKROTIK_TEST_ROSETTA_DB="$MIKROTIK_ROSETTA_DB" bun --no-env-file test tests/atlas.bun.test.ts
 ```
+
+### Add RouterOS 7.25.3
+
+The latest stable release in the original v0.12.1 command history is 7.25.2. Run the following from the MCP source checkout with Bun and a standalone copy prepared above. The importer executes code from the trusted Rosetta checkout. It downloads the pinned [x86 and ARM64 command trees](https://github.com/tikoci/restraml/tree/4eb085f14851ee41236af122a0d7458fafaf5bcb/docs/7.25.3/extra) and the [MikroTik changelog](https://download.mikrotik.com/routeros/7.25.3/CHANGELOG), verifies SHA-256 digests and creates a separate read-only file. Keep the original for rollback.
+
+```sh
+work=$(mktemp -d)
+git clone --depth 1 --branch v0.12.1 https://github.com/tikoci/rosetta.git "$work/rosetta"
+extended="$HOME/.mikrotik-mcp/ros-help-0.12.1-7.25.3.db"
+bun --no-env-file scripts/import-rosetta-7.25.3.ts "$work/rosetta" "$MIKROTIK_ROSETTA_DB" "$extended"
+MIKROTIK_TEST_ROSETTA_DB="$MIKROTIK_ROSETTA_DB" MIKROTIK_TEST_ROSETTA_7253_DB="$extended" bun --no-env-file test tests/atlas.bun.test.ts
+```
+
+After the tests pass, select the extended file in **Connections** or set `MIKROTIK_ROSETTA_DB` in the service environment and restart the MCP server. Check **Version Intelligence** for 7.25.3. The two releases share the same 43,189 command paths, so the path comparison with 7.25.2 is empty. The 17 changelog entries are available separately. No network connection is needed at query time.
 
 ## Reference
 
@@ -55,7 +100,7 @@ Start with `{"section":"versions"}`. Compare two available releases with a scope
 
 For a single field use `{"section":"history","query":"/ip/firewall/filter/add/action"}`. Presence in the source tree is evidence for that release. Confirm architecture, installed packages, device mode and value constraints separately.
 
-**Snapshot check** uses the latest saved configuration for the selected router. Capture a fresh snapshot first if needed. The MCP equivalent is `analyze_upgrade_compatibility` with `{"device":"edge","to":"7.20"}`. Supply `from` if the snapshot has no usable version. The report lists the first line for each affected path, the total issue count and up to 100 findings. A removed path appears in the source tree only. An unknown path appears in neither tree. Review bare flags, selectors and unparsed lines separately. The report omits bare tokens because they can contain identifiers. It also omits command values and the export body. This check never applies changes.
+**Upgrade Analyzer** uses the latest saved configuration for the selected router. Capture a fresh snapshot first if needed. The MCP equivalent is `analyze_upgrade_compatibility` with `{"device":"edge","to":"7.20"}`. Supply `from` if the snapshot has no usable version. The report lists the first line for each affected path, the total issue count and up to 100 findings. A removed path appears in the source tree only. An unknown path appears in neither tree. Atlas checks explicit assignments. For example, `set [find default-name=ether1] name=wan` checks `name`, while `set telnet disabled=yes` checks `disabled`. It expands Wi-Fi shorthand such as `configuration.mode=ap .ssid=Lab` to `configuration.mode` and `configuration.ssid`. Review bare flags, selectors and unparsed lines separately. The report omits bare tokens because they can contain identifiers. It also omits command values and the export body. This check never applies changes.
 
 ## Hardware
 
@@ -92,9 +137,9 @@ Example arguments for `read_fleet` follow. Change `targets` to `"all"` or a list
 
 Use `jq_filter` instead of `query` for a pipeline such as `sort_by(.bytes | tonumber) | reverse | .[:10] | map(.address)`. The restricted stages include field projection, simple comparisons via `map(select(.protocol == "tcp"))`, sorting, grouping, deduplication, slicing, reverse, length and add. Environment access, recursion, imports and arbitrary programs are unavailable. Processing is limited to 50,000 rows and four million serialized characters per router. Narrow large reads at the source. Oversized responses return explicit per-device errors.
 
-## Trust
+## Security and governance
 
-The status cards show credential sources, SSH pinning and the most recent rotation in this server process. [Approval settings](/docs/guides/access-scope-settings) apply to the shared queue on Trust and Access.
+The status cards show credential sources, SSH pinning and the most recent rotation in this server process. [Approval settings](/docs/guides/access-scope-settings) apply to the shared queue on Approval Center, Four-Eyes Review and Access Scope.
 
 ### KeePass inventory
 

@@ -722,13 +722,125 @@
     {
       "id": "atlas",
       "fullPage": true,
+      "height": 1524,
+      "width": 1440,
+      "viewportHeight": 1524,
+      "canvasCount": 0
+    },
+    {
+      "id": "sessions",
+      "fullPage": true,
       "height": 1100,
       "width": 1440,
       "viewportHeight": 1100,
       "canvasCount": 0
     },
     {
-      "id": "sessions",
+      "id": "knowledge-base",
+      "fullPage": true,
+      "height": 1102,
+      "width": 1440,
+      "viewportHeight": 1102,
+      "canvasCount": 0
+    },
+    {
+      "id": "command-explorer",
+      "fullPage": true,
+      "height": 1347,
+      "width": 1440,
+      "viewportHeight": 1347,
+      "canvasCount": 0
+    },
+    {
+      "id": "version-intelligence",
+      "fullPage": true,
+      "height": 1472,
+      "width": 1440,
+      "viewportHeight": 1472,
+      "canvasCount": 0
+    },
+    {
+      "id": "upgrade-analyzer",
+      "fullPage": true,
+      "height": 1100,
+      "width": 1440,
+      "viewportHeight": 1100,
+      "canvasCount": 0
+    },
+    {
+      "id": "hardware-explorer",
+      "fullPage": true,
+      "height": 1473,
+      "width": 1440,
+      "viewportHeight": 1473,
+      "canvasCount": 0
+    },
+    {
+      "id": "the-dude",
+      "fullPage": true,
+      "height": 1240,
+      "width": 1440,
+      "viewportHeight": 1240,
+      "canvasCount": 0
+    },
+    {
+      "id": "video-library",
+      "fullPage": true,
+      "height": 1100,
+      "width": 1440,
+      "viewportHeight": 1100,
+      "canvasCount": 0
+    },
+    {
+      "id": "parallel-execution",
+      "fullPage": true,
+      "height": 1249,
+      "width": 1440,
+      "viewportHeight": 1249,
+      "canvasCount": 0
+    },
+    {
+      "id": "query-builder",
+      "fullPage": true,
+      "height": 1269,
+      "width": 1440,
+      "viewportHeight": 1269,
+      "canvasCount": 0
+    },
+    {
+      "id": "result-explorer",
+      "fullPage": true,
+      "height": 1100,
+      "width": 1440,
+      "viewportHeight": 1100,
+      "canvasCount": 0
+    },
+    {
+      "id": "approval-center",
+      "fullPage": true,
+      "height": 1100,
+      "width": 1440,
+      "viewportHeight": 1100,
+      "canvasCount": 0
+    },
+    {
+      "id": "four-eyes-review",
+      "fullPage": true,
+      "height": 1100,
+      "width": 1440,
+      "viewportHeight": 1100,
+      "canvasCount": 0
+    },
+    {
+      "id": "credential-vault",
+      "fullPage": true,
+      "height": 1100,
+      "width": 1440,
+      "viewportHeight": 1100,
+      "canvasCount": 0
+    },
+    {
+      "id": "password-rotation",
       "fullPage": true,
       "height": 1100,
       "width": 1440,

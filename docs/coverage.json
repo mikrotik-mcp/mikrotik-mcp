@@ -2150,9 +2150,9 @@
       "privacyCheck": "Synthetic relay, public example hostname and counters. Applied the screenshot privacy mask and reviewed the full-page image.",
       "fullPage": true,
       "reviewedSources": [
-        "ui/observability/whatsapp-proxy.tsx",
-        "ui/observability/whatsapp-connection.tsx",
-        "ui/observability/socks-user-access.tsx",
+        "ui/observability/pages/proxies/whatsapp-proxy.tsx",
+        "ui/observability/pages/alerts/whatsapp-connection.tsx",
+        "ui/observability/pages/proxies/socks-user-access.tsx",
         "src/whatsapp/service.ts"
       ],
       "reviewScope": "Chat and media health, sampled traffic, access policy, two-step portal and WhatsApp setup, and lifecycle actions."
@@ -2163,7 +2163,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/ip-intelligence.tsx"],
+      "reviewedSources": ["ui/observability/pages/ip-intelligence/ip-intelligence.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2172,7 +2172,10 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/openvpn.tsx", "ui/observability/openvpn-history.tsx"],
+      "reviewedSources": [
+        "ui/observability/pages/openvpn/openvpn.tsx",
+        "ui/observability/pages/openvpn/openvpn-history.tsx"
+      ],
       "reviewScope": "Controls, tabs, fields, draft/apply boundaries, cache and data limitations checked against source; secondary screens captured read-only."
     },
     {
@@ -2181,7 +2184,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/recovery-lab.tsx"],
+      "reviewedSources": ["ui/observability/pages/recovery-lab/recovery-lab.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2190,7 +2193,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/flight-recorder.tsx"],
+      "reviewedSources": ["ui/observability/pages/flight-recorder/flight-recorder.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2200,9 +2203,9 @@
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
       "reviewedSources": [
-        "ui/observability/service-routing.tsx",
-        "ui/observability/service-routing-inventory.tsx",
-        "ui/observability/service-probes-editor.tsx"
+        "ui/observability/pages/service-routing/service-routing.tsx",
+        "ui/observability/pages/service-routing/service-routing-inventory.tsx",
+        "ui/observability/pages/service-contracts/service-probes-editor.tsx"
       ],
       "reviewScope": "Controls, tabs, fields, draft/apply boundaries, cache and data limitations checked against source; secondary screens captured read-only."
     },
@@ -2212,7 +2215,10 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/client-checks.tsx", "src/client-check/model.ts"],
+      "reviewedSources": [
+        "ui/observability/pages/clients/client-checks.tsx",
+        "src/client-check/model.ts"
+      ],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2221,7 +2227,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/router-migration.tsx"],
+      "reviewedSources": ["ui/observability/routing/router-migration.tsx"],
       "reviewScope": "Controls, forms, confirmation gates, output interpretation and limitations checked against source."
     },
     {
@@ -2230,7 +2236,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/support-bundles.tsx"],
+      "reviewedSources": ["ui/observability/pages/support-bundles/support-bundles.tsx"],
       "reviewScope": "Controls, forms, confirmation gates, output interpretation and limitations checked against source."
     },
     {
@@ -2239,7 +2245,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/prompts.tsx"],
+      "reviewedSources": ["ui/observability/pages/prompts/prompts.tsx"],
       "reviewScope": "Controls, forms, confirmation gates, output interpretation and limitations checked against source."
     },
     {
@@ -2248,7 +2254,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/home-internet.tsx"],
+      "reviewedSources": ["ui/observability/pages/home-internet/home-internet.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2267,9 +2273,9 @@
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
       "reviewedSources": [
-        "ui/observability/devices-view.tsx",
-        "ui/observability/device-editor.tsx",
-        "ui/observability/device-addresses.tsx",
+        "ui/observability/pages/devices/devices-view.tsx",
+        "ui/observability/pages/devices/device-editor.tsx",
+        "ui/observability/pages/devices/device-addresses.tsx",
         "src/core/device-endpoints.ts"
       ],
       "reviewScope": "Controls, tabs, fields, draft/apply boundaries, cache and data limitations checked against source; secondary screens captured read-only."
@@ -2280,7 +2286,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/interfaces.tsx"],
+      "reviewedSources": ["ui/observability/pages/interfaces/interfaces.tsx"],
       "reviewScope": "Dashboard actions, filters, data meaning and failure boundaries reviewed against current source."
     },
     {
@@ -2289,7 +2295,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/clients.tsx"],
+      "reviewedSources": ["ui/observability/pages/clients/clients.tsx"],
       "reviewScope": "Forms, controls, evidence interpretation, source prerequisites and execution boundaries reviewed."
     },
     {
@@ -2299,8 +2305,8 @@
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
       "reviewedSources": [
-        "ui/observability/investigations.tsx",
-        "ui/observability/investigation-result.tsx"
+        "ui/observability/pages/investigations/investigations.tsx",
+        "ui/observability/pages/investigations/investigation-result.tsx"
       ],
       "reviewScope": "Forms, controls, evidence interpretation, source prerequisites and execution boundaries reviewed."
     },
@@ -2310,7 +2316,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/service-contracts.tsx"],
+      "reviewedSources": ["ui/observability/pages/service-contracts/service-contracts.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2320,9 +2326,9 @@
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
       "reviewedSources": [
-        "ui/observability/aaa.tsx",
-        "ui/observability/aaa-user-profile.tsx",
-        "ui/observability/um-reports.tsx"
+        "ui/observability/pages/aaa/aaa.tsx",
+        "ui/observability/pages/aaa/aaa-user-profile.tsx",
+        "ui/observability/pages/aaa/um-reports.tsx"
       ],
       "reviewScope": "Controls, tabs, fields, draft/apply boundaries, cache and data limitations checked against source; secondary screens captured read-only."
     },
@@ -2332,7 +2338,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/topology.tsx"],
+      "reviewedSources": ["ui/observability/pages/topology/topology.tsx"],
       "reviewScope": "Forms, controls, evidence interpretation, source prerequisites and execution boundaries reviewed."
     },
     {
@@ -2341,7 +2347,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/round-trip.tsx"],
+      "reviewedSources": ["ui/observability/pages/round-trip/round-trip.tsx"],
       "reviewScope": "Forms, controls, evidence interpretation, source prerequisites and execution boundaries reviewed."
     },
     {
@@ -2350,7 +2356,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/posture.tsx"],
+      "reviewedSources": ["ui/observability/pages/security/posture.tsx"],
       "reviewScope": "Dashboard actions, filters, data meaning and failure boundaries reviewed against current source."
     },
     {
@@ -2359,7 +2365,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/posture.tsx"],
+      "reviewedSources": ["ui/observability/pages/security/posture.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2368,7 +2374,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/access-view.tsx"],
+      "reviewedSources": ["ui/observability/pages/access/access-view.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2377,7 +2383,10 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/packet-capture.tsx", "src/observability/dashboard.ts"],
+      "reviewedSources": [
+        "ui/observability/pages/packets/packet-capture.tsx",
+        "src/observability/dashboard.ts"
+      ],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2386,7 +2395,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/flows.tsx"],
+      "reviewedSources": ["ui/observability/pages/flows/flows.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2395,7 +2404,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/site-activity.tsx"],
+      "reviewedSources": ["ui/observability/pages/site-activity/site-activity.tsx"],
       "reviewScope": "Controls, tabs, fields, draft/apply boundaries, cache and data limitations checked against source; secondary screens captured read-only."
     },
     {
@@ -2404,7 +2413,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/snapshots.tsx"],
+      "reviewedSources": ["ui/observability/pages/snapshots/snapshots.tsx"],
       "reviewScope": "Controls, confirmation paths, state meanings and implemented limitations checked against source; stale read-only/all-or-nothing claims removed."
     },
     {
@@ -2413,7 +2422,10 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/drift.tsx", "src/observability/drift-routes.ts"],
+      "reviewedSources": [
+        "ui/observability/pages/drift/drift.tsx",
+        "src/observability/drift-routes.ts"
+      ],
       "reviewScope": "Controls, confirmation paths, state meanings and implemented limitations checked against source; stale read-only/all-or-nothing claims removed."
     },
     {
@@ -2422,7 +2434,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/attacks.tsx"],
+      "reviewedSources": ["ui/observability/pages/security/attacks.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2431,7 +2443,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/policies.tsx"],
+      "reviewedSources": ["ui/observability/pages/policies/policies.tsx"],
       "reviewScope": "Controls, confirmation paths, state meanings and implemented limitations checked against source; stale read-only/all-or-nothing claims removed."
     },
     {
@@ -2440,7 +2452,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/explain.tsx"],
+      "reviewedSources": ["ui/observability/pages/explain/explain.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2449,7 +2461,10 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/simulator.tsx", "ui/observability/policy-verifier.tsx"],
+      "reviewedSources": [
+        "ui/observability/pages/simulator/simulator.tsx",
+        "ui/observability/pages/policies/policy-verifier.tsx"
+      ],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2458,7 +2473,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/schedules.tsx"],
+      "reviewedSources": ["ui/observability/pages/schedules/schedules.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2467,7 +2482,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/transactions.tsx"],
+      "reviewedSources": ["ui/observability/pages/transactions/transactions.tsx"],
       "reviewScope": "Controls, confirmation paths, state meanings and implemented limitations checked against source; stale read-only/all-or-nothing claims removed."
     },
     {
@@ -2476,7 +2491,10 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/change-plan.tsx", "ui/observability/rollout.tsx"],
+      "reviewedSources": [
+        "ui/observability/pages/plan/change-plan.tsx",
+        "ui/observability/pages/plan/rollout.tsx"
+      ],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2485,7 +2503,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/s3.tsx"],
+      "reviewedSources": ["ui/observability/pages/s3/s3.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2494,7 +2512,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/backups.tsx"],
+      "reviewedSources": ["ui/observability/pages/backups/backups.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2503,7 +2521,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/modules.tsx"],
+      "reviewedSources": ["ui/observability/pages/modules/modules.tsx"],
       "reviewScope": "Dashboard actions, filters, data meaning and failure boundaries reviewed against current source."
     },
     {
@@ -2513,9 +2531,9 @@
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
       "reviewedSources": [
-        "ui/observability/config-editor.tsx",
-        "ui/observability/config-form.tsx",
-        "ui/observability/config-panels.tsx"
+        "ui/observability/pages/config/config-editor.tsx",
+        "ui/observability/pages/config/config-form.tsx",
+        "ui/observability/pages/config/config-panels.tsx"
       ],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
@@ -2526,36 +2544,36 @@
       "privacyCheck": "Captured with synthetic entities, records and tool metrics in an isolated local workspace",
       "fullPage": true,
       "reviewedSources": [
-        "ui/observability/memory-workspace.tsx",
-        "ui/observability/memory-editors.tsx",
-        "ui/observability/memory-sharing.tsx",
-        "ui/observability/memory-engine.tsx",
-        "ui/observability/memory-setup.tsx",
-        "ui/observability/memory-setup.css",
+        "ui/observability/pages/memory/memory-workspace.tsx",
+        "ui/observability/pages/memory/memory-editors.tsx",
+        "ui/observability/pages/memory/memory-sharing.tsx",
+        "ui/observability/pages/memory/memory-engine.tsx",
+        "ui/observability/pages/memory/memory-setup.tsx",
+        "ui/observability/pages/memory/memory-setup.css",
         "src/embeddings/setup.ts",
         "src/embeddings/startup.ts",
         "src/embeddings/transfer.ts",
         "src/embeddings/versions.ts",
-        "ui/observability/memory-journal.tsx",
-        "ui/observability/memory-explorer/explorer.tsx",
-        "ui/observability/memory-explorer/navigation.tsx",
-        "ui/observability/memory-explorer/shared.tsx",
-        "ui/observability/memory-explorer/map.tsx",
-        "ui/observability/memory-explorer/map-selection.tsx",
-        "ui/observability/memory-explorer/map-selection.css",
-        "ui/observability/memory-explorer/graph.ts",
-        "ui/observability/memory-explorer/records.tsx",
-        "ui/observability/memory-explorer/arcs.tsx",
-        "ui/observability/memory-explorer/arcs.css",
-        "ui/observability/memory-explorer/journal.ts",
-        "ui/observability/memory-explorer/timeline.tsx",
-        "ui/observability/memory-explorer/timeline.css",
-        "ui/observability/memory-explorer/review.tsx",
-        "ui/observability/memory-explorer/insights.tsx",
-        "ui/observability/memory-explorer/performance.tsx",
-        "ui/observability/memory-explorer/performance.css",
-        "ui/observability/memory-explorer/memory.css",
-        "ui/observability/memory-explorer/workspace.css"
+        "ui/observability/pages/memory/memory-journal.tsx",
+        "ui/observability/pages/memory/memory-explorer/explorer.tsx",
+        "ui/observability/routing/memory-pages.ts",
+        "ui/observability/pages/memory/memory-explorer/shared.tsx",
+        "ui/observability/pages/memory/memory-explorer/map.tsx",
+        "ui/observability/pages/memory/memory-explorer/map-selection.tsx",
+        "ui/observability/pages/memory/memory-explorer/map-selection.css",
+        "ui/observability/pages/memory/memory-explorer/graph.ts",
+        "ui/observability/pages/memory/memory-explorer/records.tsx",
+        "ui/observability/pages/memory/memory-explorer/arcs.tsx",
+        "ui/observability/pages/memory/memory-explorer/arcs.css",
+        "ui/observability/pages/memory/memory-explorer/journal.ts",
+        "ui/observability/pages/memory/memory-explorer/timeline.tsx",
+        "ui/observability/pages/memory/memory-explorer/timeline.css",
+        "ui/observability/pages/memory/memory-explorer/review.tsx",
+        "ui/observability/pages/memory/memory-explorer/insights.tsx",
+        "ui/observability/pages/memory/memory-explorer/performance.tsx",
+        "ui/observability/pages/memory/memory-explorer/performance.css",
+        "ui/observability/pages/memory/memory-explorer/memory.css",
+        "ui/observability/pages/memory/memory-explorer/workspace.css"
       ],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
@@ -2565,7 +2583,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/alerts.tsx"],
+      "reviewedSources": ["ui/observability/pages/alerts/alerts.tsx"],
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
@@ -2574,7 +2592,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/releases.tsx"],
+      "reviewedSources": ["ui/observability/pages/releases/releases.tsx"],
       "reviewScope": "Dashboard actions, filters, data meaning and failure boundaries reviewed against current source."
     },
     {
@@ -2583,7 +2601,7 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/capsman.tsx"],
+      "reviewedSources": ["ui/observability/pages/capsman/capsman.tsx"],
       "reviewScope": "Controls, confirmation paths, state meanings and implemented limitations checked against source; stale read-only/all-or-nothing claims removed."
     },
     {
@@ -2592,7 +2610,10 @@
       "detailsReviewed": true,
       "privacyCheck": "Local OCR passed for IPv4 and known AAA/OpenVPN usernames; IPs, snapshot/backup names and AAA/OpenVPN usernames masked",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/main.tsx", "ui/observability/tool-call-lookup.tsx"],
+      "reviewedSources": [
+        "ui/observability/main.tsx",
+        "ui/observability/components/tool-call-lookup.tsx"
+      ],
       "reviewScope": "Dashboard actions, filters, data meaning and failure boundaries reviewed against current source."
     },
     {
@@ -2602,10 +2623,10 @@
       "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
       "fullPage": true,
       "reviewedSources": [
-        "ui/observability/terminal.tsx",
-        "ui/observability/terminal-pane.tsx",
-        "ui/observability/terminal-shell-pane.tsx",
-        "ui/observability/terminal-lib.ts",
+        "ui/observability/pages/terminal/terminal.tsx",
+        "ui/observability/pages/terminal/terminal-pane.tsx",
+        "ui/observability/pages/terminal/terminal-shell-pane.tsx",
+        "ui/observability/pages/terminal/terminal-lib.ts",
         "src/observability/terminal-routes.ts",
         "src/observability/terminal-shell.ts",
         "src/observability/terminal-store.ts"
@@ -2619,9 +2640,9 @@
       "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
       "fullPage": true,
       "reviewedSources": [
-        "ui/observability/files.tsx",
-        "ui/observability/files-pane.tsx",
-        "ui/observability/files-lib.ts",
+        "ui/observability/pages/files/files.tsx",
+        "ui/observability/pages/files/files-pane.tsx",
+        "ui/observability/pages/files/files-lib.ts",
         "src/observability/files-routes.ts",
         "src/observability/files-trash.ts",
         "src/observability/files-schedules.ts"
@@ -2635,14 +2656,14 @@
       "fullPage": true,
       "privacyCheck": "Synthetic router data only. Applied the screenshot privacy mask and checked the capture.",
       "reviewedSources": [
-        "ui/observability/logs.tsx",
-        "ui/observability/logs-lib.ts",
-        "ui/observability/log-playback.ts",
-        "ui/observability/log-timeline.tsx",
-        "ui/observability/logs.css",
-        "ui/observability/dashboard-scroll.tsx",
+        "ui/observability/pages/logs/logs.tsx",
+        "ui/observability/pages/logs/logs-lib.ts",
+        "ui/observability/pages/logs/log-playback.ts",
+        "ui/observability/pages/logs/log-timeline.tsx",
+        "ui/observability/pages/logs/logs.css",
+        "ui/observability/app/dashboard-scroll.tsx",
         "ui/observability/components/ui/scroll-area.tsx",
-        "ui/observability/find-pattern.ts",
+        "ui/observability/lib/find-pattern.ts",
         "src/observability/logs-live.ts",
         "src/observability/log-readers.ts",
         "src/observability/logs-routes.ts"
@@ -2656,7 +2677,7 @@
       "fullPage": true,
       "privacyCheck": "Synthetic router data only. Applied the screenshot privacy mask and checked the capture.",
       "reviewedSources": [
-        "ui/observability/routeros-inventory.tsx",
+        "ui/observability/pages/routeros/routeros-inventory.tsx",
         "src/observability/routeros-routes.ts"
       ],
       "reviewScope": "Menu and router selection, safe projections, pagination, fixed row targets and refresh after changes."
@@ -2668,9 +2689,9 @@
       "fullPage": true,
       "privacyCheck": "Synthetic router data only. Applied the screenshot privacy mask and checked the capture.",
       "reviewedSources": [
-        "ui/observability/routeros-operations.tsx",
-        "ui/observability/routeros-fields.tsx",
-        "ui/observability/routeros-activity.ts",
+        "ui/observability/pages/routeros/routeros-operations.tsx",
+        "ui/observability/components/routeros-fields.tsx",
+        "ui/observability/pages/routeros/routeros-activity.ts",
         "src/observability/routeros-routes.ts"
       ],
       "reviewScope": "Module and tool search, typed parameters, inspection results, masked reviews, one-use confirmations and failure details."
@@ -2682,7 +2703,7 @@
       "fullPage": true,
       "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
       "reviewedSources": [
-        "ui/observability/address-lists.tsx",
+        "ui/observability/pages/address-lists/address-lists.tsx",
         "src/observability/address-list-routes.ts"
       ],
       "reviewScope": "Read-only state, membership lookup, duplicate and dynamic row handling."
@@ -2694,9 +2715,9 @@
       "fullPage": true,
       "privacyCheck": "Offline dashboard using synthetic data. Applied the documentation privacy mask and reviewed the full capture.",
       "reviewedSources": [
-        "ui/observability/network-lab/index.tsx",
-        "ui/observability/network-lab/sources.ts",
-        "ui/observability/network-lab/trials.tsx",
+        "ui/observability/pages/network-lab/index.tsx",
+        "ui/observability/pages/network-lab/sources.ts",
+        "ui/observability/pages/network-lab/trials.tsx",
         "src/network-lab/index.ts"
       ],
       "reviewScope": "Evidence inputs, experiment confirmation, routing authorization and limitations."
@@ -2708,7 +2729,7 @@
       "fullPage": true,
       "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
       "reviewedSources": [
-        "ui/observability/bandwidth.tsx",
+        "ui/observability/pages/bandwidth/bandwidth.tsx",
         "src/observability/bandwidth-routes.ts"
       ],
       "reviewScope": "Schedule acknowledgements, comparison conditions and limits."
@@ -2720,8 +2741,8 @@
       "fullPage": true,
       "privacyCheck": "Reviewed an isolated dashboard with synthetic reports and fictional router names.",
       "reviewedSources": [
-        "ui/observability/feedback.tsx",
-        "ui/observability/feedback.css",
+        "ui/observability/pages/feedback/feedback.tsx",
+        "ui/observability/pages/feedback/feedback.css",
         "ui/observability/components/ui/kanban-board.tsx",
         "ui/observability/components/ui/rolling-number.tsx",
         "ui/observability/components/ui/copy-button.tsx",
@@ -2736,7 +2757,7 @@
       "fullPage": true,
       "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
       "reviewedSources": [
-        "ui/observability/web-proxy.tsx",
+        "ui/observability/pages/proxies/web-proxy.tsx",
         "src/observability/web-proxy-routes.ts"
       ],
       "reviewScope": "History coverage, listener settings and access checks."
@@ -2747,7 +2768,10 @@
       "screenshot": true,
       "fullPage": true,
       "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
-      "reviewedSources": ["ui/observability/mtproxy.tsx", "src/observability/mtproxy-routes.ts"],
+      "reviewedSources": [
+        "ui/observability/pages/proxies/mtproxy.tsx",
+        "src/observability/mtproxy-routes.ts"
+      ],
       "reviewScope": "Status and usage, credential scope and disabled routers."
     },
     {
@@ -2757,7 +2781,7 @@
       "fullPage": true,
       "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
       "reviewedSources": [
-        "ui/observability/portal-atlas.tsx",
+        "ui/observability/pages/portal/portal-atlas.tsx",
         "src/observability/portal-admin-routes.ts"
       ],
       "reviewScope": "Bridge status, usage periods, account identity and change conflicts."
@@ -2769,7 +2793,7 @@
       "fullPage": true,
       "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
       "reviewedSources": [
-        "ui/observability/router-scripts.tsx",
+        "ui/observability/pages/scripts/router-scripts.tsx",
         "src/observability/router-scripts.ts"
       ],
       "reviewScope": "Job control, saved scripts, revision conflicts and environment data."
@@ -2780,7 +2804,10 @@
       "screenshot": true,
       "fullPage": true,
       "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
-      "reviewedSources": ["ui/observability/socks-proxy.tsx", "src/observability/socks-routes.ts"],
+      "reviewedSources": [
+        "ui/observability/pages/proxies/socks-proxy.tsx",
+        "src/observability/socks-routes.ts"
+      ],
       "reviewScope": "Service controls, tabs, permission checks and session audit."
     },
     {
@@ -2790,7 +2817,7 @@
       "fullPage": true,
       "privacyCheck": "Offline dashboard with synthetic fixtures only. Applied the documentation privacy mask and checked the capture.",
       "reviewedSources": [
-        "ui/observability/wireguard-users.tsx",
+        "ui/observability/pages/wireguard/wireguard-users.tsx",
         "src/observability/wireguard-routes.ts"
       ],
       "reviewScope": "Peer directory scopes, client profile lifetime and managed peer actions."
@@ -2799,15 +2826,14 @@
       "id": "atlas",
       "screenshot": true,
       "detailsReviewed": true,
-      "privacyCheck": "Isolated dashboard, no enabled routers, public hardware data or empty session. Checked for visible addresses.",
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
       "fullPage": true,
       "reviewedSources": [
-        "ui/observability/atlas.tsx",
-        "src/atlas/library.ts",
-        "src/atlas/fleet.ts",
-        "src/atlas/credentials.ts"
+        "ui/observability/pages/atlas/atlas.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
       ],
-      "reviewScope": "Controls and workflow reviewed against current sources and local Chromium capture."
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
     },
     {
       "id": "sessions",
@@ -2815,8 +2841,190 @@
       "detailsReviewed": true,
       "privacyCheck": "Isolated dashboard, no enabled routers, public hardware data or empty session. Checked for visible addresses.",
       "fullPage": true,
-      "reviewedSources": ["ui/observability/task-sessions.tsx"],
+      "reviewedSources": ["ui/observability/pages/sessions/task-sessions.tsx"],
       "reviewScope": "Controls and workflow reviewed against current sources and local Chromium capture."
+    },
+    {
+      "id": "knowledge-base",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/catalog.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "command-explorer",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/catalog.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "version-intelligence",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/catalog.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "upgrade-analyzer",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/catalog.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "hardware-explorer",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/catalog.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "the-dude",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/catalog.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "video-library",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/catalog.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "parallel-execution",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/fleet.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "query-builder",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/fleet.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "result-explorer",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/fleet.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-routes.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "approval-center",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/settings.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-settings.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "four-eyes-review",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/settings.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-settings.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "credential-vault",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/settings.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-settings.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
+    },
+    {
+      "id": "password-rotation",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated sample service with synthetic devices and local snapshots, no private router data.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/atlas/settings.tsx",
+        "ui/observability/routing/atlas-pages.ts",
+        "src/observability/atlas-settings.ts"
+      ],
+      "reviewScope": "Verified controls, route and mobile layout in Chromium."
     }
   ]
 }
