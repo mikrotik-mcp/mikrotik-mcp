@@ -205,16 +205,14 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
-.kb-sync strong,
-.kb-releases strong {
+.kb-sync strong {
   font: 550 12px var(--font-mt);
   color: var(--foreground);
 }
 .kb-sync small {
   font-size: 12px;
 }
-.kb-sync [role="status"],
-.kb-releases a {
+.kb-sync [role="status"] {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -227,17 +225,7 @@
 .kb-sync > button {
   margin-left: auto;
 }
-.kb-changelog {
-  padding: 18px 24px 28px;
-}
-.kb-next {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.kb-next,
-.kb-delta p,
-.kb-releases time {
+.kb-delta p {
   color: var(--muted-foreground);
   font-size: 12px;
 }
@@ -264,61 +252,6 @@
   list-style: disc;
   overflow-wrap: anywhere;
 }
-.kb-releases {
-  margin: 16px 0 0 10px;
-  border-left: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.kb-releases details {
-  padding-left: 20px;
-}
-.kb-releases summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  padding-block: 14px;
-}
-.kb-releases summary svg:first-child {
-  margin-left: -31px;
-  flex-shrink: 0;
-  transform: rotate(90deg);
-  color: var(--muted-foreground);
-  background: var(--card);
-}
-.kb-releases summary:hover strong,
-.kb-releases [open] summary svg:first-child {
-  color: var(--sig);
-}
-.kb-releases [open] summary svg:last-child {
-  transform: rotate(180deg);
-}
-.kb-releases strong {
-  font-size: 14px;
-}
-.kb-releases b {
-  color: var(--sig);
-  font-size: 11px;
-  font-weight: 550;
-  border-radius: 6px;
-  padding: 2px 6px;
-  background: var(--sig-soft);
-}
-.kb-releases time {
-  margin-left: auto;
-}
-.kb-releases .sc-markdown {
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--text-secondary);
-}
-.kb-releases .sc-markdown :is(h2, h3) {
-  color: var(--foreground);
-}
-.kb-releases details > a {
-  margin-block: 16px 24px;
-  font-size: 12px;
-}
 @container (max-width: 650px) {
   .kb-cover > .kb-sync {
     display: grid;
@@ -331,17 +264,6 @@
   }
   .kb-sync small {
     grid-column: 1 / -1;
-  }
-}
-@media (max-width: 390px) {
-  .kb-changelog {
-    padding-inline: 16px;
-  }
-  .kb-releases summary {
-    gap: 5px;
-  }
-  .kb-releases time {
-    font-size: 11px;
   }
 }
 .kb-reader {
