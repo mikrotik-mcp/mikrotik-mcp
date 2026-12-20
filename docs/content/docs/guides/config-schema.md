@@ -970,6 +970,99 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
 }
 ```
 
+## atlas
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "library": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "vault": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "group": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "secretRef": {
+              "type": "string",
+              "maxLength": 2048,
+              "pattern": "^(?:env:[A-Za-z_][A-Za-z0-9_]*|file:.+|keyring:[A-Za-z0-9][A-Za-z0-9._@-]{0,63}\\/[A-Za-z0-9][A-Za-z0-9._@-]{0,63})$"
+            }
+          },
+          "required": ["path", "group", "secretRef"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rotation": {
+      "anyOf": [
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string",
+                "pattern": "^[A-Za-z][\\w.-]{0,63}$"
+              },
+              "host": {
+                "type": "string",
+                "minLength": 1
+              },
+              "hostKeySha256": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["username", "host", "hostKeySha256"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rotationDashboardPort": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "localApprovalKey": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
 ## vouchers
 
 ```json

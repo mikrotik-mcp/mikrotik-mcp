@@ -892,6 +892,30 @@ export const AccessConfigSchema = z.object({
 });
 export type AccessConfig = z.infer<typeof AccessConfigSchema>;
 
+export const RotationPlanSchema = z.record(
+  z.string().min(1),
+  z.strictObject({
+    username: z.string().regex(/^[A-Za-z][\w.-]{0,63}$/),
+    host: z.string().min(1),
+    hostKeySha256: z.string().min(1),
+  }),
+);
+
+export const VaultSourceSchema = z.strictObject({
+  path: z.string().trim().min(1).max(2048),
+  group: z.string().trim().min(1).max(256),
+  secretRef: z.string().max(2048).regex(SECRET_REF),
+});
+
+// Missing settings inherit the deployment environment. Explicit null disables that source.
+export const AtlasConfigSchema = z.strictObject({
+  library: z.string().trim().min(1).max(2048).nullable().optional(),
+  vault: VaultSourceSchema.nullable().optional(),
+  rotation: RotationPlanSchema.nullable().optional(),
+  rotationDashboardPort: z.number().int().min(1).max(65535).optional(),
+  localApprovalKey: z.boolean().optional(),
+});
+
 export const MikrotikConfigSchema = z.object({
   /** Administrator-approved service probe destinations; no probes allowed by default. */
   serviceProbes: ServiceProbeConfigSchema.default(() => ServiceProbeConfigSchema.parse({})),
@@ -910,6 +934,7 @@ export const MikrotikConfigSchema = z.object({
   alerts: AlertsConfigSchema.optional(),
   audit: AuditConfigSchema.optional(),
   approvals: ApprovalsConfigSchema.optional(),
+  atlas: AtlasConfigSchema.optional(),
   vouchers: VouchersConfigSchema.optional(),
   gitMirror: GitMirrorConfigSchema.optional(),
   /** NetFlow/IPFIX collection (opt-in; binds a UDP port only when enabled). */
@@ -1023,6 +1048,7 @@ export function parseFlags(argv: string[]): Record<string, string> {
 const PASSTHROUGH_BLOCKS = [
   "alerts",
   "approvals",
+  "atlas",
   "audit",
   "gitMirror",
   "vouchers",
@@ -1428,7 +1454,17 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
     // File-only blocks first, so anything assembled from env/flags below wins.
     ...fileBlocks,
     devices:
-      Object.keys(devices).length || env("MIKROTIK_KEEPASS_FILE") ? devices : { default: {} },
+      Object.keys(devices).length ||
+      env("MIKROTIK_KEEPASS_FILE") ||
+      (
+        fileBlocks.atlas as
+          | {
+              vault?: unknown;
+            }
+          | undefined
+      )?.vault
+        ? devices
+        : { default: {} },
     defaultDevice: defaultDevice ?? "default",
     mcp,
     dashboard,
