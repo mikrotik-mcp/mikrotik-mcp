@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "search_routeros_library",
+  "type": "object",
+  "properties": {
+    "section": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "page",
+        "examples",
+        "warnings",
+        "properties",
+        "dude",
+        "videos",
+        "changes",
+        "versions",
+        "history",
+        "diff",
+        "hardware",
+        "benchmarks",
+        "recommend"
+      ]
+    },
+    "query": {
+      "default": "",
+      "description": "Search words, page ID, exact command path, or comma-separated model names or codes.",
+      "type": "string",
+      "maxLength": 180
+    },
+    "from": {
+      "type": "string",
+      "maxLength": 36
+    },
+    "to": {
+      "type": "string",
+      "maxLength": 36
+    },
+    "test": {
+      "default": "ethernet",
+      "type": "string",
+      "enum": ["ethernet", "ipsec"]
+    },
+    "packetSize": {
+      "default": 512,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "minMbps": {
+      "default": 0,
+      "type": "number",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 12,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "offset": {
+      "default": 0,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000
+    }
+  },
+  "required": ["section", "query", "test", "packetSize", "minMbps", "limit", "offset"],
+  "additionalProperties": false
+}

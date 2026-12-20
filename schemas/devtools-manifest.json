@@ -3,6 +3,14 @@
   "version": "7.14.0",
   "modules": [
     {
+      "slug": "atlas",
+      "label": "RouterOS Atlas",
+      "group": "Diagnostics",
+      "description": "Offline manuals, hardware, upgrade checks and parallel fleet reads.",
+      "alwaysOn": false,
+      "tools": ["search_routeros_library", "analyze_upgrade_compatibility", "read_fleet"]
+    },
+    {
       "slug": "client-check",
       "label": "Client Check",
       "group": "Diagnostics",
@@ -2909,6 +2917,30 @@
     }
   ],
   "tools": [
+    {
+      "name": "search_routeros_library",
+      "module": "atlas",
+      "group": "Diagnostics",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "analyze_upgrade_compatibility",
+      "module": "atlas",
+      "group": "Diagnostics",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "read_fleet",
+      "module": "atlas",
+      "group": "Diagnostics",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
     {
       "name": "create_client_check",
       "module": "client-check",

@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "read_fleet",
+  "type": "object",
+  "properties": {
+    "tool": {
+      "type": "string",
+      "maxLength": 120,
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "targets": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "all"
+        },
+        {
+          "minItems": 1,
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tags": {
+              "minItems": 1,
+              "maxItems": 12,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            }
+          },
+          "required": ["tags"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "arguments": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "query": {
+      "type": "object",
+      "properties": {
+        "where": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "op": {
+                "type": "string",
+                "enum": ["eq", "contains", "gt", "lt"]
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": ["field", "op", "value"],
+            "additionalProperties": false
+          }
+        },
+        "groupBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "aggregate": {
+          "type": "string",
+          "enum": ["sum", "avg", "count"]
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "select": {
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "orderBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "direction": {
+          "default": "desc",
+          "type": "string",
+          "enum": ["asc", "desc"]
+        },
+        "limit": {
+          "default": 25,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 250
+        }
+      },
+      "required": ["direction", "limit"],
+      "additionalProperties": false
+    },
+    "jq_filter": {
+      "description": "Bounded jq pipeline, e.g. sort_by(.bytes | tonumber) | reverse | .[:10] | map(.address)",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    }
+  },
+  "required": ["tool", "targets", "arguments"],
+  "additionalProperties": false
+}

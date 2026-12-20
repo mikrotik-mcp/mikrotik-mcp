@@ -33,7 +33,7 @@ import type { ToolContext } from "../core/context";
 // process (the stdio server is long-lived). The `bun:sqlite` dependency only
 // loads when the first snapshot tool actually runs.
 let storePromise: Promise<SnapshotStore> | null = null;
-function snapshots(): Promise<SnapshotStore> {
+export function snapshots(): Promise<SnapshotStore> {
   if (!storePromise) storePromise = openSnapshotStore(DEFAULT_SNAPSHOT_DB);
   return storePromise;
 }

@@ -5,6 +5,7 @@
  * place: here.
  */
 import type { ToolModule } from "../core/registry";
+import { atlasTools } from "./atlas";
 import { clientCheckTools } from "./client-check";
 import { routerMigrationTools } from "./router-migration";
 import { supportBundleTools } from "./support-bundle";
@@ -213,6 +214,13 @@ export interface ModuleInfo {
 }
 
 export const moduleCatalog: ModuleInfo[] = [
+  {
+    label: "RouterOS Atlas",
+    slug: "atlas",
+    group: "Diagnostics",
+    description: "Offline manuals, hardware, upgrade checks and parallel fleet reads.",
+    tools: atlasTools,
+  },
   {
     label: "Client Check",
     slug: "client-check",
