@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { ChartNoAxesColumn, ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { ThroughputChart } from "../bandwidth/bandwidth-chart";
 import type { ThroughputPoint } from "../bandwidth/bandwidth-chart";
 import { MonitorPanel, Segmented, formatBytes } from "../../components/monitoring-ui";
@@ -45,7 +45,15 @@ export function ratePoint(previous: TrafficSample, next: TrafficSample): Through
   return { at: next.observedAt, rx: rate("rx"), tx: rate("tx"), failed: false };
 }
 
-export function WireguardTraffic({ peers, points }: { peers: Peer[]; points: ThroughputPoint[] }) {
+export function WireguardTraffic({
+  peers,
+  points,
+  onHistory,
+}: {
+  peers: Peer[];
+  points: ThroughputPoint[];
+  onHistory: (id: string) => void;
+}) {
   const [mode, setMode] = useState<"peers" | "live">("peers");
   const sum = (key: "tx" | "rx") =>
     peers.some((p) => p[key] == null) ? null : peers.reduce((n, p) => n + p[key]!, 0);
@@ -61,13 +69,17 @@ export function WireguardTraffic({ peers, points }: { peers: Peer[]; points: Thr
     <div className="wgu-analytics">
       <section className="wgu-total">
         <h2>Data transferred</h2>
-        <strong>{trafficBytes(total)}</strong>
-        <div className="wgu-split" aria-hidden="true">
+        <div className="wgu-volume">
+          <strong>{trafficBytes(total)}</strong>
           {total != null && total > 0 && (
-            <>
-              <i style={{ width: `${(rx! / total) * 100}%` }} />
-              <i style={{ width: `${(tx! / total) * 100}%` }} />
-            </>
+            <div
+              className="wgu-dial"
+              aria-hidden="true"
+              style={{ "--received": `${(100 * rx!) / total}%` } as React.CSSProperties}
+            >
+              <ArrowDownLeft />
+              <ArrowUpRight />
+            </div>
           )}
         </div>
         <div className="wgu-direction">
@@ -99,7 +111,14 @@ export function WireguardTraffic({ peers, points }: { peers: Peer[]; points: Thr
             <ol className="wgu-rank">
               {ranked.map((p) => (
                 <li key={p.id}>
-                  <span>{p.user}</span>
+                  <button
+                    type="button"
+                    aria-label={`View history for ${p.user}`}
+                    onClick={() => onHistory(p.id)}
+                  >
+                    <ChartNoAxesColumn size={14} />
+                    <span>{p.user}</span>
+                  </button>
                   <b>{formatBytes(p.size)}</b>
                   <div aria-hidden="true">
                     <i style={{ width: `${(p.rx! / peak) * 100}%` }} />

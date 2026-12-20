@@ -157,3 +157,21 @@ test("a read-only server lists but does not change", async () => {
   );
   expect(command.mock.calls.some((c) => String(c[0]).includes("remove"))).toBe(false);
 });
+
+test("peer history identity survives RouterOS renumbering and never exposes the key", async () => {
+  const key = `${"P".repeat(43)}=`;
+  const read = async (id: string, publicKey: string) => {
+    command.mockImplementation(async (cmd: string) =>
+      cmd.startsWith(":put")
+        ? JSON.stringify([{ ".id": id, interface: "wg0", "public-key": publicKey }])
+        : "",
+    );
+    const data = await (await call("/api/wireguard/users?device=edge"))!.json();
+    expect(JSON.stringify(data)).not.toContain(publicKey);
+    return data.peers[0].id;
+  };
+  const id = await read("*1", key);
+  expect(id).toMatch(/^[a-f0-9]{64}$/);
+  expect(await read("*2", key)).toBe(id);
+  expect(await read("*1", `${"Q".repeat(43)}=`)).not.toBe(id);
+});

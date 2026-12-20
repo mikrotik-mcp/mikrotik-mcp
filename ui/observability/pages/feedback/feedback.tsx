@@ -1413,12 +1413,11 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
     }
   };
 
-  const batchUpdateStatus = async (status: FeedbackStatus, label: string) => {
+  const batchUpdateStatus = async (status: FeedbackStatus) => {
     const ids = [...selectedIds];
     if (ids.length === 0) return;
     await moveIssuesToStatus(ids, status);
     setSelectedIds(new Set());
-    label;
   };
 
   const batchSyncMemory = async () => {
@@ -1593,25 +1592,25 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
       label: "Resolve & Sync Memory",
       icon: <Check aria-hidden="true" />,
       disabled: busy,
-      onSelect: () => void batchUpdateStatus("resolved", "Resolved selected issues"),
+      onSelect: () => void batchUpdateStatus("resolved"),
     },
     {
       label: "In Progress",
       icon: <Wrench aria-hidden="true" />,
       disabled: busy,
-      onSelect: () => void batchUpdateStatus("in_progress", "Marked in progress"),
+      onSelect: () => void batchUpdateStatus("in_progress"),
     },
     {
       label: "Won’t Fix",
       icon: <XCircle aria-hidden="true" />,
       disabled: busy,
-      onSelect: () => void batchUpdateStatus("wont_fix", "Marked won't fix"),
+      onSelect: () => void batchUpdateStatus("wont_fix"),
     },
     {
       label: "Reopen",
       icon: <RotateCcw aria-hidden="true" />,
       disabled: busy,
-      onSelect: () => void batchUpdateStatus("open", "Reopened selected issues"),
+      onSelect: () => void batchUpdateStatus("open"),
     },
     {
       label: "Sync Memory",

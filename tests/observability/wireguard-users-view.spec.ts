@@ -147,3 +147,23 @@ test("live rates use elapsed time and break on resets, replacement peers and mis
   expect(rate({ id: "other" })).toMatchObject({ rx: null, tx: null });
   expect(ratePoint(a, { ...a, observedAt: 180000 })).toMatchObject({ rx: null, tx: null });
 });
+
+test("peer history opens inline, switches periods and never writes to the router", async () => {
+  vi.mocked(api).mockResolvedValue({ series: [], from: 0, to: 10, bucketMs: 3600000 });
+  const toggle = host.querySelector<HTMLButtonElement>(
+    '[aria-label="Usage history for alice-phone"]',
+  )!;
+  await act(async () => toggle.click());
+  expect(host.querySelector(".wgu-history")?.textContent).toContain("Waiting for two consecutive");
+  expect(vi.mocked(api).mock.calls.at(-1)?.[0]).toBe(
+    "/api/wireguard/history?device=home&peer=a&days=1",
+  );
+  const week = Array.from(host.querySelectorAll<HTMLButtonElement>(".wgu-history button")).find(
+    (b) => b.textContent === "7d",
+  )!;
+  await act(async () => week.click());
+  expect(vi.mocked(api).mock.calls.at(-1)?.[0]).toContain("peer=a&days=7");
+  await act(async () => toggle.click());
+  expect(host.querySelector(".wgu-history")).toBeNull();
+  expect(postJson).not.toHaveBeenCalled();
+});

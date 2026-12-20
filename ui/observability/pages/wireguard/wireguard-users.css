@@ -1,4 +1,5 @@
 .wgu {
+  container-type: inline-size;
   display: grid;
   gap: 20px;
   min-width: 0;
@@ -71,8 +72,41 @@
   font-size: 15px;
   margin: 0;
 }
-.wgu-total > strong {
-  font-size: clamp(36px, 4.4vw, 64px);
+.wgu-volume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wgu-dial {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  width: clamp(60px, 9cqw, 100px);
+}
+.wgu-dial::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--brand) var(--received), var(--sig) 0);
+  mask:
+    repeating-conic-gradient(#000 0 4deg, transparent 4deg 6deg),
+    radial-gradient(closest-side, transparent 73%, #000 75%);
+  mask-composite: intersect;
+}
+.wgu-dial svg {
+  width: 24%;
+  color: var(--brand);
+}
+.wgu-dial svg + svg {
+  color: var(--sig);
+}
+.wgu-volume strong {
+  font-size: clamp(30px, 4.7cqw, 58px);
   line-height: 1.1;
   letter-spacing: -0.055em;
   font-weight: 570;
@@ -142,7 +176,21 @@
   gap: 4px 12px;
   font-size: 12px;
 }
-.wgu-rank li > span {
+.wgu-rank button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 6px;
+  min-width: 0;
+}
+.wgu-rank button svg {
+  flex: none;
+  color: var(--sig);
+}
+.wgu-rank button:hover {
+  color: var(--sig);
+}
+.wgu-rank button span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -161,12 +209,13 @@
 }
 .wgu-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   text-align: left;
   font-size: 13px;
 }
 .wgu-table :is(th, td) {
-  padding: 11px 14px;
+  padding: 13px 7px;
   border-top: 1px solid var(--line);
 }
 .wgu-table thead th {
@@ -182,24 +231,188 @@
 .wgu-table tbody tr:hover {
   background: var(--glass-2);
 }
-.wgu-peer,
-.wgu-table small {
-  display: block;
+
+.wgu-table thead th:first-child {
+  width: 26%;
+}
+.wgu-table thead th:nth-child(2) {
+  width: 18%;
+}
+.wgu-table thead th:nth-child(3) {
+  width: 14%;
+}
+.wgu-table thead th:nth-child(4) {
+  width: 13%;
+}
+.wgu-table thead th:nth-child(6) {
+  width: 58px;
+}
+.wgu-table thead th:last-child {
+  width: 42px;
+}
+.wgu-table tr > :first-child {
+  padding-left: 16px;
+}
+.wgu-table tr > :nth-child(6) {
+  text-align: center;
 }
 .wgu-peer {
-  font-weight: 570;
-  overflow-wrap: anywhere;
-  min-width: 125px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
 }
-.wgu-table small,
+.wgu-peer b,
+.wgu-peer small,
+.wgu-address span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wgu-peer b {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.wgu-peer:hover b {
+  color: var(--sig);
+}
+.wgu-peer small,
 .wgu-address {
   color: var(--muted-foreground);
-  font: 400 11px/1.5 var(--font-mt);
+  font: 400 11px/1.6 var(--font-mt);
 }
-.wgu-table .wgu-address {
-  max-width: 220px;
+.wgu-peer small {
+  margin-top: 3px;
+}
+.wgu-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: light-dark(hsl(var(--peer-hue) 65% 38%), hsl(var(--peer-hue) 74% 73%));
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.wgu-mark svg {
+  width: 19px;
+  fill: currentColor;
+}
+.wgu-mark[data-recent="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--background);
+  background: var(--sig);
+}
+.wgu-counters {
+  display: grid;
+  gap: 3px;
+  width: fit-content;
+  font-size: 12px;
+}
+.wgu-counters span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.wgu-counters svg {
+  width: 13px;
+  height: 13px;
+  color: var(--brand);
+}
+.wgu-counters span + span svg {
+  color: var(--sig);
+}
+.wgu-counters .wgu-split {
+  margin: 2px 0 0;
+  height: 3px;
+  min-width: 76px;
+}
+.wgu-trend {
+  display: inline-grid;
+  place-items: center;
+  background: var(--glass-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  width: 33px;
+  height: 33px;
+  color: var(--muted-foreground);
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+.wgu-trend:hover,
+.wgu-trend[aria-expanded="true"] {
+  color: var(--sig);
+  background: var(--sig-soft);
+  border-color: currentColor;
+}
+.wgu-expanded,
+.wgu-detail {
+  background: linear-gradient(100deg, var(--sig-soft), transparent 80%);
+}
+.wgu-table .wgu-detail td {
+  white-space: normal;
+  padding: 0;
+}
+.wgu-history {
+  --chart-4: var(--brand);
+  --proxy-accent: var(--sig);
+  padding: 18px 22px;
+  box-shadow: inset 3px 0 var(--sig);
+  min-width: 0;
+}
+.wgu-history header,
+.wgu-readout {
+  display: flex;
+  align-items: center;
+  gap: 10px 20px;
+  flex-wrap: wrap;
+}
+.wgu-history header {
+  justify-content: space-between;
+}
+.wgu-history h3 {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.wgu-readout {
+  margin: 12px 0;
+}
+.wgu-readout strong {
+  font-size: 26px;
+  letter-spacing: -0.04em;
+}
+.wgu-readout span,
+.wgu-history footer {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.wgu-readout b {
+  color: var(--foreground);
+}
+.wgu-history footer {
+  margin-top: 8px;
+}
+.wgu-table td:nth-child(5) {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.wgu-table td:nth-child(5) > * {
+  max-width: 100%;
+  height: auto;
+  min-height: 22px;
+  white-space: normal;
 }
 .wgu-stamp {
   border-top: 1px solid var(--line);
@@ -261,6 +474,7 @@
 }
 @media (max-width: 600px) {
   .wgu {
+    container-type: inline-size;
     gap: 12px;
   }
   .wgu-tools {
@@ -285,7 +499,7 @@
     width: min(100%, 320px);
   }
 }
-@media (max-width: 600px) {
+@container (max-width: 745px) {
   .wgu-table,
   .wgu-table tbody {
     display: block;
@@ -324,6 +538,30 @@
   }
   .wgu-table td:empty {
     display: none;
+  }
+  .wgu-table tbody .wgu-detail {
+    display: block;
+    padding: 0;
+  }
+  .wgu-table .wgu-detail td {
+    display: block;
+  }
+  .wgu-table tr > :nth-child(6) {
+    text-align: left;
+  }
+  .wgu-table tr > :last-child {
+    position: absolute;
+    top: 14px;
+    right: 10px;
+  }
+  .wgu-table tr {
+    position: relative;
+  }
+  .wgu-table .wgu-detail td:last-child {
+    position: static;
+  }
+  .wgu-table tbody tr th {
+    padding-right: 36px;
   }
   .wgu-table .wgu-tools {
     justify-content: flex-start;

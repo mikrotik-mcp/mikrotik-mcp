@@ -1,7 +1,17 @@
 import { PanelScrollArea } from "../../app/dashboard-scroll";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
-import { Copy, Download, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  ChartNoAxesColumn,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Copy,
+  Download,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { api, postJson } from "../../services/api";
 import { format } from "date-fns";
 import { DateTimePicker, DetailList, RowDrawer, RowMenu, RowMore, TextInput } from "../../kit";
@@ -20,6 +30,7 @@ import {
 import { WireguardTraffic, ratePoint, trafficBytes } from "./wireguard-traffic";
 import type { Peer, TrafficSample } from "./wireguard-traffic";
 import type { ThroughputPoint } from "../bandwidth/bandwidth-chart";
+import { PeerHistory } from "./peer-history";
 import "./wireguard-users.css";
 
 interface Inventory extends TrafficSample {
@@ -128,7 +139,8 @@ function PeerWorkspace({
   const previous = useRef<Inventory | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [scope, setScope] = useState<"all" | "managed">("all");
+  const [historyId, setHistoryId] = useState<string | null>(null);
+  const [scope, setScope] = useState<"all" | "managed" | "recent">("all");
   const [confirming, setConfirming] = useState<string | null>(null);
   const [form, setForm] = useState<{
     user: string;
@@ -265,14 +277,14 @@ function PeerWorkspace({
   const interfaceLabels = new Map(
     data?.interfaceOptions.map((i) => [i.name, i.comment ? `${i.name} · ${i.comment}` : i.name]),
   );
-  const visible = (scope === "all" ? peers : managed).filter((p) =>
+  const isRecent = (p: Peer) =>
+    !p.disabled && p.handshakeAt != null && data!.observedAt - p.handshakeAt <= 180_000;
+  const active = peers.filter(isRecent);
+  const visible = (scope === "all" ? peers : scope === "recent" ? active : managed).filter((p) =>
     [p.user, interfaceLabels.get(p.interface) ?? p.interface, p.address, p.comment ?? ""].some(
       (s) => s.toLowerCase().includes(query.trim().toLowerCase()),
     ),
   );
-  const recent = peers.filter(
-    (p) => !p.disabled && p.handshakeAt != null && data!.observedAt - p.handshakeAt <= 180_000,
-  ).length;
   return (
     <section className="wgu">
       <header className="wgu-intro">
@@ -327,10 +339,25 @@ function PeerWorkspace({
       )}
       {data && (
         <>
-          <WireguardTraffic peers={peers} points={points} />
+          <WireguardTraffic
+            peers={peers}
+            points={points}
+            onHistory={(id) => {
+              setScope("all");
+              setQuery("");
+              setHistoryId(id);
+              requestAnimationFrame(() => {
+                const toggle = document.querySelector<HTMLButtonElement>(
+                  '.wgu-trend[aria-expanded="true"]',
+                );
+                toggle?.focus({ preventScroll: true });
+                toggle?.scrollIntoView({ block: "center" });
+              });
+            }}
+          />
           <MonitorPanel
             title="Peer directory"
-            description={`${peers.length} peers · ${recent} with a handshake in the last 3 minutes`}
+            description={`${peers.length} peers · ${active.length} with a handshake in the last 3 minutes`}
             flush
             extra={
               expired > 0 ? (
@@ -351,6 +378,7 @@ function PeerWorkspace({
                 onChange={setScope}
                 options={[
                   { value: "all", label: "All peers" },
+                  { value: "recent", label: "Recent" },
                   { value: "managed", label: "Managed users" },
                 ]}
               />
@@ -369,10 +397,10 @@ function PeerWorkspace({
                       {[
                         "Peer / interface",
                         "Tunnel address",
-                        "Received",
-                        "Sent",
-                        "Last handshake",
+                        "Router traffic",
+                        "Handshake",
                         "Access",
+                        "History",
                         "",
                       ].map((h) => (
                         <th key={h} scope="col">
@@ -383,89 +411,138 @@ function PeerWorkspace({
                   </thead>
                   <tbody>
                     {visible.map((p) => (
-                      <RowMenu
-                        key={p.id}
-                        title={p.user}
-                        sub={p.interface}
-                        row={p}
-                        onOpen={() => setSelectedId(p.id)}
-                        copies={[{ label: "Tunnel address", value: p.address }]}
-                        actions={
-                          p.managed
-                            ? [
-                                {
-                                  label: "Duplicate",
-                                  icon: <Copy />,
-                                  onSelect: () => openForm(p),
-                                  disabled: busy,
-                                },
-                                {
-                                  label: "Revoke access",
-                                  icon: <Trash2 />,
-                                  danger: true,
-                                  onSelect: () => setConfirming(p.user),
-                                  disabled: busy,
-                                },
-                              ]
-                            : []
-                        }
-                      >
-                        <tr>
-                          <th scope="row">
-                            <button
-                              type="button"
-                              className="wgu-peer"
-                              aria-label={`Inspect ${p.user}`}
-                              onClick={() => setSelectedId(p.id)}
+                      <Fragment key={p.id}>
+                        <RowMenu
+                          title={p.user}
+                          sub={p.interface}
+                          row={p}
+                          onOpen={() => setSelectedId(p.id)}
+                          copies={[{ label: "Tunnel address", value: p.address }]}
+                          actions={
+                            p.managed
+                              ? [
+                                  {
+                                    label: "Duplicate",
+                                    icon: <Copy />,
+                                    onSelect: () => openForm(p),
+                                    disabled: busy,
+                                  },
+                                  {
+                                    label: "Revoke access",
+                                    icon: <Trash2 />,
+                                    danger: true,
+                                    onSelect: () => setConfirming(p.user),
+                                    disabled: busy,
+                                  },
+                                ]
+                              : []
+                          }
+                        >
+                          <tr className={historyId === p.id ? "wgu-expanded" : undefined}>
+                            <th scope="row">
+                              <button
+                                type="button"
+                                className="wgu-peer"
+                                aria-label={`Inspect ${p.user}`}
+                                onClick={() => setSelectedId(p.id)}
+                                title={[p.user, interfaceLabels.get(p.interface), p.comment]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              >
+                                <PeerMark id={p.id} recent={isRecent(p)} />
+                                <span>
+                                  <b>{p.user}</b>
+                                  <small>{p.interface}</small>
+                                </span>
+                              </button>
+                            </th>
+                            <td
+                              className="wgu-address"
+                              data-label="Tunnel address"
+                              title={p.address}
                             >
-                              {p.user}
-                            </button>
-                            <small>{interfaceLabels.get(p.interface) ?? p.interface}</small>
-                            {p.comment && <small dir="auto">{p.comment}</small>}
-                          </th>
-                          <td className="wgu-address" data-label="Tunnel address">
-                            {p.address || "—"}
-                          </td>
-                          <td data-label="Received">{trafficBytes(p.rx)}</td>
-                          <td data-label="Sent">{trafficBytes(p.tx)}</td>
-                          <td
-                            data-label="Last handshake"
-                            title={
-                              p.handshakeAt != null
-                                ? new Date(p.handshakeAt).toLocaleString()
-                                : undefined
-                            }
-                          >
-                            {handshake(p, data.observedAt)}
-                          </td>
-                          <td data-label="Access">
-                            <StatusBadge
-                              tone={
-                                p.disabled
-                                  ? "default"
-                                  : p.expired
-                                    ? "warn"
-                                    : p.managed
-                                      ? "good"
-                                      : "default"
+                              {p.address.split(",").map((address, i) => (
+                                <span key={i}>{address || "—"}</span>
+                              ))}
+                            </td>
+                            <td data-label="Router traffic">
+                              <div className="wgu-counters">
+                                <span>
+                                  <ArrowDownLeft aria-label="Received" />
+                                  {trafficBytes(p.rx)}
+                                </span>
+                                <span>
+                                  <ArrowUpRight aria-label="Sent" />
+                                  {trafficBytes(p.tx)}
+                                </span>
+                                <div className="wgu-split" aria-hidden="true">
+                                  {p.rx !== null && p.tx !== null && p.rx + p.tx > 0 && (
+                                    <>
+                                      <i style={{ flex: p.rx }} />
+                                      <i style={{ flex: p.tx }} />
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                            <td
+                              data-label="Last handshake"
+                              title={
+                                p.handshakeAt != null
+                                  ? new Date(p.handshakeAt).toLocaleString()
+                                  : undefined
                               }
                             >
-                              {p.disabled
-                                ? "Disabled"
-                                : p.expired
-                                  ? "Expired"
-                                  : p.expires
-                                    ? `Until ${p.expires}`
-                                    : p.managed
-                                      ? "Managed"
-                                      : "Router peer"}
-                            </StatusBadge>
-                          </td>
-                          <td>
-                            <RowMore />
-                          </td>
-                        </tr>
-                      </RowMenu>
+                              {handshake(p, data.observedAt)}
+                            </td>
+                            <td data-label="Access">
+                              <StatusBadge
+                                tone={
+                                  p.disabled
+                                    ? "default"
+                                    : p.expired
+                                      ? "warn"
+                                      : p.managed
+                                        ? "good"
+                                        : "default"
+                                }
+                              >
+                                {p.disabled
+                                  ? "Disabled"
+                                  : p.expired
+                                    ? "Expired"
+                                    : p.expires
+                                      ? `Until ${p.expires}`
+                                      : p.managed
+                                        ? "Managed"
+                                        : "Router peer"}
+                              </StatusBadge>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="wgu-trend"
+                                aria-expanded={historyId === p.id}
+                                title="Usage history"
+                                aria-label={`Usage history for ${p.user}`}
+                                onClick={() => setHistoryId(historyId === p.id ? null : p.id)}
+                              >
+                                <ChartNoAxesColumn size={17} />
+                              </button>
+                            </td>
+                            <td>
+                              <RowMore />
+                            </td>
+                          </tr>
+                        </RowMenu>
+                        {historyId === p.id && (
+                          <tr className="wgu-detail">
+                            <td colSpan={7}>
+                              <PeerHistory device={device} peer={p} revision={revision} />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
@@ -715,5 +792,27 @@ function PeerWorkspace({
         </MonitorDialog>
       )}
     </section>
+  );
+}
+
+function PeerMark({ id, recent }: { id: string; recent: boolean }) {
+  const bits = Number.parseInt(id.slice(0, 6), 16) || 0;
+  return (
+    <span
+      aria-hidden="true"
+      className="wgu-mark"
+      data-recent={recent}
+      style={{ "--peer-hue": bits % 360 } as React.CSSProperties}
+    >
+      <svg viewBox="0 0 15 15">
+        {Array.from({ length: 25 }, (_, i) => {
+          const x = i % 5,
+            y = Math.floor(i / 5);
+          return bits & (1 << (y * 3 + Math.min(x, 4 - x))) ? (
+            <rect key={i} x={3 * x} y={3 * y} width="2.6" height="2.6" rx=".45" />
+          ) : null;
+        })}
+      </svg>
+    </span>
   );
 }

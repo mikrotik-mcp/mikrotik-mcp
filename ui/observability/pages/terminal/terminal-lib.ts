@@ -616,8 +616,8 @@ export function notify(title: string, body: string): void {
   if (typeof Notification === "undefined") return;
   const show = (): void => {
     try {
-      const _shown = new Notification(title, { body, tag: title });
-      _shown;
+      // oxlint-disable-next-line no-new -- Constructing a browser notification displays it.
+      new Notification(title, { body, tag: title });
     } catch {
       /* notifications are blocked in this context */
     }

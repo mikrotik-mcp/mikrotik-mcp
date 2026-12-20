@@ -224,6 +224,7 @@ import type { ProxyUsageStore } from "./proxy-usage-history";
 import { MtproxyReconciler } from "../mtproxy/reconciliation";
 import type { ProxyHistory } from "./web-proxy-history";
 import { openProxyHistory, startProxySampler } from "./web-proxy-history";
+import { startWireguardHistory } from "./wireguard-history";
 import { wireguardRoutes } from "./wireguard-routes";
 import { txnRoutes } from "./txn-routes";
 import { flowRoutes } from "./flow-routes";
@@ -1818,6 +1819,11 @@ export async function runDashboard(
   } catch (e) {
     logger.warn(`[${SERVER_TAG}] Proxy user history unavailable: ${String(e)}`);
   }
+  const wireguard = await startWireguardHistory(
+    join(dirname(cfg.dbPath), "wireguard-history.db"),
+  ).catch((e: unknown) => {
+    logger.warn(`[${SERVER_TAG}] WireGuard history disabled: ${String(e)}`);
+  });
   let stopOpenVpnHistory: (() => void) | undefined;
   try {
     openVpnHistory = await openOpenVpnHistory(join(dirname(cfg.dbPath), "openvpn-history.db"));
@@ -2007,7 +2013,7 @@ export async function runDashboard(
     if (proxyUsageResp) return proxyUsageResp;
     const mtproxyResp = await mtproxyRoutes(req, url, mtproxySync);
     if (mtproxyResp) return mtproxyResp;
-    const wireguardResp = await wireguardRoutes(req, url);
+    const wireguardResp = await wireguardRoutes(req, url, wireguard?.history);
     if (wireguardResp) return wireguardResp;
     const atlasResp = await atlasRoutes(req, url);
     if (atlasResp) return atlasResp;
@@ -2727,6 +2733,7 @@ export async function runDashboard(
       proxyUsage?.close();
       stopProxySampler?.();
       proxyHistory?.close();
+      wireguard?.stop();
       stopOpenVpnHistory?.();
       openVpnHistory?.close();
       stopSiteActivity?.();

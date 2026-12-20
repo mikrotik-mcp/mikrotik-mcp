@@ -12,10 +12,12 @@ import { createContext } from "../core/context";
 import type { ToolContext } from "../core/context";
 import { parseAccountingUptimeSeconds } from "../core/openvpn-analytics";
 import { looksLikeError } from "../core/routeros";
-import { parseRecords, parseSize } from "../core/routeros-parse";
+import { readPeerRows } from "./wireguard-history";
+import type { WireguardHistory } from "./wireguard-history";
+import { parseRecords } from "../core/routeros-parse";
 import { getDevice, resolveDeviceName } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
-import { isExpired, readUserComment } from "../core/wireguard-portal";
+import { isExpired } from "../core/wireguard-portal";
 import { vpnOnboardTools } from "../tools/vpn-onboard";
 import { DashboardInputError, readOperationBody } from "./bounded-request";
 import { recordToolCall } from "./recorder";
@@ -58,10 +60,17 @@ async function runTool(
   return text;
 }
 
-export async function wireguardRoutes(req: Request, url: URL): Promise<Response | null> {
+export async function wireguardRoutes(
+  req: Request,
+  url: URL,
+  history?: WireguardHistory,
+): Promise<Response | null> {
   if (!url.pathname.startsWith("/api/wireguard/")) return null;
   try {
-    if (url.pathname === "/api/wireguard/users" && req.method === "GET") {
+    if (
+      ["/api/wireguard/users", "/api/wireguard/history"].includes(url.pathname) &&
+      req.method === "GET"
+    ) {
       const device = resolveDeviceName(url.searchParams.get("device") ?? undefined);
       assertDeviceAccess([device], "list_wireguard_users", "READ");
       const ctx = createContext(undefined, device);
@@ -72,36 +81,22 @@ export async function wireguardRoutes(req: Request, url: URL): Promise<Response 
       } catch {
         includeUnmanaged = false;
       }
-      const fields = "name,interface,comment,allowed-address,disabled,last-handshake,rx,tx";
-      const [interfacesText, counters] = await Promise.all([
+      if (url.pathname === "/api/wireguard/history") {
+        if (!history) return json({ error: "WireGuard history unavailable" }, 503);
+        const id = url.searchParams.get("peer") ?? "";
+        const days = Number(url.searchParams.get("days"));
+        if (!/^[a-f0-9]{64}$/.test(id) || ![1, 7, 30].includes(days))
+          return json({ error: "Invalid peer or history period" }, 400);
+        return json(history.read(device, id, days, !includeUnmanaged));
+      }
+      const [interfacesText, rows] = await Promise.all([
         executeMikrotikCommand(
           "/interface wireguard print detail proplist=name,listen-port,disabled,comment",
           ctx,
         ),
-        executeMikrotikCommand(
-          `:put [:serialize to=json options=json.no-string-conversion value=[/interface wireguard peers print as-value proplist=${fields}]]`,
-          ctx,
-        ).catch((error: unknown) => {
-          if (
-            /bad command name serialize|syntax error|expected end of command/i.test(String(error))
-          )
-            return "";
-          throw error;
-        }),
+        readPeerRows(device, true),
       ]);
       if (looksLikeError(interfacesText)) throw new Error(interfacesText);
-      let rows: Record<string, string | number | boolean>[];
-      if (counters.trim().startsWith("[")) {
-        rows = JSON.parse(counters);
-      } else {
-        // Older RouterOS releases have no JSON serializer. Request the runtime fields explicitly.
-        const detail = await executeMikrotikCommand(
-          `/interface wireguard peers print detail proplist=${fields}`,
-          ctx,
-        );
-        if (looksLikeError(detail)) throw new Error(detail);
-        rows = parseRecords(detail).rows;
-      }
       const host = getDevice(device).host;
       const interfaceOptions = parseRecords(interfacesText)
         .rows.filter((row) => row.name)
@@ -116,8 +111,7 @@ export async function wireguardRoutes(req: Request, url: URL): Promise<Response 
         }));
       const observedAt = Date.now();
       const today = new Date(observedAt).toISOString().slice(0, 10);
-      const peers = rows.flatMap((row) => {
-        const tag = readUserComment(String(row.comment ?? ""));
+      const peers = rows.flatMap(({ row, tag, id, rx, tx }) => {
         if (!tag && !includeUnmanaged) return [];
         const iface = String(row.interface ?? "");
         const address = String(row["allowed-address"] ?? "");
@@ -126,7 +120,7 @@ export async function wireguardRoutes(req: Request, url: URL): Promise<Response 
         const age = parseAccountingUptimeSeconds(lastHandshake);
         return [
           {
-            id: String(row[".id"] ?? `${iface}/${row.name ?? address}`),
+            id: id ?? String(row[".id"] ?? `${iface}/${row.name ?? address}`),
             user: tag?.user || String(row.name || address || iface),
             interface: iface,
             comment: String(row.comment ?? ""),
@@ -139,8 +133,8 @@ export async function wireguardRoutes(req: Request, url: URL): Promise<Response 
               String(row.flags ?? "").includes("X"),
             lastHandshake,
             handshakeAt: age == null ? null : observedAt - age * 1000,
-            rx: parseSize(String(row.rx ?? "")) ?? null,
-            tx: parseSize(String(row.tx ?? "")) ?? null,
+            rx,
+            tx,
           },
         ];
       });
