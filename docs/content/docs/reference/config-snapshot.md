@@ -59,8 +59,8 @@ Compares two RouterOS `/export` configurations and returns a unified diff (lines
 | ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `from`             | Yes      | Baseline side: `<id>`, `latest` (newest stored), or `live` (capture the device now). `{"type":"string"}`                                      |
 | `to`               | Yes      | Comparison side: `<id>`, `latest` (newest stored), or `live` (capture the device now). Defaults to live. `{"default":"live","type":"string"}` |
-| `context_lines`    | Yes      | `{"default":3,"type":"integer","minimum":0,"maximum":20}`                                                                                     |
-| `max_output_lines` | Yes      | Truncate the unified diff beyond this many lines. `{"default":800,"type":"integer","minimum":50,"maximum":5000}`                              |
+| `context_lines`    | Yes      | Unchanged lines around each change (0–20, default 3). `{"default":3,"type":"integer","minimum":0,"maximum":20}`                               |
+| `max_output_lines` | Yes      | Maximum output lines (50–5000, default 800). `{"default":800,"type":"integer","minimum":50,"maximum":5000}`                                   |
 
 ## remove_config_snapshot
 

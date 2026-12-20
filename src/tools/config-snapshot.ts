@@ -245,14 +245,20 @@ export const configSnapshotTools: ToolModule = [
         .string()
         .default("live")
         .describe(`Comparison side: ${RELATIVE_HINT}. Defaults to live.`),
-      context_lines: z.number().int().min(0).max(20).default(3),
+      context_lines: z
+        .number()
+        .int()
+        .min(0)
+        .max(20)
+        .default(3)
+        .describe("Unchanged lines around each change (0–20, default 3)."),
       max_output_lines: z
         .number()
         .int()
         .min(50)
         .max(5000)
         .default(800)
-        .describe("Truncate the unified diff beyond this many lines."),
+        .describe("Maximum output lines (50–5000, default 800)."),
     },
     async handler(a, ctx) {
       const device = resolveDeviceName(ctx.device);
