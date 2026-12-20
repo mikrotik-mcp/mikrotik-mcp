@@ -34,6 +34,8 @@ export interface ConfigRecord {
   op: string;
   /** Parsed `key=value` pairs. A bare flag maps to `"yes"`. */
   fields: Record<string, string>;
+  /** Explicit assignments only. Policy fields also include selectors and inferred names. */
+  assignedKeys: string[];
   /** Bare flag tokens, in order (also present in `fields` as `"yes"`). */
   flags: string[];
   /** 1-based line number of the record's FIRST line in the source export. */
@@ -86,6 +88,7 @@ function tokenize(input: string): string[] {
   const tokens: string[] = [];
   let current = "";
   let inQuotes = false;
+  let brackets = 0;
   let escaped = false;
 
   for (const ch of input) {
@@ -106,7 +109,25 @@ function tokenize(input: string): string[] {
       current += ch;
       continue;
     }
-    if (!inQuotes && /\s/.test(ch)) {
+    // Both [find ...] and [ find ... ] occur in exports. Keep quoted brackets literal.
+    if (!inQuotes && ch === "[" && (!current || brackets > 0)) {
+      brackets++;
+      if (brackets === 1) tokens.push(ch);
+      else current += ch;
+      continue;
+    }
+    if (!inQuotes && ch === "]" && brackets > 0) {
+      brackets--;
+      if (brackets > 0) {
+        current += ch;
+        continue;
+      }
+      if (current) tokens.push(current);
+      current = "";
+      tokens.push(ch);
+      continue;
+    }
+    if (!inQuotes && brackets <= 1 && /\s/.test(ch)) {
       if (current !== "") tokens.push(current);
       current = "";
       continue;
@@ -131,10 +152,10 @@ function unquote(value: string): string {
  * a quoted value belongs to the value, and `tokenize` has already kept such a
  * token whole.
  */
-function parseFields(input: string[]): { fields: Record<string, string>; flags: string[] } {
+function parseFields(tokens: string[], verb: string) {
   const fields: Record<string, string> = {};
   const flags: string[] = [];
-  let tokens = input;
+  const assignedKeys: string[] = [];
 
   // RouterOS `set` (and `remove`/`enable`/…) take a POSITIONAL selector first:
   // `/ip service set telnet disabled=yes` names the item as a bare token, not as
@@ -148,18 +169,25 @@ function parseFields(input: string[]): { fields: Record<string, string>; flags: 
   // are syntax, not a name and not flags; the item is the one the query names.
   const [first] = tokens;
   const close = first === "[" ? tokens.indexOf("]") : -1;
-  if (close > 0) {
+  if (first === "[") {
+    if (close < 0) return;
     const named = tokens
       .slice(1, close)
       .find((t) => t.startsWith("default-name=") || t.startsWith("name="));
     const renamed = tokens.slice(close + 1).some((t) => t.startsWith("name="));
     if (named && !renamed) fields.name = unquote(named.slice(named.indexOf("=") + 1));
-    tokens = tokens.filter((t, i) => i > close || (i > 0 && i < close && t !== "find"));
-  } else if (first !== undefined && !first.includes("=") && !first.startsWith("!")) {
+  } else if (
+    verb !== "add" &&
+    first !== undefined &&
+    !first.includes("=") &&
+    !first.startsWith("!")
+  ) {
     if (!tokens.some((t) => t.startsWith("name="))) fields.name = unquote(first);
   }
 
-  for (const token of tokens) {
+  let prefix = "";
+  for (const [index, token] of tokens.entries()) {
+    if (index <= close && (token === "[" || token === "]" || token === "find")) continue;
     const eq = token.indexOf("=");
     if (eq <= 0) {
       // A bare token is a flag (`blackhole`, `disabled`) — or, with a leading
@@ -171,11 +199,17 @@ function parseFields(input: string[]): { fields: Record<string, string>; flags: 
       fields[name] = negated ? "no" : "yes";
       continue;
     }
-    const key = token.slice(0, eq).trim();
+    let key = token.slice(0, eq).trim();
     if (key === "") continue;
+    if (index > close) {
+      // RouterOS abbreviates adjacent properties, e.g. channel.band=... .width=...
+      if (key.startsWith(".")) key = prefix + key;
+      else prefix = key.includes(".") ? key.slice(0, key.lastIndexOf(".")) : "";
+      assignedKeys.push(key);
+    }
     fields[key] = unquote(token.slice(eq + 1));
   }
-  return { fields, flags };
+  return { fields, flags, assignedKeys };
 }
 
 /** Join `\`-continued physical lines into logical ones, keeping start numbers. */
@@ -241,33 +275,19 @@ export function parseExport(text: string): ConfigModel {
     // `#` starts a comment line (the export header, and `# comment` separators).
     if (trimmed.startsWith("#")) continue;
 
+    let tokens = tokenize(trimmed);
     if (trimmed.startsWith("/")) {
       // A menu path, optionally with an inline command:
       // `/ip firewall filter` or `/ip dns set servers=1.1.1.1`.
-      const tokens = tokenize(trimmed);
       const verbIndex = tokens.findIndex((t, i) => i > 0 && RECORD_VERBS.has(t));
-      if (verbIndex > 0) {
-        const path = normalizeSection(tokens.slice(0, verbIndex).join(" "));
-        const target = section(path, line, true);
-        const { fields, flags } = parseFields(tokens.slice(verbIndex + 1));
-        target.records.push({
-          section: path,
-          op: tokens[verbIndex],
-          fields,
-          flags,
-          line,
-          raw: trimmed,
-        });
-        recordCount++;
-        currentSection = path;
-        continue;
-      }
-      currentSection = normalizeSection(trimmed);
+      currentSection = normalizeSection(
+        verbIndex > 0 ? tokens.slice(0, verbIndex).join(" ") : trimmed,
+      );
       section(currentSection, line, true);
-      continue;
+      if (verbIndex < 0) continue;
+      tokens = tokens.slice(verbIndex);
     }
 
-    const tokens = tokenize(trimmed);
     const verb = tokens[0];
     if (!verb || !RECORD_VERBS.has(verb)) {
       unparsed.push({ line, text: trimmed });
@@ -279,13 +299,16 @@ export function parseExport(text: string): ConfigModel {
       continue;
     }
 
+    const parsed = parseFields(tokens.slice(1), verb);
+    if (!parsed) {
+      unparsed.push({ line, text: trimmed });
+      continue;
+    }
     const target = section(currentSection, line);
-    const { fields, flags } = parseFields(tokens.slice(1));
     target.records.push({
       section: currentSection,
       op: verb,
-      fields,
-      flags,
+      ...parsed,
       line,
       raw: trimmed,
     });
@@ -325,12 +348,14 @@ export function settingsOf(model: ConfigModel, path: string): ConfigRecord | und
     section: normalizeSection(path),
     op: "set",
     fields: {},
+    assignedKeys: [],
     flags: [],
     line: records[0].line,
     raw: records.map((r) => r.raw).join("\n"),
   };
   for (const record of records) {
     Object.assign(merged.fields, record.fields);
+    merged.assignedKeys.push(...record.assignedKeys);
     merged.flags.push(...record.flags);
   }
   return merged;

@@ -292,6 +292,51 @@ unset 0 comment`,
 });
 
 describe("positional selectors", () => {
+  test("distinguishes selection criteria from fields written by the command", () => {
+    const model = parseExport(`/interface ethernet
+set [ find default-name=ether1 ] disabled=yes
+set [find where name="WAN ] old"] name="WAN new"
+/ip service set telnet disabled=yes
+/ip route add blackhole dst-address=192.0.2.0/24`);
+    const [selected, renamed] = recordsOf(model, "/interface ethernet");
+    expect(selected.fields).toMatchObject({ name: "ether1", "default-name": "ether1" });
+    expect(selected.assignedKeys).toEqual(["disabled"]);
+    expect(renamed.fields.name).toBe("WAN new");
+    expect(renamed.assignedKeys).toEqual(["name"]);
+    const [service] = recordsOf(model, "/ip service");
+    expect(service.fields.name).toBe("telnet");
+    expect(service.assignedKeys).toEqual(["disabled"]);
+    const [route] = recordsOf(model, "/ip route");
+    expect(route.fields.blackhole).toBe("yes");
+    expect(route.fields.name).toBeUndefined();
+    expect(route.assignedKeys).toEqual(["dst-address"]);
+  });
+
+  test("scopes abbreviated Wi-Fi properties to one property group and record", () => {
+    const model = parseExport(`/interface wifi
+set [find default-name=wifi1] channel.band=5ghz-ax .width=20mhz configuration.mode=ap .ssid="Lab [1]" security.ft=yes .ft-over-ds=yes
+set wifi2 .orphan=test disabled=no`);
+    const [first, second] = recordsOf(model, "/interface wifi");
+    expect(first.assignedKeys).toEqual([
+      "channel.band",
+      "channel.width",
+      "configuration.mode",
+      "configuration.ssid",
+      "security.ft",
+      "security.ft-over-ds",
+    ]);
+    expect(first.fields["configuration.ssid"]).toBe("Lab [1]");
+    expect(second.assignedKeys).toEqual([".orphan", "disabled"]);
+  });
+
+  test("keeps nested find filters out of assignments and counts incomplete selectors", () => {
+    const model = parseExport(`/ip service
+set [find where name=[find default=yes] disabled=no] disabled=yes
+set [find name=private disabled=yes`);
+    expect(recordsOf(model, "/ip service")[0].assignedKeys).toEqual(["disabled"]);
+    expect(model.unparsed.map((r) => r.line)).toEqual([3]);
+  });
+
   test("`set <name>` surfaces the item name as a `name` field", () => {
     // /ip service names its items positionally: `set telnet disabled=yes`.
     const model = parseExport(`/ip service\nset telnet disabled=yes\nset www address=10.0.0.0/8`);
