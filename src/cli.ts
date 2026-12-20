@@ -21,12 +21,14 @@ import { loadConfig, parseFlags } from "./config";
 import { closeAll as closeConnectionPool } from "./core/connection-pool";
 import { allowToolCalls, beginMemorySetup } from "./embeddings/startup";
 import { closeMemoryStore } from "./memory/accessor";
-import { getConfig, setConfig } from "./core/runtime";
+import { getConfig, onConfigChanged, setConfig } from "./core/runtime";
 import { startRoutingMonitor, stopRoutingMonitor } from "./service-routing/service";
 import { startFlightRecorder, stopFlightRecorder } from "./flight-recorder/service";
 import { createDeviceClient, describeTransport } from "./core/transport";
 import { logger } from "./logger";
-import { allToolModules } from "./tools";
+import { allToolModules, selectToolModules } from "./tools";
+import { atlasTools } from "./tools/atlas";
+import { configureLibrarySync } from "./atlas/rosetta-sync";
 import { prepareApprovalQueue, setApprovalNotifier } from "./core/approvals";
 import { createSyslogSink } from "./observability/audit-syslog";
 import { runDashboard } from "./observability/dashboard";
@@ -254,6 +256,9 @@ async function main(): Promise<void> {
   if (cfg.approvals?.enabled && cfg.approvals.persist) {
     (await prepareApprovalQueue(!!cfg.atlas?.localApprovalKey)).activate();
   }
+  onConfigChanged(() => {
+    void configureLibrarySync(selectToolModules(getConfig().tools).includes(atlasTools));
+  });
   setConfig(cfg);
   await rotateApiPasswords(cfg);
   const ipUpdates = startIpLocationUpdates();
@@ -370,6 +375,7 @@ async function main(): Promise<void> {
     stopScheduler();
     stopAttackDetection();
     ipUpdates.stop();
+    void configureLibrarySync(false);
     stopRoutingMonitor();
     stopFlightRecorder();
     process.exit(0);

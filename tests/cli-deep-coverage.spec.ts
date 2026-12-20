@@ -3,6 +3,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 const mocks = vi.hoisted(() => ({
   config: vi.fn(),
   setConfig: vi.fn(),
+  changed: vi.fn<(listener: () => void) => void>(),
+  atlas: [],
+  select: vi.fn(),
+  configureLibrarySync: vi.fn(),
   connect: vi.fn(),
   run: vi.fn(),
   disconnect: vi.fn(),
@@ -37,7 +41,7 @@ vi.mock("../src/core/ip-location", () => ({ startIpLocationUpdates: () => ({ sto
 vi.mock("../src/config", () => ({ loadConfig: mocks.config }));
 vi.mock("../src/core/runtime", () => ({
   getConfig: () => ({ devices: {} }),
-  onConfigChanged: vi.fn(),
+  onConfigChanged: mocks.changed,
   setConfig: mocks.setConfig,
 }));
 vi.mock("../src/core/transport", () => ({
@@ -91,7 +95,10 @@ vi.mock("../src/alerts/engine", () => ({
   },
   setAlertEngine: mocks.setEngine,
 }));
+vi.mock("../src/tools/atlas", () => ({ atlasTools: mocks.atlas }));
+vi.mock("../src/atlas/rosetta-sync", () => ({ configureLibrarySync: mocks.configureLibrarySync }));
 vi.mock("../src/tools", () => ({
+  selectToolModules: mocks.select,
   allToolModules: [
     [
       { name: "read", title: "Read", annotations: { readOnlyHint: true } },
@@ -234,6 +241,17 @@ test("auth-check continues after a failed connection and reports failure", async
   expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining("Connection FAILED. offline"));
   expect(mocks.info).toHaveBeenCalledWith(expect.stringContaining("auth: mac-telnet"));
   expect(exitSpy).toHaveBeenCalledWith(1);
+});
+
+test("serve prepares Rosetta only when the Atlas module is selected", async () => {
+  await invoke();
+  const changed = mocks.changed.mock.calls.at(-1)![0];
+  mocks.select.mockReturnValue([]);
+  changed();
+  expect(mocks.configureLibrarySync).toHaveBeenLastCalledWith(false);
+  mocks.select.mockReturnValue([mocks.atlas]);
+  changed();
+  expect(mocks.configureLibrarySync).toHaveBeenLastCalledWith(true);
 });
 
 test("default serve initializes stdio before dashboard and installs shutdown cleanup", async () => {

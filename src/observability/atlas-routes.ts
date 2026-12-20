@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { getConfig, listDevices, resolveDeviceName } from "../core/runtime";
 import { bindDashboardTools, dashboardInspection } from "./routeros-routes";
-import { existsSync } from "node:fs";
 import { atlasSettings } from "./atlas-settings";
-import { libraryPath } from "../atlas/library";
+import { libraryStatus } from "../atlas/rosetta";
+import { knowledgeUpdates } from "../atlas/rosetta-sync";
 import { credentialStatus } from "../atlas/credentials";
 import { fleetEligible } from "../atlas/fleet";
 import { selectToolModules } from "../tools";
@@ -36,17 +36,21 @@ export async function atlasRoutes(req: Request, url: URL, running = getConfig().
   if (url.pathname === "/api/atlas/settings") return atlasSettings(req, undefined, running);
   const cfg = getConfig();
   const catalog = selectToolModules(cfg.tools).flat();
+  const enabled = catalog.some((t) => t.name === "search_routeros_library");
+  if (req.method === "GET" && url.pathname === "/api/atlas/updates") {
+    if (!enabled) return Response.json({ error: "Atlas is disabled." }, { status: 403 });
+    return Response.json(knowledgeUpdates(), { headers: { "Cache-Control": "no-store" } });
+  }
   const reads = catalog.filter(
     (t) =>
       fleetEligible(t) &&
       (fleetReads.has(t.name) || dashboardInspection(t.name, cfg.dashboard.files !== false)),
   );
   if (req.method === "GET" && url.pathname === "/api/atlas/status") {
-    const path = libraryPath();
     const tools = reads.map(({ name, title }) => ({ name, title }));
     return Response.json({
-      library: !!path && existsSync(path),
-      enabled: catalog.some((t) => t.name === "search_routeros_library"),
+      ...libraryStatus(),
+      enabled,
       devices: credentialStatus(cfg),
       tools,
     });
