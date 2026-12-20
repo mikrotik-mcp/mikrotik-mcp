@@ -64,7 +64,7 @@ test("local FTS, version evidence, snapshot privacy, and browser validation shar
   const old = process.env.MIKROTIK_ROSETTA_DB,
     config = getConfig();
   try {
-    db.exec(`CREATE TABLE pages(id INTEGER PRIMARY KEY,title TEXT,url TEXT,text TEXT,code TEXT);
+    db.run(`CREATE TABLE pages(id INTEGER PRIMARY KEY,title TEXT,url TEXT,text TEXT,code TEXT);
   CREATE VIRTUAL TABLE pages_fts USING fts5(title,path,text,code);
   INSERT INTO pages VALUES(1,'VPN','https://example.org','WireGuard notes','sample');
   INSERT INTO pages_fts VALUES('VPN','','WireGuard notes','sample');

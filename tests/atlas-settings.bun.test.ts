@@ -111,11 +111,11 @@ test("Rosetta is verified before switching, disconnect overrides the environment
   const db = new Database(path, { create: true });
   const action = { kind: "library", path };
   expect((await post(action)).status).toBe(400);
-  db.exec(
+  db.run(
     "CREATE TABLE schema_nodes(id);CREATE TABLE changelogs(id);CREATE TABLE ros_versions(version);CREATE TABLE command_versions(ros_version); INSERT INTO command_versions VALUES ('7.25.3')",
   );
   expect((await post(action, { preview: true })).status).toBe(400);
-  db.exec("INSERT INTO ros_versions VALUES ('7.25.3')");
+  db.run("INSERT INTO ros_versions VALUES ('7.25.3')");
   db.close();
   const review = await post(action, { preview: true });
   expect(review.status).toBe(200);

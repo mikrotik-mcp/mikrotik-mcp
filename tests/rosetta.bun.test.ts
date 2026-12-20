@@ -84,7 +84,7 @@ test("a persisted library works without network access or configuration changes"
   mkdirSync(dir);
   const path = join(dir, target);
   const db = new Database(path, { create: true });
-  db.exec(`CREATE TABLE ros_versions(version);
+  db.run(`CREATE TABLE ros_versions(version);
     INSERT INTO ros_versions VALUES ('7.25.3');
     CREATE TABLE command_versions(ros_version);
     INSERT INTO command_versions VALUES ('7.25.3');`);
@@ -121,7 +121,7 @@ test.skipIf(!base)(
 function fixture(file: string, updated = false) {
   const db = new Database(file, { create: true });
   try {
-    db.exec(`
+    db.run(`
       CREATE TABLE pages(path TEXT PRIMARY KEY, title TEXT, text TEXT, code TEXT);
       CREATE TABLE ros_versions(version TEXT);
       CREATE TABLE command_versions(command_path TEXT,ros_version TEXT);
@@ -141,13 +141,13 @@ function fixture(file: string, updated = false) {
       "schema_nodes",
       "schema_node_presence",
     ])
-      db.exec(`CREATE TABLE ${name} (id INTEGER)`);
+      db.run(`CREATE TABLE ${name} (id INTEGER)`);
     if (updated)
-      db.exec(`
+      db.run(`
       UPDATE pages SET code='/queue print' WHERE title='Queues';
       INSERT INTO pages VALUES ('vpn','WireGuard','New',NULL);
     `);
-    else db.exec("INSERT INTO pages VALUES ('old','Legacy','Old',NULL)");
+    else db.run("INSERT INTO pages VALUES ('old','Legacy','Old',NULL)");
   } finally {
     db.close();
   }
