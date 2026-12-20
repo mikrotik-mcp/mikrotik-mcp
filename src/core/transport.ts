@@ -9,6 +9,7 @@
  * check — selects a transport here rather than re-deciding (and defaulting a
  * MAC device to `127.0.0.1:22`).
  */
+import { vaultPassword, rotatedAccount } from "./managed-credentials";
 import { secretOf } from "./secret-ref";
 import type { DeviceConfig } from "../config";
 import { MikroTikMacTelnetClient } from "../mac-telnet/client";
@@ -53,11 +54,13 @@ export function isRestDevice(dc: DeviceConfig): boolean {
 
 /** A REST client for a device, for the one-shot REST attempt in `runOnce`. */
 export function createRestClient(dc: DeviceConfig): MikroTikRestClient {
+  const rotated = rotatedAccount(dc);
   return new MikroTikRestClient({
     ...endpointOptions(dc, "rest", dc.apiPort ?? 443),
     host: dc.host,
-    username: dc.username,
-    password: secretOf(dc.password, dc.passwordFrom) ?? "",
+    username: rotated?.username ?? dc.username,
+    password:
+      rotated?.password ?? vaultPassword(dc) ?? secretOf(dc.password, dc.passwordFrom) ?? "",
     port: dc.apiPort,
     insecureTls: dc.apiInsecureTls,
     timeoutMs: dc.timeoutMs,
@@ -70,7 +73,7 @@ export function sshOptionsOf(dc: DeviceConfig, stateConfig = dc): SSHClientOptio
     ...endpointOptions(stateConfig, "ssh", dc.port),
     host: dc.host,
     username: dc.username,
-    password: secretOf(dc.password, dc.passwordFrom),
+    password: vaultPassword(dc) ?? secretOf(dc.password, dc.passwordFrom),
     keyFilename: dc.keyFilename,
     privateKey: dc.privateKey,
     keyPassphrase: secretOf(dc.keyPassphrase, dc.keyPassphraseFrom),
