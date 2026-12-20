@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Play, ArrowRight, Search, X, Plus } from "lucide-react";
+import { Play, ArrowRight, Search, X, Plus, Server, Router, Check } from "lucide-react";
 import { Field, MultiSelect, Select, TextArea, TextInput } from "../../kit";
 import {
   MonitorButton,
@@ -246,6 +246,11 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
   const [result, setResult] = useState<FleetResult>(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  function selectTargets(names: string[]) {
+    setTargets(names);
+    setResult(undefined);
+    setError("");
+  }
   async function read() {
     setBusy(true);
     setError("");
@@ -270,7 +275,7 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
   }
   return (
     <>
-      <div className="at-controls">
+      <div className="at-controls ax-run">
         <Field label="Read tool" className="at-wide">
           <Select
             disabled={busy}
@@ -290,19 +295,10 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
             label="Routers"
             options={options(names)}
             value={targets}
-            onChange={(v) => {
-              setTargets(v);
-              setResult(undefined);
-            }}
+            onChange={selectTargets}
           />
         </Field>
-        <MonitorButton
-          disabled={busy || names.length > 64}
-          onClick={() => {
-            setTargets(names);
-            setResult(undefined);
-          }}
-        >
+        <MonitorButton disabled={busy || names.length > 64} onClick={() => selectTargets(names)}>
           Select all
         </MonitorButton>
         <Field label="Output">
@@ -330,45 +326,72 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
       {!builder && names.length > 0 && (
         <div className="ax-matrix">
           <div className="ax-summary">
-            <strong>Target selection</strong>
-            <small>
-              {targets.length} of {names.length} · {Math.ceil(targets.length / 4)} batches
-            </small>
+            <strong className="ax-kicker">Target selection</strong>
+            <span>
+              {targets.length} of {names.length} selected
+            </span>
+            <MonitorButton
+              size="sm"
+              disabled={busy || !targets.length}
+              onClick={() => selectTargets([])}
+            >
+              Clear selection
+            </MonitorButton>
           </div>
-          <div>
-            {names.map((name) => {
-              const i = targets.indexOf(name);
-              const outcome = result?.results.find((r) => r.device === name);
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={i >= 0}
-                  disabled={busy || (i < 0 && targets.length >= 64)}
-                  data-failed={outcome && !outcome.ok}
-                  onClick={() => {
-                    setTargets(i < 0 ? [...targets, name] : targets.filter((v) => v !== name));
-                    setResult(undefined);
-                  }}
-                >
-                  <span>
-                    <i />
-                    <b>{name}</b>
-                  </span>
-                  <small>
-                    {outcome
-                      ? outcome.ok
-                        ? "Received"
-                        : "Failed"
-                      : i < 0
-                        ? "Add to run"
-                        : busy
-                          ? "Reading…"
-                          : `Batch ${Math.floor(i / 4) + 1}`}
-                  </small>
-                </button>
-              );
-            })}
+          <div className="ax-switchboard">
+            <div className="ax-hub">
+              <Server size={32} />
+              <b>MCP</b>
+              <span>{Math.ceil(targets.length / 4)} batches</span>
+              <small>4 at a time</small>
+            </div>
+            <div className="ax-lanes">
+              {names.map((name) => {
+                const i = targets.indexOf(name);
+                const outcome = result?.results.find((r) => r.device === name);
+                const device = status.devices.find((d) => d.name === name);
+                return (
+                  <button
+                    type="button"
+                    className="ax-lane"
+                    key={name}
+                    aria-pressed={i >= 0}
+                    disabled={busy || (i < 0 && targets.length >= 64)}
+                    data-failed={outcome && !outcome.ok}
+                    data-running={busy && i >= 0}
+                    onClick={() =>
+                      selectTargets(i < 0 ? [...targets, name] : targets.filter((v) => v !== name))
+                    }
+                  >
+                    <span className="ax-lane-link">
+                      <i />
+                    </span>
+                    <span className="ax-lane-body">
+                      <Router size={22} />
+                      <span>
+                        <b>{name}</b>
+                        <small>
+                          {device?.pinned ? "SSH pinned" : "No SSH pin"} ·{" "}
+                          {device?.api ? "REST enabled" : "REST off"}
+                        </small>
+                      </span>
+                      <em>
+                        {outcome
+                          ? outcome.ok
+                            ? "Received"
+                            : "Failed"
+                          : i < 0
+                            ? "Add to run"
+                            : busy
+                              ? "Requested"
+                              : `Batch ${Math.floor(i / 4) + 1} / port ${(i % 4) + 1}`}
+                      </em>
+                      {i >= 0 ? <Check size={18} /> : <Plus size={18} />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
