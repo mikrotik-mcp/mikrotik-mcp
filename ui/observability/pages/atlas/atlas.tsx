@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { ArrowUpRight, Map, Settings2, RefreshCw, ArrowLeft } from "lucide-react";
+import { ArrowUpRight, Database, Settings2, RefreshCw, ArrowLeft } from "lucide-react";
 import { MonitorButton, MonitorNote, StatusBadge } from "../../components/monitoring-ui";
 import { api } from "../../services/api";
 import { atlasPages, atlasSections, mapAtlasPages } from "../../routing/atlas-pages";
@@ -10,6 +10,7 @@ import { Catalog } from "./catalog";
 import { Fleet, ResultExplorer } from "./fleet";
 import { Connection, Governance } from "./settings";
 import type { Status } from "./shared";
+import { Illustration } from "./illustrations";
 import "./atlas.css";
 
 function stateFor(view: AtlasPage, status: Status, settings?: AtlasSettings) {
@@ -36,9 +37,15 @@ function stateFor(view: AtlasPage, status: Status, settings?: AtlasSettings) {
 function Directory({ status, settings }: { status: Status; settings?: AtlasSettings }) {
   return (
     <div className="ax-directory">
-      {atlasSections.map((section) => (
+      {atlasSections.map((section, i) => (
         <section key={section.id} data-family={section.id}>
-          <h3>{section.label}</h3>
+          <header>
+            <small>
+              0{i + 1} / {section.id}
+            </small>
+            <h3>{section.label}</h3>
+            <span>{section.description}</span>
+          </header>
           {atlasPages
             .filter((v) => v.group === section.id)
             .map((page) => {
@@ -65,44 +72,6 @@ function Directory({ status, settings }: { status: Status; settings?: AtlasSetti
   );
 }
 
-// Each branch is a real sibling destination. Its highlighted socket follows the current URL.
-function Branches({ view }: { view?: AtlasPage }) {
-  const peers = view ? atlasPages.filter((v) => v.group === view.group) : atlasPages;
-  const width = peers.length * 34;
-  return (
-    <div className="ax-branches" style={{ width }}>
-      <svg aria-hidden="true" viewBox={`0 0 ${width} 52`}>
-        <g fill="none" stroke="currentColor">
-          {peers.map((p, i) => {
-            const x = i * 34 + 17;
-            return (
-              <path
-                key={p.id}
-                data-current={p === view}
-                d={`M${width / 2} 0 V8 Q${width / 2} 17 ${width / 2 + (x - width / 2) * 0.3} 21 L${
-                  x + (width / 2 - x) * 0.2
-                } 32 Q${x} 36 ${x} 46 V52`}
-              />
-            );
-          })}
-        </g>
-      </svg>
-      {peers.map((p) => (
-        <a
-          href={`#/${p.id}`}
-          title={p.label}
-          aria-label={p.label}
-          key={p.id}
-          data-family={p.group}
-          aria-current={p === view ? "page" : undefined}
-        >
-          <p.icon size={16} />
-        </a>
-      ))}
-    </div>
-  );
-}
-
 export function Atlas({ view }: { view?: AtlasPage }) {
   const [status, setStatus] = useState<Status>(),
     [settings, setSettings] = useState<AtlasSettings>();
@@ -110,7 +79,7 @@ export function Atlas({ view }: { view?: AtlasPage }) {
     [settingsError, setSettingsError] = useState("");
   const [reload, setReload] = useState(0),
     [message, setMessage] = useState("");
-  const [expanded, setExpanded] = useState<boolean>();
+  const [show, setExpanded] = useState(false);
   const family = view?.group;
   function refresh(note = "") {
     setMessage(note);
@@ -145,9 +114,6 @@ export function Atlas({ view }: { view?: AtlasPage }) {
   }, [reload]);
   const connect =
     !!status && (!status.enabled || (!status.library && (!view || family === "intelligence")));
-  const show =
-    expanded ?? (connect && !!view && family !== "governance" && view.id !== "result-explorer");
-  const Icon = view?.icon ?? Map;
   const active =
     status &&
     (view
@@ -188,16 +154,13 @@ export function Atlas({ view }: { view?: AtlasPage }) {
         </div>
         <div className="ax-title">
           <div>
-            <span className="ax-caption">{group?.label ?? "Network tools"}</span>
-            <h2>
-              <Icon />
-              {view?.label ?? "RouterOS Atlas"}
-            </h2>
+            <span className="ax-caption">{group?.label ?? "MikroTik / RouterOS"}</span>
+            <h2>{view?.label ?? "RouterOS Atlas"}</h2>
             <p>
               {view?.sub ?? "Explore RouterOS, run fleet reads and manage access from one place."}
             </p>
           </div>
-          <Branches view={view} />
+          <Illustration id={view?.id ?? "atlas"} />
         </div>
       </header>
       {error && (
@@ -214,11 +177,16 @@ export function Atlas({ view }: { view?: AtlasPage }) {
         controls &&
         family !== "governance" &&
         view?.id !== "result-explorer" && (
-          <MonitorNote tone="warn">
-            {status?.enabled
-              ? "Open Connections to choose a Rosetta database for the reference pages."
-              : "Open Connections to enable the Atlas module."}
-          </MonitorNote>
+          <button type="button" className="ax-offline" onClick={() => setExpanded(true)}>
+            <Database size={16} />{" "}
+            <span>
+              {status?.enabled
+                ? "Connect a local Rosetta database to search the full library."
+                : "Enable the Atlas module to run these tools."}
+            </span>
+            <b>Open Connections</b>
+            <ArrowUpRight size={15} />
+          </button>
         )}
       {show && controls && <Connection key={settings?.revision} {...controls} />}
       {!status && !error && <span role="status">Loading Atlas…</span>}

@@ -71,7 +71,6 @@ test("disconnected catalog shows the connection wizard without dispatching a sea
   );
   await act(async () => root.render(h(atlasRoutes["knowledge-base"])));
   expect(host.textContent).toContain("Rosetta database");
-  await click("Close settings");
   expect(host.querySelector(".ax-settings")).toBeNull();
   expect(host.textContent).toContain("Open Connections");
   expect(host.querySelector<HTMLButtonElement>(".at-controls button[type=submit]")?.disabled).toBe(
@@ -80,6 +79,8 @@ test("disconnected catalog shows the connection wizard without dispatching a sea
   await act(async () => host.querySelector<HTMLButtonElement>(".at-examples button")!.click());
   await click("Connections");
   expect(host.querySelector(".ax-settings")).not.toBeNull();
+  await click("Close settings");
+  expect(host.querySelector(".ax-settings")).toBeNull();
   expect(postJson).not.toHaveBeenCalled();
 });
 test("disabled Atlas still shows the query builder and blocks reads", async () => {
