@@ -15,7 +15,10 @@ import { startBandwidthScheduler, stopBandwidthScheduler } from "./bandwidth/ser
  * Connection details come from MIKROTIK_* env vars or --flags (see config.ts).
  * Multiple named devices come from --config / MIKROTIK_DEVICES.
  */
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { loadInventory, rotateApiPasswords } from "./atlas/credentials";
 import { loadConfig, parseFlags } from "./config";
 import { closeAll as closeConnectionPool } from "./core/connection-pool";
 import { allowToolCalls, beginMemorySetup } from "./embeddings/startup";
@@ -26,7 +29,7 @@ import { startFlightRecorder, stopFlightRecorder } from "./flight-recorder/servi
 import { createDeviceClient, describeTransport } from "./core/transport";
 import { logger } from "./logger";
 import { allToolModules } from "./tools";
-import { setApprovalNotifier } from "./core/approvals";
+import { openApprovals, setApprovalNotifier } from "./core/approvals";
 import { createSyslogSink } from "./observability/audit-syslog";
 import { runDashboard } from "./observability/dashboard";
 import { setAuditSink } from "./observability/recorder";
@@ -135,17 +138,19 @@ function listTools(): void {
   process.stdout.write(`\n${total} tools across ${allToolModules.length} modules\n`);
 }
 
-function listDevicesCli(): void {
-  const cfg = loadConfig();
+async function listDevicesCli(): Promise<void> {
+  const cfg = await loadInventory(loadConfig());
   for (const [name, d] of Object.entries(cfg.devices)) {
     const tag = name === cfg.defaultDevice ? " (default)" : "";
     const auth = d.mac
       ? "mac-telnet"
       : d.keyFilename || d.privateKey
         ? "key"
-        : d.password
-          ? "password"
-          : "none";
+        : d.vaultEntry
+          ? "KeePass"
+          : d.password
+            ? "password"
+            : "none";
     const desc = d.description ? ` — ${d.description}` : "";
     process.stdout.write(
       `${name}${tag}\t${d.username}@${describeTransport(d)} [auth: ${auth}]${desc}\n`,
@@ -179,7 +184,7 @@ async function probeDevice(name: string, d: import("./config").DeviceConfig): Pr
 
 async function authCheck(): Promise<number> {
   // Verify every enabled configured device (a no-op extra device costs one SSH probe).
-  const cfg = loadConfig();
+  const cfg = await loadInventory(loadConfig());
   const entries = Object.entries(cfg.devices).filter(([, d]) => !d.disabled);
   let ok = true;
   for (const [name, d] of entries) {
@@ -207,7 +212,7 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "devices") {
-    listDevicesCli();
+    await listDevicesCli();
     return;
   }
   if (command === "dashboard") {
@@ -247,8 +252,14 @@ async function main(): Promise<void> {
     );
     await new Promise((resolve) => setTimeout(resolve, restartDelayMs));
   }
-  const cfg = loadConfig();
+  const cfg = await loadInventory(loadConfig());
+  if (cfg.approvals?.enabled && cfg.approvals.persist) {
+    const dir = join(homedir(), ".mikrotik-mcp");
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    await openApprovals(join(dir, "approvals.db"), process.env.MIKROTIK_APPROVAL_KEY ?? "");
+  }
   setConfig(cfg);
+  await rotateApiPasswords(cfg);
   const ipUpdates = startIpLocationUpdates();
   startRoutingMonitor();
   startFlightRecorder();
