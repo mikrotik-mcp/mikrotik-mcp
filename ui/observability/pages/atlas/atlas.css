@@ -1480,3 +1480,89 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.ax-inbox {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 12px;
+}
+.ax-inbox > div {
+  grid-row: span 2;
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  border: 1px dashed var(--stroke);
+  border-radius: 16px;
+  background: var(--tint);
+  padding: clamp(16px, 3cqw, 38px);
+}
+.ax-inbox h3 {
+  font-size: clamp(18px, 2.4cqw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.ax-inbox p {
+  color: var(--text-secondary);
+}
+.ax-inbox a,
+.ax-counts button {
+  position: relative;
+  background: var(--card);
+  border-radius: 14px;
+  padding: clamp(12px, 2cqw, 26px);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 550;
+  font-size: 15px;
+}
+.ax-inbox a svg,
+.ax-counts b {
+  color: var(--ink);
+}
+.ax-inbox a svg:last-child {
+  margin-left: auto;
+}
+.ax-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ax-counts button {
+  display: grid;
+  text-align: left;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.ax-counts button:first-child {
+  --ink: var(--chart-1);
+}
+.ax-counts button:last-child {
+  --ink: var(--destructive);
+}
+.ax-counts b {
+  font: 600 clamp(22px, 3cqw, 36px) var(--font-mt);
+}
+.ax-counts button:is([aria-pressed="true"], :hover),
+.ax-inbox a:hover {
+  border-color: var(--ink);
+}
+.ax-counts button div {
+  display: flex;
+  gap: 1px;
+  min-width: 0;
+}
+.ax-counts i {
+  height: 6px;
+  flex: 1;
+  background: var(--line);
+}
+.ax-counts i[data-on="true"] {
+  background: var(--ink);
+}
+@container (max-width:600px) {
+  .ax-inbox {
+    grid-template-columns: 1fr;
+  }
+}

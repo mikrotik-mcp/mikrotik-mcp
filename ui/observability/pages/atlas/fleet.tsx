@@ -50,6 +50,13 @@ function Receipt({ value }: { value: unknown }) {
   );
 }
 
+const examples = [
+  { name: "ether1", type: "ether", running: "true", mtu: 1500 },
+  { name: "ether2", type: "ether", running: "false", mtu: 1500 },
+  { name: "wg-home", type: "wireguard", running: "true", mtu: 1420 },
+  { name: "vlan10", type: "vlan", running: "true", mtu: 1480 },
+];
+
 type Batch = FleetResult & { tool: string; time: number };
 let latest: Batch | undefined;
 
@@ -60,18 +67,47 @@ export function ResultExplorer() {
   const [raw, setRaw] = useState(false);
   if (!batch)
     return (
-      <MonitorEmpty title="No fleet read in this tab">
-        Results stay in this tab until it reloads.{" "}
-        <a className="ax-link" href="#/parallel-execution">
-          Choose a read
-        </a>{" "}
-        or{" "}
-        <a className="ax-link" href="#/query-builder">
-          build a query
+      <section className="ax-inbox">
+        <div>
+          <span className="ax-kicker">No fleet read in this tab</span>
+          <h3>Compare router responses</h3>
+          <p>Run a read to compare results here. Reloading this tab clears the responses.</p>
+          <MonitorButton
+            onClick={() =>
+              setBatch({
+                tool: "Sample interfaces",
+                time: 0,
+                results: [
+                  { device: "Sample A", ok: true, value: examples.slice(0, 2) },
+                  { device: "Sample B", ok: true, value: examples.slice(2) },
+                  {
+                    device: "Sample C",
+                    ok: false,
+                    error: "Example of a router that did not respond.",
+                  },
+                ],
+              })
+            }
+          >
+            Explore sample results
+          </MonitorButton>
+        </div>
+        <a href="#/parallel-execution">
+          <Server />
+          Choose a read <ArrowRight size={16} />
         </a>
-        .
-      </MonitorEmpty>
+        <a href="#/query-builder">
+          <Search />
+          Build a query <ArrowRight size={16} />
+        </a>
+      </section>
     );
+  const received = batch.results.filter((r) => r.ok).length;
+  const counts = {
+    All: batch.results.length,
+    Received: received,
+    Failed: batch.results.length - received,
+  };
   const matches = batch.results.filter(
     (r) =>
       (state === "All" || r.ok === (state === "Received")) &&
@@ -82,8 +118,10 @@ export function ResultExplorer() {
       <div className="ax-summary">
         <b>{batch.tool}</b>
         <span>
-          {new Date(batch.time).toLocaleTimeString()} · {matches.length} of {batch.results.length}{" "}
-          routers
+          {batch.time
+            ? new Date(batch.time).toLocaleTimeString()
+            : "Sample data · no devices contacted"}{" "}
+          · {matches.length} of {batch.results.length} routers
         </span>
         <MonitorButton
           size="sm"
@@ -95,32 +133,44 @@ export function ResultExplorer() {
           Clear results
         </MonitorButton>
       </div>
+      <div className="ax-counts">
+        {Object.entries(counts).map(([label, count]) => (
+          <button
+            type="button"
+            key={label}
+            aria-pressed={state === label}
+            onClick={() => setState(label)}
+          >
+            <span>{label}</span>
+            <b>{count}</b>
+            <div aria-hidden="true">
+              {batch.results.map((r) => (
+                <i key={r.device} data-on={label === "All" || r.ok === (label === "Received")} />
+              ))}
+            </div>
+          </button>
+        ))}
+      </div>
       <div className="at-controls">
         <Field label="Search devices and values" className="at-wide">
           <TextInput icon={<Search size={16} />} value={search} onChange={setSearch} />
-        </Field>
-        <Field label="Status">
-          <Select
-            label="Status"
-            options={options(["All", "Received", "Failed"])}
-            value={state}
-            onChange={setState}
-          />
         </Field>
         <MonitorButton onClick={() => setRaw(!raw)}>
           {raw ? "Table view" : "JSON view"}
         </MonitorButton>
       </div>
       {!matches.length && <MonitorEmpty compact title="No results match these filters" />}
-      {matches.map((r) => (
-        <article key={r.device}>
-          <div className="ax-summary">
-            <h3>{r.device}</h3>
-            <StatusBadge tone={r.ok ? "good" : "bad"}>{r.ok ? "Received" : "Failed"}</StatusBadge>
-          </div>
-          <Receipt value={raw ? JSON.stringify(r, null, 2) : (r.error ?? r.value)} />
-        </article>
-      ))}
+      <div className="at-fleet">
+        {matches.map((r) => (
+          <article key={r.device}>
+            <div className="ax-summary">
+              <h3>{r.device}</h3>
+              <StatusBadge tone={r.ok ? "good" : "bad"}>{r.ok ? "Received" : "Failed"}</StatusBadge>
+            </div>
+            <Receipt value={raw ? JSON.stringify(r, null, 2) : (r.error ?? r.value)} />
+          </article>
+        ))}
+      </div>
     </>
   );
 }
@@ -152,12 +202,6 @@ export function buildQuery(q: typeof initialQuery) {
   };
 }
 
-const examples = [
-  { name: "ether1", type: "ether", running: "true", mtu: 1500 },
-  { name: "ether2", type: "ether", running: "false", mtu: 1500 },
-  { name: "wg-home", type: "wireguard", running: "true", mtu: 1420 },
-  { name: "vlan10", type: "vlan", running: "true", mtu: 1480 },
-];
 function Preview({ draft }: { draft: typeof initialQuery }) {
   const body = buildQuery(draft);
   const parsed = querySchema.safeParse(body);
