@@ -81,6 +81,14 @@ const WINDOWS = [
   { value: "all", label: "All" },
 ];
 
+const PATH_FIELDS = [
+  "source",
+  "destination",
+  "sourceInterface",
+  "sourceAddress",
+  "destinationAddress",
+] as const;
+
 const RUN_TONE: Record<BandwidthRun["status"], Tone> = {
   ok: "good",
   running: "brand",
@@ -182,11 +190,23 @@ function useBandwidthInventory(device: string) {
   };
 }
 
+/** Shared POST helpers preserve validation errors, so check their error envelope here. */
+async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const result = await postJson<T & { error?: string }>(`/api/bandwidth/${path}`, body, signal);
+  if (result.error) throw new Error(result.error);
+  return result;
+}
+
 /** Manage bounded tunnel tests without silently probing routers or generating traffic. */
 export function BandwidthView(): ReactNode {
   const [state, setState] = useState<BandwidthState>();
   const [observedAt, setObservedAt] = useState(() => Date.now());
-  const [confirmation, setConfirmation] = useState<{ kind: "run" | "delete"; job: BandwidthJob }>();
+  const [confirmation, setConfirmation] = useState<{
+    kind: "run" | "delete";
+    job: BandwidthJob;
+    ready?: boolean;
+    problem?: string;
+  }>();
   const [draft, setDraft] = useState<Draft>(() => ({ ...emptyJob, id: crypto.randomUUID() }));
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -278,12 +298,6 @@ export function BandwidthView(): ReactNode {
       if (mounted.current) setBusy(false);
     }
   }
-  /** Shared POST helpers preserve validation errors, so check their error envelope here. */
-  async function post<T>(path: string, body: unknown): Promise<T> {
-    const result = await postJson<T & { error?: string }>(`/api/bandwidth/${path}`, body);
-    if (result.error) throw new Error(result.error);
-    return result;
-  }
   async function refresh() {
     const result = await api<BandwidthState>("/api/bandwidth");
     if (mounted.current) setState(result);
@@ -347,26 +361,50 @@ export function BandwidthView(): ReactNode {
 
   const runJob = confirmation?.kind === "run" ? confirmation.job : undefined;
   const deleteJob = confirmation?.kind === "delete" ? confirmation.job : undefined;
-  function confirm() {
-    if (!confirmation) return;
-    const { kind, job } = confirmation;
-    void action(async () => {
-      await post(kind, {
-        id: job.id,
-        ...(kind === "run" ? { acknowledgeImpact: true } : {}),
-      });
-      await refresh();
-      if (kind === "delete" && draft.id === job.id) {
-        setEditing(false);
-        setDraft({ ...emptyJob, id: crypto.randomUUID() });
-      }
-      setConfirmation(undefined);
-      setNotice(
-        kind === "run"
-          ? `Started ${job.name}. Follow saved history for the result.`
-          : `Deleted ${job.name}. Its history stays.`,
+  useEffect(() => {
+    if (!runJob) return;
+    const controller = new AbortController();
+    function finish(ready: boolean, problem?: string) {
+      if (controller.signal.aborted) return;
+      setConfirmation((current) =>
+        current?.kind === "run" && current.job === runJob
+          ? { ...current, ready, problem }
+          : current,
       );
-    });
+    }
+    void post<BandwidthPreflight>("preflight", { job: runJob }, controller.signal)
+      .then(({ ready, checks }) => finish(ready, checks.find((check) => !check.ok)?.message))
+      .catch((error) =>
+        finish(false, error instanceof Error ? error.message : "Could not check the saved path."),
+      );
+    return () => controller.abort();
+  }, [runJob]);
+  function confirm() {
+    if (!confirmation || (confirmation.kind === "run" && !confirmation.ready)) return;
+    const { kind, job } = confirmation;
+    void action(
+      async () => {
+        await post(kind, {
+          id: job.id,
+          ...(kind === "run" ? { acknowledgeImpact: true, expectedJob: job } : {}),
+        });
+        setConfirmation(undefined);
+        await refresh();
+        if (kind === "delete" && draft.id === job.id) {
+          setEditing(false);
+          setDraft({ ...emptyJob, id: crypto.randomUUID() });
+        }
+        setNotice(
+          kind === "run"
+            ? `Started ${job.name}. Follow saved history for the result.`
+            : `Deleted ${job.name}. Its history stays.`,
+        );
+      },
+      (message) => {
+        setConfirmation(undefined);
+        setError(message);
+      },
+    );
   }
 
   function disable(job: BandwidthJob) {
@@ -538,7 +576,9 @@ export function BandwidthView(): ReactNode {
             ) : (
               <div className="bw-test-grid">
                 {jobs.map((job) => {
-                  const latest = byTime.filter((r) => r.job.id === job.id).at(-1);
+                  const latest = byTime.findLast((r) => r.job.id === job.id);
+                  const pathChanged =
+                    latest && PATH_FIELDS.some((key) => latest.job[key] !== job[key]);
                   const running = runs.some((r) => r.job.id === job.id && r.status === "running");
                   return (
                     <article key={job.id} className="glass bw-test">
@@ -548,13 +588,17 @@ export function BandwidthView(): ReactNode {
                       <div className="bw-job-info">
                         <div>
                           <b>{job.name}</b>
-                          {latest && (
-                            <StatusBadge
-                              tone={RUN_TONE[latest.status]}
-                              pulse={latest.status === "running"}
-                            >
-                              {latest.status === "ok" ? "Passed" : latest.status}
-                            </StatusBadge>
+                          {pathChanged ? (
+                            <StatusBadge tone="default">Path changed</StatusBadge>
+                          ) : (
+                            latest && (
+                              <StatusBadge
+                                tone={RUN_TONE[latest.status]}
+                                pulse={latest.status === "running"}
+                              >
+                                {latest.status === "ok" ? "Passed" : latest.status}
+                              </StatusBadge>
+                            )
                           )}
                         </div>
                         <span>
@@ -1414,9 +1458,21 @@ export function BandwidthView(): ReactNode {
         closeDisabled={busy}
         width={520}
         title="Run bandwidth test?"
-        description="Traffic starts as soon as you confirm. Follow saved history for the result."
+        description="Check the saved path and traffic limits before starting."
         footer={
           <>
+            {runJob && confirmation?.ready === false && (
+              <MonitorButton
+                icon={<Pencil aria-hidden="true" />}
+                onClick={() => {
+                  setConfirmation(undefined);
+                  setOpenRun(undefined);
+                  edit(runJob);
+                }}
+              >
+                Edit test
+              </MonitorButton>
+            )}
             <span className="flex-1" />
             <MonitorButton
               variant="ghost"
@@ -1428,7 +1484,7 @@ export function BandwidthView(): ReactNode {
             <MonitorButton
               variant="danger"
               icon={<Play aria-hidden="true" />}
-              disabled={busy}
+              disabled={busy || !confirmation?.ready}
               onClick={confirm}
             >
               Acknowledge impact and run
@@ -1445,6 +1501,10 @@ export function BandwidthView(): ReactNode {
               <dd className="font-mono text-[12px]">
                 {runJob.source} → {runJob.destination} · {runJob.sourceInterface}
               </dd>
+              <dt>IPv4</dt>
+              <dd className="font-mono text-[12px]">
+                {runJob.sourceAddress} → {runJob.destinationAddress}
+              </dd>
               <dt>Traffic</dt>
               <dd>
                 {runJob.protocol.toUpperCase()} for {runJob.durationSeconds} s,{" "}
@@ -1459,10 +1519,27 @@ export function BandwidthView(): ReactNode {
                 {runJob.remoteTxBps.toLocaleString("en-US")} bps
               </dd>
             </dl>
-            <MonitorNote tone="bad" icon={<TriangleAlert aria-hidden="true" />}>
-              <b>This can disrupt service.</b> The expected path is not forced; policy routing and
-              firewall rules may send traffic elsewhere.
-            </MonitorNote>
+            {confirmation?.ready === false ? (
+              <MonitorNote role="alert" tone="bad" icon={<TriangleAlert aria-hidden="true" />}>
+                {confirmation.problem || "The saved path failed its readiness check."} No traffic
+                started.
+              </MonitorNote>
+            ) : (
+              <>
+                <span
+                  role="status"
+                  className={confirmation?.ready ? "text-success" : "monitor-hint"}
+                >
+                  {confirmation?.ready
+                    ? "Readiness checks passed. The server will check again before sending traffic."
+                    : "Checking the saved path and destination server…"}
+                </span>
+                <MonitorNote tone="bad" icon={<TriangleAlert aria-hidden="true" />}>
+                  <b>This can disrupt service.</b> The test cannot force the expected path. Policy
+                  routing and firewall rules may affect delivery.
+                </MonitorNote>
+              </>
+            )}
           </div>
         )}
       </MonitorDialog>

@@ -317,16 +317,71 @@ test("manual traffic waits for impact confirmation and sends no credentials or b
     });
     expect(document.querySelector("#bw-test-form")).toBeNull();
     const run = host.querySelector<HTMLButtonElement>('button[aria-label="Run Tunnel One"]')!;
+    const button = (text: string) =>
+      [...document.querySelectorAll("button")].find((b) => b.textContent === text)!;
+    const confirm = () => button("Acknowledge impact and run");
+    const posts = () => fetcher.mock.calls.filter(([, init]) => init?.method === "POST");
+    const cancel = async () =>
+      act(async () => {
+        button("Cancel").click();
+      });
+
+    let finish!: (response: Response) => void;
+    fetcher.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    );
     await act(async () => {
       run.click();
     });
-    expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("can disrupt service");
-    const confirm = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent === "Acknowledge impact and run",
-    )!;
+    expect(confirm().disabled).toBe(true);
+    expect(posts().map(([url]) => url)).toEqual(["/api/bandwidth/preflight"]);
+    expect(JSON.parse(posts()[0][1]!.body as string)).toEqual({ job });
+    await cancel();
+
+    fetcher.mockResolvedValueOnce(
+      Response.json({
+        ready: false,
+        checks: [{ name: "source-interface", ok: false, message: "Source interface not found." }],
+      }),
+    );
     await act(async () => {
-      confirm.click();
+      run.click();
+    });
+    // A previous request resolving late must never unlock a new confirmation.
+    await act(async () => {
+      finish(Response.json({ ready: true, checks: [] }));
+    });
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "Source interface not found.",
+    );
+    expect(confirm().disabled).toBe(true);
+    await act(async () => {
+      button("Edit test").click();
+    });
+    expect(document.querySelector("#bw-test-form")).not.toBeNull();
+    await cancel();
+
+    fetcher.mockResolvedValueOnce(Response.json({ error: "Read access denied" }, { status: 403 }));
+    await act(async () => {
+      run.click();
+    });
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Read access denied");
+    expect(confirm().disabled).toBe(true);
+    await cancel();
+
+    await act(async () => {
+      run.click();
+    });
+    expect(posts()).toHaveLength(4);
+    for (const [url] of posts()) expect(url).toBe("/api/bandwidth/preflight");
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("can disrupt service");
+    expect(confirm().disabled).toBe(false);
+    fetcher.mockClear();
+    await act(async () => {
+      confirm().click();
     });
     const writes = fetcher.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(writes).toHaveLength(1);
@@ -336,6 +391,7 @@ test("manual traffic waits for impact confirmation and sends no credentials or b
     expect(JSON.parse(body as string)).toEqual({
       id: "tunnel-one",
       acknowledgeImpact: true,
+      expectedJob: job,
     });
   } finally {
     await act(async () => {
@@ -578,7 +634,14 @@ test("browses archived runs without mixing directions or generating traffic and 
   vi.useFakeTimers();
   const fetcher = vi.fn(
     async (_url: string) =>
-      new Response(JSON.stringify({ jobs: [job], runs, devices: [], concurrency: 1 })),
+      new Response(
+        JSON.stringify({
+          jobs: [{ ...job, sourceInterface: "wg-new" }],
+          runs,
+          devices: [],
+          concurrency: 1,
+        }),
+      ),
   );
   vi.stubGlobal("fetch", fetcher);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -593,6 +656,8 @@ test("browses archived runs without mixing directions or generating traffic and 
   const rates = () => [...host.querySelectorAll(".bw-readings strong")].map((e) => e.textContent);
   try {
     await act(async () => root.render(createElement(BandwidthView)));
+    expect(host.querySelector(".bw-test")?.textContent).toContain("Path changed");
+    expect(host.querySelector(".bw-test")?.textContent).not.toContain("Passed");
     expect(rates()).toEqual(["32", "—"]);
     expect(host.querySelectorAll(".bw-column")).toHaveLength(3);
     await click("MB/s");

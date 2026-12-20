@@ -7,6 +7,8 @@ description: "Compare bounded tests from a selected source router."
 
 Open **Diagnostics → Tunnel Bandwidth** and review the saved tests. Before running one, check the source, destination, duration and traffic cap. The dashboard accepts up to 100 saved tests. Enabling a schedule requires acknowledging the bandwidth and CPU impact. A test generates real traffic. Schedule it outside busy periods if it could affect users.
 
+Select **Run** to check the saved path without generating test traffic or recording a run. If a tunnel has changed, select **Edit test** and choose the current interface and both IPv4 addresses. **Path changed** means the last recorded run used a different path. Its results stay in history. After you confirm, the server checks the path again before sending traffic. Scheduled runs also check the path before sending traffic.
+
 Compare runs with the same protocol, duration and limits. TX leaves the source router and RX arrives at it. Gaps in the chart can mean failed or interrupted runs. Check the run status before treating a gap as zero throughput.
 
 ## Timed measurements and reservations
