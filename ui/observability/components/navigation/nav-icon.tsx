@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Globe2 } from "lucide-react";
+import { atlasPages } from "../../routing/atlas-pages";
+import type { AtlasId } from "../../routing/atlas-pages";
 import { memoryPages } from "../../routing/memory-pages";
 import { isMemoryView } from "../../routing/navigation";
 import type { ViewId, RootViewId } from "../../routing/navigation";
@@ -10,7 +12,10 @@ export function NavIcon({ name }: { name: ViewId }): ReactNode {
     const Icon = memoryPages.find((page) => page.id === name)!.icon;
     return <Icon aria-hidden="true" />;
   }
-  const paths: Record<Exclude<RootViewId, "memory">, ReactNode> = {
+  const AtlasIcon = atlasPages.find((page) => page.id === name)?.icon;
+  if (AtlasIcon) return <AtlasIcon aria-hidden="true" />;
+  const paths: Record<Exclude<RootViewId, "memory" | AtlasId>, ReactNode> &
+    Partial<Record<AtlasId, ReactNode>> = {
     "site-activity": null,
     "ip-intelligence": (
       <>

@@ -1,3 +1,4 @@
+import { mapAtlasPages } from "../routing/atlas-pages";
 import type { ViewId } from "../routing/navigation";
 
 /** Release that introduced the page's newest capability, not its latest styling/fix.
@@ -25,7 +26,8 @@ export const FEATURE_RELEASES: Record<ViewId, string | null> = {
   "wireguard-users": "6.16.0",
   "service-routing": null,
   "flight-recorder": null,
-  atlas: null,
+  atlas: "7.15.0",
+  ...mapAtlasPages(() => "7.15.0"),
   "recovery-lab": null,
   "client-checks": "5.17.0",
   "router-migration": "5.17.0",

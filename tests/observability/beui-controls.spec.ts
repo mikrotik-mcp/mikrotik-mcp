@@ -503,7 +503,7 @@ test("the rail keeps navigation, flyouts, pins and modified-link behavior", asyn
   await click(host.querySelector<HTMLButtonElement>('[aria-label="Toggle navigation"]')!);
   expect(sidebarState()).toBe("collapsed");
   // One icon per group; the active group is marked.
-  expect(host.querySelectorAll(".rail-group")).toHaveLength(9);
+  expect(host.querySelectorAll(".rail-group")).toHaveLength(12);
   const memory = host.querySelector<HTMLButtonElement>('.rail-group button[aria-label="Memory"]')!;
   await act(async () => memory.focus());
   const memoryFlyout = document.getElementById(memory.getAttribute("aria-controls")!)!;

@@ -1,878 +1,244 @@
-import { useEffectEvent, useEffect, useState, useRef } from "react";
-import {
-  BookOpen,
-  Cable,
-  CircuitBoard,
-  ExternalLink,
-  GitCompare,
-  KeyRound,
-  Search,
-  ArrowRight,
-  ArrowLeft,
-  Play,
-  ShieldCheck,
-} from "lucide-react";
-import { Field, NumberInput, MultiSelect, Select, TextArea, TextInput } from "../../kit";
-import {
-  MonitorButton,
-  MonitorNote,
-  MonitorEmpty,
-  StatusBadge,
-} from "../../components/monitoring-ui";
-import { api, postJson } from "../../services/api";
-import { ApprovalsPanel } from "../../components/operations/approvals-panel";
-import { PanelScrollArea } from "../../app/dashboard-scroll";
-import { RecordTable } from "../terminal/terminal-table";
+import { useEffect, useState } from "react";
+
+import { ArrowUpRight, Map, Settings2, RefreshCw, ArrowLeft } from "lucide-react";
+import { MonitorButton, MonitorNote, StatusBadge } from "../../components/monitoring-ui";
+import { api } from "../../services/api";
+import { atlasPages, atlasSections, mapAtlasPages } from "../../routing/atlas-pages";
+import type { AtlasPage } from "../../routing/atlas-pages";
+import type { AtlasSettings } from "../../../../src/observability/atlas-settings";
+import { Catalog } from "./catalog";
+import { Fleet, ResultExplorer } from "./fleet";
+import { Connection, Governance } from "./settings";
+import type { Status } from "./shared";
 import "./atlas.css";
 
-type Status = {
-  library: boolean;
-  tools: { name: string; title: string }[];
-  devices: {
-    name: string;
-    disabled: boolean;
-    vault: boolean;
-    pinned: boolean;
-    api: boolean;
-    rotatedAt?: number;
-  }[];
-};
-type RecordRow = Record<string, string | number | boolean | null>;
-type Results = {
-  section: string;
-  rows: RecordRow[];
-  more: boolean;
-  offset: number;
-  checked?: number;
-  unparsed?: number;
-  issues?: number;
-  note?: string;
-  snapshot?: string;
-};
-type FleetResult = { results: { device: string; ok: boolean; error?: string; value?: unknown }[] };
-const pages = [
-  {
-    label: "Reference",
-    icon: BookOpen,
-    help: "Search the manual, CLI field definitions, archived Dude pages and video transcripts.",
-  },
-  {
-    label: "Releases",
-    icon: GitCompare,
-    help: "Trace a command across releases or check a saved configuration before an upgrade.",
-  },
-  {
-    label: "Hardware",
-    icon: CircuitBoard,
-    help: "Compare models under the same test conditions. Published throughput is a lab measurement.",
-  },
-  {
-    label: "Fleet",
-    icon: Cable,
-    help: "Run one read across selected routers. Filter and aggregate each router’s records before delivery.",
-  },
-  {
-    label: "Trust",
-    icon: KeyRound,
-    help: "Review pending changes, credential sources and REST account rotation at startup.",
-  },
-];
-const sources = [
-  {
-    manual: "Manual",
-    examples: "Examples",
-    warnings: "Warnings",
-    properties: "CLI properties",
-    videos: "Video transcripts",
-    dude: "The Dude",
-  },
-  {
-    diff: "Compare releases",
-    history: "Command history",
-    changes: "Changelog",
-    upgrade: "Snapshot check",
-  },
-  { hardware: "Specifications", benchmarks: "Benchmarks", recommend: "Find a model" },
-];
-const suggestions: Record<string, string[]> = {
-  manual: ["WireGuard", "Bridge VLAN", "FastTrack", "OSPF"],
-  examples: ["Firewall", "DHCP", "Routing"],
-  warnings: ["Bridge", "NAT", "IPsec"],
-  properties: ["allowed-address", "mtu", "vlan-id"],
-  videos: ["WiFi", "BGP", "VLAN"],
-  dude: ["Discovery", "Maps", "Probes"],
-  diff: ["/ip/firewall", "/interface/wifi", "/routing"],
-  history: ["/ip/firewall/filter/add", "/interface/wireguard", "/routing/bgp/connection/add"],
-  changes: ["bridge", "wifi", "bgp"],
-  hardware: ["hAP ax3, RB5009", "CCR", "CRS"],
-  benchmarks: ["hAP ax3", "RB5009", "CCR2004"],
-  recommend: ["", "CCR", "RB5009"],
-};
-const options = (values: string[]) => values.map((value) => ({ value, label: value }));
-function Link({ url, label }: { url: unknown; label: string }) {
-  if (typeof url !== "string" || !/^https?:\/\//i.test(url)) return null;
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer">
-      {label} <ExternalLink size={12} />
-    </a>
-  );
-}
-
-function Evidence({ data, open }: { data: Results; open: (id: string) => void }) {
-  const max = Math.max(1, ...data.rows.map((r) => Number(r.throughput_mbps ?? r.ram_mb ?? 0)));
-  if (data.section === "history")
-    return (
-      <div className="at-history">
-        <strong>{data.rows[0]?.path}</strong>
-        <p>
-          Recorded in {data.rows.filter((r) => r.present).length} of {data.rows.length} releases ·
-          newest first
-        </p>
-        <div>
-          {data.rows.map((r) => (
-            <span key={String(r.version)} data-on={r.present}>
-              {r.present ? "✓" : "–"} {r.version}
-            </span>
-          ))}
-        </div>
-      </div>
-    );
-  return (
-    <>
-      {data.snapshot && (
-        <MonitorNote>
-          {data.snapshot} · {data.checked} paths checked · {data.issues} flagged · {data.unparsed}{" "}
-          unparsed lines. {data.note}
-        </MonitorNote>
-      )}
-      {!data.rows.length && (
-        <MonitorEmpty
-          compact
-          title={
-            data.snapshot ? "No flagged paths" : "No matches. Try fewer words or another source."
-          }
-        />
-      )}
-      <div className="at-evidence">
-        {data.rows.map((r, i) => {
-          if (r.path)
-            return (
-              <div key={i} className="at-path" data-change={r.change}>
-                <b>
-                  {r.change === "added" ? "+" : "−"} {r.change}
-                </b>
-                {r.line && <small>Line {r.line}</small>}
-                <code>{r.path}</code>
-              </div>
-            );
-          if (r.model) {
-            const test = r.throughput_mbps != null;
-            const measure = Number(test ? r.throughput_mbps : r.ram_mb);
-            return (
-              <article className="at-board" key={i}>
-                <div className="at-model">
-                  <CircuitBoard size={25} />
-                  <div>
-                    <h3>{r.model}</h3>
-                    <code>{r.code}</code>
-                  </div>
-                  <b>{r.msrp_usd != null ? `$${r.msrp_usd}` : ""}</b>
-                </div>
-                {r.discontinued === 1 && <StatusBadge tone="warn">Discontinued</StatusBadge>}
-                {r.ram_mb != null && (
-                  <div className="at-ports" aria-label="Gigabit, 2.5G and SFP+ port counts">
-                    {["eth_gigabit", "eth_2500", "sfp_plus_ports"].map((k, j) => (
-                      <span key={k}>
-                        {Array.from({ length: Math.min(48, Number(r[k] ?? 0)) }, (_, n) => (
-                          <i key={n} />
-                        ))}
-                        {Number(r[k] ?? 0)} × {["1G", "2.5G", "SFP+"][j]}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {test || r.ram_mb != null ? (
-                  <>
-                    <strong>
-                      {measure.toLocaleString()} {test ? "Mbps" : "MB RAM"}
-                    </strong>
-                    <div className="at-gauge">
-                      <i style={{ width: `${(100 * measure) / max}%` }} />
-                    </div>
-                  </>
-                ) : (
-                  <strong>{r.ram ?? r.category}</strong>
-                )}
-                <p>
-                  {(test
-                    ? [r.test_type, r.mode, r.configuration, `${r.packet_size} B`]
-                    : [
-                        r.architecture,
-                        r.cpu,
-                        r.cpu_cores && `${r.cpu_cores} cores`,
-                        r.max_power_w && `${r.max_power_w} W`,
-                      ]
-                  )
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <footer>
-                  <Link url={r.url} label="Product" />
-                  <Link url={r.diagram} label="Block diagram" />
-                </footer>
-              </article>
-            );
-          }
-          return (
-            <article key={i}>
-              <div className="at-meta">
-                {[
-                  r.menu,
-                  r.type,
-                  r.version,
-                  r.released,
-                  r.chapter,
-                  Number(r.is_breaking) ? "Breaking" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </div>
-              <h3>{r.title ?? r.name ?? r.category}</h3>
-              {data.section === "examples" ? (
-                <pre>{r.excerpt}</pre>
-              ) : (
-                <p>
-                  {String(r.excerpt ?? "")
-                    .replace(/^# [^\n]*\n+/, "")
-                    .replace(/^> /gm, "")}
-                </p>
-              )}
-              <footer>
-                {r.id && data.section !== "page" && (
-                  <MonitorButton size="sm" onClick={() => open(String(r.id))}>
-                    Read page
-                  </MonitorButton>
-                )}
-                <Link
-                  url={r.url}
-                  label={
-                    data.section === "videos"
-                      ? `Play at ${Math.floor(Number(r.seconds))}s`
-                      : "Source"
-                  }
-                />
-              </footer>
-            </article>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-async function atlasRead<T>(url: string, body: unknown, signal?: AbortSignal) {
-  const payload = await postJson<T & { error?: string }>(url, body, signal);
-  if (payload.error) throw new Error(payload.error);
-  return payload;
-}
-
-function Catalog({ page, status }: { page: number; status: Status }) {
-  const choices = sources[page]!;
-  const [section, setSection] = useState(Object.keys(choices)[0]!);
-  const [q, setQ] = useState(suggestions[section]?.[0] ?? "");
-  const [versions, setVersions] = useState<string[]>([]);
-  const [from, setFrom] = useState(""),
-    [to, setTo] = useState("");
-  const names = status.devices.filter((d) => !d.disabled).map((d) => d.name);
-  const [device, setDevice] = useState(names[0] ?? "");
-  const [test, setTest] = useState("ethernet"),
-    [packet, setPacket] = useState("512"),
-    [minimum, setMinimum] = useState("100");
-  const [data, setData] = useState<Results>(),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const last = useRef<AbortController | null>(null);
-  const [pageId, setPageId] = useState("");
-  const benchmark = ["benchmarks", "recommend"].includes(section);
-  const upgrade = section === "upgrade";
-  function reset() {
-    last.current?.abort();
-    setBusy(false);
-    setData(undefined);
-    setError("");
-    setPageId("");
-  }
-  async function run(offset = 0, id = "", query = q) {
-    reset();
-    const ctrl = new AbortController();
-    last.current = ctrl;
-    setBusy(true);
-    setPageId(id);
-    const body = upgrade
-      ? { device, to }
-      : {
-          section: id ? "page" : section,
-          query: id || query,
-          offset,
-          from: section === "diff" ? from : undefined,
-          to: ["diff", "changes"].includes(section) ? to || undefined : undefined,
-          ...(benchmark
-            ? {
-                test,
-                packetSize: Number(packet),
-                minMbps: section === "recommend" ? Number(minimum) : 0,
-              }
-            : {}),
-        };
-    try {
-      const answer = await atlasRead<Results>(
-        `/api/atlas/${upgrade ? "upgrade" : "library"}`,
-        body,
-        ctrl.signal,
-      );
-      if (!ctrl.signal.aborted) setData(answer);
-    } catch (e) {
-      if (!ctrl.signal.aborted) setError(String(e));
-    } finally {
-      if (!ctrl.signal.aborted) setBusy(false);
-    }
-  }
-  const initialRead = useEffectEvent(() => run());
-  useEffect(() => {
-    const ctrl = new AbortController();
-    if (status.library) {
-      if (page === 1)
-        void atlasRead<Results>("/api/atlas/library", { section: "versions" }, ctrl.signal)
-          .then((result) => {
-            const values = result.rows.map((r) => String(r.version));
-            setVersions(values);
-            setFrom(values.find((v) => v === "7.16") ?? values.at(-1) ?? "");
-            setTo(values.find((v) => /^\d+\.\d+(\.\d+)?$/.test(v)) ?? values[0] ?? "");
-          })
-          .catch((e) => {
-            if (!ctrl.signal.aborted) setError(String(e));
-          });
-      else
-        queueMicrotask(() => {
-          if (!ctrl.signal.aborted) void initialRead();
-        });
-    }
-    return () => {
-      ctrl.abort();
-      last.current?.abort();
+function stateFor(view: AtlasPage, status: Status, settings?: AtlasSettings) {
+  if (view.group === "governance") {
+    if (!settings) return "Unavailable";
+    const enabled = {
+      "approval-center": settings.policy.enabled,
+      "four-eyes-review": settings.policy.enabled && settings.policy.fourEyes,
+      "credential-vault": settings.vault,
+      "password-rotation": settings.targets.length,
     };
-  }, [page, status.library]);
-  if (!status.library)
-    return (
-      <MonitorEmpty title="Connect a local Rosetta database">
-        Set MIKROTIK_ROSETTA_DB to the unpacked ros-help.db file on the MCP host and restart. Fleet
-        and Trust work independently.
-      </MonitorEmpty>
-    );
-  const size = pageId ? 12000 : 12;
-  return (
-    <>
-      <form
-        className="at-controls"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run();
-        }}
-      >
-        <Field label="Collection">
-          <Select
-            label="Collection"
-            value={section}
-            options={Object.entries(choices).map(([value, label]) => ({ value, label }))}
-            onChange={(v) => {
-              reset();
-              setSection(v);
-              setQ(suggestions[v]?.[0] ?? "");
-            }}
-          />
-        </Field>
-        {section === "diff" && (
-          <Field label="From">
-            <Select
-              value={from}
-              options={options(versions)}
-              label="From"
-              onChange={(v) => {
-                reset();
-                setFrom(v);
-              }}
-            />
-          </Field>
-        )}
-        {upgrade && (
-          <Field label="Router">
-            <Select
-              label="Router"
-              value={device}
-              options={options(names)}
-              onChange={(v) => {
-                reset();
-                setDevice(v);
-              }}
-            />
-          </Field>
-        )}
-        {["diff", "changes", "upgrade"].includes(section) && (
-          <Field label={section === "changes" ? "Release" : "Target"}>
-            <Select
-              value={to}
-              label="Version"
-              options={options(versions)}
-              onChange={(v) => {
-                reset();
-                setTo(v);
-              }}
-            />
-          </Field>
-        )}
-        {!upgrade && (
-          <Field
-            label={
-              page === 2
-                ? "Models or codes"
-                : page === 1 && section !== "changes"
-                  ? "Command path"
-                  : "Search terms"
-            }
-            className="at-wide"
-          >
-            <TextInput
-              icon={<Search size={16} />}
-              value={q}
-              onChange={(v) => {
-                reset();
-                setQ(v);
-              }}
-              placeholder={page === 2 ? "All models" : "Search…"}
-            />
-          </Field>
-        )}
-        {benchmark && (
-          <>
-            <Field label="Test">
-              <Select
-                label="Test"
-                options={options(["ethernet", "ipsec"])}
-                value={test}
-                onChange={(v) => {
-                  reset();
-                  setTest(v);
-                  setPacket("512");
-                }}
-              />
-            </Field>
-            <Field label="Packet bytes">
-              <Select
-                label="Packet bytes"
-                options={options(
-                  test === "ethernet" ? ["64", "512", "1518"] : ["64", "512", "1400"],
-                )}
-                value={packet}
-                onChange={(v) => {
-                  reset();
-                  setPacket(v);
-                }}
-              />
-            </Field>
-            {section === "recommend" && (
-              <Field label="Minimum Mbps">
-                <NumberInput
-                  min={0}
-                  value={Number(minimum)}
-                  onChange={(v) => {
-                    reset();
-                    setMinimum(String(v ?? 0));
-                  }}
-                />
-              </Field>
-            )}
-          </>
-        )}
-        <MonitorButton
-          type="submit"
-          variant="primary"
-          disabled={busy}
-          icon={<ArrowRight size={16} />}
-        >
-          {busy
-            ? "Reading…"
-            : upgrade
-              ? "Check snapshot"
-              : section === "diff"
-                ? "Compare"
-                : "Search"}
-        </MonitorButton>
-      </form>
-      <div className="at-examples">
-        {suggestions[section]?.map((word) => (
-          <MonitorButton
-            key={word}
-            size="sm"
-            onClick={() => {
-              setQ(word);
-              void run(0, "", word);
-            }}
-          >
-            {word || "All models"}
-          </MonitorButton>
-        ))}
-      </div>
-      {section === "recommend" && (
-        <MonitorNote>
-          Lowest published MSRP first ·{" "}
-          {test === "ethernet" ? "Routing with 25 IP filters" : "256 tunnels, AES-256-CBC + SHA256"}{" "}
-          · discontinued models excluded when marked.
-        </MonitorNote>
-      )}
-      {error && (
-        <MonitorNote tone="bad" role="alert">
-          {error}
-        </MonitorNote>
-      )}
-      {data && (
-        <>
-          <div className="at-pages">
-            {pageId && (
-              <MonitorButton size="sm" onClick={() => void run()} icon={<ArrowLeft size={14} />}>
-                Search results
-              </MonitorButton>
-            )}
-            <span aria-live="polite">
-              {pageId
-                ? `Page ${pageId}`
-                : `Showing ${data.rows.length}${data.more ? " · more available" : ""}`}
-            </span>
-            {!!data.offset && (
-              <MonitorButton
-                size="sm"
-                onClick={() => void run(Math.max(0, data.offset - size), pageId)}
-              >
-                Previous
-              </MonitorButton>
-            )}
-            {data.more && (
-              <MonitorButton size="sm" onClick={() => void run(data.offset + size, pageId)}>
-                Next
-              </MonitorButton>
-            )}
-          </div>
-          <Evidence data={data} open={(id) => void run(0, id)} />
-        </>
-      )}
-    </>
-  );
-}
-
-function Receipt({ value }: { value: unknown }) {
-  const rows = Array.isArray(value)
-    ? value
-    : value && typeof value === "object" && "rows" in value
-      ? value.rows
-      : null;
-  if (
-    Array.isArray(rows) &&
-    rows.length &&
-    rows.every((r) => r && typeof r === "object" && !Array.isArray(r))
-  ) {
-    const output = rows
-      .slice(0, 250)
-      .map((row) =>
-        Object.fromEntries(
-          Object.entries(row).map(([field, cell]) => [
-            field,
-            typeof cell === "string" ? cell : (JSON.stringify(cell) ?? "—"),
-          ]),
-        ),
-      );
-    return (
-      <>
-        <RecordTable output={output} />
-        {rows.length > output.length && (
-          <small>Showing the first 250 rows. Narrow the source read to inspect more.</small>
-        )}
-      </>
-    );
+    return enabled[view.id] ? "Enabled" : "Off";
   }
+  if (!status.enabled) return "Module off";
+  return view.group === "intelligence"
+    ? status.library
+      ? "Connected"
+      : "Offline"
+    : view.id === "result-explorer"
+      ? "This tab"
+      : `${status.tools.length} reads`;
+}
+
+function Directory({ status, settings }: { status: Status; settings?: AtlasSettings }) {
   return (
-    <PanelScrollArea className="max-h-[320px]">
-      <pre>{typeof value === "string" ? value : JSON.stringify(value, null, 2)}</pre>
-    </PanelScrollArea>
+    <div className="ax-directory">
+      {atlasSections.map((section) => (
+        <section key={section.id} data-family={section.id}>
+          <h3>{section.label}</h3>
+          {atlasPages
+            .filter((v) => v.group === section.id)
+            .map((page) => {
+              const state = stateFor(page, status, settings);
+              return (
+                <a key={page.id} href={`#/${page.id}`}>
+                  <page.icon size={22} />
+                  <div>
+                    <b>{page.label}</b>
+                    <small>{page.sub}</small>
+                    <span
+                      data-off={["Module off", "Off", "Offline", "Unavailable"].includes(state)}
+                    >
+                      {state}
+                    </span>
+                  </div>
+                  <ArrowUpRight size={15} />
+                </a>
+              );
+            })}
+        </section>
+      ))}
+    </div>
   );
 }
 
-function Fleet({ status }: { status: Status }) {
-  const names = status.devices.filter((d) => !d.disabled).map((d) => d.name);
-  const [targets, setTargets] = useState<string[]>(() => (names.length === 1 ? names : []));
-  const [tool, setTool] = useState(
-    status.tools.find((t) => t.name === "get_system_resources")?.name ??
-      status.tools[0]?.name ??
-      "",
+// Each branch is a real sibling destination. Its highlighted socket follows the current URL.
+function Branches({ view }: { view?: AtlasPage }) {
+  const peers = view ? atlasPages.filter((v) => v.group === view.group) : atlasPages;
+  const width = peers.length * 34;
+  return (
+    <div className="ax-branches" style={{ width }}>
+      <svg aria-hidden="true" viewBox={`0 0 ${width} 52`}>
+        <g fill="none" stroke="currentColor">
+          {peers.map((p, i) => {
+            const x = i * 34 + 17;
+            return (
+              <path
+                key={p.id}
+                data-current={p === view}
+                d={`M${width / 2} 0 V8 Q${width / 2} 17 ${width / 2 + (x - width / 2) * 0.3} 21 L${
+                  x + (width / 2 - x) * 0.2
+                } 32 Q${x} 36 ${x} 46 V52`}
+              />
+            );
+          })}
+        </g>
+      </svg>
+      {peers.map((p) => (
+        <a
+          href={`#/${p.id}`}
+          title={p.label}
+          aria-label={p.label}
+          key={p.id}
+          data-family={p.group}
+          aria-current={p === view ? "page" : undefined}
+        >
+          <p.icon size={16} />
+        </a>
+      ))}
+    </div>
   );
-  const [args, setArgs] = useState("{}"),
-    [mode, setMode] = useState("Raw"),
-    [query, setQuery] = useState("");
-  const [result, setResult] = useState<FleetResult>(),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  async function read() {
-    setBusy(true);
-    setError("");
-    setResult(undefined);
-    try {
-      const body = {
-        tool,
-        targets,
-        arguments: JSON.parse(args),
-        query: mode === "Query" ? JSON.parse(query) : undefined,
-        jq_filter: mode === "jq" ? query : undefined,
-      };
-      setResult(await atlasRead<FleetResult>("/api/atlas/fleet", body));
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
+}
+
+export function Atlas({ view }: { view?: AtlasPage }) {
+  const [status, setStatus] = useState<Status>(),
+    [settings, setSettings] = useState<AtlasSettings>();
+  const [error, setError] = useState(""),
+    [settingsError, setSettingsError] = useState("");
+  const [reload, setReload] = useState(0),
+    [message, setMessage] = useState("");
+  const [expanded, setExpanded] = useState<boolean>();
+  const family = view?.group;
+  function refresh(note = "") {
+    setMessage(note);
+    setReload((i) => i + 1);
   }
-  return (
-    <>
-      <div className="at-controls">
-        <Field label="Read tool" className="at-wide">
-          <Select
-            disabled={busy}
-            label="Read tool"
-            options={status.tools.map((t) => ({ label: t.title, value: t.name, meta: t.name }))}
-            value={tool}
-            onChange={(v) => {
-              setTool(v);
-              setArgs("{}");
-              setResult(undefined);
-            }}
-          />
-        </Field>
-        <Field label="Routers" className="at-wide">
-          <MultiSelect
-            disabled={busy}
-            label="Routers"
-            options={options(names)}
-            value={targets}
-            onChange={(v) => {
-              setTargets(v);
-              setResult(undefined);
-            }}
-          />
-        </Field>
-        <MonitorButton
-          disabled={busy || names.length > 64}
-          onClick={() => {
-            setTargets(names);
-            setResult(undefined);
-          }}
-        >
-          Select all
-        </MonitorButton>
-        <Field label="Output">
-          <Select
-            label="Output"
-            disabled={busy}
-            options={options(["Raw", "Query", "jq"])}
-            value={mode}
-            onChange={(v) => {
-              setMode(v);
-              setResult(undefined);
-              setQuery(v === "jq" ? ".[:10]" : '{"limit": 10}');
-            }}
-          />
-        </Field>
-        <MonitorButton
-          disabled={!tool || !targets.length || busy}
-          variant="primary"
-          icon={<Play size={14} />}
-          onClick={() => void read()}
-        >
-          {busy ? "Running…" : `Read ${targets.length}`}
-        </MonitorButton>
-      </div>
-      <div className="at-editors">
-        <Field label={`${tool} · arguments`}>
-          <TextArea
-            disabled={busy}
-            mono
-            value={args}
-            rows={3}
-            onChange={(v) => {
-              setResult(undefined);
-              setArgs(v);
-            }}
-          />
-        </Field>
-        {mode !== "Raw" && (
-          <Field
-            label={
-              mode === "Query"
-                ? "Query · where, groupBy, aggregate, field, orderBy, select, limit"
-                : "jq · sort_by(.bytes | tonumber) | reverse | .[:10]"
-            }
-          >
-            <TextArea
-              disabled={busy}
-              mono
-              rows={3}
-              value={query}
-              onChange={(v) => {
-                setResult(undefined);
-                setQuery(v);
-              }}
-            />
-          </Field>
-        )}
-      </div>
-      {error && (
-        <MonitorNote tone="bad" role="alert">
-          {error}
-        </MonitorNote>
-      )}
-      {result && (
-        <div className="at-receipts" aria-live="polite">
-          <span>
-            {result.results.filter((r) => r.ok).length} of {result.results.length} received
-          </span>
-          {result.results.map((item) => (
-            <i key={item.device} data-ok={item.ok} title={item.device} />
-          ))}
-        </div>
-      )}
-      {!targets.length && (
-        <MonitorEmpty
-          compact
-          title={names.length ? "Choose routers to compare" : "No enabled routers"}
-        />
-      )}
-      <div className="at-fleet">
-        {targets.map((name) => {
-          const response = result?.results.find((r) => r.device === name);
-          return (
-            <article key={name}>
-              <h3>
-                {name}
-                <StatusBadge tone={response ? (response.ok ? "good" : "bad") : "default"}>
-                  {response ? (response.ok ? "Received" : "Failed") : busy ? "Reading" : "Ready"}
-                </StatusBadge>
-              </h3>
-              {response && <Receipt value={response.error ?? response.value} />}
-            </article>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-function Trust({ status }: { status: Status }) {
-  return (
-    <>
-      <ApprovalsPanel />
-      <div className="at-fleet">
-        {status.devices.map((d) => (
-          <article key={d.name}>
-            <h3>
-              <ShieldCheck size={18} />
-              {d.name}
-              <StatusBadge tone={d.disabled ? "warn" : "good"}>
-                {d.disabled ? "Disabled" : "Enabled"}
-              </StatusBadge>
-            </h3>
-            <dl>
-              {[
-                ["Source", d.vault ? "KeePass" : "Device config"],
-                ["SSH host key", d.pinned ? "Pinned" : "No pin"],
-                ["REST", d.api ? "Enabled" : "Off"],
-                [
-                  "Last startup rotation",
-                  d.rotatedAt ? new Date(d.rotatedAt).toLocaleString() : "None",
-                ],
-              ].map(([key, v]) => (
-                <div key={key}>
-                  <dt>{key}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </article>
-        ))}
-      </div>
-      <MonitorNote>
-        Vault and rotation policy are configured on the host. Restart to reload the inventory. No
-        credential values are displayed.
-      </MonitorNote>
-    </>
-  );
-}
-
-export function Atlas() {
-  const [page, setPage] = useState(0),
-    [status, setStatus] = useState<Status>(),
-    [error, setError] = useState("");
   useEffect(() => {
     const ctrl = new AbortController();
     void api<Status>("/api/atlas/status", ctrl.signal)
-      .then(setStatus)
+      .then((result) => {
+        if (!ctrl.signal.aborted) {
+          setStatus(result);
+          setError("");
+        }
+      })
       .catch((e) => {
         if (!ctrl.signal.aborted) setError(String(e));
       });
+    void api<AtlasSettings>("/api/atlas/settings", ctrl.signal)
+      .then((result) => {
+        if (!ctrl.signal.aborted) {
+          setSettings(result);
+          setSettingsError("");
+        }
+      })
+      .catch((e) => {
+        if (!ctrl.signal.aborted) {
+          setSettings(undefined);
+          setSettingsError(String(e));
+        }
+      });
     return () => ctrl.abort();
-  }, []);
+  }, [reload]);
+  const connect =
+    !!status && (!status.enabled || (!status.library && (!view || family === "intelligence")));
+  const show =
+    expanded ?? (connect && !!view && family !== "governance" && view.id !== "result-explorer");
+  const Icon = view?.icon ?? Map;
+  const active =
+    status &&
+    (view
+      ? stateFor(view, status, settings)
+      : status.library
+        ? "Local database"
+        : "Library offline");
+  const group = atlasSections.find((s) => s.id === family);
+  const controls = settings && status ? { settings, status, refresh } : undefined;
   return (
-    <section className="at" data-section={page}>
-      <header>
-        <div className="at-heading">
-          <h2>RouterOS Atlas</h2>
-          {status && (
-            <StatusBadge tone={status.library ? "good" : "warn"}>
-              {status.library ? "Local database" : "Library offline"}
+    <section className="at" data-family={family} data-page={view?.id ?? "atlas"}>
+      <header className="ax-header">
+        <div className="ax-top">
+          {view ? (
+            <a href="#/atlas" className="ax-link">
+              <ArrowLeft size={14} /> RouterOS Atlas
+            </a>
+          ) : (
+            <span>{atlasPages.length} pages</span>
+          )}
+          {active && (
+            <StatusBadge tone={/off|unavailable/i.test(active) ? "warn" : "good"}>
+              {active}
             </StatusBadge>
           )}
+          <div className="ax-actions">
+            <MonitorButton size="sm" icon={<RefreshCw size={13} />} onClick={() => refresh()}>
+              Refresh
+            </MonitorButton>
+            <MonitorButton
+              size="sm"
+              icon={<Settings2 size={14} />}
+              onClick={() => setExpanded(!show)}
+            >
+              {show ? "Close settings" : "Connections"}
+            </MonitorButton>
+          </div>
         </div>
-        <nav aria-label="Atlas views">
-          {pages.map(({ label, icon: Icon }, i) => (
-            <button type="button" key={label} aria-pressed={page === i} onClick={() => setPage(i)}>
-              <Icon size={20} />
-              {label}
-              <i />
-            </button>
-          ))}
-        </nav>
-        <svg viewBox="0 0 1000 42" preserveAspectRatio="none" aria-hidden="true">
-          {pages.map(({ label }, i) => (
-            <path
-              key={label}
-              data-on={i === page}
-              d={`M${100 + 200 * i} 0v5 Q${100 + 200 * i} ${12 + i * 4} ${86 + 200 * i} ${12 + i * 4} H${42 + i * 6} Q${28 + i * 6} ${12 + i * 4} ${28 + i * 6} 42`}
-            />
-          ))}
-        </svg>
-        <p>{pages[page]!.help}</p>
+        <div className="ax-title">
+          <div>
+            <span className="ax-caption">{group?.label ?? "Network tools"}</span>
+            <h2>
+              <Icon />
+              {view?.label ?? "RouterOS Atlas"}
+            </h2>
+            <p>
+              {view?.sub ?? "Explore RouterOS, run fleet reads and manage access from one place."}
+            </p>
+          </div>
+          <Branches view={view} />
+        </div>
       </header>
       {error && (
         <MonitorNote tone="bad" role="alert">
           {error}
         </MonitorNote>
       )}
-      {status ? (
-        page === 3 ? (
-          <Fleet status={status} />
-        ) : page === 4 ? (
-          <Trust status={status} />
+      {message && <MonitorNote role="status">{message}</MonitorNote>}
+      {settingsError && (show || family === "governance" || connect) && (
+        <MonitorNote tone="warn">Settings unavailable. {settingsError}</MonitorNote>
+      )}
+      {connect &&
+        !show &&
+        controls &&
+        family !== "governance" &&
+        view?.id !== "result-explorer" && (
+          <MonitorNote tone="warn">
+            {status?.enabled
+              ? "Open Connections to choose a Rosetta database for the reference pages."
+              : "Open Connections to enable the Atlas module."}
+          </MonitorNote>
+        )}
+      {show && controls && <Connection key={settings?.revision} {...controls} />}
+      {!status && !error && <span role="status">Loading Atlas…</span>}
+      {!view && status && <Directory status={status} settings={settings} />}
+      {view && status && (settings || settingsError) && family === "intelligence" && (
+        <Catalog key={connect ? "offline" : settings?.path} view={view} status={status} />
+      )}
+      {view &&
+        status &&
+        family === "fleet" &&
+        (view.id === "result-explorer" ? (
+          <ResultExplorer />
         ) : (
-          <Catalog key={page} page={page} status={status} />
-        )
-      ) : (
-        !error && <p role="status">Reading inventory…</p>
+          <Fleet status={status} builder={view.id === "query-builder"} />
+        ))}
+      {view && family === "governance" && controls && (
+        <Governance key={settings?.revision} id={view.id} {...controls} />
       )}
     </section>
   );
 }
+
+export const atlasRoutes = mapAtlasPages((view) => () => <Atlas view={view} />);

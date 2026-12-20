@@ -26,6 +26,9 @@ interface Props {
 const dockLabels: Record<string, string> = {
   monitoring: "Monitor",
   network: "Network",
+  intelligence: "Atlas",
+  fleet: "Fleet",
+  governance: "Govern",
   "users-vpn": "Users",
   diagnostics: "Tools",
   security: "Security",

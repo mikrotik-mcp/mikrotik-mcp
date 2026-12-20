@@ -134,7 +134,7 @@ test("opens the current section and keeps firing alerts reachable from another s
   expect(host.querySelector('a[aria-label="2 alerts firing"]')?.getAttribute("href")).toBe(
     "#alerts",
   );
-  expect(host.querySelectorAll(".section-dock [data-destination]")).toHaveLength(9);
+  expect(host.querySelectorAll(".section-dock [data-destination]")).toHaveLength(12);
 });
 
 test("browsing a different section previews its pages and route changes reveal the destination", async () => {

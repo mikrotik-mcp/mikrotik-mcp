@@ -1,0 +1,470 @@
+import { useState } from "react";
+import { Play, ArrowRight, Search, X, Plus } from "lucide-react";
+import { Field, MultiSelect, Select, TextArea, TextInput } from "../../kit";
+import {
+  MonitorButton,
+  MonitorNote,
+  MonitorEmpty,
+  StatusBadge,
+} from "../../components/monitoring-ui";
+import { PanelScrollArea } from "../../app/dashboard-scroll";
+import { RecordTable } from "../terminal/terminal-table";
+import { atlasRead, options } from "./shared";
+import type { Status } from "./shared";
+type FleetResult = { results: { device: string; ok: boolean; error?: string; value?: unknown }[] };
+function Receipt({ value }: { value: unknown }) {
+  const rows = Array.isArray(value)
+    ? value
+    : value && typeof value === "object" && "rows" in value
+      ? value.rows
+      : null;
+  if (
+    Array.isArray(rows) &&
+    rows.length &&
+    rows.every((r) => r && typeof r === "object" && !Array.isArray(r))
+  ) {
+    const output = rows
+      .slice(0, 250)
+      .map((row) =>
+        Object.fromEntries(
+          Object.entries(row).map(([field, cell]) => [
+            field,
+            typeof cell === "string" ? cell : (JSON.stringify(cell) ?? "—"),
+          ]),
+        ),
+      );
+    return (
+      <>
+        <RecordTable output={output} />
+        {rows.length > output.length && (
+          <small>Showing the first 250 rows. Narrow the source read to inspect more.</small>
+        )}
+      </>
+    );
+  }
+  return (
+    <PanelScrollArea className="max-h-[320px]">
+      <pre>{typeof value === "string" ? value : JSON.stringify(value, null, 2)}</pre>
+    </PanelScrollArea>
+  );
+}
+
+type Batch = FleetResult & { tool: string; time: number };
+let latest: Batch | undefined;
+
+export function ResultExplorer() {
+  const [batch, setBatch] = useState(latest);
+  const [search, setSearch] = useState("");
+  const [state, setState] = useState("All");
+  const [raw, setRaw] = useState(false);
+  if (!batch)
+    return (
+      <MonitorEmpty title="No fleet read in this tab">
+        Results stay in this tab until it reloads.{" "}
+        <a className="ax-link" href="#/parallel-execution">
+          Choose a read
+        </a>{" "}
+        or{" "}
+        <a className="ax-link" href="#/query-builder">
+          build a query
+        </a>
+        .
+      </MonitorEmpty>
+    );
+  const matches = batch.results.filter(
+    (r) =>
+      (state === "All" || r.ok === (state === "Received")) &&
+      JSON.stringify(r).toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  return (
+    <>
+      <div className="ax-summary">
+        <b>{batch.tool}</b>
+        <span>
+          {new Date(batch.time).toLocaleTimeString()} · {matches.length} of {batch.results.length}{" "}
+          routers
+        </span>
+        <MonitorButton
+          size="sm"
+          onClick={() => {
+            latest = undefined;
+            setBatch(undefined);
+          }}
+        >
+          Clear results
+        </MonitorButton>
+      </div>
+      <div className="at-controls">
+        <Field label="Search devices and values" className="at-wide">
+          <TextInput icon={<Search size={16} />} value={search} onChange={setSearch} />
+        </Field>
+        <Field label="Status">
+          <Select
+            label="Status"
+            options={options(["All", "Received", "Failed"])}
+            value={state}
+            onChange={setState}
+          />
+        </Field>
+        <MonitorButton onClick={() => setRaw(!raw)}>
+          {raw ? "Table view" : "JSON view"}
+        </MonitorButton>
+      </div>
+      {!matches.length && <MonitorEmpty compact title="No results match these filters" />}
+      {matches.map((r) => (
+        <article key={r.device}>
+          <div className="ax-summary">
+            <h3>{r.device}</h3>
+            <StatusBadge tone={r.ok ? "good" : "bad"}>{r.ok ? "Received" : "Failed"}</StatusBadge>
+          </div>
+          <Receipt value={raw ? JSON.stringify(r, null, 2) : (r.error ?? r.value)} />
+        </article>
+      ))}
+    </>
+  );
+}
+
+const initialQuery = {
+  where: [] as { field: string; op: string; value: string }[],
+  groupBy: "",
+  aggregate: "",
+  field: "",
+  select: "",
+  orderBy: "",
+  direction: "desc",
+  limit: "25",
+};
+export function buildQuery(q: typeof initialQuery) {
+  const columns = q.select
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return {
+    where: q.where,
+    groupBy: q.aggregate ? q.groupBy || undefined : undefined,
+    aggregate: q.aggregate || undefined,
+    field: q.aggregate && q.aggregate !== "count" ? q.field || undefined : undefined,
+    select: columns.length ? columns : undefined,
+    orderBy: q.orderBy || undefined,
+    direction: q.direction,
+    limit: Number(q.limit),
+  };
+}
+
+function Builder({
+  value: q,
+  update,
+}: {
+  value: typeof initialQuery;
+  update: (q: typeof initialQuery) => void;
+}) {
+  function set(k: keyof typeof q, v: string) {
+    update({ ...q, [k]: v });
+  }
+  const field = (k: Exclude<keyof typeof q, "where">, label: string, values?: string[]) => (
+    <Field label={label}>
+      {values ? (
+        <Select
+          label={label}
+          options={values.map((value) => ({ value, label: value || "None" }))}
+          value={q[k]}
+          onChange={(v) => set(k, v)}
+        />
+      ) : (
+        <TextInput value={q[k]} onChange={(v) => set(k, v)} />
+      )}
+    </Field>
+  );
+  return (
+    <div className="ax-builder">
+      <div className="ax-summary">
+        <strong>Match all conditions</strong>
+        <MonitorButton
+          size="sm"
+          icon={<Plus size={14} />}
+          disabled={q.where.length >= 12}
+          onClick={() => update({ ...q, where: [...q.where, { field: "", op: "eq", value: "" }] })}
+        >
+          Add condition
+        </MonitorButton>
+      </div>
+      {q.where.map((condition, i) => {
+        const change = (key: string, value: string) =>
+          update({ ...q, where: q.where.map((r, j) => (i === j ? { ...r, [key]: value } : r)) });
+        return (
+          <div className="at-controls" key={i}>
+            <Field label="Column">
+              <TextInput value={condition.field} onChange={(v) => change("field", v)} />
+            </Field>
+            <Field label="Operator">
+              <Select
+                label="Operator"
+                options={options(["eq", "contains", "gt", "lt"])}
+                value={condition.op}
+                onChange={(v) => change("op", v)}
+              />
+            </Field>
+            <Field label="Value">
+              <TextInput value={condition.value} onChange={(v) => change("value", v)} />
+            </Field>
+            <MonitorButton
+              icon={<X size={14} />}
+              onClick={() => update({ ...q, where: q.where.filter((_, j) => j !== i) })}
+            >
+              Remove
+            </MonitorButton>
+          </div>
+        );
+      })}
+      <div className="at-controls">
+        {field("aggregate", "Aggregate", ["", "count", "sum", "avg"])}
+        {q.aggregate && field("groupBy", "Group by")}
+        {q.aggregate && q.aggregate !== "count" && field("field", "Numeric field")}
+        {field("orderBy", "Order by")}
+        {field("direction", "Direction", ["desc", "asc"])}
+        {field("limit", "Row limit (1–250)")}
+        {field("select", "Columns, comma separated")}
+      </div>
+      <code>{JSON.stringify(buildQuery(q))}</code>
+    </div>
+  );
+}
+
+export function Fleet({ status, builder = false }: { status: Status; builder?: boolean }) {
+  const names = status.devices.filter((d) => !d.disabled).map((d) => d.name);
+  const [targets, setTargets] = useState<string[]>(() => (names.length === 1 ? names : []));
+  const [tool, setTool] = useState(
+    status.tools.find((t) => t.name === (builder ? "list_interfaces" : "get_system_resources"))
+      ?.name ??
+      status.tools[0]?.name ??
+      "",
+  );
+  const [args, setArgs] = useState("{}"),
+    [mode, setMode] = useState(builder ? "Visual" : "Raw"),
+    [draft, setDraft] = useState(initialQuery),
+    [query, setQuery] = useState("");
+  const [result, setResult] = useState<FleetResult>(),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function read() {
+    setBusy(true);
+    setError("");
+    setResult(undefined);
+    try {
+      const body = {
+        tool,
+        targets,
+        arguments: JSON.parse(args),
+        query:
+          mode === "Visual" ? buildQuery(draft) : mode === "Query" ? JSON.parse(query) : undefined,
+        jq_filter: mode === "jq" ? query : undefined,
+      };
+      const response = await atlasRead<FleetResult>("/api/atlas/fleet", body);
+      latest = { ...response, tool, time: Date.now() };
+      setResult(response);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="at-controls">
+        <Field label="Read tool" className="at-wide">
+          <Select
+            disabled={busy}
+            label="Read tool"
+            options={status.tools.map((t) => ({ label: t.title, value: t.name, meta: t.name }))}
+            value={tool}
+            onChange={(v) => {
+              setTool(v);
+              setArgs("{}");
+              setResult(undefined);
+            }}
+          />
+        </Field>
+        <Field label="Routers" className="at-wide">
+          <MultiSelect
+            disabled={busy}
+            label="Routers"
+            options={options(names)}
+            value={targets}
+            onChange={(v) => {
+              setTargets(v);
+              setResult(undefined);
+            }}
+          />
+        </Field>
+        <MonitorButton
+          disabled={busy || names.length > 64}
+          onClick={() => {
+            setTargets(names);
+            setResult(undefined);
+          }}
+        >
+          Select all
+        </MonitorButton>
+        <Field label="Output">
+          <Select
+            label="Output"
+            disabled={busy}
+            options={options(builder ? ["Visual", "Query", "jq"] : ["Raw", "Query", "jq"])}
+            value={mode}
+            onChange={(v) => {
+              setMode(v);
+              setResult(undefined);
+              setQuery(v === "jq" ? ".[:10]" : '{"limit": 10}');
+            }}
+          />
+        </Field>
+        <MonitorButton
+          disabled={!status.enabled || !tool || !targets.length || targets.length > 64 || busy}
+          variant="primary"
+          icon={<Play size={14} />}
+          onClick={() => void read()}
+        >
+          {busy ? "Running…" : `Read ${targets.length}`}
+        </MonitorButton>
+      </div>
+      {!builder && names.length > 0 && (
+        <div className="ax-matrix">
+          <div className="ax-summary">
+            <strong>Target selection</strong>
+            <small>
+              {targets.length} of {names.length} · {Math.ceil(targets.length / 4)} batches
+            </small>
+          </div>
+          <div>
+            {names.map((name) => {
+              const i = targets.indexOf(name);
+              const outcome = result?.results.find((r) => r.device === name);
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={i >= 0}
+                  disabled={busy || (i < 0 && targets.length >= 64)}
+                  data-failed={outcome && !outcome.ok}
+                  onClick={() => {
+                    setTargets(i < 0 ? [...targets, name] : targets.filter((v) => v !== name));
+                    setResult(undefined);
+                  }}
+                >
+                  <span>
+                    <i />
+                    <b>{name}</b>
+                  </span>
+                  <small>
+                    {outcome
+                      ? outcome.ok
+                        ? "Received"
+                        : "Failed"
+                      : i < 0
+                        ? "Add to run"
+                        : busy
+                          ? "Reading…"
+                          : `Batch ${Math.floor(i / 4) + 1}`}
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <div className="at-editors">
+        <Field label={`${tool} · arguments`}>
+          <TextArea
+            disabled={busy}
+            mono
+            value={args}
+            rows={3}
+            onChange={(v) => {
+              setResult(undefined);
+              setArgs(v);
+            }}
+          />
+        </Field>
+        {(mode === "jq" || mode === "Query") && (
+          <Field
+            label={
+              mode === "Query"
+                ? "Query · where, groupBy, aggregate, field, orderBy, select, limit"
+                : "jq · sort_by(.bytes | tonumber) | reverse | .[:10]"
+            }
+          >
+            <TextArea
+              disabled={busy}
+              mono
+              rows={3}
+              value={query}
+              onChange={(v) => {
+                setResult(undefined);
+                setQuery(v);
+              }}
+            />
+          </Field>
+        )}
+      </div>
+      {mode === "Visual" && (
+        <fieldset disabled={busy}>
+          <Builder
+            value={draft}
+            update={(v) => {
+              setDraft(v);
+              setResult(undefined);
+            }}
+          />
+        </fieldset>
+      )}
+      <div className="ax-summary">
+        <span>
+          {targets.length} selected · {status.tools.length} reads available
+        </span>
+        <a className="ax-link" href={builder ? "#/parallel-execution" : "#/query-builder"}>
+          {builder ? "Parallel Execution" : "Build a query"} <ArrowRight size={14} />
+        </a>
+        <a className="ax-link" href="#/result-explorer">
+          Explore latest results <ArrowRight size={14} />
+        </a>
+      </div>
+      {error && (
+        <MonitorNote tone="bad" role="alert">
+          {error}
+        </MonitorNote>
+      )}
+      {result && (
+        <div className="at-receipts" aria-live="polite">
+          <span>
+            {result.results.filter((r) => r.ok).length} of {result.results.length} received
+          </span>
+          {result.results.map((item) => (
+            <i key={item.device} data-ok={item.ok} title={item.device} />
+          ))}
+        </div>
+      )}
+      {!targets.length && (builder || !names.length) && (
+        <MonitorEmpty
+          compact
+          title={names.length ? "Choose routers to compare" : "No enabled routers"}
+        />
+      )}
+      <div className="at-fleet">
+        {targets.map((name) => {
+          const response = result?.results.find((r) => r.device === name);
+          return (
+            <article key={name}>
+              <h3>
+                {name}
+                <StatusBadge tone={response ? (response.ok ? "good" : "bad") : "default"}>
+                  {response ? (response.ok ? "Received" : "Failed") : busy ? "Reading" : "Ready"}
+                </StatusBadge>
+              </h3>
+              {response && <Receipt value={response.error ?? response.value} />}
+            </article>
+          );
+        })}
+      </div>
+    </>
+  );
+}

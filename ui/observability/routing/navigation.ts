@@ -1,3 +1,5 @@
+import { atlasPages } from "./atlas-pages";
+import type { AtlasId } from "./atlas-pages";
 import { NAVIGATION_SECTIONS, PAGE_SEARCH_TERMS } from "./navigation-sections";
 
 import { memoryPages } from "./memory-pages";
@@ -22,6 +24,7 @@ export type RootViewId =
   | "http-proxy"
   | "wireguard-users"
   | "atlas"
+  | AtlasId
   | "recovery-lab"
   | "flight-recorder"
   | "service-routing"
@@ -129,6 +132,7 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     label: "RouterOS Atlas",
     sub: "Manuals, release changes, hardware comparisons, fleet reads and credentials",
   },
+  ...atlasPages,
   {
     id: "recovery-lab",
     label: "Recovery Lab",

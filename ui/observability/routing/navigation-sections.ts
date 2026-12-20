@@ -1,3 +1,4 @@
+import { atlasSections } from "./atlas-pages";
 import type { ViewId } from "./navigation";
 
 interface Topic {
@@ -35,6 +36,7 @@ const sections: Omit<NavigationSection, "views">[] = [
       { label: "Connectivity", views: ["fabric", "capsman", "service-routing"] },
     ],
   },
+  ...atlasSections,
   {
     id: "users-vpn",
     label: "Users & VPN",

@@ -12,6 +12,9 @@ import { PinBoard, usePinShortcuts } from "../components/navigation/pinned-navig
 import { createPortal } from "react-dom";
 import {
   Activity,
+  BookOpen,
+  Workflow,
+  ShieldCheck,
   Archive,
   Waypoints,
   Layers,
@@ -57,6 +60,9 @@ export const SIDEBAR_COLLAPSED_KEY = "mt-sidebar-collapsed";
 
 /** One icon per navigation group, used by the rail and the breadcrumb. */
 export const GROUP_ICONS: Record<string, LucideIcon> = {
+  intelligence: BookOpen,
+  fleet: Workflow,
+  governance: ShieldCheck,
   monitoring: Activity,
   network: Network,
   "users-vpn": Users,

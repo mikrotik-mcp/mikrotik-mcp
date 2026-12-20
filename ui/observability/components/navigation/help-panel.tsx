@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { HelpCircle } from "lucide-react";
+import { mapAtlasPages } from "../../routing/atlas-pages";
 import { rootView } from "../../routing/navigation";
 import type { ViewId, RootViewId } from "../../routing/navigation";
 /**
@@ -24,6 +25,7 @@ const HELP: Record<RootViewId, { what: string; tips: string[] }> = {
       "Results are cached for five minutes; partial failures for thirty seconds. Provider claims are not identity or routing evidence.",
     ],
   },
+  ...mapAtlasPages((page) => ({ what: page.sub, tips: [page.tip] })),
   atlas: {
     what: "Explore a local RouterOS reference, compare releases and read across your fleet.",
     tips: [
