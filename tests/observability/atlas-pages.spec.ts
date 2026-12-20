@@ -147,6 +147,16 @@ const renderPage = async (id: keyof typeof atlasRoutes) =>
 const choose = async (selector: string, index = 0) =>
   act(async () => host.querySelectorAll<HTMLButtonElement>(selector)[index].click());
 
+test("directory filters preserve the exact links for each family", async () => {
+  await act(async () => root.render(h(Atlas, {})));
+  await click("Fleet Operations");
+  expect(
+    [...host.querySelectorAll(".ax-directory a")].map((el) => el.getAttribute("href")),
+  ).toEqual(["#/parallel-execution", "#/query-builder", "#/result-explorer"]);
+  await click("All tools");
+  expect(host.querySelectorAll(".ax-directory a")).toHaveLength(14);
+});
+
 test("offline comparison swaps the draft without dispatching it", async () => {
   vi.mocked(api).mockImplementation(async (path) =>
     path.endsWith("status") ? { ...status, library: false } : settings,

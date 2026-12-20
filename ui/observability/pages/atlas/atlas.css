@@ -1688,3 +1688,51 @@
 .ax-marks [data-ok="true"]:before {
   background: var(--sig);
 }
+.ax-directory header {
+  display: flex;
+  flex-direction: column;
+}
+.ax-blueprint {
+  margin-top: auto;
+  display: grid;
+  place-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+.ax-blueprint .ax-art {
+  position: static;
+  transform: none;
+  width: 100%;
+  height: auto;
+  max-height: 120px;
+  filter: none;
+}
+.ax-blueprint strong {
+  font: 12px var(--font-mt);
+  color: var(--ink);
+}
+.ax-directory > section:not([data-family="intelligence"]) .ax-blueprint svg {
+  max-height: 74px;
+}
+@container (max-width:850px) {
+  .ax-blueprint {
+    display: none;
+  }
+}
+@container (max-width:500px) {
+  .ax-title h2 {
+    max-width: 62%;
+    font-size: clamp(21px, 6.6cqw, 26px);
+  }
+  .ax-art {
+    width: 42%;
+    right: -3%;
+    top: 7px;
+  }
+  .ax-counts button {
+    padding: 10px;
+  }
+  .ax-counts button div {
+    gap: 0;
+  }
+}

@@ -206,7 +206,12 @@ function Preview({ draft }: { draft: typeof initialQuery }) {
   const body = buildQuery(draft);
   const parsed = querySchema.safeParse(body);
   const stages = [
-    ["Filter", draft.where.length ? `${draft.where.length} rules` : "All rows"],
+    [
+      "Filter",
+      draft.where.length
+        ? `${draft.where.length} ${draft.where.length === 1 ? "rule" : "rules"}`
+        : "All rows",
+    ],
     [
       "Group",
       draft.aggregate
@@ -214,7 +219,7 @@ function Preview({ draft }: { draft: typeof initialQuery }) {
         : "No grouping",
     ],
     ["Sort", draft.orderBy ? `${draft.orderBy} ${draft.direction}` : "Original order"],
-    ["Output", `${draft.limit} rows max`],
+    ["Output", `${draft.limit} ${Number(draft.limit) === 1 ? "row" : "rows"} max`],
   ];
   function sample() {
     if (!parsed.success)
@@ -473,7 +478,10 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
             <div className="ax-hub">
               <Server size={32} />
               <b>MCP</b>
-              <span>{Math.ceil(targets.length / 4)} batches</span>
+              <span>
+                {Math.ceil(targets.length / 4)}{" "}
+                {targets.length > 0 && targets.length <= 4 ? "batch" : "batches"}
+              </span>
               <small>4 at a time</small>
             </div>
             <div className="ax-lanes">

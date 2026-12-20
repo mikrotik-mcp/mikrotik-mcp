@@ -35,39 +35,82 @@ function stateFor(view: AtlasPage, status: Status, settings?: AtlasSettings) {
 }
 
 function Directory({ status, settings }: { status: Status; settings?: AtlasSettings }) {
+  const [group, setGroup] = useState("all");
+  const [preview, setPreview] = useState<AtlasPage>();
   return (
     <div className="ax-directory">
-      {atlasSections.map((section, i) => (
-        <section key={section.id} data-family={section.id}>
-          <header>
-            <small>
-              0{i + 1} / {section.id}
-            </small>
-            <h3>{section.label}</h3>
-            <span>{section.description}</span>
-          </header>
-          {atlasPages
-            .filter((v) => v.group === section.id)
-            .map((page) => {
-              const state = stateFor(page, status, settings);
-              return (
-                <a key={page.id} href={`#/${page.id}`}>
-                  <page.icon size={22} />
-                  <div>
-                    <b>{page.label}</b>
-                    <small>{page.sub}</small>
-                    <span
-                      data-off={["Module off", "Off", "Offline", "Unavailable"].includes(state)}
+      <div className="ax-tabs" aria-label="Filter tool groups">
+        {[{ id: "all", label: "All tools" }, ...atlasSections].map(({ id, label }) => (
+          <button
+            type="button"
+            key={id}
+            aria-pressed={group === id}
+            onClick={() => {
+              setGroup(id);
+              setPreview(undefined);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {atlasSections.map(
+        (section, i) =>
+          (group === "all" || group === section.id) && (
+            <section key={section.id} data-family={section.id}>
+              <header>
+                <small>
+                  0{i + 1} / {section.id}
+                </small>
+                <h3>{section.label}</h3>
+                <span>{section.description}</span>
+                <div className="ax-blueprint">
+                  <Illustration
+                    id={
+                      preview?.group === section.id
+                        ? preview.id
+                        : section.id === "governance"
+                          ? "approval-center"
+                          : section.id === "fleet"
+                            ? "query-builder"
+                            : "command-explorer"
+                    }
+                  />
+                  <strong>
+                    {preview?.group === section.id
+                      ? preview.label
+                      : `${section.topics[0].views.length} tools`}
+                  </strong>
+                </div>
+              </header>
+              {atlasPages
+                .filter((v) => v.group === section.id)
+                .map((page) => {
+                  const state = stateFor(page, status, settings);
+                  return (
+                    <a
+                      key={page.id}
+                      href={`#/${page.id}`}
+                      onMouseEnter={() => setPreview(page)}
+                      onFocus={() => setPreview(page)}
                     >
-                      {state}
-                    </span>
-                  </div>
-                  <ArrowUpRight size={15} />
-                </a>
-              );
-            })}
-        </section>
-      ))}
+                      <page.icon size={22} />
+                      <div>
+                        <b>{page.label}</b>
+                        <small>{page.sub}</small>
+                        <span
+                          data-off={["Module off", "Off", "Offline", "Unavailable"].includes(state)}
+                        >
+                          {state}
+                        </span>
+                      </div>
+                      <ArrowUpRight size={15} />
+                    </a>
+                  );
+                })}
+            </section>
+          ),
+      )}
     </div>
   );
 }
