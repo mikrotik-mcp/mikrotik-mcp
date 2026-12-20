@@ -6,7 +6,7 @@ import { PanelScrollArea } from "./dashboard-scroll";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
-import { parseRecords } from "../../src/core/routeros-parse";
+import { parseRecords, unionColumns } from "../../src/core/routeros-parse";
 import { DetailList, RowDrawer, RowMenu, RowMore, SearchInput } from "./kit";
 
 /** Numbers sort as numbers ("10" after "9"), everything else as text. */
@@ -27,8 +27,14 @@ export function hasRecords(output: string): boolean {
   return parseRecords(output).rows.length > 0;
 }
 
-export function RecordTable({ output }: { output: string }): ReactNode {
-  const parsed = useMemo(() => parseRecords(output), [output]);
+export function RecordTable({ output }: { output: string | Record<string, string>[] }): ReactNode {
+  const parsed = useMemo(
+    () =>
+      typeof output === "string"
+        ? parseRecords(output)
+        : { columns: unionColumns(output), rows: output },
+    [output],
+  );
   const [sort, setSort] = useState<{ column: string; down: boolean } | null>(null);
   const [filter, setFilter] = useState("");
   const [open, setOpen] = useState<number | null>(null);

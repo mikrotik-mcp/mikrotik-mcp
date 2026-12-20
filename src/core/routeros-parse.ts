@@ -312,7 +312,7 @@ const UNNUMBERED_FLAGS_LINE = /^\s*[A-Z][A-Za-z]*\s+[A-Za-z][\w.-]*=/;
 const LEADING_FLAGS = /^([A-Z][A-Za-z]*)(?=\s|$)/;
 
 /** Build the ordered union of keys seen across rows (first-seen order). */
-function unionColumns(rows: Record<string, string>[]): string[] {
+export function unionColumns(rows: Record<string, string>[]): string[] {
   const seen = new Set<string>();
   const cols: string[] = [];
   for (const row of rows) {
