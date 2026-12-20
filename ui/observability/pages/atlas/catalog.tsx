@@ -1,6 +1,9 @@
 import { useEffectEvent, useEffect, useState, useRef } from "react";
 import { CircuitBoard, Search, ArrowRight, ArrowLeft } from "lucide-react";
 import { Reader, SourceLink } from "./reader";
+import { KnowledgeReader, CollectionIcon, TopicIcon } from "./knowledge";
+import { NetworkBook } from "./network-book";
+import { KnowledgeSync } from "./knowledge-updates";
 import { Field, NumberInput, Select, TextInput } from "../../kit";
 import {
   MonitorButton,
@@ -56,12 +59,7 @@ const suggestions: Record<string, string[]> = {
   recommend: ["", "CCR", "RB5009"],
 };
 function Evidence({ data, open }: { data: Results; open: (id: string) => void }) {
-  if (
-    data.rows.length &&
-    ["manual", "page", "examples", "warnings", "properties", "dude", "videos"].includes(
-      data.section,
-    )
-  )
+  if (data.rows.length && ["page", "properties", "dude", "videos"].includes(data.section))
     return <Reader data={data} open={open} />;
   if (data.section === "history")
     return (
@@ -210,11 +208,20 @@ function Evidence({ data, open }: { data: Results; open: (id: string) => void })
   );
 }
 
-export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
+export function Catalog({
+  view,
+  status,
+  reload,
+}: {
+  view: AtlasPage;
+  status: Status;
+  reload: number;
+}) {
   const [section, setSection] = useState<string>(view.collections[0] ?? "manual");
   const connected = status.enabled && status.library;
   const needsVersions = ["diff", "changes", "upgrade"].includes(section);
   const hardware = view.id === "hardware-explorer";
+  const knowledge = view.id === "knowledge-base";
   const [q, setQ] = useState(suggestions[section]?.[0] ?? "");
   const [versions, setVersions] = useState<string[]>([]);
   const [from, setFrom] = useState(connected ? "" : "7.25.2"),
@@ -311,7 +318,19 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
   return (
     <>
       {view.id === "command-explorer" && <CommandMap pick={pick} />}
-      <section className="ax-search">
+      <section className={knowledge ? "kb-cover" : "ax-search"}>
+        {knowledge && (
+          <>
+            <NetworkBook
+              topic={<TopicIcon topic={q} size={24} />}
+              collection={<CollectionIcon section={section} size={24} />}
+            />
+            <div className="ax-title kb-title">
+              <h2>{view.label}</h2>
+              <p>{view.sub}</p>
+            </div>
+          </>
+        )}
         {view.collections.length > 1 && (
           <div className="ax-tabs">
             {view.collections.map((v) => (
@@ -323,9 +342,10 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
                   if (section === v) return;
                   reset();
                   setSection(v);
-                  setQ(suggestions[v]?.[0] ?? "");
+                  if (!knowledge || !q.trim()) setQ(suggestions[v]?.[0] ?? "");
                 }}
               >
+                {knowledge && <CollectionIcon section={v} />}
                 {labels[v]}
               </button>
             ))}
@@ -424,7 +444,8 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
                   reset();
                   setQ(v);
                 }}
-                placeholder={hardware ? "All models" : "Search…"}
+                placeholder={hardware ? "All models" : knowledge ? "Search RouterOS…" : "Search…"}
+                maxLength={knowledge ? 180 : undefined}
               />
             </Field>
           )}
@@ -475,6 +496,7 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
             disabled={
               !connected ||
               busy ||
+              (knowledge && !q.trim()) ||
               (section === "diff" && (!from || from === to)) ||
               (needsVersions && !to) ||
               (upgrade && !device)
@@ -492,10 +514,12 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
         </form>
         <div className="at-examples">
           {section !== "hardware" &&
-            suggestions[section]?.map((word) => (
+            suggestions[knowledge ? "manual" : section]?.map((word) => (
               <MonitorButton
                 key={word}
                 size="sm"
+                icon={knowledge && <TopicIcon topic={word} />}
+                aria-pressed={knowledge ? q === word : undefined}
                 onClick={() => {
                   pick(section, word);
                 }}
@@ -504,6 +528,7 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
               </MonitorButton>
             ))}
         </div>
+        {knowledge && connected && <KnowledgeSync reload={reload} onUpdate={() => void run()} />}
       </section>
       {["manual", "videos", "dude"].includes(section) && (!connected || section === "dude") && (
         <TopicIndex section={section} query={q} choose={(word) => pick(section, word)} />
@@ -527,37 +552,45 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
           {error}
         </MonitorNote>
       )}
-      {data && (
-        <>
-          {!data.snapshot && (
-            <div className="at-pages">
-              {pageId && (
-                <MonitorButton size="sm" onClick={() => void run()} icon={<ArrowLeft size={14} />}>
-                  Search results
-                </MonitorButton>
-              )}
-              <span aria-live="polite">
-                {pageId
-                  ? `Page ${pageId}`
-                  : `Showing ${data.rows.length}${data.more ? " · more available" : ""}`}
-              </span>
-              {!!data.offset && (
-                <MonitorButton
-                  size="sm"
-                  onClick={() => void run(Math.max(0, data.offset - size), pageId)}
-                >
-                  Previous
-                </MonitorButton>
-              )}
-              {data.more && (
-                <MonitorButton size="sm" onClick={() => void run(data.offset + size, pageId)}>
-                  Next
-                </MonitorButton>
-              )}
-            </div>
-          )}
-          <Evidence data={data} open={(id) => void run(0, id)} />
-        </>
+      {knowledge && data?.rows.length ? (
+        <KnowledgeReader data={data} size={size} go={(offset) => void run(offset)} />
+      ) : (
+        data && (
+          <>
+            {!data.snapshot && (
+              <div className="at-pages">
+                {pageId && (
+                  <MonitorButton
+                    size="sm"
+                    onClick={() => void run()}
+                    icon={<ArrowLeft size={14} />}
+                  >
+                    Search results
+                  </MonitorButton>
+                )}
+                <span aria-live="polite">
+                  {pageId
+                    ? `Page ${pageId}`
+                    : `Showing ${data.rows.length}${data.more ? " · more available" : ""}`}
+                </span>
+                {!!data.offset && (
+                  <MonitorButton
+                    size="sm"
+                    onClick={() => void run(Math.max(0, data.offset - size), pageId)}
+                  >
+                    Previous
+                  </MonitorButton>
+                )}
+                {data.more && (
+                  <MonitorButton size="sm" onClick={() => void run(data.offset + size, pageId)}>
+                    Next
+                  </MonitorButton>
+                )}
+              </div>
+            )}
+            <Evidence data={data} open={(id) => void run(0, id)} />
+          </>
+        )
       )}
     </>
   );

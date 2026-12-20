@@ -12,6 +12,7 @@ import { Connection, Governance } from "./settings";
 import type { Status } from "./shared";
 import { Illustration } from "./illustrations";
 import "./atlas.css";
+import "./knowledge.css";
 
 function stateFor(view: AtlasPage, status: Status, settings?: AtlasSettings) {
   if (view.group === "governance") {
@@ -25,6 +26,7 @@ function stateFor(view: AtlasPage, status: Status, settings?: AtlasSettings) {
     return enabled[view.id] ? "Enabled" : "Off";
   }
   if (!status.enabled) return "Module off";
+  if (view.group === "intelligence" && status.installing) return "Installing Rosetta";
   return view.group === "intelligence"
     ? status.library
       ? "Connected"
@@ -155,15 +157,22 @@ export function Atlas({ view }: { view?: AtlasPage }) {
       });
     return () => ctrl.abort();
   }, [reload]);
+  useEffect(() => {
+    if (!status?.installing) return;
+    const timer = setTimeout(() => setReload((i) => i + 1), 2000);
+    return () => clearTimeout(timer);
+  }, [status]);
   const connect =
     !!status && (!status.enabled || (!status.library && (!view || family === "intelligence")));
   const active =
     status &&
     (view
       ? stateFor(view, status, settings)
-      : status.library
-        ? "Local database"
-        : "Library offline");
+      : status.installing
+        ? "Installing Rosetta"
+        : status.library
+          ? "Local database"
+          : "Library offline");
   const group = atlasSections.find((s) => s.id === family);
   const controls = settings && status ? { settings, status, refresh } : undefined;
   return (
@@ -195,16 +204,18 @@ export function Atlas({ view }: { view?: AtlasPage }) {
             </MonitorButton>
           </div>
         </div>
-        <div className="ax-title">
-          <div>
-            <span className="ax-caption">{group?.label ?? "MikroTik / RouterOS"}</span>
-            <h2>{view?.label ?? "RouterOS Atlas"}</h2>
-            <p>
-              {view?.sub ?? "Explore RouterOS, run fleet reads and manage access from one place."}
-            </p>
+        {view?.id !== "knowledge-base" && (
+          <div className="ax-title">
+            <div>
+              <span className="ax-caption">{group?.label ?? "MikroTik / RouterOS"}</span>
+              <h2>{view?.label ?? "RouterOS Atlas"}</h2>
+              <p>
+                {view?.sub ?? "Explore RouterOS, run fleet reads and manage access from one place."}
+              </p>
+            </div>
+            <Illustration id={view?.id ?? "atlas"} />
           </div>
-          <Illustration id={view?.id ?? "atlas"} />
-        </div>
+        )}
       </header>
       {error && (
         <MonitorNote tone="bad" role="alert">
@@ -215,7 +226,18 @@ export function Atlas({ view }: { view?: AtlasPage }) {
       {settingsError && (show || family === "governance" || connect) && (
         <MonitorNote tone="warn">Settings unavailable. {settingsError}</MonitorNote>
       )}
+      {connect && status?.enabled && status.installing && (
+        <MonitorNote role="status">
+          Installing and verifying Rosetta. This page will connect automatically.
+        </MonitorNote>
+      )}
+      {connect && status?.enabled && status.installFailed && (
+        <MonitorNote tone="warn" role="alert">
+          Rosetta setup failed. Check the server log and restart to retry, or connect a local file.
+        </MonitorNote>
+      )}
       {connect &&
+        !status?.installing &&
         !show &&
         controls &&
         family !== "governance" &&
@@ -234,9 +256,18 @@ export function Atlas({ view }: { view?: AtlasPage }) {
       {show && controls && <Connection key={settings?.revision} {...controls} />}
       {!status && !error && <span role="status">Loading Atlas…</span>}
       {!view && status && <Directory status={status} settings={settings} />}
-      {view && status && (settings || settingsError) && family === "intelligence" && (
-        <Catalog key={connect ? "offline" : settings?.path} view={view} status={status} />
-      )}
+      {view &&
+        status &&
+        !status.installing &&
+        (settings || settingsError) &&
+        family === "intelligence" && (
+          <Catalog
+            key={connect ? "offline" : settings?.path}
+            view={view}
+            status={status}
+            reload={reload}
+          />
+        )}
       {view &&
         status &&
         family === "fleet" &&

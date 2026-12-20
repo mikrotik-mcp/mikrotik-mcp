@@ -1,6 +1,8 @@
 import { postJson } from "../../services/api";
 export type Status = {
   library: boolean;
+  installing?: boolean;
+  installFailed?: boolean;
   enabled: boolean;
   tools: { name: string; title: string }[];
   devices: {

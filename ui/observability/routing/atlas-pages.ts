@@ -18,7 +18,7 @@ import {
 export const atlasPages = [
   {
     id: "knowledge-base",
-    tip: "Open a result with Read page. Use Examples for scripts or Warnings for caveats.",
+    tip: "Select a result to read it. Switch to Examples or Warnings to keep searching the same topic.",
     label: "Knowledge Base",
     sub: "Search RouterOS manuals, worked examples and warnings.",
     icon: BookOpen,
