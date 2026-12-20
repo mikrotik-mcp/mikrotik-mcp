@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowUpRight,
   ArrowRight,
   ArrowRightLeft,
+  ArrowUpRight,
   BookOpen,
   Cable,
   Clock3,
@@ -653,6 +653,7 @@ function Results({ output }: { output: Output }) {
         <h3 aria-live="polite">
           {count} {count === 1 ? "match" : "matches"}
           {debug && ` in ${debug.n_total_in_workspace} active memories`}
+          {result?.references && ` · ${result.references.matches.length} Rosetta references`}
         </h3>
         {result && (
           <Segmented
@@ -717,6 +718,20 @@ function Results({ output }: { output: Output }) {
       </div>
       {fallback && <MonitorNote tone="warn">{fallback}</MonitorNote>}
       {result && <Policy result={result} />}
+      {result?.references && view === "ranked" && (
+        <details className="glass p-3">
+          <summary className="cursor-pointer">
+            {result.references.source} · Read-only references
+          </summary>
+          {result.references.matches.map((hit) => (
+            <div className="mt-3" key={hit.id}>
+              <b>{hit.title}</b> · {hit.kind}
+              <p>{hit.excerpt}</p>
+              <code>{hit.id}</code>
+            </div>
+          ))}
+        </details>
+      )}
       <div className="rc-box">
         {view === "ranked" && <Ranked output={output} />}
         {view === "compare" && baseline && result && (
