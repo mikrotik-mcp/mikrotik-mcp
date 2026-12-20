@@ -1,15 +1,6 @@
 import { useEffectEvent, useEffect, useState, useRef } from "react";
-import {
-  CircuitBoard,
-  ExternalLink,
-  Search,
-  ArrowRight,
-  ArrowLeft,
-  Play,
-  Braces,
-  Radio,
-  FileText,
-} from "lucide-react";
+import { CircuitBoard, Search, ArrowRight, ArrowLeft } from "lucide-react";
+import { Reader, SourceLink } from "./reader";
 import { Field, NumberInput, Select, TextInput } from "../../kit";
 import {
   MonitorButton,
@@ -22,7 +13,7 @@ import { atlasRead, options } from "./shared";
 import type { Status } from "./shared";
 import type { AtlasPage } from "../../routing/atlas-pages";
 type RecordRow = Record<string, string | number | boolean | null>;
-type Results = {
+export type Results = {
   section: string;
   rows: RecordRow[];
   more: boolean;
@@ -48,7 +39,7 @@ const labels: Record<string, string> = {
   recommend: "Find a model",
 };
 const suggestions: Record<string, string[]> = {
-  manual: ["WireGuard", "Bridge VLAN", "FastTrack", "OSPF"],
+  manual: ["WireGuard", "Bridge VLAN", "FastTrack", "OSPF", "WiFi", "DHCP", "IPsec", "Queues"],
   examples: ["Firewall", "DHCP", "Routing"],
   warnings: ["Bridge", "NAT", "IPsec"],
   properties: ["allowed-address", "mtu", "vlan-id"],
@@ -61,16 +52,14 @@ const suggestions: Record<string, string[]> = {
   benchmarks: ["hAP ax3", "RB5009", "CCR2004"],
   recommend: ["", "CCR", "RB5009"],
 };
-function Link({ url, label }: { url: unknown; label: string }) {
-  if (typeof url !== "string" || !/^https?:\/\//i.test(url)) return null;
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer">
-      {label} <ExternalLink size={12} />
-    </a>
-  );
-}
-
 function Evidence({ data, open }: { data: Results; open: (id: string) => void }) {
+  if (
+    data.rows.length &&
+    ["manual", "page", "examples", "warnings", "properties", "dude", "videos"].includes(
+      data.section,
+    )
+  )
+    return <Reader data={data} open={open} />;
   const max = Math.max(1, ...data.rows.map((r) => Number(r.throughput_mbps ?? r.ram_mb ?? 0)));
   if (data.section === "history")
     return (
@@ -198,8 +187,8 @@ function Evidence({ data, open }: { data: Results; open: (id: string) => void })
                     .join(" · ")}
                 </p>
                 <footer>
-                  <Link url={r.url} label="Product" />
-                  <Link url={r.diagram} label="Block diagram" />
+                  <SourceLink url={r.url} label="Product" />
+                  <SourceLink url={r.diagram} label="Block diagram" />
                 </footer>
               </article>
             );
@@ -207,54 +196,12 @@ function Evidence({ data, open }: { data: Results; open: (id: string) => void })
           return (
             <article key={i}>
               <div className="at-meta">
-                {data.section === "videos" ? (
-                  <span className="ax-time">
-                    <Play size={14} />
-                    {Math.floor(Number(r.seconds) / 60)}m {Math.floor(Number(r.seconds) % 60)}s
-                  </span>
-                ) : data.section === "properties" ? (
-                  <Braces size={16} />
-                ) : data.section === "dude" ? (
-                  <Radio size={16} />
-                ) : (
-                  <FileText size={16} />
-                )}
-                {[
-                  r.menu,
-                  r.type,
-                  r.version,
-                  r.released,
-                  r.chapter,
-                  Number(r.is_breaking) ? "Breaking" : "",
-                ]
+                {[r.version, r.released, Number(r.is_breaking) ? "Breaking" : ""]
                   .filter(Boolean)
                   .join(" · ")}
               </div>
-              <h3>{r.title ?? r.name ?? r.category}</h3>
-              {data.section === "examples" ? (
-                <pre>{r.excerpt}</pre>
-              ) : (
-                <p>
-                  {String(r.excerpt ?? "")
-                    .replace(/^# [^\n]*\n+/, "")
-                    .replace(/^> /gm, "")}
-                </p>
-              )}
-              <footer>
-                {r.id && data.section !== "page" && (
-                  <MonitorButton size="sm" onClick={() => open(String(r.id))}>
-                    Read page
-                  </MonitorButton>
-                )}
-                <Link
-                  url={r.url}
-                  label={
-                    data.section === "videos"
-                      ? `Play at ${Math.floor(Number(r.seconds))}s`
-                      : "Source"
-                  }
-                />
-              </footer>
+              <h3>{r.category}</h3>
+              <p>{r.excerpt}</p>
             </article>
           );
         })}
