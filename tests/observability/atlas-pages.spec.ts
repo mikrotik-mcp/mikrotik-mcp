@@ -174,6 +174,125 @@ test("the changelog distinguishes pending releases from installed article change
   expect(document.querySelector(".kb-releases b")?.textContent).toBe("Installed");
 });
 
+async function showReleases(notes: string[], extra = {}) {
+  const releases = notes.map((text, i) => ({
+    version: `0.12.${notes.length - i}`,
+    notes: text,
+    publishedAt: "2026-12-01T10:00:00Z",
+  }));
+  vi.mocked(api).mockImplementation(async (path) => {
+    if (path.endsWith("status")) return status;
+    if (!path.endsWith("updates")) return settings;
+    return {
+      managed: true,
+      version: releases[0]?.version ?? "0.12.1",
+      available: 0,
+      checkedAt: Date.now(),
+      syncing: false,
+      nextCheck: Date.now() + 86400000,
+      releases,
+      ...extra,
+    };
+  });
+  await renderPage("knowledge-base");
+  vi.mocked(postJson).mockClear(); // The reader searches for WireGuard on mount.
+  await click("Changelog");
+}
+
+const drawerClick = (selector: string) =>
+  act(async () =>
+    document.querySelector<HTMLButtonElement>(`[role="dialog"] ${selector}`)!.click(),
+  );
+
+test("the release timeline follows every version, keeps technical-only builds readable and handles empty notes", async () => {
+  await showReleases([
+    "### Changed\n- **A.** New docs",
+    "## Database Stats\n- **Pages:** 393",
+    "v3",
+    "v4",
+    "v5",
+    "v6",
+    "",
+  ]);
+  const version = () => document.querySelector(".kb-releases strong")?.textContent;
+  expect(version()).toBe("v0.12.7");
+  expect(document.querySelectorAll(".kb-stop")).toHaveLength(5);
+  expect(document.querySelector<HTMLButtonElement>('[aria-label="Newer release"]')?.disabled).toBe(
+    true,
+  );
+  await drawerClick('[aria-label="Older release"]');
+  expect(version()).toBe("v0.12.6");
+  expect(document.querySelector(".kb-log-group")?.textContent).toContain("393");
+  expect(document.querySelector('.kb-releases [role="tablist"]')).toBeNull();
+  expect(document.querySelector(".kb-releases b")).toBeNull();
+  await drawerClick('[aria-label^="View v0.12.3,"]');
+  await drawerClick('[aria-label^="View v0.12.1,"]');
+  expect(version()).toBe("v0.12.1");
+  expect(document.querySelector(".kb-log-empty")?.textContent).toContain("No notes");
+  expect(document.querySelector<HTMLButtonElement>('[aria-label="Older release"]')?.disabled).toBe(
+    true,
+  );
+  expect(document.querySelector(".kb-releases a")?.getAttribute("href")).toBe(
+    "https://github.com/tikoci/rosetta/releases/tag/v0.12.1",
+  );
+  expect(postJson).not.toHaveBeenCalled();
+});
+
+test("changelog splits top-level changes, preserves code and nested lists, and switches to technical tables", async () => {
+  await showReleases([
+    [
+      "## Changes in 0.12.1",
+      "### Changed",
+      "- **New manual.** Details",
+      "  - Inner bullet",
+      "- The `/ip/route` path moved. Follow the new path.",
+      "",
+      "~~~text",
+      "### Fixed",
+      "- **Example.** Not a release",
+      "~~~",
+      "",
+      "### Fixed",
+      "- **New fix.** Fixed body",
+      "",
+      "## Database Stats",
+      "",
+      "| Name | Value |",
+      "| --- | --- |",
+      "| Pages | 393 |",
+      "",
+      "## Build Info",
+      "- **Version:** 7.25.3",
+    ].join("\n"),
+  ]);
+  const root = document.querySelector(".kb-releases")!;
+  expect(root.querySelectorAll("h3")).toHaveLength(2);
+  expect(root.querySelectorAll(".kb-log-entry button[aria-expanded]")).toHaveLength(3);
+  expect(root.querySelectorAll(".kb-log-entry button[aria-expanded=true]")).toHaveLength(1);
+  expect(root.textContent).toContain("Inner bullet");
+  expect(root.textContent).not.toContain("Follow the new path.");
+  expect(root.querySelector("pre")?.textContent).toContain("### Fixed");
+  await drawerClick(".kb-log-tools .monitor-btn");
+  expect(root.textContent).toContain("Follow the new path.");
+  expect(root.textContent).toContain("Fixed body");
+  await drawerClick(".kb-log-tools .monitor-btn");
+  expect(root.querySelectorAll(".kb-log-entry button[aria-expanded=true]")).toHaveLength(0);
+  await drawerClick(".kb-log-entry button");
+  await drawerClick(".kb-log-tools [role=tab]:last-child");
+  expect(root.querySelector("table")?.textContent).toContain("393");
+  expect(root.textContent).toContain("7.25.3");
+  await drawerClick(".kb-log-tools [role=tab]:first-child");
+  expect(root.textContent).toContain("Inner bullet");
+});
+
+test("a failed initial sync still shows the retry schedule and an empty state", async () => {
+  await showReleases([], { error: "Offline" });
+  expect(document.querySelector(".kb-log-state")?.textContent).toContain("Retry");
+  expect(document.querySelector(".kb-changelog [role=alert]")?.textContent).toContain("Offline");
+  expect(document.querySelector(".kb-log-empty")?.textContent).toContain("first successful check");
+  expect(document.querySelector(".kb-rail")).toBeNull();
+});
+
 test("the knowledge reader follows the selected article and keeps its list when changing parts", async () => {
   const page = (excerpt: string) => ({
     section: "page",
