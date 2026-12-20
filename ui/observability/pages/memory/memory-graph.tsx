@@ -6,9 +6,9 @@ import type { Relation } from "../../../../src/memory/types";
 import { tipProps } from "../../kit";
 
 const W = 320;
-const H = 150;
+const H = 190;
 const CX = 150;
-const CY = 75;
+const CY = H / 2;
 /** Neighbours drawn around the entity; the rest are listed, not drawn. */
 export const GRAPH_LIMIT = 6;
 
@@ -23,10 +23,12 @@ function short(name: string, max = 14): string {
 export function RelationGraph({
   entity,
   relations,
+  label = (name) => name,
   onSelect,
 }: {
   entity: string;
   relations: Relation[];
+  label?: (name: string, compact?: boolean) => string;
   onSelect: (name: string) => void;
 }): ReactNode {
   const root = useRef<SVGSVGElement>(null);
@@ -59,7 +61,7 @@ export function RelationGraph({
       at: r.createdAt,
       out,
       x: Math.round(CX + Math.cos(angle) * 110),
-      y: Math.round(CY + Math.sin(angle) * 48),
+      y: Math.round(CY + Math.sin(angle) * 60),
     };
   });
   return (
@@ -68,8 +70,8 @@ export function RelationGraph({
       viewBox={`-20 0 ${W + 20} ${H}`}
       width="100%"
       height={H}
-      role="img"
-      aria-label={`Relations of ${entity}`}
+      role="group"
+      aria-label={`Relations of ${label(entity)}`}
       className="memory-graph kit-tips"
     >
       {nodes.map((n) => (
@@ -85,7 +87,15 @@ export function RelationGraph({
           strokeDasharray={n.out ? "4 4" : undefined}
         />
       ))}
-      <circle cx={CX} cy={CY} r={22} fill="var(--glass-2)" stroke="var(--sig)" />
+      <rect
+        x={CX - 48}
+        y={CY - 16}
+        width={96}
+        height={32}
+        rx={16}
+        fill="var(--background)"
+        stroke="var(--sig)"
+      />
       <text
         x={CX}
         y={CY + 4}
@@ -94,12 +104,14 @@ export function RelationGraph({
         fill="var(--foreground)"
         fontFamily="var(--font-mt)"
       >
-        {short(entity, 8)}
+        {short(label(entity, true))}
       </text>
       {nodes.map((n) => (
         <g
           key={`n-${n.name}-${n.type}`}
           data-node
+          role="button"
+          aria-label={`${n.type} · ${label(n.name)}`}
           style={{ transformOrigin: `${n.x}px ${n.y}px`, cursor: "pointer" }}
           onClick={() => onSelect(n.name)}
           onKeyDown={(e) => {
@@ -109,26 +121,27 @@ export function RelationGraph({
             }
           }}
           {...tipProps(() => ({
-            title: n.name,
+            title: label(n.name),
             sub: n.out ? "outgoing" : "incoming",
             rows: [
               { label: "Relation", value: n.type, color: n.out ? "var(--brand)" : "var(--sig)" },
-              { label: n.out ? "From" : "To", value: entity },
+              { label: n.out ? "From" : "To", value: label(entity) },
               { label: "Added", value: new Date(n.at).toLocaleString("en-US") },
             ],
-            action: { label: `Open ${short(n.name, 20)}`, onClick: () => onSelect(n.name) },
+            action: { label: `Open ${short(label(n.name), 20)}`, onClick: () => onSelect(n.name) },
           }))}
         >
+          <circle cx={n.x} cy={n.y} r={14} fill="transparent" />
           <circle cx={n.x} cy={n.y} r={6} fill={n.out ? "var(--brand)" : "var(--sig)"} />
           <text
             x={n.x}
-            y={n.y > CY ? n.y - 12 : n.y + 22}
+            y={n.y < CY ? n.y - 12 : n.y + 22}
             textAnchor="middle"
             fontSize="10"
             fill="var(--muted-foreground)"
             fontFamily="var(--font-mt)"
           >
-            {short(n.name)}
+            {short(label(n.name, true))}
           </text>
         </g>
       ))}
