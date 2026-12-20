@@ -13,10 +13,10 @@ import { Field, MultiSelect, NumberInput, Select, Switch, TextInput } from "../.
 import { MonitorButton, MonitorNote, StatusBadge } from "../../components/monitoring-ui";
 import { ApprovalsPanel } from "../../components/operations/approvals-panel";
 import type { AtlasSettings, AtlasAction } from "../../../../src/observability/atlas-settings";
+import type { Status } from "./shared";
 import type { AtlasId } from "../../routing/atlas-pages";
 import { PolicyPreview } from "./policy-preview";
 import { atlasRead, options } from "./shared";
-import type { Status } from "./shared";
 
 export type Controls = {
   settings: AtlasSettings;
@@ -348,7 +348,8 @@ function Vault({ settings, refresh }: Editor) {
 function Rotation({ settings, status, refresh }: Controls) {
   const [targets, setTargets] = useState(settings.targets);
   const devices = status.devices.filter((d) => !d.disabled && !d.vault);
-  const add = devices.find((d) => !targets.some((t) => t.device === d.name));
+  const available = devices.filter((d) => !targets.some((t) => t.device === d.name));
+  const add = available.find((d) => !d.requirements?.length) ?? available[0];
   const locked = !!settings.owner && settings.owner !== settings.port;
   return (
     <article>
@@ -380,7 +381,7 @@ function Rotation({ settings, status, refresh }: Controls) {
             <Field label="Router">
               <Select
                 label="Router"
-                options={options(devices.map((d) => d.name))}
+                options={options([device, ...available.map((d) => d.name)])}
                 value={device}
                 onChange={(v) => update({ device: v, username: "" })}
               />
@@ -415,7 +416,8 @@ function Rotation({ settings, status, refresh }: Controls) {
         action={{ kind: "rotation", targets }}
         disabled={
           locked ||
-          targets.some((t) => !t.username) ||
+          (targets.length > 0 && (settings.readOnly || settings.policy.enabled)) ||
+          targets.some((t) => !t.username.trim()) ||
           (!targets.length && !settings.targets.length)
         }
       />
@@ -430,36 +432,84 @@ export function Governance({ id, ...controls }: Controls & { id: AtlasId }) {
   return (
     <div className="ax-settings">
       {rotation ? <Rotation {...controls} /> : <Vault {...controls} />}
-      <article className="ax-devices">
-        <h3>{rotation ? "Last startup rotation" : "Credential sources"}</h3>
-        {controls.status.devices.map((d) => (
-          <div className="ax-checks" key={d.name}>
-            <div>
-              <b>{d.name}</b>
-              <p>
-                {d.pinned ? "SSH pinned" : "No SSH pin"} · {d.api ? "REST on" : "REST off"}
-                {d.disabled ? " · Disabled" : ""}
-              </p>
-              {rotation && (
-                <small className="ax-prereqs">
-                  {d.requirements?.length
-                    ? `Requires ${d.requirements.join(" · ")}`
-                    : "Device prerequisites met"}
-                </small>
-              )}
-            </div>
+      <Inventory devices={controls.status.devices} rotation={rotation} />
+    </div>
+  );
+}
+
+function Inventory({ devices, rotation }: { devices: Status["devices"]; rotation: boolean }) {
+  const [filter, setFilter] = useState("All");
+  const matches = (d: Status["devices"][number]) => (rotation ? !d.requirements?.length : d.vault);
+  const count = devices.filter(matches).length;
+  const yes = rotation ? "Checks passed" : "KeePass",
+    no = rotation ? "Needs setup" : "Device config";
+  const list = filter === "All" ? devices : devices.filter((d) => matches(d) === (filter === yes));
+  const pct = devices.length ? Math.round((count * 100) / devices.length) : 0;
+  return (
+    <article className="ax-devices">
+      <h3>{rotation ? "Device prerequisites" : "Credential sources"}</h3>
+      <div className="ax-inventory">
+        <div
+          role="img"
+          aria-label={`${count} of ${devices.length} · ${yes}`}
+          className="ax-dial"
+          style={{ "--coverage": `${pct}%` } as React.CSSProperties}
+        >
+          <span>
+            {count}
+            <small>/ {devices.length}</small>
+          </span>
+        </div>
+        <div>
+          <b>{yes}</b>
+          <p>
+            {rotation
+              ? "Device checks only. The server verifies access and account details on review."
+              : "The source identifies how the server loads credentials. Passwords stay on the server."}
+          </p>
+        </div>
+      </div>
+      <div className="ax-tabs">
+        {["All", yes, no].map((key) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={key === filter}
+            onClick={() => setFilter(key)}
+          >
+            {key} · {key === "All" ? devices.length : key === yes ? count : devices.length - count}
+          </button>
+        ))}
+      </div>
+      {list.length === 0 && <p>No routers in this selection.</p>}
+      {list.map((d) => (
+        <div key={d.name} className="ax-device">
+          <div className="ax-summary">
+            <b>{d.name}</b>
             <StatusBadge tone={(rotation ? d.rotatedAt : d.vault) ? "good" : "default"}>
               {rotation
                 ? d.rotatedAt
-                  ? new Date(d.rotatedAt).toLocaleString()
+                  ? `Rotated ${new Date(d.rotatedAt).toLocaleString()}`
                   : "No rotation"
                 : d.vault
                   ? "KeePass"
                   : "Device config"}
             </StatusBadge>
           </div>
-        ))}
-      </article>
-    </div>
+          <div className="ax-marks">
+            <span data-ok={d.pinned}>{d.pinned ? "SSH pinned" : "No SSH pin"}</span>
+            <span data-ok={d.api}>{d.api ? "REST on" : "REST off"}</span>
+            {d.disabled && <span>Disabled</span>}
+          </div>
+          {rotation && (
+            <small className="ax-prereqs">
+              {d.requirements?.length
+                ? `Requires ${d.requirements.join(" · ")}`
+                : "Device prerequisites met"}
+            </small>
+          )}
+        </div>
+      ))}
+    </article>
   );
 }
