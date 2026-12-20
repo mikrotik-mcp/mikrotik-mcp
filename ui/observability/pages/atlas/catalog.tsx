@@ -8,6 +8,7 @@ import {
   MonitorEmpty,
   StatusBadge,
 } from "../../components/monitoring-ui";
+import { TopicIndex } from "./topics";
 import { CommandMap } from "./command";
 import { atlasRead, options } from "./shared";
 import type { Status } from "./shared";
@@ -467,6 +468,9 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
           ))}
         </div>
       </section>
+      {["manual", "videos", "dude"].includes(section) && (!connected || section === "dude") && (
+        <TopicIndex section={section} query={q} choose={(word) => pick(section, word)} />
+      )}
       {upgrade && (
         <MonitorNote>
           Checks the latest saved export.{" "}

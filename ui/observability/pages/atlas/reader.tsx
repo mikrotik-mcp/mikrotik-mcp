@@ -79,6 +79,28 @@ export function Reader({ data, open }: { data: Results; open: (id: string) => vo
           {example && <CopyButton text={text} label="Copy example" />}
         </div>
         <h3>{row.title ?? row.name}</h3>
+        {video && (
+          <div className="ax-reel">
+            <div className="ax-summary">
+              <b>{row.chapter || "Transcript"}</b>
+              <span>
+                Match {chosen + 1} / {rows.length}
+              </span>
+            </div>
+            <div>
+              {rows.map((entry, i) => (
+                <button
+                  type="button"
+                  key={i}
+                  onClick={() => setChosen(i)}
+                  aria-pressed={i === chosen}
+                  aria-label={`Playhead ${i + 1} · ${time(entry.seconds)}`}
+                  title={`${entry.title} · ${time(entry.seconds)}`}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         {example ? <pre>{text}</pre> : <BlockMarkdown text={text.replace(/^# [^\n]*\n+/, "")} />}
         <footer>
           {!!row.id && listing && (

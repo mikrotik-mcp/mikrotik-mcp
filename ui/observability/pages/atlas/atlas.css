@@ -984,3 +984,120 @@
     border-bottom: 1px solid var(--line);
   }
 }
+.ax-index {
+  display: grid;
+  gap: 14px;
+}
+.ax-index h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ax-index > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ax-index[data-mode="videos"] > div {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ax-index[data-mode="dude"] > div {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px;
+}
+.ax-topic {
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background:
+    linear-gradient(140deg, color-mix(in srgb, var(--shade) 9%, transparent), transparent 80%),
+    var(--card);
+  border-radius: 14px;
+  padding: 17px;
+  border: 1px solid var(--line);
+}
+.ax-topic[data-selected="true"] {
+  border-color: var(--shade);
+}
+.ax-topic > button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  letter-spacing: -0.03em;
+}
+.ax-topic > button svg {
+  color: var(--shade);
+  flex: none;
+}
+.ax-topic > button svg:last-child {
+  margin-left: auto;
+}
+.ax-topic p {
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.ax-topic div {
+  display: flex;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 5px;
+}
+.ax-topic div button {
+  color: var(--text-secondary);
+  font: 12px/1.6 var(--font-mt);
+}
+.ax-topic div button:hover,
+.ax-topic [aria-pressed="true"],
+.ax-topic > button:hover {
+  color: var(--shade);
+}
+@container (min-width:950px) {
+  .ax-index[data-mode="dude"] .ax-topic:not(:last-child):after {
+    content: "";
+    position: absolute;
+    top: 27px;
+    right: -20px;
+    width: 20px;
+    border-top: 1px dashed var(--shade);
+  }
+}
+@container (max-width:950px) {
+  .ax-index:is([data-mode]) > div {
+    grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  }
+}
+.ax-reel {
+  display: grid;
+  gap: 8px;
+  font: 12px var(--font-mt);
+  color: var(--text-secondary);
+}
+.ax-reel > div:last-child {
+  display: flex;
+  gap: 4px;
+}
+.ax-reel button {
+  height: 28px;
+  flex: 1;
+  background: repeating-linear-gradient(90deg, var(--stroke) 0 2px, transparent 2px 6px);
+  border-bottom: 3px solid var(--stroke);
+}
+.ax-reel button:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint);
+  border-color: var(--ink);
+}
+.at .ax-reader[data-kind="videos"] article {
+  background: radial-gradient(ellipse at 100% 0%, var(--tint), transparent 70%);
+}
+.at .ax-reader[data-kind="videos"] footer a {
+  background: var(--tint);
+  padding: 10px 16px;
+  border: 1px solid var(--ink);
+  border-radius: 24px;
+}
