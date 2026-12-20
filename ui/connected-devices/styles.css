@@ -30,13 +30,14 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    13px/1.5 system-ui,
+    13px/1.5 Estedad,
+    system-ui,
     -apple-system,
     "Segoe UI",
     sans-serif;
 }
 .mono {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: Estedad, ui-monospace, "SF Mono", Menlo, monospace;
 }
 .muted {
   color: var(--text-dim);
@@ -116,7 +117,7 @@ body {
   white-space: nowrap;
 }
 .cell.mac {
-  font-family: ui-monospace, monospace;
+  font-family: Estedad, ui-monospace, monospace;
   font-size: 11.5px;
   color: var(--text-dim);
 }

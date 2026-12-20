@@ -28,7 +28,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    13px/1.5 system-ui,
+    13px/1.5 Estedad,
+    system-ui,
     -apple-system,
     "Segoe UI",
     sans-serif;

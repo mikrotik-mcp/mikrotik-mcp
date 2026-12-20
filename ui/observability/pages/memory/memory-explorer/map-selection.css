@@ -17,7 +17,8 @@
 }
 .mx-profile h3 {
   font:
-    650 18px/1.26 "Memory Inter",
+    650 18px/1.26 Estedad,
+    "Memory Inter",
     sans-serif;
   color: var(--foreground);
   letter-spacing: -0.03em;

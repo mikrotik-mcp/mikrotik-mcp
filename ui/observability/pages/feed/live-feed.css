@@ -137,7 +137,7 @@
 }
 .call-journal.jt {
   container: calls / inline-size;
-  --font-mt: "Memory Mono", monospace;
+  --font-mt: Estedad, "Memory Mono", monospace;
   --density: 90px;
   padding: 14px 16px 8px;
 }

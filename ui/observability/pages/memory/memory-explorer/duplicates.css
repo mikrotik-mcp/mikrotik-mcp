@@ -253,7 +253,8 @@
   letter-spacing: normal;
   text-transform: none;
   font:
-    500 12px "Memory Inter",
+    500 12px Estedad,
+    "Memory Inter",
     sans-serif;
 }
 .du-side input {

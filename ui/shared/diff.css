@@ -34,7 +34,8 @@
   background: var(--diff-canvas);
   color: var(--diff-fg);
   font:
-    12px/1.65 ui-monospace,
+    12px/1.65 Estedad,
+    ui-monospace,
     SFMono-Regular,
     Consolas,
     monospace;

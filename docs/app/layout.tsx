@@ -9,21 +9,22 @@ import "./global.css";
 export { siteMetadata as metadata } from "@root/lib/metadata";
 
 const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
-const display = Manrope({ subsets: ["latin"], variable: "--font-display" });
+const display = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
 
 const mono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
+  variable: "--font-jetbrains",
 });
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${inter.className} ${mono.variable} ${display.variable}`}
+      className={`${inter.variable} ${mono.variable} ${display.variable}`}
       suppressHydrationWarning
     >
       <body className="flex flex-col min-h-screen">

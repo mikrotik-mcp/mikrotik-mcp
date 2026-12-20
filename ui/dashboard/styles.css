@@ -20,8 +20,8 @@
   --mt-bad: #f87171;
   --mt-radius: var(--border-radius-md, 14px);
   --mt-radius-sm: var(--border-radius-sm, 9px);
-  --mt-mono: var(--font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace);
-  --mt-sans: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  --mt-mono: Estedad, var(--font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace);
+  --mt-sans: Estedad, var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
   color-scheme: dark light;
 }
 

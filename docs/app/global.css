@@ -3,7 +3,13 @@
 @import "fumadocs-ui/css/preset.css";
 @import "fumadocs-ui/css/shadcn.css";
 
+@import "../../ui/shared/estedad.css";
+
 :root {
+  --font-sans: Estedad, var(--font-inter), sans-serif;
+  --font-display: Estedad, var(--font-manrope);
+  --font-mono: Estedad, var(--font-jetbrains);
+  font-family: var(--font-sans);
   --fd-layout-width: 1536px;
   --color-fd-background: #f7f9fa;
   --color-fd-foreground: #192a35;

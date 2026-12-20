@@ -16,8 +16,8 @@
 
 /* Keep the reference layout and type hierarchy, using the dashboard's theme and controls. */
 .memory-workspace {
-  --font-mt: "Memory Mono", monospace;
-  font-family: "Memory Inter", system-ui, sans-serif;
+  --font-mt: Estedad, "Memory Mono", monospace;
+  font-family: Estedad, "Memory Inter", system-ui, sans-serif;
 }
 .memory-tools {
   display: flex;
@@ -54,7 +54,8 @@
 }
 .mx-view .monitor-panel .monitor-panel-title {
   font:
-    650 20px/1.3 "Memory Inter",
+    650 20px/1.3 Estedad,
+    "Memory Inter",
     sans-serif;
   letter-spacing: -0.035em;
   color: var(--foreground);
@@ -111,7 +112,8 @@
 }
 .mx-view .monitor-strip .monitor-metric-label {
   font:
-    500 10px/1.3 "Memory Inter",
+    500 10px/1.3 Estedad,
+    "Memory Inter",
     sans-serif;
   color: var(--text-secondary);
   letter-spacing: 0.14em;

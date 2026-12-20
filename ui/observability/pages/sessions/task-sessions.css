@@ -308,14 +308,6 @@
     color: var(--text-secondary);
   }
 }
-@font-face {
-  font-family: Estedad;
-  src: url("../../../../deployments/portal/crates/gateway/central/fonts/estedad-9fe77153.woff2")
-    format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
-}
 @layer components {
   .ts-page {
     --ts-blue: var(--entity-8);
@@ -953,7 +945,9 @@
     font: 550 16px var(--font-mt);
   }
   .ts-life time span {
-    font: 400 11px system-ui;
+    font:
+      400 11px Estedad,
+      system-ui;
     color: var(--text-secondary);
   }
   .ts-ribbon {

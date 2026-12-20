@@ -1,3 +1,5 @@
+@import "./estedad.css";
+
 /* Unlayered, scoped overrides unify the legacy view styles without leaking into
    the host. Host theme tokens always win; no remote fonts or assets are loaded. */
 html[data-mcp-view] {
@@ -15,9 +17,9 @@ html[data-mcp-view] {
   --mt-bad: #f18b94;
   --mt-radius: 16px;
   --mt-radius-sm: 10px;
-  --mt-sans: var(--font-sans, "Avenir Next", "Segoe UI", sans-serif);
-  --mt-display: var(--font-sans, "Avenir Next", "Segoe UI", sans-serif);
-  --mt-mono: var(--font-mono, "SFMono-Regular", Consolas, monospace);
+  --mt-sans: Estedad, var(--font-sans, "Avenir Next", "Segoe UI", sans-serif);
+  --mt-display: Estedad, var(--font-sans, "Avenir Next", "Segoe UI", sans-serif);
+  --mt-mono: Estedad, var(--font-mono, "SFMono-Regular", Consolas, monospace);
   /* Aliases used by the connected-devices and AAA views. */
   --bg: var(--mt-bg);
   --surface: var(--mt-surface);

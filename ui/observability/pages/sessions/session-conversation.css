@@ -55,7 +55,9 @@
   .sc-message button {
     margin-left: auto;
     color: var(--text-secondary);
-    font: 500 12px system-ui;
+    font:
+      500 12px Estedad,
+      system-ui;
     cursor: pointer;
     border-radius: 8px;
     padding: 6px 9px;

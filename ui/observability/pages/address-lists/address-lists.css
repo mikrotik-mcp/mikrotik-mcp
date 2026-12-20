@@ -417,7 +417,8 @@
 .patch-family,
 .patch-lists legend span {
   font:
-    11px ui-monospace,
+    11px Estedad,
+    ui-monospace,
     monospace;
   color: var(--atlas-blue);
 }
@@ -496,7 +497,8 @@
   display: block;
   padding: 6px 12px 12px;
   font:
-    11px ui-monospace,
+    11px Estedad,
+    ui-monospace,
     monospace;
 }
 .patch-source::after {
@@ -541,7 +543,8 @@
 }
 .patch-chips small {
   font:
-    10px ui-monospace,
+    10px Estedad,
+    ui-monospace,
     monospace;
   border-left: 1px solid var(--border);
   padding-left: 6px;
