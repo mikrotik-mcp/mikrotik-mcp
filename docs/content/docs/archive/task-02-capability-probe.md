@@ -168,7 +168,7 @@ No new command.
 
 - **An unknown capability never blocks.** Every predicate passes when the relevant
   fact was not probed (no version, empty board, `probedAt === 0`, `wirelessStack:
-"none"`). Failing closed on a probe that did not answer would break tools on
+  "none"`). Failing closed on a probe that did not answer would break tools on
   devices that work fine — the probe is an optimisation, not an authority. Phase 2's
   handler-side guard inherits this and must not tighten it.
 - **`unmetReasons` returns ALL failures, not the first.** `explainUnmet` joins them.
@@ -178,7 +178,7 @@ No new command.
   `X` cannot serve its menu; counting it would reintroduce the exact failure this
   feature removes.
 - **`maxVersion` is exclusive**, `minVersion` inclusive — so `{minVersion: "7.13",
-maxVersion: "8.0"}` reads naturally as "the 7.x line from 7.13".
+  maxVersion: "8.0"}` reads naturally as "the 7.x line from 7.13".
 - Wireless stack detection prefers `wifi` over `wireless` when both answer, since a
   v7 device can retain the legacy menu for compatibility.
 

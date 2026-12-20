@@ -385,7 +385,7 @@ Claude trailers, conventional-commit message.
   `summariseRadioSamples` grouping helper) + `capsman-sampler.ts` (slow 5-min sampler
   reusing `fetchCapsmanState`/`capsmanOverview`, skips MAC-Telnet, memoises no-wireless
   devices in `noCapsman` exactly like usage-sampler's `noUserManager`) + `GET
-/api/capsman/trends` route + open/start/close wiring in the dashboard. 4 store tests.
+  /api/capsman/trends` route + open/start/close wiring in the dashboard. 4 store tests.
   Gate green (no new tools -> no `gen`; no UI change -> build:ui deferred). Still TODO
   (iter B): §5.6 trend graphs in `capsman.tsx` + Raycast `capsman` browse/audit commands
   - Raycast `tsc --noEmit`, then tick the Phase 6 boxes.

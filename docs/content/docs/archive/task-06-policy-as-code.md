@@ -161,7 +161,7 @@ Decisions carried forward:
 
 - A **bare flag** (`blackhole`) is materialised as `field = "yes"` and listed in
   `flags`; `!flag` becomes `"no"`. A rule can then say `{field: blackhole,
-equals: "yes"}` without knowing the export's syntax.
+  equals: "yes"}` without knowing the export's syntax.
 - A menu **opened twice** contributes to one logical section (`lines` records both
   open positions). Splitting it would hide half the records from every rule.
 - Unrecognised lines land in `unparsed` instead of being dropped, so a check can

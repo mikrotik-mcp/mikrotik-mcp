@@ -142,7 +142,7 @@ No new command. The whole point is that this is ambient.
 
 - [x] `src/schedule/model.ts` — restricted five-field cron parser, `nextRun`,
       `describeCron`, `diffFindings` → `{added, resolved, worsened, improved,
-unchanged}`, plus `shouldNotify`, `describeDiff`, `worstSeverity`,
+  unchanged}`, plus `shouldNotify`, `describeDiff`, `worstSeverity`,
       `severityCounts`. Pure: `now` is always a parameter.
 - [x] `tests/schedule/model.spec.ts` — **38 cases**, including the reordering case
       that the feature rests on.

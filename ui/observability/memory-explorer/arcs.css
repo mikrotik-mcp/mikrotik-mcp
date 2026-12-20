@@ -277,7 +277,7 @@
   position: absolute;
   top: 0;
   left: var(--edge);
-  width: calc(100% - var(--edge)*2);
+  width: calc(100% - var(--edge) * 2);
   height: calc(100% - var(--base));
   overflow: visible;
 }

@@ -111,7 +111,7 @@ Follow this workflow:
    offer the same dry-run preview for a single category — pass `device=` on those too.
 
 5. **Apply (only with explicit approval).** Re-issue the call with `device=<chosen
-device>` and `confirm=true`. The tool captures a pre-change **snapshot** (returns
+   device>` and `confirm=true`. The tool captures a pre-change **snapshot** (returns
    a `snapshot_id`), wraps any lockout-risky change in **Safe Mode** (auto-reverts
    if your session drops), applies each finding's fix, and commits. Report the
    per-finding results, the `snapshot_id`, and the device it ran on.

@@ -29,7 +29,7 @@ receive a UDP stream (`src/observability/capture.ts`).
 ## 2. Domain grounding
 
 - `/ip traffic-flow set enabled=yes interfaces=all cache-entries=4k
-active-flow-timeout=30m inactive-flow-timeout=15s`
+  active-flow-timeout=30m inactive-flow-timeout=15s`
 - `/ip traffic-flow target add dst-address=<host> port=2055 version=9`
   (`version` ∈ `1|5|9|ipfix`; **v9 or ipfix** are the useful ones — v5 is IPv4-only
   and has no template mechanism).

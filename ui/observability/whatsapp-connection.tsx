@@ -104,9 +104,9 @@ export function WhatsAppConnection({
             <p className="text-sm text-muted-foreground">
               {leaseSeconds != null &&
                 `Lease duration: ${leaseSeconds % 60 === 0 ? `${leaseSeconds / 60} min` : `${leaseSeconds} s`}. `}
-              People behind the same public IP can share its access while a lease is valid.
-              After switching networks, reopen the portal. If it remembers this browser, continue
-              with the displayed account to activate the new IP.
+              People behind the same public IP can share its access while a lease is valid. After
+              switching networks, reopen the portal. If it remembers this browser, continue with the
+              displayed account to activate the new IP.
             </p>
             <div className="flex justify-end">
               <MonitorButton onClick={() => setStep("proxy")}>Show WhatsApp settings</MonitorButton>

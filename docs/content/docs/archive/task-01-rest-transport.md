@@ -126,7 +126,7 @@ No new command. `raycast/src/devices.tsx` shows the transport badge from
       `RestHttpError` (carrying `status`) — Phase 2's fallback rules branch on these
       rather than on string matching.
 - [x] `src/rest/bridge.ts` — **pure**: `toRequest(command)` → `{method, path, query,
-body, countOnly} | null`, and `toConsoleText(json, req)`. No I/O, no imports
+  body, countOnly} | null`, and `toConsoleText(json, req)`. No I/O, no imports
       from `tools/`. Also exports `tokenize`/`unquote` (quote-aware, char-loop, no
       backtracking) since they are independently testable.
 - [x] `tests/rest/bridge.spec.ts` — 33 cases across tokenize/unquote, print (incl.
