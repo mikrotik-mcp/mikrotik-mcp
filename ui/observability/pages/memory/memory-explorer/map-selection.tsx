@@ -1,5 +1,5 @@
 import { createElement, memo, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   Box,
   Braces,
@@ -119,6 +119,7 @@ interface SelectionProps {
   colorOf: (entity: Entity) => string;
   onSelect: (entity: Entity) => void;
   signature?: string;
+  children?: ReactNode;
 }
 
 /** Keep the inspector in sync with the map's colour mode and the journal's event legend. */
@@ -129,11 +130,12 @@ export function MapSelection({
   colorOf,
   onSelect,
   signature,
+  children,
 }: SelectionProps) {
   const [tab, change] = useState<"events" | "links">("events");
   const [full, expand] = useState(false);
   const { data, error } = useData<{ events: MemoryEvent[] }>(
-    `entity_events?entity_id=${entity.id}&limit=20`,
+    children ? null : `entity_events?entity_id=${entity.id}&limit=20`,
     0,
     signature,
   );
@@ -163,80 +165,91 @@ export function MapSelection({
           <div className="mx-kind">{entity.kind}</div>
           <h3 dir="auto">{entity.name}</h3>
           <span>
-            {entity.mentions.toLocaleString()} {entity.mentions === 1 ? "mention" : "mentions"}
+            {entity.mentions.toLocaleString()}{" "}
+            {children
+              ? entity.mentions === 1
+                ? "map link"
+                : "map links"
+              : entity.mentions === 1
+                ? "mention"
+                : "mentions"}
           </span>
         </div>
         {entity.last_seen > 0 && (
           <div className="mx-seen">
             <Clock3 size={13} aria-hidden />
-            Last seen
+            {children ? "Indexed" : "Last seen"}
             <time dateTime={new Date(entity.last_seen * 1000).toISOString()}>
               {date(entity.last_seen)}
             </time>
           </div>
         )}
       </div>
-      <MonitorTabs
-        label="Selected entity"
-        value={tab}
-        onChange={change}
-        tabs={[
-          { value: "events", label: "Recent events", count: data?.events.length },
-          { value: "links", label: "Links", count: adjacent?.size ?? 0 },
-        ]}
-      />
-      {tab === "events" ? (
+      {children ?? (
         <>
-          {error && (
-            <MonitorNote tone="bad" role="alert">
-              {error}
-            </MonitorNote>
-          )}
-          {!data && !error && (
-            <div role="status" className="mx-selection-empty">
-              Loading events…
+          <MonitorTabs
+            label="Selected entity"
+            value={tab}
+            onChange={change}
+            tabs={[
+              { value: "events", label: "Recent events", count: data?.events.length },
+              { value: "links", label: "Links", count: adjacent?.size ?? 0 },
+            ]}
+          />
+          {tab === "events" ? (
+            <>
+              {error && (
+                <MonitorNote tone="bad" role="alert">
+                  {error}
+                </MonitorNote>
+              )}
+              {!data && !error && (
+                <div role="status" className="mx-selection-empty">
+                  Loading events…
+                </div>
+              )}
+              {data && <RecentEvents events={data.events} full={full} expand={expand} />}
+            </>
+          ) : links.length ? (
+            <div className="mx-links">
+              <p>
+                Strongest connections · {links.length} of {adjacent?.size}
+              </p>
+              {links.map(({ other, weight }) => {
+                return (
+                  <MonitorButton
+                    key={other.id}
+                    variant="ghost"
+                    onClick={() => onSelect(other)}
+                    title={other.name}
+                  >
+                    <i style={{ background: colorOf(other) }} />
+                    <span>
+                      <strong dir="auto">{other.name}</strong>
+                      <small>
+                        {other.kind} · {weight} {weight === 1 ? "relation" : "relations"}
+                      </small>
+                      <span className="mx-link-track">
+                        <i
+                          style={{
+                            background: colorOf(other),
+                            width: `${(weight / links[0].weight) * 100}%`,
+                          }}
+                        />
+                      </span>
+                    </span>
+                    <ChevronRight aria-hidden />
+                  </MonitorButton>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mx-selection-empty">
+              <Network aria-hidden />
+              No connections on this map
             </div>
           )}
-          {data && <RecentEvents events={data.events} full={full} expand={expand} />}
         </>
-      ) : links.length ? (
-        <div className="mx-links">
-          <p>
-            Strongest connections · {links.length} of {adjacent?.size}
-          </p>
-          {links.map(({ other, weight }) => {
-            return (
-              <MonitorButton
-                key={other.id}
-                variant="ghost"
-                onClick={() => onSelect(other)}
-                title={other.name}
-              >
-                <i style={{ background: colorOf(other) }} />
-                <span>
-                  <strong dir="auto">{other.name}</strong>
-                  <small>
-                    {other.kind} · {weight} {weight === 1 ? "relation" : "relations"}
-                  </small>
-                  <span className="mx-link-track">
-                    <i
-                      style={{
-                        background: colorOf(other),
-                        width: `${(weight / links[0].weight) * 100}%`,
-                      }}
-                    />
-                  </span>
-                </span>
-                <ChevronRight aria-hidden />
-              </MonitorButton>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="mx-selection-empty">
-          <Network aria-hidden />
-          No connections on this map
-        </div>
       )}
     </div>
   );
