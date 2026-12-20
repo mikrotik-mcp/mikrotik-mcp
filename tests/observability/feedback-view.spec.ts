@@ -171,3 +171,62 @@ test("router filter remains available on a page of unscoped reports", async () =
   expect(document.body.textContent).toContain("edge");
   expect(document.body.textContent).not.toContain("retired");
 });
+
+test("feedback renders inline cards and rich details while preserving editable Markdown", async () => {
+  const report = {
+    ...issue(25),
+    title: "**update_ovpn_server** lacks `IPv6` flags",
+    detail:
+      "- **First**\n- [Docs](https://example.org) ![alt](https://example.org/pixel)\n\n<script>unsafe()</script>",
+    expected: "*Enabled*",
+    suggestedFix: "```sh\nprint\n```",
+    resolutionNote: "Use **both** flags",
+    workaround: "~~old~~",
+    actualError: "**raw**",
+  };
+  vi.mocked(api).mockImplementation(async (path) =>
+    path === "/api/feedback/25"
+      ? {
+          issue: report,
+          occurrences: [
+            { id: 1, ts: 1, source: "mcp", detail: "**Found**", workaround: "`fallback`" },
+          ],
+          similar: [],
+        }
+      : { ...page, items: [report] },
+  );
+  await act(async () => root.render(h(FeedbackView, { key: "markdown" })));
+  const card = host.querySelector(".fb-card")!;
+  const open = card.querySelector<HTMLButtonElement>("button.text-left")!;
+  expect(open.querySelector("strong strong")?.textContent).toBe("update_ovpn_server");
+  expect(open.querySelector("code")?.textContent).toBe("IPv6");
+  expect(open.querySelector("a,img,script,p,ul")).toBeNull();
+  expect(card.querySelector(".fb-answer span strong")?.textContent).toBe("both");
+  await act(async () => open.click());
+  const drawer = document.querySelector('[aria-label="Feedback details: #25"]')!;
+  expect(drawer.querySelector("h2 strong")?.textContent).toBe("update_ovpn_server");
+  expect(drawer.querySelectorAll(".sc-markdown li")).toHaveLength(2);
+  expect(drawer.querySelector(".sc-markdown a")?.getAttribute("rel")).toContain("noopener");
+  expect(drawer.querySelector(".sc-markdown img, .sc-markdown script")).toBeNull();
+  expect(drawer.querySelector("em")?.textContent).toBe("Enabled");
+  expect(drawer.querySelector("pre code")?.textContent?.trim()).toBe("print");
+  expect(drawer.querySelector("del")?.textContent).toBe("old");
+  expect(drawer.textContent).toContain("**raw**");
+  await act(async () =>
+    drawer
+      .querySelector<HTMLButtonElement>('[aria-label="Edit Operator resolution note"]')!
+      .click(),
+  );
+  expect(
+    drawer.querySelector<HTMLTextAreaElement>('textarea[aria-label="Operator resolution note"]')
+      ?.value,
+  ).toBe(report.resolutionNote);
+  await act(async () =>
+    Array.from(drawer.querySelectorAll<HTMLElement>('[role="tab"]'))
+      .find((el) => el.textContent?.includes("Sightings"))!
+      .click(),
+  );
+  expect(drawer.querySelector(".sc-markdown strong")?.textContent).toBe("Found");
+  expect(drawer.querySelector(".sc-markdown code")?.textContent).toBe("fallback");
+  expect(postJson).not.toHaveBeenCalled();
+});

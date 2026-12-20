@@ -733,12 +733,12 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.fb-card button.text-left strong {
+.fb-card button.text-left > strong {
   font-size: 14px;
   line-height: 1.45;
   letter-spacing: -0.012em;
 }
-.fb-card button.text-left:hover strong {
+.fb-card button.text-left:hover > strong {
   color: var(--success);
 }
 .fb-excerpt,
@@ -795,7 +795,7 @@
   color: var(--success);
   background: color-mix(in srgb, var(--sig) 7%, transparent);
 }
-.fb-answer strong {
+.fb-answer > strong {
   display: block;
   margin-bottom: 3px;
   font-weight: 550;

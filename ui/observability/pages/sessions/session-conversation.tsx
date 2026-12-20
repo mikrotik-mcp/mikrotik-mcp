@@ -1,14 +1,11 @@
-import { memo, useState } from "react";
-import Markdown from "react-markdown";
-import type { Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { useState } from "react";
+import { BlockMarkdown } from "../../components/markdown";
 import {
   Activity,
   ArrowDown,
   MessageCircleQuestion,
   Reply,
   Clock3,
-  ArrowUpRight,
   Check,
   Code2,
   Copy,
@@ -18,9 +15,10 @@ import {
   UserRound,
   Sparkles,
 } from "lucide-react";
-import { Table } from "../../components/ui/table";
 import { toast } from "../../lib/toast-action";
 import "./session-conversation.css";
+
+export { InlineMarkdown as SessionTitle } from "../../components/markdown";
 
 export type SessionNote = {
   kind: string;
@@ -42,72 +40,13 @@ function jumpTo(note: SessionNote) {
   target?.scrollIntoView({ block: "center" });
 }
 
-const renderers: Components = {
-  a: ({ href, children }) =>
-    href && /^https?:\/\//i.test(href) ? (
-      <a href={href} target="_blank" rel="noopener noreferrer">
-        {children}
-        <ArrowUpRight size={12} />
-      </a>
-    ) : (
-      <span>{children}</span>
-    ),
-  img: ({ alt }) => <span>{alt}</span>,
-  pre: ({ children }) => <pre dir="ltr">{children}</pre>,
-  // Let the first strong header character set the column order across the scroll viewport.
-  table: ({ children }) => (
-    <Table dir="auto" scrollAreaProps={{ className: "sc-table" }}>
-      {children}
-    </Table>
-  ),
-  p: ({ children }) => <p dir="auto">{children}</p>,
-  li: ({ children }) => <li dir="auto">{children}</li>,
-  td: ({ children }) => <td dir="auto">{children}</td>,
-};
-const plugins = [remarkGfm];
-
-const titleElements = ["strong", "em", "del", "code", "img"];
-const titleRenderers: Components = { img: renderers.img };
-
-/** Session cards are already buttons. Keep link labels and image alt text without nested controls. */
-export const SessionTitle = memo(({ text }: { text: string }) => (
-  <span className="sc-title-text">
-    <Markdown
-      skipHtml
-      remarkPlugins={plugins}
-      allowedElements={titleElements}
-      unwrapDisallowed
-      components={titleRenderers}
-    >
-      {text}
-    </Markdown>
-  </span>
-));
-
-/** Render public session text without executing HTML or fetching embedded resources. */
-const SessionMarkdown = memo(({ text, source = false }: { text: string; source?: boolean }) => {
-  if (source)
-    return (
-      <div className="sc-plain" dir="auto">
-        {text}
-      </div>
-    );
-  return (
-    <div dir="auto" className="sc-markdown">
-      <Markdown skipHtml remarkPlugins={plugins} components={renderers}>
-        {text}
-      </Markdown>
-    </div>
-  );
-});
-
 /** Avoid parsing a second copy of the message until the timeline row is expanded. */
 export function TimelineMessage({ note }: { note: SessionNote }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="sc-note" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>View message</summary>
-      {open && <SessionMarkdown text={note.text} />}
+      {open && <BlockMarkdown text={note.text} />}
     </details>
   );
 }
@@ -139,7 +78,7 @@ function Question({
   const seconds = answer && Math.max(0, Math.round((answer.ts - question.ts) / 1000));
   return (
     <div className="sc-question" data-answered={!!answer}>
-      <SessionMarkdown text={question.text} source={source} />
+      <BlockMarkdown text={question.text} source={source} />
       {choices.length > 0 && (
         <ol aria-label="Choices" dir="auto">
           {choices.map((choice, index) => {
@@ -156,7 +95,7 @@ function Question({
                     String.fromCharCode(65 + index)
                   )}
                 </span>
-                <SessionMarkdown text={choice} source={source} />
+                <BlockMarkdown text={choice} source={source} />
               </li>
             );
           })}
@@ -235,7 +174,7 @@ function Message({
       {exchange && note.kind === "question" ? (
         <Question exchange={exchange} active={active} source={source} />
       ) : (
-        <SessionMarkdown text={note.text} source={source} />
+        <BlockMarkdown text={note.text} source={source} />
       )}
     </article>
   );

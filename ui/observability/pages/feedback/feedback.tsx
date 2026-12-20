@@ -1,3 +1,4 @@
+import { BlockMarkdown, InlineMarkdown } from "../../components/markdown";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { LoadingState } from "../../components/loading-state";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -360,40 +361,62 @@ function buildBatchAiFixPrompt(issues: FeedbackIssue[]): string {
   return lines.join("\n");
 }
 
-function FormattedFeedbackText({ text }: { text: string }): ReactNode {
-  const tokens = text.split(/(\*\*`[^`\n]+`\*\*|\*\*[^*\n]+\*\*|`[^`\n]+`)/g);
+function FeedbackTitle({ issue }: { issue: FeedbackIssue }) {
   return (
     <>
-      {tokens.map((token, idx) => {
-        if (token.startsWith("**`") && token.endsWith("`**") && token.length > 6) {
-          return (
-            <strong key={idx} className="font-semibold text-foreground">
-              <code className="rounded bg-[var(--overlay-04)] px-1 py-0.5 font-mono text-[0.92em]">
-                {token.slice(3, -3)}
-              </code>
-            </strong>
-          );
-        }
-        if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
-          return (
-            <strong key={idx} className="font-semibold text-foreground">
-              {token.slice(2, -2)}
-            </strong>
-          );
-        }
-        if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
-          return (
-            <code
-              key={idx}
-              className="rounded bg-[var(--overlay-04)] px-1 py-0.5 font-mono text-[0.92em] text-foreground"
-            >
-              {token.slice(1, -1)}
-            </code>
-          );
-        }
-        return token;
-      })}
+      #{issue.id} · <InlineMarkdown text={issue.title} />
     </>
+  );
+}
+
+function FeedbackNote({
+  label,
+  help,
+  value,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  help: string;
+  value: string;
+  onChange: (text: string) => void;
+  placeholder: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const showInput = editing || !value.trim();
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <strong>{label}</strong>
+        {value.trim() && (
+          <MonitorButton
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-label={`${editing ? "Preview" : "Edit"} ${label}`}
+            onClick={() => setEditing(!editing)}
+          >
+            {editing ? "Preview" : "Edit"}
+          </MonitorButton>
+        )}
+      </div>
+      {showInput ? (
+        <Field help={help}>
+          <TextArea
+            aria-label={label}
+            rows={3}
+            value={value}
+            onChange={(text) => {
+              setEditing(true);
+              onChange(text);
+            }}
+            placeholder={placeholder}
+          />
+        </Field>
+      ) : (
+        <BlockMarkdown text={value} />
+      )}
+    </div>
   );
 }
 
@@ -984,7 +1007,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
   }, [hasSelection]);
   const lastClickedIdRef = useRef<number | null>(null);
   const shiftHeldRef = useRef(false);
-  const [activeId, setActiveId] = useState<number | null>(null);
+  const [activeId, selectIssue] = useState<number | null>(null);
   const [drawerTab, setDrawerTab] = useState<string>("overview");
   const [detailData, setDetailData] = useState<{
     issue: FeedbackIssue;
@@ -992,8 +1015,13 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
     similar: { issue: FeedbackIssue; similarity: number }[];
   } | null>(null);
 
-  const [resolutionDraft, setResolutionDraft] = useState("");
-  const [workaroundDraft, setWorkaroundDraft] = useState("");
+  const [resolutionEdit, setResolutionDraft] = useState<string>();
+  const [workaroundEdit, setWorkaroundDraft] = useState<string>();
+  const setActiveId = (id: number | null) => {
+    selectIssue(id);
+    setResolutionDraft(undefined);
+    setWorkaroundDraft(undefined);
+  };
   const [fixedVersionDraft, setFixedVersionDraft] = useState("");
   const [replacementToolDraft, setReplacementToolDraft] = useState("");
   const [syncToMemory, setSyncToMemory] = useState(true);
@@ -1056,8 +1084,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
       .then((res) => {
         if (!abort.signal.aborted) {
           setDetailData(res);
-          setResolutionDraft(res.issue.resolutionNote ?? "");
-          setWorkaroundDraft(res.issue.workaround ?? "");
+
           setFixedVersionDraft(res.issue.fixedInVersion ?? "");
           setReplacementToolDraft(res.issue.replacementTool ?? "");
         }
@@ -1111,6 +1138,8 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
       ? { ...activeIssueBase, status: optimisticStatuses[activeIssueBase.id]! }
       : activeIssueBase;
 
+  const resolutionDraft = resolutionEdit ?? activeIssue?.resolutionNote ?? "";
+  const workaroundDraft = workaroundEdit ?? activeIssue?.workaround ?? "";
   const hasAnyFilter =
     Boolean(query.trim()) ||
     kindFilter !== "all" ||
@@ -1642,7 +1671,8 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
     return (
       <RowMenu
         key={item.id}
-        title={`#${item.id} · ${item.title}`}
+        title={<FeedbackTitle issue={item} />}
+        actionLabel={`Actions for feedback #${item.id}`}
         sub={`${KIND_LABELS[item.kind]} · ×${item.occurrences} sightings`}
         onOpen={() => setActiveId(item.id)}
         cells={{
@@ -1844,10 +1874,10 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
 
         <button type="button" className="text-left" onClick={() => setActiveId(item.id)}>
           <strong className="line-clamp-2 block text-[13px] font-semibold leading-snug text-foreground">
-            {item.title}
+            <InlineMarkdown text={item.title} />
           </strong>
           <span className="fb-excerpt">
-            <FormattedFeedbackText text={item.detail} />
+            <InlineMarkdown text={item.detail} />
           </span>
         </button>
 
@@ -1888,7 +1918,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
               {item.resolutionNote ? "Resolution" : item.workaround ? "Workaround" : "Error"}
             </strong>
             <span>
-              <FormattedFeedbackText
+              <InlineMarkdown
                 text={item.resolutionNote || item.workaround || item.actualError || ""}
               />
             </span>
@@ -2475,7 +2505,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
               }
             : undefined
         }
-        title={activeIssue ? `#${activeIssue.id} · ${activeIssue.title}` : ""}
+        title={activeIssue && <FeedbackTitle issue={activeIssue} />}
         meta={
           activeIssue
             ? `${KIND_LABELS[activeIssue.kind]} · ${IMPACT_LABELS[activeIssue.impact]} impact${
@@ -2573,9 +2603,9 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                   content: (
                     <div className="flex flex-col gap-4">
                       <DetailBlock label="Problem description">
-                        <p className="whitespace-pre-wrap text-sm leading-relaxed">
-                          <FormattedFeedbackText text={activeIssue.detail} />
-                        </p>
+                        <div className="text-sm leading-relaxed">
+                          <BlockMarkdown text={activeIssue.detail} />
+                        </div>
                       </DetailBlock>
 
                       {activeIssue.actualError && (
@@ -2593,17 +2623,17 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
 
                       {activeIssue.expected && (
                         <DetailBlock label="Expected behavior">
-                          <p className="whitespace-pre-wrap text-xs text-muted-foreground">
-                            <FormattedFeedbackText text={activeIssue.expected} />
-                          </p>
+                          <div className="text-xs text-muted-foreground">
+                            <BlockMarkdown text={activeIssue.expected} />
+                          </div>
                         </DetailBlock>
                       )}
 
                       {activeIssue.suggestedFix && (
                         <DetailBlock label="LLM suggested fix">
-                          <p className="whitespace-pre-wrap text-xs text-muted-foreground">
-                            <FormattedFeedbackText text={activeIssue.suggestedFix} />
-                          </p>
+                          <div className="text-xs text-muted-foreground">
+                            <BlockMarkdown text={activeIssue.suggestedFix} />
+                          </div>
                         </DetailBlock>
                       )}
 
@@ -2744,30 +2774,22 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                             </Field>
                           </div>
 
-                          <Field
+                          <FeedbackNote
+                            key={`workaround-${activeIssue.id}`}
                             label="Known workaround for AI sessions"
                             help="Tells the LLM how to accomplish the task with existing tools"
-                          >
-                            <TextArea
-                              rows={2}
-                              value={workaroundDraft}
-                              onChange={setWorkaroundDraft}
-                              placeholder="e.g. Call invoke_tool with list_dns_cache or pass allow_address_list…"
-                            />
-                          </Field>
-
-                          <Field
+                            value={workaroundDraft}
+                            onChange={setWorkaroundDraft}
+                            placeholder="e.g. Call invoke_tool with list_dns_cache or pass allow_address_list…"
+                          />
+                          <FeedbackNote
+                            key={`resolution-${activeIssue.id}`}
                             label="Operator resolution note"
                             help="Explains what was fixed/added, how the LLM should use it, or why it won't be fixed"
-                          >
-                            <TextArea
-                              rows={2}
-                              value={resolutionDraft}
-                              onChange={setResolutionDraft}
-                              placeholder="e.g. Fixed in v6.22.0 — added dedicated flush_dns_cache tool; use it instead of raw CLI."
-                            />
-                          </Field>
-
+                            value={resolutionDraft}
+                            onChange={setResolutionDraft}
+                            placeholder="e.g. Fixed in v6.22.0 — added dedicated flush_dns_cache tool; use it instead of raw CLI."
+                          />
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                             <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                               <Checkbox
@@ -2840,9 +2862,9 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                                 </span>
                               </header>
                               {occ.detail && (
-                                <p className="text-xs">
-                                  <FormattedFeedbackText text={occ.detail} />
-                                </p>
+                                <div className="text-xs">
+                                  <BlockMarkdown text={occ.detail} />
+                                </div>
                               )}
                               {occ.actualError && (
                                 <PanelScrollArea orientation="horizontal">
@@ -2852,9 +2874,10 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                                 </PanelScrollArea>
                               )}
                               {occ.workaround && (
-                                <small>
-                                  Workaround used: <FormattedFeedbackText text={occ.workaround} />
-                                </small>
+                                <div className="text-xs">
+                                  Workaround used
+                                  <BlockMarkdown text={occ.workaround} />
+                                </div>
                               )}
                               {occ.callId && (
                                 <small className="font-mono">Call ID: {occ.callId}</small>
@@ -2926,7 +2949,9 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                                       ×{sim.occurrences}
                                     </span>
                                   </div>
-                                  <p className="mt-1 truncate font-medium">{sim.title}</p>
+                                  <p className="mt-1 truncate font-medium">
+                                    <InlineMarkdown text={sim.title} />
+                                  </p>
                                 </div>
                                 <MonitorButton
                                   size="sm"

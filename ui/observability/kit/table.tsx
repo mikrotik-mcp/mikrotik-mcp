@@ -75,6 +75,7 @@ export interface CopyItem {
 }
 
 export interface RowMenuProps {
+  actionLabel?: string;
   /** Header: what the row is. */
   title: ReactNode;
   sub?: ReactNode;
@@ -344,7 +345,9 @@ export function RowMenu(props: RowMenuProps): ReactNode {
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
   const ref = useEntrance(open);
-  const label = typeof props.title === "string" ? `Actions for ${props.title}` : "Row actions";
+  const label =
+    props.actionLabel ??
+    (typeof props.title === "string" ? `Actions for ${props.title}` : "Row actions");
   const child = props.children;
   const onKey = (e: KeyboardEvent<HTMLElement>): void => {
     // Shift+F10 and the menu key open the menu at the row, from the keyboard.
