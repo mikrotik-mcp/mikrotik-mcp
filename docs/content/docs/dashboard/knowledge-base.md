@@ -19,6 +19,8 @@ Rosetta connects automatically after [installation](/docs/dashboard/atlas#defaul
 
 The bar under the topic shortcuts shows the installed Rosetta version, last check and number of newer stable releases. The server checks every 24 hours and installs the newest snapshot automatically. It catches up at startup if a check was missed. A custom file stays fixed.
 
-Open **Changelog** to see the next check or retry time and the 12 most recent stable release notes. Expand a version for details and a link to the full release. These are Rosetta releases. For RouterOS firmware changes, use [Version Intelligence](/docs/dashboard/version-intelligence).
+Open **Changelog** to see the next check or retry time. Use the timeline and arrows to browse the 12 most recent stable Rosetta releases. Select a headline to read the details or **Expand all** to review the release. **Data & build** groups database statistics, CLI reference data and build information when present. Releases with only technical notes show them directly. Use **Full release notes** for the complete upstream entry, including text beyond the local preview.
+
+For RouterOS firmware changes, use [Version Intelligence](/docs/dashboard/version-intelligence).
 
 After an update, the panel shows how many releases were applied together and how many manual pages were added, edited or removed. Expand a category to see up to 30 titles. The comparison uses full article paths and checks titles, text and code against the previous snapshot. Moving an article to another path counts as a removal and an addition.
