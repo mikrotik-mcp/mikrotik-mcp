@@ -1,0 +1,53 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.000
+Why does video freeze even with a strong Wi-Fi signal?
+
+2
+00:00:04.000 --> 00:00:08.000
+Ask Claude or Codex to check the laptop without making changes.
+
+3
+00:00:08.000 --> 00:00:12.000
+MikroTik MCP uses an SSH connection to read RouterOS data.
+
+4
+00:00:12.000 --> 00:00:16.000
+Inspect read-only tool calls in Live Feed.
+
+5
+00:00:16.000 --> 00:00:20.000
+Signal is −52 dBm. The DNS query took 9 ms.
+
+6
+00:00:20.000 --> 00:00:24.000
+The NAS accounts for 72% of observed IPFIX traffic.
+
+7
+00:00:24.000 --> 00:00:28.000
+Neither route lost a probe. B averaged 24 ms versus 186 ms for A.
+
+8
+00:00:28.000 --> 00:00:32.000
+Preview route B for one laptop for 30 minutes. Review how to undo it.
+
+9
+00:00:32.000 --> 00:00:36.000
+Approval triggers a snapshot and a Safe Mode session.
+
+10
+00:00:36.000 --> 00:00:40.000
+Reconnect and check the actual call on the laptop.
+
+11
+00:00:40.000 --> 00:00:44.000
+Save the incident window in Flight Recorder if it was recording.
+
+12
+00:00:44.000 --> 00:00:48.000
+Save the result in Memory and retest next time.
+
+13
+00:00:48.000 --> 00:00:52.000
+Start with read-only access. Find MikroTik MCP on GitHub.

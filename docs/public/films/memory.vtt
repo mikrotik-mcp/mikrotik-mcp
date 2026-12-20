@@ -1,0 +1,109 @@
+WEBVTT
+
+1
+00:00:00.070 --> 00:00:03.298
+Two engineers are updating the same backup window.
+
+2
+00:00:03.298 --> 00:00:04.827
+One has an old tab open.
+
+3
+00:00:04.827 --> 00:00:08.910
+Which edit will survive? Let's use a fresh local memory store.
+
+4
+00:00:09.070 --> 00:00:11.659
+First I attach a lesson to the router entity.
+
+5
+00:00:11.659 --> 00:00:14.815
+The original incident says two in the morning.
+
+6
+00:00:14.815 --> 00:00:18.410
+I keep the incident number and a confidence of point seven.
+
+7
+00:00:18.570 --> 00:00:20.612
+Now I stop the server and start a new
+
+8
+00:00:20.612 --> 00:00:22.917
+process against the same database.
+
+9
+00:00:22.917 --> 00:00:25.830
+Searching for backup traffic returns record one,
+
+10
+00:00:25.830 --> 00:00:29.910
+revision one. The chat is gone. The evidence survived.
+
+11
+00:00:30.070 --> 00:00:32.964
+A change ticket moves the job to three.
+
+12
+00:00:32.964 --> 00:00:33.753
+I send the record ID,
+
+13
+00:00:33.753 --> 00:00:38.231
+the new content and the revision I actually read.
+
+14
+00:00:38.231 --> 00:00:40.910
+The server advances it to revision two.
+
+15
+00:00:41.070 --> 00:00:44.677
+Here's the other engineer. Their request says four in the morning,
+
+16
+00:00:44.677 --> 00:00:46.800
+but still expects revision one.
+
+17
+00:00:46.800 --> 00:00:51.410
+Watch the response. The server asks us to refresh before editing.
+
+18
+00:00:51.570 --> 00:00:54.751
+Before retrying, open the revision history.
+
+19
+00:00:54.751 --> 00:00:59.144
+The previous two o'clock value still points to the original incident.
+
+20
+00:00:59.144 --> 00:01:01.910
+That tells us why the two operators disagreed.
+
+21
+00:01:02.070 --> 00:01:03.989
+Recall the same query again.
+
+22
+00:01:03.989 --> 00:01:08.673
+Three o'clock is active, with a different source and higher confidence.
+
+23
+00:01:08.673 --> 00:01:10.530
+Those values came from our ticket.
+
+24
+00:01:10.530 --> 00:01:12.410
+The server didn't measure the backup.
+
+25
+00:01:12.570 --> 00:01:16.305
+In a client, treat a stale revision as a review step.
+
+26
+00:01:16.305 --> 00:01:19.812
+Fetch the latest record, compare both sources,
+
+27
+00:01:19.812 --> 00:01:24.410
+and only then decide whether another edit is justified.

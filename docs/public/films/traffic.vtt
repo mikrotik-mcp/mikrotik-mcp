@@ -1,0 +1,113 @@
+WEBVTT
+
+1
+00:00:00.070 --> 00:00:03.350
+An upload fills the branch link every morning.
+
+2
+00:00:03.350 --> 00:00:05.583
+We have three possible senders.
+
+3
+00:00:05.583 --> 00:00:10.910
+Let's rank them using flow records, without collecting their application payloads.
+
+4
+00:00:11.070 --> 00:00:13.182
+Start the local collector first.
+
+5
+00:00:13.182 --> 00:00:14.966
+It reports its listening port.
+
+6
+00:00:14.966 --> 00:00:18.922
+Our test exporter sends one synthetic NetFlow version five
+
+7
+00:00:18.922 --> 00:00:22.410
+datagram to that port on the same host.
+
+8
+00:00:22.570 --> 00:00:24.478
+Set the dimension to source,
+
+9
+00:00:24.478 --> 00:00:26.590
+the window to five minutes,
+
+10
+00:00:26.590 --> 00:00:28.277
+and the limit to three.
+
+11
+00:00:28.277 --> 00:00:30.935
+Every row now represents a sender,
+
+12
+00:00:30.935 --> 00:00:33.410
+ranked by the bytes it contributed.
+
+13
+00:00:33.570 --> 00:00:37.448
+The address ending in forty two contributed ninety percent
+
+14
+00:00:37.448 --> 00:00:41.574
+of the bytes. The next two contributed nine and one percent.
+
+15
+00:00:41.574 --> 00:00:44.410
+The percentages use unrounded totals.
+
+16
+00:00:44.570 --> 00:00:47.547
+Stop the test collector and read its counters.
+
+17
+00:00:47.547 --> 00:00:50.848
+One packet decoded into three flows.
+
+18
+00:00:50.848 --> 00:00:56.910
+Counting export packets as individual conversations would have understated this sample.
+
+19
+00:00:57.070 --> 00:00:59.691
+The saved records are still queryable.
+
+20
+00:00:59.691 --> 00:01:04.412
+The analysis reports over two million packets inside those flows.
+
+21
+00:01:04.412 --> 00:01:07.910
+That's a different counter from the single export packet we sent.
+
+22
+00:01:08.070 --> 00:01:11.333
+Keep the time window fixed and group by destination.
+
+23
+00:01:11.333 --> 00:01:14.137
+All three senders converge on one address.
+
+24
+00:01:14.137 --> 00:01:17.910
+That's the endpoint to correlate with the scheduled upload.
+
+25
+00:01:18.070 --> 00:01:20.352
+We have a sender and a destination.
+
+26
+00:01:20.352 --> 00:01:23.895
+To prove queueing, we still need timed latency samples
+
+27
+00:01:23.895 --> 00:01:27.597
+and interface counters. Five minutes of byte totals can't
+
+28
+00:01:27.597 --> 00:01:30.410
+show a one second burst.
