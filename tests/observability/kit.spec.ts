@@ -190,3 +190,29 @@ test("Combobox filters and allows a typed value", async () => {
   await act(async () => (document.querySelector('[role="option"]') as HTMLElement).click());
   expect(value).toBe("ether1");
 });
+
+test("switching Select menus in one click leaves focus in the second menu", async () => {
+  const onChange = vi.fn();
+  const select = (label: string) => h(Select, { label, options: OPTS, value: "1h", onChange });
+  await act(async () => root.render(h("div", null, select("First"), select("Second"))));
+  const first = kitControl("First");
+  const second = kitControl("Second");
+  await act(async () => first.click());
+  const focus = vi.spyOn(first, "focus");
+  await act(async () => {
+    second.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    second.focus();
+    second.click();
+  });
+  expect(focus).not.toHaveBeenCalled();
+  expect(first.getAttribute("aria-expanded")).toBe("false");
+  expect(second.getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement?.id).toBe(second.getAttribute("aria-controls"));
+  await act(async () => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+  });
+  expect(document.activeElement).toBe(second);
+  expect(onChange).not.toHaveBeenCalled();
+});

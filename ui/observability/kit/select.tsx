@@ -92,9 +92,10 @@ export function Select<V extends string>({
     );
     setOpen(true);
   };
+  const restoreFocus = () => triggerRef.current?.focus({ preventScroll: true });
   const close = (): void => {
     setOpen(false);
-    triggerRef.current?.focus({ preventScroll: true });
+    if (!phone) restoreFocus();
   };
   const pick = (o: KitOption<V>): void => {
     if (o.value !== value) onChange(o.value);
@@ -210,7 +211,8 @@ export function Select<V extends string>({
   return (
     <Floating
       open={open}
-      onOpenChange={(o) => (o ? show() : close())}
+      onOpenChange={setOpen}
+      restoreFocus={restoreFocus}
       anchor={trigger}
       title={label}
       phone={phone}

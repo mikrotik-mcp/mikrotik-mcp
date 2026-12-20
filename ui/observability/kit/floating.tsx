@@ -26,6 +26,7 @@ export function Floating({
   className = "kit-menu",
   align = "start",
   onOpenFocus,
+  restoreFocus,
   animate = false,
   keep,
   children,
@@ -41,6 +42,8 @@ export function Floating({
   align?: "start" | "center" | "end";
   /** Where focus goes when the list opens (the search box or the list). */
   onOpenFocus?: RefObject<HTMLElement | null>;
+  /** Restore trigger focus after modal dismissal or Escape, never on an outside click. */
+  restoreFocus?: () => void;
   /** Animate the surface itself (lists animate their own rows). */
   animate?: boolean;
   /** Clicks and focus inside this element (the trigger or input) do not close the list. */
@@ -69,6 +72,11 @@ export function Floating({
               className="kit-sheet"
               aria-describedby={undefined}
               onOpenAutoFocus={focus}
+              onCloseAutoFocus={(event) => {
+                if (!restoreFocus) return;
+                event.preventDefault();
+                restoreFocus();
+              }}
             >
               <span className="grab" aria-hidden="true" />
               <div className="kit-sheet-hd">
@@ -96,6 +104,7 @@ export function Floating({
           collisionPadding={12}
           onOpenAutoFocus={focus}
           onCloseAutoFocus={(e) => e.preventDefault()}
+          onEscapeKeyDown={restoreFocus}
           onInteractOutside={(e) => {
             if (keep?.current?.contains(e.target as Node)) e.preventDefault();
           }}
