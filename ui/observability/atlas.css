@@ -1,0 +1,349 @@
+.at {
+  --ink: var(--chart-1);
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--foreground);
+  font-size: 13px;
+  container-type: inline-size;
+}
+.at[data-section="1"] {
+  --ink: var(--chart-3);
+}
+.at[data-section="2"] {
+  --ink: var(--chart-4);
+}
+.at[data-section="3"] {
+  --ink: var(--sig);
+}
+.at[data-section="4"] {
+  --ink: var(--chart-5);
+}
+.at > header {
+  padding: 22px 24px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background:
+    radial-gradient(
+      ellipse at 12% 0%,
+      color-mix(in srgb, var(--ink) 9%, transparent),
+      transparent 66%
+    ),
+    var(--card);
+}
+.at-heading,
+.at-pages,
+.at-examples,
+.at-review,
+.atlas-review,
+.at article footer,
+.at-model,
+.at-fleet h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.at-heading {
+  justify-content: space-between;
+  margin-bottom: 19px;
+}
+.at-heading h2 {
+  font: 600 clamp(21px, 3cqw, 30px)/1.1 var(--font-sans);
+  letter-spacing: -0.05em;
+}
+.at nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.at nav button {
+  margin-inline: 3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted-foreground);
+  font-weight: 550;
+  padding: 15px 3px 19px;
+}
+.at nav button:is(:hover, [aria-pressed="true"]) {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 48%, transparent);
+  background: color-mix(in srgb, var(--ink) 9%, var(--surface-2));
+}
+.at nav button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.at nav i {
+  position: absolute;
+  bottom: -2px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 4px;
+  background: var(--input);
+  border-radius: 1px;
+}
+.at nav [aria-pressed="true"] i {
+  background: var(--ink);
+  box-shadow: 0 0 12px var(--ink);
+}
+.at > header > svg {
+  width: 100%;
+  height: 38px;
+  display: block;
+  stroke: var(--line);
+  fill: none;
+}
+.at > header > svg path {
+  vector-effect: non-scaling-stroke;
+}
+.at > header > svg [data-on="true"] {
+  stroke: var(--ink);
+  stroke-width: 1.75;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .at > header > svg [data-on="true"] {
+    stroke-dasharray: 1000;
+    animation: at-route 0.62s ease-out;
+  }
+  @keyframes at-route {
+    from {
+      stroke-dashoffset: 1000;
+    }
+  }
+}
+.at > header p {
+  border-left: 3px solid var(--ink);
+  padding: 4px 12px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.at-controls,
+.at-editors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+.at-controls > * {
+  min-width: 0;
+}
+.at-controls > div {
+  flex: 1 1 133px;
+}
+.at-controls > .at-wide,
+.at-editors > * {
+  flex: 3 1 260px;
+  min-width: 0;
+}
+.at-examples:empty {
+  display: none;
+}
+.at-pages,
+.at-meta,
+.at article code,
+.at-history p {
+  font: 12px/1.5 var(--font-mt);
+  color: var(--muted-foreground);
+}
+.at-pages span {
+  margin-right: auto;
+}
+.at-evidence,
+.at-fleet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+  gap: 12px;
+}
+.at article,
+.at-history {
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.at article h3 {
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.at article p,
+.at article pre {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+.at article pre {
+  font: 12px/1.65 var(--font-mt);
+  overflow-wrap: anywhere;
+}
+.at article footer {
+  margin-top: auto;
+  padding-top: 6px;
+  justify-content: space-between;
+}
+.at article a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 550;
+}
+.at article a:hover {
+  text-decoration: underline;
+}
+.at-meta {
+  color: var(--ink);
+}
+.at-meta:empty,
+.at article footer:empty {
+  display: none;
+}
+.at-model svg,
+.at-fleet h3 svg {
+  color: var(--ink);
+}
+.at-model b,
+.at-fleet h3 > :last-child {
+  margin-left: auto;
+}
+.at-ports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  background: var(--console);
+  border-radius: 8px;
+  padding: 12px;
+}
+.at-ports span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font: 11px var(--font-mt);
+  color: var(--sig);
+}
+.at-ports span:nth-child(2) {
+  color: var(--chart-1);
+}
+.at-ports span:nth-child(3) {
+  color: var(--chart-3);
+}
+.at-ports i {
+  width: 12px;
+  height: 10px;
+  border: 1px solid;
+  border-top: 3px solid;
+  box-shadow: inset 0 -2px currentColor;
+  border-radius: 1px;
+}
+.at-board strong {
+  font: 600 22px var(--font-mt);
+  letter-spacing: -0.05em;
+}
+.at-gauge {
+  height: 6px;
+  background: var(--secondary);
+  border-radius: 3px;
+}
+.at-gauge i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  border-radius: inherit;
+}
+.at-history > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
+  gap: 4px;
+}
+.at-history span,
+.at-path b {
+  font: 12px var(--font-mt);
+  padding: 6px 9px;
+  border-radius: 5px;
+  color: var(--destructive);
+  background: var(--bad-soft);
+}
+.at-history [data-on="true"],
+.at-path[data-change="added"] b {
+  color: var(--sig);
+  background: var(--sig-soft);
+}
+.at-path {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.at-path[data-change="unknown"] b {
+  color: var(--warning);
+  background: var(--warn-soft);
+}
+.at-fleet dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.at-fleet dt {
+  color: var(--muted-foreground);
+}
+.at-fleet dd {
+  font-family: var(--font-mt);
+  text-align: right;
+}
+.atlas-review {
+  margin: 8px 0 14px;
+}
+@container (max-width:720px) {
+  .at > header {
+    padding: 14px 10px;
+  }
+  .at nav button {
+    flex-direction: column;
+    gap: 6px;
+    font-size: clamp(9px, 2.4cqw, 12px);
+    margin-inline: 1px;
+    padding: 12px 0;
+  }
+  .at-controls > .at-wide {
+    flex-basis: 100%;
+  }
+  .at article {
+    padding: 13px;
+  }
+}
+.at-receipts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 12px var(--font-mt);
+}
+.at-receipts span {
+  margin-right: 10px;
+}
+.at-receipts i {
+  height: 8px;
+  flex: 1;
+  background: var(--destructive);
+  border-radius: 4px;
+}
+.at-receipts [data-ok="true"] {
+  background: var(--sig);
+}
