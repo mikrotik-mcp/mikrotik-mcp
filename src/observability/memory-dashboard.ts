@@ -1,6 +1,7 @@
 import { arcGenerator, modelName } from "../memory/narratives";
 /** Dashboard protocol adapted from the upstream server, see third-party/memory-dashboard. */
 import { z } from "zod";
+import { referenceInput, referenceGraph, referenceMap } from "../memory/rosetta-graph";
 import { settings } from "../embeddings/runtime";
 import { defaults, EngineSchema } from "../embeddings/settings";
 import { RecallSchema } from "../memory/knowledge";
@@ -84,6 +85,19 @@ export async function memoryDashboard(
   const hours = () => num("hours", 24, 168);
   if (req.method === "GET") {
     switch (path) {
+      case "knowledge-map":
+      case "knowledge": {
+        const input = referenceInput.parse({
+          query: url.searchParams.get("query") ?? "",
+          node: url.searchParams.get("node") ?? undefined,
+          offset: Number(url.searchParams.get("offset") ?? 0),
+          start: Number(url.searchParams.get("start") ?? 0),
+          limit: num("limit", 12, 30),
+        });
+        const result =
+          path === "knowledge-map" ? await referenceMap(input) : await referenceGraph(input);
+        return json(result ?? { unavailable: true });
+      }
       case "stats":
         return json(memory.stats());
       case "graph":
