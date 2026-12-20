@@ -38,9 +38,15 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  vi.useRealTimers();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
+const renderPage = async (id: keyof typeof atlasRoutes) =>
+  act(async () => root.render(h(atlasRoutes[id])));
+const choose = async (selector: string, index = 0) =>
+  act(async () => host.querySelectorAll<HTMLButtonElement>(selector)[index].click());
+
 async function click(text: string) {
   const button = Array.from(host.querySelectorAll("button")).find(
     (el) => el.textContent?.trim() === text,
@@ -65,6 +71,40 @@ test("Atlas directory links every registered page, including disabled governance
   );
 });
 
+test.each(["knowledge-base", "version-intelligence"] as const)(
+  "%s enables its submit button when the first Rosetta installation completes",
+  async (id) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let ready = false;
+    vi.mocked(api).mockImplementation(async (path) =>
+      path.endsWith("status") ? { ...status, library: ready, installing: !ready } : settings,
+    );
+    vi.mocked(postJson).mockResolvedValue({
+      rows: [{ version: "7.25.3" }, { version: "7.25.2" }],
+      offset: 0,
+      more: false,
+    });
+    await renderPage(id);
+    expect(host.textContent).toContain("Installing and verifying Rosetta");
+    expect(host.textContent).not.toContain("Open Connections");
+    expect(postJson).not.toHaveBeenCalled();
+    ready = true;
+    await act(async () => vi.advanceTimersByTime(2000));
+    const submit = host.querySelector<HTMLButtonElement>(".at-controls button[type=submit]");
+    expect(submit?.disabled).toBe(false);
+    expect(submit?.textContent?.trim()).toBe(id === "knowledge-base" ? "Search" : "Compare");
+    await act(async () => submit!.click());
+    expect(postJson).toHaveBeenLastCalledWith(
+      "/api/atlas/library",
+      expect.objectContaining({ section: id === "knowledge-base" ? "manual" : "diff" }),
+      expect.anything(),
+    );
+    const calls = vi.mocked(api).mock.calls.length;
+    await act(async () => vi.advanceTimersByTime(4000));
+    expect(api).toHaveBeenCalledTimes(calls);
+  },
+);
+
 test("disconnected catalog shows the connection wizard without dispatching a search", async () => {
   vi.mocked(api).mockImplementation(async (path) =>
     path.endsWith("status") ? { ...status, library: false } : settings,
@@ -83,6 +123,231 @@ test("disconnected catalog shows the connection wizard without dispatching a sea
   expect(host.querySelector(".ax-settings")).toBeNull();
   expect(postJson).not.toHaveBeenCalled();
 });
+test("the changelog distinguishes pending releases from installed article changes", async () => {
+  vi.useFakeTimers();
+  const updates = {
+    managed: true,
+    syncing: true,
+    available: 2,
+    version: "0.12.1",
+    checkedAt: Date.now(),
+    releases: [
+      {
+        version: "0.13.0",
+        publishedAt: "2026-12-01T10:00:00Z",
+        notes: "**Queues** updated\n\n<img src=x>",
+      },
+    ],
+  };
+  const empty = { count: 0, titles: [] };
+  let updated = false;
+  vi.mocked(api).mockImplementation(async (path) => {
+    if (path.endsWith("status")) return status;
+    if (!path.endsWith("updates")) return settings;
+    if (!updated) return updates;
+    return {
+      ...updates,
+      syncing: false,
+      available: 0,
+      version: "0.13.0",
+      installed: {
+        from: "0.12.1",
+        count: 2,
+        at: Date.now(),
+        added: empty,
+        edited: { count: 1, titles: ["Simple queue"] },
+        removed: empty,
+      },
+    };
+  });
+  await renderPage("knowledge-base");
+  expect(host.querySelector(".kb-sync")?.textContent).toContain("2 updates available");
+  await click("Changelog");
+  expect(document.querySelector(".kb-releases strong")?.textContent).toBe("v0.13.0");
+  expect(document.querySelector(".kb-releases .sc-markdown strong")?.textContent).toBe("Queues");
+  expect(document.querySelector(".kb-releases img")).toBeNull();
+  updated = true;
+  await act(async () => vi.advanceTimersByTimeAsync(2500));
+  expect(host.querySelector(".kb-sync")?.textContent).toContain("Up to date");
+  expect(host.querySelector(".kb-sync")?.textContent).toContain("2 updates installed");
+  expect(document.querySelector(".kb-delta li")?.textContent).toBe("Simple queue");
+  expect(document.querySelector(".kb-releases b")?.textContent).toBe("Installed");
+});
+
+test("the knowledge reader follows the selected article and keeps its list when changing parts", async () => {
+  const page = (excerpt: string) => ({
+    section: "page",
+    rows: [{ excerpt, characters: 12600 }],
+    more: true,
+    offset: 0,
+  });
+  vi.mocked(postJson)
+    .mockResolvedValueOnce({
+      section: "manual",
+      offset: 12,
+      more: true,
+      rows: [
+        { id: 21, title: "First", excerpt: "Overview" },
+        { id: 22, title: "Second", excerpt: "Another overview", url: "javascript:alert(1)" },
+      ],
+    })
+    .mockResolvedValueOnce(page("# First\n\n## Setup\n\nSample\n\n~~~\n# comment\n~~~"))
+    .mockResolvedValueOnce(page("# Second\n\nFull article\n\n**Last para"))
+    .mockResolvedValueOnce({ ...page("graph**"), more: false, offset: 12000 });
+  await renderPage("knowledge-base");
+  expect(host.querySelectorAll(".kb-chapters button")).toHaveLength(2);
+  expect(host.querySelector('[aria-label="Jump to Setup"]')).not.toBeNull();
+  await choose(".ax-shelf button", 1);
+  expect(host.textContent).toContain("Full article");
+  expect(host.querySelector(".kb-document a")).toBeNull();
+  await choose('[aria-label="Focus on article"]');
+  expect(host.querySelector(".kb-index")?.hasAttribute("hidden")).toBe(true);
+  await click("Continue reading");
+  expect(postJson).toHaveBeenLastCalledWith(
+    "/api/atlas/library",
+    { section: "page", query: "22", offset: 12000 },
+    expect.anything(),
+  );
+  expect(host.textContent).toContain("Full article");
+  expect(host.querySelector(".kb-paper strong")?.textContent).toBe("Last paragraph");
+  await choose('[aria-label="Show results"]');
+  expect(host.querySelector('.ax-shelf [aria-pressed="true"]')?.textContent).toContain("Second");
+  expect(host.textContent).toContain("13–14");
+});
+
+test("a missing article keeps the excerpt available and supports a local retry", async () => {
+  vi.mocked(postJson)
+    .mockResolvedValueOnce({
+      section: "manual",
+      rows: [{ id: 5, title: "Bridge", excerpt: "Short preview" }],
+      more: false,
+      offset: 0,
+    })
+    .mockRejectedValueOnce(new Error("not available"))
+    .mockResolvedValueOnce({
+      section: "page",
+      rows: [{ excerpt: "Complete article" }],
+      more: false,
+      offset: 0,
+    });
+  await renderPage("knowledge-base");
+  expect(host.textContent).toContain("Short preview");
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("Could not load");
+  await click("Try again");
+  expect(host.textContent).toContain("Complete article");
+  expect(host.textContent).not.toContain("Short preview");
+});
+
+test("WireGuard highlights INI files and the configuration inside wg-import without changing the source", async () => {
+  const ini =
+    "[Interface]  \nAddress =192.168.88.3/24  \nListenPort = 13533\nPrivateKey = sample=\n\n[Peer]\nEndpoint = 192.0.2.10:51820";
+  const command = `/interface/wireguard/wg-import config-string="\n${ini}"\n/ip/address print`;
+  const excerpt = `~~~ini\n${ini}\n~~~\n\n~~~ros\n${command}\n~~~`;
+  vi.mocked(postJson)
+    .mockResolvedValueOnce({ section: "manual", rows: [{ id: 1, title: "WireGuard" }] })
+    .mockResolvedValueOnce({ section: "page", rows: [{ excerpt }] })
+    .mockResolvedValueOnce({
+      section: "examples",
+      rows: [{ id: 1, title: "WireGuard", excerpt: `${ini}\n\n${command}` }],
+    });
+  await renderPage("knowledge-base");
+  function check(block: Element, source: string) {
+    expect(block.textContent).toBe(source);
+    const tokens = (name: string) =>
+      Array.from(
+        block.querySelectorAll(`span[style*="--term-syn-${name}"]`),
+        (el) => el.textContent,
+      ).join("");
+    expect(tokens("path")).toContain("Interface");
+    expect(tokens("path")).toContain("Peer");
+    expect(tokens("argument")).toContain("ListenPort");
+    expect(tokens("number")).toContain("192.168.88.3/24");
+    expect(tokens("string")).toContain("sample=");
+    if (source.includes("wg-import")) expect(tokens("path")).toContain("/ip/address");
+  }
+  const blocks = host.querySelectorAll(".kb-paper pre code");
+  check(blocks[0], `${ini}\n`);
+  check(blocks[1], `${command}\n`);
+  await click("Examples");
+  check(host.querySelector(".kb-code pre")!, `${ini}\n\n${command}`);
+});
+
+test("knowledge articles highlight RouterOS fences without interpreting output or inline code", async () => {
+  const command = '/queue/simple\nadd name="<test>" target=192.168.88.10/32';
+  const excerpt = [
+    "Use `/queue/simple`.",
+    "~~~ros",
+    command,
+    "~~~",
+    "~~~routeros",
+    "/ip/firewall/filter print",
+    "~~~",
+    "~~~text",
+    "/queue print",
+    "~~~",
+  ].join("\n");
+  vi.mocked(postJson)
+    .mockResolvedValueOnce({ section: "manual", rows: [{ id: 1, title: "Queues" }] })
+    .mockResolvedValueOnce({ section: "page", rows: [{ excerpt }] });
+  await renderPage("knowledge-base");
+  const blocks = host.querySelectorAll(".kb-paper pre code");
+  expect(blocks[0].textContent).toBe(`${command}\n`);
+  expect(blocks[0].querySelector("test")).toBeNull();
+  for (const block of [blocks[0], blocks[1]]) {
+    expect(block.querySelector('span[style*="--term-syn-path"]')).not.toBeNull();
+  }
+  expect(blocks[2].innerHTML).toBe("/queue print\n");
+  expect(host.querySelector(".kb-paper p code")?.innerHTML).toBe("/queue/simple");
+});
+
+test("knowledge collections share a topic and late page responses cannot replace a different result", async () => {
+  const stale = Promise.withResolvers<unknown>();
+  const example = "/queue/simple\n  print bytes where name=tv\n";
+  const row = { id: 42, title: "Queues", excerpt: "Short preview" };
+  vi.mocked(postJson)
+    .mockResolvedValueOnce({ section: "manual", rows: [row], more: false, offset: 0 })
+    .mockReturnValueOnce(stale.promise)
+    .mockResolvedValueOnce({
+      section: "examples",
+      rows: [{ ...row, excerpt: example }],
+      more: false,
+      offset: 0,
+    })
+    .mockResolvedValueOnce({
+      section: "page",
+      rows: [{ excerpt: "Example context" }],
+      more: false,
+      offset: 0,
+    })
+    .mockResolvedValueOnce({
+      section: "warnings",
+      rows: [{ title: "Caution", excerpt: "Review the limits." }],
+      more: false,
+      offset: 0,
+    });
+  await renderPage("knowledge-base");
+  const signal = vi.mocked(postJson).mock.calls[1][2];
+  await click("Examples");
+  expect(signal?.aborted).toBe(true);
+  await act(async () => stale.resolve({ rows: [{ excerpt: "Old answer" }] }));
+  expect(host.querySelector(".kb-code pre")?.textContent).toBe(example);
+  expect(host.querySelector('.kb-code pre span[style*="--term-syn-path"]')).not.toBeNull();
+  await click("Read page");
+  expect(host.textContent).toContain("Example context");
+  await click("Show example");
+  const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  await choose('[aria-label="Copy example"]');
+  expect(copy).toHaveBeenCalledWith(example);
+  copy.mockRestore();
+  await click("Warnings");
+  expect(host.textContent).toContain("Review the limits.");
+  expect(postJson).toHaveBeenLastCalledWith(
+    "/api/atlas/library",
+    expect.objectContaining({ section: "warnings", query: "WireGuard" }),
+    expect.anything(),
+  );
+});
+
 test("the path builder transfers a property to command history without executing a command", async () => {
   await act(async () => root.render(h(atlasRoutes["command-explorer"])));
   await click("/ip");
@@ -141,11 +406,6 @@ test("the visual builder emits the group and sum query for a fleet read", () => 
     limit: 1,
   });
 });
-
-const renderPage = async (id: keyof typeof atlasRoutes) =>
-  act(async () => root.render(h(atlasRoutes[id])));
-const choose = async (selector: string, index = 0) =>
-  act(async () => host.querySelectorAll<HTMLButtonElement>(selector)[index].click());
 
 test("directory filters preserve the exact links for each family", async () => {
   await act(async () => root.render(h(Atlas, {})));
