@@ -13,9 +13,9 @@
  * Only the dashboard can decide a request. There is no tool for it, so the
  * model cannot approve its own change.
  *
- * Requests live in memory. A restart clears them; a change that was waiting is
- * simply requested again.
+ * Optional SQLite storage serializes decisions and consumption across processes.
  */
+import { chmodSync } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import type { RiskLevel } from "./access";
 
@@ -35,11 +35,16 @@ export interface ApprovalRequest {
   requestedAt: number;
   expiresAt: number;
   decidedAt?: number;
+  requester?: string;
+  reviewer?: string;
+  fourEyes?: boolean;
   /** What the person wrote when they decided. */
   note?: string;
 }
 
 export interface ApprovalPolicy {
+  fourEyes?: boolean;
+  persist?: boolean;
   enabled?: boolean;
   /** The lowest risk that needs approval. Default DESTRUCTIVE. */
   minRisk?: "WRITE" | "DESTRUCTIVE" | "DANGEROUS";
@@ -60,9 +65,59 @@ interface Entry extends ApprovalRequest {
   fingerprint: string;
 }
 const requests = new Map<string, Entry>();
-// Approvals live only in this process. A disclosed fingerprint must not allow
-// guesses at passwords or other sensitive arguments in the approved call.
-const approvalKey = randomBytes(32);
+let approvalKey = randomBytes(32);
+let store: import("bun:sqlite").Database | undefined;
+
+export async function openApprovals(path: string, key: string) {
+  if (key.length < 32)
+    throw new Error(
+      "Persistent approvals require a private MIKROTIK_APPROVAL_KEY of at least 32 characters.",
+    );
+  const { Database } = await import("bun:sqlite");
+  const db = new Database(path, { create: true });
+  if (path !== ":memory:") chmodSync(path, 0o600);
+  db.run("PRAGMA busy_timeout=5000");
+  db.run("CREATE TABLE IF NOT EXISTS approval_queue (id TEXT PRIMARY KEY, entry TEXT NOT NULL)");
+  store?.close();
+  store = db;
+  approvalKey = Buffer.from(key);
+}
+export function closeApprovals() {
+  store?.close();
+  store = undefined;
+  requests.clear();
+  approvalKey = randomBytes(32);
+}
+
+function transaction<T>(work: () => T): T {
+  const db = store;
+  if (!db) return work();
+  return db
+    .transaction(() => {
+      requests.clear();
+      const before = new Map<string, string>();
+      for (const { id, entry } of db
+        .query<{ id: string; entry: string }, []>(
+          "SELECT id,entry FROM approval_queue ORDER BY rowid",
+        )
+        .all()) {
+        before.set(id, entry);
+        requests.set(id, JSON.parse(entry));
+      }
+      const result = work();
+      for (const id of before.keys())
+        if (!requests.has(id)) db.query("DELETE FROM approval_queue WHERE id=?").run(id);
+      for (const [id, item] of requests) {
+        const entry = JSON.stringify(item);
+        if (before.get(id) !== entry)
+          db.query(
+            "INSERT INTO approval_queue VALUES (?,?) ON CONFLICT(id) DO UPDATE SET entry=excluded.entry",
+          ).run(id, entry);
+      }
+      return result;
+    })
+    .immediate();
+}
 let onRequest: ((request: ApprovalRequest) => void) | undefined;
 
 /** Called for each new request (the server sends a notification). */
@@ -109,6 +164,8 @@ function expire(now: number): void {
 }
 
 export interface ApprovalCall {
+  requester?: string;
+  target?: string;
   tool: string;
   title: string;
   risk: RiskLevel;
@@ -128,63 +185,85 @@ export function checkApproval(
   policy: ApprovalPolicy,
   call: ApprovalCall,
   now = Date.now(),
-): { allowed: true; id: string } | { allowed: false; text: string } {
-  expire(now);
-  const fingerprint = fingerprintOf(call.tool, call.device, call.args);
-  const open = Array.from(requests.values())
-    .reverse()
-    .find(
-      (entry) =>
-        entry.fingerprint === fingerprint &&
-        (entry.status === "pending" || entry.status === "approved" || entry.status === "rejected"),
-    );
-  if (open?.status === "approved") {
-    open.status = "used";
-    return { allowed: true, id: open.id };
-  }
-  if (open?.status === "rejected")
+): { allowed: true; id: string } | { allowed: false; text: string; pendingId?: string } {
+  if (policy.persist && !store)
     return {
       allowed: false,
-      text:
-        `Not run: a person rejected this change (request ${open.id})` +
-        `${open.note ? `: ${open.note}` : "."} Do not ask for it again. Tell the user it was rejected.`,
+      text: "Persistent approvals require a configured store. Restart the server.",
     };
-  if (open?.status === "pending")
-    return {
-      allowed: false,
-      text:
-        `Not run: request ${open.id} still waits for a person to approve it in the dashboard ` +
-        "(Access page, Approvals). Do not retry in a loop. Tell the user it is waiting.",
-    };
+  if (policy.fourEyes && (!call.requester || call.requester === "anonymous"))
+    return { allowed: false, text: "Four-eyes approval requires an authenticated MCP subject." };
+  return transaction(() => {
+    expire(now);
+    const fingerprint = fingerprintOf(call.tool, call.device, [
+      call.requester,
+      call.target,
+      call.risk,
+      !!policy.fourEyes,
+      call.args,
+    ]);
+    const open = Array.from(requests.values())
+      .reverse()
+      .find(
+        (entry) =>
+          entry.expiresAt > now &&
+          entry.fingerprint === fingerprint &&
+          (entry.status === "pending" ||
+            entry.status === "approved" ||
+            entry.status === "rejected"),
+      );
+    if (open?.status === "approved") {
+      open.status = "used";
+      return { allowed: true, id: open.id };
+    }
+    if (open?.status === "rejected")
+      return {
+        allowed: false,
+        text:
+          `Not run: a person rejected this change (request ${open.id})` +
+          `${open.note ? `: ${open.note}` : "."} Do not ask for it again. Tell the user it was rejected.`,
+      };
+    if (open?.status === "pending")
+      return {
+        pendingId: open.id,
+        allowed: false,
+        text:
+          `Not run: request ${open.id} still waits for a person to approve it in the dashboard ` +
+          "(Access page, Approvals). Do not retry in a loop. Tell the user it is waiting.",
+      };
 
-  const ttl = (policy.ttlMinutes ?? 30) * 60_000;
-  const entry: Entry = {
-    id: `apr_${randomBytes(4).toString("hex")}`,
-    fingerprint,
-    tool: call.tool,
-    title: call.title,
-    risk: call.risk,
-    device: call.device,
-    args: call.shownArgs,
-    reason: call.reason,
-    status: "pending",
-    requestedAt: now,
-    expiresAt: now + ttl,
-  };
-  requests.set(entry.id, entry);
-  try {
-    onRequest?.(publicView(entry));
-  } catch {
-    // a failed notification must not change the answer
-  }
-  return {
-    allowed: false,
-    text:
-      `Not run: this ${call.risk} change needs a person to approve it. Request ${entry.id} now ` +
-      "waits in the dashboard (Access page, Approvals). Nothing was changed. Tell the user to " +
-      `approve it, then call ${call.tool} again with exactly the same arguments. The request ` +
-      `expires in ${policy.ttlMinutes ?? 30} minutes.`,
-  };
+    const ttl = (policy.ttlMinutes ?? 30) * 60_000;
+    const entry: Entry = {
+      id: `apr_${randomBytes(4).toString("hex")}`,
+      fingerprint,
+      requester: call.requester,
+      fourEyes: policy.fourEyes,
+      tool: call.tool,
+      title: call.title,
+      risk: call.risk,
+      device: call.device,
+      args: call.shownArgs,
+      reason: call.reason,
+      status: "pending",
+      requestedAt: now,
+      expiresAt: now + ttl,
+    };
+    requests.set(entry.id, entry);
+    try {
+      onRequest?.(publicView(entry));
+    } catch {
+      // a failed notification must not change the answer
+    }
+    return {
+      allowed: false,
+      pendingId: entry.id,
+      text:
+        `Not run: this ${call.risk} change needs a person to approve it. Request ${entry.id} now ` +
+        "waits in the dashboard (Access page, Approvals). Nothing was changed. Tell the user to " +
+        `approve it, then call ${call.tool} again with exactly the same arguments. The request ` +
+        `expires in ${policy.ttlMinutes ?? 30} minutes.`,
+    };
+  });
 }
 
 function publicView(entry: Entry): ApprovalRequest {
@@ -194,8 +273,10 @@ function publicView(entry: Entry): ApprovalRequest {
 
 /** Every request, newest first, for the dashboard. */
 export function listApprovals(now = Date.now()): ApprovalRequest[] {
-  expire(now);
-  return Array.from(requests.values()).reverse().map(publicView);
+  return transaction(() => {
+    expire(now);
+    return Array.from(requests.values()).reverse().map(publicView);
+  });
 }
 
 /**
@@ -208,13 +289,30 @@ export function decideApproval(
   note: string | undefined,
   ttlMinutes = 30,
   now = Date.now(),
+  reviewer?: string,
 ): ApprovalRequest | null {
-  expire(now);
-  const entry = requests.get(id);
-  if (!entry || entry.status !== "pending") return null;
-  entry.status = approve ? "approved" : "rejected";
-  entry.decidedAt = now;
-  entry.expiresAt = now + ttlMinutes * 60_000;
-  entry.note = note?.trim().slice(0, 500) || undefined;
-  return publicView(entry);
+  return transaction(() => {
+    expire(now);
+    const entry = requests.get(id);
+    if (!entry || entry.status !== "pending") return null;
+    if (entry.fourEyes && (!reviewer || reviewer === "anonymous" || entry.requester === reviewer))
+      return null;
+    entry.reviewer = reviewer;
+    entry.status = approve ? "approved" : "rejected";
+    entry.decidedAt = now;
+    entry.expiresAt = now + ttlMinutes * 60_000;
+    entry.note = note?.trim().slice(0, 500) || undefined;
+    return publicView(entry);
+  });
+}
+
+export function consumeElicited(id: string) {
+  return transaction(() => {
+    expire(Date.now());
+    const item = requests.get(id);
+    if (!item || item.fourEyes || item.status !== "pending") return false;
+    item.status = "used";
+    item.decidedAt = Date.now();
+    return true;
+  });
 }
