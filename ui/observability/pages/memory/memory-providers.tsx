@@ -41,18 +41,24 @@ export function ProviderPanel({ data, refresh }: { data: Snapshot; refresh: () =
   const [dialog, open] = useState<"add" | "remove" | Scope>();
   const [busy, work] = useState("");
   const [error, fail] = useState("");
-  const p = providers.find((item) => item.id === id) ?? providers[0];
-  const recommended = p?.models.filter(likely) ?? [];
+  const assigned = (v: Provider["verified"][number]) =>
+    v.profile === data.engine.profile || v.profile === data.engine.toolProfile;
+  const p =
+    providers.find((item) => item.id === id) ??
+    providers.find((item) => item.verified.some(assigned)) ??
+    providers[0];
+  const recommended =
+    p?.models.filter((name) => likely(name) || p.verified.some((v) => v.model === name)) ?? [];
   const models = all || !recommended.length ? (p?.models ?? []) : recommended;
   const model = models.includes(selected)
     ? selected
-    : (models.find((m) => p?.verified.some((v) => v.model === m)) ?? models[0]);
+    : (models.find((m) => p?.verified.some((v) => v.model === m && assigned(v))) ??
+      models.find((m) => p?.verified.some((v) => v.model === m)) ??
+      models[0]);
   const verified = p?.verified.findLast((v) => v.model === model);
   const memory = data.engine.profile === verified?.profile;
   const tools = data.engine.toolProfile === verified?.profile;
-  const inUse = p?.verified.some((v) =>
-    [data.engine.profile, data.engine.toolProfile].includes(v.profile),
-  );
+  const inUse = p?.verified.some(assigned);
   function change(next: string) {
     pick(next);
     select("");
@@ -107,8 +113,8 @@ export function ProviderPanel({ data, refresh }: { data: Snapshot; refresh: () =
     removing = dialog === "remove";
   return (
     <MonitorPanel
-      title="Embedding providers"
-      description="OpenAI-compatible connections"
+      title="Provider connections"
+      description="Discover and verify models from OpenAI-compatible endpoints."
       extra={
         <MonitorButton icon={<Plus />} disabled={!!busy} onClick={() => show("add")}>
           Add provider
@@ -173,28 +179,14 @@ export function ProviderPanel({ data, refresh }: { data: Snapshot; refresh: () =
                   {verified ? (
                     <>
                       <ShieldCheck size={14} />
-                      {verified.dim} dimensions · Verified
+                      {verified.dim.toLocaleString("en-US")} dimensions · Verified
                     </>
                   ) : (
                     "Verify with a short sample before use"
                   )}
                 </div>
               </div>
-              <svg
-                className="mp-links"
-                viewBox="0 0 80 100"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                {[memory, tools].map((on, i) => (
-                  <path
-                    key={i}
-                    data-on={on}
-                    d={`M0 50 H16 C50 50 30 ${i ? 76 : 24} 64 ${i ? 76 : 24} H80`}
-                  />
-                ))}
-              </svg>
-              <div className="mp-outputs">
+              <div className="mp-outputs" role="group" aria-label="Model assignments">
                 {(["memory", "tools"] as const).map((role, i) => {
                   const active = i ? tools : memory;
                   return (
@@ -202,12 +194,13 @@ export function ProviderPanel({ data, refresh }: { data: Snapshot; refresh: () =
                       type="button"
                       key={role}
                       data-on={active}
+                      aria-label={`${active ? "Assigned to" : "Use for"} ${i ? "tool catalog" : "memory"}`}
                       disabled={!verified || active || !!busy}
                       onClick={() => show(role)}
                     >
                       {i ? <Boxes /> : <Database />}
                       {i ? "Tool catalog" : "Memory"}
-                      <span>{active ? <Check /> : "Use"}</span>
+                      <span>{active ? <Check /> : verified ? "Use" : "—"}</span>
                     </button>
                   );
                 })}
@@ -241,7 +234,7 @@ export function ProviderPanel({ data, refresh }: { data: Snapshot; refresh: () =
               </div>
               {verified ? (
                 memory && tools ? (
-                  <span className="mp-info">Serving both profiles</span>
+                  <span className="mp-info">Assigned to both indexes</span>
                 ) : (
                   <MonitorButton variant="primary" disabled={!!busy} onClick={() => show("both")}>
                     Use for both

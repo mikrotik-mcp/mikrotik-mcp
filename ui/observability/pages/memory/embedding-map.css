@@ -1,0 +1,308 @@
+.em-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--card);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  overflow: clip;
+}
+.em-map {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 31%;
+  align-items: center;
+  padding: clamp(20px, 3cqi, 36px);
+  min-height: clamp(200px, 21cqi, 270px);
+  background:
+    radial-gradient(ellipse at 29% 102%, var(--sig-soft), transparent 58%),
+    radial-gradient(
+      ellipse at 72% -10%,
+      color-mix(in srgb, var(--entity-3) 14%, transparent),
+      transparent 54%
+    );
+  border-bottom: 1px solid var(--line);
+}
+.em-map::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle, var(--line-2) 0.8px, transparent 1px) center/14px 14px;
+  mask-image: linear-gradient(90deg, transparent 10%, black 45% 55%, transparent 90%);
+}
+.em-field {
+  position: absolute;
+  width: 37%;
+  max-height: 100%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: -1;
+  filter: drop-shadow(0 0 7px var(--sig-soft));
+}
+.em-endpoint {
+  --accent: var(--sig);
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.em-endpoint:last-child {
+  --accent: var(--entity-3);
+  justify-items: end;
+  text-align: right;
+}
+.em-endpoint h3,
+.em-meta,
+.em-meta span,
+.em-choices button,
+.em-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.em-endpoint h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.em-origin {
+  font-weight: 600;
+  font-size: clamp(23px, 3cqi, 38px);
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+  margin-top: 8px;
+}
+.em-endpoint strong {
+  font: 500 clamp(12px, 1.3cqi, 15px)/1.5 var(--font-mt);
+}
+.em-meta {
+  margin-top: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 8px 14px;
+  color: var(--text-secondary);
+}
+.em-meta span:first-child {
+  text-transform: capitalize;
+}
+.em-meta span:first-child:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: var(--muted-foreground);
+}
+.em-meta span[data-live="true"]:before {
+  background: var(--sig);
+  box-shadow: 0 0 9px var(--sig);
+}
+.em-endpoint small {
+  color: var(--warning);
+}
+.em-assign {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: var(--mset-pad);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.em-assign h3 {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+  font-weight: 600;
+}
+.em-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.em-choices button {
+  cursor: pointer;
+  gap: 13px;
+  border-radius: 13px;
+  padding: 15px 16px;
+  text-align: left;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.em-choices button:hover {
+  background: var(--glass-2);
+  border-color: var(--line-2);
+}
+.em-choices button[aria-pressed="true"] {
+  color: var(--sig);
+  border-color: color-mix(in srgb, var(--sig) 68%, transparent);
+  background: var(--sig-soft);
+}
+.em-choices button span {
+  display: grid;
+  gap: 4px;
+}
+.em-choices strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.em-choices small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.em-choices button > svg {
+  flex: none;
+}
+.em-choices i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-left: auto;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  width: 17px;
+  height: 17px;
+}
+.em-choices button[aria-pressed="true"] i {
+  background: var(--sig);
+  color: var(--background);
+}
+.em-controls {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(195px, 1fr) minmax(0, 2fr) auto;
+  gap: 12px;
+}
+.em-controls > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.em-controls > div > span {
+  font-size: 12px;
+  font-weight: 550;
+}
+.em-controls .monitor-kit-select {
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+}
+.em-preview {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  display: grid;
+  gap: 9px;
+}
+.em-preview > div {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) 16px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.em-preview h4 {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.em-preview p {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.em-preview strong {
+  color: var(--sig);
+}
+.em-preview small {
+  grid-column: 4;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+@container memory-settings (max-width:790px) {
+  .em-map {
+    gap: 20%;
+  }
+  .em-field {
+    width: 26%;
+  }
+  .em-choices {
+    gap: 7px;
+  }
+  .em-choices button {
+    gap: 8px;
+    padding: 12px 9px;
+  }
+  .em-choices button > svg {
+    display: none;
+  }
+  .em-choices strong {
+    font-size: 13px;
+  }
+}
+@container memory-settings (max-width:620px) {
+  .em-map {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 17px;
+  }
+  .em-endpoint:last-child {
+    justify-items: start;
+    text-align: left;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+  .em-endpoint {
+    gap: 4px;
+  }
+  .em-endpoint h3 {
+    font-size: 13px;
+  }
+  .em-field {
+    width: 40%;
+    left: auto;
+    right: 0;
+    top: 44px;
+    transform: translateY(-50%);
+  }
+  .em-origin {
+    font-size: 21px;
+    margin-top: 2px;
+    max-width: 60%;
+  }
+  .em-meta {
+    margin-top: 2px;
+  }
+  .em-choices,
+  .em-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .em-choices button > svg {
+    display: block;
+  }
+  .em-choices button {
+    padding: 10px 12px;
+  }
+  .em-choices button span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 8px;
+  }
+  .em-choices small {
+    font-size: 11px;
+  }
+  .em-preview > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .em-preview small {
+    grid-column: 1;
+  }
+  .em-preview svg {
+    transform: rotate(90deg);
+  }
+}

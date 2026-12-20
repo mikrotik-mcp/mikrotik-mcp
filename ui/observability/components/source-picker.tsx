@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Cpu, Cable, Orbit, ArrowRight } from "lucide-react";
+import { Cpu, Cable, Orbit, ArrowRight, Check } from "lucide-react";
+import { EmbeddingMap } from "../pages/memory/embedding-map";
 import type { Snapshot } from "../pages/memory/memory-engine";
 import { labels } from "../pages/memory/memory-setup";
-import { MonitorPanel, MonitorSelect, MonitorButton, MonitorDialog } from "./monitoring-ui";
+import { MonitorSelect, MonitorButton, MonitorDialog } from "./monitoring-ui";
 import { saveMemory } from "../pages/memory/memory-editors";
 import { toast } from "../lib/toast-action";
 import type { Profile } from "../../../src/embeddings/settings";
@@ -22,15 +23,21 @@ const scopes = [
 export function SourcePicker({
   data,
   refresh,
+  onModels,
   children,
 }: {
   data: Snapshot;
+  onModels: () => void;
   refresh: () => Promise<void>;
   children: ReactNode;
 }) {
   const { engine } = data;
-  const [source, pick] = useState(engine.profile.startsWith("custom:") ? 1 : 0);
-  const [scope, target] = useState("both");
+  const [source, pick] = useState(
+    (!data.index ? engine.toolProfile : engine.profile).startsWith("custom:") ? 1 : 0,
+  );
+  const [scope, target] = useState(
+    !data.index && data.toolSearch ? "tools" : data.index && !data.toolSearch ? "memory" : "both",
+  );
   const [selected, select] = useState("");
   const [pending, review] = useState<{ profile: Profile; label: string; version: string }>();
   const [busy, work] = useState(false);
@@ -76,81 +83,129 @@ export function SourcePicker({
     }
   }
   return (
-    <MonitorPanel
-      title="Embedding source"
-      description="Choose the model used to index and search each collection."
-      bodyClassName="me-stack"
-    >
-      <div className="me-columns">
-        <div className="source-current">
-          <span>Memory</span>
-          <strong>{name(engine.profile)}</strong>
+    <div className="em-board">
+      <EmbeddingMap data={data} />
+      <section className="em-assign" aria-label="Embedding source">
+        <h3>Choose a source</h3>
+        <div className="em-choices" role="group" aria-label="Model source">
+          {sources.map(([label, Icon], index) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              aria-pressed={source === index}
+              disabled={busy}
+              onClick={() => {
+                pick(index);
+                select("");
+              }}
+            >
+              <Icon size={19} />
+              <span>
+                <strong>{label}</strong>
+                <small>
+                  {
+                    [`${local.length} installed`, `${custom.length} verified`, "View usage only"][
+                      index
+                    ]
+                  }
+                </small>
+              </span>
+              <i>{source === index && <Check size={12} />}</i>
+            </button>
+          ))}
         </div>
-        <div className="source-current">
-          <span>Tool catalog</span>
-          <strong>{name(engine.toolProfile)}</strong>
-        </div>
-      </div>
-      <div className="me-actions" role="group" aria-label="Model source">
-        {sources.map(([label, Icon], index) => (
-          <MonitorButton
-            key={label}
-            aria-pressed={source === index}
-            variant={source === index ? "primary" : "glass"}
-            icon={<Icon />}
-            onClick={() => {
-              pick(index);
-              select("");
-            }}
-          >
-            {label}
-          </MonitorButton>
-        ))}
-      </div>
-      {source === 2 ? (
-        <>
-          <span>
-            ChatGPT and Claude plans report usage through their local apps. Neither provides an
-            embedding endpoint for these indexes. Your selected models stay active.
-          </span>
-          {children}
-        </>
-      ) : options.length ? (
-        <div className="source-controls">
-          <MonitorSelect
-            label="Apply to"
-            value={scope}
-            onChange={(v) => {
-              target(v);
-              select("");
-            }}
-            options={scopes}
-            size="md"
-          />
-          <MonitorSelect
-            label="Embedding model"
-            value={model.value}
-            onChange={select}
-            options={options}
-            size="md"
-          />
-          <MonitorButton
-            disabled={same || busy}
-            icon={<ArrowRight />}
-            onClick={() =>
-              review({ profile: model.value, label: model.label, version: data.version })
-            }
-          >
-            {same ? "Selected" : "Switch model"}
-          </MonitorButton>
-        </div>
-      ) : (
-        <span>
-          {source === 0
-            ? "Download a local text model below."
-            : "Connect a provider and verify a model below."}
-        </span>
-      )}
+        {source === 2 ? (
+          <>
+            <span>
+              ChatGPT and Claude plans report usage through their local apps. Neither provides an
+              embedding endpoint for these indexes. Your selected models stay active.
+            </span>
+            {children}
+          </>
+        ) : options.length ? (
+          <>
+            <div className="em-controls">
+              <div>
+                <span>Apply to</span>
+                <MonitorSelect
+                  label="Apply to"
+                  disabled={busy}
+                  value={scope}
+                  onChange={(v) => {
+                    target(v);
+                    select("");
+                  }}
+                  options={scopes}
+                  size="md"
+                />
+              </div>
+              <div>
+                <span>Embedding model</span>
+                <MonitorSelect
+                  label="Embedding model"
+                  disabled={busy}
+                  value={model.value}
+                  onChange={select}
+                  options={options}
+                  size="md"
+                />
+              </div>
+              <MonitorButton
+                disabled={same || busy}
+                variant={same ? "glass" : "primary"}
+                icon={same ? <Check /> : <ArrowRight />}
+                onClick={() =>
+                  review({ profile: model.value, label: model.label, version: data.version })
+                }
+              >
+                {same ? "Selected" : "Switch model"}
+              </MonitorButton>
+            </div>
+            {!same && (
+              <div className="em-preview" role="status">
+                <h4>Proposed changes</h4>
+                {[
+                  { label: "Memory", current: engine.profile, included: memory },
+                  { label: "Tool catalog", current: engine.toolProfile, included: tools },
+                ].map((row) => (
+                  <div key={row.label}>
+                    <b>{row.label}</b>
+                    <span>{name(row.current)}</span>
+                    {row.included && row.current !== model.value ? (
+                      <>
+                        <ArrowRight size={14} />
+                        <strong>{model.label}</strong>
+                      </>
+                    ) : (
+                      <small>Unchanged</small>
+                    )}
+                  </div>
+                ))}
+                <p>
+                  {source === 1
+                    ? "The provider will receive selected content and search queries."
+                    : "The selected collections will use local processing."}{" "}
+                  Switching models may rebuild indexes.
+                </p>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="em-empty">
+            {source === 0 ? (
+              <>
+                No local text models installed.{" "}
+                <MonitorButton size="sm" onClick={onModels}>
+                  Models &amp; indexes
+                </MonitorButton>
+              </>
+            ) : (
+              "Connect a provider and verify a model below."
+            )}
+          </div>
+        )}
+      </section>
       {pending && (
         <MonitorDialog
           open
@@ -177,6 +232,6 @@ export function SourcePicker({
           Changing models can rebuild the selected indexes.
         </MonitorDialog>
       )}
-    </MonitorPanel>
+    </div>
   );
 }

@@ -1893,3 +1893,53 @@ test("verified external models require explicit consent before routing both inde
     },
   });
 });
+
+test("embedding assignments preview the enabled collection and leave the other profile intact", async () => {
+  vi.stubGlobal("WebSocket", undefined);
+  const original = vi.mocked(api).getMockImplementation()!;
+  const profile = `custom:${"a".repeat(64)}`;
+  const engine = { ...defaults, profile: "mini", toolProfile: profile, allowCloudTools: true };
+  vi.mocked(api).mockImplementation(async (path, signal) =>
+    path !== "/api/memory/engine"
+      ? original(path, signal)
+      : {
+          version: "current",
+          engine,
+          models: [{ key: "mini", installed: true, dim: 384 }],
+          index: null,
+          toolSearch: true,
+          tools: { status: "ready", profile, done: 1, total: 1 },
+          providers: [
+            { id: "unused", name: "Unused", url: "https://unused.test", models: [], verified: [] },
+            {
+              id: "active",
+              name: "Lab",
+              url: "https://example.test",
+              models: ["embed-large", "custom-vectors"],
+              verified: [{ model: "custom-vectors", dim: 3072, profile }],
+            },
+          ],
+        },
+  );
+  await render();
+  await openSection("settings");
+  await click(button("Embedding sources"));
+  expect(host.querySelector(".em-map")?.textContent).toContain("3,072 dimensions");
+  expect(host.querySelector(".mp-source")?.textContent).toContain("Lab");
+  expect(host.querySelector(".em-preview")).toBeNull();
+  await click(host.querySelector<HTMLButtonElement>('[aria-label="Local model"]')!);
+  const rows = host.querySelectorAll(".em-preview > div");
+  expect(rows[0].textContent).toContain("Unchanged");
+  expect(rows[1].textContent).toContain("custom-vectors");
+  expect(rows[1].querySelector("strong")?.textContent).toContain("MiniLM");
+  await click(button("Switch model"));
+  expect(document.body.textContent).toContain("Tool catalog only");
+  await click(button("Cancel"));
+  expect(postJson).not.toHaveBeenCalled();
+  await click(button("Switch model"));
+  await click(button("Confirm switch"));
+  expect(postJson).toHaveBeenCalledExactlyOnceWith("/api/memory/engine", {
+    version: "current",
+    engine: { ...engine, toolProfile: "mini", allowCloudTools: false },
+  });
+});

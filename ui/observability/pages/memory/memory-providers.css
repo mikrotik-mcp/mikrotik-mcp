@@ -7,25 +7,14 @@
 }
 .mp-route,
 .mp-empty {
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 20px;
+  border-block: 1px solid var(--line);
+  padding: 18px 0;
   display: grid;
   align-items: center;
-  background:
-    radial-gradient(
-      ellipse at 0% 50%,
-      color-mix(in srgb, var(--wire) 11%, transparent),
-      transparent 54%
-    ),
-    radial-gradient(color-mix(in srgb, var(--foreground) 8%, transparent) 1px, transparent 1px) 0
-      0/14px 14px;
 }
 .mp-route {
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 1.35fr) minmax(36px, 0.35fr) minmax(
-      156px,
-      0.79fr
-    );
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 1.55fr) minmax(164px, 0.8fr);
+  gap: 24px;
 }
 .mp-source,
 .mp-empty {
@@ -43,17 +32,17 @@
   min-width: 0;
 }
 .mp-source {
-  padding-right: 16px;
+  min-width: 0;
 }
 .mp-symbol {
   display: grid;
   place-items: center;
   flex: none;
   width: 44px;
-  height: 48px;
+  height: 44px;
   color: var(--wire);
   background: color-mix(in srgb, var(--wire) 16%, transparent);
-  clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%);
+  border-radius: 14px;
 }
 .mp-source strong {
   font-size: 18px;
@@ -73,7 +62,6 @@
   font-size: 12px;
   margin: 0;
 }
-.mp-center,
 .mp-outputs button,
 .mp-form input {
   border: 1px solid var(--border);
@@ -99,18 +87,6 @@
 .mp-center button,
 .mp-outputs button:enabled {
   cursor: pointer;
-}
-.mp-links {
-  width: 100%;
-  height: 100%;
-  stroke: var(--muted-foreground);
-  stroke-width: 1.6;
-  fill: none;
-  stroke-dasharray: 3 4;
-}
-.mp-links [data-on="true"] {
-  stroke: var(--wire);
-  stroke-dasharray: none;
 }
 .mp-outputs button {
   display: flex;
@@ -142,12 +118,10 @@
   .mp-route {
     grid-template-columns: 1fr;
     gap: 14px;
-    padding: 14px;
+    padding: 16px 0;
   }
-  .mp-links {
-    display: none;
-  }
+
   .mp-outputs {
-    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(142px, 100%), 1fr));
   }
 }

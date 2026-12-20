@@ -5,6 +5,7 @@ import { SourcePicker } from "../../components/source-picker";
 import { useId, useState } from "react";
 import {
   ArrowUpRight,
+  SlidersHorizontal,
   Check,
   Cpu,
   Database,
@@ -529,7 +530,16 @@ export function MemorySettings({
   return (
     <div className="mset-page">
       <header>
-        <h2>Settings</h2>
+        <div>
+          <h2>Memory settings</h2>
+          <p>
+            {general
+              ? "Manage local storage, retrieval and privacy."
+              : page === "sources"
+                ? "Choose how memory and tool descriptions are indexed."
+                : "Balance indexing speed with available CPU and memory."}
+          </p>
+        </div>
         <MonitorButton disabled={dirty || busy} variant="ghost" onClick={onModels}>
           Models &amp; indexes <ArrowUpRight />
         </MonitorButton>
@@ -537,31 +547,42 @@ export function MemorySettings({
       <div className="mset-nav">
         <Segmented<SettingsPage>
           label="Memory settings"
+          className="mset-tabs"
           value={page}
           onChange={(next) => {
             search("");
             setPage(next);
           }}
           options={[
-            { label: "General", value: "general" },
-            { label: "Embedding sources", value: "sources" },
-            { label: "Workers", value: "workers" },
+            {
+              label: (
+                <>
+                  <SlidersHorizontal size={16} />
+                  General
+                </>
+              ),
+              value: "general",
+            },
+            {
+              label: (
+                <>
+                  <Cable size={16} />
+                  Embedding sources
+                </>
+              ),
+              value: "sources",
+            },
+            {
+              label: (
+                <>
+                  <Cpu size={16} />
+                  Workers
+                </>
+              ),
+              value: "workers",
+            },
           ]}
         />
-        {general && config.enabled && (
-          <div className="mset-tools">
-            <MonitorSearch
-              label="Filter preferences"
-              placeholder="Find a setting…"
-              value={query}
-              onChange={search}
-            />
-            <label>
-              <MonitorSwitch label="Show advanced" checked={advanced} onChange={toggle} />
-              Advanced
-            </label>
-          </div>
-        )}
       </div>
       {general && (
         <section className="mset-storage" data-enabled={config.enabled}>
@@ -575,6 +596,19 @@ export function MemorySettings({
               Knowledge memory <span>{config.enabled ? "Enabled" : "Disabled"}</span>
             </h3>
             <code dir="ltr">{config.dbPath}</code>
+            {data && config.enabled && (
+              <div className="mset-facts">
+                <span>
+                  Retrieval <b>{data.engine.mode === "hybrid" ? "Hybrid" : "Keyword"}</b>
+                </span>
+                <span>
+                  Tool recording <b>{data.engine.autoRecord ? "Enabled" : "Off"}</b>
+                </span>
+                <span>
+                  Downloads <b>{data.engine.downloads ? "Allowed" : "Blocked"}</b>
+                </span>
+              </div>
+            )}
             <div className="mset-actions">
               <MonitorButton
                 disabled={dirty || busy}
@@ -587,6 +621,21 @@ export function MemorySettings({
             </div>
           </div>
         </section>
+      )}
+      {general && config.enabled && (
+        <div className="mset-tools">
+          <h3>{term ? `${matches.length} matching settings` : "Preferences"}</h3>
+          <MonitorSearch
+            label="Filter preferences"
+            placeholder="Find a setting…"
+            value={query}
+            onChange={search}
+          />
+          <label>
+            <MonitorSwitch label="Show advanced" checked={advanced} onChange={toggle} />
+            Advanced
+          </label>
+        </div>
       )}
       {storage && (
         <StorageEditor config={config} onSaved={onSaved} close={() => editStorage(false)} />
@@ -612,7 +661,7 @@ export function MemorySettings({
                   </MonitorNote>
                 ) : (
                   <>
-                    <SourcePicker data={data} refresh={refresh}>
+                    <SourcePicker data={data} refresh={refresh} onModels={onModels}>
                       <div className="me-columns">
                         <Plan provider="ChatGPT" />
                         <Plan provider="Claude" />
