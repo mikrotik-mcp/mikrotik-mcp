@@ -1,6 +1,6 @@
 {
   "version": "7.14.0",
-  "toolCount": 1358,
+  "toolCount": 1359,
   "moduleCount": 194,
   "dashboardCount": 61,
   "modules": [
@@ -2116,6 +2116,7 @@
         "memory_get_scope",
         "memory_set_scope",
         "memory_remember",
+        "memory_knowledge",
         "memory_recall",
         "memory_review",
         "memory_revise",

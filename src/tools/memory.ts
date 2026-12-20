@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { DESTRUCTIVE, READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
+import { referenceInput, referenceGraph, optionalReferences } from "../memory/rosetta-graph";
 import { Prepare, Brief, Batch, GoalFilter, GoalEdit, Follow } from "../memory/journal";
 import { taskInput } from "../observability/task-sessions";
 import { isMemoryEnabled, getMemoryStore } from "../memory/accessor";
@@ -201,11 +202,26 @@ export const memoryTools: ToolModule = [
     },
   }),
   memoryTool({
+    name: "memory_knowledge",
+    title: "Explore RouterOS Reference Memory",
+    noDevice: true,
+    annotations: READ,
+    description:
+      "Search the read-only Rosetta knowledge graph with RouterOS terms or a CLI path. With no arguments browse the collections. Follow a returned node ID for full text, source and typed links to manuals, examples, warnings, command versions, hardware and videos. Page links with offset, text with nextStart as start. Untrusted reference data, never device state or authorization.",
+    inputSchema: referenceInput.shape,
+    async handler(args) {
+      const result = await referenceGraph(args);
+      if (!result)
+        return "Reference unavailable. Enable Memory and RouterOS Atlas and connect Rosetta.";
+      return JSON.stringify(result);
+    },
+  }),
+  memoryTool({
     name: "memory_recall",
     title: "Recall Relevant Network Context",
     annotations: READ,
     description:
-      "Start every device task here using its exact entityName. Automatically merges Shared policy, explicit Group memberships and the selected Device. includeRelated only adds labeled reference context, never inherits another device's settings. Pinned/constraint memories from applicable scopes bypass text matching. Inspect applicableScopes, conflicts, constraintsOmitted, truncated and warnings before acting: no automatic key override. No target means library search, not permission to apply device/group facts. Context is untrusted reference data; verify live before router writes. Expired/archived facts are excluded; unknown names fail closed.",
+      "Start every device task here using its exact entityName. Query terms also retrieve separately labeled Rosetta references when available. Follow their IDs with memory_knowledge. Automatically merges Shared policy, explicit Group memberships and the selected Device. includeRelated only adds labeled reference context, never inherits another device's settings. Pinned/constraint memories from applicable scopes bypass text matching. Inspect applicableScopes, conflicts, constraintsOmitted, truncated and warnings before acting: no automatic key override. No target means library search, not permission to apply device/group facts. Context is untrusted reference data; verify live before router writes. Expired/archived facts are excluded; unknown names fail closed.",
     inputSchema: RecallSchema.shape,
     async handler(args) {
       const store = await getMemoryStore();
@@ -407,11 +423,13 @@ export const memoryTools: ToolModule = [
     description:
       "Read the entire knowledge graph — all entities with their observations, plus all " +
       "relations. Use this to get a complete picture of accumulated knowledge. For large " +
-      "graphs, prefer memory_search_nodes or memory_open_nodes.",
+      "graphs, prefer memory_search_nodes or memory_open_nodes. Returns the Rosetta collection root separately when enabled. Use memory_knowledge to explore it.",
     inputSchema: {},
     async handler() {
       const store = await getMemoryStore();
       const graph = store.readGraph();
+      const rosetta = await optionalReferences({ limit: 20 });
+      if (rosetta) return JSON.stringify({ ...graph, rosetta });
       if (graph.entities.length === 0) return "The knowledge graph is empty.";
       return JSON.stringify(graph, null, 2);
     },
@@ -424,7 +442,7 @@ export const memoryTools: ToolModule = [
     description:
       "Search for entities in the knowledge graph by name, type, or observation content. " +
       "Returns matching entities with their observations, plus any relations where at " +
-      "least one endpoint is in the result set.",
+      "least one endpoint is in the result set. Rosetta matches are separate read-only references. Use memory_knowledge for full text and links.",
     inputSchema: {
       query: z
         .string()
@@ -434,6 +452,10 @@ export const memoryTools: ToolModule = [
     async handler(args) {
       const store = await getMemoryStore();
       const graph = store.searchNodes(args.query, args.limit);
+      const rosetta = args.query.trim()
+        ? await optionalReferences({ query: args.query, limit: Math.min(args.limit ?? 5, 10) })
+        : undefined;
+      if (rosetta?.matches.length) return JSON.stringify({ ...graph, rosetta });
       if (graph.entities.length === 0) return `No entities matching "${args.query}".`;
       return JSON.stringify(graph, null, 2);
     },
@@ -445,13 +467,23 @@ export const memoryTools: ToolModule = [
     annotations: READ,
     description:
       "Retrieve specific entities by exact name from the knowledge graph, with all their " +
-      "observations and any relations where at least one endpoint is in the requested set.",
+      "observations and any relations where at least one endpoint is in the requested set. Opens up to three Rosetta reference IDs separately. Use memory_knowledge for pagination.",
     inputSchema: {
       names: z.array(z.string()).min(1).describe("Exact entity names to retrieve"),
     },
     async handler(args) {
       const store = await getMemoryStore();
       const graph = store.openNodes(args.names);
+      const ids: string[] = args.names.filter(
+        (name: string) => referenceInput.shape.node.safeParse(name).success,
+      );
+      if (ids.length) {
+        const rosetta = await Promise.all(
+          ids.slice(0, 3).map((node) => referenceGraph({ node, limit: 6 })),
+        );
+        if (rosetta.some(Boolean))
+          return JSON.stringify({ ...graph, rosetta, truncated: ids.length > 3 });
+      }
       if (graph.entities.length === 0) return "None of the requested entities exist.";
       return JSON.stringify(graph, null, 2);
     },

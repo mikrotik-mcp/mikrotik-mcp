@@ -2882,6 +2882,7 @@
         "memory_get_scope",
         "memory_set_scope",
         "memory_remember",
+        "memory_knowledge",
         "memory_recall",
         "memory_review",
         "memory_revise",
@@ -15674,6 +15675,14 @@
       "module": "memory",
       "group": "Memory",
       "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_knowledge",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": true,
       "requires": null,
       "ui": null
     },

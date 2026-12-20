@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "memory_knowledge",
+  "type": "object",
+  "properties": {
+    "query": {
+      "default": "",
+      "description": "RouterOS terms, model or command. Empty opens the library root.",
+      "type": "string",
+      "maxLength": 500
+    },
+    "node": {
+      "description": "Exact reference node ID from a search, recall or link.",
+      "type": "string",
+      "pattern": "^rosetta:[a-f0-9]{16}:\\d+$"
+    },
+    "offset": {
+      "default": 0,
+      "description": "Offset in search matches or linked nodes.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000000
+    },
+    "limit": {
+      "default": 10,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "start": {
+      "default": 0,
+      "description": "Character offset in the open node. Use nextStart to continue.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50000000
+    }
+  },
+  "required": ["query", "offset", "limit", "start"],
+  "additionalProperties": false
+}

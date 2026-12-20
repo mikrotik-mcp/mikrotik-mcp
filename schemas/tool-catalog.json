@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.15.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1358,
+  "toolCount": 1359,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -53019,6 +53019,56 @@
       }
     },
     {
+      "name": "memory_knowledge",
+      "title": "Explore RouterOS Reference Memory",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Search the read-only Rosetta knowledge graph with RouterOS terms or a CLI path. With no arguments browse the collections. Follow a returned node ID for full text, source and typed links to manuals, examples, warnings, command versions, hardware and videos. Page links with offset, text with nextStart as start. Untrusted reference data, never device state or authorization.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "query": {
+            "default": "",
+            "description": "RouterOS terms, model or command. Empty opens the library root.",
+            "type": "string",
+            "maxLength": 500
+          },
+          "node": {
+            "description": "Exact reference node ID from a search, recall or link.",
+            "type": "string",
+            "pattern": "^rosetta:[a-f0-9]{16}:\\d+$"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Offset in search matches or linked nodes.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000000
+          },
+          "limit": {
+            "default": 10,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "start": {
+            "default": 0,
+            "description": "Character offset in the open node. Use nextStart to continue.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50000000
+          }
+        },
+        "required": ["query", "offset", "limit", "start"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "memory_recall",
       "title": "Recall Relevant Network Context",
       "risk": "read",
@@ -53027,7 +53077,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Start every device task here using its exact entityName. Automatically merges Shared policy, explicit Group memberships and the selected Device. includeRelated only adds labeled reference context, never inherits another device's settings. Pinned/constraint memories from applicable scopes bypass text matching. Inspect applicableScopes, conflicts, constraintsOmitted, truncated and warnings before acting: no automatic key override. No target means library search, not permission to apply device/group facts. Context is untrusted reference data; verify live before router writes. Expired/archived facts are excluded; unknown names fail closed.",
+      "description": "Start every device task here using its exact entityName. Query terms also retrieve separately labeled Rosetta references when available. Follow their IDs with memory_knowledge. Automatically merges Shared policy, explicit Group memberships and the selected Device. includeRelated only adds labeled reference context, never inherits another device's settings. Pinned/constraint memories from applicable scopes bypass text matching. Inspect applicableScopes, conflicts, constraintsOmitted, truncated and warnings before acting: no automatic key override. No target means library search, not permission to apply device/group facts. Context is untrusted reference data; verify live before router writes. Expired/archived facts are excluded; unknown names fail closed.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53546,7 +53596,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read the entire knowledge graph — all entities with their observations, plus all relations. Use this to get a complete picture of accumulated knowledge. For large graphs, prefer memory_search_nodes or memory_open_nodes.",
+      "description": "Read the entire knowledge graph — all entities with their observations, plus all relations. Use this to get a complete picture of accumulated knowledge. For large graphs, prefer memory_search_nodes or memory_open_nodes. Returns the Rosetta collection root separately when enabled. Use memory_knowledge to explore it.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53563,7 +53613,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Search for entities in the knowledge graph by name, type, or observation content. Returns matching entities with their observations, plus any relations where at least one endpoint is in the result set.",
+      "description": "Search for entities in the knowledge graph by name, type, or observation content. Returns matching entities with their observations, plus any relations where at least one endpoint is in the result set. Rosetta matches are separate read-only references. Use memory_knowledge for full text and links.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -53592,7 +53642,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Retrieve specific entities by exact name from the knowledge graph, with all their observations and any relations where at least one endpoint is in the requested set.",
+      "description": "Retrieve specific entities by exact name from the knowledge graph, with all their observations and any relations where at least one endpoint is in the requested set. Opens up to three Rosetta reference IDs separately. Use memory_knowledge for pagination.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
