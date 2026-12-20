@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { optionalReferences } from "../memory/rosetta-graph";
 import { logger } from "../logger";
 import { withLibrary } from "./library";
 import { install, managedLibrary, prepareLibrary } from "./rosetta";
@@ -144,13 +145,15 @@ async function sync() {
 export function configureLibrarySync(selected: boolean) {
   enabled = selected && managedLibrary();
   clearTimeout(timer);
+  if (selected && !enabled) return optionalReferences({ limit: 1 }).then(() => undefined);
   if (!enabled || running) return running;
   running = sync()
     .catch((error: unknown) => {
       logger.warn(`Rosetta sync unavailable: ${String(error)}`);
       return hour;
     })
-    .then((delay) => {
+    .then(async (delay) => {
+      if (enabled) await optionalReferences({ limit: 1 });
       running = undefined;
       if (enabled) {
         timer = setTimeout(() => void configureLibrarySync(true), delay);
