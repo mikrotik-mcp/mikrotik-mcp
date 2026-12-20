@@ -135,6 +135,12 @@ docker run --rm -it \
   alimaster/mikrotik-mcp:latest auth-check
 ```
 
+## Rosetta
+
+The server installs [Rosetta](/docs/dashboard/atlas#default-database) automatically when Atlas is enabled and checks for stable releases daily. Allow outbound HTTPS to GitHub and its API. Reserve at least 600 MiB for setup and space for the active, previous and incoming databases during updates. Compose keeps snapshots, the schedule and changelog in the `mikrotik-state` volume. With `docker run`, mount `-v mikrotik-state:/home/bun/.mikrotik-mcp` to reuse them even after replacing the container. A populated volume works offline.
+
+For an isolated first start, place the verified database in the state volume or set `atlas.library` to the path of a read-only database inside the container. Set `"atlas": { "library": null }` to opt out.
+
 ## Local memory models
 
 The image includes the embedding worker and WebAssembly runtime. Weights are installed separately. Persist `/home/bun/.mikrotik-mcp` in a writable volume to keep the database, backups, tool cache and selected models. A separate writable mount at `/home/bun/.mikrotik-mcp/models` also works. The container runs as `bun`. Allow for both installation disk space and inference memory. See [offline model installation](/docs/guides/configuration#memory-engine). Ollama loopback refers to the container itself.

@@ -42,7 +42,7 @@ Import the matching **public** key into the intended RouterOS user, then verify 
 
 ## Explore the dashboard
 
-[RouterOS Atlas](docs/content/docs/dashboard/atlas.md) links 14 dedicated pages in **RouterOS Intelligence**, **Fleet Operations** and **Security & Governance**. Open **Network → RouterOS Atlas → Connections** to verify a local Rosetta file and manage the MCP tools.
+[RouterOS Atlas](docs/content/docs/dashboard/atlas.md) links 14 dedicated pages in **RouterOS Intelligence**, **Fleet Operations** and **Security & Governance**. MCP and Docker automatically install Rosetta, check for updates daily and keep the last verified database available offline. Open **Knowledge Base → Changelog** for release notes and article changes. Open **Network → RouterOS Atlas → Connections** to select another file, disconnect the library or manage the MCP tools.
 
 ```sh
 mikrotik-mcp serve --config /absolute/path/devices.json \

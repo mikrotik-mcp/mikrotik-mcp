@@ -34,11 +34,25 @@ Choose a group to focus the directory. Hover over a link or focus it with the ke
 
 ## Configure Atlas
 
-On any Atlas page, open **Connections** and turn on **Use local file**. Select a detected Rosetta database or enter the absolute path on the MCP host. Choose **Review changes** to check the file, then **Save changes**. The dashboard reads from the new database immediately. The same panel controls the Atlas tool module. Reconnect MCP clients after a module or inventory change. Existing access policy continues to apply.
+MCP and Docker enable Rosetta by default when the Atlas module is enabled. On first startup, the server installs the database in the background. Atlas shows progress and enables **Search** and **Compare** automatically when the file is ready. MCP library calls wait for the same installation. Other tools remain available.
+
+To use another database, open **Connections** on any Atlas page and turn on **Use local file**. Select a detected Rosetta database or enter the absolute path on the MCP host. Choose **Review changes** to check the file, then **Save changes**. The dashboard reads from the new database immediately. The same panel controls the Atlas tool module. Reconnect MCP clients after a module or inventory change. Existing access policy continues to apply.
 
 Each governance page has its own controls, including when a feature is off. New settings are saved through the server's backed-up configuration writer. A server started without a config file must load the saved file on its next start. Configured Atlas sources take precedence over their environment defaults. An explicit `null` disconnects the corresponding source. Protect the dashboard with a token when listening outside loopback. Different servers using the same config file share its settings. Reload the other instance to pick up saved changes. Dashboard-created rotation plans run only on the designated dashboard port. Use separate files and accounts for independent servers.
 
-## Install a reference database
+## Default database
+
+The first installation creates `~/.mikrotik-mcp/ros-help-0.12.1-7.25.3.db`. A verified standalone `ros-help-0.12.1.db` in the same folder can seed the installation offline. Otherwise the server downloads the [Rosetta v0.12.1 archive](https://github.com/tikoci/rosetta/releases/tag/v0.12.1) from GitHub (about 100 MiB). Allow at least 600 MiB of free space during setup. The resulting read-only database takes about 443 MiB.
+
+The installer verifies SHA-256 before extraction. It checks the complete command path list against the independent RouterOS 7.25.3 import below, adds its two architecture records and 17 changes, then runs SQLite integrity checks before publishing the file. A failed installation leaves the original database intact. Check the server log for download or filesystem errors and restart to retry.
+
+While Atlas is enabled, the server checks [stable Rosetta releases](https://github.com/tikoci/rosetta/releases) at startup if due and every 24 hours after a successful check. This works without an open dashboard. The server persists the schedule and release notes in `~/.mikrotik-mcp/rosetta/sync.json`. Instances sharing a state directory coordinate through a SQLite lock. A failed check or installation schedules a retry in one hour. Searches keep using the last verified snapshot.
+
+The updater downloads only the newest stable database, checks its size and GitHub asset SHA-256 digest, and validates SQLite integrity, Atlas tables and RouterOS 7.25.3 coverage before switching readers. It preserves the seed and keeps the current and previous managed snapshots. Allow space for another compressed archive and extracted database during an update. Open [Knowledge Base → Changelog](/docs/dashboard/knowledge-base#daily-updates) for the outcome.
+
+An explicit `atlas.library` path takes precedence over `MIKROTIK_ROSETTA_DB`. The default seed path above follows automatic updates even if an earlier dashboard saved that exact path. Other paths select a fixed file and skip automatic downloads. Turn off **Use local file** and save, or set `"atlas": { "library": null }` to disconnect across restarts. Remove that property and unset the environment variable to restore automatic selection.
+
+## Manual installation
 
 Download `ros-help.db.gz` from the [Rosetta 0.12.1 release](https://github.com/tikoci/rosetta/releases/tag/v0.12.1). Check the source before opening it. The project does not redistribute the database. Use a private, standalone copy on the server. On a fresh download, switch the copy out of WAL mode so a read-only mount does not require SQLite sidecar files.
 
@@ -57,9 +71,9 @@ To check a local copy against every search section and both benchmark profiles, 
 MIKROTIK_TEST_ROSETTA_DB="$MIKROTIK_ROSETTA_DB" bun --no-env-file test tests/atlas.bun.test.ts
 ```
 
-### Add RouterOS 7.25.3
+### Reproduce the RouterOS 7.25.3 import
 
-The latest stable release in the original v0.12.1 command history is 7.25.2. Run the following from the MCP source checkout with Bun and a standalone copy prepared above. The importer executes code from the trusted Rosetta checkout. It downloads the pinned [x86 and ARM64 command trees](https://github.com/tikoci/restraml/tree/4eb085f14851ee41236af122a0d7458fafaf5bcb/docs/7.25.3/extra) and the [MikroTik changelog](https://download.mikrotik.com/routeros/7.25.3/CHANGELOG), verifies SHA-256 digests and creates a separate read-only file. Keep the original for rollback.
+Automatic setup already includes 7.25.3. Follow these steps only to rebuild it independently. The latest stable release in the original v0.12.1 command history is 7.25.2. Run the following from the MCP source checkout with Bun and a standalone copy prepared above. The importer executes code from the trusted Rosetta checkout. It downloads the pinned [x86 and ARM64 command trees](https://github.com/tikoci/restraml/tree/4eb085f14851ee41236af122a0d7458fafaf5bcb/docs/7.25.3/extra) and the [MikroTik changelog](https://download.mikrotik.com/routeros/7.25.3/CHANGELOG), verifies SHA-256 digests and creates a separate read-only file. Keep the original for rollback. If the default file already exists, use a different output filename for this check.
 
 ```sh
 work=$(mktemp -d)
@@ -73,7 +87,7 @@ After the tests pass, select the extended file in **Connections** or set `MIKROT
 
 ## Reference
 
-Choose a collection and type search words. Use **Read page** for the full text or **Source** to verify the original. Transcript links include a start time. The manual covers RouterOS 7. The Dude collection comes from archived pages.
+Choose a collection and type search words. The Knowledge Base opens manual articles automatically. For examples choose **Read page** to see the full text. Choose **Source** to verify the original. Transcript links include a start time. The manual covers RouterOS 7. The Dude collection comes from archived pages.
 
 Call `search_routeros_library` with a `section` and the parameters below.
 

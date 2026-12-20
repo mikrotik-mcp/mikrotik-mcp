@@ -18,6 +18,7 @@ services:
       - "127.0.0.1:${MCP_PORT:-8000}:${MCP_PORT:-8000}"
       - "127.0.0.1:${DASHBOARD_PORT:-9090}:${DASHBOARD_PORT:-9090}"
     volumes:
+      # Keep the automatically installed Rosetta database across container replacements.
       - mikrotik-state:/home/bun/.mikrotik-mcp
       - type: bind
         source: ${MIKROTIK_CONFIG_PATH:-./devices.json}
