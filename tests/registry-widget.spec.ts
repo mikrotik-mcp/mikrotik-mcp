@@ -2,6 +2,7 @@
  * Auto-records results must fulfil the advertised view contract, even when no
  * rows were parsed. The host may already have loaded the view from tool metadata.
  */
+import { decode } from "@toon-format/toon";
 import { describe, expect, test } from "vite-plus/test";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { READ, defineTool } from "../src/core/registry";
@@ -162,5 +163,45 @@ describe("handler errors and dashboard status", () => {
       );
       expect(result.isError).not.toBe(true);
     }
+  });
+});
+
+describe("TOON output gate", () => {
+  function run(text: string, isError = false, structuredContent?: Record<string, unknown>) {
+    return drive(
+      defineTool({
+        name: "widget_json_probe",
+        title: "Probe",
+        description: "probe",
+        annotations: READ,
+        inputSchema: {},
+        handler: () => ({ text, isError, structuredContent }),
+      }),
+    );
+  }
+
+  test("compacts library rows while keeping the widget payload", async () => {
+    const data = {
+      section: "page",
+      rows: [
+        { id: 353, title: "WireGuard", excerpt: "line one, two\nthree" },
+        { id: 354, title: "Routing", excerpt: "001" },
+      ],
+    };
+    const json = JSON.stringify(data);
+    const result = await run(json, false, data);
+    const { text } = result.content[0] as { text: string };
+    expect(text).toContain("rows[2]{id,title,excerpt}:");
+    expect(text.length).toBeLessThan(json.length);
+    expect(decode(text)).toEqual(data);
+    expect(result.structuredContent).toEqual(data);
+  });
+
+  test("handles root arrays and preserves errors, incomplete JSON and large counters", async () => {
+    expect((await run(" [1,2] ")).content[0]).toMatchObject({ text: "[2]: 1,2" });
+    for (const text of ['{"a":', "[1] rest", "[9007199254740993]", "{}"]) {
+      expect((await run(text)).content[0]).toMatchObject({ text });
+    }
+    expect((await run('{"a":1}', true)).content[0]).toMatchObject({ text: '{"a":1}' });
   });
 });

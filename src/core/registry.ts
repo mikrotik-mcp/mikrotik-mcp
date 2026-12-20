@@ -12,6 +12,7 @@ import { containsRawParserError, indicatesFailure } from "./routeros";
 import { buildRecordsView } from "./routeros-parse";
 import { buildReportView, REPORT_VIEW_META, reportViewForTool } from "./report-views";
 import type { UiLink } from "./ui-meta";
+import { compactJsonOutput } from "../utils/toon";
 import { toolUiMeta, uiViewUri } from "./ui-meta";
 import type { DeviceDirectoryEntry } from "./runtime";
 import {
@@ -1147,6 +1148,13 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
       };
 
       boundOf(server).set(def.name, { shape: inputSchema, callback, listed });
+      // Internal fleet and dashboard callers parse JSON. Encode only at the MCP boundary.
+      const mcpCallback = async (...args: Parameters<typeof callback>) => {
+        const result = await callback(...args);
+        const body = result.content[0];
+        if (!result.isError && body?.type === "text") body.text = compactJsonOutput(body.text);
+        return result;
+      };
       // An unlisted tool is registered too. `tools/list` leaves it out (see
       // `isListedTool`), but a call by its own name still runs: a client that
       // kept an older tool list, or that read the name in a `find_tools`
@@ -1169,7 +1177,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         // The SDK derives the callback's arg type from `inputSchema`; our
         // dynamic registry erases that generic, so we assert the known-correct
         // shape here. Runtime behaviour is exactly the validated args object.
-        callback as never,
+        mcpCallback as never,
       );
     },
   };

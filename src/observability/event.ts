@@ -8,11 +8,12 @@
  * **redact** sensitive fields before anything is persisted or streamed, and we
  * **truncate** large bodies to a configured byte budget.
  *
- * Pure and dependency-free (no `bun:sqlite`, no I/O) so it loads under the Node
+ * Pure (no `bun:sqlite`, no I/O) so it loads under the Node
  * test runner and is trivially unit-testable.
  */
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { redactContainerInput, redactContainerText } from "../utils/container-redaction";
+import { compactJsonOutput } from "../utils/toon";
 import { redactSecrets } from "../utils/redact-secrets";
 
 /** A bounded diagnostic message, not a complete device-command transcript. */
@@ -270,10 +271,8 @@ export function buildEvent(raw: RawCall, id: string, opts: CaptureOptions): Tool
     }
     const args = auditArguments(raw.tool, raw.args, opts.redactInput !== false);
     const rin = truncate(JSON.stringify(args ?? {}), opts.maxBodyBytes);
-    const rout = truncate(
-      auditOutput(raw.tool, raw.args, raw.output, raw.isError),
-      opts.maxBodyBytes,
-    );
+    const safe = auditOutput(raw.tool, raw.args, raw.output, raw.isError);
+    const rout = truncate(raw.isError ? safe : compactJsonOutput(safe), opts.maxBodyBytes);
     input = rin.text;
     output = rout.text;
     truncated = rin.truncated || rout.truncated;

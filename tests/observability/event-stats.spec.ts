@@ -67,6 +67,16 @@ describe("buildEvent", () => {
     hasStructured: false,
   };
 
+  it("redacts JSON before encoding tabular output and applying the byte limit", () => {
+    const output = JSON.stringify([{ name: "bob", password: "secret" }]);
+    const e = buildEvent({ ...raw, args: {}, output }, "id", {
+      captureBody: true,
+      maxBodyBytes: 40,
+    });
+    expect(e.output).toBe("[1]{name,password}:\n  bob,«redacted»");
+    expect(e.truncated).toBe(false);
+  });
+
   it("redacts inputs and records metadata", () => {
     const e = buildEvent(raw, "id1", { captureBody: true, maxBodyBytes: 1000 });
     expect(e.id).toBe("id1");
