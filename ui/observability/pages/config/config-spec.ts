@@ -211,6 +211,16 @@ export const CONFIG_SECTIONS: CfgSection[] = [
       { key: "host", label: "Bind host", type: "text", placeholder: "0.0.0.0" },
       { key: "port", label: "Bind port", type: "number", placeholder: "8000" },
       {
+        key: "auth.enabled",
+        label: "Require JWT authentication",
+        type: "bool",
+        help: "For HTTP transports. Configure trusted keys and reconnect clients after a restart.",
+      },
+      { key: "auth.issuer", label: "Trusted JWT issuer", type: "text" },
+      { key: "auth.audience", label: "JWT audience", type: "text" },
+      { key: "auth.jwksUri", label: "Trusted JWKS URL", type: "text" },
+      { key: "auth.roleClaim", label: "Role claim", type: "text", placeholder: "roles" },
+      {
         key: "appViews",
         label: "MCP App Views",
         type: "bool",
@@ -392,6 +402,22 @@ export const CONFIG_SECTIONS: CfgSection[] = [
       { key: "issue.uptimeLimit", label: "Uptime of a voucher", type: "text", placeholder: "1d" },
       { key: "issue.batch", label: "Batch name", type: "text", placeholder: "sold" },
       { key: "issue.maxPerMinute", label: "Most vouchers in one minute", type: "number" },
+    ],
+  },
+  {
+    id: "atlas",
+    title: "RouterOS Atlas",
+    icon: "🗺️",
+    kind: "object",
+    path: "atlas",
+    blurb: "Use Atlas Connections to verify a Rosetta database and manage the local library.",
+    fields: [
+      {
+        key: "library",
+        label: "Rosetta SQLite file",
+        type: "text",
+        placeholder: "/data/ros-help.db",
+      },
     ],
   },
   {
