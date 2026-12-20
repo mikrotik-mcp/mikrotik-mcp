@@ -15,9 +15,7 @@ import { hasConsoleError } from "../core/routeros";
 import { checkSyntax, describeProblem } from "../core/syntax-check";
 
 /**
- * Advisory hints mapping common raw RouterOS CLI paths to their dedicated MCP
- * tools. Appended to `run_routeros_command` output when a dedicated tool exists,
- * so agents immediately learn the right tool name and stop falling back to raw CLI.
+ * Alternatives for paths without an exact action match in tool search.
  */
 const DEDICATED_TOOL_HINTS: Array<{ pattern: RegExp; tools: string[] }> = [
   {
@@ -258,18 +256,25 @@ const DEDICATED_TOOL_HINTS: Array<{ pattern: RegExp; tools: string[] }> = [
   },
 ];
 
+/** Discover alternatives without executing, translating or echoing any part of the CLI. */
 export function dedicatedToolHintForCommand(command: string): string | undefined {
-  const trimmed = command.trim();
-  const preferred = cliToolForQuery(trimmed);
-  for (const entry of DEDICATED_TOOL_HINTS) {
-    if (entry.pattern.test(trimmed)) {
-      const tools = preferred
-        ? [preferred, ...entry.tools.filter((t) => t !== preferred)]
-        : entry.tools;
-      return `Hint: dedicated MCP tool(s) exist for this command — prefer ${tools.join(", ")} via invoke_tool instead of run_routeros_command.`;
+  const tools = new Set<string>();
+  // Ignore quoted data, including stored script bodies and separators inside strings.
+  const code = command.replace(/"(?:\\.|[^"\\])*"/gs, '""').replace(/#[^\r\n]*/g, "");
+  for (const part of code.split(/[;\r\n{}[\]]/)) {
+    const path = part.trim();
+    if (/^:global\s/i.test(path)) tools.add("list_script_environment");
+    if (!path.startsWith("/")) continue;
+    const preferred = cliToolForQuery(path);
+    if (preferred) tools.add(preferred);
+    else {
+      const entry = DEDICATED_TOOL_HINTS.find(({ pattern }) => pattern.test(path));
+      for (const name of entry?.tools ?? []) tools.add(name);
     }
   }
-  return preferred ? `Hint: use ${preferred} via invoke_tool for this operation.` : undefined;
+  if (tools.has("get_script") && /:parse\b/i.test(code)) tools.add("check_stored_script");
+  if (!tools.size) return undefined;
+  return `Check these dedicated tools via invoke_tool: ${[...tools].join(", ")}. Split independent operations into separate calls.`;
 }
 
 export const rawCommandTools: ToolModule = [
@@ -283,23 +288,38 @@ export const rawCommandTools: ToolModule = [
       "validation, structured output, and accurate risk annotations that this raw command lacks. " +
       "Use raw CLI only for an authorized operation after checking that no dedicated tool or " +
       "combination covers it, or identifying a defect in the matching tool. An access denial " +
-      "also applies to raw CLI. After a fallback, call submit_feedback with the missing capability " +
+      "also applies to raw CLI. If a matching tool cannot do the job, supply fallback_reason with the specific gap or defect. After a fallback, call submit_feedback with the missing capability " +
       "or defect and the call ID, omitting secrets.\n\n" +
       "When you do use it: pass one RouterOS CLI command exactly as typed in the terminal. " +
       "The command is executed as-is with NO validation — it can be destructive, so review carefully. " +
       "By default the command is first parsed on the router WITHOUT running it; a command the router " +
       "does not know (a wrong menu, a misspelled parameter, RouterOS v6 syntax) is refused with the " +
       "place of the problem, and nothing runs. " +
-      "Runs one command per call; call again with `… print` to verify a change. " +
+      "Verify changes with dedicated read tools. " +
       "For multi-command scripts use add_script + run_script instead.",
     inputSchema: {
       command: z
         .string()
         .describe("Full RouterOS CLI command exactly as typed, e.g. '/ip address print'"),
+      fallback_reason: z
+        .string()
+        .trim()
+        .min(1)
+        .max(500)
+        .optional()
+        .describe(
+          "Required when dedicated tools match. Explain the missing operation or confirmed defect, without secrets. Never use to bypass an access denial.",
+        ),
       check_syntax: z
         .boolean()
         .default(true)
         .describe("Parse the command on the router first and refuse it when it is not valid"),
+    },
+    preflight({ command, fallback_reason }) {
+      if (typeof command !== "string" || fallback_reason) return;
+      const hint = dedicatedToolHintForCommand(command);
+      if (hint)
+        return `Not run. ${hint} Only retry raw CLI with fallback_reason for a specific unsupported feature or confirmed defect. Access restrictions still apply.`;
     },
     async handler(a, ctx) {
       const cmd = a.command.trim();
@@ -321,9 +341,7 @@ export const rawCommandTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx, { maxMs: 30_000 });
       if (hasConsoleError(result))
         return { text: `RouterOS command error: ${result}`, isError: true };
-      const body = result.trim() ? result : "(command completed with no output)";
-      const hint = dedicatedToolHintForCommand(cmd);
-      return hint ? `${body}\n\n${hint}` : body;
+      return result.trim() ? result : "(command completed with no output)";
     },
   }),
   defineTool({

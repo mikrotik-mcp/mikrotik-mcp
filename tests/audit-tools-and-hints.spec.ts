@@ -169,7 +169,9 @@ test("dedicatedToolHintForCommand suggests dedicated tools for raw CLI paths", (
     "list_script_environment",
   );
   expect(dedicatedToolHintForCommand('/log/print where message~"oom"')).toContain("get_logs");
-  expect(dedicatedToolHintForCommand(":put [/system clock get time]")).toBeUndefined();
+  expect(dedicatedToolHintForCommand(":put [/system clock get time]")).toContain(
+    "get_system_clock",
+  );
 });
 
 test("get_ppp_aaa, update_ppp_aaa, and get_ppp_active service_filter/detail", async () => {

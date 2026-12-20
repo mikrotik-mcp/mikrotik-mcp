@@ -64,8 +64,9 @@ Tool discovery — reuse what the current task already learned:
        parameters so you can correct the call.
     4. Use multiple dedicated tools for compound operations. Use raw CLI only when those tools
        cannot perform the authorized operation or a confirmed defect prevents it. Access denials
-       still apply. Report the fallback and call ID through \`submit_feedback\`. To run raw CLI use
-       \`invoke_tool {"name":"run_routeros_command","arguments":{"command":"…"}}\`.
+       still apply. Supply \`fallback_reason\` describing the exact gap or defect without secrets.
+       Report the fallback and call ID through \`submit_feedback\`. Never bundle independent
+       commands in a script for convenience. Verify changes with dedicated read tools.
   Dedicated tools have schema validation, structured output, and correct risk
   annotations — a raw command has none of these. Always prefer the dedicated
   tool path. These tools are always in your tool list: find_tools, describe_tool,

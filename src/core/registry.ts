@@ -401,6 +401,8 @@ export interface ToolDef<Shape extends ZodRawShape> {
    * still judged as the write it is.
    */
   dispatcher?: boolean;
+  /** Reject an unsuitable operation after access checks, before approval or device I/O. */
+  preflight?: (args: Record<string, unknown>, ctx: ToolContext) => string | undefined;
   /** Handler returning the result shown to the model (text, or text + structured data). */
   handler: (args: any, ctx: ToolContext) => Promise<HandlerOutput> | HandlerOutput;
 }
@@ -669,6 +671,9 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
         // A setup retry must never spend an approval or touch a device.
         const wait = def.name === "task_session" ? undefined : memoryWaitResult();
         if (wait) return wait;
+
+        const refusal = def.preflight?.(rest, ctx);
+        if (refusal) return { content: [{ type: "text", text: refusal }], isError: true };
 
         // ── Human approval. After the access check, before any device I/O: a
         // change that waits for a person must not reach a router. The gateway is

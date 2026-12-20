@@ -2,11 +2,14 @@ import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import { MikrotikConfigSchema } from "../src/config";
 import { setConfig } from "../src/core/runtime";
+import { registerTools, toolAccess } from "../src/core/registry";
 import { executeMikrotikCommand } from "../src/core/connector";
 import { auditOutput } from "../src/observability/event";
+import { rawCommandTools, dedicatedToolHintForCommand } from "../src/tools/raw-command";
 import { schedulerTools } from "../src/tools/scheduler";
 import { containerTools } from "../src/tools/container";
 import { inventoryTools } from "../src/tools/routeros-inventory";
+import { toolGatewayTools } from "../src/tools/tool-gateway";
 
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: vi.fn() }));
 const exec = vi.mocked(executeMikrotikCommand);
@@ -21,6 +24,74 @@ beforeEach(() => {
   );
 });
 
+function gateway() {
+  const server = { registerTool: () => ({ enable() {}, disable() {} }) } as never;
+  registerTools(server, [
+    rawCommandTools,
+    toolGatewayTools,
+    schedulerTools,
+    containerTools,
+    inventoryTools,
+  ]);
+  return toolAccess(server, "full");
+}
+
+test("direct and delegated raw calls stop before syntax and write verification", async () => {
+  const api = gateway();
+  const args = {
+    command: '/container print where name="never-echo"; /file print',
+    check_syntax: false,
+  };
+  for (const [name, argsForCall] of [
+    ["run_routeros_command", args],
+    ["invoke_tool", { name: "run_routeros_command", arguments: args }],
+  ] as const) {
+    const response = await api.run(name, argsForCall);
+    expect(response?.isError).toBe(true);
+    const text = JSON.stringify(response?.content);
+    expect(text).toContain("list_containers");
+    expect(text).toContain("list_files");
+    expect(text).toContain("fallback_reason");
+    expect(text).not.toContain("never-echo");
+  }
+  expect(exec).not.toHaveBeenCalled();
+});
+test("specific fallback still runs the original command through write verification", async () => {
+  const api = gateway();
+  const command = "/container print proplist=experimental";
+  const args = {
+    name: "run_routeros_command",
+    arguments: {
+      command,
+      check_syntax: false,
+      fallback_reason: "Missing experimental field on this RouterOS version",
+    },
+  };
+  expect((await api.run("invoke_tool", args))?.isError).not.toBe(true);
+  expect(exec.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/system history print",
+    command,
+    "/system history print",
+  ]);
+  exec.mockClear();
+  args.arguments.fallback_reason = "    ";
+  expect((await api.run("invoke_tool", args))?.isError).toBe(true);
+  expect(exec).not.toHaveBeenCalled();
+});
+test("recognizes nested commands and ignores quoted CLI examples", () => {
+  expect(
+    dedicatedToolHintForCommand(':put "example; /container print"; # /file print'),
+  ).toBeUndefined();
+  expect(
+    dedicatedToolHintForCommand(
+      '{ :local f [:parse [/system script get [find name="x"] source]] }',
+    ),
+  ).toContain("check_stored_script");
+  expect(
+    dedicatedToolHintForCommand(':put [/container print count-only where file="file.tar"]'),
+  ).toContain("count_container_file_references");
+  expect(dedicatedToolHintForCommand("/future menu print")).toBeUndefined();
+});
 async function run(name: string, input: Record<string, unknown>) {
   const t = [...schedulerTools, ...containerTools, ...inventoryTools].find((t) => t.name === name)!;
   return t.handler(z.object(t.inputSchema ?? {}).parse(input), { info: vi.fn(), error: vi.fn() });

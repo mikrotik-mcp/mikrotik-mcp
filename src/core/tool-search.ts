@@ -436,6 +436,56 @@ function domainFactor(entry: IndexedEntry, qTokens: Set<string>): number {
  * treat a write as a read, or invent an entry outside the indexed catalog.
  */
 const CLI_TOOLS = new Map<string, string>([
+  ["container print", "list_containers"],
+  ["container find", "get_container"],
+  ["container get", "get_container"],
+  ["container add", "add_container"],
+  ["container set", "update_container"],
+  ["container remove", "remove_container"],
+  ["container start", "start_container"],
+  ["container stop", "stop_container"],
+  ["container mounts print", "list_container_mounts"],
+  ["file print", "list_files"],
+  ["file find", "list_files"],
+  ["file remove", "remove_file"],
+  ["interface veth print", "list_veth_interfaces"],
+  ["disk print", "list_disks"],
+  ["disk get", "get_disk"],
+  ["ip address print", "list_ip_addresses"],
+  ["ip firewall address-list print", "list_address_lists"],
+  ["ip firewall address-list add", "add_address_list_entry"],
+  ["ip firewall address-list remove", "remove_address_list_entry"],
+  ["ppp active print", "get_ppp_active"],
+  ["ppp active get", "get_ppp_active"],
+  ["ppp active find", "get_ppp_active"],
+  ["user-manager session print", "list_user_manager_sessions"],
+  ["user-manager session find", "list_user_manager_sessions"],
+  ["user-manager session get", "list_user_manager_sessions"],
+  ["ip service print", "list_ip_services"],
+  ["log print", "get_logs"],
+  ["system identity print", "get_system_identity"],
+  ["system device-mode print", "get_device_mode"],
+  ["system package print", "get_installed_packages"],
+  ["system clock print", "get_system_clock"],
+  ["system clock get", "get_system_clock"],
+  ["system ntp client get", "get_ntp_client"],
+  ["system resource get", "get_system_resources"],
+  ["system resource print", "get_system_resources"],
+  ["system script print", "list_scripts"],
+  ["system script find", "list_scripts"],
+  ["system script get", "get_script"],
+  ["system script add", "add_script"],
+  ["system script set", "update_script"],
+  ["system script remove", "remove_script"],
+  ["system script run", "run_script"],
+  ["system script environment print", "list_script_environment"],
+  ["system script environment get", "list_script_environment"],
+  ["system script environment remove", "remove_script_environment"],
+  ["system scheduler print", "list_schedulers"],
+  ["system scheduler get", "get_scheduler"],
+  ["system scheduler add", "create_scheduler"],
+  ["system scheduler set", "update_scheduler"],
+  ["system scheduler remove", "remove_scheduler"],
   ["interface reset-counters", "reset_interface_counters"],
   ["interface set", "update_interface"],
   ["interface ovpn-client set", "update_ovpn_client"],
@@ -757,6 +807,11 @@ export function cliToolForQuery(query: string): string | undefined {
   const action = words.findIndex((w) =>
     [
       "print",
+      "get",
+      "find",
+      "start",
+      "stop",
+      "run",
       "monitor",
       "set",
       "add",
@@ -773,6 +828,19 @@ export function cliToolForQuery(query: string): string | undefined {
   const args = words.slice(action + 1);
   const where = args.indexOf("where");
   const flags = where < 0 ? args : args.slice(0, where);
+  if (
+    path === "container print" &&
+    flags.includes("count-only") &&
+    where >= 0 &&
+    args.slice(where + 1).some((arg) => /^\(?file=/.test(arg))
+  )
+    return "count_container_file_references";
+  if (
+    flags.includes("count-only") &&
+    ((path === "system script print" && args.some((arg) => arg.startsWith("source~"))) ||
+      (path === "system scheduler print" && args.some((arg) => arg.startsWith("on-event~"))))
+  )
+    return "count_script_references";
   const stats = flags.includes("stats") || flags.includes("stats-detail");
   if (path === "interface print" && stats) return "get_interface_stats";
   if (/^ip(?:v6)? firewall (?:filter|mangle|nat|raw) reset-counters(?:-all)?$/.test(path))

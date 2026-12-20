@@ -7,6 +7,12 @@
       "type": "string",
       "description": "Full RouterOS CLI command exactly as typed, e.g. '/ip address print'"
     },
+    "fallback_reason": {
+      "description": "Required when dedicated tools match. Explain the missing operation or confirmed defect, without secrets. Never use to bypass an access denial.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
     "check_syntax": {
       "default": true,
       "description": "Parse the command on the router first and refuse it when it is not valid",

@@ -617,8 +617,7 @@ export const toolGatewayTools: ToolModule = [
       "schemas). When it is sure of the best match it adds that tool's parameters and a ready call.\n\n" +
       "When parameters are supplied, go directly to invoke_tool. Otherwise describe the chosen tool once. " +
       "Use dedicated tools together for compound operations. Only for a missing capability or confirmed " +
-      "dedicated-tool defect, run an authorized raw command and report it via submit_feedback. Use " +
-      '`invoke_tool {"name":"run_routeros_command","arguments":{"command":"…"}}`. ' +
+      "dedicated-tool defect, explain the gap in fallback_reason on run_routeros_command and report it via submit_feedback. " +
       "For IPv4 vs IPv6, include 'ipv4' or 'ipv6' to disambiguate. " +
       "For authorized changes that must be coordinated across multiple routers, search " +
       "'begin_transaction' BEFORE individual write tools (VPN tunnels, peering, routes or fleet ACLs). " +

@@ -9,6 +9,18 @@ const index = buildToolIndex(
   ),
 );
 test.each([
+  ["/container print where name=web", "list_containers"],
+  ["/container/print count-only where file=usb1/app.tar", "count_container_file_references"],
+  ["/container get *1 running", "get_container"],
+  ["/container stop *A", "stop_container"],
+  ["/file print terse", "list_files"],
+  ["/system/script/get [find name=app] source", "get_script"],
+  ["/system script set *1", "update_script"],
+  ["/system scheduler print count-only where on-event~app", "count_script_references"],
+  ["/system scheduler add", "create_scheduler"],
+  ["/system clock get time", "get_system_clock"],
+  ["/user-manager/session/find", "list_user_manager_sessions"],
+  ["/ip firewall address-list print", "list_address_lists"],
   ["/interface reset-counters", "reset_interface_counters"],
   ["/interface set", "update_interface"],
   ["/interface ovpn-client set", "update_ovpn_client"],

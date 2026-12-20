@@ -12,14 +12,15 @@ description: "Use run_routeros_command for an authorized operation only when ded
 
 **Run a RouterOS Command (raw CLI)** · Risk: **write**
 
-⚠️ LAST RESORT — do NOT call this tool directly. ALWAYS call `find_tools` first to locate the dedicated tool for your task, then run it via `invoke_tool`. Dedicated tools provide schema validation, structured output, and accurate risk annotations that this raw command lacks. Use raw CLI only for an authorized operation after checking that no dedicated tool or combination covers it, or identifying a defect in the matching tool. An access denial also applies to raw CLI. After a fallback, call submit_feedback with the missing capability or defect and the call ID, omitting secrets.
+⚠️ LAST RESORT — do NOT call this tool directly. ALWAYS call `find_tools` first to locate the dedicated tool for your task, then run it via `invoke_tool`. Dedicated tools provide schema validation, structured output, and accurate risk annotations that this raw command lacks. Use raw CLI only for an authorized operation after checking that no dedicated tool or combination covers it, or identifying a defect in the matching tool. An access denial also applies to raw CLI. If a matching tool cannot do the job, supply fallback_reason with the specific gap or defect. After a fallback, call submit_feedback with the missing capability or defect and the call ID, omitting secrets.
 
-When you do use it: pass one RouterOS CLI command exactly as typed in the terminal. The command is executed as-is with NO validation — it can be destructive, so review carefully. By default the command is first parsed on the router WITHOUT running it; a command the router does not know (a wrong menu, a misspelled parameter, RouterOS v6 syntax) is refused with the place of the problem, and nothing runs. Runs one command per call; call again with `… print` to verify a change. For multi-command scripts use add_script + run_script instead.
+When you do use it: pass one RouterOS CLI command exactly as typed in the terminal. The command is executed as-is with NO validation — it can be destructive, so review carefully. By default the command is first parsed on the router WITHOUT running it; a command the router does not know (a wrong menu, a misspelled parameter, RouterOS v6 syntax) is refused with the place of the problem, and nothing runs. Verify changes with dedicated read tools. For multi-command scripts use add_script + run_script instead.
 
-| Parameter      | Required | Definition                                                                                                   |
-| -------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `command`      | Yes      | Full RouterOS CLI command exactly as typed, e.g. '/ip address print' `{"type":"string"}`                     |
-| `check_syntax` | Yes      | Parse the command on the router first and refuse it when it is not valid `{"default":true,"type":"boolean"}` |
+| Parameter         | Required | Definition                                                                                                                                                                                       |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `command`         | Yes      | Full RouterOS CLI command exactly as typed, e.g. '/ip address print' `{"type":"string"}`                                                                                                         |
+| `fallback_reason` | No       | Required when dedicated tools match. Explain the missing operation or confirmed defect, without secrets. Never use to bypass an access denial. `{"type":"string","minLength":1,"maxLength":500}` |
+| `check_syntax`    | Yes      | Parse the command on the router first and refuse it when it is not valid `{"default":true,"type":"boolean"}`                                                                                     |
 
 ## validate_routeros_command
 
