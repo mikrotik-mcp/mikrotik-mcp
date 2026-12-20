@@ -20,8 +20,9 @@ import {
 } from "../../../components/monitoring-ui";
 import { hideTip, tipProps } from "../../../kit";
 import { PanelScrollArea } from "../../../app/dashboard-scroll";
-import { analyze, layout, palette, kindColor } from "./graph";
+import { analyze, layout, palette, kindColor, labelOffsets } from "./graph";
 import type { Graph, Point } from "./graph";
+import { caption, referenceColor, ReferenceSelection, useReferenceMap } from "./reference-map";
 import { MapSelection } from "./map-selection";
 import { useData, useWorkspace } from "./shared";
 import type { Entity, Stats } from "./shared";
@@ -36,24 +37,83 @@ const modes = [
   { value: "project", label: "Within project" },
 ];
 
+const referenceModes = [...modes.slice(0, 2), { value: "cluster", label: "Within cluster" }];
+
 export function MemoryMap() {
+  const [layer, setLayer] = useState("personal");
+  const { mapQuery } = useWorkspace();
+  return (
+    <div className="me-stack">
+      <Segmented
+        label="Memory layer"
+        value={layer}
+        onChange={setLayer}
+        options={[
+          { value: "personal", label: "Network memory" },
+          { value: "rosetta", label: "RouterOS knowledge" },
+        ]}
+      />
+      {layer === "personal" ? <NetworkMap /> : <ReferenceMap query={mapQuery.trim()} />}
+    </div>
+  );
+}
+
+function NetworkMap() {
   const stats = useData<Stats>("stats", 5000);
   const signature = JSON.stringify(stats.data);
-  return <MapData signature={signature} stats={stats.data} error={stats.error} at={stats.at} />;
+  const graph = useData<Graph>(signature ? "graph?limit=400" : null, 0, signature);
+  return (
+    <MapData
+      signature={signature}
+      data={graph.data}
+      stats={stats.data}
+      error={stats.error || graph.error}
+      at={stats.at}
+    />
+  );
+}
+
+function ReferenceMap({ query }: { query: string }) {
+  const reference = useReferenceMap(query);
+  if (reference.unavailable)
+    return (
+      <MonitorNote tone="warn">
+        Connect Rosetta and enable Atlas in{" "}
+        <a className="underline" href="#/knowledge-base">
+          Knowledge Base
+        </a>{" "}
+        to explore RouterOS references.
+      </MonitorNote>
+    );
+  if (reference.error)
+    return (
+      <MonitorNote tone="warn" role="alert">
+        This reference may have changed.{" "}
+        <MonitorButton onClick={reference.reset}>Reload library</MonitorButton>
+      </MonitorNote>
+    );
+  return <MapData data={reference.map} reference={reference} />;
 }
 function MapData({
+  data,
+  reference,
   signature,
   stats,
   error,
   at,
 }: {
+  data?: Graph;
+  reference?: ReturnType<typeof useReferenceMap>;
   signature?: string;
   stats?: Stats;
   error?: string;
   at?: number;
 }) {
-  const graph = useData<Graph>(signature ? "graph?limit=400" : null, 0, signature);
-  const [selected, select] = useState<number>();
+  const library = reference?.map;
+  const [selected, select] = useState<number | undefined>(
+    reference?.node ? library?.focus : undefined,
+  );
+  const [reader, setReader] = useState(false);
   const { mapQuery: query, clearQuery, openLibrary } = useWorkspace();
   const [color, setColor] = useState("kind"),
     [mode, setMode] = useState("all"),
@@ -66,7 +126,7 @@ function MapData({
   const canvas = useRef<SVGSVGElement>(null);
   const [size, resize] = useState({ width: 860, height: 580 });
   const { width: w, height: h } = size;
-  const data = graph.data;
+  const kindSwatch = reference ? referenceColor : kindColor;
   const analysis = useMemo(() => (data ? analyze(data) : undefined), [data]);
   const { nodes, clusters, groups, colorOf, visible, positions } = useMemo(() => {
     const nodes = data?.nodes ?? [];
@@ -79,10 +139,11 @@ function MapData({
     const groupOf = (n: Entity) => String(analysis?.labels.get(n.id));
     const swatches = new Map(groups.map(({ key }, i) => [key, palette[i % palette.length]]));
     const colorOf = (n: Entity) =>
-      color === "kind" ? kindColor(n.kind) : (swatches.get(groupOf(n)) ?? palette[0]);
+      color === "kind" ? kindSwatch(n.kind) : (swatches.get(groupOf(n)) ?? palette[0]);
     const visible = nodes.filter(
       (n) =>
-        !hidden.includes(groupOf(n)) && n.name.toLowerCase().includes(query.trim().toLowerCase()),
+        !hidden.includes(groupOf(n)) &&
+        (library || n.name.toLowerCase().includes(query.trim().toLowerCase())),
     );
     const positions = layout(
       visible,
@@ -92,7 +153,7 @@ function MapData({
       data?.edges,
     );
     return { nodes, clusters, groups, colorOf, visible, positions };
-  }, [data, analysis, color, hidden, query, w, h, shape]);
+  }, [data, analysis, color, hidden, query, w, h, shape, kindSwatch, library]);
 
   const ids = new Set(visible.map((n) => n.id));
   const edges =
@@ -129,7 +190,8 @@ function MapData({
   function reset() {
     fit();
     close();
-    clearQuery();
+    if (reference) reference.reset();
+    else clearQuery();
     hide([]);
     setMode("all");
     setColor("kind");
@@ -200,12 +262,16 @@ function MapData({
     else move({ ...view, x: d.from.x + dx, y: d.from.y + dy });
   }
   // A new sidebar search should reveal matches even after a pan or a cluster filter.
-  const [lastQuery, setLastQuery] = useState(query);
-  if (query !== lastQuery) {
-    setLastQuery(query);
-    if (query) {
+  const scope = reference
+    ? JSON.stringify([query, reference.node, reference.offset, library?.info.generation])
+    : query;
+  const [lastScope, setLastScope] = useState(scope);
+  if (scope !== lastScope) {
+    setLastScope(scope);
+    if (query || reference) {
       fit();
-      close();
+      select(reference?.node ? library?.focus : undefined);
+      setReader(false);
       hide([]);
     }
   }
@@ -214,7 +280,21 @@ function MapData({
     select(n.id);
     fit();
   };
-  const issue = error || graph.error;
+  const issue = error;
+  const limit = Math.max(10, Math.min(26, Math.round((w / Math.sqrt(visible.length) + 20) / 7)));
+  const label = (n: Entity) => {
+    const text = library ? caption(n.name, n.kind) : n.name;
+    return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+  };
+  const labels = labelOffsets(
+    visible,
+    point,
+    radius,
+    label,
+    selected,
+    adjacent,
+    density * view.k > 0.64,
+  );
   return (
     <div className="me-stack">
       {issue && (
@@ -222,7 +302,11 @@ function MapData({
           {issue}
         </MonitorNote>
       )}
-      <section className="mx-map" aria-label="Memory map" data-demo={demo}>
+      <section
+        className="mx-map"
+        aria-label={reference ? "RouterOS knowledge graph" : "Memory map"}
+        data-demo={demo}
+      >
         <div className="mx-grid">
           <div className="mx-stage">
             <header className="mx-toolbar">
@@ -249,7 +333,12 @@ function MapData({
                     fit();
                   }}
                 />
-                <Segmented label="Edges" value={mode} options={modes} onChange={setMode} />
+                <Segmented
+                  label="Edges"
+                  value={mode}
+                  options={reference ? referenceModes : modes}
+                  onChange={setMode}
+                />
                 <MonitorButton
                   size="sm"
                   title="Reset map and filters"
@@ -269,11 +358,18 @@ function MapData({
                 >
                   {demo ? "Exit demo" : "Demo"}
                 </MonitorButton>
+                {reference?.controls}
               </div>
             </header>
             <div className="mx-field">
               <div className="mx-live">
-                {stats && !issue ? (
+                {library ? (
+                  <>
+                    <StatusDot tone="good" pulse />
+                    {library.source}
+                    <span>· Read only</span>
+                  </>
+                ) : stats && !issue ? (
                   <>
                     <StatusDot tone="good" pulse />
                     Live <span>· {new Date(at!).toLocaleTimeString()}</span>
@@ -324,27 +420,24 @@ function MapData({
                           />
                         );
                       })}
-                      {visible.map((n, i) => {
+                      {visible.map((n) => {
                         const p = point(n.id),
                           r = radius(n),
                           active = current?.id === n.id;
-                        const showLabel =
-                          active || adjacent?.has(n.id) || density * view.k > 0.64 || i < 5;
-                        const limit = Math.max(
-                          10,
-                          Math.min(26, Math.round((w / Math.sqrt(visible.length) + 20) / 7)),
-                        );
+                        const offset = labels.get(n.id);
                         return (
                           <g
                             key={n.id}
                             data-node={n.id}
                             role="button"
-                            aria-label={`${n.name}, ${n.mentions} mentions`}
+                            aria-label={`${n.name}, ${n.mentions} ${library ? "map links" : "mentions"}`}
                             {...tipProps({
                               title: n.name,
                               sub: n.kind,
                               rows: [
-                                { label: "Mentions", value: n.mentions, color: colorOf(n) },
+                                ...(!library
+                                  ? [{ label: "Mentions", value: n.mentions, color: colorOf(n) }]
+                                  : []),
                                 {
                                   label: "Connections",
                                   value: analysis?.neighbors.get(n.id)?.size ?? 0,
@@ -374,8 +467,13 @@ function MapData({
                               stroke="currentColor"
                             />
                             <circle r={r} className="mx-core" fill="currentColor" />
-                            <text y={r + 16} textAnchor="middle" opacity={showLabel ? 1 : 0}>
-                              {n.name.length > limit ? `${n.name.slice(0, limit - 1)}…` : n.name}
+                            <text
+                              y={offset ?? r + 16}
+                              textAnchor="middle"
+                              opacity={offset !== undefined ? 1 : 0}
+                              pointerEvents={offset === undefined ? "none" : undefined}
+                            >
+                              {label(n)}
                             </text>
                           </g>
                         );
@@ -394,17 +492,21 @@ function MapData({
                         ? issue
                           ? "Map unavailable"
                           : "Loading map…"
-                        : nodes.length
-                          ? "No matching entities"
-                          : "No entities yet"
+                        : library
+                          ? "No matching references"
+                          : nodes.length
+                            ? "No matching entities"
+                            : "No entities yet"
                     }
                     action={
-                      nodes.length ? (
+                      library || nodes.length ? (
                         <MonitorButton onClick={reset}>Clear filters</MonitorButton>
                       ) : undefined
                     }
                   >
-                    {data && !nodes.length ? "Add a memory to put its entity on the map." : null}
+                    {data && !library && !nodes.length
+                      ? "Add a memory to put its entity on the map."
+                      : null}
                   </MonitorEmpty>
                 </div>
               )}
@@ -431,6 +533,16 @@ function MapData({
                 />
               </div>
               <footer className="mx-foot">
+                {library && (
+                  <>
+                    <span>{library.info.nodes.toLocaleString()} nodes</span>
+                    <span>{library.info.edges.toLocaleString()} links</span>
+                    <span>{library.info.pages.toLocaleString()} manuals</span>
+                    <span>
+                      {clusters.length} {clusters.length === 1 ? "cluster" : "clusters"}
+                    </span>
+                  </>
+                )}
                 {stats && (
                   <>
                     <span>
@@ -455,7 +567,13 @@ function MapData({
           </div>
           <aside className="mx-index" ref={indexPanel}>
             <header className="me-line">
-              <strong>{current ? "Selection" : "Clusters"}</strong>
+              <strong>
+                {current
+                  ? "Selection"
+                  : library && query && !library.focus
+                    ? "Search results"
+                    : "Clusters"}
+              </strong>
               {current ? (
                 <MonitorButton
                   size="sm"
@@ -465,7 +583,9 @@ function MapData({
                   onClick={close}
                 />
               ) : (
-                <small>click to toggle</small>
+                <small>
+                  {library && query && !library.focus ? "click to select" : "click to toggle"}
+                </small>
               )}
             </header>
             <PanelScrollArea
@@ -485,9 +605,43 @@ function MapData({
                     hide([]);
                     action(other);
                   }}
-                />
+                >
+                  {library && reference && (
+                    <ReferenceSelection
+                      id={`rosetta:${library.info.generation}:${current.id}`}
+                      open={reference.open}
+                      centered={current.id === library.focus}
+                      reader={reader}
+                      setReader={setReader}
+                    />
+                  )}
+                </MapSelection>
               ) : (
                 <>
+                  {library && query && !library.focus && (
+                    <div className="mx-links">
+                      <p>Matches · {library.seeds.length}</p>
+                      {nodes
+                        .filter((n) => library.seeds.includes(n.id))
+                        .map((n) => (
+                          <MonitorButton
+                            key={n.id}
+                            variant="ghost"
+                            onClick={() => {
+                              hide([]);
+                              action(n);
+                            }}
+                          >
+                            <i style={{ background: colorOf(n) }} />
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                              <strong>{n.name}</strong>
+                              <small>{n.kind}</small>
+                            </span>
+                            <ArrowUpRight aria-hidden />
+                          </MonitorButton>
+                        ))}
+                    </div>
+                  )}
                   <div className="mx-groups">
                     {groups.map(({ key, name, nodes: list }, i) => (
                       <MonitorButton
@@ -513,26 +667,30 @@ function MapData({
                     ))}
                   </div>
                   <details className="mx-members">
-                    <summary>Most mentioned · {visible.length}</summary>
-                    {visible.map((n) => (
-                      <MonitorButton
-                        key={n.id}
-                        variant="ghost"
-                        className="mx-rank-row"
-                        onClick={() => action(n)}
-                      >
-                        <span>
-                          {n.name}
-                          <i
-                            style={{
-                              width: `${(100 * n.mentions) / maximum}%`,
-                              background: colorOf(n),
-                            }}
-                          />
-                        </span>
-                        <b>{n.mentions}</b>
-                      </MonitorButton>
-                    ))}
+                    <summary>
+                      {library ? "Most connected" : "Most mentioned"} · {visible.length}
+                    </summary>
+                    {(library ? [...visible].sort((a, b) => b.mentions - a.mentions) : visible).map(
+                      (n) => (
+                        <MonitorButton
+                          key={n.id}
+                          variant="ghost"
+                          className="mx-rank-row"
+                          onClick={() => action(n)}
+                        >
+                          <span>
+                            {n.name}
+                            <i
+                              style={{
+                                width: `${(100 * n.mentions) / maximum}%`,
+                                background: colorOf(n),
+                              }}
+                            />
+                          </span>
+                          <b>{n.mentions}</b>
+                        </MonitorButton>
+                      ),
+                    )}
                   </details>
                 </>
               )}
@@ -542,7 +700,7 @@ function MapData({
                 <MonitorButton
                   variant="primary"
                   icon={<BookOpen />}
-                  onClick={() => openLibrary(current.name)}
+                  onClick={() => (library ? setReader(true) : openLibrary(current.name))}
                 >
                   Open in library <ArrowUpRight aria-hidden />
                 </MonitorButton>
