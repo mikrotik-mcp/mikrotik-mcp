@@ -15,7 +15,9 @@
  *
  * Optional SQLite storage serializes decisions and consumption across processes.
  */
-import { chmodSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
 import { createHmac, randomBytes } from "node:crypto";
 import type { RiskLevel } from "./access";
 
@@ -69,18 +71,51 @@ let approvalKey = randomBytes(32);
 let store: import("bun:sqlite").Database | undefined;
 
 export async function openApprovals(path: string, key: string) {
+  (await prepareStore(path, key)).activate();
+}
+
+export async function prepareApprovalQueue(
+  localKey: boolean,
+  directory = join(homedir(), ".mikrotik-mcp"),
+) {
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const path = join(directory, "approvals.db");
+  let key = process.env.MIKROTIK_APPROVAL_KEY;
+  if (localKey) {
+    const file = join(directory, "approvals.key");
+    if (!existsSync(file) && !existsSync(path))
+      writeFileSync(file, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx" });
+    const stat = lstatSync(file);
+    if (!stat.isFile() || (process.platform !== "win32" && stat.mode & 0o077))
+      throw new Error("The approval key must be a private file.");
+    key = readFileSync(file, "utf8").trim();
+  }
+  return prepareStore(path, key ?? "");
+}
+
+async function prepareStore(path: string, key: string) {
   if (key.length < 32)
     throw new Error(
       "Persistent approvals require a private MIKROTIK_APPROVAL_KEY of at least 32 characters.",
     );
   const { Database } = await import("bun:sqlite");
   const db = new Database(path, { create: true });
-  if (path !== ":memory:") chmodSync(path, 0o600);
-  db.run("PRAGMA busy_timeout=5000");
-  db.run("CREATE TABLE IF NOT EXISTS approval_queue (id TEXT PRIMARY KEY, entry TEXT NOT NULL)");
-  store?.close();
-  store = db;
-  approvalKey = Buffer.from(key);
+  try {
+    if (path !== ":memory:") chmodSync(path, 0o600);
+    db.run("PRAGMA busy_timeout=5000");
+    db.run("CREATE TABLE IF NOT EXISTS approval_queue (id TEXT PRIMARY KEY, entry TEXT NOT NULL)");
+    return {
+      activate() {
+        closeApprovals();
+        store = db;
+        approvalKey = Buffer.from(key);
+      },
+      discard: () => db.close(),
+    };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 export function closeApprovals() {
   store?.close();

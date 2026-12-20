@@ -15,21 +15,19 @@ import { startBandwidthScheduler, stopBandwidthScheduler } from "./bandwidth/ser
  * Connection details come from MIKROTIK_* env vars or --flags (see config.ts).
  * Multiple named devices come from --config / MIKROTIK_DEVICES.
  */
-import { existsSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
-import { homedir } from "node:os";
+import { existsSync } from "node:fs";
 import { loadInventory, rotateApiPasswords } from "./atlas/credentials";
 import { loadConfig, parseFlags } from "./config";
 import { closeAll as closeConnectionPool } from "./core/connection-pool";
 import { allowToolCalls, beginMemorySetup } from "./embeddings/startup";
 import { closeMemoryStore } from "./memory/accessor";
-import { setConfig } from "./core/runtime";
+import { getConfig, setConfig } from "./core/runtime";
 import { startRoutingMonitor, stopRoutingMonitor } from "./service-routing/service";
 import { startFlightRecorder, stopFlightRecorder } from "./flight-recorder/service";
 import { createDeviceClient, describeTransport } from "./core/transport";
 import { logger } from "./logger";
 import { allToolModules } from "./tools";
-import { openApprovals, setApprovalNotifier } from "./core/approvals";
+import { prepareApprovalQueue, setApprovalNotifier } from "./core/approvals";
 import { createSyslogSink } from "./observability/audit-syslog";
 import { runDashboard } from "./observability/dashboard";
 import { setAuditSink } from "./observability/recorder";
@@ -254,9 +252,7 @@ async function main(): Promise<void> {
   }
   const cfg = await loadInventory(loadConfig());
   if (cfg.approvals?.enabled && cfg.approvals.persist) {
-    const dir = join(homedir(), ".mikrotik-mcp");
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    await openApprovals(join(dir, "approvals.db"), process.env.MIKROTIK_APPROVAL_KEY ?? "");
+    (await prepareApprovalQueue(!!cfg.atlas?.localApprovalKey)).activate();
   }
   setConfig(cfg);
   await rotateApiPasswords(cfg);
@@ -317,20 +313,20 @@ async function main(): Promise<void> {
       .catch(() => {});
 
   // Approvals: tell the chosen alert channels about each change that waits.
-  if (cfg.approvals?.enabled) {
-    const notify = cfg.approvals.notify;
-    setApprovalNotifier((request) => {
-      if (notify.length === 0) return;
-      getAlertEngine()?.broadcast(notify, {
-        ruleId: "approval-request",
-        severity: request.risk === "DANGEROUS" ? "critical" : "high",
-        kind: "fire",
-        title: `Approval needed: ${request.title}`,
-        body: `${request.tool}${request.device ? ` on ${request.device}` : ""} (${request.risk}). Open the dashboard, Access page, to approve or reject request ${request.id}.`,
-        device: request.device,
-        at: request.requestedAt,
-      });
+  setApprovalNotifier((request) => {
+    const notify = getConfig().approvals?.notify ?? [];
+    if (notify.length === 0) return;
+    getAlertEngine()?.broadcast(notify, {
+      ruleId: "approval-request",
+      severity: request.risk === "DANGEROUS" ? "critical" : "high",
+      kind: "fire",
+      title: `Approval needed: ${request.title}`,
+      body: `${request.tool}${request.device ? ` on ${request.device}` : ""} (${request.risk}). Open the dashboard, Access page, to approve or reject request ${request.id}.`,
+      device: request.device,
+      at: request.requestedAt,
     });
+  });
+  if (cfg.approvals?.enabled) {
     logger.info(`Approvals on: ${cfg.approvals.minRisk} changes and above wait for a person`);
     if (!cfg.dashboard.enabled)
       logger.error(
