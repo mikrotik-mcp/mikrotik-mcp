@@ -409,6 +409,7 @@ export const DeviceConfigSchema = z
      * the `print detail` form), and it requires the `www-ssl` service enabled.
      */
     api: z.boolean().optional(),
+    vaultEntry: z.string().min(1).optional(),
     /** HTTPS port for the REST API (`/ip service www-ssl`). Default 443. */
     apiPort: z.coerce.number().int().positive().optional(),
     /**
@@ -533,6 +534,8 @@ export const GitMirrorConfigSchema = z.object({
  * waits for a person in the dashboard and runs only after it is approved.
  */
 export const ApprovalsConfigSchema = z.object({
+  persist: z.boolean().optional(),
+  fourEyes: z.boolean().optional(),
   enabled: z.boolean().default(false),
   minRisk: z.enum(["WRITE", "DESTRUCTIVE", "DANGEROUS"]).default("DESTRUCTIVE"),
   /** How long a request, and then its approval, stays valid. */
@@ -1424,7 +1427,8 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
   const raw = {
     // File-only blocks first, so anything assembled from env/flags below wins.
     ...fileBlocks,
-    devices: Object.keys(devices).length ? devices : { default: {} },
+    devices:
+      Object.keys(devices).length || env("MIKROTIK_KEEPASS_FILE") ? devices : { default: {} },
     defaultDevice: defaultDevice ?? "default",
     mcp,
     dashboard,

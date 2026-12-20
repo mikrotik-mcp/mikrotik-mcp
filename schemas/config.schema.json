@@ -372,6 +372,10 @@
           "api": {
             "type": "boolean"
           },
+          "vaultEntry": {
+            "type": "string",
+            "minLength": 1
+          },
           "apiPort": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -894,6 +898,12 @@
     "approvals": {
       "type": "object",
       "properties": {
+        "persist": {
+          "type": "boolean"
+        },
+        "fourEyes": {
+          "type": "boolean"
+        },
         "enabled": {
           "default": false,
           "type": "boolean"

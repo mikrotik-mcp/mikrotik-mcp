@@ -382,6 +382,10 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
       "api": {
         "type": "boolean"
       },
+      "vaultEntry": {
+        "type": "string",
+        "minLength": 1
+      },
       "apiPort": {
         "type": "integer",
         "exclusiveMinimum": 0,
@@ -931,6 +935,12 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
 {
   "type": "object",
   "properties": {
+    "persist": {
+      "type": "boolean"
+    },
+    "fourEyes": {
+      "type": "boolean"
+    },
     "enabled": {
       "default": false,
       "type": "boolean"
