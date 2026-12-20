@@ -104,7 +104,7 @@ async function runOnce(
   // which is what keeps Safe Mode SSH-only. Reads may run here in parallel.
   // A continuous read owns its channel until the last viewer leaves.
   if (opts?.follow && isMacTelnetDevice(dc)) throw new Error("Live logs require SSH.");
-  if (!opts?.follow && isRestDevice(dc)) {
+  if (!ctx?.sshOnly && !opts?.follow && isRestDevice(dc)) {
     const out = await tryRest(command, dc, name, ctx);
     if (out !== null) return out;
   }
