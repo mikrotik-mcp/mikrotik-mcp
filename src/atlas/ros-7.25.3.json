@@ -1,0 +1,67 @@
+{
+  "releases": [
+    {
+      "version": "7.25.3",
+      "arch": "arm64",
+      "channel": "stable",
+      "extra_packages": 1,
+      "extracted_at": "2026-12-20 15:44:35",
+      "generated_at": "2026-12-09T17:54:53.001Z",
+      "crash_paths_tested": "[]",
+      "crash_paths_crashed": "[]",
+      "completion_stats": "{\"argsTotal\":37211,\"argsWithCompletion\":13005,\"argsFailed\":0,\"argsTimedOut\":270,\"argsBlankOnRetry\":184}",
+      "source_url": "https://raw.githubusercontent.com/tikoci/restraml/4eb085f14851ee41236af122a0d7458fafaf5bcb/docs/7.25.3/extra/deep-inspect.arm64.json",
+      "_attrs": null,
+      "api_transport": "rest",
+      "enrichment_duration_ms": 368786,
+      "crash_paths_safe": "[]"
+    },
+    {
+      "version": "7.25.3",
+      "arch": "x86",
+      "channel": "stable",
+      "extra_packages": 1,
+      "extracted_at": "2026-12-20 15:44:35",
+      "generated_at": "2026-12-09T17:43:08.698Z",
+      "crash_paths_tested": "[]",
+      "crash_paths_crashed": "[]",
+      "completion_stats": "{\"argsTotal\":36067,\"argsWithCompletion\":12651,\"argsFailed\":0,\"argsTimedOut\":185,\"argsBlankOnRetry\":133}",
+      "source_url": "https://raw.githubusercontent.com/tikoci/restraml/4eb085f14851ee41236af122a0d7458fafaf5bcb/docs/7.25.3/extra/deep-inspect.x86.json",
+      "_attrs": null,
+      "api_transport": "rest",
+      "enrichment_duration_ms": 73595,
+      "crash_paths_safe": "[]"
+    }
+  ],
+  "changes": [
+    ["bgp", "fix BGP VPN filters not applying comment, bgp-igp-metric and bgp-weight;"],
+    [
+      "bgp",
+      "fix received routes not being installed when the peer never sends end-of-RIB (introduced in v7.25.1);"
+    ],
+    ["bgp", "fix route reflectors setting ORIGINATOR_ID to their own router ID;"],
+    ["console", "fix \"print detail follow\" output (introduced in v7.24);"],
+    ["container", "fix veth bridge ports staying disabled after a delayed link-up;"],
+    [
+      "ethernet",
+      "fix interface names changing after reboot with a USB Ethernet adapter on mmips devices;"
+    ],
+    ["isis", "fix LSP updates not being flooded over point-to-point links;"],
+    [
+      "lte",
+      "fix data not working on multi-apn slave interfaces when upgrading from older RouterOS versions;"
+    ],
+    ["ospf", "fix adjacencies staying in ExStart on point-to-point interfaces;"],
+    ["ovpn", "fix low throughput and increased latency in UDP mode (introduced in v7.25.2);"],
+    ["ovpn", "restore hardware AES-GCM acceleration on Alpine devices;"],
+    ["ssh", "fix connection failures with Dropbear clients (introduced in v7.24);"],
+    ["switch", "fix incorrect STP port state after reboot;"],
+    ["system", "fix device-mode allowed downgrade version list formatting;"],
+    [
+      "system",
+      "improve security measures (includes CVE-2026-99362, CVE-2026-99744, CVE-2026-139281);"
+    ],
+    ["system", "improve stability of ppp, reverse-proxy and other services;"],
+    ["user", "improve failed login delay logic;"]
+  ]
+}

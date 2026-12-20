@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
-import { getConfig } from "../core/runtime";
+import { libraryPath, libraryStatus, prepareLibrary } from "./rosetta";
 import { normalizeSection, parseExport } from "../policy/parse";
 import { compareVersions, parseVersion } from "../core/firmware-lifecycle";
 import type { Snapshot } from "../snapshots/store";
@@ -41,12 +41,15 @@ export const libraryInput = z.strictObject({
 type Search = z.infer<typeof libraryInput>;
 type Row = Record<string, string | number | null>;
 
-export function libraryPath() {
-  const { library = process.env.MIKROTIK_ROSETTA_DB } = getConfig().atlas ?? {};
-  return library;
-}
+export { libraryPath };
 
-export async function withLibrary<T>(read: (db: Database) => T, path = libraryPath()): Promise<T> {
+export async function withLibrary<T>(read: (db: Database) => T, path?: string | null): Promise<T> {
+  if (path === undefined) {
+    await prepareLibrary();
+    if (libraryStatus().installFailed)
+      throw new Error("Rosetta setup failed. Check the server log or connect a local file.");
+    path = libraryPath();
+  }
   if (!path)
     throw new Error(
       "Connect a local Rosetta SQLite file in RouterOS Atlas or set MIKROTIK_ROSETTA_DB.",
