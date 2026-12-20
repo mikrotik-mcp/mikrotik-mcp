@@ -367,36 +367,89 @@
   border-top: 1px solid var(--line);
   padding-top: 15px;
 }
-.ax-process > div {
+.ax-policy .ax-summary > .ax-kicker {
+  margin-right: auto;
+}
+.ax-scale > div {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  font: 12px var(--font-mt);
+}
+.ax-scale span {
   display: flex;
-  gap: 18px;
-  position: relative;
-  padding-left: 4px;
+  gap: 3px;
+  align-items: end;
+  height: 20px;
 }
-.ax-process i {
-  display: block;
-  border: 3px solid var(--card);
-  outline: 1px solid var(--ink);
-  width: 13px;
-  height: 13px;
+.ax-scale i {
+  flex: 1;
+  background: var(--line);
+  height: 30%;
+  border-radius: 1px;
+}
+.ax-scale i:nth-child(2) {
+  height: 48%;
+}
+.ax-scale i:nth-child(3) {
+  height: 66%;
+}
+.ax-scale i:nth-child(4) {
+  height: 83%;
+}
+.ax-scale i:nth-child(5) {
+  height: 100%;
+}
+.ax-scale [data-fill="true"] {
+  background: var(--muted-foreground);
+}
+.ax-scale [data-gated="true"] [data-fill="true"] {
   background: var(--ink);
-  flex: none;
-  border-radius: 50%;
-  margin-top: 4px;
 }
-.ax-process > div:not(:last-of-type):before {
-  position: absolute;
-  content: "";
-  border-left: 1px dashed var(--ink);
-  left: 10px;
-  top: 21px;
-  height: calc(100% - 4px);
+.ax-scale small {
+  color: var(--muted-foreground);
+  text-align: right;
 }
-.ax-process b {
-  font: 600 15px var(--font-mt);
+.ax-scale [data-gated="true"] small {
+  color: var(--ink);
 }
-.ax-process p {
-  margin-top: 4px;
+.ax-people {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  align-items: center;
+  color: var(--ink);
+}
+.ax-people > div {
+  background: var(--tint);
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 20px 4px;
+  border-radius: 12px;
+  text-align: center;
+  border: 1px solid var(--stroke);
+}
+.ax-people div[data-same="true"] {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+.ax-people div svg {
+  width: 37px;
+  height: 37px;
+}
+.ax-people small {
+  color: var(--text-secondary);
+}
+@container (max-width:850px) {
+  .ax-scale > div {
+    grid-template-columns: 45px 1fr auto;
+    gap: 8px;
+    font-size: 11px;
+  }
 }
 .ax-report {
   display: grid;

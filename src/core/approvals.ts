@@ -20,6 +20,9 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { createHmac, randomBytes } from "node:crypto";
 import type { RiskLevel } from "./access";
+import type { ApprovalPolicy } from "./approval-policy";
+export type { ApprovalPolicy } from "./approval-policy";
+export { needsApproval } from "./approval-policy";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "used" | "expired";
 
@@ -44,23 +47,6 @@ export interface ApprovalRequest {
   note?: string;
 }
 
-export interface ApprovalPolicy {
-  fourEyes?: boolean;
-  persist?: boolean;
-  enabled?: boolean;
-  /** The lowest risk that needs approval. Default DESTRUCTIVE. */
-  minRisk?: "WRITE" | "DESTRUCTIVE" | "DANGEROUS";
-  /** How long a request, and then its approval, stays valid. Default 30. */
-  ttlMinutes?: number;
-}
-
-const RANK: Record<RiskLevel, number> = {
-  READ: 0,
-  WRITE: 1,
-  WRITE_IDEMPOTENT: 1,
-  DESTRUCTIVE: 2,
-  DANGEROUS: 3,
-};
 const MAX_REQUESTS = 200;
 
 interface Entry extends ApprovalRequest {
@@ -182,10 +168,6 @@ export function fingerprintOf(tool: string, device: string | undefined, args: un
     .update("tool-approval\0")
     .update(canonical([tool, device ?? "", args]))
     .digest("hex");
-}
-
-export function needsApproval(policy: ApprovalPolicy | undefined, risk: RiskLevel): boolean {
-  return policy?.enabled === true && RANK[risk] >= RANK[policy.minRisk ?? "DESTRUCTIVE"];
 }
 
 function expire(now: number): void {

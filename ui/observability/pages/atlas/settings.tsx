@@ -14,6 +14,7 @@ import { MonitorButton, MonitorNote, StatusBadge } from "../../components/monito
 import { ApprovalsPanel } from "../../components/operations/approvals-panel";
 import type { AtlasSettings, AtlasAction } from "../../../../src/observability/atlas-settings";
 import type { AtlasId } from "../../routing/atlas-pages";
+import { PolicyPreview } from "./policy-preview";
 import { atlasRead, options } from "./shared";
 import type { Status } from "./shared";
 
@@ -287,30 +288,7 @@ function Policy({ settings, refresh, dual }: Editor & { dual: boolean }) {
             disabled={blocked}
           />
         </article>
-        <article className="ax-process">
-          <strong>{dual ? "Independent decision" : "Review path"}</strong>
-          {[
-            [policy.minRisk, "A protected tool call waits before execution."],
-            [
-              policy.fourEyes ? "Second administrator" : "Reviewer",
-              policy.fourEyes
-                ? "The requester cannot approve their own change."
-                : "Review the redacted arguments and reason.",
-            ],
-            [`${policy.ttlMinutes} minutes`, "The original requester retries the exact call once."],
-          ].map(([label, info]) => (
-            <div key={label}>
-              <i />
-              <div>
-                <b>{label}</b>
-                <p>{info}</p>
-              </div>
-            </div>
-          ))}
-          <a className="ax-link" href="#/access">
-            Inspect access scope
-          </a>
-        </article>
+        <PolicyPreview policy={policy} dual={dual} />
       </div>
       {settings.policy.enabled && (!dual || settings.policy.fourEyes) ? (
         <ApprovalsPanel />
