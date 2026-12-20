@@ -1,0 +1,13 @@
+.routeros-syntax {
+  --term-syn-path: var(--chart-2);
+  --term-syn-command: var(--foreground);
+  --term-syn-argument: var(--chart-1);
+  --term-syn-value: var(--foreground);
+  --term-syn-string: var(--success);
+  --term-syn-number: var(--chart-5);
+  --term-syn-variable: var(--chart-2);
+  --term-syn-keyword: var(--warning);
+  --term-syn-comment: var(--muted-foreground);
+  --term-syn-operator: var(--chart-1);
+  --term-syn-punctuation: var(--muted-foreground);
+}

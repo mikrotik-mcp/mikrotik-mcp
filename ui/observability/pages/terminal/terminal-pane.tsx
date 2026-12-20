@@ -65,8 +65,8 @@ import {
   TextInput,
   tipProps,
 } from "../../kit";
-import type { Span } from "./terminal-highlight";
-import { deviceSpans, hasSyntaxError, loadHighlighter, staticSpans } from "./terminal-highlight";
+import { Spans, useRouterGrammar } from "../../components/routeros-code";
+import { deviceSpans, hasSyntaxError, staticSpans } from "./terminal-highlight";
 import type {
   BroadcastResult,
   Completion,
@@ -177,25 +177,6 @@ const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
       { once: true },
     );
   });
-
-function Spans({ lines }: { lines: Span[][] }): ReactNode {
-  return lines.map((line, row) => (
-    // eslint-disable-next-line react/no-array-index-key -- lines have no identity
-    <span key={row}>
-      {row > 0 && "\n"}
-      {line.map((span, i) => (
-        <span
-          // eslint-disable-next-line react/no-array-index-key
-          key={i}
-          className={span.bad ? "term-bad" : undefined}
-          style={span.color ? { color: span.color } : undefined}
-        >
-          {span.text}
-        </span>
-      ))}
-    </span>
-  ));
-}
 
 function Sparkline({ values }: { values: number[] }): ReactNode {
   if (values.length < 2) return null;
@@ -632,7 +613,7 @@ export function TerminalPane(
   guardRef.current = guard;
   const [watch, setWatch] = useState<number | null>(null);
   const [conn, setConn] = useState<Connection>({ link: "connecting", latency: [], attempt: 0 });
-  const [, setGrammarReady] = useState(false);
+  useRouterGrammar();
   const [now, setNow] = useState(Date.now());
   const favorites = useSyncExternalStore(favoritesStore.subscribe, favoritesStore.get);
   const comparePick = useSyncExternalStore(
@@ -679,10 +660,9 @@ export function TerminalPane(
     [],
   );
 
-  // ── grammar + recall history ────────────────────────────────────────────
+  // ── recall history ────────────────────────────────────────────
   useEffect(() => {
     let alive = true;
-    void loadHighlighter().then(() => alive && setGrammarReady(true));
     void terminalApi
       .history({ device, limit: 200 })
       .then((entries) => {

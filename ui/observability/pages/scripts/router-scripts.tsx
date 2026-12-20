@@ -30,7 +30,8 @@ import {
   MonitorSwitch,
   PageIntro,
 } from "../../components/monitoring-ui";
-import { loadHighlighter, staticSpans } from "../terminal/terminal-highlight";
+import { useRouterGrammar } from "../../components/routeros-code";
+import { staticSpans } from "../terminal/terminal-highlight";
 import "./router-scripts.css";
 
 type Section = "scripts" | "jobs" | "environment";
@@ -83,21 +84,6 @@ function versionText(s: ScriptSnapshot) {
     s.source,
   ].join("\n");
 }
-function useRouterGrammar() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    void loadHighlighter()
-      .then(() => {
-        if (mounted) setReady(true);
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, []);
-  return ready;
-}
 function RevisionPreview({
   version,
   previous,
@@ -115,7 +101,7 @@ function RevisionPreview({
       </span>
     ));
   return (
-    <div className="rsc-preview">
+    <div className="rsc-preview routeros-syntax">
       {previous && (
         <MonitorTabs
           label="Revision preview"

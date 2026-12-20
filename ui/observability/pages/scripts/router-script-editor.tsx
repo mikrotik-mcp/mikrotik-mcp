@@ -136,7 +136,7 @@ export function SourceEditor({
   }, [source]);
   return (
     <PanelScrollArea className="rsc-editor-scroll">
-      <div className="rsc-editor">
+      <div className="rsc-editor routeros-syntax">
         <label htmlFor="rsc-source">
           <Code2 size={15} /> RouterOS source <small>{source.split("\n").length} lines</small>
         </label>

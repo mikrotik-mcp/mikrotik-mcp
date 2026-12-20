@@ -51,7 +51,7 @@ import {
 } from "../../kit";
 import { drawerIn } from "../../kit/motion";
 import { PageIntro } from "../../components/monitoring-ui";
-import { loadHighlighter, staticSpans } from "./terminal-highlight";
+import { RouterOSCode } from "../../components/routeros-code";
 import type {
   BroadcastGroup,
   BroadcastResult,
@@ -90,25 +90,6 @@ const components = { terminal: TerminalPane, shell: ShellPane };
 /** Abyss keeps dockview's drag and drop; terminal.css paints it in the Signal tokens. */
 const dockTheme = { ...themeAbyss, gap: 12 };
 const PHONE = "(max-width: 640px)";
-
-function Code({ text }: { text: string }): ReactNode {
-  return (
-    <code className="term-code">
-      {staticSpans(text).map((line, row) => (
-        // eslint-disable-next-line react/no-array-index-key -- lines have no identity
-        <span key={row}>
-          {row > 0 && "\n"}
-          {line.map((span, i) => (
-            // eslint-disable-next-line react/no-array-index-key
-            <span key={i} style={span.color ? { color: span.color } : undefined}>
-              {span.text}
-            </span>
-          ))}
-        </span>
-      ))}
-    </code>
-  );
-}
 
 function ago(ts: number): string {
   const seconds = Math.round((Date.now() - ts) / 1000);
@@ -196,7 +177,6 @@ function TerminalWorkspace(): ReactNode {
   kindRef.current = kind;
   /** Raised by Ctrl+F so an open find bar takes the focus again. */
   const [findFocus, setFindFocus] = useState(0);
-  const [, setGrammarReady] = useState(false);
   const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
   const dock = useRef<DockviewApi | null>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -235,7 +215,6 @@ function TerminalWorkspace(): ReactNode {
     void api<DevicesPayload>("/api/devices")
       .then(setDevices)
       .catch(() => {});
-    void loadHighlighter().then(() => setGrammarReady(true));
     void favoritesStore.refresh();
     const media = matchMedia(PHONE);
     const onChange = (): void => setPhone(media.matches);
@@ -1154,7 +1133,9 @@ function TerminalWorkspace(): ReactNode {
                     aria-expanded={expanded === key}
                     title={entry ? "Show the saved output" : undefined}
                   >
-                    <Code text={command} />
+                    <code className="term-code">
+                      <RouterOSCode text={command} />
+                    </code>
                     <span className="m">
                       {entry
                         ? `${entry.device} · ${entry.ok ? took(entry.ms) : "failed"} · ${ago(entry.ts)}`

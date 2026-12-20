@@ -7,9 +7,10 @@
  *    per character, the same classes the RouterOS console colours with, and it
  *    marks what that RouterOS version does not accept.
  */
-import type { HighlighterCore } from "shiki/core";
+import type { HighlighterCore, LanguageRegistration } from "shiki/core";
 import { createHighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
+import ini from "shiki/langs/ini.mjs";
 import grammar from "../../vendor/routeros.tmLanguage.json";
 
 export interface Span {
@@ -46,13 +47,19 @@ const theme = {
   colors: { "editor.foreground": INK.value, "editor.background": "transparent" },
   tokenColors: [
     { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: INK.comment } },
-    { scope: ["entity.name.tag", "meta.prompt"], settings: { foreground: INK.path } },
+    {
+      scope: ["entity.name.tag", "meta.prompt", "entity.name.section.group-title.ini"],
+      settings: { foreground: INK.path },
+    },
     {
       scope: ["support.function", "entity.name.function"],
       settings: { foreground: INK.command },
     },
     { scope: ["keyword.other.where"], settings: { foreground: INK.keyword } },
-    { scope: ["support.type.property-name"], settings: { foreground: INK.argument } },
+    {
+      scope: ["support.type.property-name", "keyword.other.definition.ini"],
+      settings: { foreground: INK.argument },
+    },
     { scope: ["string", "punctuation.definition.string"], settings: { foreground: INK.string } },
     { scope: ["constant.numeric", "constant.language"], settings: { foreground: INK.number } },
     {
@@ -66,6 +73,40 @@ const theme = {
   ],
 };
 
+// Shiki's INI grammar leaves unquoted values plain. Consume the full value, including key padding.
+const config = {
+  ...ini[0],
+  patterns: [
+    { match: '(?<==)[ \\t]*[0-9][0-9.:/]*(?=[\\s,;#"]|$)', name: "constant.numeric.ini" },
+    { match: "(?<==)[ \\t]*[^\\s;#\"']+", name: "string.unquoted.ini" },
+    ...ini[0].patterns,
+  ],
+};
+
+// Rosetta combines standalone WireGuard files and RouterOS commands in the Examples view.
+const embedded = [{ include: "source.ini" }];
+const routeros = {
+  ...grammar,
+  patterns: [
+    {
+      begin: "^\\[(?:Interface|Peer)\\][ \\t]*$",
+      beginCaptures: { 0: { name: "entity.name.section.group-title.ini" } },
+      end: "^(?![ \\t]*(?:[\\w.-]+[ \\t]*=|[#;]))",
+      patterns: embedded,
+    },
+    ...grammar.patterns,
+  ],
+  repository: {
+    ...grammar.repository,
+    value: {
+      patterns: [
+        { begin: '(?<=config-string=)"(?=[ \\t]*$)', end: '"', patterns: embedded },
+        ...grammar.repository.value.patterns,
+      ],
+    },
+  },
+};
+
 let highlighter: HighlighterCore | undefined;
 let loading: Promise<HighlighterCore> | undefined;
 
@@ -73,18 +114,20 @@ let loading: Promise<HighlighterCore> | undefined;
 export function loadHighlighter(): Promise<HighlighterCore> {
   loading ??= createHighlighterCore({
     themes: [theme],
-    langs: [grammar as never],
+    langs: [config, routeros as LanguageRegistration],
     engine: createJavaScriptRegexEngine({ forgiving: true }),
   }).then((ready) => (highlighter = ready));
   return loading;
 }
 
+export type CodeLanguage = "routeros" | "ini";
+
 /** Grammar-based colouring, one array per line. Plain text until the grammar loads. */
-export function staticSpans(code: string): Span[][] {
+export function staticSpans(code: string, lang: CodeLanguage = "routeros"): Span[][] {
   if (!highlighter) return code.split("\n").map((text) => [{ text }]);
   try {
     return highlighter
-      .codeToTokensBase(code, { lang: "routeros", theme: "routeros-console" })
+      .codeToTokensBase(code, { lang, theme: "routeros-console" })
       .map((line) => line.map((token) => ({ text: token.content, color: token.color })));
   } catch {
     return code.split("\n").map((text) => [{ text }]);

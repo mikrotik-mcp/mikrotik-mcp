@@ -3,6 +3,7 @@ import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArrowUpRight } from "lucide-react";
+import { RouterOSCode } from "./routeros-code";
 import { Table } from "./ui/table";
 import "./markdown.css";
 
@@ -18,6 +19,18 @@ const renderers: Components = {
     ),
   img: ({ alt }) => <span>{alt}</span>,
   pre: ({ children }) => <pre dir="ltr">{children}</pre>,
+  code: ({ className, children }) =>
+    typeof children === "string" &&
+    /^language-(ros|routeros|rsc|mikrotik|ini)$/i.test(className ?? "") ? (
+      <code className={`routeros-syntax ${className}`}>
+        <RouterOSCode
+          text={children}
+          lang={className?.toLowerCase() === "language-ini" ? "ini" : "routeros"}
+        />
+      </code>
+    ) : (
+      <code className={className}>{children}</code>
+    ),
   // Let the first strong header character set the column order across the scroll viewport.
   table: ({ children }) => (
     <Table dir="auto" scrollAreaProps={{ className: "sc-table" }}>
