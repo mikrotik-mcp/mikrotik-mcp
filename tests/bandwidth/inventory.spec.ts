@@ -28,6 +28,7 @@ beforeEach(() => {
       : [
           { address: "10.0.0.1/24", interface: "wg1" },
           { address: "10.0.0.9/24", interface: "wg1", disabled: "yes" },
+          { address: "10.0.0.10/24", interface: "wg1", invalid: "yes" },
         ],
   }));
 });

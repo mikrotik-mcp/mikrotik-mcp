@@ -64,6 +64,82 @@ test("preflight validates addressing, running interface, route, server and crede
     expect.objectContaining({ device: "b" }),
   );
 });
+test("a retired tunnel with its address on loopback must be reselected before measurement", async () => {
+  const saved = {
+    ...input,
+    sourceInterface: "wg-old",
+    sourceAddress: "10.64.61.1",
+    destinationAddress: "10.64.61.2",
+  };
+  vi.mocked(executeMikrotikJson).mockImplementation(async (cmd, ctx) => ({
+    format: "detail",
+    columns: [],
+    rows: cmd.startsWith("/interface")
+      ? [
+          { name: "lo", flags: "R" },
+          { name: "wg-new", flags: "R" },
+        ]
+      : cmd.startsWith("/ip address")
+        ? ctx.device === "a"
+          ? [
+              { interface: "lo", address: "10.64.61.1/32" },
+              { interface: "wg-new", address: "10.74.66.1/30" },
+            ]
+          : [
+              { interface: "wg-peer", address: "10.74.66.2/30" },
+              { interface: "wg-old", address: "10.64.61.2/30" },
+            ]
+        : [
+            {
+              flags: "DAc",
+              "dst-address": "10.74.66.0/30",
+              "immediate-gw": "wg-new",
+              "routing-table": "main",
+            },
+          ],
+  }));
+  const stale = await preflightBandwidth(saved);
+  expect(stale.ready).toBe(false);
+  expect(stale.checks.filter((c) => !c.ok)).toEqual([
+    { name: "source-interface", ok: false, message: expect.stringMatching(/not found.*Edit/i) },
+  ]);
+  const moved = { ...saved, sourceInterface: "wg-new" };
+  expect((await preflightBandwidth(moved)).checks.filter((c) => !c.ok)).toMatchObject([
+    { name: "source-address", message: expect.stringContaining("10.64.61.1") },
+  ]);
+  const sourceFixed = { ...moved, sourceAddress: "10.74.66.1" };
+  expect((await preflightBandwidth(sourceFixed)).checks.filter((c) => !c.ok)).toMatchObject([
+    { name: "route" },
+  ]);
+  const absent = await preflightBandwidth({ ...sourceFixed, destinationAddress: "10.74.66.3" });
+  expect(absent.ready).toBe(false);
+  expect(absent.checks.at(-1)).toMatchObject({ name: "destination-address", ok: false });
+  expect(executeMikrotikCommand).not.toHaveBeenCalled();
+  const valid = await preflightBandwidth({ ...sourceFixed, destinationAddress: "10.74.66.2" });
+  expect(valid.ready).toBe(true);
+  expect(valid.checks).toHaveLength(7);
+  expect(executeMikrotikCommand).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ["X", "disabled"],
+  ["", "not running"],
+])("stops before checking the destination when source flags %j mean %s", async (flags, reason) => {
+  vi.mocked(executeMikrotikJson).mockResolvedValueOnce({
+    format: "detail",
+    columns: [],
+    rows: [{ name: "wg0", flags }],
+  });
+  const result = await preflightBandwidth(input);
+  expect(result.ready).toBe(false);
+  expect(result.checks.at(-1)).toMatchObject({
+    name: "source-interface",
+    ok: false,
+    message: expect.stringContaining(reason),
+  });
+  expect(executeMikrotikCommand).not.toHaveBeenCalled();
+});
+
 test("server truth values support both SSH and REST formatter output", async () => {
   vi.mocked(executeMikrotikCommand).mockResolvedValue("enabled: true\nauthenticate: true");
   expect((await preflightBandwidth(input)).ready).toBe(true);

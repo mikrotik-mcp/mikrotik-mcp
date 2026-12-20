@@ -15,6 +15,7 @@ import {
   parseBandwidthResult,
   PATH_WARNING,
 } from "./model";
+import { bandwidthAddresses, bandwidthInterfaces } from "./inventory";
 import { openBandwidthStore } from "./store";
 import type { BandwidthStore } from "./store";
 import type { BandwidthJob, BandwidthRun, BandwidthPreflight } from "./types";
@@ -66,33 +67,11 @@ export function bandwidthAccess(
   }
 }
 
-/** Inventory is read only and is loaded only on an explicit operator request. */
-export async function bandwidthAddresses(
-  device: string,
-): Promise<{ interface: string; address: string }[]> {
-  assertDeviceAccess([device], "bandwidth_test", "READ");
-  const out = await executeMikrotikJson(
-    new Cmd("/ip address print").raw("detail").build(),
-    createContext(undefined, device),
-    { maxMs: 20_000 },
-  );
-  return out.rows
-    .filter(
-      (row) =>
-        row.address &&
-        row.interface &&
-        !/[XI]/.test(row.flags ?? "") &&
-        row.disabled !== "true" &&
-        row.disabled !== "yes" &&
-        row.invalid !== "true",
-    )
-    .map((row) => ({ interface: row.interface, address: row.address.split("/")[0] }));
-}
-
 /** Prove current addressing and a unique main-table path without changing either router. */
 export async function preflightBandwidth(job: BandwidthJob): Promise<BandwidthPreflight> {
   bandwidthAccess(job, false);
   const checks: BandwidthPreflight["checks"] = [];
+  const blocked = { ready: false, checks, warning: PATH_WARNING };
   const check = (name: string, ok: boolean, message: string) => checks.push({ name, ok, message });
   try {
     const source = getDevice(job.source);
@@ -102,45 +81,54 @@ export async function preflightBandwidth(job: BandwidthJob): Promise<BandwidthPr
       !source.mac && !source.api && !safe.isActive && !safe.requiresRecovery,
       "Source must use SSH without REST or an active/recovering Safe Mode session, to enforce the test deadline.",
     );
+    const interfaces = await bandwidthInterfaces(job.source);
+    const iface = interfaces.find((row) => row.name === job.sourceInterface);
+    const issue = !iface
+      ? "Source interface not found. Edit the test and select the current tunnel and both IPv4 addresses."
+      : iface.disabled
+        ? "Source interface is disabled. Check the tunnel or select a different interface."
+        : !iface.running
+          ? "Source interface is not running. Check the tunnel before retrying."
+          : undefined;
+    check("source-interface", !issue, issue ?? "Source interface is enabled and running.");
+    if (issue) return blocked;
+
     const addresses = await bandwidthAddresses(job.source);
+    const assigned = addresses.some(
+      (a) => a.interface === job.sourceInterface && a.address === job.sourceAddress,
+    );
     check(
       "source-address",
-      addresses.some((a) => a.interface === job.sourceInterface && a.address === job.sourceAddress),
-      "Expected source address must be assigned and enabled on the selected interface.",
+      assigned,
+      assigned
+        ? "Source address is active on the selected interface."
+        : `${job.sourceAddress} is not active on the selected interface. Edit the test and reselect the source address.`,
     );
-    const interfaces = await executeMikrotikJson(
-      new Cmd("/interface print").raw("detail").build(),
-      createContext(undefined, job.source),
-      { maxMs: 20_000 },
-    );
-    check(
-      "source-interface",
-      interfaces.rows.some(
-        (r) =>
-          r.name === job.sourceInterface &&
-          (r.running === "true" || r.running === "yes" || /R/.test(r.flags ?? "")) &&
-          !/X/.test(r.flags ?? "") &&
-          r.disabled !== "true" &&
-          r.disabled !== "yes",
-      ),
-      "Expected source interface must be enabled and running.",
-    );
+    if (!assigned) return blocked;
     const destination = await bandwidthAddresses(job.destination);
+    const owned = destination.some((a) => a.address === job.destinationAddress);
     check(
       "destination-address",
-      destination.some((a) => a.address === job.destinationAddress),
-      "Explicit destination IP must belong to the selected destination router.",
+      owned,
+      owned
+        ? "Destination address is active on the selected router."
+        : `${job.destinationAddress} is not active on the destination router. Edit the test and select its tunnel address.`,
     );
+    if (!owned) return blocked;
     const routes = await executeMikrotikJson(
       new Cmd("/ip route print").raw("detail").build(),
       createContext(undefined, job.source),
       { maxMs: 20_000 },
     );
+    const routed = expectedRoute(job, routes.rows);
     check(
       "route",
-      expectedRoute(job, routes.rows),
-      "Require one active longest-prefix main-table route via the selected interface; if pref-src is present it must match. ECMP/unknown paths are refused. Policy routing and firewall delivery are not proven.",
+      routed,
+      routed
+        ? "A unique active main-table route matches the selected path."
+        : `Cannot verify a single active main-table route to ${job.destinationAddress} through the selected interface. Check the tunnel, ECMP and preferred source.`,
     );
+    if (!routed) return blocked;
     const raw = await bandwidthServerTools[0].handler(
       {},
       createContext(undefined, job.destination),
