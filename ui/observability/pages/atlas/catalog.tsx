@@ -17,6 +17,7 @@ import {
   MonitorEmpty,
   StatusBadge,
 } from "../../components/monitoring-ui";
+import { CommandMap } from "./command";
 import { atlasRead, options } from "./shared";
 import type { Status } from "./shared";
 import type { AtlasPage } from "../../routing/atlas-pages";
@@ -326,6 +327,12 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
       if (!ctrl.signal.aborted) setBusy(false);
     }
   }
+  function pick(next: string, word: string) {
+    reset();
+    setQ(word);
+    if (section !== next) setSection(next);
+    else if (!needsVersions) void run(0, "", word);
+  }
   const initialRead = useEffectEvent(() => run());
   useEffect(() => {
     const ctrl = new AbortController();
@@ -354,163 +361,165 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
   const size = pageId ? 12000 : 12;
   return (
     <>
-      {view.collections.length > 1 && (
-        <div className="ax-tabs">
-          {view.collections.map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={section === v}
-              onClick={() => {
-                if (section === v) return;
-                reset();
-                setSection(v);
-                setQ(suggestions[v]?.[0] ?? "");
-              }}
+      {view.id === "command-explorer" && <CommandMap pick={pick} />}
+      <section className="ax-search">
+        {view.collections.length > 1 && (
+          <div className="ax-tabs">
+            {view.collections.map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={section === v}
+                onClick={() => {
+                  if (section === v) return;
+                  reset();
+                  setSection(v);
+                  setQ(suggestions[v]?.[0] ?? "");
+                }}
+              >
+                {labels[v]}
+              </button>
+            ))}
+          </div>
+        )}
+        <form
+          className="at-controls"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run();
+          }}
+        >
+          {section === "diff" && (
+            <Field label="From">
+              <Select
+                value={from}
+                options={options(versions)}
+                label="From"
+                onChange={(v) => {
+                  reset();
+                  setFrom(v);
+                }}
+              />
+            </Field>
+          )}
+          {upgrade && (
+            <Field label="Router">
+              <Select
+                label="Router"
+                value={device}
+                options={options(names)}
+                onChange={(v) => {
+                  reset();
+                  setDevice(v);
+                }}
+              />
+            </Field>
+          )}
+          {["diff", "changes", "upgrade"].includes(section) && (
+            <Field label={section === "changes" ? "Release" : "Target"}>
+              <Select
+                value={to}
+                label="Version"
+                options={options(versions)}
+                onChange={(v) => {
+                  reset();
+                  setTo(v);
+                }}
+              />
+            </Field>
+          )}
+          {!upgrade && (
+            <Field
+              label={
+                hardware
+                  ? "Models or codes"
+                  : section === "history" || section === "diff"
+                    ? "Command path"
+                    : "Search terms"
+              }
+              className="at-wide"
             >
-              {labels[v]}
-            </button>
-          ))}
-        </div>
-      )}
-      <form
-        className="at-controls"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run();
-        }}
-      >
-        {section === "diff" && (
-          <Field label="From">
-            <Select
-              value={from}
-              options={options(versions)}
-              label="From"
-              onChange={(v) => {
-                reset();
-                setFrom(v);
-              }}
-            />
-          </Field>
-        )}
-        {upgrade && (
-          <Field label="Router">
-            <Select
-              label="Router"
-              value={device}
-              options={options(names)}
-              onChange={(v) => {
-                reset();
-                setDevice(v);
-              }}
-            />
-          </Field>
-        )}
-        {["diff", "changes", "upgrade"].includes(section) && (
-          <Field label={section === "changes" ? "Release" : "Target"}>
-            <Select
-              value={to}
-              label="Version"
-              options={options(versions)}
-              onChange={(v) => {
-                reset();
-                setTo(v);
-              }}
-            />
-          </Field>
-        )}
-        {!upgrade && (
-          <Field
-            label={
-              hardware
-                ? "Models or codes"
-                : section === "history" || section === "diff"
-                  ? "Command path"
-                  : "Search terms"
-            }
-            className="at-wide"
-          >
-            <TextInput
-              icon={<Search size={16} />}
-              value={q}
-              onChange={(v) => {
-                reset();
-                setQ(v);
-              }}
-              placeholder={hardware ? "All models" : "Search…"}
-            />
-          </Field>
-        )}
-        {benchmark && (
-          <>
-            <Field label="Test">
-              <Select
-                label="Test"
-                options={options(["ethernet", "ipsec"])}
-                value={test}
+              <TextInput
+                icon={<Search size={16} />}
+                value={q}
                 onChange={(v) => {
                   reset();
-                  setTest(v);
-                  setPacket("512");
+                  setQ(v);
                 }}
+                placeholder={hardware ? "All models" : "Search…"}
               />
             </Field>
-            <Field label="Packet bytes">
-              <Select
-                label="Packet bytes"
-                options={options(
-                  test === "ethernet" ? ["64", "512", "1518"] : ["64", "512", "1400"],
-                )}
-                value={packet}
-                onChange={(v) => {
-                  reset();
-                  setPacket(v);
-                }}
-              />
-            </Field>
-            {section === "recommend" && (
-              <Field label="Minimum Mbps">
-                <NumberInput
-                  min={0}
-                  value={Number(minimum)}
+          )}
+          {benchmark && (
+            <>
+              <Field label="Test">
+                <Select
+                  label="Test"
+                  options={options(["ethernet", "ipsec"])}
+                  value={test}
                   onChange={(v) => {
                     reset();
-                    setMinimum(String(v ?? 0));
+                    setTest(v);
+                    setPacket("512");
                   }}
                 />
               </Field>
-            )}
-          </>
-        )}
-        <MonitorButton
-          type="submit"
-          variant="primary"
-          disabled={!connected || busy || (needsVersions && !to) || (upgrade && !device)}
-          icon={<ArrowRight size={16} />}
-        >
-          {busy
-            ? "Reading…"
-            : upgrade
-              ? "Check snapshot"
-              : section === "diff"
-                ? "Compare"
-                : "Search"}
-        </MonitorButton>
-      </form>
-      <div className="at-examples">
-        {suggestions[section]?.map((word) => (
+              <Field label="Packet bytes">
+                <Select
+                  label="Packet bytes"
+                  options={options(
+                    test === "ethernet" ? ["64", "512", "1518"] : ["64", "512", "1400"],
+                  )}
+                  value={packet}
+                  onChange={(v) => {
+                    reset();
+                    setPacket(v);
+                  }}
+                />
+              </Field>
+              {section === "recommend" && (
+                <Field label="Minimum Mbps">
+                  <NumberInput
+                    min={0}
+                    value={Number(minimum)}
+                    onChange={(v) => {
+                      reset();
+                      setMinimum(String(v ?? 0));
+                    }}
+                  />
+                </Field>
+              )}
+            </>
+          )}
           <MonitorButton
-            key={word}
-            size="sm"
-            onClick={() => {
-              setQ(word);
-              void run(0, "", word);
-            }}
+            type="submit"
+            variant="primary"
+            disabled={!connected || busy || (needsVersions && !to) || (upgrade && !device)}
+            icon={<ArrowRight size={16} />}
           >
-            {word || (section === "changes" ? "All changes" : "All models")}
+            {busy
+              ? "Reading…"
+              : upgrade
+                ? "Check snapshot"
+                : section === "diff"
+                  ? "Compare"
+                  : "Search"}
           </MonitorButton>
-        ))}
-      </div>
+        </form>
+        <div className="at-examples">
+          {suggestions[section]?.map((word) => (
+            <MonitorButton
+              key={word}
+              size="sm"
+              onClick={() => {
+                pick(section, word);
+              }}
+            >
+              {word || (section === "changes" ? "All changes" : "All models")}
+            </MonitorButton>
+          ))}
+        </div>
+      </section>
       {upgrade && (
         <MonitorNote>
           Checks the latest saved export.{" "}

@@ -83,6 +83,16 @@ test("disconnected catalog shows the connection wizard without dispatching a sea
   expect(host.querySelector(".ax-settings")).toBeNull();
   expect(postJson).not.toHaveBeenCalled();
 });
+test("the path builder transfers a property to command history without executing a command", async () => {
+  await act(async () => root.render(h(atlasRoutes["command-explorer"])));
+  await click("/ip");
+  await click("address/add");
+  await click("Trace history");
+  const calls = vi.mocked(postJson).mock.calls;
+  expect(calls.at(-1)?.[1]).toMatchObject({ section: "history", query: "/ip/address/add/address" });
+  expect(calls.every(([url]) => url === "/api/atlas/library")).toBe(true);
+});
+
 test("disabled Atlas still shows the query builder and blocks reads", async () => {
   vi.mocked(api).mockImplementation(async (path) =>
     path.endsWith("status") ? { ...status, enabled: false } : settings,
