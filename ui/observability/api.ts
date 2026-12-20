@@ -48,12 +48,18 @@ export async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 /** POST JSON to an API path, forwarding the token; returns the parsed JSON body. */
-export async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+export async function postJson<T>(
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+  reviewToken?: string,
+): Promise<T> {
   const res = await fetch(withToken(path), {
     signal,
     method: "POST",
     headers: {
       "content-type": "application/json",
+      ...(reviewToken ? { "x-approval-authorization": `Bearer ${reviewToken}` } : {}),
       ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}),
     },
     body: JSON.stringify(body),
