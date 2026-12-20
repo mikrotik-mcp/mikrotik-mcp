@@ -1213,3 +1213,77 @@
 .ax-track button:disabled {
   opacity: 0.55;
 }
+.ax-tray,
+.ax-bench {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+.ax-bench {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.ax-bench header > div,
+.ax-tray > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ax-bench button,
+.ax-tray button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--text-secondary);
+}
+.ax-tray button:disabled {
+  opacity: 0.55;
+}
+.ax-bench button:is(:hover, [aria-pressed="true"]),
+.ax-tray button:is(:hover, [aria-pressed="true"]) {
+  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--tint);
+}
+.ax-bench > div {
+  display: grid;
+  grid-template-columns: minmax(0, 30%) 1fr minmax(110px, auto);
+  align-items: center;
+  gap: 14px;
+}
+.ax-bench b {
+  overflow-wrap: anywhere;
+}
+.ax-bench small {
+  display: block;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.ax-bench > div span {
+  text-align: right;
+  font: 12px var(--font-mt);
+}
+.ax-bench .at-gauge {
+  height: 12px;
+}
+.ax-bench .at-gauge i {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 45%, transparent), var(--ink));
+}
+.at-board .at-ports i {
+  width: 18px;
+  height: 16px;
+  background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 3px) center top /
+    12px 3px no-repeat;
+  box-shadow: inset 0 -3px currentColor;
+  opacity: 0.88;
+}
+.at-board .at-ports {
+  border: 1px solid var(--line);
+  padding: 16px;
+  box-shadow: inset 0 2px 6px #0002;
+}

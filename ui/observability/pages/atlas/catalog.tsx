@@ -10,6 +10,7 @@ import {
 } from "../../components/monitoring-ui";
 import { ReleaseRange, UpgradeSteps, Draft } from "./releases";
 import { TopicIndex } from "./topics";
+import { ModelTray, Bench } from "./hardware";
 import { CommandMap } from "./command";
 import { atlasRead, options } from "./shared";
 import type { Status } from "./shared";
@@ -50,7 +51,7 @@ const suggestions: Record<string, string[]> = {
   diff: ["/ip/firewall", "/interface/wifi", "/routing"],
   history: ["/ip/firewall/filter/add", "/interface/wireguard", "/routing/bgp/connection/add"],
   changes: ["", "bridge", "wifi", "bgp"],
-  hardware: ["hAP ax3, RB5009", "CCR", "CRS"],
+  hardware: ["hAP ax3, RB5009"],
   benchmarks: ["hAP ax3", "RB5009", "CCR2004"],
   recommend: ["", "CCR", "RB5009"],
 };
@@ -62,7 +63,6 @@ function Evidence({ data, open }: { data: Results; open: (id: string) => void })
     )
   )
     return <Reader data={data} open={open} />;
-  const max = Math.max(1, ...data.rows.map((r) => Number(r.throughput_mbps ?? r.ram_mb ?? 0)));
   if (data.section === "history")
     return (
       <div className="at-history">
@@ -125,6 +125,7 @@ function Evidence({ data, open }: { data: Results; open: (id: string) => void })
           }
         />
       )}
+      {data.rows[0]?.model && <Bench data={data} />}
       <div className="at-evidence" data-source={data.section}>
         {data.rows.map((r, i) => {
           if (r.path)
@@ -158,7 +159,7 @@ function Evidence({ data, open }: { data: Results; open: (id: string) => void })
                         {Array.from({ length: Math.min(48, Number(r[k] ?? 0)) }, (_, n) => (
                           <i key={n} />
                         ))}
-                        {Number(r[k] ?? 0)} × {["1G", "2.5G", "SFP+"][j]}
+                        {r[k] == null ? "—" : Number(r[k])} × {["1G", "2.5G", "SFP+"][j]}
                       </span>
                     ))}
                   </div>
@@ -168,9 +169,6 @@ function Evidence({ data, open }: { data: Results; open: (id: string) => void })
                     <strong>
                       {measure.toLocaleString()} {test ? "Mbps" : "MB RAM"}
                     </strong>
-                    <div className="at-gauge">
-                      <i style={{ width: `${(100 * measure) / max}%` }} />
-                    </div>
                   </>
                 ) : (
                   <strong>{r.ram ?? r.category}</strong>
@@ -345,6 +343,15 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
             }}
           />
         )}
+        {section === "hardware" && (
+          <ModelTray
+            query={q}
+            change={(s) => {
+              reset();
+              setQ(s);
+            }}
+          />
+        )}
         <form
           className="at-controls"
           onSubmit={(e) => {
@@ -484,17 +491,18 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
           </MonitorButton>
         </form>
         <div className="at-examples">
-          {suggestions[section]?.map((word) => (
-            <MonitorButton
-              key={word}
-              size="sm"
-              onClick={() => {
-                pick(section, word);
-              }}
-            >
-              {word || (section === "changes" ? "All changes" : "All models")}
-            </MonitorButton>
-          ))}
+          {section !== "hardware" &&
+            suggestions[section]?.map((word) => (
+              <MonitorButton
+                key={word}
+                size="sm"
+                onClick={() => {
+                  pick(section, word);
+                }}
+              >
+                {word || (section === "changes" ? "All changes" : "All models")}
+              </MonitorButton>
+            ))}
         </div>
       </section>
       {["manual", "videos", "dude"].includes(section) && (!connected || section === "dude") && (
