@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeftRight, ChevronRight, GitBranch, ListChecks } from "lucide-react";
-import { CopyButton } from "../../kit";
+import { Checkbox, CopyButton } from "../../kit";
 import type { Results } from "./catalog";
 
 export function ReleaseRange({
@@ -94,16 +94,14 @@ export function UpgradeSteps({ device, to, data }: { device: string; to: string;
           Preparation · {checks.length} / {steps.length}
         </span>
         {steps.map((s) => (
-          <label key={s}>
-            <input
-              type="checkbox"
-              checked={checks.includes(s)}
-              onChange={(e) =>
-                setChecks(e.target.checked ? [...checks, s] : checks.filter((k) => k !== s))
-              }
-            />
-            {s}
-          </label>
+          <Checkbox
+            key={s}
+            label={s}
+            checked={checks.includes(s)}
+            onCheckedChange={(checked) =>
+              setChecks(checked ? [...checks, s] : checks.filter((k) => k !== s))
+            }
+          />
         ))}
       </div>
     </section>

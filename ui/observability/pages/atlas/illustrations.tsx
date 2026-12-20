@@ -5,7 +5,7 @@ import type { AtlasId } from "../../routing/atlas-pages";
 function SwitchBox({ x, y, ports = 6 }: { x: number; y: number; ports?: number }) {
   return (
     <g transform={`translate(${x} ${y})`} stroke="currentColor" strokeLinejoin="round">
-      <path d="M-70 0V22L14 64L70 36V14Z" fill="#141d31" />
+      <path d="M-70 0V22L14 64L70 36V14Z" fill="var(--tint)" />
       <path d="M14 42V64L70 36V14" fill="currentColor" fillOpacity=".15" />
       <path d="M-70 0L-14 -28L70 14L14 42Z" fill="var(--enamel)" />
       <path d="M-55 0L-14 -20L55 14L14 34Z" fill="none" strokeOpacity=".4" />
@@ -14,7 +14,7 @@ function SwitchBox({ x, y, ports = 6 }: { x: number; y: number; ports?: number }
           key={i}
           d="M0 0h8v9H0zM1 6h6"
           transform={`translate(${-62 + i * 11} ${10 + i * 5.5}) skewY(26.56)`}
-          fill="#0c1220"
+          fill="var(--console)"
         />
       ))}
       {Array.from({ length: 6 }, (_, i) => (
@@ -45,7 +45,7 @@ function Scene({ id }: { id: AtlasId | "atlas" }) {
                 width="118"
                 height="83"
                 rx="8"
-                fill={n === 2 ? "var(--enamel)" : "#16273d"}
+                fill={n === 2 ? "var(--enamel)" : "var(--tint)"}
                 stroke="currentColor"
               />
               <path d="M0 17H118" stroke="currentColor" />
@@ -194,7 +194,7 @@ function Scene({ id }: { id: AtlasId | "atlas" }) {
           ) : (
             <>
               <rect x="-60" y="-60" width="120" height="120" fill="var(--enamel)" rx="16" />
-              <rect x="-49" y="-49" width="98" height="98" rx="8" fill="#181827" />
+              <rect x="-49" y="-49" width="98" height="98" rx="8" fill="var(--console)" />
               {[36, 27, 9].map((r) => (
                 <circle
                   key={r}
@@ -263,8 +263,8 @@ export function Illustration({ id }: { id: AtlasId | "atlas" }) {
       <defs>
         <linearGradient id={key} x1="0" x2="1" y1="0" y2="1">
           <stop stopColor="currentColor" stopOpacity=".95" />
-          <stop offset=".48" stopColor="#263550" />
-          <stop offset="1" stopColor="#0d111d" />
+          <stop offset=".48" stopColor="color-mix(in srgb, currentColor 28%, var(--console))" />
+          <stop offset="1" stopColor="var(--console)" />
         </linearGradient>
       </defs>
       <Scene id={id} />
