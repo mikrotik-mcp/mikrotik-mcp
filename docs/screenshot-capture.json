@@ -718,6 +718,22 @@
       "width": 1440,
       "canvasCount": 0,
       "viewportHeight": 990
+    },
+    {
+      "id": "atlas",
+      "fullPage": true,
+      "height": 1100,
+      "width": 1440,
+      "viewportHeight": 1100,
+      "canvasCount": 0
+    },
+    {
+      "id": "sessions",
+      "fullPage": true,
+      "height": 1100,
+      "width": 1440,
+      "viewportHeight": 1100,
+      "canvasCount": 0
     }
   ]
 }

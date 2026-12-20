@@ -42,6 +42,8 @@ Import the matching **public** key into the intended RouterOS user, then verify 
 
 ## Explore the dashboard
 
+[RouterOS Atlas](docs/content/docs/dashboard/atlas.md) brings offline manuals, version checks, hardware comparisons, fleet reads and credential status into **Network → RouterOS Atlas**.
+
 ```sh
 mikrotik-mcp serve --config /absolute/path/devices.json \
   --dashboard --dashboard-host 127.0.0.1 --dashboard-port 9090

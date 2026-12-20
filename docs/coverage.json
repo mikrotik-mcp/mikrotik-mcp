@@ -1,9 +1,13 @@
 {
-  "version": "7.1.0",
-  "toolCount": 1342,
-  "moduleCount": 192,
-  "dashboardCount": 59,
+  "version": "7.14.0",
+  "toolCount": 1358,
+  "moduleCount": 194,
+  "dashboardCount": 61,
   "modules": [
+    {
+      "slug": "atlas",
+      "tools": ["search_routeros_library", "analyze_upgrade_compatibility", "read_fleet"]
+    },
     {
       "slug": "client-check",
       "tools": [
@@ -1811,6 +1815,20 @@
       ]
     },
     {
+      "slug": "veyr",
+      "tools": [
+        "veyr_next_observation",
+        "veyr_get_observations",
+        "veyr_get_health",
+        "veyr_get_stats",
+        "veyr_get_capabilities",
+        "veyr_get_feature_schema",
+        "veyr_get_device_coverage",
+        "veyr_get_observation_evidence",
+        "veyr_validate_observation"
+      ]
+    },
+    {
       "slug": "traffic-flow",
       "tools": [
         "get_flow_collector_health",
@@ -1845,6 +1863,8 @@
         "disable_scheduler",
         "add_script",
         "list_scripts",
+        "count_script_references",
+        "check_stored_script",
         "get_script",
         "update_script",
         "remove_script",
@@ -2007,6 +2027,7 @@
         "create_veth_interface",
         "remove_veth_interface",
         "list_containers",
+        "count_container_file_references",
         "get_container",
         "add_container",
         "update_container",
@@ -2084,6 +2105,7 @@
     {
       "slug": "memory",
       "tools": [
+        "task_session",
         "memory_prepare",
         "memory_record_batch",
         "memory_find_lessons",
@@ -2772,6 +2794,29 @@
         "src/observability/wireguard-routes.ts"
       ],
       "reviewScope": "Peer directory scopes, client profile lifetime and managed peer actions."
+    },
+    {
+      "id": "atlas",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated dashboard, no enabled routers, public hardware data or empty session. Checked for visible addresses.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/atlas.tsx",
+        "src/atlas/library.ts",
+        "src/atlas/fleet.ts",
+        "src/atlas/credentials.ts"
+      ],
+      "reviewScope": "Controls and workflow reviewed against current sources and local Chromium capture."
+    },
+    {
+      "id": "sessions",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Isolated dashboard, no enabled routers, public hardware data or empty session. Checked for visible addresses.",
+      "fullPage": true,
+      "reviewedSources": ["ui/observability/task-sessions.tsx"],
+      "reviewScope": "Controls and workflow reviewed against current sources and local Chromium capture."
     }
   ]
 }

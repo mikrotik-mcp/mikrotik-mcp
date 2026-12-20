@@ -111,8 +111,10 @@ calls the same tool again with the same arguments, and that one call runs.
 | `minRisk`    | `DESTRUCTIVE` | `WRITE` asks for every change. `DANGEROUS` asks only for the gravest. |
 | `ttlMinutes` | `30`          | How long a request, and then its approval, stays valid.               |
 | `notify`     | `[]`          | Alert channels that are told about each new request.                  |
+| `persist`    | `false`       | Save the queue in a private SQLite file and require dashboard review. |
+| `fourEyes`   | `false`       | Require an independent authenticated administrator to decide.         |
 
-What an approval covers:
+### Approval scope
 
 - **One exact call.** The tool, the router and the arguments are hashed
   together. An approval cannot be spent on other arguments or another router.
@@ -120,17 +122,26 @@ What an approval covers:
 - **A limited time.** A request that is not decided, and an approval that is
   not used, expire.
 
-The request shows the arguments with secrets redacted. Only the dashboard can
-decide: there is no tool for it, so the model cannot approve its own change, and
-a page of another origin cannot do it for you.
+The request shows redacted arguments and an optional reason. Never put secrets in notes. In the default in-memory mode a client with elicitation support can confirm a pending request directly. A rejected request cannot be approved by elicitation. The optional modes below require a dashboard decision.
 
-Limits to know:
+### Persistent and independent review
 
-- Approvals need the dashboard. With approvals on and the dashboard off, every
-  covered call is refused and no one can approve it.
-- Requests live in memory. A restart clears them, and a change that was waiting
-  is requested again.
-- The dashboard has one token, not users. Anyone who can open it can approve.
-  Set a dashboard token and keep the dashboard on a network you trust.
+```json
+{
+  "approvals": {
+    "enabled": true,
+    "minRisk": "WRITE",
+    "persist": true,
+    "fourEyes": true,
+    "ttlMinutes": 30
+  }
+}
+```
+
+- For persistence, set `MIKROTIK_APPROVAL_KEY` to a stable, private high-entropy secret of at least 32 characters before starting the service. Keep the same key across restarts. The database is `~/.mikrotik-mcp/approvals.db`. Protect it and its backups. The queue retains up to 200 recent entries, clearing old records after 24 hours beyond expiry. Use the audit log for long-term reporting.
+- For independent review, enable authenticated HTTP MCP with a trusted issuer and audience. Give each person a unique, stable JWT `sub`. Anonymous and stdio requests cannot satisfy this mode. A reviewer needs a valid expiring JWT with an explicit admin role and a different subject from the requester.
+- In **Access → Approvals** or [Atlas → Trust](/docs/dashboard/atlas), inspect the router, arguments and request reason. Enter the reviewer's JWT in the password field for independent review, add an optional note and choose approve or reject. The browser sends the JWT in a separate request header, never in the URL. Use HTTPS or loopback. Keep the dashboard token separate and protect administrator access to server configuration.
+- The original requester retries the exact same call before expiry. Concurrent retries consume at most one approval. Enabling persistence or independent review disables direct client confirmation. Restart the service after changing these settings. Without persistence, a restart clears the queue.
+- Without independent review, any authorized dashboard operator can decide requests. Keep the dashboard enabled and restricted to trusted operators.
 - The dashboard's own pages (Terminal, Files, the config editor) are operator
   actions and do not wait for approval.

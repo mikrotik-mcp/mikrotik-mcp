@@ -9,6 +9,8 @@ The header stays visible while you scroll the page. Tables, toolbars and menus u
 
 Under **Router configuration**, open [RouterOS Inventory](/docs/dashboard/routeros-inventory) to inspect a table or setting. Use [RouterOS Operations](/docs/dashboard/routeros-operations) to run a diagnostic, review a change or investigate recent calls on the selected router.
 
+Open [RouterOS Atlas](/docs/dashboard/atlas) to search offline manuals, compare releases and hardware, and read several routers together.
+
 Open [Network Lab](/docs/dashboard/network-lab) to compare tunnel performance, replay incidents, check dependencies and review routing scenarios.
 
 Open [Logs](/docs/dashboard/logs) to follow several routers at once, filter their messages and export matching entries.
