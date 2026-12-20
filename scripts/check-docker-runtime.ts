@@ -15,6 +15,7 @@ assert.equal(process.arch, expectedArch);
 assert.equal(process.getuid?.(), 1000, "The service must run as bun, not root");
 const pkg = JSON.parse(readFileSync("/app/package.json", "utf8"));
 assert.equal(globalThis.Bun.version, pkg.packageManager.replace("bun@", ""));
+assert(WebAssembly.validate(readFileSync("/app/dist/build/jq.wasm")), "Invalid fleet jq module");
 
 const configPath = process.env.MIKROTIK_CONFIG_FILE;
 assert(configPath, "The mounted configuration must be selected");

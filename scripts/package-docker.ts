@@ -112,6 +112,12 @@ copyPackage("ssh2", root);
 copyPackage("figlet", root);
 copyPackage("onnxruntime-web", root);
 
+// Bundled jq-wasm resolves its binary relative to dist/cli.js.
+cpSync(
+  createRequire(import.meta.url).resolve("jq-wasm/jq.wasm"),
+  join(output, "dist/build/jq.wasm"),
+);
+
 // Bun's metafile identifies actual bundled package sources; retain their license
 // notices even though no node_modules copy of those packages ships at runtime.
 const meta = JSON.parse(readFileSync(join(root, "docker-build-meta.json"), "utf8")) as {
