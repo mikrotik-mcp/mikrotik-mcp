@@ -3,7 +3,7 @@
  * changes. Current CLI fields and explicit legacy aliases, never write-and-retry.
  */
 import { z } from "zod";
-import { Cmd, quoteValue } from "../core/routeros";
+import { Cmd, quoted, quoteValue } from "../core/routeros";
 import { interfaceName } from "../core/schema";
 import {
   DANGEROUS,
@@ -372,14 +372,74 @@ const deviceTools: ToolModule = [
     },
   }),
   defineTool({
+    name: "count_container_file_references",
+    title: "Count Container Archive References",
+    annotations: READ,
+    description:
+      "Count containers whose file property exactly matches a RouterOS archive path (/container print count-only where file=...). A zero count does not rule out script or scheduler references.",
+    inputSchema: {
+      file: textValue.describe("Exact RouterOS archive path including storage prefix"),
+    },
+    async handler(a, ctx) {
+      // Keep file inside the predicate. A top-level print file= would write to disk.
+      const cmd = new Cmd(":put [/container print count-only where").raw(
+        `(file=${quoted(a.file)})]`,
+      );
+      const count = (await containerRead(cmd.build(), ctx)).trim();
+      if (!/^\d+$/.test(count)) throw new Error("Unknown container reference count.");
+      return count;
+    },
+  }),
+  defineTool({
     name: "get_container",
     title: "Get Container Detail",
     annotations: READ,
     description:
       "Read one exact, unique container by stable id, name or exact tag; rejects ambiguity. Sensitive env, command and image-config fields are masked. Missing state is unknown, not stopped.",
-    inputSchema: IDENTITY,
+    inputSchema: {
+      ...IDENTITY,
+      runtime_fields: z
+        .boolean()
+        .default(false)
+        .describe(
+          "Read individual lifecycle, image, mount, resource and network properties, including defaults omitted from print detail. Unavailable properties are marked explicitly.",
+        ),
+    },
     async handler(a, ctx) {
       const id = await target(a, ctx);
+      if (a.runtime_fields) {
+        const fields = [
+          "name",
+          "interface",
+          "tag",
+          "image-id",
+          "envlists",
+          "mountlists",
+          "running",
+          "stopped",
+          "start-on-boot",
+          "logging",
+          "dns",
+          "stop-time",
+          "file",
+          "root-dir",
+          "layer-dir",
+          "restart-policy",
+          "privileged",
+          "check-certificate",
+          "memory-high",
+          "memory-max",
+          "shm-size",
+          "cpu-list",
+          "stop-on-unhealthy",
+          "domain-name",
+          "hostname",
+        ];
+        const cmd = new Cmd(`:foreach k in={${fields.map(quoted).join(";")}} do={`).raw(
+          `:do { :put ($k."=".[:tostr [/container get ${id} $k]]) } on-error={ :put ($k."=<unavailable>") } }`,
+        );
+        return redactContainerText(await containerRead(cmd.build(), ctx));
+      }
       return `CONTAINER ${id}:\n\n${redactContainerText(await containerRead(detailCommand(id), ctx))}`;
     },
   }),

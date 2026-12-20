@@ -13,6 +13,7 @@ description: "Shared container safety knowledge and exact-target OCI lifecycle (
 - [Create a Container VETH Interface](#create_veth_interface)
 - [Remove Container VETH Interface](#remove_veth_interface)
 - [List Containers](#list_containers)
+- [Count Container Archive References](#count_container_file_references)
 - [Get Container Detail](#get_container)
 - [Add Container](#add_container)
 - [Update Container](#update_container)
@@ -129,17 +130,28 @@ Discover container .ids, exact names/tags and lifecycle status/flags. Pull/start
 | `status_filter` | No       | Legacy status regex; newer releases may expose flags instead `{"type":"string"}` |
 | `detail`        | Yes      | `{"default":false,"type":"boolean"}`                                             |
 
+## count_container_file_references
+
+**Count Container Archive References** · Risk: **read**
+
+Count containers whose file property exactly matches a RouterOS archive path (/container print count-only where file=...). A zero count does not rule out script or scheduler references.
+
+| Parameter | Required | Definition                                                                             |
+| --------- | -------- | -------------------------------------------------------------------------------------- |
+| `file`    | Yes      | Exact RouterOS archive path including storage prefix `{"type":"string","minLength":1}` |
+
 ## get_container
 
 **Get Container Detail** · Risk: **read**
 
 Read one exact, unique container by stable id, name or exact tag; rejects ambiguity. Sensitive env, command and image-config fields are masked. Missing state is unknown, not stopped.
 
-| Parameter | Required | Definition                                                                                              |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------- |
-| `id`      | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`   |
-| `name`    | No       | Exact unique container name `{"type":"string","minLength":1}`                                           |
-| `tag`     | No       | Exact unique image tag, not a regex; prefer id when images are shared `{"type":"string","minLength":1}` |
+| Parameter        | Required | Definition                                                                                                                                                                                                 |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`                                                                                                      |
+| `name`           | No       | Exact unique container name `{"type":"string","minLength":1}`                                                                                                                                              |
+| `tag`            | No       | Exact unique image tag, not a regex; prefer id when images are shared `{"type":"string","minLength":1}`                                                                                                    |
+| `runtime_fields` | Yes      | Read individual lifecycle, image, mount, resource and network properties, including defaults omitted from print detail. Unavailable properties are marked explicitly. `{"default":false,"type":"boolean"}` |
 
 ## add_container
 

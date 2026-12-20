@@ -49,7 +49,8 @@ Summarize default, custom, CAPs mode or platform scripts on the router. Returns 
 
 Return up to 50 records from container log timestamps, SSH private key inventory (user, key type and bits only), MQTT broker timestamps or NTP peer metrics. Keys, message text, topics and payloads are omitted. MQTT samples once. Peer monitoring lasts three seconds.
 
-| Parameter | Required | Definition                                                                                                                                            |
-| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`  | Yes      | `{"type":"string","enum":["/user/ssh-keys/private/print","/container/log/print","/iot/mqtt/subscriptions/monitor-data","/system/ntp/monitor-peers"]}` |
-| `limit`   | Yes      | `{"default":10,"type":"integer","minimum":1,"maximum":50}`                                                                                            |
+| Parameter    | Required | Definition                                                                                                                                            |
+| ------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`     | Yes      | `{"type":"string","enum":["/user/ssh-keys/private/print","/container/log/print","/iot/mqtt/subscriptions/monitor-data","/system/ntp/monitor-peers"]}` |
+| `limit`      | Yes      | `{"default":10,"type":"integer","minimum":1,"maximum":50}`                                                                                            |
+| `count_only` | Yes      | Return just the total for a print action, without reading key or log details. `{"default":false,"type":"boolean"}`                                    |

@@ -321,18 +321,83 @@ export const schedulerTools: ToolModule = [
   }),
 
   defineTool({
+    name: "count_script_references",
+    title: "Count Script and Scheduler References",
+    annotations: READ,
+    description:
+      "Count stored scripts and scheduler entries referencing a pattern before retiring a resource. Search source and on-event on the router without returning their contents. Comments can match.",
+    inputSchema: {
+      pattern: z
+        .string()
+        .min(1)
+        .max(256)
+        .describe("RouterOS regular expression for source and on-event. Do not supply secrets."),
+    },
+    async handler(a, ctx) {
+      const counts: string[] = [];
+      for (const [menu, field] of [
+        ["script", "source"],
+        ["scheduler", "on-event"],
+      ] as const) {
+        const cmd = new Cmd(`/system ${menu} print count-only where`).raw(
+          `${field}~${quoted(a.pattern)}`,
+        );
+        const count = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+        if (!/^\d+$/.test(count))
+          return { isError: true, text: `Unknown ${menu} reference count.` };
+        counts.push(`${menu}: ${count}`);
+      }
+      return counts.join("\n");
+    },
+  }),
+  defineTool({
+    name: "check_stored_script",
+    title: "Check Stored Script Syntax",
+    annotations: READ,
+    description:
+      "Compile the source of one stored RouterOS script by exact name with :parse, without running it, returning its source or changing the repository. Use before run_script.",
+    inputSchema: { name: z.string().min(1).describe("Exact stored script name") },
+    async handler(a, ctx) {
+      const find = new Cmd("/system script find where").set("name", a.name);
+      const cmd = new Cmd(`:local ids [${find.build()}];`).raw(
+        ':if ([:len $ids]!=1) do={ :put "missing" } else={ :put [:typeof [:parse [/system script get [:pick $ids 0] source]]] }',
+      );
+      const result = (await executeMikrotikCommand(cmd.build(), ctx)).trim();
+      if (result === "code") return "Script compiled. Nothing ran.";
+      return {
+        isError: true,
+        text:
+          result === "missing"
+            ? "Expected one stored script."
+            : "Could not verify script syntax. Nothing ran.",
+      };
+    },
+  }),
+  defineTool({
     name: "get_script",
     title: "Get Script Details",
     annotations: READ,
     description:
       "Retrieves full detail — including the complete `source`, `policy`, `dont-require-permissions`, `run-count`, and `last-started` — for a single stored script (`/system script print detail where name=...`). " +
-      "Use this to inspect a script's source code before modifying it with update_script. " +
+      "Use source_only to read plain source without print formatting. Use check_stored_script for syntax checks without exposing source. " +
       "To list all scripts use list_scripts.",
     inputSchema: {
       name: z.string().describe("Exact name of the script to inspect"),
+      source_only: z
+        .boolean()
+        .default(false)
+        .describe("Read source text only. May include sensitive script data."),
     },
     async handler(a, ctx) {
       ctx.info(`Getting script details: name=${a.name}`);
+      if (a.source_only) {
+        const find = new Cmd("/system script find where").set("name", a.name);
+        const cmd = new Cmd(`:put [/system script get [${find.build()}] source]`);
+        const source = await executeMikrotikCommand(cmd.build(), ctx);
+        if (looksLikeError(source))
+          return { isError: true, text: "Could not read the stored script." };
+        return source;
+      }
       const result = await executeMikrotikCommand(
         `/system script print detail where name=${quoted(a.name)}`,
         ctx,

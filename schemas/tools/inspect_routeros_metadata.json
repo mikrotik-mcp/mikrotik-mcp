@@ -17,8 +17,13 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 50
+    },
+    "count_only": {
+      "default": false,
+      "description": "Return just the total for a print action, without reading key or log details.",
+      "type": "boolean"
     }
   },
-  "required": ["action", "limit"],
+  "required": ["action", "limit", "count_only"],
   "additionalProperties": false
 }

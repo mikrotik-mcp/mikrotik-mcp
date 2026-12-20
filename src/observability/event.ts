@@ -183,6 +183,7 @@ export function auditOutput(tool: string, args: unknown, output: string, isError
   if (name === "manage_bluetooth_peripheral" || name === "decode_bluetooth_sensor_sample")
     return "Peripheral response omitted from activity history.";
   if (name === "preview_router_file") return "File preview omitted from activity history.";
+  if (name === "get_script" && !isError) return "Script contents omitted from activity history.";
   if (name === "download_file" || name === "upload_file")
     return isError
       ? "File transfer failed. Details omitted from activity history."

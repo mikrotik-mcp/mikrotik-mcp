@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "count_script_references",
+  "type": "object",
+  "properties": {
+    "pattern": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "description": "RouterOS regular expression for source and on-event. Do not supply secrets."
+    }
+  },
+  "required": ["pattern"],
+  "additionalProperties": false
+}

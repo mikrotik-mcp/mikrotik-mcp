@@ -17,7 +17,13 @@
       "description": "Exact unique image tag, not a regex; prefer id when images are shared",
       "type": "string",
       "minLength": 1
+    },
+    "runtime_fields": {
+      "default": false,
+      "description": "Read individual lifecycle, image, mount, resource and network properties, including defaults omitted from print detail. Unavailable properties are marked explicitly.",
+      "type": "boolean"
     }
   },
+  "required": ["runtime_fields"],
   "additionalProperties": false
 }

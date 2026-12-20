@@ -49,6 +49,10 @@ const metadataInput = {
     "/system/ntp/monitor-peers",
   ]),
   limit: z.number().int().min(1).max(50).default(10),
+  count_only: z
+    .boolean()
+    .default(false)
+    .describe("Return just the total for a print action, without reading key or log details."),
 };
 export const inventoryTools: ToolModule = [
   defineTool({
@@ -205,11 +209,18 @@ export const inventoryTools: ToolModule = [
       "Return up to 50 records from container log timestamps, SSH private key inventory (user, key type and bits only), MQTT broker timestamps or NTP peer metrics. Keys, message text, topics and payloads are omitted. MQTT samples once. Peer monitoring lasts three seconds.",
     inputSchema: metadataInput,
     async handler(input, ctx) {
-      const { action, limit } = z.object(metadataInput).parse(input);
+      const { action, limit, count_only } = z.object(metadataInput).parse(input);
       const fields = metadataFields[action];
-      const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`)
-        .raw("as-value")
-        .set("proplist", fields);
+      const cmd = new Cmd(`/${action.slice(1).replaceAll("/", " ")}`);
+      if (count_only) {
+        if (!action.endsWith("/print"))
+          return { isError: true, text: "Count requires a print action." };
+        const count = (
+          await executeMikrotikCommand(cmd.raw("count-only").build(), ctx, { maxMs: 10000 })
+        ).trim();
+        return /^\d+$/.test(count) ? count : { isError: true, text: "Metadata count unavailable." };
+      }
+      cmd.raw("as-value").set("proplist", fields);
       if (action.endsWith("monitor-data")) cmd.raw("once");
       if (action.endsWith("monitor-peers")) cmd.set("duration", "3s");
       // CHR returns a single NTP peer as an associative array. Picking it

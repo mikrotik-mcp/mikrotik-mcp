@@ -6,8 +6,13 @@
     "name": {
       "type": "string",
       "description": "Exact name of the script to inspect"
+    },
+    "source_only": {
+      "default": false,
+      "description": "Read source text only. May include sensitive script data.",
+      "type": "boolean"
     }
   },
-  "required": ["name"],
+  "required": ["name", "source_only"],
   "additionalProperties": false
 }

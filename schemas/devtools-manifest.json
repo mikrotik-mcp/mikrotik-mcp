@@ -2541,6 +2541,8 @@
         "disable_scheduler",
         "add_script",
         "list_scripts",
+        "count_script_references",
+        "check_stored_script",
         "get_script",
         "update_script",
         "remove_script",
@@ -2747,6 +2749,7 @@
         "create_veth_interface",
         "remove_veth_interface",
         "list_containers",
+        "count_container_file_references",
         "get_container",
         "add_container",
         "update_container",
@@ -13975,6 +13978,22 @@
       }
     },
     {
+      "name": "count_script_references",
+      "module": "scheduler",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "check_stored_script",
+      "module": "scheduler",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "get_script",
       "module": "scheduler",
       "group": "System & Ops",
@@ -15017,6 +15036,18 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "count_container_file_references",
+      "module": "container",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": {
+        "packages": ["container"],
+        "deviceMode": "container",
+        "minVersion": "7.0"
+      },
+      "ui": null
     },
     {
       "name": "get_container",

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "check_stored_script",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Exact stored script name"
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

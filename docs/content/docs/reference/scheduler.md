@@ -14,6 +14,8 @@ description: "Scheduled jobs and scripts (`/system scheduler`, `/system script`)
 - [Disable Scheduler Entry](#disable_scheduler)
 - [Add Script to Repository](#add_script)
 - [List Scripts in Repository](#list_scripts)
+- [Count Script and Scheduler References](#count_script_references)
+- [Check Stored Script Syntax](#check_stored_script)
 - [Get Script Details](#get_script)
 - [Update Script in Repository](#update_script)
 - [Remove Script from Repository](#remove_script)
@@ -133,15 +135,36 @@ Lists all stored scripts in the system script repository (`/system script print`
 | ------------- | -------- | -------------------------------------- |
 | `name_filter` | No       | Partial name match `{"type":"string"}` |
 
+## count_script_references
+
+**Count Script and Scheduler References** · Risk: **read**
+
+Count stored scripts and scheduler entries referencing a pattern before retiring a resource. Search source and on-event on the router without returning their contents. Comments can match.
+
+| Parameter | Required | Definition                                                                                                                    |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `pattern` | Yes      | RouterOS regular expression for source and on-event. Do not supply secrets. `{"type":"string","minLength":1,"maxLength":256}` |
+
+## check_stored_script
+
+**Check Stored Script Syntax** · Risk: **read**
+
+Compile the source of one stored RouterOS script by exact name with :parse, without running it, returning its source or changing the repository. Use before run_script.
+
+| Parameter | Required | Definition                                                 |
+| --------- | -------- | ---------------------------------------------------------- |
+| `name`    | Yes      | Exact stored script name `{"type":"string","minLength":1}` |
+
 ## get_script
 
 **Get Script Details** · Risk: **read**
 
-Retrieves full detail — including the complete `source`, `policy`, `dont-require-permissions`, `run-count`, and `last-started` — for a single stored script (`/system script print detail where name=...`). Use this to inspect a script's source code before modifying it with update_script. To list all scripts use list_scripts.
+Retrieves full detail — including the complete `source`, `policy`, `dont-require-permissions`, `run-count`, and `last-started` — for a single stored script (`/system script print detail where name=...`). Use source_only to read plain source without print formatting. Use check_stored_script for syntax checks without exposing source. To list all scripts use list_scripts.
 
-| Parameter | Required | Definition                                              |
-| --------- | -------- | ------------------------------------------------------- |
-| `name`    | Yes      | Exact name of the script to inspect `{"type":"string"}` |
+| Parameter     | Required | Definition                                                                                     |
+| ------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `name`        | Yes      | Exact name of the script to inspect `{"type":"string"}`                                        |
+| `source_only` | Yes      | Read source text only. May include sensitive script data. `{"default":false,"type":"boolean"}` |
 
 ## update_script
 
