@@ -67,6 +67,7 @@ export function analyze({ nodes, edges }: Graph) {
     edges.map((e) => e.weight).sort((a, b) => a - b)[Math.floor(edges.length / 2)] ?? 0;
   function matches(e: Edge, mode: string) {
     if (mode === "strong") return e.weight >= median;
+    if (mode === "cluster") return labels.get(e.source) === labels.get(e.target);
     if (mode === "project")
       return (
         membership.get(e.source) !== undefined &&
@@ -146,6 +147,37 @@ export function layout(
     }
   }
   return positions;
+}
+
+/** Reserve the selected caption first. Keep other labels clear of nodes and each other. */
+export function labelOffsets(
+  nodes: Entity[],
+  point: (id: number) => Point,
+  radius: (node: Entity) => number,
+  label: (node: Entity) => string,
+  selected: number | undefined,
+  adjacent: Map<number, number> | undefined,
+  all: boolean,
+) {
+  const occupied = nodes.map((n) => ({ ...point(n.id), w: radius(n), h: radius(n) }));
+  const offsets = new Map<number, number>();
+  const priority = (n: Entity) => (n.id === selected ? 0 : adjacent?.has(n.id) ? 1 : 2);
+  for (const n of [...nodes].sort((a, b) => priority(a) - priority(b))) {
+    if (!all && offsets.size >= 8 && priority(n) === 2) break;
+    const p = point(n.id);
+    const w = label(n).length * 3.8 + 3;
+    for (const dy of [radius(n) + 17, -radius(n) - 9]) {
+      const y = p.y + dy - 4;
+      const blocked = occupied.some(
+        (b) => Math.abs(b.x - p.x) < b.w + w && Math.abs(b.y - y) < b.h + 9,
+      );
+      if (blocked && (dy > 0 || n.id !== (selected ?? nodes[0].id))) continue;
+      occupied.push({ x: p.x, y, w, h: 9 });
+      offsets.set(n.id, dy);
+      break;
+    }
+  }
+  return offsets;
 }
 
 /** Use the theme's categorical colours for nodes, cluster keys and timeline lanes. */

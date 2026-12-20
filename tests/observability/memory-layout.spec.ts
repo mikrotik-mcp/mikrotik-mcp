@@ -1,5 +1,9 @@
 import { expect, test } from "vite-plus/test";
-import { analyze, layout } from "../../ui/observability/pages/memory/memory-explorer/graph";
+import {
+  analyze,
+  layout,
+  labelOffsets,
+} from "../../ui/observability/pages/memory/memory-explorer/graph";
 
 const nodes = Array.from({ length: 10 }, (_, i) => ({
   id: i + 1,
@@ -21,6 +25,34 @@ test("unrelated entities remain separate and their mobile map has room for label
     for (const [other, q] of positions)
       if (id !== other) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(71);
   }
+});
+test("crowded captions move above their node and reserve space for the selected one", () => {
+  const offsets = labelOffsets(
+    nodes.slice(0, 3),
+    (id) => ({ x: id * 18, y: 80 }),
+    () => 5,
+    (n) => n.name,
+    2,
+    undefined,
+    true,
+  );
+  expect(offsets.get(2)).toBeGreaterThan(0);
+  expect(offsets.get(1)).toBeLessThan(0);
+  expect(offsets.has(3)).toBe(false);
+});
+test("the compact map keeps the center caption and looks beyond the first crowded nodes", () => {
+  const offsets = labelOffsets(
+    nodes,
+    (id) => ({ x: id < 7 ? 50 : 100 * id, y: id < 7 ? id * 10 : 50 }),
+    () => 8,
+    (n) => n.name,
+    undefined,
+    undefined,
+    false,
+  );
+  expect(offsets.has(1)).toBe(true);
+  expect(offsets.has(10)).toBe(true);
+  expect(offsets.size).toBeLessThanOrEqual(8);
 });
 test("the strongest edges and project links only include recorded relationships", () => {
   const edges = [
