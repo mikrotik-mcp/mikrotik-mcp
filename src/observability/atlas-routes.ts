@@ -2,6 +2,8 @@ import { z } from "zod";
 import { getConfig, listDevices, resolveDeviceName } from "../core/runtime";
 import { bindDashboardTools, dashboardInspection } from "./routeros-routes";
 import { existsSync } from "node:fs";
+import { atlasSettings } from "./atlas-settings";
+import { libraryPath } from "../atlas/library";
 import { credentialStatus } from "../atlas/credentials";
 import { fleetEligible } from "../atlas/fleet";
 import { selectToolModules } from "../tools";
@@ -29,8 +31,9 @@ const actions = new Map([
   ["fleet", "read_fleet"],
 ]);
 
-export async function atlasRoutes(req: Request, url: URL) {
+export async function atlasRoutes(req: Request, url: URL, running = getConfig().mcp) {
   if (!url.pathname.startsWith("/api/atlas/")) return null;
+  if (url.pathname === "/api/atlas/settings") return atlasSettings(req, undefined, running);
   const cfg = getConfig();
   const catalog = selectToolModules(cfg.tools).flat();
   const reads = catalog.filter(
@@ -39,9 +42,11 @@ export async function atlasRoutes(req: Request, url: URL) {
       (fleetReads.has(t.name) || dashboardInspection(t.name, cfg.dashboard.files !== false)),
   );
   if (req.method === "GET" && url.pathname === "/api/atlas/status") {
+    const path = libraryPath();
     const tools = reads.map(({ name, title }) => ({ name, title }));
     return Response.json({
-      library: !!process.env.MIKROTIK_ROSETTA_DB && existsSync(process.env.MIKROTIK_ROSETTA_DB),
+      library: !!path && existsSync(path),
+      enabled: catalog.some((t) => t.name === "search_routeros_library"),
       devices: credentialStatus(cfg),
       tools,
     });

@@ -210,6 +210,7 @@ import { postureRoutes } from "./posture-routes";
 import { portalAdminRoutes, startPortalPolicyReconciliation } from "./portal-admin-routes";
 import { createAccessSettingsRoutes } from "./access-settings";
 import { atlasRoutes } from "./atlas-routes";
+import { loadInventory } from "../atlas/credentials";
 import { approvalRoutes } from "./approval-routes";
 import { voucherIssueRoute } from "./voucher-issue";
 import { webProxyRoutes } from "./web-proxy-routes";
@@ -790,7 +791,7 @@ async function configRoutes(req: Request, url: URL, admin: ConfigAdmin): Promise
       });
     }
     try {
-      const cfg = loadConfig();
+      const cfg = await loadInventory(loadConfig());
       setConfig(cfg);
       const devices = Object.keys(cfg.devices);
       logger.info(
@@ -1888,6 +1889,7 @@ export async function runDashboard(
   // backs up the config file, hot-swaps via setConfig, and auto-reverts unless
   // the dashboard confirms within the rollback window.
   const configAdmin = getConfigAdmin();
+  const runningMcp = getConfig().mcp;
 
   const veyrBearer = loadVeyrBearer(process.env.MIKROTIK_VEYR_TOKEN_FILE, cfg.token);
   const tokenOk = (req: Request, url: URL): boolean => {
@@ -2015,7 +2017,7 @@ export async function runDashboard(
     if (mtproxyResp) return mtproxyResp;
     const wireguardResp = await wireguardRoutes(req, url, wireguard?.history);
     if (wireguardResp) return wireguardResp;
-    const atlasResp = await atlasRoutes(req, url);
+    const atlasResp = await atlasRoutes(req, url, runningMcp);
     if (atlasResp) return atlasResp;
     const approvalResp = await approvalRoutes(req, url);
     if (approvalResp) return approvalResp;
