@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import {
   Activity,
   Archive,
+  Waypoints,
   Layers,
   Menu,
   Network,
@@ -63,6 +64,7 @@ export const GROUP_ICONS: Record<string, LucideIcon> = {
   security: Shield,
   configuration: SlidersHorizontal,
   recovery: Archive,
+  memory: Waypoints,
   workspace: Layers,
 };
 

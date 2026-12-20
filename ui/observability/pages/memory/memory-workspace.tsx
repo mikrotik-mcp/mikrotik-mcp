@@ -1,4 +1,5 @@
-import { MemoryNavigation, lastPage } from "./memory-explorer/navigation";
+import "./memory-explorer/memory.css";
+import "./memory-explorer/workspace.css";
 import { MemoryExplorer, isExplorerView } from "./memory-explorer/explorer";
 import { MemoryJournal } from "./memory-journal";
 import type { SettingsPage } from "./memory-settings";
@@ -454,20 +455,12 @@ const STATE_OPTIONS: { value: StateFilter; label: string }[] = [
 ];
 
 export function MemoryView({
-  initialSection = "library",
-  modelsRequested,
-  onModelsOpened,
-  rail,
-  mobile,
-  onExit,
+  tab,
+  setTab,
   onFailedCalls,
 }: {
-  initialSection?: "library" | "explorer";
-  modelsRequested?: boolean;
-  onModelsOpened?: () => void;
-  rail?: HTMLElement | null;
-  mobile?: boolean;
-  onExit?: () => void;
+  tab: string;
+  setTab: (next: string) => void;
   onFailedCalls?: (tool: string) => void;
 }) {
   const [config, setConfig] = useState<MemoryConfig | null>(null);
@@ -489,13 +482,6 @@ export function MemoryView({
   const [activity, setActivity] = useState<MemoryActivityEntry[]>([]);
   const [version, setVersion] = useState(0);
   const [settingsPage, setSettingsPage] = useState<SettingsPage>("general");
-  const [tab, setTab] = useState<string>(() =>
-    modelsRequested ? "models" : initialSection === "explorer" ? lastPage() : initialSection,
-  );
-  if (modelsRequested && tab !== "models") setTab("models");
-  useEffect(() => {
-    if (modelsRequested) onModelsOpened?.();
-  }, [modelsRequested, onModelsOpened]);
   const shell = useRef<HTMLDivElement>(null);
   const [mapQuery, setMapQuery] = useState("");
   const [lessonDays, setLessonDays] = useState(7);
@@ -507,14 +493,12 @@ export function MemoryView({
     if (viewport) viewport.scrollTop = 0;
   }, [tab]);
   useEffect(() => {
-    if (initialSection === "explorer") {
-      try {
-        sessionStorage.setItem("memory-section", `view:${tab}`);
-      } catch {
-        /* Storage is optional. */
-      }
+    try {
+      sessionStorage.setItem("memory-section", `view:${tab}`);
+    } catch {
+      /* Storage is optional. */
     }
-  }, [initialSection, tab]);
+  }, [tab]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -567,10 +551,6 @@ export function MemoryView({
         const cfg = await api<MemoryConfig>("/api/memory/config", abort.signal);
         if (abort.signal.aborted) return;
         setConfig(cfg);
-        if (!cfg.enabled)
-          setTab((current) =>
-            ["models", "library", "settings"].includes(current) ? current : "settings",
-          );
         if (!cfg.enabled || configOnly) {
           setSummary(null);
           setPage(null);
@@ -688,6 +668,10 @@ export function MemoryView({
   };
 
   const enabled = config?.enabled === true;
+  useEffect(() => {
+    if (config?.enabled === false && !["models", "library", "settings"].includes(tab))
+      setTab("settings");
+  }, [config?.enabled, tab, setTab]);
   const health = summary?.health;
   const selectedEntity = entities.items.find((e) => e.name === entity);
   const kpis: { key: StateFilter; label: string; value?: number; hint: string; tone: Tone }[] = [
@@ -1110,42 +1094,38 @@ export function MemoryView({
 
   return (
     <div ref={shell} className="memory-workspace flex min-w-0 flex-col gap-[18px]">
-      <MemoryNavigation
-        value={tab}
-        onChange={changeTab}
-        rail={rail}
-        mobile={mobile}
-        onExit={onExit}
-        enabled={enabled}
-        query={mapQuery}
-        onSearch={(text) => {
-          setMapQuery(text);
-          if (text) changeTab("explorer");
-        }}
-        actions={
-          <>
-            <MonitorButton
-              aria-label="Refresh"
-              title="Refresh"
-              disabled={loading}
-              onClick={refresh}
-              icon={<RefreshCw className={loading ? "animate-spin" : ""} />}
-            >
-              <span className="sr-only">Refresh</span>
-            </MonitorButton>
-            <MonitorButton
-              variant="primary"
-              disabled={!enabled}
-              onClick={() => setEditor("new")}
-              icon={<Plus />}
-              aria-label="Add memory"
-              title="Add memory"
-            >
-              <span>Add memory</span>
-            </MonitorButton>
-          </>
-        }
-      />
+      <div className="memory-tools">
+        {enabled && (
+          <MonitorSearch
+            label="Search memory"
+            placeholder="Search memory…"
+            value={mapQuery}
+            onChange={(text) => {
+              setMapQuery(text.slice(0, 500));
+              if (text && tab !== "explorer") changeTab("explorer");
+            }}
+          />
+        )}
+        <MonitorButton
+          aria-label="Refresh"
+          title="Refresh"
+          disabled={loading}
+          onClick={refresh}
+          icon={<RefreshCw className={loading ? "animate-spin" : ""} />}
+        >
+          <span className="sr-only">Refresh</span>
+        </MonitorButton>
+        <MonitorButton
+          variant="primary"
+          disabled={!enabled}
+          onClick={() => setEditor("new")}
+          icon={<Plus />}
+          aria-label="Add memory"
+          title="Add memory"
+        >
+          <span>Add memory</span>
+        </MonitorButton>
+      </div>
       {!exploring && entity && ["sharing", "journal"].includes(tab) && <strong>{entity}</strong>}
       {error && (
         <MonitorNote tone="bad" role="alert">

@@ -1,7 +1,8 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { TaskSessionsPage } from "../pages/sessions/task-sessions";
 import { api } from "../services/api";
-import type { ViewId } from "./navigation";
+import { memoryPages, memoryPage } from "./memory-pages";
+import type { RootViewId } from "./navigation";
 import { BackupsView } from "../pages/backups/backups";
 import { ChangePlanView } from "../pages/plan/change-plan";
 import { OverviewView } from "../pages/overview/overview";
@@ -193,24 +194,11 @@ function TopologyRoute() {
   );
 }
 function MemoryRoute() {
-  const {
-    modelsRequest,
-    requestModels,
-    memoryRail,
-    isMobile,
-    setView,
-    setTaskFilter,
-    setFeedWindow,
-    setFilter,
-  } = useDashboard();
+  const { view, setView, setTaskFilter, setFeedWindow, setFilter } = useDashboard();
   return (
     <MemoryView
-      initialSection="explorer"
-      modelsRequested={modelsRequest}
-      onModelsOpened={() => requestModels(false)}
-      rail={memoryRail}
-      mobile={isMobile}
-      onExit={() => setView("overview")}
+      tab={memoryPages.find((p) => p.id === view)?.tab ?? "explorer"}
+      setTab={(tab) => setView(memoryPage(tab).id)}
       onFailedCalls={(tool) => {
         setTaskFilter("");
         setFeedWindow("all");
@@ -299,4 +287,4 @@ export const pages = {
   releases: ReleasesView,
   capsman: CapsmanView,
   feed: FeedRoute,
-} satisfies Record<ViewId, ComponentType>;
+} satisfies Record<RootViewId, ComponentType>;

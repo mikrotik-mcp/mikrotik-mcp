@@ -22,7 +22,7 @@
   .mx-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(242px, 24%, 308px);
-    grid-template-rows: max(520px, calc(100dvh - 128px));
+    grid-template-rows: max(520px, calc(100dvh - 172px));
   }
   .mx-stage {
     display: flex;

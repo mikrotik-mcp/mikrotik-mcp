@@ -49,8 +49,6 @@ import { reloadServer } from "../components/navigation/reload-server";
 import { download } from "../lib/download";
 export function useDashboardState() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [modelsRequest, requestModels] = useState(false);
-  const [memoryRail, setMemoryRail] = useState<HTMLElement | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapsed();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const isMobile = useMediaQuery(MOBILE_QUERY);
@@ -701,8 +699,6 @@ export function useDashboardState() {
   return {
     mobileNavOpen,
     setMobileNavOpen,
-    requestModels,
-    setMemoryRail,
     sidebarCollapsed,
     setSidebarCollapsed,
     paletteOpen,
@@ -765,8 +761,6 @@ export function useDashboardState() {
     flows,
     feedLimit,
     setFeedLimit,
-    modelsRequest,
-    memoryRail,
     setTaskFilter,
     clearFeedFilters,
     setPaused,

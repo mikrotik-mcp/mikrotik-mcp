@@ -82,11 +82,29 @@ const sections: Omit<NavigationSection, "views">[] = [
     ],
   },
   {
+    id: "memory",
+    label: "Memory",
+    description: "Explore knowledge, lessons and retrieval",
+    topics: [
+      {
+        label: "Explore",
+        views: ["memory", "memory/timeline", "memory/overview", "memory/entities", "memory/arcs"],
+      },
+      { label: "Learning", views: ["memory/lessons", "memory/adherence", "memory/dedup"] },
+      {
+        label: "Knowledge",
+        views: ["memory/library", "memory/journal", "memory/sharing", "memory/activity"],
+      },
+      { label: "Diagnostics", views: ["memory/perf", "memory/ranking", "memory/errors"] },
+      { label: "Configuration", views: ["memory/settings", "memory/models"] },
+    ],
+  },
+  {
     id: "workspace",
     label: "MCP workspace",
     description: "AI context, tool permissions and server settings",
     topics: [
-      { label: "AI context", views: ["prompts", "memory", "feedback"] },
+      { label: "AI context", views: ["prompts", "feedback"] },
       { label: "Tools & access", views: ["modules", "access"] },
       { label: "Server", views: ["config", "releases"] },
     ],

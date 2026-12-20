@@ -1,11 +1,11 @@
 /// <reference lib="es2024" />
 // @vitest-environment happy-dom
-import { act, createElement as h } from "react";
+import { act, createElement as h, useState, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { defaults } from "../../src/embeddings/settings";
-import { lastPage } from "../../ui/observability/pages/memory/memory-explorer/navigation";
+import { lastPage } from "../../ui/observability/routing/memory-pages";
 import { MemoryEngine, MemoryStartup } from "../../ui/observability/pages/memory/memory-engine";
 import { MemoryView } from "../../ui/observability/pages/memory/memory";
 import { api, postJson } from "../../ui/observability/services/api";
@@ -84,7 +84,18 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-const render = () => act(async () => root.render(h(MemoryView, {})));
+let currentTab: string;
+let navigate: (tab: string) => void;
+function Workspace({ onFailedCalls }: { onFailedCalls?: (tool: string) => void }) {
+  const [tab, setTab] = useState("library");
+  useLayoutEffect(() => {
+    currentTab = tab;
+    navigate = setTab;
+  }, [tab]);
+  return h(MemoryView, { tab, setTab, onFailedCalls });
+}
+const openSection = (tab: string) => act(async () => navigate(tab));
+const render = () => act(async () => root.render(h(Workspace, {})));
 const click = (element: HTMLElement) => act(async () => element.click());
 const button = (text: string) =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -134,7 +145,7 @@ test("disabled memory remains configurable and never renders fabricated zero met
   await render();
   expect(host.textContent).toContain("Knowledge memory is disabled");
   expect(host.querySelector(".memory-health")!.textContent).toContain("—");
-  await click(button("Settings"));
+  await openSection("settings");
   await click(button("Manage storage"));
   expect(document.querySelector('[aria-label="Enable knowledge memory"]')).not.toBeNull();
   expect(api).toHaveBeenCalledTimes(1);
@@ -160,7 +171,7 @@ test("both legacy settings routes reopen the unified page", () => {
 });
 test("settings expose each engine field once, find advanced keys and stage resets", async () => {
   await render();
-  await click(button("Settings"));
+  await openSection("settings");
   expect(button("Storage & engine")).toBeUndefined();
   expect(host.querySelectorAll(".mset-row")).toHaveLength(6);
   const filter = host.querySelector<HTMLInputElement>('[aria-label="Filter preferences"]')!;
@@ -186,7 +197,7 @@ test("settings expose each engine field once, find advanced keys and stage reset
 });
 test("engine changes survive filters and require review before a single versioned save", async () => {
   await render();
-  await click(button("Settings"));
+  await openSection("settings");
   await click(host.querySelector<HTMLElement>('[aria-label="Rerank results"]')!);
   await fill(
     host.querySelector<HTMLInputElement>('[aria-label="Filter preferences"]')!,
@@ -214,7 +225,7 @@ test("engine changes survive filters and require review before a single versione
 });
 test("engine review validates numeric fields and preserves drafts on version conflicts", async () => {
   await render();
-  await click(button("Settings"));
+  await openSection("settings");
   await click(host.querySelector<HTMLElement>('[aria-label="Show advanced"]')!);
   await click(button("Workers"));
   const workers = host.querySelector<HTMLInputElement>('[aria-label="Model workers"]')!;
@@ -249,7 +260,7 @@ test("refresh cancels a stale engine request without rebasing unsaved changes", 
     return { engine: defaults, version };
   });
   await render();
-  await click(button("Settings"));
+  await openSection("settings");
   const first = signal;
   await click(host.querySelector<HTMLElement>('[aria-label="Rerank results"]')!);
   version = "second";
@@ -259,7 +270,7 @@ test("refresh cancels a stale engine request without rebasing unsaved changes", 
   expect(button("Review changes").disabled).toBe(true);
   expect(host.textContent).toContain("Settings changed elsewhere");
   await click(button("Discard changes"));
-  await click(button("Knowledge library"));
+  await openSection("library");
   expect(signal?.aborted).toBe(true);
   expect(postJson).not.toHaveBeenCalled();
 });
@@ -289,7 +300,7 @@ test("failed memory creation keeps the form and explains the error", async () =>
 test("shared scope shows its impact and requires explicit confirmation before applying", async () => {
   await render();
   await click(host.querySelector<HTMLElement>('.memory-subject[aria-pressed="false"]')!);
-  await click(button("Shared memory"));
+  await openSection("sharing");
   expect(host.textContent).toContain("One lesson. The right routers.");
   const options = [...host.querySelectorAll<HTMLButtonElement>(".memory-scope-options button")];
   expect(options).toHaveLength(3);
@@ -463,7 +474,7 @@ test("catalog settings stay accessible without memory and identify provider work
       : original(path, signal),
   );
   await render();
-  await click(button("Models & indexes"));
+  await openSection("models");
   expect(host.querySelector('[aria-label="Tool index: 51 of 100"] strong')?.textContent).toBe(
     "51%",
   );
@@ -480,7 +491,7 @@ test("catalog settings stay accessible without memory and identify provider work
 test("worker shortcut opens editable limits and keeps source changes separate from pending edits", async () => {
   vi.stubGlobal("WebSocket", undefined);
   await render();
-  await click(button("Models & indexes"));
+  await openSection("models");
   await click(button("Worker settings"));
   expect(host.querySelectorAll(".mset-row")).toHaveLength(4);
   expect(host.textContent).toContain("Auto · 2/3 workers");
@@ -502,16 +513,16 @@ test("worker shortcut opens editable limits and keeps source changes separate fr
 test("memory administration distinguishes unavailable vectors from an empty journal", async () => {
   await render();
   vi.stubGlobal("WebSocket", undefined);
-  await click(button("Settings"));
-  await click(button("Models & indexes"));
+  await openSection("settings");
+  await openSection("models");
   expect(host.textContent).toContain("Keyword search remains available");
   expect(host.textContent).toContain("Rebuild catalog");
   expect(host.textContent).toContain("Auto · 2/3 workers");
   expect(host.textContent).toContain("Idle CPU 5.2/8 cores");
   expect(host.textContent).toContain("Available RAM ≈ 6.40 GB");
   expect(host.querySelectorAll(".ms-worker-slots i")).toHaveLength(3);
-  await click(button("Knowledge library"));
-  await click(button("Journal & review"));
+  await openSection("library");
+  await openSection("journal");
   expect(host.textContent).toContain("No matching events");
   expect(postJson).not.toHaveBeenCalled();
 });
@@ -532,7 +543,7 @@ test("the native map opens related records in Knowledge and stops refreshing aft
     return original(path, signal);
   });
   await render();
-  await click(button("Map"));
+  await openSection("explorer");
   expect(host.querySelector("iframe")).toBeNull();
   const node = host.querySelector<SVGGElement>("[data-node]")!;
   expect(node.getAttribute("aria-label")).toContain("edge");
@@ -547,7 +558,7 @@ test("the native map opens related records in Knowledge and stops refreshing aft
   const count = reads();
   await act(async () => vi.advanceTimersByTimeAsync(5100));
   expect(reads()).toBe(count);
-  await click(button("Map"));
+  await openSection("explorer");
   await act(async () => {
     host
       .querySelector("[data-node]")!
@@ -592,7 +603,7 @@ test("map selection groups local days, preserves reading mode and follows the st
     return original(path, signal);
   });
   await render();
-  await click(button("Map"));
+  await openSection("explorer");
   await act(async () => {
     host
       .querySelector('[data-node="1"]')!
@@ -652,7 +663,7 @@ test("lesson filters preserve the period rate and open the original record", asy
     path.includes("/dashboard/lessons") ? report : original(path, signal),
   );
   await render();
-  await click(button("Lessons"));
+  await openSection("lessons");
   const rows = () => [...host.querySelectorAll<HTMLButtonElement>(".ls-row")];
   expect(host.querySelectorAll(".ls-map use")).toHaveLength(5);
   expect(rows()[0].textContent).toContain("Keep the route");
@@ -688,7 +699,7 @@ test("lessons bound large reports and leave an unconfirmed rate blank", async ()
       : original(path, signal),
   );
   await render();
-  await click(button("Lessons"));
+  await openSection("lessons");
   expect(host.querySelectorAll(".ls-map use").length).toBeLessThanOrEqual(90);
   expect(host.querySelector(".ls-value")?.textContent).toBe("—");
   expect(host.textContent).toContain("No confirmed outcomes yet");
@@ -710,7 +721,7 @@ async function showDuplicates(pairs = [duplicatePair]) {
     path.endsWith("dedup_candidates?limit=200") ? pairs : original(path, signal),
   );
   await render();
-  await click(button("Duplicates"));
+  await openSection("dedup");
 }
 
 test("duplicate review highlights changed words, preserves source and follows the selected pair", async () => {
@@ -814,19 +825,13 @@ test("a fresh scan is available when the review queue is empty", async () => {
   expect(postJson).toHaveBeenCalledWith("/api/memory/dashboard/run", { cmd: "dedupe" });
 });
 
-test("vertical navigation keys retain focus across native memory views", async () => {
+test("lessons render their empty state when opened directly", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, signal) =>
     path.includes("/dashboard/lessons") ? { per_lesson: [] } : original(path, signal),
   );
   await render();
-  await act(async () => {
-    button("Arcs").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-  });
-  expect(document.activeElement).toBe(button("Lessons"));
-  expect(button("Lessons").getAttribute("aria-selected")).toBe("true");
-  expect(button("Adherence")).toBeDefined();
-  expect(button("Duplicates")).toBeDefined();
+  await openSection("lessons");
   expect(host.textContent).toContain("No lessons surfaced");
 });
 
@@ -844,8 +849,8 @@ test("Journal keeps its density totals, lane links and day anchors when runs exp
     return original(path, signal);
   });
   await render();
-  await click(button("Map"));
-  await click(button("Timeline"));
+  await openSection("explorer");
+  await openSection("timeline");
   const all = (selector: string) => Array.from(host.querySelectorAll<HTMLElement>(selector));
   expect(all(".jt-flow h3")).toHaveLength(2);
   expect(all(".jt-days b").map((n) => n.textContent)).toEqual(["7", "1"]);
@@ -869,7 +874,7 @@ test("Journal keeps its density totals, lane links and day anchors when runs exp
   expect(postJson).not.toHaveBeenCalled();
 });
 
-test("the shell rail searches the map from every page and releases its portal on exit", async () => {
+test("the memory toolbar searches the map from other sections", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, signal) => {
     if (path.endsWith("/dashboard/stats"))
@@ -886,25 +891,16 @@ test("the shell rail searches the map from every page and releases its portal on
       };
     return original(path, signal);
   });
-  const rail = document.createElement("aside");
-  document.body.append(rail);
-  try {
-    await act(async () => root.render(h(MemoryView, { rail })));
-    expect(host.querySelector(".mx-nav")).toBeNull();
-    expect(rail.querySelectorAll("[role=tab]")).toHaveLength(17);
-    const input = rail.querySelector<HTMLInputElement>('[aria-label="Search memory"]')!;
-    await fill(input, "NORTH");
-    expect(rail.querySelector("[aria-selected=true]")?.textContent).toBe("Map");
-    expect(host.querySelectorAll("[data-node]")).toHaveLength(1);
-    expect(host.querySelector("[data-node]")?.getAttribute("aria-label")).toContain("north");
-    await click(host.querySelector<HTMLElement>('[aria-label="Reset map"]')!);
-    expect(input.value).toBe("");
-    expect(host.querySelectorAll("[data-node]")).toHaveLength(2);
-    await act(async () => root.render(null));
-    expect(rail.children.length).toBe(0);
-  } finally {
-    rail.remove();
-  }
+  await render();
+  expect(host.querySelector(".mx-nav")).toBeNull();
+  const input = host.querySelector<HTMLInputElement>('[aria-label="Search memory"]')!;
+  await fill(input, "NORTH");
+  expect(currentTab).toBe("explorer");
+  expect(host.querySelectorAll("[data-node]")).toHaveLength(1);
+  expect(host.querySelector("[data-node]")?.getAttribute("aria-label")).toContain("north");
+  await click(host.querySelector<HTMLElement>('[aria-label="Reset map"]')!);
+  expect(input.value).toBe("");
+  expect(host.querySelectorAll("[data-node]")).toHaveLength(2);
 });
 
 function mockOverview(empty = false) {
@@ -941,7 +937,7 @@ function mockOverview(empty = false) {
 test("workspace activity links daily counts to the running total and resets the cursor on period change", async () => {
   mockOverview();
   await render();
-  await click(button("Overview"));
+  await openSection("overview");
   const cursor = () =>
     host.querySelector<HTMLInputElement>('[aria-label="Inspect activity by day"]')!;
   expect(host.querySelector(".ov-importance strong")?.textContent).toBe("0.81");
@@ -960,7 +956,7 @@ test("workspace activity links daily counts to the running total and resets the 
 test("workspace opens the matching entity kind and library status", async () => {
   mockOverview();
   await render();
-  await click(button("Overview"));
+  await openSection("overview");
   expect(host.querySelector(".ov-count")?.textContent).toContain("8");
   expect(host.querySelector("[data-state=expired] b")?.textContent).toBe("1");
   await click(host.querySelector<HTMLButtonElement>(".ov-type")!);
@@ -968,7 +964,7 @@ test("workspace opens the matching entity kind and library status", async () => 
   expect(
     vi.mocked(api).mock.calls.some(([path]) => path.endsWith("entities?limit=500&kind=device")),
   ).toBe(true);
-  await click(button("Overview"));
+  await openSection("overview");
   await click(host.querySelector<HTMLButtonElement>('.ov-states [data-state="pinned"]')!);
   expect(
     vi
@@ -983,7 +979,7 @@ test("workspace opens the matching entity kind and library status", async () => 
 test("empty workspace keeps activity ranges and library navigation available", async () => {
   mockOverview(true);
   await render();
-  await click(button("Overview"));
+  await openSection("overview");
   expect(host.querySelector(".ov-importance strong")?.textContent).toBe("—");
   expect(host.textContent).toContain("No active memories");
   expect(host.textContent).toContain("No entities yet");
@@ -1018,7 +1014,7 @@ test("adherence changes all six metrics and the daily breakdown together", async
     };
   });
   await render();
-  await click(button("Adherence"));
+  await openSection("adherence");
   const cards = () =>
     Array.from(host.querySelectorAll(".adh-rates strong, .adh-totals dd"), (n) => n.textContent);
   expect(cards()).toEqual(["50%", "75%", "27", "20", "1", "1.35"]);
@@ -1066,7 +1062,7 @@ test("adherence distinguishes missing outcomes from misses and shares the Lesson
     };
   });
   await render();
-  await click(button("Adherence"));
+  await openSection("adherence");
   expect(host.textContent).toContain("No confirmed outcomes");
   expect(host.querySelector(".adh-follow strong")?.textContent).toBe("—");
   expect(host.querySelector(".adh-prepare strong")?.textContent).toBe("—");
@@ -1074,7 +1070,7 @@ test("adherence distinguishes missing outcomes from misses and shares the Lesson
   await click(button("1 day"));
   expect(host.querySelector(".adh-follow strong")?.textContent).toBe("0%");
   await click(button("Review lessons"));
-  expect(button("Lessons").getAttribute("aria-selected")).toBe("true");
+  expect(currentTab).toBe("lessons");
   expect(button("1 day").getAttribute("aria-checked")).toBe("true");
   expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("lessons?days=1"))).toBe(true);
 });
@@ -1091,7 +1087,7 @@ test("entity filters keep the shared table in a single scroll viewport", async (
     return original(path, signal);
   });
   await render();
-  await click(button("Entities"));
+  await openSection("entities");
   const table = () => host.querySelector<HTMLTableElement>('[data-slot="table"]')!;
   expect(table().querySelectorAll("tbody tr")).toHaveLength(2);
   const viewport = table().closest('[data-slot="scroll-area-viewport"]')!;
@@ -1126,7 +1122,7 @@ function mockEntityDirectory() {
 test("entity search and the empty-mentions filter update the towers and list together", async () => {
   mockEntityDirectory();
   await render();
-  await click(button("Entities"));
+  await openSection("entities");
   const towers = () => host.querySelectorAll(".en-building");
   const rows = () => host.querySelectorAll(".en-table tbody tr");
   expect(towers()).toHaveLength(5);
@@ -1151,7 +1147,7 @@ test("entity search and the empty-mentions filter update the towers and list tog
 test("entity inspector follows the selected row across tower pages without changing memory", async () => {
   mockEntityDirectory();
   await render();
-  await click(button("Entities"));
+  await openSection("entities");
   await click(host.querySelectorAll<HTMLButtonElement>(".en-building")[4]);
   const current = () => document.querySelector(".kit-drawer-title")?.textContent;
   expect(current()).toBe("branch-5");
@@ -1189,7 +1185,7 @@ test("event details scroll independently of revision-safe actions and padded con
   });
   vi.mocked(postJson).mockResolvedValue({ ulid: "9-2" });
   await render();
-  await click(button("Timeline"));
+  await openSection("timeline");
   await click(host.querySelector<HTMLElement>(".jt-row[data-group=false]")!);
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
   const viewport = dialog.querySelector('[data-slot="scroll-area-viewport"]')!;
@@ -1261,7 +1257,7 @@ test("performance separates window metrics from sampled calls, filters and sorts
     };
   });
   await render();
-  await click(button("Performance"));
+  await openSection("perf");
   expect(
     Array.from(host.querySelectorAll(".mp-metrics .monitor-metric-value"), (n) => n.textContent),
   ).toEqual(["200", "30 ms", "90 ms", "99.5%"]);
@@ -1533,7 +1529,7 @@ test("arcs preview stays read-only and selects model and local groups with the s
     return original(path, signal);
   });
   await render();
-  await click(button("Arcs"));
+  await openSection("arcs");
   expect(host.querySelectorAll(".ma-points button")).toHaveLength(2);
   expect(host.querySelector(".ma-events")?.textContent).toContain("Preview fact");
   await click(host.querySelectorAll<HTMLElement>(".ma-option")[1]);
@@ -1578,7 +1574,7 @@ test("arc filters keep event numbers and paging reaches a single trailing event"
     return original(path, signal);
   });
   await render();
-  await click(button("Arcs"));
+  await openSection("arcs");
   expect(host.querySelectorAll(".ma-ribbon")).toHaveLength(23);
   const lesson = [...host.querySelectorAll<HTMLButtonElement>(".ma-types button")].find((b) =>
     b.textContent?.includes("lesson"),
@@ -1628,7 +1624,7 @@ test("legacy Recall lab and debugger reopen a single Recall view", async () => {
     }
     await render();
     expect(button("Recall lab")).toBeUndefined();
-    await click(button("Recall"));
+    await openSection("ranking");
     await click(host.querySelector<HTMLElement>(".rc-examples button")!);
     expect(host.querySelector<HTMLInputElement>('[aria-label="Query"]')!.value).toContain(
       "RouterOS",
@@ -1641,7 +1637,7 @@ test("legacy Recall lab and debugger reopen a single Recall view", async () => {
 });
 test("scoped recall compares matching revisions and keeps the model context and policy warnings", async () => {
   await render();
-  await click(button("Recall"));
+  await openSection("ranking");
   await fill(host.querySelector<HTMLInputElement>('[aria-label="Recall scope"]')!, "edge");
   await fill(host.querySelector<HTMLInputElement>('[aria-label="Query"]')!, "فن یدکی صدا می‌دهد");
   await click(host.querySelector<HTMLElement>('[aria-label="Include related entities"]')!);
@@ -1709,7 +1705,7 @@ test("debugger keeps its explicit global rerank override, failure recovery and r
     return original(path, signal);
   });
   await render();
-  await click(button("Recall"));
+  await openSection("ranking");
   await click(button("Debugger"));
   expect(button("Run recall").disabled).toBe(true);
   await fill(host.querySelector<HTMLInputElement>('[aria-label="Query"]')!, "fan");
@@ -1771,8 +1767,8 @@ test("memory errors filter the timeline and log locally and open the relevant de
     ],
   }));
   mockErrorHistory(load);
-  await act(async () => root.render(h(MemoryView, { onFailedCalls })));
-  await click(button("Errors"));
+  await act(async () => root.render(h(Workspace, { onFailedCalls })));
+  await openSection("errors");
   expect(load).toHaveBeenCalledWith(168);
   expect(host.querySelectorAll(".err-buckets i")).toHaveLength(168);
   expect(host.querySelectorAll('.err-buckets [data-hit="true"]')).toHaveLength(2);
@@ -1812,7 +1808,7 @@ test("errors preserve period totals when details are capped and flag missing his
     })),
   }));
   await render();
-  await click(button("Errors"));
+  await openSection("errors");
   expect(host.querySelector(".err-number strong")?.textContent).toBe("132");
   expect(host.textContent).toContain("latest 100 of 132");
   expect(host.querySelector('.err-buckets [data-partial="true"]')).not.toBeNull();
@@ -1832,7 +1828,7 @@ test("empty error windows are distinct from request failures and can be refreshe
     return { hours, counts: {}, errors: [] };
   });
   await render();
-  await click(button("Errors"));
+  await openSection("errors");
   await click(button("1 hour"));
   expect(host.querySelectorAll(".err-buckets i")).toHaveLength(60);
   expect(host.textContent).toContain("No memory errors recorded");
@@ -1873,7 +1869,7 @@ test("verified external models require explicit consent before routing both inde
         },
   );
   await render();
-  await click(button("Models & indexes"));
+  await openSection("models");
   expect(button("Add provider")).toBeUndefined();
   await click(button("Embedding sources"));
   expect(button("Add provider")).toBeTruthy();

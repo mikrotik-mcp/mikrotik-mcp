@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { HelpCircle } from "lucide-react";
-import type { ViewId } from "../../routing/navigation";
+import { rootView } from "../../routing/navigation";
+import type { ViewId, RootViewId } from "../../routing/navigation";
 /**
  * Per-page help content. Every page exposes a collapsible "About this page"
  * guide (toggled from the header) explaining what it does plus a few concrete
  * tips — so a newcomer is never lost. Kept terse and action-oriented.
  */
-const HELP: Record<ViewId, { what: string; tips: string[] }> = {
+const HELP: Record<RootViewId, { what: string; tips: string[] }> = {
   "site-activity": {
     what: "Shows destinations observed through Traffic Flow, client DNS responses and Web Proxy, stored locally for 30 days.",
     tips: [
@@ -503,7 +504,7 @@ const HELP: Record<ViewId, { what: string; tips: string[] }> = {
 /** Collapsible "About this page" guide shown under each page header. */
 
 export function HelpPanel({ view }: { view: ViewId }): ReactNode {
-  const h = HELP[view];
+  const h = HELP[rootView(view)];
   return (
     <div
       className="bg-card reveal flex gap-3 rounded-lg border p-4"

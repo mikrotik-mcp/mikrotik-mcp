@@ -134,7 +134,7 @@ test("opens the current section and keeps firing alerts reachable from another s
   expect(host.querySelector('a[aria-label="2 alerts firing"]')?.getAttribute("href")).toBe(
     "#alerts",
   );
-  expect(host.querySelectorAll(".section-dock [data-destination]")).toHaveLength(8);
+  expect(host.querySelectorAll(".section-dock [data-destination]")).toHaveLength(9);
 });
 
 test("browsing a different section previews its pages and route changes reveal the destination", async () => {
@@ -525,4 +525,28 @@ test("pin shortcuts respect dialogs and the latest order from another tab", asyn
   expect(navigate).not.toHaveBeenCalled();
   press();
   expect(navigate).toHaveBeenCalledExactlyOnceWith("alerts");
+});
+
+test("memory sections pin separately and stay accessible outside Memory", async () => {
+  window.localStorage.setItem(NAVIGATION_PINS_KEY, '["devices"]');
+  await mount("memory/lessons");
+  expect(sectionTitle().textContent).toBe("Memory");
+  const lesson = pages().querySelector<HTMLAnchorElement>('a[href="#memory/lessons"]')!;
+  lesson.focus();
+  await act(async () => {
+    lesson.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  expect(document.activeElement?.getAttribute("href")).toBe("#memory/adherence");
+  expect(pages().querySelectorAll("a")).toHaveLength(17);
+  expect(pages().querySelector('[aria-current="page"]')?.getAttribute("href")).toBe(
+    "#memory/lessons",
+  );
+  await click('.shell-section-pages [aria-label="Pin Lessons"]');
+  await click('.shell-section-pages [aria-label="Pin Timeline"]');
+  await mount("devices");
+  expect(window.localStorage.getItem(NAVIGATION_PINS_KEY)).toBe(
+    '["devices","memory/lessons","memory/timeline"]',
+  );
+  await click('.shell-pinned [aria-label="Unpin Lessons"]');
+  expect(window.localStorage.getItem(NAVIGATION_PINS_KEY)).toBe('["devices","memory/timeline"]');
 });

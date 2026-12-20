@@ -12,8 +12,8 @@ test("grouped navigation preserves every page exactly once", () => {
   const ids = NAV_GROUPS.flatMap((group) => group.views);
   expect(new Set(ids).size).toBe(ids.length);
   expect([...ids].sort()).toEqual(VIEWS.map((view) => view.id).sort());
-  expect(VIEWS).toHaveLength(61);
-  expect(NAV_GROUPS).toHaveLength(8);
+  expect(VIEWS).toHaveLength(77);
+  expect(NAV_GROUPS).toHaveLength(9);
   expect(new Set(NAV_GROUPS.map((group) => group.id)).size).toBe(NAV_GROUPS.length);
   for (const group of NAV_GROUPS) {
     expect(group.views.length).toBeGreaterThan(0);
@@ -88,7 +88,29 @@ const expectedSections: [string, ViewId[]][] = [
     ],
   ],
   ["recovery", ["snapshots", "backups", "s3", "router-migration", "recovery-lab"]],
-  ["workspace", ["prompts", "memory", "feedback", "modules", "access", "config", "releases"]],
+  [
+    "memory",
+    [
+      "memory",
+      "memory/timeline",
+      "memory/overview",
+      "memory/entities",
+      "memory/arcs",
+      "memory/lessons",
+      "memory/adherence",
+      "memory/dedup",
+      "memory/library",
+      "memory/journal",
+      "memory/sharing",
+      "memory/activity",
+      "memory/perf",
+      "memory/ranking",
+      "memory/errors",
+      "memory/settings",
+      "memory/models",
+    ],
+  ],
+  ["workspace", ["prompts", "feedback", "modules", "access", "config", "releases"]],
 ];
 test.each(expectedSections)("%s groups pages by the operator's task", (section, pages) => {
   expect(NAV_GROUPS.find((group) => group.id === section)?.views).toEqual(pages);

@@ -6,12 +6,14 @@ import {
 } from "@tanstack/react-router";
 import { parseHref } from "@tanstack/history";
 import { DashboardLayout } from "../app/dashboard-layout";
+import { lastPage, memoryPage } from "./memory-pages";
 import { pages } from "./pages";
 import { parseViewHash, VIEWS } from "./navigation";
 
 function storedPage() {
   try {
     const stored = localStorage.getItem("mt-view");
+    if (stored === "memory" && !location.hash) return memoryPage(lastPage()).id;
     return VIEWS.find(({ id }) => id === stored)?.id ?? "overview";
   } catch {
     return "overview";
@@ -31,8 +33,13 @@ export function createDashboardRouter() {
     createHref: (href) => `${location.pathname}${location.search}#${href}`,
   });
   const root = createRootRoute({ component: DashboardLayout });
-  const routes = VIEWS.map(({ id }) =>
-    createRoute({ getParentRoute: () => root, path: id, component: pages[id] }),
+  // One route keeps the workspace mounted while the selected section changes.
+  const routes = Object.entries(pages).map(([id, component]) =>
+    createRoute({
+      getParentRoute: () => root,
+      path: id === "memory" ? "memory/{-$section}" : id,
+      component,
+    }),
   );
   const access = createRoute({
     getParentRoute: () => root,

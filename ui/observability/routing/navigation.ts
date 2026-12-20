@@ -1,6 +1,9 @@
 import { NAVIGATION_SECTIONS, PAGE_SEARCH_TERMS } from "./navigation-sections";
 
-export type ViewId =
+import { memoryPages } from "./memory-pages";
+import type { MemoryId } from "./memory-pages";
+export type ViewId = RootViewId | MemoryId;
+export type RootViewId =
   | "terminal"
   | "scripts"
   | "routeros-inventory"
@@ -62,6 +65,14 @@ export type ViewId =
   | "capsman"
   | "sessions"
   | "feed";
+export function isMemoryView(id: ViewId): id is MemoryId {
+  return id === "memory" || id.startsWith("memory/");
+}
+
+export function rootView(id: ViewId): RootViewId {
+  return isMemoryView(id) ? "memory" : id;
+}
+
 export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
   {
     id: "network-lab",
@@ -261,7 +272,7 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
   { id: "backups", label: "Backups", sub: "Local config vault — create, restore, manage" },
   { id: "modules", label: "Modules", sub: "Enable/disable tool modules — curate the surface" },
   { id: "config", label: "Config", sub: "Effective configuration & safe editor" },
-  { id: "memory", label: "Memory", sub: "Evidence, lessons & relevant context across sessions" },
+  ...memoryPages,
   {
     id: "feedback",
     label: "Feedback",

@@ -15,130 +15,25 @@
 }
 
 /* Keep the reference layout and type hierarchy, using the dashboard's theme and controls. */
-.mx-rail,
 .memory-workspace {
   --font-mt: "Memory Mono", monospace;
   font-family: "Memory Inter", system-ui, sans-serif;
 }
-.mx-rail {
-  flex: 0 0 222px;
-  min-width: 0;
-  background: var(--shell-sidebar);
-  box-shadow: inset -1px 0 var(--line);
-}
-.mx-nav {
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 20px 12px 12px;
-}
-.mx-nav h1 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-left: 12px;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-  margin-bottom: 5px;
-}
-.mx-nav h1 svg {
-  color: var(--success);
-}
-.mx-nav .monitor-field,
-.mx-compact .monitor-field {
-  width: 100%;
-  min-width: 0;
-  height: 37px;
-}
-.mx-nav-scroll {
-  flex: 1;
-}
-.mx-nav [role="tablist"] {
-  display: grid;
-  gap: 2px;
-  padding: 1px 1px 1px 0;
-}
-.mx-nav .monitor-btn:is([role="tab"], .mx-exit) {
-  height: 34px;
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 0 12px;
-  font-size: 13px;
-  font-weight: 450;
-  border-radius: 10px;
-  color: var(--text-secondary);
-}
-.mx-nav .monitor-btn[role="tab"] svg,
-.mx-nav .monitor-btn.mx-exit svg {
-  width: 15px;
-  height: 15px;
-  opacity: 0.8;
-}
-.mx-nav .monitor-btn[role="tab"]:hover,
-.mx-nav .monitor-btn.mx-exit:hover {
-  color: var(--foreground);
-  background: var(--overlay-08);
-}
-.mx-nav .monitor-btn[role="tab"][aria-selected="true"] {
-  color: var(--foreground);
-  background: var(--shell-selected);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-}
-.mx-nav .monitor-btn[aria-selected="true"] svg {
-  color: var(--success);
-  opacity: 1;
-}
-.mx-nav-actions,
-.mx-compact {
+.memory-tools {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.mx-nav-actions {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-}
-.mx-nav-actions .monitor-btn:last-child {
-  flex: 1;
-}
-.mx-compact {
   flex-wrap: wrap;
 }
-.mx-compact .monitor-field {
-  flex: 1 0 100%;
-}
-.mx-compact .monitor-kit-select {
+.memory-tools .monitor-field {
   flex: 1;
+  max-width: 400px;
+  margin-right: auto;
 }
 @container memory (max-width:450px) {
-  .mx-compact .monitor-btn span {
-    display: none;
-  }
-}
-[data-nav-collapsed="true"] .mx-rail {
-  flex-basis: 60px;
-}
-[data-nav-collapsed="true"] .mx-nav :is(span, .monitor-field) {
-  display: none;
-}
-[data-nav-collapsed="true"] .mx-nav h1 {
-  padding: 0;
-  justify-content: center;
-}
-[data-nav-collapsed="true"] .mx-nav .monitor-btn {
-  justify-content: center;
-  width: 34px;
-  padding: 0;
-  flex: auto;
-}
-[data-nav-collapsed="true"] .mx-nav-actions {
-  flex-direction: column;
-}
-@media (min-width: 1000px) {
-  .shell-main[data-view="memory"] {
-    padding: 32px;
+  .memory-tools .monitor-field {
+    flex: 1 0 100%;
+    max-width: none;
   }
 }
 .memory-workspace .mx-view .monitor-panel {

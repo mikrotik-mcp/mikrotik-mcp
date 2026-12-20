@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
-import { VIEWS } from "../../ui/observability/routing/navigation";
+import { rootView, VIEWS } from "../../ui/observability/routing/navigation";
 import { createDashboardRouter, dashboardPath } from "../../ui/observability/routing/router";
 import { pages } from "../../ui/observability/routing/pages";
 
@@ -8,13 +8,16 @@ test("every sidebar entry resolves to its page with both hash formats", () => {
   history.replaceState(null, "", "/?token=sample#devices");
   const router = createDashboardRouter();
   try {
-    expect(Object.keys(pages).sort()).toEqual(VIEWS.map((v) => v.id).sort());
     for (const { id } of VIEWS) {
       for (const hash of [`#${id}`, `#/${id}`]) {
         const path = dashboardPath(hash);
         expect(path).toBe(`/${id}`);
-        expect(router.routesByPath[`/${id}`]?.options.component).toBe(pages[id]);
-        expect(pages[id]).toBeDefined();
+        const route = router.matchRoutes(path).at(-1)!;
+        const component = pages[rootView(id)];
+        expect(component).toBeDefined();
+        expect(
+          Object.values(router.routesById).find((r) => r.id === route.routeId)?.options.component,
+        ).toBe(component);
       }
     }
     expect(router.history.location.href).toBe("/devices");

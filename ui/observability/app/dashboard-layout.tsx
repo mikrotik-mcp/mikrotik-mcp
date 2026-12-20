@@ -5,7 +5,7 @@ import { CommandPalette } from "../components/navigation/command-palette";
 import { DashboardMain } from "./dashboard-scroll";
 import { OperationsIsland } from "../components/operations/operations-island";
 import { DashboardRefresh } from "./dashboard-refresh";
-import { viewGroup } from "../routing/navigation";
+import { rootView, viewGroup } from "../routing/navigation";
 import { MonitorPageProvider } from "../components/monitoring-ui";
 import { NewFeatureBadge } from "../components/navigation/new-feature-badge";
 import { PageBoundary } from "./page-boundary";
@@ -21,11 +21,10 @@ import { DashboardContext, useDashboardState } from "../hooks/use-dashboard";
 
 export function DashboardLayout() {
   const dashboard = useDashboardState();
+  const pageKey = rootView(dashboard.view);
   const {
     mobileNavOpen,
     setMobileNavOpen,
-    requestModels,
-    setMemoryRail,
     sidebarCollapsed,
     setSidebarCollapsed,
     paletteOpen,
@@ -77,33 +76,29 @@ export function DashboardLayout() {
       >
         Skip to content
       </a>
-      {view === "memory" && !isMobile ? (
-        <aside className="mx-rail" ref={setMemoryRail} aria-label="Memory navigation" />
-      ) : (
-        <DashboardSidebar
-          view={view}
-          onNavigate={setView}
-          renderIcon={(id) => <NavIcon name={id} />}
-          onMobileOpenChange={setMobileNavOpen}
-          liveMode={liveMode}
-          version={meta?.version}
-          transport={meta?.transport}
-          eventCount={meta?.total}
-          feedCount={feed.length}
-          firingCount={firingCount ?? 0}
-          releaseAvailable={whatsNew.showIndicator}
-          onReleaseNotes={whatsNew.openModal}
-          controls={<ReloadServerButton />}
-          compactControls={<ReloadServerButton compact />}
-          collapsed={sidebarCollapsed}
-          onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
-          mobileOpen={mobileNavOpen}
-          onSearch={() => {
-            setMobileNavOpen(false);
-            setPaletteOpen(true);
-          }}
-        />
-      )}
+      <DashboardSidebar
+        view={view}
+        onNavigate={setView}
+        renderIcon={(id) => <NavIcon name={id} />}
+        onMobileOpenChange={setMobileNavOpen}
+        liveMode={liveMode}
+        version={meta?.version}
+        transport={meta?.transport}
+        eventCount={meta?.total}
+        feedCount={feed.length}
+        firingCount={firingCount ?? 0}
+        releaseAvailable={whatsNew.showIndicator}
+        onReleaseNotes={whatsNew.openModal}
+        controls={<ReloadServerButton />}
+        compactControls={<ReloadServerButton compact />}
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
+        mobileOpen={mobileNavOpen}
+        onSearch={() => {
+          setMobileNavOpen(false);
+          setPaletteOpen(true);
+        }}
+      />
 
       <div className="shell-column">
         <ShellHeader
@@ -134,7 +129,7 @@ export function DashboardLayout() {
         />
         {/* main content */}
         <DashboardMain
-          view={view}
+          view={pageKey}
 
           id="dashboard-content"
           tabIndex={-1}
@@ -166,7 +161,7 @@ export function DashboardLayout() {
           )}
 
           {!isMonitoring && helpOpen.has(view) && <HelpPanel view={view} />}
-          <PageBoundary key={view}>
+          <PageBoundary key={pageKey}>
             <MonitorPageProvider value={monitorPage}>
               <DashboardRefresh
                 enabled={!isMonitoring && ["overview", "devices", "feed"].includes(view)}
@@ -192,8 +187,7 @@ export function DashboardLayout() {
       <MemoryStartup
         blocked={!!whatsNew.target || !!selected || paletteOpen}
         onModels={() => {
-          requestModels(true);
-          setView("memory");
+          setView("memory/models");
         }}
       />
       {whatsNew.target && (

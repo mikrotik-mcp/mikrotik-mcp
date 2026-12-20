@@ -1,10 +1,16 @@
 import type { ReactNode } from "react";
 import { Globe2 } from "lucide-react";
-import type { ViewId } from "../../routing/navigation";
+import { memoryPages } from "../../routing/memory-pages";
+import { isMemoryView } from "../../routing/navigation";
+import type { ViewId, RootViewId } from "../../routing/navigation";
 /** Inline stroke icons for the sidebar — no icon-font dependency. */
 export function NavIcon({ name }: { name: ViewId }): ReactNode {
   if (name === "site-activity") return <Globe2 aria-hidden="true" />;
-  const paths: Record<ViewId, ReactNode> = {
+  if (isMemoryView(name)) {
+    const Icon = memoryPages.find((page) => page.id === name)!.icon;
+    return <Icon aria-hidden="true" />;
+  }
+  const paths: Record<Exclude<RootViewId, "memory">, ReactNode> = {
     "site-activity": null,
     "ip-intelligence": (
       <>
@@ -307,15 +313,6 @@ export function NavIcon({ name }: { name: ViewId }): ReactNode {
         <path d="M4 7h8M16 7h4M4 17h4M12 17h8" />
         <circle cx="14" cy="7" r="2.2" />
         <circle cx="10" cy="17" r="2.2" />
-      </>
-    ),
-    memory: (
-      <>
-        <circle cx="12" cy="6" r="2" />
-        <circle cx="6" cy="14" r="2" />
-        <circle cx="18" cy="14" r="2" />
-        <circle cx="12" cy="20" r="2" />
-        <path d="M12 8v-0.5M12 8 7.2 12.5M12 8 16.8 12.5M6 16 10.5 18.5M18 16 13.5 18.5" />
       </>
     ),
     feedback: (
