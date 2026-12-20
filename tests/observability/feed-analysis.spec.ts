@@ -192,6 +192,45 @@ test("journal density follows local time and never changes range selection order
   expect(recent.groups.map((g) => new Date(g.stamp).getMinutes())).toEqual([10, 5]);
 });
 
+test("tool tracks count repeated calls across devices without reordering the timeline", () => {
+  const calls = [
+    event(3, { device: "a", tool: "find_tools" }),
+    event(2, { device: "a", tool: "get_system_clock" }),
+    event(1, { device: "b", tool: "get_system_clock", isError: true }),
+  ];
+  const { groups, lanes, more } = callJournal(calls, [], "tool");
+  expect(lanes.map((lane) => [lane.key, lane.count])).toEqual([
+    ["get_system_clock", 2],
+    ["find_tools", 1],
+  ]);
+  expect(groups[0].entries.map(({ lane }) => lane.key)).toEqual(calls.map((call) => call.tool));
+  expect(groups[0].distribution.get(lanes[0])).toBe(2);
+  expect(more).toEqual([]);
+});
+
+test("a less frequent tool can be highlighted independently from the overflow track", () => {
+  const calls = Array.from({ length: 10 }, (_, i) => event(10 - i, { tool: `tool_${i}` }));
+  const initial = callJournal(calls, [], "tool");
+  expect(initial.more.map((item) => item.value)).toEqual(["tool_8", "tool_9"]);
+  const selected = callJournal(calls, [], "tool", "tool_9");
+  expect(selected.lanes).toHaveLength(9);
+  expect(selected.lanes.at(-1)).toMatchObject({ label: "Other", count: 2 });
+  expect(selected.more.map((item) => item.value)).toEqual(["tool_7", "tool_8"]);
+  const entries = selected.groups.flatMap((group) => group.entries);
+  expect(entries.map((entry) => entry.event)).toEqual(calls);
+  expect(entries.at(-1)?.lane).toMatchObject({ key: "tool_9", count: 1 });
+});
+
+test("risk tracks separate all five levels even for calls to the same tool", () => {
+  const risks = ["READ", "WRITE", "WRITE_IDEMPOTENT", "DESTRUCTIVE", "DANGEROUS"] as const;
+  const calls = risks.map((risk, i) => event(10 - i, { risk }));
+  const { lanes, groups } = callJournal(calls, [], "risk");
+  expect(lanes.map((lane) => lane.key)).toEqual(risks);
+  expect(new Set(lanes.map((lane) => lane.color)).size).toBe(risks.length);
+  expect(groups.flatMap((group) => group.entries.map(({ lane }) => lane.key))).toEqual(risks);
+  expect(callJournal(calls.slice(0, 1), [], "risk").lanes).toHaveLength(1);
+});
+
 test("extra devices share one track and remain individually inspectable", () => {
   const calls = Array.from({ length: 12 }, (_, i) => event(12 - i, { device: `router-${i}` }));
   const journal = callJournal(calls, [], "device");

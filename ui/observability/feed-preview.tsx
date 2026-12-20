@@ -89,7 +89,7 @@ export function FeedPreview() {
             <div className="jt-layout">
               <div className="jt-toolbar">
                 <div className="jt-modes">
-                  <span skullet-block="" className="h-7 w-1/3" />
+                  <span skullet-block="" className="h-7 w-80 max-w-full rounded-full" />
                   <span skullet-block="" className="h-4 w-20" />
                 </div>
                 <div className="jt-filter">

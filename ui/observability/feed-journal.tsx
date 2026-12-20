@@ -3,12 +3,14 @@ import type { CSSProperties, ReactNode } from "react";
 import { Density, Filters, heading, useJournalNavigation } from "./journal-controls";
 import { callJournal } from "./feed-analysis";
 import type { CallTrack } from "./feed-analysis";
-import { Segmented } from "./monitoring-ui";
+import { MonitorSelect, Segmented } from "./monitoring-ui";
 import type { ToolEvent } from "./types";
 
 const tracks: { value: CallTrack; label: string }[] = [
   { value: "device", label: "Device" },
   { value: "result", label: "Result" },
+  { value: "tool", label: "Tool" },
+  { value: "risk", label: "Risk" },
 ];
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -26,13 +28,13 @@ export function CallJournal({
   const [track, setTrack] = useState<CallTrack>("device");
   const [highlight, setHighlight] = useState<string | null>(null);
   const { anchor, jump } = useJournalNavigation();
-  const { groups, interval, lanes } = useMemo(
-    () => callJournal(rows, devices, track),
-    [rows, devices, track],
+  const { groups, interval, lanes, more } = useMemo(
+    () => callJournal(rows, devices, track, highlight),
+    [rows, devices, track, highlight],
   );
   const active = lanes.find((l) => l.key === highlight);
   return (
-    <section className="jt call-journal" aria-label="Call journal">
+    <section className="jt call-journal" aria-label="Call journal" data-track={track}>
       <div className="jt-layout">
         <div className="jt-toolbar">
           <div className="jt-modes">
@@ -49,6 +51,21 @@ export function CallJournal({
                 }}
               />
             </div>
+            {more.length > 0 && (
+              <MonitorSelect
+                label="Highlight another tool"
+                value=""
+                options={[
+                  {
+                    value: "",
+                    label: `+${more.length} more ${more.length === 1 ? "tool" : "tools"}`,
+                    disabled: true,
+                  },
+                  ...more,
+                ]}
+                onChange={setHighlight}
+              />
+            )}
             <label className="cj-select">
               {selectAll}Select all {rows.length}
             </label>

@@ -1,3 +1,4 @@
+import { RISK_COLOR } from "./format";
 import type { Legend } from "./memory-explorer/journal";
 import type { ToolEvent } from "./types";
 
@@ -110,13 +111,64 @@ export function reportText(s: FeedSummary, scope: string, at: number) {
   ].join("\n");
 }
 
-export type CallTrack = "device" | "result";
+export type CallTrack = Breakdown | "result";
 const midnight = (ts: number) => new Date(ts).setHours(0, 0, 0, 0);
 const bucket = (ts: number, minutes: number) =>
   ts - (new Date(ts).getMinutes() % minutes) * minute - (ts % minute);
 
+/** Keep a selected tool visible even when it falls out of the busiest eight. */
+function journalLanes(
+  rows: ToolEvent[],
+  devices: string[],
+  track: CallTrack,
+  highlight: string | null,
+) {
+  const maxNamed = 8;
+  const lanes: Legend[] = [];
+  const more: { value: string; label: string }[] = [];
+  const add = (key: string, color: string, label = key) => {
+    lanes.push({ key, label, color, count: 0 });
+  };
+  if (track === "result") {
+    add("ok", "var(--success)", "OK");
+    add("error", "var(--destructive)", "Failed");
+  } else if (track === "risk") {
+    for (const [risk, color] of Object.entries(RISK_COLOR)) {
+      // Separate the two red badge types in the density chart.
+      add(risk, risk === "DESTRUCTIVE" ? "var(--chart-5)" : color);
+    }
+  } else if (track === "tool") {
+    const tools = breakdown(rows, "tool");
+    const selected = tools.findIndex((tool) => tool.name === highlight);
+    const limit = selected >= maxNamed ? maxNamed - 1 : maxNamed;
+    for (const [index, { name, count }] of tools.entries()) {
+      if (index < limit || name === highlight) add(name, `var(--entity-${lanes.length + 1})`);
+      else more.push({ value: name, label: `${name} · ${count}` });
+    }
+  } else {
+    const names = new Set(rows.flatMap(({ device }) => (device ? [device] : [])));
+    const ordered = [...new Set([...devices, ...Array.from(names).sort()])];
+    const colors = new Set<number>();
+    for (const [index, device] of ordered.entries()) {
+      if (!names.has(device)) continue;
+      let color = index % 10;
+      while (colors.has(color)) color = (color + 1) % 10;
+      colors.add(color);
+      add(device, `var(--entity-${color + 1})`);
+      if (lanes.length === maxNamed) break;
+    }
+    if (names.size <= lanes.length) add("", "var(--muted-foreground)", "No device");
+  }
+  return { lanes, more };
+}
+
 /** Group only rendered calls so every density target is reachable and range selection stays in order. */
-export function callJournal(rows: ToolEvent[], devices: string[], track: CallTrack) {
+export function callJournal(
+  rows: ToolEvent[],
+  devices: string[],
+  track: CallTrack,
+  highlight: string | null = null,
+) {
   const first = rows[0]?.ts ?? 0,
     last = rows.at(-1)?.ts ?? 0;
   const interval: "day" | "hour" | "5 min" =
@@ -125,29 +177,9 @@ export function callJournal(rows: ToolEvent[], devices: string[], track: CallTra
       : bucket(first, 60) !== bucket(last, 60)
         ? "hour"
         : "5 min";
-  const names = new Set(rows.flatMap(({ device }) => (device ? [device] : [])));
-  // Keep the dashboard's device order even as calls arrive. Reserve one lane for overflow.
-  const ordered = [...new Set([...devices, ...Array.from(names).sort()])];
-  const named = ordered.filter((d) => names.has(d)).slice(0, 8);
-  const colors = new Set<number>();
-  const lanes: Legend[] =
-    track === "result"
-      ? [
-          { key: "ok", label: "OK", color: "var(--success)", count: 0 },
-          { key: "error", label: "Failed", color: "var(--destructive)", count: 0 },
-        ]
-      : named.map((d) => {
-          let color = ordered.indexOf(d) % 10;
-          while (colors.has(color)) color = (color + 1) % 10;
-          colors.add(color);
-          return { key: d, label: d, color: `var(--entity-${color + 1})`, count: 0 };
-        });
-  const other = {
-    key: "",
-    label: names.size > named.length ? "Other" : "No device",
-    color: "var(--muted-foreground)",
-    count: 0,
-  };
+  const { lanes, more } = journalLanes(rows, devices, track, highlight);
+  const byKey = new Map(lanes.map((lane) => [lane.key, lane]));
+  const other = { key: "", label: "Other", color: "var(--muted-foreground)", count: 0 };
   const groups: {
     stamp: number;
     count: number;
@@ -160,15 +192,13 @@ export function callJournal(rows: ToolEvent[], devices: string[], track: CallTra
     if (groups.at(-1)?.stamp !== stamp)
       groups.push({ stamp, count: 0, distribution: new Map(), entries: [] });
     const group = groups.at(-1)!;
-    const lane =
-      track === "result"
-        ? lanes[event.isError ? 1 : 0]
-        : (lanes[named.indexOf(event.device ?? "")] ?? other);
+    const key = track === "result" ? (event.isError ? "error" : "ok") : event[track];
+    const lane = byKey.get(key ?? "") ?? other;
     lane.count++;
     group.count++;
     group.distribution.set(lane, (group.distribution.get(lane) ?? 0) + 1);
     group.entries.push({ event, lane });
   }
   if (other.count) lanes.push(other);
-  return { groups, interval, lanes: lanes.filter((lane) => lane.count) };
+  return { groups, interval, lanes: lanes.filter((lane) => lane.count), more };
 }
