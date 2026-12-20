@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
+import { getConfig } from "../core/runtime";
 import { normalizeSection, parseExport } from "../policy/parse";
 import { compareVersions, parseVersion } from "../core/firmware-lifecycle";
 import type { Snapshot } from "../snapshots/store";
@@ -40,11 +41,15 @@ export const libraryInput = z.strictObject({
 type Search = z.infer<typeof libraryInput>;
 type Row = Record<string, string | number | null>;
 
-export async function withLibrary<T>(read: (db: Database) => T): Promise<T> {
-  const path = process.env.MIKROTIK_ROSETTA_DB;
+export function libraryPath() {
+  const { library = process.env.MIKROTIK_ROSETTA_DB } = getConfig().atlas ?? {};
+  return library;
+}
+
+export async function withLibrary<T>(read: (db: Database) => T, path = libraryPath()): Promise<T> {
   if (!path)
     throw new Error(
-      "Set MIKROTIK_ROSETTA_DB to the local Rosetta SQLite file and restart the server.",
+      "Connect a local Rosetta SQLite file in RouterOS Atlas or set MIKROTIK_ROSETTA_DB.",
     );
   const { Database } = await import("bun:sqlite");
   const db = new Database(path, { readonly: true });
@@ -57,7 +62,7 @@ export async function withLibrary<T>(read: (db: Database) => T): Promise<T> {
   }
 }
 
-function versions(db: Database) {
+export function libraryVersions(db: Database) {
   return db
     .query<
       {
@@ -120,7 +125,7 @@ export function searchLibrary(db: Database, a: Search) {
     case "versions":
       return {
         section: a.section,
-        rows: versions(db).map((version) => ({ version })),
+        rows: libraryVersions(db).map((version) => ({ version })),
         more: false,
         offset: 0,
       };
@@ -207,7 +212,11 @@ export function searchLibrary(db: Database, a: Search) {
       );
       return {
         section: a.section,
-        rows: versions(db).map((version) => ({ version, path, present: found.has(version) })),
+        rows: libraryVersions(db).map((version) => ({
+          version,
+          path,
+          present: found.has(version),
+        })),
         more: false,
         offset: 0,
       };
@@ -285,9 +294,8 @@ export function inspectUpgrade(
     for (const record of section.records) {
       const command = `${section.path}/${record.op}`;
       if (!lines.has(command)) lines.set(command, record.line);
-      // The policy parser also indexes positional selectors as bare flags.
-      for (const key of Object.keys(record.fields)) {
-        if (record.flags.includes(key) || !/^[\w.-]+$/.test(key)) continue;
+      for (const key of record.assignedKeys) {
+        if (!/^[\w.-]+$/.test(key)) continue;
         const path = `${command}/${key}`;
         if (!lines.has(path)) lines.set(path, record.line);
       }

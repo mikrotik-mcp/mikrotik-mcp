@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -158,6 +159,114 @@ test("bounded jq uses real WebAssembly for numeric sorting", async () => {
     await filterJq([{ n: "2" }, { n: "10" }], "sort_by(.n | tonumber) | reverse | .[:1] | map(.n)"),
   ).toEqual(["10"]);
 });
+
+test("upgrade checks ignore all 7 + 6 selector and flag warnings but keep real changes", () => {
+  const db = new Database(":memory:");
+  try {
+    db.run("CREATE TABLE command_versions(command_path TEXT,ros_version TEXT)");
+    const add = db.prepare("INSERT INTO command_versions VALUES (?,?)");
+    const common = [
+      "/interface wireless security-profiles set [ find default=yes ] mode=dynamic-keys",
+      "/ip ipsec profile set [ find default=yes ] hash-algorithm=sha256",
+      "/ip service set telnet disabled=yes",
+      "/interface ethernet set [find default-name=ether1] mtu=1500",
+      "/ipv6 nd set [ find default=yes ] managed-address-configuration=no",
+      "/system logging set 0 topics=info",
+    ];
+    const withRoute = [...common, "/ip route add blackhole dst-address=192.0.2.0/24"];
+    for (const [command, key] of [
+      ["/interface/wireless/security-profiles/set", "mode"],
+      ["/ip/ipsec/profile/set", "hash-algorithm"],
+      ["/ip/service/set", "disabled"],
+      ["/interface/ethernet/set", "mtu"],
+      ["/ipv6/nd/set", "managed-address-configuration"],
+      ["/system/logging/set", "topics"],
+      ["/ip/route/add", "dst-address"],
+      ["/interface/wifi/set", "configuration.mode"],
+    ]) {
+      add.run(command, "7.25.3");
+      add.run(`${command}/${key}`, "7.25.3");
+    }
+    add.run("/interface/ethernet/set/name", "7.25.1");
+    add.run("/ip/service/set", "7.25.2");
+    const inspect = (lines: string[], rosVersion: string) =>
+      inspectUpgrade(db, { id: "sample", body: lines.join("\n"), rosVersion }, "7.25.3");
+    expect(inspect(withRoute, "7.25.1")).toMatchObject({ checked: 14, unparsed: 0, issues: 0 });
+    expect(inspect(common, "7.25.2")).toMatchObject({ checked: 12, unparsed: 0, issues: 0 });
+    const report = inspect(
+      [
+        "/interface ethernet set [find default-name=ether1] name=private default-name=private",
+        "/interface wifi set wifi1 configuration.mode=ap .typo=private",
+      ],
+      "7.25.1",
+    );
+    expect(report.rows).toEqual([
+      { line: 1, path: "/interface/ethernet/set/name", change: "removed" },
+      { line: 1, path: "/interface/ethernet/set/default-name", change: "unknown" },
+      { line: 2, path: "/interface/wifi/set/configuration.typo", change: "unknown" },
+    ]);
+    expect(JSON.stringify(report)).not.toContain("private");
+  } finally {
+    db.close();
+  }
+});
+
+const extended = process.env.MIKROTIK_TEST_ROSETTA_7253_DB;
+test.skipIf(!extended)(
+  "7.25.3 includes both command trees and its own changelog",
+  () => {
+    const db = new Database(extended!, { readonly: true });
+    try {
+      db.run("PRAGMA trusted_schema=OFF");
+      const to = "7.25.3";
+      const query = (section: string, extra = {}) =>
+        searchLibrary(db, libraryInput.parse({ section, to, limit: 100, ...extra })).rows;
+      expect(query("versions")).toContainEqual({ version: to });
+      expect(query("changes")).toHaveLength(17);
+      expect(query("diff", { from: "7.25.2" })).toEqual([]);
+      const path = "/ip/firewall/filter/add/action";
+      expect(query("history", { query: path })).toContainEqual({
+        version: to,
+        path,
+        present: true,
+      });
+      const sources = db
+        .query("SELECT arch, source_url FROM ros_versions WHERE version=? ORDER BY arch")
+        .values(to);
+      expect(sources).toEqual(
+        ["arm64", "x86"].map((arch) => [
+          arch,
+          expect.stringContaining(`/7.25.3/extra/deep-inspect.${arch}.json`),
+        ]),
+      );
+      const paths = db
+        .query(
+          "SELECT command_path FROM command_versions WHERE ros_version=? ORDER BY command_path",
+        )
+        .values(to);
+      expect(paths).toHaveLength(43189);
+      expect(createHash("sha256").update(paths.flat().join("\n")).digest("hex")).toBe(
+        "de90112115a9f63119eab417dd446fddbc03e0760fd7e934bae55d3b9f136b57",
+      );
+      expect(
+        db.query("SELECT count(*) FROM schema_node_presence WHERE version=?").values(to),
+      ).toEqual([[paths.length]]);
+      const check = inspectUpgrade(
+        db,
+        {
+          id: "wifi",
+          rosVersion: "7.25.3 (stable)",
+          body: "/interface wifi set [find default-name=wifi1] configuration.mode=ap .ssid=test",
+        },
+        to,
+      );
+      expect(check).toMatchObject({ from: to, to, checked: 3, issues: 0, unparsed: 0 });
+    } finally {
+      db.close();
+    }
+  },
+  30000,
+);
 
 const reference = process.env.MIKROTIK_TEST_ROSETTA_DB;
 test.skipIf(!reference)(
