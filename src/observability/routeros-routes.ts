@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { rowSetFields, rowAddFields, globalSetFields } from "../core/routeros-config-fields";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import type { ToolModule } from "../core/registry";
 import { registerTools, toolAccess } from "../core/registry";
 import {
   inventoryFields,
@@ -175,6 +176,17 @@ function reply(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+/** Bind only the operations selected for this dashboard request. */
+export function bindDashboardTools(definitions: ToolModule, routers: string[], readOnly: boolean) {
+  const server = new McpServer({ name: "mikrotik-dashboard", version: "1.0.0" });
+  registerTools(server, [definitions], { deviceNames: routers, readOnly, appViews: false });
+  return toolAccess(server, "full");
+}
+
+export function dashboardInspection(name: string, files: boolean) {
+  return (inventory.has(name) || inspections.has(name)) && (files || !fileTools.has(name));
+}
+
 /** Keep dashboard calls inside the same policy, approval and audit path as MCP clients. */
 export async function routerosRoutes(req: Request, url: URL): Promise<Response> {
   try {
@@ -182,24 +194,18 @@ export async function routerosRoutes(req: Request, url: URL): Promise<Response> 
     const routers = Object.keys(cfg.devices).filter((name) => !cfg.devices[name]?.disabled);
     const tools = selectToolModules(cfg.tools)
       .flat()
-      .filter(
-        (t) =>
-          (t.annotations.readOnlyHint
-            ? inventory.has(t.name) || inspections.has(t.name)
-            : !cfg.readOnly && changes.has(t.name)) &&
-          (cfg.dashboard.files !== false || !fileTools.has(t.name)),
+      .filter((t) =>
+        t.annotations.readOnlyHint
+          ? dashboardInspection(t.name, cfg.dashboard.files !== false)
+          : !cfg.readOnly &&
+            changes.has(t.name) &&
+            (cfg.dashboard.files !== false || !fileTools.has(t.name)),
       );
     function bind(name: string) {
       const def = tools.find((t) => t.name === name);
       if (!def) return;
       // Register only this request's operation with the current configuration.
-      const server = new McpServer({ name: "mikrotik-dashboard", version: "1.0.0" });
-      registerTools(server, [[def]], {
-        deviceNames: routers,
-        readOnly: cfg.readOnly,
-        appViews: false,
-      });
-      return toolAccess(server, "full");
+      return bindDashboardTools([def], routers, cfg.readOnly);
     }
     if (url.pathname === "/api/routeros/schema" && req.method === "GET") {
       const name = url.searchParams.get("tool") ?? "";
