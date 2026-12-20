@@ -26,6 +26,17 @@ vi.mock("../src/core/connector", () => ({
   testConnection: vi.fn(async () => ({ ok: true, identity: "fixture", version: "7.25.2" })),
 }));
 
+// A developer's cached release may expire at any time. Keep the pulse handler offline.
+vi.mock(import("../src/core/update-check"), async (original) => ({
+  ...(await original()),
+  checkForUpdate: async () => ({
+    release: null,
+    checkedAt: 0,
+    fromCache: false,
+    error: "Offline fixture",
+  }),
+}));
+
 const ctx: ToolContext = {
   device: "fixture",
   info: vi.fn(),
