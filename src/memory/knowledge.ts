@@ -163,6 +163,11 @@ export interface MemoryHealth {
   review: number;
 }
 export interface MemoryRecall {
+  references?: {
+    source: string;
+    notice: string;
+    matches: import("./rosetta-graph").ReferenceHit[];
+  };
   retrieval?: {
     mode: string;
     model?: string;

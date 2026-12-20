@@ -6,6 +6,7 @@
  * `src/observability/store.ts`). The schema uses three core tables (entities,
  * observations, relations) plus a mutation activity log for the dashboard.
  */
+import { optionalReferences } from "./rosetta-graph";
 import { MemoryInsights } from "./insights";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -947,7 +948,22 @@ class SqliteMemoryStore implements MemoryStore {
           rerank,
         )
       : null;
+    const references = data.query
+      ? await optionalReferences({ query: data.query, limit: Math.min(data.limit, 3) })
+      : undefined;
     const result = this.recall(data, nearest?.hits);
+    // Device policies always keep their budget. Public references never become editable facts.
+    if (references?.matches.length) {
+      const { source, notice, matches } = references;
+      result.references = { source, notice, matches };
+      let extra = `\n${source} · ${notice}\n`;
+      for (const { id, title, excerpt } of matches) {
+        const line = `${JSON.stringify({ id, title, excerpt })}\n`;
+        if (result.context.length + extra.length + line.length > data.maxChars) break;
+        result.context += extra + line;
+        extra = "";
+      }
+    }
     if (!data.explain) this.journal.touch(result);
     if (data.explain)
       result.retrieval = {
