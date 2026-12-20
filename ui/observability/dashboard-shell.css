@@ -220,23 +220,8 @@
   text-decoration: none;
   border-radius: 9px;
 }
-/* The glowing brand mark. */
-.logo {
-  width: 30px;
-  height: 30px;
+.shell-brand img {
   flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  background: var(--glass-2);
-  box-shadow:
-    inset 0 0 0 1px var(--line-2),
-    0 0 24px var(--sig-soft);
-  color: var(--sig);
-}
-.sb .logo svg {
-  width: 18px;
-  height: 18px;
 }
 .brand {
   flex: 1;
@@ -1081,19 +1066,6 @@ span.ri:hover {
   gap: 12px;
   background: var(--shell-sidebar);
   container-type: inline-size;
-}
-.shell-brand .logo,
-.rail .shell-brand.logo {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  color: var(--on-sig);
-  background: var(--sig);
-  box-shadow: var(--shell-shadow);
-}
-.sb .logo svg {
-  width: 24px;
-  height: 24px;
 }
 .shell-brand .brand b {
   font-weight: 680;

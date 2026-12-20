@@ -25,23 +25,9 @@
     text-align: center;
     border-bottom: 1px solid var(--line);
   }
-  .rn-mark {
-    display: grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
+  .rn-header > img {
+    display: block;
     margin: 0 auto 12px;
-    border-radius: 13px;
-    background: var(--sig-soft);
-    color: var(--sig);
-    border: 1px solid color-mix(in oklab, var(--sig) 28%, transparent);
-  }
-  .rn-mark svg {
-    width: 28px;
-    height: 28px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
   }
   .rn-header h2 {
     font-size: 21px;

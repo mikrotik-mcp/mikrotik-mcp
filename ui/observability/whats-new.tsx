@@ -226,9 +226,7 @@ export function WhatsNewModal({
           }}
         >
           <header className="rn-header">
-            <div className="rn-mark">
-              <BrandMark />
-            </div>
+            <BrandMark size={46} />
             <Dialog.Title>What’s new in MikroTik MCP</Dialog.Title>
             <Dialog.Description>
               {subtitle}

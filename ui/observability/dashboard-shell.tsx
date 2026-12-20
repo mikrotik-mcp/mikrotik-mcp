@@ -109,14 +109,10 @@ export function useSidebarCollapsed(): [boolean, (next: boolean) => void] {
   return [collapsed, set];
 }
 
-export function BrandMark(): ReactNode {
-  return (
-    <svg className="shell-ico" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M2 19 6 5l6 9 6-9 4 14" strokeWidth="2.6" />
-      <path d="M7 19h10" strokeWidth="2.6" />
-      <circle cx="12" cy="14" r="2.2" fill="currentColor" />
-    </svg>
-  );
+const brandIcon = new URL("../../assets/icon.png", import.meta.url).href;
+
+export function BrandMark({ size = 36 }: { size?: number }): ReactNode {
+  return <img src={brandIcon} alt="" width={size} height={size} />;
 }
 
 /** Lets modified clicks (new tab, new window) reach the browser. */
@@ -423,9 +419,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
       }}
       aria-label="MikroTik MCP overview"
     >
-      <span className="logo">
-        <BrandMark />
-      </span>
+      <BrandMark />
       <span className="brand">
         <b>MikroTik MCP</b>
         <small>{transport || "Observability"}</small>
@@ -604,7 +598,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
       <div className="sb-top">
         <a
           href="#overview"
-          className="shell-brand logo"
+          className="shell-brand"
           aria-label="MikroTik MCP overview"
           title="MikroTik MCP overview"
           onClick={(event) => {
