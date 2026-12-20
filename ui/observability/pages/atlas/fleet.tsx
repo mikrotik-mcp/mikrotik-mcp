@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Play, ArrowRight, Search, X, Plus, Server, Router, Check } from "lucide-react";
-import { Field, MultiSelect, Select, TextArea, TextInput } from "../../kit";
+import { querySchema, processRows } from "../../../../src/atlas/query";
+import { CopyButton, Field, MultiSelect, Select, TextArea, TextInput } from "../../kit";
 import {
   MonitorButton,
   MonitorNote,
@@ -151,6 +152,63 @@ export function buildQuery(q: typeof initialQuery) {
   };
 }
 
+const examples = [
+  { name: "ether1", type: "ether", running: "true", mtu: 1500 },
+  { name: "ether2", type: "ether", running: "false", mtu: 1500 },
+  { name: "wg-home", type: "wireguard", running: "true", mtu: 1420 },
+  { name: "vlan10", type: "vlan", running: "true", mtu: 1480 },
+];
+function Preview({ draft }: { draft: typeof initialQuery }) {
+  const body = buildQuery(draft);
+  const parsed = querySchema.safeParse(body);
+  const stages = [
+    ["Filter", draft.where.length ? `${draft.where.length} rules` : "All rows"],
+    [
+      "Group",
+      draft.aggregate
+        ? [draft.aggregate, draft.groupBy].filter(Boolean).join(" / ")
+        : "No grouping",
+    ],
+    ["Sort", draft.orderBy ? `${draft.orderBy} ${draft.direction}` : "Original order"],
+    ["Output", `${draft.limit} rows max`],
+  ];
+  function sample() {
+    if (!parsed.success)
+      return <p>Check {parsed.error.issues[0]?.path.join(".")} before running.</p>;
+    try {
+      const output = processRows(examples, parsed.data);
+      if (!output.rows.length || !Object.keys(output.rows[0]).length)
+        return <p>No matching sample data. Your device may have other fields.</p>;
+      return <Receipt value={output} />;
+    } catch {
+      return <p>The sample has name, type, running and mtu fields. Try a matching column.</p>;
+    }
+  }
+  return (
+    <div className="ax-preview">
+      <div className="ax-stages">
+        {stages.map(([label, value], i) => (
+          <div key={label}>
+            <small className="ax-kicker">
+              0{i + 1} / {label}
+            </small>
+            <b>{value}</b>
+          </div>
+        ))}
+      </div>
+      <div className="ax-summary">
+        <b>Preview · four sample interfaces</b>
+        <span>Local data only</span>
+      </div>
+      {sample()}
+      <div className="ax-command-line">
+        <code>{JSON.stringify(body)}</code>
+        <CopyButton text={JSON.stringify(body, null, 2)} label="Copy query" />
+      </div>
+    </div>
+  );
+}
+
 function Builder({
   value: q,
   update,
@@ -177,6 +235,34 @@ function Builder({
   );
   return (
     <div className="ax-builder">
+      <div className="ax-picks">
+        <b className="ax-kicker">Try a query</b>
+        <MonitorButton
+          size="sm"
+          onClick={() =>
+            update({ ...initialQuery, where: [{ field: "running", op: "eq", value: "true" }] })
+          }
+        >
+          Running interfaces
+        </MonitorButton>
+        <MonitorButton
+          size="sm"
+          onClick={() =>
+            update({ ...initialQuery, aggregate: "count", groupBy: "type", orderBy: "count" })
+          }
+        >
+          Count by type
+        </MonitorButton>
+        <MonitorButton
+          size="sm"
+          onClick={() => update({ ...initialQuery, orderBy: "mtu", direction: "asc", limit: "2" })}
+        >
+          Smallest MTU
+        </MonitorButton>
+        <MonitorButton size="sm" onClick={() => update(initialQuery)}>
+          Reset
+        </MonitorButton>
+      </div>
       <div className="ax-summary">
         <strong>Match all conditions</strong>
         <MonitorButton
@@ -225,13 +311,14 @@ function Builder({
         {field("limit", "Row limit (1–250)")}
         {field("select", "Columns, comma separated")}
       </div>
-      <code>{JSON.stringify(buildQuery(q))}</code>
+      <Preview draft={q} />
     </div>
   );
 }
 
 export function Fleet({ status, builder = false }: { status: Status; builder?: boolean }) {
-  const names = status.devices.filter((d) => !d.disabled).map((d) => d.name);
+  const devices = status.devices.filter((d) => !d.disabled);
+  const names = devices.map((d) => d.name);
   const [targets, setTargets] = useState<string[]>(() => (names.length === 1 ? names : []));
   const [tool, setTool] = useState(
     status.tools.find((t) => t.name === (builder ? "list_interfaces" : "get_system_resources"))
@@ -346,10 +433,10 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
               <small>4 at a time</small>
             </div>
             <div className="ax-lanes">
-              {names.map((name) => {
+              {devices.map((device) => {
+                const name = device.name;
                 const i = targets.indexOf(name);
                 const outcome = result?.results.find((r) => r.device === name);
-                const device = status.devices.find((d) => d.name === name);
                 return (
                   <button
                     type="button"
@@ -395,40 +482,43 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
           </div>
         </div>
       )}
-      <div className="at-editors">
-        <Field label={`${tool} · arguments`}>
-          <TextArea
-            disabled={busy}
-            mono
-            value={args}
-            rows={3}
-            onChange={(v) => {
-              setResult(undefined);
-              setArgs(v);
-            }}
-          />
-        </Field>
-        {(mode === "jq" || mode === "Query") && (
-          <Field
-            label={
-              mode === "Query"
-                ? "Query · where, groupBy, aggregate, field, orderBy, select, limit"
-                : "jq · sort_by(.bytes | tonumber) | reverse | .[:10]"
-            }
-          >
+      <details className="ax-args" open={mode !== "Visual" || undefined}>
+        <summary>Read arguments · {tool}</summary>
+        <div className="at-editors">
+          <Field label={`${tool} · arguments`}>
             <TextArea
               disabled={busy}
               mono
+              value={args}
               rows={3}
-              value={query}
               onChange={(v) => {
                 setResult(undefined);
-                setQuery(v);
+                setArgs(v);
               }}
             />
           </Field>
-        )}
-      </div>
+          {(mode === "jq" || mode === "Query") && (
+            <Field
+              label={
+                mode === "Query"
+                  ? "Query · where, groupBy, aggregate, field, orderBy, select, limit"
+                  : "jq · sort_by(.bytes | tonumber) | reverse | .[:10]"
+              }
+            >
+              <TextArea
+                disabled={busy}
+                mono
+                rows={3}
+                value={query}
+                onChange={(v) => {
+                  setResult(undefined);
+                  setQuery(v);
+                }}
+              />
+            </Field>
+          )}
+        </div>
+      </details>
       {mode === "Visual" && (
         <fieldset disabled={busy}>
           <Builder
