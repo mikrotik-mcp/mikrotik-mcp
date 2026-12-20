@@ -1101,3 +1101,115 @@
   border: 1px solid var(--ink);
   border-radius: 24px;
 }
+.ax-range {
+  display: grid;
+  gap: 12px;
+}
+.ax-trip {
+  display: grid;
+  grid-template-columns: 1fr minmax(72px, 33%) 1fr;
+  align-items: center;
+  padding: clamp(16px, 2.4cqw, 26px);
+  gap: 10px;
+  background: linear-gradient(
+    100deg,
+    var(--tint),
+    var(--console) 50%,
+    color-mix(in srgb, var(--sig) 10%, var(--card))
+  );
+  border-radius: 12px;
+}
+.ax-trip > div {
+  min-width: 0;
+}
+.ax-trip strong {
+  display: block;
+  color: var(--ink);
+  font: 600 clamp(18px, 3cqw, 36px)/1.4 var(--font-mt);
+  overflow-wrap: anywhere;
+  letter-spacing: -0.06em;
+}
+.ax-trip > div:last-child {
+  --ink: var(--sig);
+  text-align: right;
+}
+.ax-trip > div:nth-child(2) {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(90deg, var(--ink), var(--sig)) center/100% 1px no-repeat;
+}
+.ax-trip button {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--stroke);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  background: var(--card);
+}
+.ax-trip button:hover {
+  border-color: var(--ink);
+}
+.ax-plan,
+.ax-draft {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  display: grid;
+  gap: 12px;
+  padding: clamp(16px, 2.2cqw, 26px);
+}
+.ax-draft {
+  background: var(--console);
+  gap: 7px;
+}
+.ax-draft code,
+.ax-draft pre {
+  font: 13px/1.6 var(--font-mt);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ax-draft code {
+  color: var(--ink);
+}
+.ax-draft pre,
+.ax-plan p {
+  color: var(--text-secondary);
+}
+.ax-plan {
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 26px;
+}
+.ax-plan > div {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.ax-plan :is(label, .ax-kicker),
+.ax-itinerary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ax-itinerary {
+  font: 550 clamp(16px, 2cqw, 25px) var(--font-mt);
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.ax-itinerary svg,
+.ax-itinerary strong:last-child {
+  color: var(--ink);
+}
+.ax-plan input {
+  accent-color: var(--sig);
+  width: 16px;
+  height: 16px;
+}
+.ax-plan label {
+  cursor: pointer;
+}
+.ax-track button:disabled {
+  opacity: 0.55;
+}

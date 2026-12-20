@@ -8,6 +8,7 @@ import {
   MonitorEmpty,
   StatusBadge,
 } from "../../components/monitoring-ui";
+import { ReleaseRange, UpgradeSteps, Draft } from "./releases";
 import { TopicIndex } from "./topics";
 import { CommandMap } from "./command";
 import { atlasRead, options } from "./shared";
@@ -218,8 +219,8 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
   const hardware = view.id === "hardware-explorer";
   const [q, setQ] = useState(suggestions[section]?.[0] ?? "");
   const [versions, setVersions] = useState<string[]>([]);
-  const [from, setFrom] = useState(""),
-    [to, setTo] = useState("");
+  const [from, setFrom] = useState(connected ? "" : "7.25.2"),
+    [to, setTo] = useState(connected ? "" : "7.25.3");
   const names = status.devices.filter((d) => !d.disabled).map((d) => d.name);
   const [device, setDevice] = useState(names[0] ?? "");
   const [test, setTest] = useState("ethernet"),
@@ -239,14 +240,8 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
     setError("");
     setPageId("");
   }
-  async function run(offset = 0, id = "", query = q) {
-    if (!connected) return;
-    reset();
-    const ctrl = new AbortController();
-    last.current = ctrl;
-    setBusy(true);
-    setPageId(id);
-    const body = upgrade
+  function argumentsFor(offset = 0, id = "", query = q) {
+    return upgrade
       ? { device, to }
       : {
           section: id ? "page" : section,
@@ -262,10 +257,18 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
               }
             : {}),
         };
+  }
+  async function run(offset = 0, id = "", query = q) {
+    if (!connected || (section === "diff" && (!from || !to || from === to))) return;
+    reset();
+    const ctrl = new AbortController();
+    last.current = ctrl;
+    setBusy(true);
+    setPageId(id);
     try {
       const answer = await atlasRead<Results>(
         `/api/atlas/${upgrade ? "upgrade" : "library"}`,
-        body,
+        argumentsFor(offset, id, query),
         ctrl.signal,
       );
       if (!ctrl.signal.aborted) setData(answer);
@@ -330,6 +333,18 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
             ))}
           </div>
         )}
+        {section === "diff" && (
+          <ReleaseRange
+            versions={versions}
+            from={from}
+            to={to}
+            change={(a, b) => {
+              reset();
+              setFrom(a);
+              setTo(b);
+            }}
+          />
+        )}
         <form
           className="at-controls"
           onSubmit={(e) => {
@@ -339,15 +354,19 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
         >
           {section === "diff" && (
             <Field label="From">
-              <Select
-                value={from}
-                options={options(versions)}
-                label="From"
-                onChange={(v) => {
-                  reset();
-                  setFrom(v);
-                }}
-              />
+              {connected ? (
+                <Select
+                  label="From"
+                  value={from}
+                  options={options(versions)}
+                  onChange={(v) => {
+                    reset();
+                    setFrom(v);
+                  }}
+                />
+              ) : (
+                <TextInput value={from} onChange={setFrom} />
+              )}
             </Field>
           )}
           {upgrade && (
@@ -365,15 +384,19 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
           )}
           {["diff", "changes", "upgrade"].includes(section) && (
             <Field label={section === "changes" ? "Release" : "Target"}>
-              <Select
-                value={to}
-                label="Version"
-                options={options(versions)}
-                onChange={(v) => {
-                  reset();
-                  setTo(v);
-                }}
-              />
+              {connected ? (
+                <Select
+                  label="Version"
+                  value={to}
+                  options={options(versions)}
+                  onChange={(v) => {
+                    reset();
+                    setTo(v);
+                  }}
+                />
+              ) : (
+                <TextInput value={to} onChange={setTo} />
+              )}
             </Field>
           )}
           {!upgrade && (
@@ -442,7 +465,13 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
           <MonitorButton
             type="submit"
             variant="primary"
-            disabled={!connected || busy || (needsVersions && !to) || (upgrade && !device)}
+            disabled={
+              !connected ||
+              busy ||
+              (section === "diff" && (!from || from === to)) ||
+              (needsVersions && !to) ||
+              (upgrade && !device)
+            }
             icon={<ArrowRight size={16} />}
           >
             {busy
@@ -471,35 +500,12 @@ export function Catalog({ view, status }: { view: AtlasPage; status: Status }) {
       {["manual", "videos", "dude"].includes(section) && (!connected || section === "dude") && (
         <TopicIndex section={section} query={q} choose={(word) => pick(section, word)} />
       )}
-      {upgrade && (
-        <MonitorNote>
-          Checks the latest saved export.{" "}
-          <a className="ax-link" href="#/snapshots">
-            Capture a fresh snapshot
-          </a>{" "}
-          before planning an upgrade. No changes are applied.
-        </MonitorNote>
-      )}
-      {section === "diff" && (
-        <div className="ax-track" aria-label="Recent stable releases">
-          {versions
-            .filter((v) => /^\d+\.\d+(\.\d+)?$/.test(v))
-            .slice(0, 9)
-            .reverse()
-            .map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={to === v}
-                onClick={() => {
-                  reset();
-                  setTo(v);
-                }}
-              >
-                {v}
-              </button>
-            ))}
-        </div>
+      {upgrade && <UpgradeSteps key={device} device={device} to={to} data={data} />}
+      {!connected && (
+        <Draft
+          tool={upgrade ? "analyze_upgrade_compatibility" : "search_routeros_library"}
+          body={argumentsFor()}
+        />
       )}
       {section === "recommend" && (
         <MonitorNote>
