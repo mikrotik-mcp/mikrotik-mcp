@@ -13,10 +13,13 @@ const native = vi.hoisted(() => ({
   prepare: vi.fn(async () => []),
   dispatch: vi.fn(async () => ({})),
 }));
-vi.mock("../raycast/node_modules/raycast-notifier", () => ({
+const notifier = vi.hoisted(() => ({
   preparePrebuilds: native.prepare,
   notificationCenter: native.dispatch,
 }));
+// Raycast is a separate install. Vite resolves the import to its nested path only when present.
+vi.mock("raycast-notifier", () => notifier);
+vi.mock("../raycast/node_modules/raycast-notifier", () => notifier);
 
 function fixture() {
   const store = new Map<string, string>();

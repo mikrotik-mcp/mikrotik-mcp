@@ -33,7 +33,9 @@ test("renders Markdown throughout a session and preserves exact choice matching"
   expect(html).toContain("<del>skip</del>");
   expect(html).toContain("<h2>Report</h2>");
   expect(html).toMatch(/<table[^>]*dir="auto"/);
-  expect(html).toContain('<pre dir="ltr"><code class="language-routeros">/system clock print');
+  expect(html).toMatch(
+    /<pre dir="ltr"><code class="[^"]*\blanguage-routeros\b[^"]*">\/system clock print/,
+  );
 });
 
 test("stored requests and summaries render without loading images, raw HTML or unsafe links", () => {

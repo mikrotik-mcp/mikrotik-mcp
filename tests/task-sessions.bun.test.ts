@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { test, expect } from "bun:test";
+import { decode } from "@toon-format/toon";
 import { openSqliteStore } from "../src/observability/store";
 import { idleMs, taskLink } from "../src/observability/task-sessions";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -279,14 +280,14 @@ test("MCP lifecycle links a real connector attempt and keeps the task text out o
     expect(store.tasks!.entries(id.id).at(-1)).toMatchObject({ kind: "progress", text: message });
     await call("task_session", { action: "progress", id: id.id, message: "password=hidden123" });
     expect(store.tasks!.entries(id.id).at(-1)?.text).not.toContain("hidden123");
-    const { questionId } = JSON.parse(
+    const { questionId } = decode(
       await call("task_session", {
         action: "question",
         id: id.id,
         message: "Which **clock**?",
         options: ["Local", "Router"],
       }),
-    );
+    ) as { questionId: string };
     expect(questionId).toBeString();
     await call("task_session", { action: "answer", id: id.id, questionId, message: "Router" });
     expect(store.tasks!.entries(id.id).slice(-2)).toMatchObject([
@@ -296,11 +297,13 @@ test("MCP lifecycle links a real connector attempt and keeps the task text out o
     const query = { query: "get_system_clock", limit: 1 };
     await call("find_tools", query);
     expect(await call("find_tools", query)).toContain("Reused");
-    const status = JSON.parse(await call("task_session", { action: "status" }));
-    expect(status.toolMemory).toMatchObject({
-      found: ["get_system_clock"],
-      ready: ["get_system_clock"],
-      described: [],
+    const status = decode(await call("task_session", { action: "status" }));
+    expect(status).toMatchObject({
+      toolMemory: {
+        found: ["get_system_clock"],
+        ready: ["get_system_clock"],
+        described: [],
+      },
     });
     await call("describe_tool", { name: "get_system_clock" });
     expect(await call("describe_tool", { name: "get_system_clock" })).toContain(
@@ -308,17 +311,18 @@ test("MCP lifecycle links a real connector attempt and keeps the task text out o
     );
     await call("describe_tool", { name: "nonexistent_tool_for_session_test" });
     await call("task_session", { action: "pause", id: id.id });
-    const other = JSON.parse(
+    const other = decode(
       await call("task_session", { action: "start", request: "A different topic", fresh: true }),
-    ).current;
-    expect(JSON.parse(await call("task_session", { action: "status" })).toolMemory.found).toEqual(
+    ) as { current: { id: string } };
+    expect(decode(await call("task_session", { action: "status" }))).toHaveProperty(
+      "toolMemory.found",
       [],
     );
     expect(await call("find_tools", query)).not.toContain("Reused");
-    await call("task_session", { action: "finish", id: other.id });
-    const resumed = JSON.parse(await call("task_session", { action: "resume", id: id.id }));
-    expect(resumed.toolMemory.described).toEqual(["get_system_clock"]);
-    expect(resumed.toolMemory.parameters.get_system_clock).toBeDefined();
+    await call("task_session", { action: "finish", id: other.current.id });
+    const resumed = decode(await call("task_session", { action: "resume", id: id.id }));
+    expect(resumed).toHaveProperty("toolMemory.described", ["get_system_clock"]);
+    expect(resumed).toHaveProperty("toolMemory.parameters.get_system_clock");
     expect(store.tasks!.learned(id.id)).toHaveLength(1);
     expect(JSON.stringify(store.query({ tool: "task_session" }))).not.toContain(request);
     const summary = `  ## نتیجه\n\n${"**Offline**\n\n".repeat(200)}`;
