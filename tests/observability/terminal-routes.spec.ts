@@ -18,6 +18,8 @@ import {
   terminalAccess,
 } from "../../src/observability/terminal-routes";
 
+vi.mock("bun:sqlite", () => import("../_stubs/sqlite"));
+
 const state = vi.hoisted(() => ({
   readOnly: false,
   run: vi.fn(),
@@ -411,5 +413,61 @@ describe("run route", () => {
       url,
     );
     expect(foreign!.status).toBe(403);
+  });
+});
+
+describe("terminal persistence", () => {
+  async function fixture() {
+    const { openTerminalStore } = await import("../../src/observability/terminal-store");
+    const store = await openTerminalStore(":memory:");
+    stopTerminalScheduler();
+    const route = createTerminalRoutes({ denied: () => null, store: async () => store });
+    const send = async (path: string, body?: object, method = body ? "POST" : "GET") => {
+      const url = new URL(`http://localhost/api/terminal/${path}`);
+      const response = await route(new Request(url, { method, body: JSON.stringify(body) }), url);
+      expect(response!.status).toBe(200);
+      return response!.json();
+    };
+    return { store, send };
+  }
+  it("filters history and preserves a favorite when its label changes", async () => {
+    const { store, send } = await fixture();
+    try {
+      const command = "/system clock print";
+      const item = { command, device: "lab", output: "x".repeat(200001), ts: 1, ok: true, ms: 2.6 };
+      const id = store.addHistory(item);
+      store.addHistory({ ...item, device: "other", ok: false, error: "timeout" });
+      const rows = store.listHistory({ device: "lab", q: "CLOCK" });
+      expect(rows).toMatchObject([{ id, ms: 3, ok: true }]);
+      expect(rows[0].output.length).toBe(200000);
+      const { favorite } = await send("favorites", { command });
+      await send("favorites", { command, label: "Clock" });
+      expect(await send("favorites")).toMatchObject({
+        favorites: [{ id: favorite.id, label: "Clock" }],
+      });
+      expect(await send("suggest?q=clock")).toMatchObject({ commands: [command] });
+      expect(await send("favorites", { id: favorite.id }, "DELETE")).toEqual({ removed: 1 });
+      expect(await send("history", { id }, "DELETE")).toEqual({ removed: 1 });
+      expect(store.listHistory()).toMatchObject([{ device: "other", ok: false, error: "timeout" }]);
+      expect(await send("history", { device: "other" }, "DELETE")).toEqual({ removed: 1 });
+    } finally {
+      stopTerminalScheduler();
+      store.close();
+    }
+  });
+  it("persists one-shot completion and removes the finished schedule", async () => {
+    const { store, send } = await fixture();
+    try {
+      const { id } = await send("schedules", { device: "lab", command: "/system clock print" });
+      store.markScheduleRun(id, { at: 123, ok: true, note: "done", next: null });
+      expect(await send("schedules")).toMatchObject({
+        schedules: [{ id, lastRun: 123, lastOk: true, lastNote: "done", nextRun: null }],
+      });
+      expect(await send("schedules", { id }, "DELETE")).toEqual({ removed: 1 });
+      expect(store.listSchedules()).toEqual([]);
+    } finally {
+      stopTerminalScheduler();
+      store.close();
+    }
   });
 });
