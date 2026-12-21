@@ -1,0 +1,33 @@
+{
+  "name": "mikrotik-mcp",
+  "version": "7.16.0",
+  "description": "Inspect MikroTik routers, diagnose network problems and manage RouterOS through MCP.",
+  "author": {
+    "name": "Ali Torki",
+    "email": "ali_4286@live.com",
+    "url": "https://github.com/ali-master"
+  },
+  "homepage": "https://mikrotik-mcp.usestrict.dev/docs",
+  "repository": "https://github.com/mikrotik-mcp/mikrotik-mcp.git",
+  "license": "MIT",
+  "keywords": ["mikrotik", "routeros", "mcp", "networking"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "MikroTik MCP",
+    "shortDescription": "Inspect and manage MikroTik RouterOS devices.",
+    "longDescription": "Use a local dashboard to add routers, inspect interfaces and troubleshoot connectivity. Requires Bun, which downloads and caches MikroTik MCP on first use.",
+    "developerName": "Ali Torki",
+    "category": "Developer Tools",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "websiteURL": "https://mikrotik-mcp.usestrict.dev/docs",
+    "defaultPrompt": [
+      "Show my MikroTik dashboard link.",
+      "Check the WAN interface for errors.",
+      "Show the active default routes."
+    ],
+    "brandColor": "#7C3AED",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
+  }
+}

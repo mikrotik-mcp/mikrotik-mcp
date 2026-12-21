@@ -1,0 +1,18 @@
+{
+  "name": "mikrotik-mcp",
+  "owner": {
+    "name": "Ali Torki",
+    "email": "ali_4286@live.com",
+    "url": "https://github.com/ali-master"
+  },
+  "metadata": {
+    "description": "Inspect MikroTik routers, diagnose network problems and manage RouterOS through MCP."
+  },
+  "plugins": [
+    {
+      "name": "mikrotik-mcp",
+      "source": "./plugins/mikrotik-mcp",
+      "description": "Inspect MikroTik routers, diagnose network problems and manage RouterOS through MCP."
+    }
+  ]
+}

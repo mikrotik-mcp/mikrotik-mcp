@@ -13,6 +13,42 @@
 
 ## Get connected
 
+### Install the plugin
+
+Install [Bun](https://bun.sh) and make sure your client can find `bun` on its `PATH`. The plugin runs `@usex/mikrotik-mcp@latest` with `bun x` and starts the local dashboard automatically.
+
+**Codex**
+
+```sh
+codex plugin marketplace add mikrotik-mcp/mikrotik-mcp
+codex plugin add mikrotik-mcp@mikrotik-mcp
+```
+
+**Claude Code**
+
+```sh
+claude plugin marketplace add mikrotik-mcp/mikrotik-mcp
+claude plugin install mikrotik-mcp@mikrotik-mcp
+```
+
+**Gemini CLI**
+
+```sh
+gemini extensions install https://github.com/mikrotik-mcp/mikrotik-mcp
+```
+
+**Antigravity CLI**
+
+```sh
+agy plugin install https://github.com/mikrotik-mcp/mikrotik-mcp
+```
+
+**Cursor** — From a checkout, link [the plugin folder](plugins/mikrotik-mcp) to `~/.cursor/plugins/local/mikrotik-mcp` and restart Cursor. For the server alone, [add to Cursor](https://cursor.com/en/install-mcp?name=mikrotik&config=eyJjb21tYW5kIjoiYnVuIiwic3RhcnR1cF90aW1lb3V0X3NlYyI6MzAwLCJhcmdzIjpbIngiLCItLWJ1biIsIi0tcGFja2FnZSIsIkB1c2V4L21pa3JvdGlrLW1jcEBsYXRlc3QiLCJtaWtyb3Rpay1tY3AiLCJzZXJ2ZSIsIi0tdHJhbnNwb3J0Iiwic3RkaW8iLCItLXBsdWdpbiIsIi0tZGFzaGJvYXJkIiwiLS1kYXNoYm9hcmQtaG9zdCIsIjEyNy4wLjAuMSJdLCJlbnZfdmFycyI6WyJNSUtST1RJS19DT05GSUdfRklMRSIsIk1JS1JPVElLX0RBU0hCT0FSRF9fUE9SVCJdLCJlbnYiOnsiQlVOX09QVElPTlMiOiItLW5vLWVudi1maWxlIn19).
+
+Open a new chat and ask **“Show my MikroTik dashboard link.”** Open the returned address (normally [127.0.0.1:9090](http://127.0.0.1:9090)), then choose **Devices → Add device**. Enter credentials only in the dashboard. The plugin saves your settings in `~/.mikrotik-mcp/plugin.json`. See [client setup](docs/content/docs/guides/connecting-clients.md#install-the-plugin) to reuse an existing configuration.
+
+### Configure an MCP client manually
+
 Install [Bun](https://bun.sh) (the project pins its tested version in `package.json`), then:
 
 ```sh

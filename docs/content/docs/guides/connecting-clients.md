@@ -28,7 +28,8 @@ MCP process. **Shared** means it connects to an already running service.
 | [Cursor](#cursor)                                                   | Shared HTTP                      | `.cursor/mcp.json`                 |
 | [VS Code / GitHub Copilot](#vs-code-and-github-copilot)             | Shared HTTP                      | MCP: Add Server                    |
 | [GitHub Copilot CLI](#github-copilot-cli)                           | Shared HTTP                      | `/mcp add`                         |
-| [Gemini CLI](#gemini-cli)                                           | Shared HTTP                      | `.gemini/settings.json`            |
+| [Gemini CLI](#gemini-cli)                                           | Extension or shared HTTP         | `gemini extensions install`        |
+| [Antigravity CLI](#antigravity-cli)                                 | Local plugin                     | `agy plugin install`               |
 | [Qwen Code](#qwen-code)                                             | Shared HTTP                      | `qwen mcp add`                     |
 | [Windsurf / Devin Desktop and CLI](#windsurf-and-devin-desktop)     | Shared HTTP                      | Customize → MCPs                   |
 | [JetBrains AI Assistant / Junie](#jetbrains-ai-assistant-and-junie) | Shared HTTP or local stdio       | AI Assistant → MCP                 |
@@ -48,6 +49,55 @@ MCP process. **Shared** means it connects to an already running service.
 | [Open WebUI](#open-webui)                                           | Shared HTTP from its backend     | Admin → Integrations               |
 | [Devin Cloud](#devin-cloud)                                         | Remote HTTP                      | Customize → MCPs                   |
 | [Other MCP clients](#other-mcp-clients)                             | stdio or Streamable HTTP         | Client-specific MCP settings       |
+
+## Install the plugin
+
+Codex, Claude Code, Gemini CLI, Antigravity and Cursor can load the server and its RouterOS skill together.
+Follow the [plugin installation commands](https://github.com/mikrotik-mcp/mikrotik-mcp#install-the-plugin).
+Use one registration per client to avoid duplicate tools. Install [Bun](https://bun.sh)
+and make sure `bun` is on the client's `PATH`. The plugin uses `bun x` to run
+`@usex/mikrotik-mcp@latest`. If the client times
+out during the download, reconnect once Bun finishes.
+
+1. Ask for the MikroTik dashboard link. The server starts alongside the plugin
+   and listens only on `127.0.0.1`. If port 9090 is busy, use the actual link
+   returned by `list_mikrotik_devices`. Keep the client running while using it.
+2. Open **Devices → Add device**. Enter the router address and credentials
+   locally, then save. Use an account with only the permissions you need.
+   The plugin loads `~/.mikrotik-mcp/plugin.json` on subsequent launches.
+3. Ask the assistant to list your devices. Verify the target before making changes.
+   Text search works immediately. You can enable local embedding models under
+   **Memory → Models & indexes**.
+
+To use an existing [device file](/docs/guides/multi-device), set
+`MIKROTIK_CONFIG_FILE` to its absolute path in the client's environment before
+launch. Dashboard edits write to that file. Set `MIKROTIK_DASHBOARD__PORT` to
+prefer a different port. The plugin ignores project `.env` files. For several
+clients sharing schedules and an approval queue, use the
+[shared service](/docs/guides/shared-service).
+
+To load the plugin manifests from a checkout, run the commands for your client
+from the repository root. These manifests also use the published `latest` tag.
+
+```sh
+# Codex
+codex plugin marketplace add "$PWD"
+codex plugin add mikrotik-mcp@mikrotik-mcp
+
+# Claude Code
+claude plugin marketplace add "$PWD"
+claude plugin install mikrotik-mcp@mikrotik-mcp
+
+# Gemini CLI
+gemini extensions install "$PWD"
+
+# Antigravity CLI
+agy plugin install "$PWD"
+
+# Cursor on macOS or Linux
+mkdir -p "$HOME/.cursor/plugins/local"
+ln -s "$PWD/plugins/mikrotik-mcp" "$HOME/.cursor/plugins/local/mikrotik-mcp"
+```
 
 ## Prepare once
 
@@ -296,7 +346,29 @@ supply the local launch command instead. The CLI has its own server setup; do no
 assume a VS Code workspace entry has registered it.
 [Official Copilot CLI instructions](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers).
 
+### Antigravity CLI
+
+Install the RouterOS skill and local server with the [Antigravity CLI](https://antigravity.google/docs/plugins/?tab=cli).
+
+```sh
+agy plugin install https://github.com/mikrotik-mcp/mikrotik-mcp
+```
+
+Run `agy plugin list` to check that `mikrotik-mcp` is enabled. Start a new session
+and ask for the [local dashboard link](#install-the-plugin).
+
 ### Gemini CLI
+
+Install the [Gemini CLI extension](https://geminicli.com/docs/extensions/) to start the local server and dashboard.
+
+```sh
+gemini extensions install https://github.com/mikrotik-mcp/mikrotik-mcp
+```
+
+Run `gemini extensions list` to verify installation, then start a new session
+and ask for the [local dashboard link](#install-the-plugin).
+
+#### Connect to an existing shared server instead
 
 Merge into `~/.gemini/settings.json`, or `.gemini/settings.json` for the project:
 

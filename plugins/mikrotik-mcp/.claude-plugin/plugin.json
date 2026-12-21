@@ -1,0 +1,14 @@
+{
+  "name": "mikrotik-mcp",
+  "version": "7.16.0",
+  "description": "Inspect MikroTik routers, diagnose network problems and manage RouterOS through MCP.",
+  "author": {
+    "name": "Ali Torki",
+    "email": "ali_4286@live.com",
+    "url": "https://github.com/ali-master"
+  },
+  "homepage": "https://mikrotik-mcp.usestrict.dev/docs",
+  "repository": "https://github.com/mikrotik-mcp/mikrotik-mcp.git",
+  "license": "MIT",
+  "keywords": ["mikrotik", "routeros", "mcp", "networking"]
+}

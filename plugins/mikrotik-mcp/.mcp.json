@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "bun",
+      "startup_timeout_sec": 300,
+      "args": [
+        "x",
+        "--bun",
+        "--package",
+        "@usex/mikrotik-mcp@latest",
+        "mikrotik-mcp",
+        "serve",
+        "--transport",
+        "stdio",
+        "--plugin",
+        "--dashboard",
+        "--dashboard-host",
+        "127.0.0.1"
+      ],
+      "env_vars": ["MIKROTIK_CONFIG_FILE", "MIKROTIK_DASHBOARD__PORT"],
+      "env": {
+        "BUN_OPTIONS": "--no-env-file"
+      }
+    }
+  }
+}

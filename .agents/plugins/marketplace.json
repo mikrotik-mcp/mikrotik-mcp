@@ -1,0 +1,20 @@
+{
+  "name": "mikrotik-mcp",
+  "interface": {
+    "displayName": "MikroTik MCP"
+  },
+  "plugins": [
+    {
+      "name": "mikrotik-mcp",
+      "source": {
+        "source": "local",
+        "path": "./plugins/mikrotik-mcp"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
