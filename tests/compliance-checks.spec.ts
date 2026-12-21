@@ -415,3 +415,43 @@ describe("RouterOS compliance engine", () => {
     expect(computeScore([])).toMatchObject({ percentage: 100, grade: "A+" });
   });
 });
+test.each([
+  [87, "B+"],
+  [80, "B-"],
+  [70, "C"],
+] as const)("grades %i percent at the exact boundary", (percentage, grade) => {
+  const checks = Array.from({ length: 100 }, (_, i) => ({
+    check: ALL_CHECKS[0]!,
+    result: { status: i < percentage ? ("pass" as const) : ("fail" as const), label: "check" },
+  }));
+  expect(computeScore(checks)).toMatchObject({ percentage, grade });
+});
+test.each(["yes", "no"])("handles sparse management settings with disabled=%s", (disabled) => {
+  const s = hardened();
+  s.services = ["winbox", "ssh", "www-ssl"].map((name) => ({ name, disabled }));
+  s.services.push({ name: "api" }, { name: "api-ssl", disabled });
+  s.ssh["forwarding-enabled"] = "local";
+  s.snmp = "enabled: yes";
+  s.users = [{ name: "admin", disabled }];
+  s.snmpCommunity = disabled === "yes" ? [] : [{}, { name: "lab", security: "private" }];
+  s.firewallFilter = [
+    { chain: "input" },
+    { chain: "forward" },
+    { chain: "input", action: "reject" },
+  ];
+  s.socks =
+    s.proxy =
+    s.macServer =
+    s.macWinbox =
+    s.discoverySettings =
+    s.pptpServer =
+    s.bandwidthServer =
+    s.ntpClient =
+      "";
+  const r = runComplianceAudit(s);
+  expect(r.skipCount).toBeGreaterThanOrEqual(8);
+  expect(
+    r.evaluatedChecks.find((c) => c.result.label.includes("SSH forwarding enabled"))?.result.status,
+  ).toBe("warn");
+  expect(r.totalChecks).toBe(r.failCount + r.warnCount + r.skipCount + r.passCount);
+});

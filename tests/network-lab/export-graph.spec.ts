@@ -27,3 +27,32 @@ test("typed list references distinguish address families and interface groups", 
   expect(nodes[3].requires).toEqual(["Interface · ether1"]);
   expect(() => exportGraph("/system script add name=example")).toThrow("No supported");
 });
+
+test("gateway references retain route tables and peer interfaces only", () => {
+  const { nodes } = exportGraph(`/interface
+add name=wg type=wireguard
+add name=wan
+/interface list
+add name=outside
+/interface wireguard peers
+add interface=wg public-key=private
+/ip route
+add gateway=10.0.0.1@backup,wan
+add blackhole=yes
+/ip firewall custom
+add name=unknown`);
+  expect(nodes.find((n) => n.kind === "WireGuard peer")?.requires).toEqual(["Interface · wg"]);
+  expect(nodes.find((n) => n.kind === "IPv4 route")?.requires).toEqual([
+    "Table · backup",
+    "Interface · wan",
+  ]);
+  expect(JSON.stringify(nodes)).not.toContain("private");
+});
+test("oversized exports and object graphs have explicit bounds", () => {
+  expect(() => exportGraph("x".repeat(500001))).toThrow("500 KB");
+  expect(() =>
+    exportGraph(
+      `/interface\n${Array.from({ length: 201 }, (_, i) => `add name=eth${i}`).join("\n")}`,
+    ),
+  ).toThrow("200 objects");
+});

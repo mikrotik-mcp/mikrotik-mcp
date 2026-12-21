@@ -138,3 +138,38 @@ describe("read-only root-cause tool handlers", () => {
     expect(command.mock.calls.every(([text]) => /print/.test(text))).toBe(true);
   });
 });
+test.each(["192.0.2.5", "router.test"])(
+  "diagnoses %s from mixed v6/v7 rows with incomplete neighbors",
+  async (target) => {
+    const legacy = target === "router.test";
+    command.mockImplementation(async (text) => {
+      if (text.startsWith("/ping")) return "sent=5 received=0 packet-loss=100%";
+      if (text.includes("resource print"))
+        return "cpu-load: 80%\ntotal-memory: 100MiB\nfree-memory: 20MiB";
+      if (text.startsWith(":put")) return "1.1.1.1";
+      if (text.startsWith("[:resolve")) return "";
+      if (text.includes("bgp session") && legacy) return "";
+      const rows = text.includes("route print")
+        ? "0 As dst-address=0.0.0.0/0 gateway=192.0.2.1"
+        : text.includes("firewall filter")
+          ? "0 chain=forward src-address=1.1.1.1 dst-address=192.0.2.5 action=reject packets=42 protocol=tcp dst-port=80 comment=blocked"
+          : text.includes("/interface")
+            ? "0 name=wan type=gre mtu=1500 clamp-tcp-mss=no last-link-down-time=yesterday running=false disabled=false public-key=abc interface=wg endpoint-address=192.0.2.2"
+            : text.includes("/log")
+              ? "0 time=01:02:03 topics=warning message=failed\n1 topics=critical message=denied"
+              : "0 name=peer address=192.0.2.5 state=down router=peer interface=lan mac-address=00:00:00:00:00:01 remote-address=192.0.2.10 complete=false dynamic=true\n1 neighbor-id=second remote.address=192.0.2.3 established=false";
+      return `${rows}\n9 comment=partial`;
+    });
+    const text = await handler("diagnose", { target });
+    expect(text).toContain("Default route present");
+    expect(text).toContain("80%");
+    expect(text).not.toContain("undefined");
+    expect(command.mock.calls.some(([cmd]) => cmd.includes("bgp peer"))).toBe(legacy);
+  },
+);
+test("six firewall events trigger the correlation warning", async () => {
+  command.mockResolvedValue(
+    Array.from({ length: 6 }, (_, i) => `${i} topics=firewall message=dropped`).join("\n"),
+  );
+  expect(await handler("correlate_events", { limit: 10 })).toContain("High firewall activity");
+});

@@ -66,3 +66,35 @@ test("enforces complexity cap instead of treating partial checking as proof", ()
     }).reason,
   ).toContain("limit");
 });
+
+test.each([
+  "/ip route\nadd gateway=wan",
+  "/ip firewall filter\nset disabled=yes",
+  `/ip firewall filter\n${"add chain=forward action=drop\n".repeat(257)}`,
+  ...[
+    "dst-port=abc",
+    "src-port=70000",
+    "port=10-4",
+    "dst-address=192.168.1.3-192.168.1.2",
+    "dst-address=invalid-192.168.1.2",
+    "dst-address=192.168.1.1-invalid",
+    "dst-address=192.168.1.1-2-3",
+    "dst-address=10.1.1.1/33",
+  ].map((field) => `/ip firewall filter\nadd chain=forward action=drop ${field}`),
+  "/ip firewall address-list\nadd list=unknown\n/ip firewall filter\nadd chain=forward action=drop dst-address-list=unknown",
+])("declines incomplete, excessive or impossible rule sets (case %#)", (config_text) => {
+  expect(verifyPolicy({ ...base, config_text }).status).toBe("unknown");
+});
+test("finds the first destination in a static range after excluding disabled rules", () => {
+  const r = verifyPolicy({
+    ...base,
+    config_text: `/ip firewall address-list
+add list=servers address=192.168.1.20-192.168.1.27
+/ip firewall filter
+add chain=forward action=accept disabled=yes
+add chain=forward action=accept dst-address-list=servers
+add chain=forward action=drop`,
+  });
+  expect(r.status).toBe("violated");
+  expect(r.witness?.dstAddress).toBe("192.168.1.20");
+});

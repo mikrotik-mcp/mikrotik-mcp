@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import { MikrotikConfigSchema } from "../../src/config";
 import { getConfig, setConfig } from "../../src/core/runtime";
 import { installAccessPolicy } from "../../src/core/access";
-import { diagnoseInternet, comparePaths } from "../../src/home/read";
+import { comparePaths, diagnoseInternet } from "../../src/home/read";
 import { homeRoutes } from "../../src/observability/home-routes";
-import type { PolicyPlan, HomeClient } from "../../src/home/model";
-import { previewPolicy, applyPolicy, undoPolicy } from "../../src/home/policies";
+import type { HomeClient, PolicyPlan } from "../../src/home/model";
+import { applyPolicy, previewPolicy, undoPolicy } from "../../src/home/policies";
 
 const state = vi.hoisted(() => ({
   plans: new Map<string, PolicyPlan>(),
@@ -259,4 +259,107 @@ describe("home service and HTTP safety", () => {
     expect(r.clients.filter((c: HomeClient) => !c.acknowledged)).toHaveLength(1);
     expect((await (await request("?device=other")).json()).clients).toEqual([]);
   });
+});
+
+test.each([-80, -50])(
+  "diagnosis ties a %d dBm reading to its DHCP client and queue",
+  async (signal) => {
+    state.read.mockImplementation(async (c: string) => {
+      if (c.includes("registration-table")) return `0 mac-address=${input.mac} signal=${signal}`;
+      if (c.startsWith("/queue simple"))
+        return "0 name=other target=10.1.0.1\n1 name=laptop target=192.168.88.10/32 max-limit=1M/2M\n2 name=extra target=192.168.88.10";
+      if (c.includes("/system resource"))
+        return "cpu-load: 4\nfree-memory: 50MiB\ntotal-memory: 100MiB";
+      if (c.startsWith("/ping")) return "sent=5 received=4";
+      return fixture(c);
+    });
+    const r = await diagnoseInternet({ client: "192.168.88.10" }, ctx);
+    expect(r.findings.find((f) => f.area === "Wi-Fi")?.state).toBe(
+      signal < -70 ? "suspected" : "observed",
+    );
+    expect(r.findings.some((f) => f.detail.includes("1M/2M"))).toBe(true);
+    expect(r.findings.some((f) => f.title.includes("headroom"))).toBe(true);
+    expect(
+      (await comparePaths({ target: "1.1.1.1", goal: "download", tables: ["fiber"] }, ctx))
+        .explanation,
+    ).toContain("not inferred");
+  },
+);
+test.each([0, 5])(
+  "priority policy verifies the correct immediate or delayed state (%i minutes)",
+  async (startInMinutes) => {
+    state.read.mockImplementation(async (c: string) => {
+      if (c.startsWith("/queue simple print")) {
+        const active = state.read.mock.calls.some(([cmd]) => cmd.startsWith("/queue simple set"));
+        return `0 name=house target=192.168.88.0/24 max-limit=40M/180M\n1 name=laptop target=192.168.88.10/32 parent=house max-limit=10M/20M priority=${
+          active && !startInMinutes ? "1/1" : "8/8"
+        }`;
+      }
+      return fixture(c);
+    });
+    const p = await previewPolicy({ ...input, action: "priority", startInMinutes }, ctx);
+    const plan = await applyPolicy(p.id, true, ctx);
+    expect(plan.status).toBe(startInMinutes ? "scheduled" : "active");
+    expect(plan.queueBefore?.priority).toBe("8/8");
+  },
+);
+test.each([true, false])(
+  "route policy verifies the exact target mark before commit (correct=%s)",
+  async (correct) => {
+    const p = await previewPolicy({ ...input, action: "route", table: "fiber" }, ctx);
+    const tag = `mcp-home-${p.id}`;
+    state.read.mockImplementation(async (c: string) => {
+      if (
+        c.startsWith("/ip firewall mangle print") &&
+        state.read.mock.calls.some(([cmd]) => cmd.startsWith("/ip firewall mangle add"))
+      )
+        return `0 comment=${tag} chain=prerouting action=mark-routing src-address-list=${tag}-end src-mac-address=${input.mac} new-routing-mark=${correct ? "fiber" : "wrong"} dst-address-type=!local dst-address-list=!${tag}-local`;
+      return fixture(c);
+    });
+    if (correct) expect((await applyPolicy(p.id, true, ctx)).status).toBe("active");
+    else {
+      await expect(applyPolicy(p.id, true, ctx)).rejects.toThrow("targeting");
+      expect(state.rollback).toHaveBeenCalled();
+    }
+  },
+);
+test("rejects overlapping policies and verifies undo before marking it complete", async () => {
+  const p = await previewPolicy(input, ctx);
+  const other = await previewPolicy(input, ctx);
+  await expect(undoPolicy(p.id, true, ctx)).rejects.toThrow("No applied");
+  await applyPolicy(p.id, true, ctx);
+  await expect(applyPolicy(other.id, true, ctx)).rejects.toThrow("previous policy");
+  state.active = true;
+  await expect(undoPolicy(p.id, true, ctx)).rejects.toThrow("active Safe Mode");
+  state.active = false;
+  state.enable.mockResolvedValueOnce("busy");
+  await expect(undoPolicy(p.id, true, ctx)).rejects.toThrow("acquire");
+  state.read
+    .mockResolvedValueOnce("")
+    .mockImplementation(async (c: string) =>
+      c.includes("print count-only where comment=") ? "1" : fixture(c),
+    );
+  await expect(undoPolicy(p.id, true, ctx)).rejects.toThrow("cleanup");
+  state.read.mockImplementation(async (c: string) => fixture(c));
+  state.commit.mockResolvedValueOnce({ ok: false });
+  await expect(undoPolicy(p.id, true, ctx)).rejects.toThrow("commit");
+  await undoPolicy(p.id, true, ctx);
+  state.enable.mockClear();
+  expect((await undoPolicy(p.id, true, ctx)).status).toBe("undone");
+  expect(state.enable).not.toHaveBeenCalled();
+});
+test.each([
+  ["/system scheduler print count-only", "Router-side expiry"],
+  ["/ip firewall address-list print count-only", "Expiry marker"],
+])("missing expiry evidence in %s rolls back", async (path, reason) => {
+  const p = await previewPolicy(input, ctx);
+  state.read.mockImplementation(async (c: string) => (c.startsWith(path) ? "0" : fixture(c)));
+  await expect(applyPolicy(p.id, true, ctx)).rejects.toThrow(reason);
+  expect(state.rollback).toHaveBeenCalled();
+});
+test("refuses ambiguous FastTrack and unparseable lease data", async () => {
+  state.read.mockResolvedValueOnce("unknown");
+  await expect(previewPolicy(input, ctx)).rejects.toThrow("FastTrack");
+  state.read.mockResolvedValueOnce("0").mockResolvedValueOnce("unparseable text");
+  await expect(previewPolicy(input, ctx)).rejects.toThrow();
 });

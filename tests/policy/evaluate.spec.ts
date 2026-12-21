@@ -11,7 +11,13 @@
 import { describe, expect, test } from "vite-plus/test";
 import { evaluatePolicies, evaluatePolicy, matchRecords } from "../../src/policy/evaluate";
 import { parseExport } from "../../src/policy/parse";
-import { explainFinding, renderJson, renderMarkdown, renderSarif } from "../../src/policy/report";
+import {
+  renderReport,
+  explainFinding,
+  renderJson,
+  renderMarkdown,
+  renderSarif,
+} from "../../src/policy/report";
 import { validatePolicyDocument, validatePolicyText } from "../../src/policy/schema";
 import type { Policy } from "../../src/policy/schema";
 
@@ -494,6 +500,46 @@ describe("reports", () => {
   ].map((p, i) => ({ ...p, id: i === 0 ? "no-bare-input-accept" : "ssh-strong-crypto" }));
 
   const report = evaluatePolicies(RULES, CONFIG, { device: "edge-01", ts: 1_700_000_000_000 });
+  test("snapshot-level findings share a SARIF rule and use line one when no record exists", () => {
+    const base = {
+      ...report.findings.find((f) => f.status === "fail")!,
+      description: undefined,
+      remediation: undefined,
+      tags: [],
+      device: undefined,
+      evidence: undefined,
+      line: undefined,
+    };
+    const findings = [
+      base,
+      { ...base, line: 4 },
+      { ...base, ruleId: "high", severity: "high" as const },
+      { ...base, ruleId: "medium", severity: "medium" as const },
+      { ...base, ruleId: "low", severity: "low" as const },
+    ];
+    const snapshot = {
+      ...report,
+      device: undefined,
+      findings,
+      summary: { ...report.summary, notApplicable: 1 },
+    };
+    const run = JSON.parse(renderSarif(snapshot)).runs[0];
+    expect(run.tool.driver.rules).toHaveLength(4);
+    expect(run.results.map((r: { level: string }) => r.level)).toEqual([
+      "error",
+      "error",
+      "error",
+      "warning",
+      "note",
+    ]);
+    expect(run.results[0].locations[0].physicalLocation).toMatchObject({
+      artifactLocation: { uri: "device.rsc" },
+      region: { startLine: 1 },
+    });
+    expect(renderMarkdown(snapshot)).toContain("not applicable");
+    expect(explainFinding(base)).toContain("(snapshot)");
+    expect(renderReport(snapshot, "json")).toBe(renderJson(snapshot));
+  });
 
   test("the score counts RULES, not findings", () => {
     // One rule fails (on one of three records), one passes → 50%.

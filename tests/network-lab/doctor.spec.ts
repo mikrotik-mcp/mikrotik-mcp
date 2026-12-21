@@ -24,3 +24,18 @@ test("only string policy names contribute to script permissions", () => {
   ]);
   expect(r[0].issues[0]).toContain("Policy");
 });
+
+test("doctor distinguishes missing source from clean code and flags risky syntax separately", () => {
+  const inspections = inspectScripts([{ name: "none" }, { name: "clean", source: ":put 1" }]);
+  expect(doctor.run({ inspections }).rows.map((row) => row[2])).toEqual([null, 0]);
+  const result = doctor.run({
+    script: ':put "a\\"b"\n:while (true) do={ :execute "x" }\n/ping 192.0.2.1\n}\n:put "oops',
+    permissions: [],
+  });
+  for (const issue of ["Dynamic", "Loop", "Policy", "Syntax"])
+    expect(result.rows.some((r) => r.includes(issue))).toBe(true);
+  expect(
+    doctor.run({ script: ":while (true) do={ :delay 1s; /ping 192.0.2.1 }", permissions: ["test"] })
+      .rows,
+  ).toHaveLength(0);
+});

@@ -128,3 +128,34 @@ test("finding explanation and SARIF export use the most recent stored report", a
   expect(sarif).toContain("2.1.0");
   expect(sarif).toContain("lab.rsc");
 });
+vi.mock("../src/snapshots/store", () => ({
+  openSnapshotStore: async () => ({
+    get: (id: string) => (id === "saved" ? { device: "lab", body: exportText } : null),
+  }),
+}));
+test("snapshot policy checks resolve device-specific findings with no live read", async () => {
+  expect(await tool("check_policy_snapshot").handler({}, ctx)).toContain("Provide");
+  expect(await tool("check_policy_snapshot").handler({ snapshot_id: "missing" }, ctx)).toContain(
+    "No snapshot",
+  );
+  expect(
+    await tool("check_policy_snapshot").handler({ snapshot_id: "saved", device: "lab" }, ctx),
+  ).toContain("lab");
+  expect(
+    await tool("explain_policy_finding").handler({ device: "lab", rule_id: "ssh-strong" }, ctx),
+  ).toContain("occurrence");
+  expect(
+    await tool("export_policy_report").handler({ device: "lab", format: "sarif" }, ctx),
+  ).toContain("ssh-strong");
+  expect(command).not.toHaveBeenCalled();
+});
+test("empty filters and empty exports are reported separately", async () => {
+  expect(await tool("list_policies").handler({ tag: "missing", severity: "low" }, ctx)).toContain(
+    "no rules match",
+  );
+  command.mockResolvedValueOnce("");
+  expect(await tool("run_policy_check").handler({}, ctx)).toContain("empty export");
+  expect(await tool("run_policy_check").handler({ tag: "missing" }, ctx)).toContain(
+    "No rules carry",
+  );
+});

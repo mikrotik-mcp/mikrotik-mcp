@@ -7,10 +7,12 @@
  * answers that look right on a simple config and are wrong on exactly the ones
  * people ask about.
  */
+import { matchAddress, matchPort, parseIp } from "../../src/sim/ip";
+import { ruleMatches, traverseChain } from "../../src/sim/firewall";
+import { addressMatches, diffTraces, renderTrace, tracePacket } from "../../src/sim/trace";
 import { describe, expect, test } from "vite-plus/test";
 import { buildModel } from "../../src/sim/model";
 import type { SimPacket } from "../../src/sim/firewall";
-import { diffTraces, renderTrace, tracePacket } from "../../src/sim/trace";
 
 const CONFIG = `/interface list
 add name=LAN
@@ -169,7 +171,7 @@ add action=dst-nat chain=dstnat dst-address=203.0.113.10 protocol=tcp dst-port=8
     expect(dropped.verdict).toBe("drop");
     // A dropped packet never reaches srcnat.
     expect(dropped.nat.some((n) => n.stage === "srcnat")).toBe(false);
-    void model;
+    expect(trace(model, blocked).nat.at(-1)?.stage).toBe("srcnat");
   });
 
   test("a redirect sends the packet to the router, changing the chain to input", () => {
@@ -293,4 +295,127 @@ describe("rendering and diffing", () => {
     expect(diff.changed).toBe(false);
     expect(diff.summary).toContain("no change");
   });
+});
+
+test("partial exports retain discard routes, disabled addresses and deduplicated route sources", () => {
+  const model = buildModel(`/ip address
+set disabled=yes
+add interface=missing
+add address=10.0.0.1/24
+add address=10.1.0.1/24 interface=off disabled=yes
+/ip route
+set distance=2
+add gateway=ether1 distance=bad
+add dst-address=10.2.0.0/16 unreachable=yes
+add dst-address=10.3.0.0/16 prohibit=yes
+add dst-address=::/0
+add dst-address=bad
+/ip dhcp-client
+set disabled=yes
+add interface=wan disabled=yes
+add interface=ether1
+add interface=ether1
+/routing ospf instance
+add name=main
+/interface list member
+set list=lan
+add interface=lan
+add list=lan
+/ip firewall address-list
+set list=test
+add list=test
+add list=test address=10.0.0.1 disabled=yes
+/ip firewall filter
+add comment=fragment
+/ip firewall raw
+set disabled=yes`);
+  expect(model.dynamicRouteSources).toEqual(["DHCP client on ether1", "OSPF"]);
+  expect(model.addressLists.size).toBe(0);
+  expect(model.interfaceLists.size).toBe(0);
+  expect(model.routes.map((r) => r.kind)).toEqual(["static", "unreachable", "prohibit"]);
+  expect(renderTrace(trace(model))).toContain("unmodelled");
+});
+test.each([
+  "dst-address-list=dns",
+  "dst-port=bad",
+  "port=bad",
+  "out-interface-list=missing",
+  "connection-nat-state=srcnat",
+  "connection-nat-state=unknown",
+])("unsupported or unresolved %s remains unknown", (field) => {
+  const model = buildModel(
+    `/ip firewall address-list\nadd list=dns address=host.invalid\n/ip firewall filter\nadd chain=forward action=drop ${
+      field
+    }`,
+  );
+  expect(ruleMatches(model, model.filter[0], packet()).result).toBe("unknown");
+});
+test("malformed addresses, ranges and missing ports are never positive matches", () => {
+  expect(addressMatches("bad", "0.0.0.0/0")).toBe(false);
+  expect(parseIp("300.0.0.1")).toBeNull();
+  for (const range of ["", "bad-1.1.1.1", "1.1.1.1-bad"]) expect(matchAddress(1, range)).toBeNull();
+  for (const range of [",", "bad-2", "1-bad"]) expect(matchPort(10, range)).toBeNull();
+  for (const field of ["src-address=10.0.0.0/8", "src-address-list=lan"]) {
+    const m = buildModel(
+      `/ip firewall address-list\nadd list=lan address=10.0.0.1\n/ip firewall filter\nadd chain=forward action=drop ${
+        field
+      }`,
+    );
+    expect(ruleMatches(m, m.filter[0], packet({ srcAddress: "bad" })).result).toBe("unknown");
+  }
+});
+test("empty chains return and recursive jumps are bounded", () => {
+  for (const extra of ["", " jump-target=forward"]) {
+    const m = buildModel(`/ip firewall filter\nadd chain=forward action=jump${extra}`);
+    expect(traverseChain(m, m.filter, "forward", packet()).verdict).toBe(
+      extra ? "unknown" : "accept",
+    );
+  }
+  const model = buildModel(
+    "/ip firewall mangle\nadd chain=prerouting action=accept connection-mark=no-mark",
+  );
+  expect(traverseChain(model, model.mangle, "prerouting", packet(), "mangle").verdict).toBe(
+    "accept",
+  );
+  expect(ruleMatches(model, model.mangle[0], packet({ connectionMark: "changed" })).result).toBe(
+    false,
+  );
+});
+test("a translation can change the path without changing the verdict", () => {
+  const route =
+    "/ip address\nadd address=10.1.1.1/24 interface=wan\n/ip route\nadd gateway=10.1.1.2\n";
+  const before = trace(buildModel(route));
+  for (const rule of [
+    "action=src-nat",
+    "action=src-nat to-addresses=10.1.1.1",
+    "action=masquerade",
+  ]) {
+    const after = trace(buildModel(`${route}/ip firewall nat\nadd chain=srcnat ${rule}`));
+    expect(after.nat.at(-1)?.stage).toBe("srcnat");
+    expect(diffTraces(before, after)).toMatchObject({
+      changed: false,
+      divergedAt: before.steps.length,
+    });
+  }
+  for (const rule of [
+    "action=redirect",
+    "action=dst-nat to-addresses=10.1.1.10",
+    "action=dst-nat to-ports=444",
+    "action=dst-nat to-ports=bad",
+  ]) {
+    expect(
+      trace(buildModel(`${route}/ip firewall nat\nadd chain=dstnat ${rule}`)).steps.some(
+        (s) => s.chain === "dstnat",
+      ),
+    ).toBe(true);
+  }
+});
+test("mangle skips incomplete marks and reports unresolved next hops", () => {
+  const model = buildModel(`/ip firewall mangle
+add chain=prerouting action=log
+add chain=prerouting action=mark-routing
+add chain=prerouting action=mark-routing new-routing-mark=backup passthrough=no
+/ip route
+add gateway=192.0.2.1 routing-table=backup`);
+  expect(renderTrace(trace(model))).toContain("192.0.2.1");
 });

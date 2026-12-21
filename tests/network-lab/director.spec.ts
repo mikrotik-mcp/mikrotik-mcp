@@ -25,3 +25,28 @@ test("an unmeasured gateway cannot earn a preference", () => {
   expect(r.rows[0][2]).toBeNull();
   expect(r.rows[0][4]).toBe("Insufficient evidence");
 });
+
+test.each([
+  ["Upload", "North"],
+  ["Streaming", "East"],
+  ["Gaming", "North"],
+  ["Calls", "East"],
+])("ranks %s only where three complete samples exist", (workload, winner) => {
+  const incomplete = {
+    path: "unknown",
+    service: "Office",
+    at: director.example.asOf,
+    health: "pass",
+  };
+  const result = director.run({
+    ...director.example,
+    workload,
+    samples: [
+      incomplete,
+      ...(Array.isArray(director.example.samples) ? director.example.samples : []),
+      { ...incomplete, path: "also unknown" },
+    ],
+  });
+  expect(result.rows[0][0]).toBe(winner);
+  expect(result.rows.slice(-2).every((r) => r[4] === "Insufficient evidence")).toBe(true);
+});

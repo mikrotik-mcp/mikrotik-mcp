@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
+  fetchCommand,
+  startRoutingMonitor,
+  stopRoutingMonitor,
+  routingTick,
   createRouting,
   listRouting,
   previewRouting,
@@ -20,6 +24,7 @@ const mock = vi.hoisted(() => ({
   addresses: [] as Record<string, string>[],
   dns: [] as Record<string, string>[],
   commands: [] as string[],
+  retain: "",
   fail: false,
   commitOk: true,
   locks: new Set<string>(),
@@ -108,7 +113,16 @@ vi.mock("../../src/home/read", () => ({
     if (command.includes("get version")) return "7.24.2 (stable)";
     if (command.includes("get allow-remote-requests")) return "true";
     if (command.includes("count-only")) return "0";
-    if (command.includes(" add")) {
+    if (command.includes(" remove ")) {
+      const remaining = (r: Record<string, string>) => !r.comment || !command.includes(r.comment);
+      if (command.includes("mangle") && mock.retain !== "mangle")
+        mock.rules = mock.rules.filter(remaining);
+      if (command.includes("address-list") && mock.retain !== "addresses")
+        mock.addresses = mock.addresses.filter(remaining);
+      if (command.includes("dns static") && mock.retain !== "dns")
+        mock.dns = mock.dns.filter(remaining);
+    }
+    if (command.includes(" add ")) {
       if (mock.fail) throw new Error("Lost SSH response");
       if (command.includes("mangle")) mock.rules.push(parseRecords(`0 ${command}`).rows[0]);
       if (/^\/(ip|ipv6) firewall address-list/.test(command))
@@ -151,6 +165,7 @@ beforeEach(() => {
   mock.commands = [];
   mock.readOnly = false;
   mock.fail = false;
+  mock.retain = "";
   vi.clearAllMocks();
   mock.commit.mockResolvedValue({ ok: true });
 });
@@ -294,4 +309,74 @@ describe("service routing lifecycle", () => {
     ] = "all";
     await expect(previewRouting(p.id, "warp", false, ctx)).rejects.toThrow(/scope/);
   });
+});
+
+it.each(["", "mangle", "addresses", "dns"])(
+  "read-back catches residual owned records on wildcard removal (%s)",
+  async (retain) => {
+    const p = await createRouting(
+      { ...input, target: undefined, domain: "*.example.com", dnsLearningConfirmed: true },
+      ctx,
+    );
+    const first = await previewRouting(p.id, "main", false, ctx);
+    await applyRouting(p.id, first.plan!.id, true, ctx);
+    mock.retain = retain;
+    mock.addresses.push({ comment: "external", list: "other" });
+    mock.dns.push({ comment: "external", name: "other.example.test" });
+    const plan = await previewRouting(p.id, "main", true, ctx);
+    const result = applyRouting(p.id, plan.plan!.id, true, ctx);
+    if (retain) {
+      await expect(result).rejects.toThrow(/read-back|removal/);
+      expect(mock.rollback).toHaveBeenCalled();
+    } else {
+      expect(await result).toMatchObject({ state: "removed", activeTable: undefined });
+      expect(mock.addresses).toEqual([{ comment: "external", list: "other" }]);
+      expect(mock.dns).toEqual([{ comment: "external", name: "other.example.test" }]);
+    }
+  },
+);
+it("arming requires consent, a matching live policy, fresh probes and exclusive ownership", async () => {
+  const p = await createRouting(input, ctx);
+  await expect(armRouting(p.id, 10, false, ctx)).rejects.toThrow("Confirm");
+  await expect(armRouting(p.id, 61, true, ctx)).rejects.toThrow("minutes");
+  await expect(armRouting(p.id, 5, true, ctx)).rejects.toThrow("Apply");
+  const plan = await previewRouting(p.id, "main", false, ctx);
+  const active = await applyRouting(p.id, plan.plan!.id, true, ctx);
+  active.samples = input.tables.map((table) => ({
+    table,
+    at: Date.now(),
+    state: "pass" as const,
+    detail: "ok",
+  }));
+  mock.records.set(p.id, active);
+  expect((await armRouting(p.id, 5, true, ctx, true)).optimizeLatency).toBe(true);
+  const other = await createRouting({ ...input, name: "Other" }, ctx);
+  await expect(armRouting(other.id, 5, true, ctx)).rejects.toThrow("Only one");
+  try {
+    startRoutingMonitor();
+    startRoutingMonitor();
+    await Promise.all([routingTick(), routingTick()]);
+    expect(mock.locks.size).toBe(0);
+  } finally {
+    stopRoutingMonitor();
+  }
+  expect((await armRouting(p.id, 0, true, ctx)).armedUntil).toBeUndefined();
+});
+it("rejects malformed probe addresses, ports and source selection before constructing a command", () => {
+  for (const [ip, port, source] of [
+    ["bad", 443, "10.0.0.1"],
+    ["10.0.0.1", 443, "bad"],
+    ["10.0.0.1", 0, "10.0.0.2"],
+    ["10.0.0.1", 65536, "10.0.0.2"],
+  ] as const)
+    expect(() => fetchCommand(ip, "main", "example.com", "/", port, source)).toThrow();
+});
+it("failed Safe Mode acquisition leaves existing configuration untouched", async () => {
+  const p = await createRouting({ ...input, precedence: "before-existing" }, ctx);
+  const plan = await previewRouting(p.id, "main", false, ctx);
+  expect(plan.plan?.warnings?.join(" ")).toContain("precedence");
+  mock.enable.mockResolvedValueOnce("busy");
+  await expect(applyRouting(p.id, plan.plan!.id, true, ctx)).rejects.toThrow("acquire");
+  expect(mock.rules).toEqual([]);
+  expect(mock.rollback).not.toHaveBeenCalled();
 });

@@ -293,3 +293,75 @@ test("the tool only reads, never asks for a password, and says when there is not
   command.mockImplementation(async () => "");
   expect(await run()).toContain("no wireless interface and no CAPsMAN configuration");
 });
+test("legacy profiles with missing fields keep unresolved secrets explicit", () => {
+  const p = planWifiMigration(
+    [
+      {},
+      {
+        name: "guest",
+        "master-interface": "unmapped",
+        "security-profile": "old",
+        band: "unsupported",
+      },
+    ],
+    [{}, { name: "old", "authentication-types": "wpa-psk" }],
+    [{ interface: "unmapped", "mac-address": "AA:BB:CC:DD:EE:FF" }],
+  );
+  expect(p.commands.join(" ")).toContain("unmapped");
+  expect(fillSecrets({ commands: ["key=CHANGE-ME"], secretFor: [undefined] }, {}).missing).toEqual([
+    "?",
+  ]);
+});
+test("CAPsMAN preserves provisioning filters and flags manual certificate migration", () => {
+  const plan = planCapsmanMigration({
+    manager: { enabled: "yes", certificate: "site-ca" },
+    cap: { enabled: "yes", "discovery-interfaces": "lan", "caps-man-addresses": "192.0.2.1" },
+    configurations: [{}, { name: "staff", country: "Germany", "hide-ssid": "yes" }],
+    securities: [{}],
+    channels: [
+      {},
+      { name: "a", band: "unmapped", "control-channel-width": "20mhz" },
+      { name: "b", "control-channel-width": "20mhz", "extension-channel": "Ce" },
+    ],
+    datapaths: [{}, { name: "bridge", "local-forwarding": "yes" }],
+    provisioning: [
+      {},
+      {
+        action: "create-dynamic-enabled",
+        "master-configuration": "staff",
+        "slave-configurations": "guest",
+        "radio-mac": "02:00:00:00:00:01",
+        "identity-regexp": "east",
+        "common-name-regexp": "site",
+        comment: "lab",
+      },
+    ],
+  });
+  expect(plan.notes.join(" ")).toContain("site-ca");
+  for (const field of ["20/40mhz", "east", "site", "staff", "guest", "192.0.2.1"])
+    expect(plan.commands.join(" ")).toContain(field);
+});
+test("standalone and managed CAPs normalize registrations from legacy radio aliases", async () => {
+  const { normalizeCapsmanState, bandFromRow } = await import("../src/core/capsman-normalize");
+  const local: Record<string, string>[] = [{}, { "radio-mac": "a", frequency: "2412" }];
+  for (const interfaces of [undefined, local]) {
+    const state = normalizeCapsmanState({
+      path: "/interface wifi",
+      interfaces,
+      manager: {},
+      remoteCaps: [],
+      radios: [{}, { "cap-name": "site", "radio-mac": "a", frequency: "2412" }],
+      registrations: [{ radio: "a" }, { ap: "a" }, {}],
+      securityConfigs: [{}],
+      accessList: [],
+      resources: {},
+    });
+    expect(state.radios.find((r) => r.radioId === "a")).toMatchObject({
+      clientCount: 2,
+      band: "2ghz",
+    });
+  }
+  expect(
+    ["1", "2437", "36", "5180", "invalid", "20"].map((channel) => bandFromRow({ channel })),
+  ).toEqual(["2ghz", "2ghz", "5ghz", "5ghz", "unknown", "unknown"]);
+});
