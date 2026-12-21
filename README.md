@@ -4,6 +4,7 @@
   RouterOS management, diagnostics and evidence for your AI assistant.</p>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7C3AED.svg" /></a>
   <img alt="Bun runtime" src="https://img.shields.io/badge/runtime-Bun-06B6D4.svg" />
+  <a href="#test-coverage"><img alt="Unit test line coverage" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmikrotik-mcp%2Fmikrotik-mcp%2Fcoverage-badge%2Funit-lines.json" /></a>
   <a href="https://mikrotik-mcp.usestrict.dev/docs"><img alt="Documentation" src="https://img.shields.io/badge/docs-field%20guide-1F2937.svg" /></a>
 </div>
 
@@ -117,6 +118,12 @@ Read the [official documentation](https://mikrotik-mcp.usestrict.dev/docs) for i
 | [Portal Atlas](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal)     | [Architecture](https://mikrotik-mcp.usestrict.dev/docs/guides/architecture)                       |
 
 Only manage routers you are authorized to control. Use scoped credentials, review write operations and keep recoverable backups. Safe Mode and multi-device rollback have practical limits; they do not replace verification.
+
+## Test coverage
+
+The badge shows the percentage of executable lines in `src/` covered by Vitest on `master`. The [CI run summary](https://github.com/mikrotik-mcp/mikrotik-mcp/actions/workflows/ci.yml?query=branch%3Amaster) also shows how many additional lines the Bun integration tests cover. Download the **test-coverage** artifact for the per-file HTML report and LCOV data.
+
+Run `bun run test:coverage:report` locally and open `coverage/index.html` for unit coverage or `coverage/summary.md` for both suites. See [coverage scope and thresholds](.github/maintainers/development.md#coverage-reports).
 
 ## License
 

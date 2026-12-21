@@ -62,22 +62,26 @@ bun run test        # offline Vitest suite
 bun run test:types  # TypeScript 7: tsc --noEmit
 bun run test:bun    # native SQLite and WebSocket integration tests
 bun run test:coverage       # one-shot V8 report, no watch server
-bun run test:coverage:check # fails unless all four metrics exceed 90%
+bun run test:coverage:report # both suites and a combined summary, without a threshold
+bun run test:coverage:check # requires 90.01% for each Vitest metric
+bun run test:coverage:combined # requires more than 90% combined line coverage
 ```
 
-Current unit coverage includes all TypeScript under `src/`, including unimported
-files, but temporarily excludes `ui/` at the user's request. It excludes
-declaration-only `.d.ts` files. It does not include the
-separate Raycast extension, maintenance scripts or website assets. Reports are
-written to `coverage/index.html`, `coverage/coverage-summary.json` and
-`coverage/coverage-final.json`. Four workers and a 15-second per-test timeout
-allow for V8 instrumentation overhead; ordinary test settings are unchanged.
-The native Bun integration suite is verified separately, not merged into the
-V8 report: low SQLite implementation coverage here does not mean those native
-tests were skipped. The 90.01% gate is deliberately separate from reporting;
-it currently fails and must not be described as an achieved repository target.
-See [coverage audit](https://mikrotik-mcp.usestrict.dev/docs/archive/coverage-audit-2026-10-24) for the current
-source-only milestone and the earlier, separate combined-scope baseline.
+### Coverage reports
+
+Vitest measures TypeScript under `src/`, including files that no test imports.
+Declaration files, the dashboard UI, Raycast, scripts and the docs site are outside
+this scope. The HTML report, JSON summary and `coverage/lcov.info` describe the unit
+suite. The combined line count in `coverage/summary.md` adds only lines that Bun
+covered and Vitest missed in the same source file. Each line counts once.
+
+Linux CI runs both suites with coverage and keeps the `test-coverage` artifact
+for 14 days. The report does not enforce the optional local thresholds above.
+After both OS jobs pass on a push to `master`, a separate job updates
+`unit-lines.json` on the `coverage-badge` branch when the percentage changes.
+The [Shields.io endpoint](https://shields.io/badges/endpoint-badge) renders this
+small public file. The first run creates the branch with the built-in GitHub
+Actions token. Pull requests cannot publish badges.
 
 ## Building
 

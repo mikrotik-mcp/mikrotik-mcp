@@ -6,14 +6,15 @@ on:
   push:
     branches: [master, develop]
 
-# Least privilege: this workflow only reads the repo. Declared explicitly so it
-# stays read-only regardless of the repo/org default token permissions.
+# Tests and PRs stay read-only. Only the badge job on master can publish.
 permissions:
   contents: read
 
 jobs:
   verify:
     runs-on: ${{ matrix.os }}
+    outputs:
+      unit_badge: ${{ steps.coverage.outputs.badge }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,11 +36,26 @@ jobs:
       - name: Typecheck
         run: bun run test:types
 
-      - name: Test
-        run: bun run test
+      - name: Test on macOS
+        if: runner.os == 'macOS'
+        run: bun run test && bun run test:bun
 
-      - name: Test Bun-native persistence
-        run: bun run test:bun
+      - name: Test with coverage on Linux
+        id: coverage
+        if: runner.os == 'Linux'
+        run: |
+          bun run test:coverage:report
+          cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "badge=$(cat coverage/unit-lines.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Save coverage reports
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-coverage
+          path: coverage/
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Build
         run: bun run build
@@ -51,6 +67,40 @@ jobs:
           bun run gen
           git diff --exit-code -- schemas docs/content/docs/reference docs/content/docs/guides/config-schema.md docs/content/docs/guides/prompt-catalog.md \
             || (echo "::error::Generated files are stale. Run 'bun run gen' and commit the result." && exit 1)
+
+  coverage-badge:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: coverage-badge
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout: .github
+      - name: Publish the unit coverage badge
+        env:
+          BADGE: ${{ needs.verify.outputs.unit_badge }}
+        run: |
+          test -n "$BADGE"
+          # A slower run must not replace the badge for a newer push.
+          if [ "$(git ls-remote origin refs/heads/master | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "Skipping an outdated run."
+            exit 0
+          fi
+          if git ls-remote --exit-code origin refs/heads/coverage-badge; then
+            git fetch --depth=1 origin refs/heads/coverage-badge
+            git switch -c coverage-badge FETCH_HEAD
+          else
+            git switch --orphan coverage-badge
+          fi
+          printf '%s\n' "$BADGE" > unit-lines.json
+          git add -- unit-lines.json
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "ci: refresh unit coverage for ${GITHUB_SHA:0:8}"
+          git push origin HEAD:refs/heads/coverage-badge
 
   documentation:
     runs-on: ubuntu-latest
