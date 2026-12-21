@@ -2,9 +2,9 @@ name: ci
 
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [master, develop]
   push:
-    branches: [main, develop]
+    branches: [master, develop]
 
 # Least privilege: this workflow only reads the repo. Declared explicitly so it
 # stays read-only regardless of the repo/org default token permissions.
