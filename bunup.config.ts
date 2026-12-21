@@ -17,8 +17,8 @@ export default defineConfig([
     format: ["esm"],
     outDir: "dist",
     target: "bun",
-    // Keep public dependency types as imports; only runtime code is bundled.
-    dts: { resolve: false },
+    // Infer exported types across modules while keeping dependency types as imports.
+    dts: { resolve: false, inferTypes: true },
     clean: true,
     external,
     noExternal,
