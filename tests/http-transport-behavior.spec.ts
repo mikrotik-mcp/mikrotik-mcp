@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { McpServerSettingsSchema } from "../src/config";
 import { runHttp } from "../src/transport/http";
@@ -271,4 +272,36 @@ test("1,000 requests with random unknown session ids create nothing and keep mem
   expect((await request("/mcp", inSession("session-1"))).status).toBe(202);
   // The old code built a full server per request: several megabytes each.
   expect(grown).toBeLessThan(20 * 1024 * 1024);
+});
+
+test("protected discovery, bearer challenges and per-principal rate limits precede transport creation", async () => {
+  const secret = "local-test-secret";
+  await runHttp(
+    options({
+      auth: {
+        enabled: true,
+        hs256Secret: secret,
+        rateLimitMax: 1,
+        authorizationServer: "https://auth.invalid",
+      },
+    }),
+  );
+  expect(await (await request("/.well-known/oauth-protected-resource")).json()).toMatchObject({
+    authorization_servers: ["https://auth.invalid"],
+  });
+  expect((await request("/mcp", initialize())).status).toBe(401);
+  expect(state.connections).toBe(0);
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const body = `${encode({ alg: "HS256" })}.${encode({
+    sub: "lab",
+    exp: Math.floor(Date.now() / 1000) + 600,
+  })}`;
+  const authorization = `Bearer ${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
+  expect((await request("/mcp", initialize({ authorization }))).status).toBe(202);
+  expect((await request("/mcp", initialize({ authorization }))).status).toBe(429);
+  expect(state.connections).toBe(1);
+});
+test("HTTP Veyr requests require authentication on loopback", async () => {
+  await runHttp(options());
+  expect((await request("/api/veyr/status")).status).toBe(403);
 });

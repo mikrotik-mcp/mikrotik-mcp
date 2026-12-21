@@ -141,3 +141,48 @@ test("a stalled forwarded channel yields to the next address on the same bastion
   expect(late.destroy).toHaveBeenCalledOnce();
   client.disconnect();
 });
+
+test("disconnected clients reject commands, file access and terminal requests", async () => {
+  const c = new MikroTikSSHClient({ host: "offline.invalid", username: "test" });
+  for (const op of [
+    () => c.run("/system resource print"),
+    () => c.shell(),
+    () => c.sftp(),
+    () => c.downloadFile("none"),
+  ]) {
+    await expect(op()).rejects.toThrow("Not connected");
+  }
+});
+test("interactive transports surface subsystem errors and preserve explicit terminal geometry", async () => {
+  const c = new MikroTikSSHClient({
+    host: "edge.invalid",
+    username: "test",
+    privateKey: "fixture",
+    keyPassphrase: "test",
+  });
+  expect(await c.connect()).toBe(true);
+  const channel = new EventEmitter();
+  const driver = Object.assign(state.made[0], { sftp: vi.fn(), shell: vi.fn() });
+  driver.sftp
+    .mockImplementationOnce((cb) => cb(new Error("disabled")))
+    .mockImplementationOnce((cb) => cb(undefined, channel));
+  driver.shell
+    .mockImplementationOnce((_opts, cb) => cb(new Error("disabled")))
+    .mockImplementationOnce((_opts, cb) => cb(undefined, channel));
+  await expect(c.sftp()).rejects.toThrow("disabled");
+  expect(await c.sftp()).toBe(channel);
+  await expect(c.shell()).rejects.toThrow("disabled");
+  expect(await c.shell({ term: "xterm", cols: 100, rows: 30 })).toBe(channel);
+  expect(driver.shell.mock.calls[0][0]).toMatchObject({ term: "dumb", cols: 220, rows: 50 });
+  expect(driver.shell.mock.calls[1][0]).toMatchObject({ term: "xterm", cols: 100, rows: 30 });
+  c.disconnect();
+});
+test("missing private key aborts before opening a channel", async () => {
+  const c = new MikroTikSSHClient({
+    host: "edge.invalid",
+    username: "test",
+    keyFilename: "/nonexistent/key-for-test",
+  });
+  expect(await c.connect()).toBe(false);
+  expect(c.lastError).toContain("key");
+});

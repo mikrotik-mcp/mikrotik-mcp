@@ -1,7 +1,10 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import type { ToolContext } from "../src/core/context";
 import {
+  aggregateHostTraffic,
   connectedDeviceTools,
+  parseMagnitude,
+  sampleDeviceTraffic,
   devicesView,
   sampleAllTraffic,
 } from "../src/tools/connected-devices";
@@ -14,7 +17,9 @@ const run = (name: string, args: Record<string, unknown> = {}) => {
   if (!tool) throw new Error(`Missing tool ${name}`);
   return tool.handler(args as never, ctx);
 };
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  command.mockReset();
+});
 
 test("filtered inventory exposes counts and selects the matching blocked static lease", async () => {
   command.mockImplementation(async (text) =>
@@ -59,4 +64,46 @@ test("v6 accounting snapshot accumulates bytes across samples", async () => {
   expect(first.source).toBe("accounting");
   expect(second.hosts["10.0.0.7"]?.txBytes).toBeGreaterThan(first.hosts["10.0.0.7"]?.txBytes ?? 0);
   expect(command.mock.calls.map(([text]) => text)).toContain("/ip accounting snapshot take");
+});
+test.each([
+  "make_device_static",
+  "set_device_ip",
+  "set_device_label",
+  "remove_device_lease",
+  "block_device",
+  "allow_device",
+])("%s never reports a rejected mutation as successful", async (name) => {
+  command.mockImplementation(async (text) =>
+    text.includes("count-only")
+      ? name === "block_device"
+        ? "0"
+        : "1"
+      : text.includes("print detail")
+        ? "0 status=bound"
+        : "failure: denied",
+  );
+  expect(
+    await run(name, { mac: "AA:BB:CC:DD:EE:FF", ip: "192.0.2.5", comment: "test", label: "phone" }),
+  ).toContain("Failed");
+});
+test("sparse ARP and lease entries cannot invent host traffic", async () => {
+  command.mockImplementation(async (text) =>
+    text.includes("/ip arp")
+      ? "0 mac-address=AA:BB:CC:DD:EE:FF complete=true\n1 mac-address=AA:BB:CC:DD:EE:FE\n2 mac-address=AA:BB:CC:DD:EE:FD"
+      : "0 mac-address=AA:BB:CC:DD:EE:FF comment=tablet\n1 mac-address=AA:BB:CC:DD:EE:FC dynamic=yes",
+  );
+  expect(await run("list_connected_devices")).toMatchObject({
+    structuredContent: { counts: { total: 4 } },
+  });
+  expect(aggregateHostTraffic([{}, { bytes: "4" }])).toEqual({});
+  expect(["1k", "1m", "1g", "1t"].map(parseMagnitude)).toEqual([1e3, 1e6, 1e9, 1e12]);
+  command.mockResolvedValue("0 rate=bad/bad bytes=bad/bad");
+  expect(await sampleDeviceTraffic(ctx, "192.0.2.5")).toMatchObject({
+    rxBitsPerSec: 0,
+    txBitsPerSec: 0,
+    rxBytes: 0,
+    txBytes: 0,
+  });
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("0 address=192.0.2.6");
+  expect(await run("get_connected_device", { ip: "192.0.2.6" })).toContain("(no lease)");
 });

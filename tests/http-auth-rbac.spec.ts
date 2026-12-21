@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach } from "vite-plus/test";
+import { vi, describe, expect, it, afterEach } from "vite-plus/test";
 import { createHmac, generateKeyPairSync, createSign } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
@@ -237,4 +237,77 @@ describe("HTTP transport OAuth 2.1 / JWT, RBAC, and Rate Limiting", () => {
       expect(DANGEROUS.destructiveHint).toBe(true);
     });
   });
+});
+
+it("normalizes scoped role claims and falls back to viewer for empty claims", async () => {
+  const cfg = { enabled: true, hs256Secret: "fixture" };
+  for (const [claims, roles] of [
+    [{ role: "operator, viewer operator" }, ["operator", "viewer"]],
+    [{ roles: [123, "unknown"] }, ["viewer"]],
+    [{}, ["viewer"]],
+  ] as const) {
+    const token = signHs256({ alg: "HS256" }, { ...claims, scp: ["read", 1] }, cfg.hs256Secret);
+    expect((await verifyBearerToken(`Bearer ${token}`, cfg)).principal).toMatchObject({
+      roles,
+      subject: "anonymous",
+      scopes: ["read"],
+    });
+  }
+  expect(evaluateRbac(["operator"], "write", "DANGEROUS").allowed).toBe(false);
+  expect(buildProtectedResourceMetadata(cfg, "https://mcp.test")).toMatchObject({
+    authorization_servers: [],
+  });
+});
+it.each(["ES256", "RS256"])("verifies %s through a cached fixture key set", async (alg) => {
+  const { publicKey, privateKey } =
+    alg === "ES256"
+      ? generateKeyPairSync("ec", { namedCurve: "P-256" })
+      : generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const cfg = { enabled: true, jwksUri: "https://identity.invalid/keys" };
+  const fetchKey = vi.fn(async () =>
+    Response.json({ keys: [{ ...publicKey.export({ format: "jwk" }), kid: "fixture" }] }),
+  );
+  vi.stubGlobal("fetch", fetchKey);
+  try {
+    for (const kid of [undefined, "fixture", "absent"]) {
+      const data = `${b64url(JSON.stringify({ alg, kid }))}.${b64url(JSON.stringify({ sub: "test" }))}`;
+      const signature = createSign("SHA256")
+        .update(data)
+        .sign({ key: privateKey, dsaEncoding: alg === "ES256" ? "ieee-p1363" : "der" });
+      const result = await verifyBearerToken(`Bearer ${data}.${b64url(signature)}`, cfg);
+      expect(result.ok).toBe(kid !== "absent");
+    }
+    expect(fetchKey).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+    clearJwksCache();
+  }
+});
+it("distinguishes malformed tokens, missing local configuration and unavailable key sets", async () => {
+  const cfg = { enabled: true };
+  for (const token of [
+    "bad.bad.bad",
+    "bnVsbA.e30.AA",
+    ...["HS256", "ES256", "unsupported", 123].map((alg) =>
+      signHs256({ alg }, { sub: "test" }, "fixture"),
+    ),
+  ]) {
+    expect((await verifyBearerToken(`Bearer ${token}`, cfg)).status).toBe(401);
+  }
+  const remote = { ...cfg, jwksUri: "https://keys.invalid" };
+  const token = `Bearer ${signHs256({ alg: "RS256" }, { sub: "test" }, "fixture")}`;
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 500 }))
+      .mockResolvedValueOnce(Response.json({})),
+  );
+  try {
+    expect((await verifyBearerToken(token, remote)).status).toBe(503);
+    expect((await verifyBearerToken(token, remote)).status).toBe(401);
+  } finally {
+    vi.unstubAllGlobals();
+    clearJwksCache();
+  }
 });

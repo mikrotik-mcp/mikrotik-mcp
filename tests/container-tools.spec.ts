@@ -433,3 +433,63 @@ test("mount edits check the exact ID, preserve unset fields and verify each chan
     "/container mounts print count-only where .id=*A and disabled=no and mode=ro",
   );
 });
+test.each(["0", "1"])(
+  "removal only reports verified absence on a zero count (%s)",
+  async (count) => {
+    for (const [name, args] of [
+      ["remove_veth_interface", { name: "veth1" }],
+      ["remove_container_env", { id: "*A" }],
+      ["remove_container_env", { list: "app", key: "LANG" }],
+      ["remove_container_mount", { list: "data" }],
+    ] as const) {
+      exec.mockResolvedValueOnce("1\n*A");
+      if (name === "remove_veth_interface") exec.mockResolvedValueOnce("0");
+      exec.mockResolvedValueOnce("").mockResolvedValueOnce(count);
+      const result = await run(name, args);
+      expect(result).toMatch(count === "0" ? / verified/i : /unverified/i);
+    }
+  },
+);
+test("VETH removal stops if a consumer is still present", async () => {
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1");
+  await expect(run("remove_veth_interface", { name: "busy" })).rejects.toThrow("unused");
+  expect(exec).toHaveBeenCalledTimes(2);
+});
+test("environment and mount comments have explicit set, unset and conflicting paths", async () => {
+  const mount = { id: "*A", confirm_target: "*A" };
+  expect(
+    await run("update_container_mount", { ...mount, comment: "a", unset: ["comment"] }),
+  ).toMatch(/^Error/);
+  for (const change of [{ comment: "lab" }, { unset: ["comment"] }]) {
+    exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+    expect(await run("update_container_mount", { ...mount, ...change })).toMatch(
+      /unconfirmed|unverified/i,
+    );
+    expect(calls().at(-1)).toContain("comment=");
+  }
+  exec
+    .mockResolvedValueOnce("1\n*A")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  expect(
+    await run("update_container_env", {
+      id: "*A",
+      confirm: true,
+      new_list: "lab",
+      new_key: "MODE",
+      disabled: false,
+      comment: "ok",
+    }),
+  ).toContain("unconfirmed");
+  expect(calls().at(-1)).toContain("key=MODE");
+});
+test.each(["1", "0"])(
+  "environment creation checks the final count (%s) without returning the value",
+  async (count) => {
+    exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce(count);
+    const result = await run("add_container_env", { list: "lab", key: "TOKEN", value: "private" });
+    expect(result).toMatch(count === "1" ? / verified/ : /UNVERIFIED/);
+    expect(result).not.toContain("private");
+  },
+);

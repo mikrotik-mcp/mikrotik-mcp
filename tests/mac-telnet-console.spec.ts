@@ -12,7 +12,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { parseMac } from "@tikoci/centrs/protocols";
 import type { MacTelnetDatagramSink, MacTelnetSessionOptions } from "@tikoci/centrs/protocols";
-import { MacTelnetConsole } from "../src/mac-telnet/console";
+import { MacTelnetConsole, emulateScreen, extractCommandOutput } from "../src/mac-telnet/console";
 import type { MacTelnetSessionLike } from "../src/mac-telnet/console";
 
 const ESC = String.fromCharCode(27);
@@ -170,4 +170,30 @@ describe("MacTelnetConsole orchestration", () => {
     });
     await expect(console.open()).rejects.toThrow(/prompt|Timed out/i);
   });
+});
+
+it("emulates cursor correction and consumes a wrapped echo without dropping output", () => {
+  expect(emulateScreen("bad\rok \r\nAB\bC\x7F")).toEqual(["ok", "AC"]);
+  expect(extractCommandOutput(`echo\nanswer\n${PROMPT}`)).toBe("answer");
+  expect(extractCommandOutput(`abc\ndef\nanswer\n${PROMPT}`, "abcdef\r")).toBe("answer");
+  expect(extractCommandOutput(`${PROMPT}abc\ndef\nanswer\n${PROMPT}`, "abcdef")).toBe("answer");
+});
+it("refuses commands on a closed console and rejects pending work on session shutdown", async () => {
+  const { console, session } = makeConsole({ banner: `${ESC}Z${PROMPT}`, respond: () => PROMPT });
+  await expect(console.run("test")).rejects.toThrow("not open");
+  await console.open();
+  expect(session().sent).toContain(`${ESC}[?6c`);
+  const pending = console.run("test");
+  session().end();
+  await expect(pending).rejects.toThrow(/closed/);
+  expect(console.isReady).toBe(false);
+});
+it("datagram errors close the session without escaping the message handler", async () => {
+  const { console, session } = makeConsole({ banner: PROMPT, respond: () => PROMPT });
+  await console.open();
+  session().handlePacket = () => {
+    throw new Error("malformed fixture");
+  };
+  expect(() => console.handlePacket(new Uint8Array())).not.toThrow();
+  expect(console.isReady).toBe(false);
 });

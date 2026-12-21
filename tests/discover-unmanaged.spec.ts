@@ -249,3 +249,50 @@ test("enrol takes a secret reference, never a password, and adds only what it ca
   });
   expect(Object.keys(saved.devices)).toEqual(["edge", "core", "spare", "ap"]);
 });
+test("discovery preserves partial results and names each failed source", async () => {
+  command
+    .mockResolvedValueOnce("failure: denied")
+    .mockRejectedValueOnce("offline")
+    .mockRejectedValueOnce(new Error("not available"));
+  listen.mockRejectedValueOnce("busy");
+  const result = await run({ listen_seconds: 2, scan: { device: "edge", interface: "lan" } });
+  for (const detail of ["edge: failure: denied", "core: offline", "busy", "scan: not available"])
+    expect(result).toContain(detail);
+  command.mockResolvedValue("");
+  expect(await run({ scan: { device: "core" } })).toContain("give an interface");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("failure: unsupported");
+  expect(await run({ devices: ["edge"], scan: { device: "edge", interface: "lan" } })).toContain(
+    "scan on edge: failure",
+  );
+});
+test("duplicate host observations and neighbors with no interface are retained once", async () => {
+  command.mockResolvedValueOnce(
+    row(0, {
+      identity: "ap",
+      platform: "MikroTik",
+      address: "192.0.2.9",
+      version: "7.18",
+      board: "router",
+    }),
+  );
+  listen.mockResolvedValueOnce([
+    { mac: "02:00:00:00:00:01" },
+    { mac: "02:00:00:00:00:01" },
+    { ip: "192.0.2.3" },
+    { identity: "anonymous" },
+  ]);
+  const result = await run({ devices: ["edge"], listen_seconds: 2 });
+  expect(result).toContain("192.0.2.9");
+  expect(result.match(/MAC: 02:00:00:00:00:01/g)).toHaveLength(1);
+});
+test("MAC-only enrollment distinguishes a missing probe response from a failed save", async () => {
+  const args = { name: "ap", mac: "02:00:00:00:00:01", password_from: "env:AP_PW" };
+  probe.mockResolvedValueOnce({ reachable: false }).mockResolvedValue({ reachable: true });
+  expect(await runEnrol(args)).toContain("did not answer");
+  expect(await runEnrol(args)).toContain("signed in");
+  applyConfig.mockImplementationOnce(() => {
+    throw new Error("read-only");
+  });
+  expect(await runEnrol({ ...args, apply: true })).toContain("could not be saved");
+  expect(await runEnrol({ ...args, apply: true })).toContain("signed in");
+});

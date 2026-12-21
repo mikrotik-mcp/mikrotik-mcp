@@ -322,3 +322,290 @@ describe("All registered MCP tools — contract & handler execution suite", () =
     });
   }
 });
+
+// RouterOS reply contracts shared by tools that follow the same command sequence.
+const toolsByName = new Map(
+  moduleCatalog.flatMap((m) => m.tools.map((tool) => [tool.name, tool] as const)),
+);
+
+function fixture(name: string) {
+  const tool = toolsByName.get(name);
+  if (!tool) throw new Error(`Unknown tool ${name}`);
+  const input = buildValidArgs(tool.inputSchema);
+  // An update with no optional fields stops before contacting RouterOS.
+  if (/^(update_|set_)/.test(name)) {
+    for (const [key, field] of Object.entries(tool.inputSchema ?? {})) {
+      if (field instanceof z.ZodOptional && key !== "unset" && key !== "device") {
+        const value = field.safeParse(synthValue(field.unwrap() as z.ZodTypeAny, key));
+        if (value.success && value.data !== undefined) input[key] = value.data;
+      }
+    }
+  }
+  return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
+}
+
+async function reply(name: string) {
+  const result = await fixture(name);
+  return typeof result === "string" ? result : result.text;
+}
+
+test.each(
+  `
+activate_partition add_address_list_entry add_bfd_configuration add_bgp_connection
+add_bgp_template add_blackhole_route add_bridge_port add_bridge_vlan add_dhcp_alert
+add_dhcp_client add_disk add_dot1x_client add_dot1x_server add_graphing_interface
+add_graphing_queue add_graphing_resource add_igmp_proxy_interface add_ipv6_address_list_entry
+add_ipv6_dhcp_binding add_ipv6_dhcp_client add_ipv6_dhcp_option add_ipv6_dhcp_relay add_ipv6_nd
+add_ipv6_nd_prefix add_logging_action add_logging_rule add_netwatch add_ospf_area
+add_ospf_area_range add_ospf_instance add_ospf_interface_template add_ovpn_server
+add_pimsm_instance add_pimsm_interface_template add_pimsm_rp add_radius_server add_rip_instance
+add_rip_interface_template add_rip_static_neighbor add_romon_port add_routing_filter_num_list
+add_routing_filter_rule add_routing_id add_routing_rule add_routing_table add_rpki_session
+add_script add_switch_rule add_traffic_generator_port add_traffic_generator_stream
+add_traffic_monitor add_user add_user_manager_limitation add_user_manager_profile
+add_user_manager_router add_user_manager_user add_wireguard_peer apply_routeros_history_step
+apply_routeros_package_changes assign_user_manager_profile check_local_link_health
+check_snmp_health create_bridge create_bridge_filter_rule create_bridge_nat_rule
+create_certificate create_dhcp_network create_dhcp_pool create_dhcp_server create_ip_pool
+create_ipsec_identity create_ipsec_peer create_ipsec_policy create_ipsec_profile
+create_ipsec_proposal create_ipv6_dhcp_server create_ipv6_pool create_l2tp_client
+create_ovpn_client create_ppp_profile create_ppp_secret create_pppoe_server create_pptp_client
+create_scheduler create_sstp_client create_vlan_interface create_wireguard_interface
+create_wireless_access_list create_wireless_interface disable_address_list_entry
+disable_interface disable_ip_service disable_ipv6_address_list_entry disable_ipv6_dhcp_relay
+disable_l2tp_client disable_ovpn_client disable_ovpn_server disable_queue_tree
+disable_radius_server disable_scheduler disable_simple_queue disable_sstp_client
+disable_traffic_monitor disable_wireguard_interface disable_wireguard_peer
+disable_wireless_interface disconnect_all_ipsec_peers disconnect_ppp_active eject_disk
+enable_address_list_entry enable_interface enable_ip_service enable_ipv6_address_list_entry
+enable_ipv6_dhcp_relay enable_l2tp_client enable_ovpn_client enable_ovpn_server
+enable_queue_tree enable_radius_server enable_scheduler enable_simple_queue enable_sstp_client
+enable_traffic_monitor enable_wireguard_interface enable_wireguard_peer
+enable_wireless_interface flood_ping flush_ipsec_installed_sa flush_route_cache get_poe_monitor
+get_poe_settings get_route_cache get_wireless_interface get_wireless_registration_table
+get_wireless_security_profile import_certificate inspect_default_configuration inspect_lte_modem
+inspect_routeros_metadata list_interfaces list_poe list_user_manager_profile_limitations
+list_wireless_access_list list_wireless_security_profiles mac_scan monitor_ethernet_interface
+monitor_ovpn_client move_ipv6_mangle_rule move_ipv6_nat_rule move_ipv6_raw_rule move_mangle_rule
+move_nat_rule profile_cpu read_routeros_table release_ipv6_dhcp_client remove_address_list_entry
+remove_back_to_home_user remove_bfd_configuration remove_bgp_connection remove_bgp_template
+remove_bonding_interface remove_bridge remove_bridge_filter_rule remove_bridge_nat_rule
+remove_bridge_port remove_certificate remove_dhcp_client remove_dhcp_server remove_disk
+remove_dns_static remove_dot1x_client remove_dot1x_server remove_filter_rule remove_graphing
+remove_igmp_proxy_interface remove_ip_address remove_ip_dhcp_relay remove_ip_vrf
+remove_ipsec_identity remove_ipsec_peer remove_ipsec_policy remove_ipsec_profile
+remove_ipsec_proposal remove_ipv6_address remove_ipv6_address_list_entry
+remove_ipv6_dhcp_binding remove_ipv6_dhcp_client remove_ipv6_dhcp_option remove_ipv6_dhcp_relay
+remove_ipv6_dhcp_server remove_ipv6_filter_rule remove_ipv6_mangle_rule remove_ipv6_nat_rule
+remove_ipv6_nd remove_ipv6_nd_prefix remove_ipv6_neighbor remove_ipv6_pool remove_ipv6_raw_rule
+remove_ipv6_route remove_ipv6_tunnel remove_isis_instance remove_l2tp_client
+remove_logging_action remove_logging_rule remove_lte_apn_profile remove_macvlan_interface
+remove_mangle_rule remove_mpls_interface remove_nat_rule remove_netwatch remove_ospf_area
+remove_ospf_area_range remove_ospf_instance remove_ospf_interface_template remove_ovpn_client
+remove_ovpn_server remove_pimsm_instance remove_pimsm_interface_template remove_pimsm_rp
+remove_ppp_profile remove_ppp_secret remove_pppoe_client remove_pppoe_server remove_pptp_client
+remove_queue_tree remove_queue_type remove_radius_server remove_raw_rule remove_rip_instance
+remove_rip_interface_template remove_rip_static_neighbor remove_romon_port
+remove_routing_filter_num_list remove_routing_filter_rule remove_routing_id remove_routing_rule
+remove_routing_table remove_rpki_session remove_scheduler remove_script
+remove_script_environment remove_sigwatch remove_simple_queue remove_smb_share
+remove_special_login remove_sstp_client remove_switch_rule remove_system_ups remove_tftp_rule
+remove_traffic_generator_port remove_traffic_generator_stream remove_traffic_monitor remove_user
+remove_user_manager_limitation remove_user_manager_profile remove_user_manager_router
+remove_user_manager_user remove_user_ssh_key remove_vlan_interface remove_vrrp_interface
+remove_wireguard_interface remove_wireless_access_list_entry remove_wireless_interface
+remove_zerotier_interface renew_dhcp_client renew_ipv6_dhcp_client reset_radius_counters
+run_script set_bfd_configuration_enabled set_bgp_connection_enabled set_dhcp_client set_disk
+set_igmp_proxy_interface_enabled set_ip_service set_l2tp_server set_neighbor_discovery_settings
+set_ovpn_server set_pptp_server set_radius_incoming set_routing_filter_rule_enabled
+set_routing_id_enabled set_routing_rule_enabled set_routing_table_enabled
+set_rpki_session_enabled set_sstp_server set_user_manager_settings set_wireless_security_profile
+sign_certificate speed_test start_traffic_generator stop_script_job stop_traffic_generator
+traceroute update_back_to_home_user update_bandwidth_server update_bfd_configuration
+update_bgp_connection update_bgp_instance_med_comparison update_bonding_interface update_bridge
+update_bridge_filter_rule update_bridge_nat_rule update_connection_tracking_settings
+update_detect_internet update_device_mode_features update_dot1x_client update_dude_settings
+update_email_settings update_eoip_tunnel update_gre_tunnel update_igmp_proxy_interface
+update_igmp_proxy_settings update_ip_address update_ip_dhcp_relay update_ip_settings
+update_ip_vrf update_ipip_tunnel update_ipsec_peer update_ipsec_profile update_ipsec_proposal
+update_ipv6_nd update_ipv6_pool update_ipv6_settings update_ipv6_tunnel update_isis_instance
+update_lte_interface update_mac_ping update_mac_server update_mac_winbox
+update_macvlan_interface update_media_settings update_mpls_settings update_netwatch
+update_ospf_instance update_ovpn_server update_ppp_aaa update_ppp_profile update_ppp_secret
+update_pppoe_client update_pppoe_server update_queue_interface update_queue_tree
+update_queue_type update_radius_server update_rip_instance update_romon
+update_routing_filter_rule update_routing_id update_routing_rule update_routing_table
+update_rpki_session update_scheduler update_script update_simple_queue update_smb_settings
+update_switch update_switch_port update_switch_port_isolation update_system_gps
+update_system_lcd update_tr069_client update_traffic_monitor update_user_aaa update_user_group
+update_user_manager_user update_vlan_interface update_vrrp_interface update_vxlan_tunnel
+update_web_proxy update_wireguard_interface update_wireguard_peer update_wireless_interface
+update_zerotier_instance update_zerotier_interface wake_on_lan
+`
+    .trim()
+    .split(/\s+/),
+)("%s reports a rejected command and stops before read-back", async (name) => {
+  command.mockImplementation(async (cmd: string) =>
+    cmd.includes("count-only") ? "1" : "failure: denied",
+  );
+  expect(await reply(name)).toMatch(/^(Failed|Error:)/);
+  expect(command.mock.calls.filter(([cmd]) => !cmd.includes("count-only"))).toHaveLength(1);
+});
+
+test.each(
+  `
+disable_ovpn_server disable_sstp_client disable_wireguard_peer eject_disk enable_ovpn_server
+enable_sstp_client enable_wireguard_peer get_filter_rule get_ipv6_filter_rule
+get_ipv6_mangle_rule get_ipv6_nat_rule get_ipv6_raw_rule get_mangle_rule get_nat_rule
+get_raw_rule get_route get_wireguard_peer move_filter_rule move_ipv6_filter_rule
+move_ipv6_mangle_rule move_ipv6_nat_rule move_ipv6_raw_rule move_mangle_rule move_nat_rule
+move_raw_rule move_web_proxy_access_rule remove_address_list_entry remove_back_to_home_user
+remove_bonding_interface remove_bridge remove_bridge_filter_rule remove_bridge_nat_rule
+remove_bridge_port remove_certificate remove_dhcp_server remove_disk remove_dns_static
+remove_dot1x_client remove_dot1x_server remove_filter_rule remove_graphing remove_ip_dhcp_relay
+remove_ip_pool remove_ip_vrf remove_ipsec_identity remove_ipsec_peer remove_ipsec_policy
+remove_ipsec_profile remove_ipsec_proposal remove_ipv6_address_list_entry
+remove_ipv6_dhcp_option remove_ipv6_dhcp_relay remove_ipv6_dhcp_server remove_ipv6_filter_rule
+remove_ipv6_mangle_rule remove_ipv6_nat_rule remove_ipv6_nd remove_ipv6_pool
+remove_ipv6_raw_rule remove_ipv6_route remove_ipv6_tunnel remove_isis_instance
+remove_l2tp_client remove_logging_action remove_logging_rule remove_lte_apn_profile
+remove_macvlan_interface remove_mangle_rule remove_mpls_interface remove_nat_rule
+remove_netwatch remove_ovpn_client remove_ovpn_server remove_ppp_profile remove_ppp_secret
+remove_pppoe_client remove_pppoe_server remove_pptp_client remove_radius_server remove_raw_rule
+remove_romon_port remove_route remove_scheduler remove_script remove_script_environment
+remove_sigwatch remove_smb_share remove_special_login remove_sstp_client remove_switch_rule
+remove_system_ups remove_traffic_generator_port remove_traffic_generator_stream
+remove_traffic_monitor remove_user remove_user_group remove_user_manager_limitation
+remove_user_manager_profile remove_user_manager_router remove_user_manager_user
+remove_vlan_interface remove_vrrp_interface remove_wireguard_interface remove_wireguard_peer
+remove_zerotier_interface sign_certificate update_bgp_instance_med_comparison
+update_bridge_filter_rule update_bridge_nat_rule update_ovpn_server update_scheduler
+update_script update_wireguard_peer
+`
+    .trim()
+    .split(/\s+/),
+)("%s stops after the existence check when the target is missing", async (name) => {
+  command.mockResolvedValue("0");
+  expect(await reply(name)).toMatch(/not found|does not exist|not exist|no such/i);
+  expect(command).toHaveBeenCalledOnce();
+  expect(command.mock.calls[0][0]).toContain("count-only");
+});
+
+test.each(
+  `
+add_bfd_configuration add_bgp_connection add_bgp_template add_disk add_igmp_proxy_interface
+add_ospf_area add_ospf_area_range add_ospf_instance add_ospf_interface_template
+add_pimsm_instance add_pimsm_interface_template add_pimsm_rp add_rip_instance
+add_rip_interface_template add_rip_static_neighbor add_routing_filter_num_list
+add_routing_filter_rule add_routing_id add_routing_rule add_routing_table add_rpki_session
+add_user_manager_limitation add_user_manager_profile add_user_manager_profile_limitation
+add_user_manager_router add_user_manager_user assign_user_manager_profile
+create_wireless_access_list create_wireless_interface disable_wireless_interface eject_disk
+enable_wireless_interface get_bgp_connection get_disk get_poe_monitor get_poe_settings
+get_regulatory get_routing_id get_routing_nexthop_stats get_routing_rule get_routing_table_def
+get_system_hardware_resources get_user_manager_settings get_user_manager_user
+get_wireless_interface get_wireless_registration_table get_wireless_security_profile
+list_bfd_configurations list_bfd_sessions list_bgp_advertisements list_bgp_connections
+list_bgp_instances list_bgp_sessions list_bgp_templates list_gmp_group_memberships
+list_gmp_interfaces list_igmp_proxy_interfaces list_igmp_proxy_mfc list_ospf_area_ranges
+list_ospf_areas list_ospf_instances list_ospf_interface_templates list_ospf_lsa
+list_ospf_neighbors list_pimsm_instances list_pimsm_interface_templates list_pimsm_neighbors
+list_pimsm_rps list_poe list_rip_instances list_rip_interface_templates list_rip_neighbors
+list_rip_static_neighbors list_routing_filter_num_lists list_routing_filter_rules
+list_routing_filter_select_rules list_routing_ids list_routing_nexthops list_routing_rules
+list_routing_tables list_user_manager_limitations list_user_manager_profile_limitations
+list_user_manager_profiles list_user_manager_routers list_user_manager_sessions
+list_user_manager_user_groups list_user_manager_user_profiles list_user_manager_users
+list_wireless_access_list list_wireless_security_profiles monitor_user_manager_router
+remove_bfd_configuration remove_bgp_connection remove_bgp_template remove_disk
+remove_igmp_proxy_interface remove_ospf_area remove_ospf_area_range remove_ospf_instance
+remove_ospf_interface_template remove_pimsm_instance remove_pimsm_interface_template
+remove_pimsm_rp remove_rip_instance remove_rip_interface_template remove_rip_static_neighbor
+remove_routing_filter_num_list remove_routing_filter_rule remove_routing_id remove_routing_rule
+remove_routing_table remove_rpki_session remove_user_manager_limitation
+remove_user_manager_profile remove_user_manager_router remove_user_manager_user
+remove_wireless_access_list_entry remove_wireless_interface remove_wireless_security_profile
+set_bfd_configuration_enabled set_bgp_connection_enabled set_disk
+set_igmp_proxy_interface_enabled set_routing_filter_rule_enabled set_routing_id_enabled
+set_routing_rule_enabled set_routing_table_enabled set_rpki_session_enabled
+set_user_manager_settings set_wireless_security_profile update_bfd_configuration
+update_bgp_connection update_bgp_instance_med_comparison update_igmp_proxy_interface
+update_igmp_proxy_settings update_ospf_instance update_rip_instance update_routing_filter_rule
+update_routing_id update_routing_rule update_routing_table update_rpki_session
+update_user_manager_user update_wireless_interface
+`
+    .trim()
+    .split(/\s+/),
+)("%s explains when the RouterOS menu is unavailable", async (name) => {
+  command.mockResolvedValue("bad command name fixture");
+  expect(await reply(name)).toMatch(
+    /not available|not supported|not installed|no wireless|unsupported/i,
+  );
+  expect(command).toHaveBeenCalled();
+});
+
+test.each(
+  `
+get_ip_settings get_ipsec_active_peers get_ipsec_installed_sa get_ipsec_statistics
+get_ipv6_settings get_mac_ping get_mac_server get_ovpn_server get_poe_monitor get_poe_settings
+get_radius_incoming get_regulatory get_romon get_sstp_server get_system_cpu
+get_user_manager_settings list_bfd_configurations list_bfd_sessions list_bgp_advertisements
+list_bgp_connections list_bgp_instances list_bgp_sessions list_bgp_templates
+list_gmp_group_memberships list_gmp_interfaces list_igmp_proxy_interfaces list_interfaces
+list_ip_services list_ipsec_policies list_ospf_area_ranges list_ospf_areas list_ospf_instances
+list_ospf_interface_templates list_ospf_neighbors list_pimsm_instances
+list_pimsm_interface_templates list_pimsm_neighbors list_pimsm_rps list_poe list_pppoe_servers
+list_raw_rules list_rip_instances list_rip_interface_templates list_rip_neighbors
+list_rip_static_neighbors list_routing_filter_num_lists list_routing_filter_rules
+list_routing_filter_select_rules list_routing_ids list_routing_nexthops list_routing_rules
+list_routing_tables list_sniffer_connections list_system_ups list_user_manager_limitations
+list_user_manager_profile_limitations list_user_manager_profiles list_user_manager_routers
+list_user_manager_sessions list_user_manager_user_groups list_user_manager_user_profiles
+list_user_manager_users list_web_proxy_access_rules list_wifi_countries
+`
+    .trim()
+    .split(/\s+/),
+)("%s handles an empty result", async (name) => {
+  command.mockResolvedValue("");
+  expect(await reply(name)).toMatch(/^No |^Unable to read/);
+  expect(command).toHaveBeenCalled();
+});
+
+test.each(
+  `
+add_address_list_entry add_bridge_port add_dhcp_alert add_dot1x_client add_dot1x_server
+add_ipv6_address add_ipv6_address_list_entry add_ipv6_dhcp_binding add_ipv6_dhcp_client
+add_ipv6_dhcp_option add_ipv6_dhcp_relay add_ipv6_nd add_ipv6_nd_prefix add_logging_action
+add_logging_rule add_netwatch add_ovpn_server add_radius_server add_romon_port add_script
+add_switch_rule add_traffic_generator_port add_traffic_generator_stream add_traffic_monitor
+add_user add_user_manager_limitation add_user_manager_profile add_user_manager_router
+add_user_manager_user create_bridge create_certificate create_ip_pool create_l2tp_client
+create_ovpn_client create_ppp_profile create_ppp_secret create_pptp_client create_scheduler
+create_sstp_client create_vlan_interface
+`
+    .trim()
+    .split(/\s+/),
+)("%s reports an unconfirmed change on an empty reply", async (name) => {
+  command.mockResolvedValue("");
+  expect(await reply(name)).toMatch(
+    /unable to verify|unconfirmed|failed to verify|not confirmed|unverified/i,
+  );
+  expect(command).toHaveBeenCalled();
+});
+
+test.each(
+  `
+add_bgp_connection add_ip_address add_ospf_instance add_pimsm_instance add_rip_instance
+add_routing_id add_routing_table add_wireguard_peer create_bridge_filter_rule
+create_bridge_nat_rule create_dhcp_network create_dhcp_pool create_dhcp_server
+create_ipsec_identity create_ipsec_peer create_ipsec_policy create_ipsec_profile
+create_ipsec_proposal create_ipv6_dhcp_server create_ipv6_pool create_pppoe_server
+create_wireguard_interface
+`
+    .trim()
+    .split(/\s+/),
+)("%s omits missing detail rows from the creation message", async (name) => {
+  command.mockResolvedValue("");
+  expect((await reply(name))?.trim()).toMatch(/success[^\n]*$/i);
+  expect(command.mock.calls.length).toBeGreaterThan(1);
+});
