@@ -4,21 +4,30 @@ import { defineConfig } from "vite-plus";
 
 /**
  * Vitest config for the test suite (run via `vp test`, the vite-plus toolchain).
- * Tests live in `tests/` as `*.spec.ts` and import helpers from `vite-plus/test`.
- *
- * Vitest runs on Node, so the Bun-native `"bun"` module (imported by a few
- * source files for `S3Client` / `serve`) is aliased to an inert stub — the
- * tests load those modules but never invoke the Bun runtime APIs.
+ * The portable Bun suites listed below also run under Vitest against node:sqlite.
+ * Keep runtime-specific suites in test:bun and the server APIs in "bun" inert.
  */
 const here = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   resolve: {
-    alias: { bun: resolve(here, "tests/_stubs/bun.ts"), "@": resolve(here, "ui/observability") },
+    alias: {
+      bun: resolve(here, "tests/_stubs/bun.ts"),
+      "bun:test": resolve(here, "tests/_stubs/bun-test.ts"),
+      "@": resolve(here, "ui/observability"),
+    },
   },
   test: {
-    include: ["tests/**/*.spec.ts"],
+    include: [
+      "tests/**/*.spec.ts",
+      "tests/{atlas,atlas-settings,capsman-store,feedback-store,memory-store,observability-store,openvpn-history,proxy-portal-account,proxy-portal-resources,rosetta,task-sessions,usage-store}.bun.test.ts",
+      "tests/**/store-deep.bun.test.ts",
+      "tests/flows/store.bun.test.ts",
+      "tests/memory/{indexer,journal,dashboard,rosetta-index,vector-integrity}.bun.test.ts",
+      "tests/observability/*.bun.test.ts",
+    ],
     environment: "node",
+    setupFiles: ["./tests/_stubs/setup.ts"],
     globals: false,
     coverage: {
       provider: "v8",

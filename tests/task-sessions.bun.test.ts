@@ -288,7 +288,7 @@ test("MCP lifecycle links a real connector attempt and keeps the task text out o
         options: ["Local", "Router"],
       }),
     ) as { questionId: string };
-    expect(questionId).toBeString();
+    expect(typeof questionId).toBe("string");
     await call("task_session", { action: "answer", id: id.id, questionId, message: "Router" });
     expect(store.tasks!.entries(id.id).slice(-2)).toMatchObject([
       { kind: "question", questionId, options: ["Local", "Router"] },

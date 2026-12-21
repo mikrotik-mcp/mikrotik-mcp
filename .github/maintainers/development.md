@@ -69,6 +69,11 @@ bun run test:coverage:combined # requires more than 90% combined line coverage
 
 ### Coverage reports
 
+The Vite+ test runner needs Node 26.1 or later for SQLite serialization.
+Vitest runs the portable store tests against SQLite through a test-only adapter.
+`bun run test:bun` also runs those tests against the native Bun driver.
+The server and package scripts still use Bun.
+
 Vitest measures TypeScript under `src/`, including files that no test imports.
 Declaration files, the dashboard UI, Raycast, scripts and the docs site are outside
 this scope. The HTML report, JSON summary and `coverage/lcov.info` describe the unit
