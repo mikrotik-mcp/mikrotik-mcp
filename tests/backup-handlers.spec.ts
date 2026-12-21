@@ -206,3 +206,27 @@ test("backup info distinguishes missing metadata from a real file", async () => 
   await tool("list_files").handler({ name_filter: "usb1" }, ctx);
   expect(command.mock.lastCall?.[0]).toBe('/file print proplist=name,type,size where name~"usb1"');
 });
+test("SFTP errors and an unverified upload are reported to the caller", async () => {
+  const args = { filename: "fixture.rsc", content_base64: "YQ==" };
+  for (const err of [new Error("offline"), "offline"]) {
+    download.mockRejectedValueOnce(err);
+    expect(await tool("download_file").handler(args, ctx)).toContain("offline");
+    upload.mockRejectedValueOnce(err);
+    expect(await tool("upload_file").handler(args, ctx)).toContain("offline");
+  }
+  command.mockResolvedValue("0");
+  expect(await tool("upload_file").handler(args, ctx)).toContain("did not appear");
+});
+test("a failed file listing or streamed export does not count as a backup", async () => {
+  command.mockResolvedValue("failure: denied");
+  expect(await tool("list_files").handler({ name_filter: "lab" }, ctx)).toMatchObject({
+    isError: true,
+  });
+  state.low = true;
+  expect(
+    await tool("create_export").handler(
+      { name: "lab", compact: true, verbose: true, hide_sensitive: false },
+      ctx,
+    ),
+  ).toMatch(/fail|error/i);
+});

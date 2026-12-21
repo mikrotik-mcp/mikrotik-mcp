@@ -293,3 +293,65 @@ test("get_transaction_status and list_transactions report live and historical tr
   expect(listed).toContain("LIVE TRANSACTIONS (1)");
   expect(listed).toContain("RECENT HISTORY (1)");
 });
+test("live transaction evidence is preserved in progress events and rollback reports", async () => {
+  Object.assign(entry, { label: "move" });
+  Object.assign(entry.txn.participants[0]!, { snapshotId: "before", error: "peer lost" });
+  entry.txn.warnings = ["manual check"];
+  entry.txn.results = [
+    { assertion: { kind: "reachable", device: "peer" }, ok: true, detail: "online" },
+    { assertion: { kind: "ping", from: "fixture" }, ok: false, detail: "timeout" },
+  ];
+  mocks.run.mockImplementationOnce(async ({ txn, onEvent }) => {
+    onEvent({ action: { kind: "prepare", device: "fixture" }, txn, outcome: { ok: true } });
+    onEvent({ action: { kind: "assert" }, txn, outcome: { results: txn.results } });
+    onEvent({
+      action: { kind: "abort", device: "peer" },
+      txn,
+      outcome: { ok: false, error: "lost" },
+    });
+    return { txn, state: "PARTIAL", summary: ["rollback failed"] };
+  });
+  const params = { txn_id: "txn-test" };
+  const result = await call("verify_transaction", params);
+  expect(result).toContain("PARTIAL");
+  expect(result).toContain("manual check");
+  expect(result).toContain("[FAIL] ping @ fixture");
+  expect(mocks.log).toHaveBeenCalledWith(
+    expect.objectContaining({ ok: false, detail: "reachable:pass ping:fail" }),
+  );
+  expect(mocks.publish).toHaveBeenCalledTimes(3);
+  const live = await call("get_transaction_status", params);
+  expect(live).toContain("snapshot=before");
+  expect(live).toContain("error=peer lost");
+  expect(live).toContain("[PASS] reachable");
+  expect(await call("abort_transaction", params)).toContain("abort could not");
+});
+test("history supports events without a device and unfinished records", async () => {
+  const rec = {
+    ...entry.txn,
+    id: "old",
+    state: undefined,
+    participants: [{ device: "peer", stage: "failed", error: "offline" }],
+  };
+  mocks.store.mockResolvedValue({
+    get: () => rec,
+    list: () => [rec],
+    events: () => [{ seq: 1, kind: "begin", ok: false }],
+  });
+  mocks.list.mockReturnValue([{ ...entry, label: "open" }]);
+  expect(await call("get_transaction_status", { txn_id: "old" })).toContain("[ERR] begin");
+  expect(await call("list_transactions")).toContain(`old  state=${rec.phase}`);
+  expect(await call("verify_transaction", { txn_id: "missing" })).toContain(
+    "Open transactions: txn-test",
+  );
+});
+test("begin normalizes ping sources and rejects an incomplete commit order", async () => {
+  const params = {
+    devices: ["peer", "fixture"],
+    assertions: [{ kind: "ping", from: "peer", target: "192.0.2.1" }],
+  };
+  expect(await call("begin_transaction", { ...params, commit_order: ["peer"] })).toContain(
+    "Failed to begin",
+  );
+  expect(await call("begin_transaction", params)).toContain("ping");
+});

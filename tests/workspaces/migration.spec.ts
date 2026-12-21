@@ -1,3 +1,5 @@
+import { buildMigration, MIGRATION_SECTIONS } from "../../src/migration/model";
+import type { MigrationSection } from "../../src/migration/model";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import {
   previewMigration,
@@ -209,3 +211,120 @@ test("ambiguous write rolls back once and remains uncertain; ambiguous commit is
   expect(fake.trace).not.toContain("rollback");
   expect(fake.records.get(other.id).status).toBe("uncertain");
 });
+
+test("port mapping preserves named dependencies while rejecting incomplete and colliding plans", async () => {
+  const p = await preview();
+  const input = { ...p.input, sections: Object.keys(MIGRATION_SECTIONS) as MigrationSection[] };
+  const source = {
+    ...p.source,
+    export: `/interface list
+add name=lan
+/interface list member
+add list=lan interface=ether1
+/ip pool
+add name=clients ranges=10.1.1.2-10.1.1.8
+/ip dhcp-server
+add name=dhcp address-pool=clients interface=ether1
+/ip dhcp-server network
+add address=10.1.1.0/24
+/ip dhcp-server lease
+add server=dhcp address=10.1.1.3
+/routing table
+add name=wan
+/ip route
+add gateway=10.1.1.1 routing-table=wan
+/ip firewall address-list
+add list=trusted address=10.1.1.1
+/ip firewall filter
+add chain=input action=accept in-interface-list=lan src-address-list=trusted
+/ip firewall nat
+add chain=srcnat action=masquerade`,
+  };
+  const plan = buildMigration("lab", input, source, { ...p.target, export: "" });
+  expect(plan.blockers).toEqual([]);
+  expect(plan.items.find((i) => i.path === "/ip/dhcp-server")?.fields).toMatchObject({
+    interface: "ether8",
+    disabled: "yes",
+  });
+  expect(plan.items.find((i) => i.path === "/ip/pool")?.undo).toContain("name=clients");
+  const invalid = buildMigration(
+    "lab",
+    { ...input, mapping: { ether1: "ether8", ether2: "ether8" } },
+    {
+      ...p.source,
+      export: `/interface bridge
+add mtu=1500
+/interface list member
+add list=absent interface=unknown
+/ip pool
+add ranges=10.0.0.2
+/ip dhcp-server
+add name=test address-pool=missing
+/ip dhcp-server lease
+add address=10.0.0.1
+add server=all
+/ip dhcp-server network
+add address=10.0.0.0/24
+/ip route
+add gateway=wan routing-table=unknown
+add gateway=10.0.0.1
+/ip firewall address-list
+add list=trusted address=10.0.0.1
+/ip firewall filter
+add chain=custom action=jump out-interface-list=wan dst-address-list=unknown
+/ip firewall nat
+add chain=custom action=netmap`,
+    },
+    { ...p.target, export: source.export },
+  );
+  const errors = invalid.blockers.join("\n");
+  for (const reason of [
+    "distinct target",
+    "Map interface",
+    "Missing name",
+    "interface list",
+    "ownership",
+    "address pool",
+    "Static leases",
+    "DHCP networks",
+    "next hop",
+    "routing table",
+    "Address-list name",
+    "Custom chains",
+    "firewall action",
+    "NAT action",
+    "Custom NAT",
+    "address-list unknown",
+  ])
+    expect(errors).toContain(reason);
+});
+test("missing plans and absent approval cannot start a migration", async () => {
+  const p = await preview();
+  await expect(applyMigration("missing", "stage", true, true, "new")).rejects.toThrow("not found");
+  await expect(applyMigration(p.id, "stage", false, true, "new")).rejects.toThrow("approval");
+  await expect(undoMigration(p.id, false, "new")).rejects.toThrow();
+  expect(fake.trace).toEqual([]);
+  fake.flagOutput = "0 name=test fib=true";
+  await verifyMigrationItem(
+    { ...p.items[0], path: "/routing/table", fields: { name: "test", fib: "yes" } },
+    "new",
+  );
+});
+test.each(["drift", "commit", "edited"])(
+  "uncertain undo on %s does not claim success",
+  async (reason) => {
+    const p = await preview();
+    await applyMigration(p.id, "stage", true, true, "new");
+    fake.trace = [];
+    fake.active = true;
+    await expect(undoMigration(p.id, true, "new")).rejects.toThrow("Safe Mode");
+    fake.active = false;
+    fake.changed = reason === "drift";
+    fake.commitOk = reason !== "commit";
+    if (reason === "edited") fake.flagOutput = "0 name=edited";
+    await expect(undoMigration(p.id, true, "new")).rejects.toThrow();
+    expect(fake.records.get(p.id).status).toBe("uncertain");
+    expect(fake.trace.at(-1)).toBe(reason === "commit" ? "commit" : "rollback");
+    if (reason === "edited") expect(fake.trace).not.toContain("remove");
+  },
+);

@@ -197,3 +197,32 @@ test("after the reboot: version check, RouterBOOT after RouterOS, then checked c
   expect(refused).toContain("No command was run");
   expect(sent).not.toContain("/system note set note=a");
 });
+test("staging refuses unidentified architectures, low space and unverifiable uploads", async () => {
+  const args = { version: "7.25.1", apply: true };
+  command.mockResolvedValue("");
+  expect(await run("firmware_stage_from_repo", args)).toContain("Cannot stage");
+  writeFileSync(join(dir, "routeros-7.25.1-arm64.npk"), "package");
+  for (const free of ["2", "unknown"]) {
+    command.mockImplementation(async (text) =>
+      text === "/system resource print" ? `architecture-name: arm64\nfree-hdd-space: ${free}` : "",
+    );
+    const result = await run("firmware_stage_from_repo", args);
+    expect(result).toContain(free === "2" ? "Not staged" : "Do not reboot");
+  }
+  expect(upload).toHaveBeenCalledOnce();
+});
+test("post-upgrade verification separates absent hardware, bootloader failure and command failure", async () => {
+  command.mockResolvedValue("failure: no hardware");
+  expect(await run("firmware_post_upgrade", {})).toContain("not a RouterBOARD");
+  command.mockImplementation(async (text) =>
+    text === "/system routerboard print"
+      ? "current-firmware: 7.24\nupgrade-firmware: 7.25"
+      : text.startsWith(":put")
+        ? "(evl ok)"
+        : "failure: denied",
+  );
+  expect(await run("firmware_post_upgrade", { upgrade_routerboard: true })).toContain("FAILED");
+  expect(await run("firmware_post_upgrade", { commands: ["/system identity print"] })).toContain(
+    "Ran 0 of 1",
+  );
+});

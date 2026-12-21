@@ -177,3 +177,39 @@ test("post-upgrade status compares versions and reports pending RouterBOARD firm
     '/system scheduler print detail where name="mcp-firmware-upgrade"',
   );
 });
+test("incomplete or missing firmware inventories do not fabricate versions", async () => {
+  for (const value of ["", "0 comment=unknown"]) {
+    command.mockResolvedValue(value);
+    const result = await tool("firmware_check").handler({ fleet: true }, ctx);
+    expect(result).toContain("lab");
+    expect(result).not.toContain("undefined");
+    expect(await tool("firmware_status").handler({ post_check: false }, ctx)).not.toContain(
+      "POST-UPGRADE HEALTH",
+    );
+  }
+});
+test("the scheduler can reject an upgrade and RouterBOOT warnings remain visible", async () => {
+  command.mockImplementation(async (text) =>
+    text.includes("update print")
+      ? available
+      : text.includes("scheduler add") || text.includes("routerboard upgrade")
+        ? "failure: denied"
+        : "",
+  );
+  const upgrade = tool("firmware_upgrade");
+  expect(await upgrade.handler({ confirm: true, schedule_time: "01:00:00" }, ctx)).toContain(
+    "Failed to schedule",
+  );
+  expect(
+    await upgrade.handler(
+      { confirm: true, schedule_time: undefined, upgrade_routerboard: true },
+      ctx,
+    ),
+  ).toContain("upgrade warning");
+  expect(await upgrade.handler({ confirm: true, upgrade_routerboard: false }, ctx)).toContain(
+    "UPGRADE INITIATED",
+  );
+  expect(await tool("firmware_status").handler({ post_check: true }, ctx)).toContain(
+    "POST-UPGRADE HEALTH",
+  );
+});

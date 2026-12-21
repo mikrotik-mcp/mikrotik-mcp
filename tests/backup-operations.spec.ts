@@ -10,7 +10,30 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
   const tool = moduleCatalog.flatMap((m) => m.tools).find((t) => t.name === name)!;
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  command.mockReset();
+});
+
+// Each precondition must stop the transfer immediately if the router disagrees.
+async function rejectEachCheck(
+  name: string,
+  input: Record<string, unknown>,
+  checks: readonly string[],
+) {
+  for (const [i, count] of checks.entries()) {
+    command.mockReset();
+    for (const n of checks.slice(0, i)) command.mockResolvedValueOnce(n);
+    command.mockResolvedValueOnce(count === "0" ? "1" : "0");
+    expect(await run(name, input)).toMatch(/^Error/);
+    expect(command).toHaveBeenCalledTimes(i + 1);
+  }
+  command.mockReset();
+  for (const n of checks) command.mockResolvedValueOnce(n);
+  command.mockResolvedValueOnce("failure: refused");
+  expect(await run(name, input)).toMatch(/^Error/);
+  expect(command).toHaveBeenCalledTimes(checks.length + 1);
+  command.mockReset();
+}
 
 test.each(["file", "directory"])("creates one new %s with a verified path", async (type) => {
   command.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("1");
@@ -111,6 +134,11 @@ test.each(["upload", "download", "remove"])(
         /^Error/,
       );
     expect(command).not.toHaveBeenCalled();
+    await rejectEachCheck(
+      "manage_cloud_backup",
+      input,
+      action === "remove" ? ["1"] : action === "upload" ? ["0", "1"] : ["1", "0"],
+    );
     command.mockResolvedValueOnce(action === "upload" ? "0" : "1");
     if (action !== "remove") command.mockResolvedValueOnce(action === "upload" ? "1" : "0");
     command
@@ -139,6 +167,9 @@ test.each([
   const input = { action, path, confirm_target: `${action} ${path}` };
   if (!exporting) expect(await run("transfer_routeros_database", input)).toMatch(/^Error/);
   expect(command).not.toHaveBeenCalled();
+  await rejectEachCheck("transfer_routeros_database", { ...input, backup_verified: true }, [
+    exporting ? "0" : "1",
+  ]);
   command.mockResolvedValueOnce(exporting ? "0" : "1").mockResolvedValueOnce("");
   if (exporting) command.mockResolvedValueOnce("1");
   expect(await run("transfer_routeros_database", { ...input, backup_verified: true })).toContain(
@@ -194,6 +225,10 @@ test.each([
       run("transfer_local_vpn_profile", { ...input, sensitive_file_approved: false }),
     ).rejects.toThrow();
     expect(command).not.toHaveBeenCalled();
+    expect(await run("transfer_local_vpn_profile", { ...input, confirm_target: "other" })).toMatch(
+      /^Error/,
+    );
+    await rejectEachCheck("transfer_local_vpn_profile", input, checks);
     for (const n of checks) command.mockResolvedValueOnce(n);
     command.mockResolvedValueOnce("PrivateKey=secret").mockResolvedValueOnce("1");
     const result = await run("transfer_local_vpn_profile", input);

@@ -7,6 +7,8 @@ import { loadConfig, MikrotikConfigSchema } from "../src/config";
 import { setConfig } from "../src/core/runtime";
 import {
   isS3Configured,
+  s3Target,
+  getS3Client,
   s3Key,
   s3DevicePrefix,
   presignExpiresIn,
@@ -122,4 +124,25 @@ describe("S3 helper", () => {
     expect(presignExpiresIn()).toBe(3600);
     expect(getS3Config()?.bucket).toBe("b");
   });
+});
+test("client configuration supports bucket-only and custom endpoints without exposing credentials", () => {
+  setConfig(MikrotikConfigSchema.parse({}));
+  expect(s3Target()).toBe("S3 not configured");
+  expect(getS3Client).toThrow("not configured");
+  for (const s3 of [
+    { bucket: "lab" },
+    {
+      endpoint: "https://s3.invalid",
+      region: "us-test-1",
+      prefix: "daily",
+      accessKeyId: "placeholder",
+      secretAccessKey: "private",
+      sessionToken: "temporary",
+    },
+  ]) {
+    setConfig(MikrotikConfigSchema.parse({ s3 }));
+    expect(getS3Client()).toHaveProperty("presign");
+    expect(s3Target()).toContain(s3.endpoint ?? "AWS S3");
+    expect(s3Target()).not.toMatch(/placeholder|private|temporary/);
+  }
 });

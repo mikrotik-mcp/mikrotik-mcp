@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   snapshots: new Map<string, { id: string; body: string; ts: number }>(),
   baseline: null as null | { snapshotId: string; setAt: number },
   safeCalls: [] as string[],
+  failure: "",
 }));
 const command = vi.hoisted(() => vi.fn());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
@@ -26,10 +27,16 @@ vi.mock("../src/ssh/safe-mode", () => ({
   getSafeModeManager: () => ({
     enable: async () => {
       state.safeCalls.push("enable");
-      return "Safe Mode enabled";
+      return state.failure === "enable" ? "Error: busy" : "Safe Mode enabled";
     },
     execute: async (text: string) => {
       state.safeCalls.push(text);
+      if (state.failure === "throw") throw new Error("offline");
+      if (
+        state.failure === "command" ||
+        (state.failure === "probe" && text === "/system identity print")
+      )
+        return "failure: offline";
       return "";
     },
     rollback: async () => {
@@ -37,7 +44,7 @@ vi.mock("../src/ssh/safe-mode", () => ({
     },
     commit: async () => {
       state.safeCalls.push("commit");
-      return { ok: true, message: "committed" };
+      return { ok: state.failure !== "commit", message: "commit result" };
     },
   }),
 }));
@@ -60,6 +67,7 @@ beforeEach(() => {
   state.snapshots.clear();
   state.baseline = null;
   state.safeCalls = [];
+  state.failure = "";
   command.mockReset().mockResolvedValue(exportText);
 });
 afterEach(() => setConfig(original));
@@ -112,4 +120,36 @@ test("deleted baseline snapshot is reported rather than silently re-created", as
     "has been deleted",
   );
   expect(command).not.toHaveBeenCalled();
+});
+test.each([
+  ["enable", "Failed to enable", "enable"],
+  ["throw", "offline", "rollback"],
+  ["command", "failed at command", "rollback"],
+  ["probe", "prevent lock-out", "rollback"],
+  ["commit", "COMMIT FAILED", "commit"],
+  ["", "Reconciled lab", "commit"],
+])("reconciliation after %s ends with %s", async (failure, message, last) => {
+  state.failure = failure!;
+  await tool("config_set_baseline").handler({ notes: "approved" }, ctx);
+  expect(await tool("config_reconcile").handler({ confirm: true }, ctx)).toContain(message);
+  expect(state.safeCalls.at(-1)).toBe(last);
+  if (last !== "commit") expect(state.safeCalls).not.toContain("commit");
+});
+test("drift combines an export with router logs and allows promotion without a label", async () => {
+  expect(await tool("config_reconcile").handler({}, ctx)).toContain("No golden baseline");
+  await tool("config_set_baseline").handler({}, ctx);
+  for (const logs of [
+    "0 time=11:22:33 topics=system,info message=changed",
+    "failure: denied",
+    "",
+  ]) {
+    command.mockResolvedValueOnce("/ip ssh\nset strong-crypto=no").mockResolvedValueOnce(logs);
+    expect(
+      await tool("config_check_drift").handler(
+        { include_logs: true, log_duration: "7d", max_output_lines: 50 },
+        ctx,
+      ),
+    ).toContain("DRIFTED");
+  }
+  expect(await tool("config_promote_drift").handler({}, ctx)).toContain("Drift promoted");
 });

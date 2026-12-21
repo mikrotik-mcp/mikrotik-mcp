@@ -480,3 +480,31 @@ describe("estimates", () => {
     ).toBe(2 * 5 + 2 * 1);
   });
 });
+
+test("persisted rollout phases resume with deterministic decisions and terminal controls are inert", () => {
+  const r = open(2);
+  expect(nextAction({ ...r, phase: "gate" }).kind).toBe("gate");
+  expect(nextAction({ ...r, phase: "held" })).toEqual({ kind: "hold" });
+  expect(resume({ ...r, phase: "held" }).phase).toBe("apply");
+  for (const end of [
+    { ...r, phase: "done" as const },
+    { ...r, phase: "revert" as const },
+    { ...r, currentWave: 100 },
+  ]) {
+    expect(nextAction(end).kind).toBe("done");
+  }
+  const completed = drive(r).state;
+  for (const control of [requestAbort, requestHold, resume])
+    expect(control(completed)).toBe(completed);
+  expect(estimateSeconds(r.waves)).toBeGreaterThan(0);
+});
+test("gate reasons preserve diagnostics from untouched and assertion-failing routers", () => {
+  const report = evaluateGate(0, [
+    { device: "one", reachable: false, detail: "offline" },
+    { device: "two", reachable: true, assertionsPassed: false, detail: "missing route" },
+  ]);
+  expect(report.failures.map((f) => f.reason)).toEqual([
+    expect.stringContaining("offline"),
+    expect.stringContaining("missing route"),
+  ]);
+});
