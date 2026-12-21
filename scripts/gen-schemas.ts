@@ -15,7 +15,8 @@
  *   schemas/README.md              — what these files are
  */
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { join, sep } from "node:path";
 import { z } from "zod";
 import { MikrotikConfigSchema } from "../src/config";
 import { SCHEMAS_DIR } from "../src/paths";
@@ -65,7 +66,21 @@ for (const mod of allToolModules) {
 
 const catalogContent = `${JSON.stringify({ $schema: "https://json-schema.org/draft/2020-12/schema", version: VERSION, generated: "by scripts/gen-schemas.ts — do not edit by hand", toolCount: count, tools: catalog }, null, 2)}\n`;
 
-const configContent = `${JSON.stringify({ $schema: "https://json-schema.org/draft/2020-12/schema", title: "MikrotikConfig", ...z.toJSONSchema(MikrotikConfigSchema, { target: "draft-2020-12" }) }, null, 2)}\n`;
+// Zod includes paths in both field defaults and their parent object defaults.
+const dataDir = join(homedir(), ".mikrotik-mcp") + sep;
+const configSchema = {
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  title: "MikrotikConfig",
+  ...z.toJSONSchema(MikrotikConfigSchema, { target: "draft-2020-12" }),
+};
+const configContent = `${JSON.stringify(
+  configSchema,
+  (_key, value: unknown) =>
+    typeof value === "string" && value.startsWith(dataDir)
+      ? `~/.mikrotik-mcp/${value.slice(dataDir.length).replaceAll(sep, "/")}`
+      : value,
+  2,
+)}\n`;
 const devtoolsContent = `${JSON.stringify(buildDevtoolsManifest(), null, 2)}\n`;
 
 // Only now, with all content generated, touch the filesystem. Write the per-tool

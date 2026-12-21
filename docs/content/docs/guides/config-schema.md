@@ -623,7 +623,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
     "enabled": false,
     "host": "0.0.0.0",
     "port": 9090,
-    "dbPath": "/Users/alimaster/.mikrotik-mcp/events.db",
+    "dbPath": "~/.mikrotik-mcp/events.db",
     "maxEvents": 100000,
     "captureBody": true,
     "redactInput": false,
@@ -649,7 +649,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
       "maximum": 9007199254740991
     },
     "dbPath": {
-      "default": "/Users/alimaster/.mikrotik-mcp/events.db",
+      "default": "~/.mikrotik-mcp/events.db",
       "type": "string"
     },
     "maxEvents": {
@@ -1275,7 +1275,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
   "default": {
     "enabled": false,
     "port": 2055,
-    "db": "/Users/alimaster/.mikrotik-mcp/flows.db",
+    "db": "~/.mikrotik-mcp/flows.db",
     "retentionHours": 24,
     "rollupDays": 30,
     "maxRows": 2000000
@@ -1293,7 +1293,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
       "maximum": 9007199254740991
     },
     "db": {
-      "default": "/Users/alimaster/.mikrotik-mcp/flows.db",
+      "default": "~/.mikrotik-mcp/flows.db",
       "type": "string"
     },
     "retentionHours": {
@@ -1689,7 +1689,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
 {
   "default": {
     "enabled": true,
-    "dbPath": "/Users/alimaster/.mikrotik-mcp/memory.db"
+    "dbPath": "~/.mikrotik-mcp/memory.db"
   },
   "type": "object",
   "properties": {
@@ -1871,7 +1871,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
       "type": "boolean"
     },
     "dbPath": {
-      "default": "/Users/alimaster/.mikrotik-mcp/memory.db",
+      "default": "~/.mikrotik-mcp/memory.db",
       "type": "string"
     }
   },
@@ -1886,7 +1886,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
 {
   "default": {
     "enabled": true,
-    "dbPath": "/Users/alimaster/.mikrotik-mcp/feedback.db"
+    "dbPath": "~/.mikrotik-mcp/feedback.db"
   },
   "type": "object",
   "properties": {
@@ -1895,7 +1895,7 @@ Use these definitions inside your `devices.json`. Defaults apply only when a val
       "type": "boolean"
     },
     "dbPath": {
-      "default": "/Users/alimaster/.mikrotik-mcp/feedback.db",
+      "default": "~/.mikrotik-mcp/feedback.db",
       "type": "string"
     }
   },
