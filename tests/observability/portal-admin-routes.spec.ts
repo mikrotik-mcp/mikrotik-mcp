@@ -1,23 +1,41 @@
+import { listSocksAccess, setSocksAccess } from "../../src/socks5/access";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { executeMikrotikCommand } from "../../src/core/connector";
 import { assertDeviceAccess } from "../../src/core/scoped-access";
 import {
   commitPortalPolicy,
+  managedPortalRules,
+  delayPortalRelayUpdate,
+  confirmPortalRelayUpdate,
+  detectGatewayDrift,
   readPortalAccess,
   portalPolicySnapshot,
   portalRadiusAccounts,
 } from "../../src/observability/portal-access";
-import { portalAdminRoutes } from "../../src/observability/portal-admin-routes";
+import {
+  portalAdminRoutes,
+  startPortalPolicyReconciliation,
+} from "../../src/observability/portal-admin-routes";
 import { recordToolCall } from "../../src/observability/recorder";
-import { listAccountVpnProfiles, setAccountVpnProfile } from "../../src/proxy-portal/account";
+import {
+  listAccountVpnProfiles,
+  setAccountVpnProfile,
+  syncAccountWireGuardPeer,
+} from "../../src/proxy-portal/account";
 
 import {
   portalLimitSummary,
+  resourceConnectionAllowed,
+  reconcilePortalResources,
+  withdrawProtocolResources,
   setPortalQuota,
   revokePortalResource,
 } from "../../src/proxy-portal/resources";
 vi.mock("../../src/proxy-portal/resources", async (orig) => ({
   ...(await orig<typeof import("../../src/proxy-portal/resources")>()),
+  reconcilePortalResources: vi.fn(),
+  resourceConnectionAllowed: vi.fn(),
+  withdrawProtocolResources: vi.fn(),
   portalLimitSummary: vi.fn(),
   setPortalQuota: vi.fn(),
   revokePortalResource: vi.fn(),
@@ -31,16 +49,27 @@ vi.mock("../../src/core/runtime", async (orig) => ({
 }));
 vi.mock("../../src/observability/portal-access", async (orig) => ({
   ...(await orig<typeof import("../../src/observability/portal-access")>()),
+  managedPortalRules: vi.fn(),
+  discoverPortalAccounts: vi.fn(),
+  confirmPortalRelayUpdate: vi.fn(),
+  delayPortalRelayUpdate: vi.fn(),
+  detectGatewayDrift: vi.fn(),
   commitPortalPolicy: vi.fn(),
   readPortalAccess: vi.fn(),
   portalPolicySnapshot: vi.fn(),
   portalRadiusAccounts: vi.fn(),
 }));
 vi.mock("../../src/proxy-portal/account", () => ({
+  syncAccountWireGuardPeer: vi.fn(),
   listAccountVpnProfiles: vi.fn(),
   setAccountVpnProfile: vi.fn(),
 }));
 vi.mock("../../src/observability/recorder", () => ({ recordToolCall: vi.fn() }));
+vi.mock("../../src/socks5/access", async (orig) => ({
+  ...(await orig<typeof import("../../src/socks5/access")>()),
+  listSocksAccess: vi.fn(),
+  setSocksAccess: vi.fn(),
+}));
 const origin = "https://dashboard.example.test";
 function request(action: string, body?: unknown, requestOrigin = origin) {
   const url = new URL(`/api/portal-admin/${action}?device=lab&protocol=openvpn`, origin);
@@ -296,4 +325,62 @@ test("inventory requests reject names outside the enabled registry before queryi
   const url = new URL("/api/portal-admin/matrix?device=missing", origin);
   expect((await portalAdminRoutes(new Request(url), url))?.status).toBe(404);
   expect(executeMikrotikCommand).not.toHaveBeenCalled();
+});
+
+test("reconciliation retries only failed accounts, respects quota and skips unchanged gateway users", async () => {
+  vi.useFakeTimers();
+  const wg = { device: "lab", protocol: "wireguard" } as const;
+  const socks = { device: "lab", protocol: "socks5" } as const;
+  vi.mocked(managedPortalRules).mockResolvedValue([wg, socks]);
+  vi.mocked(reconcilePortalResources).mockResolvedValue(undefined);
+  vi.mocked(resourceConnectionAllowed).mockImplementation(async (_, user) => user !== "limited");
+  vi.mocked(listSocksAccess).mockResolvedValue({
+    configured: true,
+    users: [
+      { username: "alice", enabled: true },
+      { username: "bob", enabled: true },
+    ],
+  } as never);
+  const pending = [
+    { username: "alice", enabled: true },
+    { username: "bob", enabled: false },
+    { username: "limited", enabled: true },
+  ];
+  vi.mocked(portalPolicySnapshot).mockResolvedValue({ pending } as never);
+  vi.mocked(syncAccountWireGuardPeer).mockRejectedValueOnce(new Error("private diagnostic"));
+  const stop = startPortalPolicyReconciliation();
+  try {
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(delayPortalRelayUpdate).toHaveBeenCalledWith(
+      wg,
+      "alice",
+      "The gateway could not verify this change.",
+    );
+    expect(confirmPortalRelayUpdate).not.toHaveBeenCalledWith(wg, "alice", true);
+    expect(withdrawProtocolResources).toHaveBeenCalledWith("lab", "bob", "wireguard");
+    expect(syncAccountWireGuardPeer).toHaveBeenCalledWith("lab", "limited", false);
+    expect(confirmPortalRelayUpdate).toHaveBeenCalledWith(wg, "limited", true);
+    expect(detectGatewayDrift).toHaveBeenCalledWith(
+      socks,
+      new Map([
+        ["alice", true],
+        ["bob", true],
+      ]),
+    );
+    expect(setSocksAccess).not.toHaveBeenCalledWith(expect.anything(), {
+      username: "alice",
+      enabled: true,
+    });
+    expect(setSocksAccess).toHaveBeenCalledWith(expect.anything(), {
+      username: "bob",
+      enabled: false,
+    });
+    vi.mocked(portalPolicySnapshot).mockResolvedValue({ pending: pending.slice(0, 1) } as never);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(confirmPortalRelayUpdate).toHaveBeenCalledWith(wg, "alice", true);
+    expect(delayPortalRelayUpdate).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+    vi.useRealTimers();
+  }
 });
