@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { version } from "../../../package.json";
 import { ArchitecturePlate } from "./architecture-plate";
+import { Install } from "./install";
 import { RouteDemo } from "./route-demo";
 import { Router } from "./router";
 import { Film, Overview, Watch } from "./films";
@@ -26,12 +27,12 @@ export default function HomePage() {
             </em>
           </h1>
           <p>
-            Give Claude or Codex a view into MikroTik RouterOS. Trace a slow connection and preview
-            a fix before you approve it.
+            Trace slow connections on MikroTik RouterOS and preview changes before you approve them.
           </p>
+          <Install />
           <div className={s.actions}>
-            <Link href="/docs/guides/getting-started">
-              Get started <span aria-hidden>→</span>
+            <Link href="/docs/guides/connecting-clients#install-the-plugin">
+              Setup guide <span aria-hidden>→</span>
             </Link>
             <Watch />
           </div>
@@ -41,7 +42,7 @@ export default function HomePage() {
       <nav className={s.routes} aria-label="Documentation shortcuts">
         {[
           ["Connect a router", "Installation & SSH", "/docs/guides/getting-started"],
-          ["Set up your AI client", "Claude, Codex & more", "/docs/guides/connecting-clients"],
+          ["Set up your AI client", "Client configuration", "/docs/guides/connecting-clients"],
           ["Dashboard tour", "Pages & screenshots", "/docs/dashboard"],
           ["Find a tool", "Inputs & risk levels", "/docs/reference"],
         ].map(([title, detail, href]) => (

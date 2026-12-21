@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vite-plus/test";
+import { installCommands } from "../docs/lib/install-commands";
 import { getConfigSource, loadConfig } from "../src/config";
 import { atomicWrite } from "../src/config-write";
 
@@ -24,6 +25,16 @@ describe("client plugins", () => {
     });
     const skill = `skills/${name}/SKILL.md`;
     expect(read(skill)).toBe(read(`${plugin}/${skill}`));
+  });
+
+  test("the homepage offers the same installation commands as the README", () => {
+    const readme = read("README.md");
+    for (const command of Object.values(installCommands)) {
+      expect(readme).toContain(`\n${command}\n`);
+    }
+    const url = pkg.repository.url.replace(/\.git$/, "");
+    expect(installCommands["Gemini CLI"]).toBe(`gemini extensions install ${url}`);
+    expect(installCommands.Antigravity).toBe(`agy plugin install ${url}`);
   });
 
   test("first launch needs no router, file or embedding model and reuses dashboard edits", ({
