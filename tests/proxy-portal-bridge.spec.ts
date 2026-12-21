@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { portalBridgeHandler, readBridgeToken } from "../src/proxy-portal/bridge";
+import {
+  portalBridgeHandler,
+  readBridgeToken,
+  startPortalBridge,
+} from "../src/proxy-portal/bridge";
 
 const state = vi.hoisted(() => ({
   enabled: vi.fn(),
@@ -28,7 +32,7 @@ vi.mock("../src/proxy-portal/account", () => ({
   accountOverview: state.overview,
   accountProfile: state.profile,
   revokeAccountDevice: state.revoke,
-  startAccountWireguardSampler: vi.fn(),
+  startAccountWireguardSampler: () => vi.fn(),
 }));
 
 vi.mock("../src/proxy-portal/resources", () => ({
@@ -168,4 +172,82 @@ describe("issued connections", () => {
       { id: event.eventId, at: 3600 },
     );
   });
+});
+vi.mock("bun", () => ({ serve: () => ({ stop: vi.fn() }) }));
+vi.mock("../src/core/runtime", () => ({
+  getConfig: () => ({ defaultDevice: "edge", devices: { edge: {} } }),
+}));
+it("validates account and grant ownership again before releasing data", async () => {
+  const username = "a",
+    id = crypto.randomUUID();
+  const req = (data: Record<string, unknown>) => call({ username, ...data });
+  expect((await handle(new Request("https://private.example/"))).status).toBe(404);
+  expect(
+    (await handle(new Request("https://private.example/internal/portal", { method: "POST" })))
+      .status,
+  ).toBe(401);
+  for (const name of ["", "a\n", "x".repeat(254)])
+    expect((await req({ action: "access", username: name })).status).toBe(400);
+  expect(await (await req({ action: "access" })).json()).toEqual({ allowed: ["socks5"] });
+  state.policy.mockResolvedValue({ openvpn: true });
+  state.connection.mockResolvedValue(false);
+  expect(await (await req({ action: "connectionAccess", protocol: "openvpn" })).json()).toEqual({
+    allowed: false,
+  });
+  state.resources.mockResolvedValue({ items: [] });
+  expect(await (await req({ action: "resources" })).json()).toEqual({ items: [] });
+  state.withdraw.mockResolvedValue({ revoked: true });
+  expect(await (await req({ action: "revokeResource", id })).json()).toEqual({ revoked: true });
+  state.open.mockResolvedValue({ protocol: "socks5" });
+  expect((await req({ action: "openResource", id })).status).toBe(403);
+  expect((await req({ action: "overview", days: 5 })).status).toBe(400);
+  state.enabled.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  expect((await req({ action: "overview", days: 1 })).status).toBe(403);
+  state.policy.mockResolvedValueOnce({ openvpn: true }).mockResolvedValueOnce({});
+  expect((await req({ action: "overview", days: 7 })).status).toBe(403);
+  expect((await req({ action: "revoke", id })).status).toBe(200);
+  state.revoke.mockRejectedValue({ status: 409, message: "private" });
+  const error = await req({ action: "revoke", id });
+  expect(error.status).toBe(409);
+  expect(await error.json()).toEqual({});
+  expect(
+    (await req({ action: "activity", event: "network.renew", eventId: "1".repeat(32), at: 100 }))
+      .status,
+  ).toBe(200);
+});
+it("requires both TLS files when binding outside loopback and validates the token and port", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bridge-bind-"));
+  try {
+    const file = join(dir, "token");
+    const env = (key: string, value?: string) => vi.stubEnv(`PROXY_PORTAL_${key}`, value);
+    for (const key of ["BRIDGE_PORT", "BRIDGE_CERT", "BRIDGE_KEY", "BRIDGE_HOST"]) env(key);
+    expect(startPortalBridge({})).toBeUndefined();
+    env("BRIDGE_HOST", "127.0.0.1");
+    env("DEVICE", "missing");
+    expect(() => startPortalBridge({})).toThrow("Unknown");
+    env("DEVICE");
+    for (const port of ["1.5", "0", "65536"]) {
+      env("BRIDGE_PORT", port);
+      expect(() => startPortalBridge({})).toThrow("port");
+    }
+    env("BRIDGE_PORT");
+    env("TOKEN_FILE", file);
+    writeFileSync(file, "x".repeat(64), { mode: 0o600 });
+    expect(() => startPortalBridge({})).toThrow("hex");
+    writeFileSync(file, "f".repeat(64));
+    const local = startPortalBridge({});
+    expect(local?.binding).toEqual({ device: "edge", port: 9444, transport: "http" });
+    local?.stop();
+    env("BRIDGE_HOST", "192.0.2.1");
+    expect(() => startPortalBridge({})).toThrow("TLS");
+    env("BRIDGE_CERT", file);
+    expect(() => startPortalBridge({})).toThrow("TLS");
+    env("BRIDGE_KEY", file);
+    const remote = startPortalBridge({});
+    expect(remote?.binding.transport).toBe("https");
+    remote?.stop();
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

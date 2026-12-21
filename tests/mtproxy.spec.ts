@@ -1,15 +1,19 @@
-import { createHash } from "node:crypto";
-import { z } from "zod";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { DeviceConfigSchema, MikrotikConfigSchema } from "../src/config";
-import { setConfig } from "../src/core/runtime";
+import { telegramResourceName } from "../src/proxy-portal/telegram-accounting";
 import {
+  readMtproxyUsage,
+  revokeInactiveCredential,
   readMtproxySessionAudit,
   retirePortalTelegram,
   accountMtproxyLinks,
   mtproxyDisconnectSupported,
   disconnectMtproxySessions,
 } from "../src/mtproxy/service";
+import { getDevice, setConfig } from "../src/core/runtime";
+import { createContext } from "../src/core/context";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { DeviceConfigSchema, MikrotikConfigSchema } from "../src/config";
 import { MtproxyReconciler } from "../src/mtproxy/reconciliation";
 import { mtproxyRoutes } from "../src/observability/mtproxy-routes";
 import { mtproxyTools } from "../src/tools/mtproxy";
@@ -615,4 +619,130 @@ test("first Telegram profile download issues a bounded credential on demand", as
   const links = await accountMtproxyLinks("home", name);
   expect(links).toEqual([linkWithKey(submittedKey())]);
   expect(request.mock.calls.map(([, opts]) => opts.method)).toEqual(["GET", "POST"]);
+});
+
+test("optional controls remain offline for a router without a target", async () => {
+  expect(await mtproxyDisconnectSupported("other")).toBe(false);
+  expect(await readMtproxySessionAudit("other")).toBeNull();
+  await expect(readMtproxyUsage("other")).rejects.toThrow("not configured");
+  await expect(accountMtproxyLinks("other", name)).rejects.toThrow("not configured");
+  await expect(retirePortalTelegram("other", "legacy", name)).rejects.toThrow("not configured");
+  await expect(readMtproxySessionAudit("missing")).rejects.toThrow();
+  expect(request).not.toHaveBeenCalled();
+});
+test("disabled accounts and independently managed profiles are never created by an implicit download", async () => {
+  const resource = "00000000-0000-4000-8000-000000000001";
+  command.mockResolvedValueOnce("0").mockResolvedValue("1");
+  await expect(accountMtproxyLinks("home", name)).rejects.toThrow("unavailable");
+  request.mockResolvedValueOnce(reply(null, 404)).mockResolvedValueOnce(reply(null, 404));
+  await expect(accountMtproxyLinks("home", name, resource)).rejects.toThrow();
+  await expect(accountMtproxyLinks("home", name, undefined, false)).rejects.toThrow();
+  expect(request.mock.calls[0][0].pathname).toContain(telegramResourceName("home", resource));
+  expect(request.mock.calls.map(([, opts]) => opts.method)).toEqual(["GET", "GET"]);
+});
+test("downloads accept classic and padded links and discard invalid servers, keys and fragments", async () => {
+  command.mockResolvedValue("1");
+  const classic = link.replace(`dd${secret}`, secret);
+  const tls = link.replace(`dd${secret}`, `ee${secret}abcd`);
+  const invalid = [
+    "broken",
+    link.replace("server=example.test&", ""),
+    `${link}#fragment`,
+    `${tls}a`,
+    link.replace(`dd${secret}`, ""),
+    link.replace("dd", "ee"),
+  ];
+  request.mockResolvedValueOnce(
+    reply({ ...user, links: { secure: invalid, classic: [classic], tls: [tls] } }),
+  );
+  expect(await accountMtproxyLinks("home", name)).toEqual([classic, tls]);
+  request.mockResolvedValueOnce(
+    reply({ ...user, links: { secure: invalid, classic: [], tls: [] } }),
+  );
+  await expect(accountMtproxyLinks("home", name)).rejects.toThrow("no client links");
+});
+test.each([true, false])(
+  "retirement confirms both credential deletion and session closure (pending=%s)",
+  async (pending) => {
+    request
+      .mockResolvedValueOnce(reply([user]))
+      .mockResolvedValueOnce(reply(user))
+      .mockResolvedValueOnce(reply({ version: 1, writable: true }))
+      .mockResolvedValueOnce(reply({ username: id, signalled: 2 }))
+      .mockResolvedValueOnce(reply({ username: id, in_runtime: pending }));
+    const result = retirePortalTelegram("home", "legacy", name);
+    if (pending) await expect(result).rejects.toThrow("revocation");
+    else await result;
+    expect(request.mock.calls.map(([, opts]) => opts.method)).toEqual([
+      "GET",
+      "GET",
+      "GET",
+      "POST",
+      "DELETE",
+    ]);
+  },
+);
+test.each([true, false])(
+  "removed credentials still require session audit (active=%s)",
+  async (active) => {
+    const native = telegramResourceName("home", "00000000-0000-4000-8000-000000000001");
+    const session = {
+      id: "1".repeat(32),
+      username: native,
+      sourceIp: "192.0.2.1",
+      startedAt: Date.now() - 1000,
+      lastSeenAt: Date.now(),
+      endedAt: null,
+      state: "active",
+      uploadBytes: 1,
+      downloadBytes: 2,
+    };
+    request.mockResolvedValueOnce(reply([])).mockResolvedValueOnce(
+      reply({
+        version: 1,
+        generation: "7".repeat(32),
+        sampledAt: Date.now(),
+        sessions: active ? [session] : [],
+      }),
+    );
+    const result = retirePortalTelegram("home", "00000000-0000-4000-8000-000000000001");
+    if (active) await expect(result).rejects.toThrow("still closing");
+    else await result;
+    expect(request.mock.calls.at(-1)?.[0].pathname).toBe("/v1/mcp/session-audit");
+  },
+);
+test.each([200, 408, 503])(
+  "invalid disconnect acknowledgements surface uncertainty (%i)",
+  async (status) => {
+    request
+      .mockResolvedValueOnce(reply({ version: 1, writable: true }))
+      .mockResolvedValueOnce(reply({ username: "other" }, status));
+    await expect(disconnectMtproxySessions("home", name)).rejects.toThrow("could not be confirmed");
+  },
+);
+test("stopped reconciliation and enabled accounts cannot revoke credentials", async () => {
+  const ctx = createContext(undefined, "home");
+  const selected = getDevice("home").mtproxy!;
+  await expect(revokeInactiveCredential(ctx, selected, name, () => false)).rejects.toThrow(
+    "stopped",
+  );
+  command.mockResolvedValueOnce("1");
+  expect(await revokeInactiveCredential(ctx, selected, name, () => true)).toBe("enabled");
+  expect(request).not.toHaveBeenCalled();
+});
+test("authenticated metrics parse raw Prometheus responses, including an empty device sample", async () => {
+  setConfig(
+    MikrotikConfigSchema.parse({
+      dashboard: { dbPath: ":memory:" },
+      devices: { home: { mtproxy: { ...target, usageMetrics: true } } },
+    }),
+  );
+  request.mockResolvedValueOnce(
+    new Response(
+      'telemt_uptime_seconds 100\ntelemt_telemetry_user_enabled 1\ntelemt_telemetry_user_series_users{family="stats",status="suppressed"} 0\ntelemt_telemetry_user_series_users{family="stats",status="emitted"} 0\n',
+    ),
+  );
+  expect(await readMtproxyUsage("home")).toEqual({ uptimeMs: 100000, users: [] });
+  request.mockResolvedValueOnce(new Response(null));
+  await expect(readMtproxyUsage("home")).rejects.toThrow("empty");
 });
