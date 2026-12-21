@@ -129,3 +129,20 @@ describe("alert channel uncovered behavior", () => {
     });
   });
 });
+
+test("missing endpoints are rejected before delivery and optional headers stay optional", async () => {
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("ok"));
+  vi.stubGlobal("fetch", fetchMock);
+  for (const channel of ["discord", "email", "webhook", "ntfy"] as const)
+    expect((await deliver(channel, {}, notification)).ok).toBe(false);
+  expect(fetchMock).not.toHaveBeenCalled();
+  const n = { ...notification, device: undefined, body: "", severity: "low" as const };
+  expect(JSON.stringify(slackPayload(n))).not.toContain("undefined");
+  expect(redactChannels({ ntfy: undefined })).toEqual({});
+  expect((await deliver("ntfy", { ntfy: { url: "https://ntfy.invalid/topic" } }, n)).ok).toBe(true);
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body as string).priority).toBe(3);
+  expect((await deliver("webhook", { webhook: { url: "https://hooks.invalid/" } }, n)).ok).toBe(
+    true,
+  );
+  expect(fetchMock.mock.calls[1][1].method).toBe("POST");
+});

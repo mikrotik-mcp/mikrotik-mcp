@@ -131,3 +131,24 @@ test("timer starts once and stops cleanly", () => {
   stopAttackDetection();
   stopAttackDetection();
 });
+
+test("unchanged stored incidents never send duplicate notifications", async () => {
+  const db = await rig.store();
+  db.getIncident.mockReturnValue(incident);
+  rig.correlate.mockReturnValue([incident]);
+  const r = await sweep({ devices: ["edge"] });
+  expect(r.incidents).toHaveLength(1);
+  expect(rig.alert).not.toHaveBeenCalled();
+  expect(rig.execute).not.toHaveBeenCalled();
+  db.getIncident.mockReturnValue({ ...incident, stage: "new" });
+  await sweep({ devices: ["edge"] });
+  expect(rig.alert).toHaveBeenCalledTimes(1);
+});
+test("scheduled detection skips overlapping sweeps", async () => {
+  vi.useFakeTimers();
+  const period = getConfig().attacks.pollSeconds * 1000;
+  startAttackDetection();
+  vi.advanceTimersByTime(period * 2);
+  expect(rig.warn).toHaveBeenCalledWith(expect.stringContaining("skipping"));
+  await vi.advanceTimersByTimeAsync(0);
+});

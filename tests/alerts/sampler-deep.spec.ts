@@ -2,16 +2,23 @@
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { AlertRuleSchema } from "../../src/alerts/model";
 import { AlertEngine, setAlertEngine } from "../../src/alerts/engine";
-import { computeMetricSample, lastSeen, sampleAlertsOnce } from "../../src/alerts/sampler";
+import {
+  startAlertSampler,
+  stopAlertSampler,
+  computeMetricSample,
+  lastSeen,
+  sampleAlertsOnce,
+} from "../../src/alerts/sampler";
 
 const deps = vi.hoisted(() => ({
+  available: true,
   query: vi.fn(),
   status: vi.fn(),
   config: vi.fn(),
   snapshots: vi.fn(),
 }));
 vi.mock("../../src/observability/recorder", () => ({
-  getEventStore: () => ({ query: deps.query }),
+  getEventStore: () => (deps.available ? { query: deps.query } : undefined),
 }));
 vi.mock("../../src/observability/health", () => ({ getDeviceStatus: deps.status }));
 vi.mock("../../src/core/runtime", () => ({ getConfig: deps.config }));
@@ -97,4 +104,53 @@ describe("alert sampler", () => {
     expect(fired).toEqual(["errors"]);
     expect(deps.query).toHaveBeenCalledWith({ since: 200_000, limit: 10_000 });
   });
+});
+
+test("snapshot absence ignores disabled devices and fails quiet on a store error", async () => {
+  deps.config.mockReturnValue({ devices: { a: {}, b: {}, c: { disabled: true }, d: {} } });
+  const latest = vi.fn((d: string) =>
+    d === "a" ? { ts: 100 } : d === "b" ? { ts: 200 } : undefined,
+  );
+  deps.snapshots.mockResolvedValue({ latest });
+  const trigger = { absence: "snapshot" as const, within: "1h" };
+  expect(await lastSeen(trigger)).toBe(200);
+  expect(latest).not.toHaveBeenCalledWith("c");
+  expect(await lastSeen({ ...trigger, device: ["a"] })).toBe(100);
+  latest.mockImplementationOnce(() => {
+    throw new Error("offline");
+  });
+  const now = Date.now();
+  expect(await lastSeen(trigger)).toBeGreaterThanOrEqual(now);
+});
+test("sampler replacement clears stale timers and handles an absent event store", async () => {
+  deps.available = false;
+  deps.config.mockReturnValue({ devices: {} });
+  vi.useFakeTimers();
+  try {
+    expect(computeMetricSample(1_000).calls).toBe(0);
+    expect(await lastSeen({ absence: "tool_call", within: "1m" })).toBeUndefined();
+    const engine = new AlertEngine({
+      rules: [
+        AlertRuleSchema.parse({
+          id: "missing",
+          when: { absence: "tool_call", within: "1h" },
+          channels: ["mcp"],
+        }),
+      ],
+      channels: {},
+    });
+    setAlertEngine(engine);
+    const absence = vi.spyOn(engine, "sampleAbsence");
+    startAlertSampler(20);
+    startAlertSampler(10);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(absence).toHaveBeenCalledTimes(2);
+    stopAlertSampler();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(absence).toHaveBeenCalledTimes(2);
+  } finally {
+    stopAlertSampler();
+    vi.useRealTimers();
+    deps.available = true;
+  }
 });

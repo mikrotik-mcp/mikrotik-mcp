@@ -2,6 +2,10 @@ import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { MikrotikConfigSchema } from "../../src/config";
 import { setConfig } from "../../src/core/runtime";
 import {
+  launchBandwidth,
+  bandwidthStore,
+  startBandwidthScheduler,
+  stopBandwidthScheduler,
   bandwidthAccess,
   preflightBandwidth,
   validateBandwidthJob,
@@ -195,4 +199,43 @@ test("preflight rejects overlong fallback passwords without exposing them", asyn
   expect(result.ready).toBe(false);
   expect(result.checks.find((c) => c.name === "authentication")?.ok).toBe(false);
   expect(JSON.stringify(result)).not.toContain(cfg.devices.b.password);
+});
+
+const store = vi.hoisted(() => ({
+  jobs: vi.fn(() => []),
+  claim: vi.fn(() => true),
+  recover: vi.fn(),
+  finish: vi.fn(),
+  close: vi.fn(),
+}));
+vi.mock("../../src/bandwidth/store", () => ({ openBandwidthStore: async () => store }));
+test("equal endpoint addresses fail validation", () => {
+  expect(() =>
+    validateBandwidthJob({ ...input, destinationAddress: input.sourceAddress }),
+  ).toThrow();
+});
+test("scheduler start is idempotent and shutdown drains measurements without saving credentials", async () => {
+  vi.useFakeTimers();
+  try {
+    await startBandwidthScheduler();
+    await startBandwidthScheduler();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.recover).toHaveBeenCalledTimes(1);
+    const db = await bandwidthStore();
+    const { done } = launchBandwidth(db, input, "manual");
+    await done;
+    expect(store.finish).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(store.finish.mock.calls)).not.toContain("never-persist-this");
+    expect(
+      vi
+        .mocked(executeMikrotikCommand)
+        .mock.calls.some(([cmd]) => cmd.startsWith("/tool bandwidth-test")),
+    ).toBe(true);
+    await stopBandwidthScheduler();
+    expect(store.close).toHaveBeenCalledTimes(1);
+    expect(() => launchBandwidth(db, input, "manual")).toThrow("shutting down");
+  } finally {
+    await stopBandwidthScheduler();
+    vi.useRealTimers();
+  }
 });

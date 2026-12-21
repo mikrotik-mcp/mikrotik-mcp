@@ -860,3 +860,70 @@ describe("ipv6 formatting", () => {
     expect(ipv6(buf, 0)).toContain(":0:");
   });
 });
+
+test("IPFIX preserves record boundaries across short and extended variable lengths", () => {
+  const template = {
+    id: 2,
+    body: templateSetBody(300, [
+      [99, 65535],
+      [5, 1],
+      [6, 1],
+    ]),
+  };
+  for (const prefix of [[2], [255, 0, 2]]) {
+    const pkt = ipfixPacket([template, { id: 300, body: [...prefix, 1, 2, 5, 16] }]);
+    expect(decodeFlowPacket(pkt, new TemplateRegistry()).records).toMatchObject([
+      { tos: 5, tcpFlags: 16 },
+    ]);
+  }
+  for (const body of [[255], [255, 0, 3, 1], [2, 1], [1, 1, 1]]) {
+    expect(
+      decodeFlowPacket(ipfixPacket([template, { id: 300, body }]), new TemplateRegistry()).records,
+    ).toEqual([]);
+  }
+});
+test("bad templates and reserved sets remain distinguishable from legitimate empty packets", () => {
+  for (const body of [
+    [1, 44, 0, 1],
+    [1, 44, 0, 1, 128, 1, 0, 4],
+  ]) {
+    expect(
+      decodeFlowPacket(ipfixPacket([{ id: 2, body }]), new TemplateRegistry()).warnings,
+    ).toContain("malformed template set");
+  }
+  expect(
+    decodeFlowPacket(
+      ipfixPacket([
+        { id: 2, body: [0, 0, 0, 0] },
+        { id: 42, body: [] },
+      ]),
+      new TemplateRegistry(),
+    ).warnings,
+  ).toEqual(["reserved set id 42 skipped"]);
+  expect(decodeFlowPacket(new Uint8Array([0, 10, 0, 0]), new TemplateRegistry()).error).toContain(
+    "truncated",
+  );
+});
+test("a missing v9 clock yields one warning per packet and uses the receive timestamp for each flow", () => {
+  const pkt = v9Packet(
+    [
+      {
+        id: 0,
+        body: templateSetBody(307, [
+          [8, 1],
+          [12, 1],
+          [27, 1],
+          [28, 1],
+        ]),
+      },
+      { id: 307, body: [1, 2, 3, 4, 5, 6, 7, 8] },
+    ],
+    { unixSecs: 0 },
+  );
+  const result = decodeFlowPacket(pkt, new TemplateRegistry(), 123456);
+  expect(result.warnings).toHaveLength(1);
+  expect(result.records).toMatchObject([
+    { start: 123456, end: 123456 },
+    { start: 123456, end: 123456 },
+  ]);
+});

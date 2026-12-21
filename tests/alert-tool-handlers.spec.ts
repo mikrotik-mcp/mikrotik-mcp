@@ -3,11 +3,11 @@ import { AlertRuleSchema } from "../src/alerts/model";
 import type { ToolContext } from "../src/core/context";
 import { alertTools } from "../src/tools/alerts";
 
-const mocks = vi.hoisted(() => ({ getEngine: vi.fn(), deliver: vi.fn() }));
+const mocks = vi.hoisted(() => ({ config: vi.fn(), getEngine: vi.fn(), deliver: vi.fn() }));
 vi.mock("../src/alerts/engine", () => ({ ANY_SUBJECT: "*", getAlertEngine: mocks.getEngine }));
 vi.mock("../src/alerts/channels", () => ({
   deliver: mocks.deliver,
-  redactChannels: () => ({}),
+  redactChannels: (channels: unknown) => channels ?? {},
 }));
 
 const ctx: ToolContext = { device: "fixture", info: vi.fn(), error: vi.fn() };
@@ -156,4 +156,65 @@ test("mute rejects malformed duration and un-mute removes the deadline", async (
   expect(rules[0].mutedUntil).toBeGreaterThan(Date.now());
   expect(await call("mute_alert_rule", { id: "ssh-errors", duration: "0s" })).toContain("un-muted");
   expect(rules[0].mutedUntil).toBeUndefined();
+});
+vi.mock("../src/core/runtime", async (original) => {
+  const actual = await original<typeof import("../src/core/runtime")>();
+  return { ...actual, getConfig: () => mocks.config() ?? actual.getConfig() };
+});
+test("channel delivery reports attempts and distinguishes HTTP status from transport failures", async () => {
+  mocks.config.mockReturnValueOnce({});
+  expect(await call("test_alert_channel", { channel: "mcp" })).toContain("not configured");
+  for (const [response, expected] of [
+    [{ ok: true, attempts: 1 }, "1 attempt)"],
+    [{ ok: true, attempts: 2 }, "2 attempts)"],
+    [{ ok: false, status: 503, attempts: 2 }, "HTTP 503"],
+    [{ ok: false, error: "timeout", attempts: 1 }, "timeout"],
+  ] as const) {
+    mocks.config.mockReturnValueOnce({ alerts: { channels: { mcp: {} } } });
+    mocks.deliver.mockResolvedValueOnce({ ...response, durationMs: 25 });
+    expect(await call("test_alert_channel", { channel: "mcp" })).toContain(expected);
+  }
+});
+test("muted fleet rules and partially delivered notifications stay distinguishable", async () => {
+  rules.push({ ...initial, id: "unrelated" });
+  await call("update_alert_rule", {
+    id: initial.id,
+    channels: ["mcp"],
+    description: "ssh monitoring",
+    severity: "high",
+    for: "1m",
+  });
+  expect(rules[1]?.id).toBe("unrelated");
+  engine.snapshot.mockReturnValueOnce([
+    {
+      subject: "*",
+      state: { status: "clear" },
+      rule: { ...rules[0], mutedUntil: Date.now() + 60000 },
+    },
+  ]);
+  mocks.config.mockReturnValueOnce({ alerts: { channels: { mcp: {} } } });
+  const list = await call("list_alert_rules");
+  expect(list).toContain("muted until");
+  expect(list).toContain("ssh monitoring");
+  const row = {
+    ts: Date.now(),
+    kind: "fire",
+    ruleId: initial.id,
+    severity: "high",
+    title: "SSH failed",
+  };
+  engine.history.mockResolvedValueOnce([
+    { ...row, deliveries: [] },
+    {
+      ...row,
+      deliveries: [
+        { channel: "mcp", ok: true },
+        { channel: "webhook", ok: false, status: 503 },
+      ],
+    },
+  ]);
+  const history = await call("get_alert_history", { hours: 1, limit: 10 });
+  expect(history).toContain("mcp ok");
+  expect(history).toContain("FAILED (503)");
+  expect(history).toContain("delivery: none");
 });

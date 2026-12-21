@@ -1,7 +1,7 @@
 import { Coverage } from "../src/veyr/coverage";
 import { describe, expect, it } from "vite-plus/test";
 import { History, request, connection } from "../src/veyr/protocol";
-import { Queue, Sensor } from "../src/veyr/pipeline";
+import { Queue, Sensor, statistics } from "../src/veyr/pipeline";
 import { settings } from "../src/veyr/settings";
 const now = 1700000000000;
 function row(ms: number, uid = String(ms)) {
@@ -157,4 +157,64 @@ it("quarantines unmapped and ambiguous flows and only pairs in-domain", () => {
   coverage.add(reverse, 3);
   expect(coverage.status(a, 4)?.candidate_pairs).toBe(1);
   expect(coverage.status(b, 61000)?.evicted).toBe(1);
+});
+
+it("history classifies TCP and UDP evidence and enforces monotonic bounded storage", () => {
+  const history = new History(2);
+  expect(
+    history.extract({
+      ...row(0),
+      history: "ShADdT",
+      conn_state: "SF",
+      resp_pkts: 1,
+      resp_ip_bytes: 40,
+    }),
+  ).toMatchObject({ handshake: 3, payload_seen: 3, retransmission: 2, response_seen: 1 });
+  expect(history.extract({ ...row(1), history: "SD", proto: "udp" })).toMatchObject({
+    protocol: 17,
+    handshake: 2,
+    payload_seen: 2,
+    retransmission: 1,
+  });
+  expect(() => history.extract(row(-10))).toThrow("LATE_RECORD");
+  expect(() => history.extract(row(10))).toThrow("CAPACITY");
+  const fresh = new History(1);
+  fresh.extract(row(0));
+  expect(fresh.extract({ ...row(601001), history: "(empty)" }).handshake).toBe(0);
+});
+it("statistics respect windows, bounded cursors and consumer limits", () => {
+  const s = setup();
+  s.ingest(row(-601100), now);
+  s.ingest({ ...row(-100), history: "Sh" }, now);
+  s.ingest({ ...row(-10), history: "-", proto: "udp" }, now);
+  s.flush(now);
+  const q = s.queue;
+  expect(statistics(q, 1000, now)).toMatchObject({
+    retained: 2,
+    protocols: { tcp: 1, udp: 1 },
+    trace_pct: 50,
+    evidence_samples: 2,
+  });
+  expect(statistics(q, 1, now)).toMatchObject({ retained: 0, trace_pct: null });
+  expect(statistics(undefined).consumers).toBe(0);
+  expect(q.read({ since_ms: now - 50 }, now).observations).toHaveLength(1);
+  expect(() => q.read({ feature_version: "future" }, now)).toThrow("INCOMPATIBLE");
+  for (let i = 0; i < 128; i++) q.read({ consumer_id: String(i) }, now);
+  expect(() => q.read({ consumer_id: "new" }, now)).toThrow("CONSUMER_LIMIT");
+  for (let i = 1; i <= 5; i++) {
+    s.ingest(row(i), now + i);
+    s.flush(now + i);
+  }
+  expect(q.entries).toHaveLength(2);
+  s.flush(now + 800000);
+  expect(q.entries).toHaveLength(0);
+});
+it.each([
+  [1, "CLOCK_UNTRUSTED"],
+  [-750001, "STALE"],
+] as const)("rejects timestamps outside capture boundaries: %d", (ms, reason) => {
+  const s = setup();
+  s.ingest(row(ms), now);
+  expect(s.lastError).toBe(reason);
+  expect(s.rejected).toBe(1);
 });

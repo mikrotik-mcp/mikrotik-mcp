@@ -3,6 +3,7 @@ import type { ToolContext } from "../src/core/context";
 import { scheduleTools } from "../src/tools/schedule";
 import type { ScheduleJob, ScheduleRun } from "../src/schedule/store";
 
+const executeRun = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({
   jobs: new Map<string, ScheduleJob>(),
   runs: [] as ScheduleRun[],
@@ -25,7 +26,7 @@ vi.mock("../src/schedule/runner", () => ({
   armJob: () => Date.now() + 60000,
   forgetJob: vi.fn(),
   nextRunOf: () => null,
-  runJob: vi.fn(),
+  runJob: executeRun,
 }));
 vi.mock("../src/schedule/session", () => ({
   primeRiskIndex: async () => {},
@@ -143,4 +144,57 @@ test("timeline compares consecutive successful runs without contacting a router"
   expect(await tool("run_schedule_now").handler({ id: "unknown" }, ctx)).toContain(
     "No scheduled audit called",
   );
+});
+test("fleet history distinguishes failed runs, disabled jobs and never-run devices", async () => {
+  const job = { id: "fleet", cron: "0 2 * * *", tool: "safe_tool", devices: "all" };
+  await tool("add_schedule").handler(job, ctx);
+  const args = { job_id: "fleet", limit: 10 };
+  expect(await tool("get_audit_timeline").handler({ ...args, device: "lab" }, ctx)).toContain(
+    "on 'lab'",
+  );
+  const saved = state.jobs.get("fleet")!;
+  state.jobs.set("fleet", { ...saved, enabled: false });
+  expect(await tool("list_schedules").handler(args, ctx)).toContain("disabled");
+  const base = {
+    jobId: "fleet",
+    findings: [],
+    added: 0,
+    worsened: 0,
+    resolved: 0,
+    finishedAt: Date.now(),
+    outcome: "ok" as const,
+  };
+  state.runs = [
+    { ...base, id: 3, startedAt: 3, outcome: "failed", error: "offline" },
+    { ...base, id: 1, startedAt: 1 },
+    { ...base, id: 2, startedAt: 2 },
+  ];
+  expect(await tool("list_schedules").handler({}, ctx)).toContain("offline");
+  expect(await tool("get_audit_timeline").handler(args, ctx)).toContain("Latest change on fleet");
+  expect(await tool("remove_schedule").handler({ id: "missing" }, ctx)).toContain("No scheduled");
+});
+test("off-schedule audits identify affected devices and all change classes", async () => {
+  await tool("add_schedule").handler({ id: "daily", cron: "0 2 * * *", tool: "safe_tool" }, ctx);
+  const finding = { severity: "high", title: "new finding", id: "a" };
+  executeRun.mockResolvedValueOnce({
+    notified: true,
+    perDevice: [
+      { device: "one", outcome: "failed", error: "unavailable" },
+      { device: "two", outcome: "failed" },
+      { device: "three", outcome: "ok" },
+      {
+        device: "four",
+        outcome: "ok",
+        diff: {
+          unchanged: [],
+          added: [finding],
+          improved: [],
+          worsened: [{ from: "low", to: "high", finding }],
+          resolved: [finding],
+        },
+      },
+    ],
+  });
+  const report = await tool("run_schedule_now").handler({ id: "daily" }, ctx);
+  for (const text of ["new:", "worse:", "fixed:", "unavailable"]) expect(report).toContain(text);
 });

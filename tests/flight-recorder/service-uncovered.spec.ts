@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import type { FlightRecord } from "../../src/flight-recorder/model";
 import {
+  freezeIncident,
   configureFlight,
   flightTick,
   getFlight,
@@ -112,4 +113,44 @@ test("tool events attach to an open incident and disabled records are trimmed by
   startFlightRecorder();
   startFlightRecorder();
   stopFlightRecorder();
+});
+
+test("an active incident receives deduplicated router observations and failed reads only", async () => {
+  await configureFlight({ enabled: true, adaptive: true }, ctx);
+  await expect(freezeIncident("  ", ctx)).rejects.toThrow("title");
+  await freezeIncident("hot router", ctx);
+  state.interfaces = [{ flags: "R" }, {}];
+  state.log = Array.from({ length: 50 }, () =>
+    JSON.stringify({ time: "10:00", message: "reconnected", topics: "info" }),
+  ).join("\n");
+  await Promise.all([flightTick(), flightTick()]);
+  await recordFlightTool({
+    device: "lab",
+    risk: "READ",
+    tool: "ping",
+    id: "ok",
+    isError: false,
+  } as ToolEvent);
+  await recordFlightTool({
+    device: "lab",
+    risk: "READ",
+    tool: "ping",
+    id: "fail",
+    isError: true,
+  } as ToolEvent);
+  const report = (await getFlight(ctx)).recorder;
+  const incident = report.incidents[0];
+  expect(incident.samples).toHaveLength(1);
+  expect(incident.samples[0].gaps.join()).toContain("50");
+  expect(incident.samples[0].interfaces[0]).toMatchObject({ name: "unknown", running: true });
+  expect(incident.events).toHaveLength(2);
+  expect(incident.events.at(-1)?.id).toBe("mcp:fail");
+});
+test("excessive router logs are marked as a gap", async () => {
+  state.log = "{}\n".repeat(51);
+  await configureFlight({ enabled: true }, ctx);
+  await sampleFlight("lab");
+  expect((await getFlight(ctx)).recorder.samples[0].gaps.join()).toContain(
+    "log collection unavailable",
+  );
 });

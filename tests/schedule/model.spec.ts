@@ -291,3 +291,20 @@ describe("posture helpers", () => {
     expect(counts).toEqual({ high: 2, low: 1 });
   });
 });
+
+test.each([
+  ["* 1,2 * * *", "every minute"],
+  ["15 */4 * * *", "every 4 hours"],
+  ["0 1,2 * * *", "and"],
+  ["1,3,8 0 * * *", "01"],
+  ["0 1, * * *", "invalid"],
+  ["1-x 1 * * *", "invalid"],
+])("human-readable schedule %s", (cron, phrase) => {
+  expect(describeCron(cron)).toContain(phrase);
+});
+test("improvement alone triggers only opted-in notifications", () => {
+  const d = diffFindings([finding("health", "critical")], [finding("health", "low")]);
+  expect(shouldNotify(d, ["improved"])).toBe(true);
+  expect(shouldNotify(d, ["worsened"])).toBe(false);
+  expect(describeDiff(d)).toContain("1 improved");
+});
