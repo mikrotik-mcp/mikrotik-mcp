@@ -228,6 +228,36 @@ describe("All registered MCP tools — contract & handler execution suite", () =
           expect(tool.description.length).toBeGreaterThan(10);
           expect(tool.annotations).toBeDefined();
 
+          if (tool.name === "search_routeros_library") {
+            // A clean runner has no Rosetta cache. Search a local snapshot without downloading it.
+            const dir = mkdtempSync(join(tmpdir(), "atlas-contract-"));
+            const path = join(dir, "ros-help.db");
+            vi.stubEnv("MIKROTIK_ROSETTA_DB", path);
+            vi.doMock("bun:sqlite", () => import("./_stubs/sqlite"));
+            try {
+              const { Database } = await import("bun:sqlite");
+              const db = new Database(path);
+              try {
+                db.run(`CREATE TABLE ros_versions(version TEXT);
+                  CREATE TABLE command_versions(ros_version TEXT);
+                  INSERT INTO ros_versions VALUES ('7.25.1'), ('7.25.2');
+                  INSERT INTO command_versions VALUES ('7.25.2');`);
+              } finally {
+                db.close();
+              }
+              const input = z.object(tool.inputSchema).parse({ section: "versions" });
+              expect(await tool.handler(input as never, ctx)).toMatchObject({
+                isError: false,
+                structuredContent: { section: "versions", rows: [{ version: "7.25.2" }] },
+              });
+              expect(command).not.toHaveBeenCalled();
+            } finally {
+              vi.doUnmock("bun:sqlite");
+              rmSync(dir, { recursive: true, force: true });
+            }
+            return;
+          }
+
           if (tool.name === "firmware_repo_fetch") {
             // This host-side tool uses HTTPS directly, bypassing the RouterOS connector.
             const input = z
