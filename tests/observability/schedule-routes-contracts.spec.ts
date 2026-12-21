@@ -139,3 +139,26 @@ test("timeline and regression feed distinguish per-device findings", async () =>
     ((await detail!.json()) as { job: { posture: { worst: string } } }).job.posture.worst,
   ).toBe("high");
 });
+test("fleet history omits failures and identical snapshots from the regression feed", async () => {
+  await request("/api/schedules", body(job));
+  const now = Date.now();
+  fixture.runs = [1, 2, 3].map((id) => ({
+    id,
+    jobId: "daily",
+    startedAt: now - id * 1000,
+    finishedAt: now - id * 1000 + 100,
+    outcome: id === 2 ? "error" : "ok",
+    findings: [],
+    added: 0,
+    worsened: 0,
+    resolved: 0,
+  })) as ScheduleRun[];
+  expect(await (await request("/api/schedules/regressions"))?.json()).toMatchObject({
+    regressions: [],
+  });
+  expect((await request("/api/schedules/timeline"))?.status).toBe(200);
+  expect((await request("/api/schedules/daily/run", body({})))?.status).toBe(200);
+  expect((await request("/api/schedules/unknown/run", body({})))?.status).toBe(404);
+  expect((await request("/api/schedules/unknown", { method: "DELETE" }))?.status).toBe(404);
+  expect((await request("/api/schedules/a/b/c"))?.status).toBe(404);
+});

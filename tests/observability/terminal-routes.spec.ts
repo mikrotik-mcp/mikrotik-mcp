@@ -36,7 +36,9 @@ vi.mock("../../src/core/connector", async (original) => ({
   ...(await original<typeof import("../../src/core/connector")>()),
   executeMikrotikCommand: state.run,
 }));
-vi.mock("../../src/tools/tool-gateway", () => ({ toolGatewayTools: [] }));
+vi.mock("../../src/tools/tool-gateway", () => ({
+  toolGatewayTools: [{ name: "find_tools", handler: async () => "" }],
+}));
 vi.mock("../../src/ssh/safe-mode", () => ({
   getSafeModeManager: () => state.safe,
 }));
@@ -226,6 +228,20 @@ describe("scheduled commands", () => {
     expect(m.rows[0]).toMatchObject({ device: "lab", command: "/log print", everyMs: 60_000 });
   });
 
+  it("records router refusals and unavailable transports for one shot schedules", async () => {
+    const m = memory();
+    const command = "/log print";
+    for (const at of [Date.now() + 1000, undefined, 0])
+      expect((await post(m.store, { command, at }))?.status).toBe(200);
+    state.run
+      .mockResolvedValueOnce("failure: refused")
+      .mockRejectedValueOnce("offline")
+      .mockRejectedValueOnce(new Error("lost"));
+    expect(await runDueSchedules(m.store as never, Date.now() + 5000)).toBe(3);
+    expect(m.marks.every((mark) => mark.ok === false)).toBe(true);
+    m.rows.length = 50;
+    expect((await post(m.store, { command }))?.status).toBe(400);
+  });
   it("runs what is due, saves it, and sets the next run", async () => {
     const m = memory();
     m.rows.push(
@@ -437,6 +453,9 @@ describe("terminal persistence", () => {
       const item = { command, device: "lab", output: "x".repeat(200001), ts: 1, ok: true, ms: 2.6 };
       const id = store.addHistory(item);
       store.addHistory({ ...item, device: "other", ok: false, error: "timeout" });
+      expect(await send("history?device=lab&q=clock&limit=1")).toMatchObject({ entries: [{ id }] });
+      expect((await send("history")).entries).toHaveLength(2);
+      expect((await send("suggest")).tools).toEqual([]);
       const rows = store.listHistory({ device: "lab", q: "CLOCK" });
       expect(rows).toMatchObject([{ id, ms: 3, ok: true }]);
       expect(rows[0].output.length).toBe(200000);
@@ -470,4 +489,68 @@ describe("terminal persistence", () => {
       store.close();
     }
   });
+});
+vi.mock("../../src/observability/terminal-shell", async (orig) => ({
+  ...(await orig<object>()),
+  listRecordings: () => [{ id: "fixture" }],
+  readRecording: (id: string) => (id === "fixture" ? "cast" : undefined),
+  deleteRecording: (id: string) => id === "fixture",
+  openShell: () => new Response("shell"),
+}));
+it("handles recordings, closed sessions and read-only shell access", async () => {
+  const terminal = (path: string, data?: object, method?: string) =>
+    call(`/api/terminal/${path}`, data, method);
+  expect(await (await terminal("recordings"))?.json()).toEqual({ recordings: [{ id: "fixture" }] });
+  expect(await (await terminal("recording?id=fixture"))?.text()).toBe("cast");
+  expect((await terminal("recording"))?.status).toBe(404);
+  expect(await (await terminal("recordings", { id: "fixture" }, "DELETE"))?.json()).toEqual({
+    ok: true,
+  });
+  for (const action of ["input", "resize", "close"])
+    expect(await (await terminal(`shell/${action}`, { id: "gone" }))?.json()).toEqual({
+      ok: false,
+    });
+  expect(await (await terminal("shell/open", {}))?.text()).toBe("shell");
+  state.readOnly = true;
+  expect((await terminal("shell/open", {}))?.status).toBe(403);
+});
+it("probe sanitizes identity output, and console inspectors handle empty output", async () => {
+  state.run
+    .mockResolvedValue("")
+    .mockResolvedValueOnce("router\nsecret")
+    .mockRejectedValueOnce("down")
+    .mockRejectedValueOnce(new Error("down"));
+  const post = async (path: string, body: object = {}) =>
+    (await call(`/api/terminal/${path}`, body))?.json();
+  expect(await post("probe")).toMatchObject({ identity: "router", ok: true });
+  for (let i = 0; i < 2; i++)
+    expect(await post("probe")).toMatchObject({ ok: false, error: "down" });
+  expect(await post("highlight")).toEqual({ tokens: [] });
+  expect(await post("highlight", { input: "/ip" })).toEqual({ tokens: [] });
+  expect(await post("complete")).toEqual({ completions: [] });
+  expect(await post("syntax")).toEqual({ items: [] });
+  for (const path of ["favorites", "schedules", "run"])
+    expect((await call(`/api/terminal/${path}`, {}))?.status).toBe(400);
+  for (const path of ["favorites", "schedules"])
+    expect((await call(`/api/terminal/${path}`, {}, "DELETE"))?.status).toBe(400);
+  expect((await call("/api/terminal/other", {}, "PUT"))?.status).toBe(405);
+  const url = new URL("http://localhost/api/terminal/run");
+  expect((await routes()(new Request(url, { method: "POST", body: "{" }), url))?.status).toBe(400);
+});
+it("expires stale shares and supports explicit release", async () => {
+  const route = routes();
+  const send = async (path: string, data: object) => {
+    const url = new URL(`http://localhost/api/terminal/${path}`);
+    return route(new Request(url, { method: "POST", body: JSON.stringify(data) }), url);
+  };
+  const first = await (await send("share", {}))?.json();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 90000000);
+  try {
+    const second = await (await send("share", {}))?.json();
+    expect(await (await send("unshare", first))?.json()).toEqual({ ok: false });
+    expect(await (await send("unshare", second))?.json()).toEqual({ ok: true });
+  } finally {
+    clock.mockRestore();
+    stopTerminalScheduler();
+  }
 });

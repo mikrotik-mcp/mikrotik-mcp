@@ -79,3 +79,50 @@ test("proxy parser keeps host only and rejects unsafe/malformed hosts", () => {
     )[0].id,
   ).not.toContain("secret");
 });
+test("VLAN and IPv6 frames retain the public DNS record without attributing unrelated addresses", () => {
+  const frame = response();
+  const tagged = Uint8Array.from([...frame.slice(0, 12), 0x81, 0, 0, 42, ...frame.slice(12)]);
+  expect(dnsAnswers(tagged, 1)).toEqual(dnsAnswers(frame, 1));
+  const header = new Uint8Array(54);
+  header.set([0x86, 0xdd, 0x60], 12);
+  header[20] = 17;
+  header[53] = 1;
+  const udp = frame.slice(34, -4);
+  udp[5]! += 12;
+  udp[udp.length - 9] = 28;
+  udp[udp.length - 1] = 16;
+  const data = Uint8Array.from([
+    ...header,
+    ...udp,
+    ...Buffer.from("26064700470000000000000000001111", "hex"),
+  ]);
+  expect(dnsAnswers(data, 1)).toMatchObject([{ domain: "example.com" }]);
+  data[20] = 6;
+  expect(dnsAnswers(data, 1)).toEqual([]);
+  expect(dnsAnswers(data.slice(0, 42), 1)).toEqual([]);
+});
+test("ignores incomplete names, malformed answer lengths, wrong transports and unusable hosts", () => {
+  const frame = response();
+  for (let n = 0; n < frame.length; n++) expect(dnsAnswers(frame.slice(0, n), 1)).toEqual([]);
+  for (const [offset, value] of [
+    [12, 1],
+    [23, 6],
+    [20, 1],
+    [35, 54],
+    [54, 64],
+    [54, 59],
+    [55, 36],
+    [72, 255],
+    [74, 15],
+    [76, 2],
+    [80, 0],
+    [83, 10],
+  ] as const) {
+    const malformed = response();
+    malformed[offset] = value;
+    expect(dnsAnswers(malformed, 1), String(offset)).toEqual([]);
+  }
+  for (const host of ["127.0.0.1", "a".repeat(256), "#bad!"])
+    expect(validSiteHost(host)).toBeNull();
+  expect(proxyVisit("from 10.10.6.3 CONNECT 127.0.0.1:443 /foo")).toBeNull();
+});

@@ -107,3 +107,33 @@ test("can explicitly copy dynamic addresses with remaining timeout", async () =>
   expect((await r?.json()).message).toContain("Copied 1 entries");
   expect(mocks.run.mock.calls[0][0]).toContain("timeout=3m");
 });
+test("lists router choices and validates router, family, method and destination", async () => {
+  const get = (search: string) => {
+    const u = new URL(url);
+    u.search = search;
+    return addressListRoutes(new Request(u), u);
+  };
+  expect(await (await get(""))?.json()).toMatchObject({ names: ["home", "office"] });
+  mocks.rows.mockResolvedValueOnce([]);
+  expect(await (await get("?device=home"))?.json()).toEqual({ rows: [] });
+  expect((await get("?device=home&family=7"))?.status).toBe(400);
+  expect((await addressListRoutes(new Request(url, { method: "DELETE" }), url))?.status).toBe(405);
+  expect((await post({ action: "copy", target: "home", lists: ["A"] }))?.status).toBe(400);
+  expect((await post({ action: "unknown" }))?.status).toBe(400);
+  expect(mocks.run).not.toHaveBeenCalled();
+});
+test("large lists are copied in confirmed batches only", async () => {
+  const copy = { action: "copy", target: "office", lists: ["A"] };
+  const rows = Array.from({ length: 120 }, (_, i) => ({ list: "A", address: `192.0.2.${i}` }));
+  mocks.rows.mockResolvedValueOnce(rows).mockResolvedValueOnce([]);
+  mocks.run.mockResolvedValue("copy-complete");
+  expect((await post(copy))?.status).toBe(200);
+  expect(mocks.run.mock.calls.length).toBeGreaterThan(1);
+  mocks.rows.mockResolvedValueOnce(rows).mockResolvedValueOnce([]);
+  mocks.run.mockResolvedValueOnce("partial");
+  expect((await post(copy))?.status).toBe(502);
+  mocks.rows.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+  expect((await post(copy))?.status).toBe(200);
+  mocks.rows.mockRejectedValueOnce("offline");
+  expect((await post(copy))?.status).toBe(502);
+});

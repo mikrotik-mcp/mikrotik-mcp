@@ -63,3 +63,28 @@ test("honors access restrictions on both writes and local historical reads", asy
   expect((await request("history?device=home")).status).toBe(403);
   expect(run).not.toHaveBeenCalled();
 });
+test("router settings distinguish a disabled proxy from a missing response", async () => {
+  run.mockResolvedValueOnce("enabled: no").mockResolvedValueOnce("");
+  expect(await (await request("settings?device=home")).json()).toMatchObject({
+    settings: { enabled: "no" },
+  });
+  expect((await request("settings?device=home")).ok).toBe(false);
+  expect((await request("history?device=home")).status).toBe(503);
+  const url = new URL("http://localhost/api/web-proxy/history?device=home");
+  expect(
+    await (
+      await webProxyRoutes(new Request(url), url, {
+        report: (device: string, range: string) => ({ device, range }),
+      } as never)
+    )?.json(),
+  ).toEqual({ device: "home", range: "1h" });
+});
+test("fallback rule output does not invent an identifier", async () => {
+  run.mockResolvedValueOnce("{}").mockResolvedValueOnce("0 action=allow");
+  expect(await (await request("rules?device=home")).json()).toMatchObject({
+    rules: [{ id: null, action: "allow" }],
+  });
+  run.mockResolvedValueOnce("bad").mockResolvedValueOnce("failure: no");
+  expect((await request("rules?device=home")).ok).toBe(false);
+  expect((await request("unknown?device=home", {})).ok).toBe(false);
+});

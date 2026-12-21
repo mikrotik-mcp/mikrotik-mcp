@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { DashboardConfigSchema, MikrotikConfigSchema } from "../../src/config";
 import { getConfig, setConfig } from "../../src/core/runtime";
+import * as configAdmin from "../../src/observability/config-admin";
 import { runDashboard } from "../../src/observability/dashboard";
 
 const fixture = vi.hoisted(() => ({
@@ -28,6 +29,16 @@ vi.mock("bun", () => ({
 }));
 vi.mock("../../src/observability/store", () => ({
   openSqliteStore: async () => ({
+    tasks: {
+      detail: (id: string) => (id === "known" ? { id } : null),
+      list: (q: string, archived: boolean, offset: number, range: string) => ({
+        q,
+        archived,
+        offset,
+        range,
+      }),
+      edit: vi.fn(),
+    },
     query: () => [],
     total: () => 0,
     get: () => null,
@@ -53,7 +64,17 @@ vi.mock("../../src/observability/openvpn-history", () => ({
 }));
 vi.mock("../../src/observability/usage-store", () => ({
   openUsageStore: async () => {
-    throw new Error("offline");
+    const series = () => [
+      { day: "2026-01-01", rx: 1, tx: 2 },
+      { day: "2026-01-02", rx: 3, tx: 4 },
+    ];
+    return {
+      umUsers: () => ["a"],
+      clientDailyUsage: series,
+      umUserDailyUsage: series,
+      heatmap: () => [{ count: 3 }, { count: 4 }],
+      close: vi.fn(),
+    };
   },
 }));
 vi.mock("../../src/observability/capsman-store", () => ({
@@ -130,15 +151,23 @@ let original: ReturnType<typeof getConfig>;
 let handle: Awaited<ReturnType<typeof runDashboard>>;
 const server = { port: 9109, upgrade: () => false, requestIP: () => ({ address: "127.0.0.1" }) };
 
-async function request(path: string, method = "GET", body?: unknown): Promise<Response> {
+async function request(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Response> {
   if (!fixture.options) throw new Error("dashboard not started");
   const url = `http://127.0.0.1:9109${path}${path.includes("?") ? "&" : "?"}token=final-token`;
   return fixture.options.fetch(
     new Request(url, {
       method,
       ...(body === undefined
-        ? {}
-        : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+        ? { headers }
+        : {
+            headers: { "content-type": "application/json", ...headers },
+            body: JSON.stringify(body),
+          }),
     }),
     server,
   );
@@ -160,6 +189,21 @@ beforeEach(async () => {
       defaultDevice: "fixture",
     }),
   );
+  const files = new Map<string, string>();
+  const admin = configAdmin.createConfigAdmin({
+    getConfig,
+    setConfig,
+    source: () => ({ path: "/fixture/config.json", fromFile: true }),
+    readFile: (path) => files.get(path) ?? null,
+    writeText: (path, content) => {
+      fixture.write(path, content);
+      files.set(path, content);
+    },
+    now: Date.now,
+    schedule: vi.fn(),
+    cancel: vi.fn(),
+  });
+  vi.spyOn(configAdmin, "getConfigAdmin").mockReturnValue(admin);
   handle = await runDashboard(
     DashboardConfigSchema.parse({
       host: "127.0.0.1",
@@ -173,6 +217,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   handle.stop();
+  vi.restoreAllMocks();
   fixture.options = null;
   setConfig(original);
 });
@@ -333,4 +378,296 @@ test("CAPsMAN manager and apply routes validate requests without device writes",
   ).toBe(400);
   expect((await request("/api/capsman/apply/channel-plan", "POST", {})).status).toBe(400);
   expect((await request("/api/capsman/trends")).status).toBe(503);
+});
+
+vi.mock("../../src/observability/usage-sampler", () => ({
+  startUsageSampler: vi.fn(),
+  stopUsageSampler: vi.fn(),
+  getUsageSamplerInterval: () => 5000,
+  setUsageSamplerInterval: (ms: number) => ms,
+}));
+vi.mock("../../src/observability/subscriptions", () => ({
+  subscription: (provider: string) => ({ provider }),
+}));
+vi.mock("../../src/observability/codex-hooks", () => ({
+  codexHooks: async () => ({ state: "unavailable", reason: "config" }),
+}));
+vi.mock("../../src/core/ip-location", async (original) => ({
+  ...(await original<object>()),
+  ipUpdateStatus: () => ({ running: false }),
+  updateIpDatabases: vi.fn(),
+  saveIpUpdateSettings: vi.fn(),
+}));
+vi.mock("../../src/snapshots/store", () => ({
+  openSnapshotStore: async () => {
+    const rows = [
+      { id: "one", body: "/ip address print", ts: 1, label: "before" },
+      { id: "two", body: "/ip route print", ts: 2 },
+    ];
+    return { list: () => [...rows], get: (id: string) => rows.find((row) => row.id === id) };
+  },
+}));
+vi.mock("../../src/core/s3", () => ({
+  isS3Configured: () => true,
+  presignExpiresIn: () => 60,
+  s3Target: () => "test",
+  getS3Client: () => ({
+    list: async ({ prefix }: { prefix: string }) =>
+      prefix
+        ? {}
+        : { contents: [{ key: "one" }, { key: "two", size: 5, lastModified: "yesterday" }] },
+    exists: async (key: string) => key === "one",
+    delete: vi.fn(),
+    presign: () => "/signed",
+  }),
+}));
+vi.mock("../../src/backups/create", () => ({ createLocalBackup: async () => ({ ok: false }) }));
+vi.mock("../../src/backups/vault", () => ({
+  writeBackup: (name: string) => name,
+  deleteBackup: (name: string) => name === "one.rsc",
+}));
+
+test("usage totals, time window and per-user validation", async () => {
+  const get = async (path: string) => (await request(`/api/usage/${path}`)).json();
+  expect(await get("um-users")).toEqual({ users: ["a"] });
+  for (const path of ["client?ip=192.0.2.1&days=500", "um-user?user=a&device=fixture&days=-1"])
+    expect(await get(path)).toMatchObject({ totalRx: 4, totalTx: 6 });
+  for (const path of ["client", "um-user"])
+    expect((await request(`/api/usage/${path}`)).status).toBe(400);
+  for (const query of ["", "?user=a&days=5"])
+    expect(await get(`heatmap${query}`)).toMatchObject({ max: 4, total: 7 });
+  expect(await get("sampler")).toEqual({ intervalMs: 5000 });
+  expect(await (await request("/api/usage/sampler", "POST", { intervalMs: 10000 })).json()).toEqual(
+    { intervalMs: 10000 },
+  );
+});
+test("snapshot retrieval, bidirectional diff and plan validation", async () => {
+  expect(await (await request("/api/snapshots")).json()).toMatchObject({
+    snapshots: [{ id: "two" }, { id: "one" }],
+  });
+  expect((await request("/api/snapshot/one")).status).toBe(200);
+  expect((await request("/api/snapshot/missing")).status).toBe(404);
+  for (const [from, to] of [
+    ["one", "two"],
+    ["two", "one"],
+  ]) {
+    const diff = await request("/api/snapshots/diff", "POST", { from, to });
+    expect(await diff.json()).toMatchObject({ from: { id: from }, to: { id: to } });
+  }
+  for (const body of [{}, { from: "one", to: "bad" }])
+    expect((await request("/api/snapshots/diff", "POST", body)).status).toBe(400);
+  expect((await request("/api/plan", "POST", {})).status).toBe(400);
+  expect(
+    (
+      await request("/api/plan", "POST", {
+        commands: [" /ip address print ", " "],
+        script: "/ip route print",
+      })
+    ).status,
+  ).toBe(200);
+});
+test("S3 objects and local exports retain error semantics and filenames", async () => {
+  expect(await (await request("/api/s3")).json()).toMatchObject({ configured: true });
+  expect(await (await request("/api/s3/list")).json()).toMatchObject({
+    objects: [{ size: 0 }, { size: 5 }],
+  });
+  expect(await (await request("/api/s3/list?prefix=empty")).json()).toMatchObject({ objects: [] });
+  expect((await request("/api/s3/presign")).status).toBe(400);
+  expect(await (await request("/api/s3/presign?key=one")).json()).toEqual({ url: "/signed" });
+  for (const [body, status] of [
+    [{}, 400],
+    [{ key: "missing" }, 404],
+    [{ key: "one" }, 200],
+  ] as const)
+    expect((await request("/api/s3/delete", "POST", body)).status).toBe(status);
+  for (const name of ["one", "one.rsc"])
+    expect(
+      await (
+        await request("/api/backups/upload", "POST", { name, content: "/ip route print" })
+      ).json(),
+    ).toMatchObject({ name: "one.rsc" });
+  for (const [name, status] of [
+    ["missing", 404],
+    ["one.rsc", 200],
+  ])
+    expect((await request("/api/backups/delete", "POST", { name })).status).toBe(status);
+  expect((await request("/api/backups/create", "POST", {})).status).toBe(502);
+});
+test("task sessions bound offsets and validate edits", async () => {
+  const path = "/api/task-sessions";
+  expect(await (await request(path)).json()).toEqual({
+    q: "",
+    archived: false,
+    offset: 0,
+    range: "",
+  });
+  expect(await (await request(`${path}?q=abc&archived=1&range=day&offset=2`)).json()).toMatchObject(
+    { archived: true, offset: 2 },
+  );
+  for (const suffix of ["", "&offset=1"])
+    expect(await (await request(`${path}?id=known${suffix}`)).json()).toMatchObject({
+      id: "known",
+      events: [],
+    });
+  expect((await request(`${path}?id=unknown`)).status).toBe(404);
+  expect((await request(path, "DELETE")).status).toBe(405);
+  expect((await request(path, "POST", {})).status).toBe(400);
+  expect((await request(path, "POST", { id: crypto.randomUUID(), action: "pause" })).status).toBe(
+    200,
+  );
+});
+test("local subscription and Codex controls require valid providers and JSON actions", async () => {
+  const path = "/api/task-sessions/codex";
+  const headers = { origin: "http://127.0.0.1:9109", "sec-fetch-site": "same-origin" };
+  for (const provider of ["Claude", "ChatGPT"])
+    expect(
+      await (
+        await request(`/api/memory/subscription?provider=${provider}`, "GET", undefined, headers)
+      ).json(),
+    ).toEqual({ provider });
+  expect((await request("/api/memory/subscription")).status).toBe(400);
+  expect((await request(path, "PUT")).status).toBe(405);
+  expect((await request(path, "POST", {})).status).toBe(403);
+  for (const body of [
+    { action: "other" },
+    { action: "enable", captureUpdates: 1 },
+    { action: "disable", captureUpdates: true },
+  ])
+    expect((await request(path, "POST", body, headers)).status).toBe(400);
+  for (const body of [{ action: "enable", captureUpdates: false }, { action: "disable" }])
+    expect((await request(path, "POST", body, headers)).status).toBe(200);
+  expect((await request(path)).status).toBe(200);
+});
+test("live feeds require upgrade, lab requests validate devices, IP database targets are checked", async () => {
+  for (const path of [
+    "logs/live",
+    "logs/live?device=fixture",
+    "logs/live?device=fixture&reader=!!!",
+    "interfaces/stream",
+    "stream?traffic=fixture",
+    "memory/live",
+    "lab-events",
+    "lab-events?device=unknown",
+  ])
+    expect((await request(`/api/${path}`)).status, path).toBe(400);
+  for (const path of [
+    "client-checks/network",
+    "lab-activity",
+    "lab-events?device=fixture",
+    "ip-databases",
+  ])
+    expect((await request(`/api/${path}`)).status, path).toBe(200);
+  const path = "/api/ip-databases/download";
+  expect((await request(path)).status).toBe(405);
+  expect((await request(path, "POST", { target: "bad" })).status).toBe(400);
+  expect((await request(path, "POST", { target: "city" })).status).toBe(202);
+});
+const mocks = vi.hoisted(() => ({ safe: vi.fn(), snapshot: vi.fn(), um: vi.fn() }));
+vi.mock("../../src/snapshots/capture", () => ({ captureSnapshot: mocks.snapshot }));
+vi.mock("../../src/utils/safe-mode-apply", () => ({ applyWritesSafely: mocks.safe }));
+vi.mock("../../src/observability/um-reports", async (original) => ({
+  ...(await original<object>()),
+  getUmSnapshot: mocks.um,
+  getUmUserCounters: async () => ({ users: [] }),
+  buildUmReport: () => ({ ready: true }),
+}));
+vi.mock("../../src/observability/capture", () => ({
+  DEFAULT_TZSP_PORT: 37008,
+  capture: {
+    stats: () => ({ running: false }),
+    recent: (limit: number) => [limit],
+    pcap: () => new Uint8Array(24),
+    start: async (port: number) => ({ port }),
+    stop: vi.fn(),
+  },
+}));
+
+test("packet capture accepts bounded dashboard requests without opening UDP", async () => {
+  for (const [query, n] of [
+    ["", 200],
+    ["?limit=0", 200],
+    ["?limit=5", 5],
+  ]) {
+    expect(await (await request(`/api/capture/packets${query}`)).json()).toMatchObject({
+      packets: [n],
+    });
+  }
+  for (const body of [{}, { port: 40000 }])
+    expect(await (await request("/api/capture/start", "POST", body)).json()).toEqual({
+      port: body.port ?? 37008,
+    });
+  expect(await (await request("/api/capture/stop", "POST", {})).json()).toMatchObject({
+    ok: true,
+    running: false,
+  });
+  expect((await request("/api/capture/pcap")).headers.get("content-type")).toContain(
+    "tcpdump.pcap",
+  );
+});
+test("CAPsMAN only applies confirmed commands in Safe Mode and skips duplicates", async () => {
+  const { emptyCapsmanState } = await import("../../src/core/capsman");
+  const state = emptyCapsmanState();
+  const mac = "02:00:00:00:00:01";
+  state.clients.push({ mac, radioId: "wifi1", band: "5ghz", signal: -85 });
+  state.path = "/interface wifi";
+  fixture.capsman.mockResolvedValue(state);
+  for (const route of ["clients", "clients?weak_dbm=-65", "overview", "audit"])
+    expect((await request(`/api/capsman/${route}`)).status).toBe(200);
+  const apply = async (action: string, body: Record<string, unknown> = {}) =>
+    (await request(`/api/capsman/apply/${action}`, "POST", body)).json();
+  for (const action of ["load-balance", "channel-plan", "ft", "ha", "steer"])
+    expect(await apply(action, { mac, mode: "soft" })).toHaveProperty("preview");
+  expect(await apply("load-balance", { confirm: true })).toMatchObject({ ok: true, applied: 0 });
+  expect(mocks.snapshot).not.toHaveBeenCalled();
+  mocks.snapshot.mockResolvedValue("before");
+  for (const outcome of [{ committed: true }, { committed: false, error: "lost" }]) {
+    mocks.safe.mockResolvedValueOnce(outcome);
+    expect(await apply("steer", { mac, confirm: true })).toMatchObject({
+      ok: outcome.committed,
+      snapshotId: "before",
+    });
+    expect(mocks.safe).toHaveBeenLastCalledWith(expect.anything(), "fixture", expect.any(Array), {
+      allowDirectFallback: false,
+    });
+  }
+  state.accessList.push({ macAddress: mac, comment: "capsman-steer" });
+  expect(await apply("steer", { mac, confirm: true })).toMatchObject({
+    message: "already steered (no-op)",
+  });
+  expect(mocks.safe).toHaveBeenCalledTimes(2);
+});
+test("user manager reports distinguish loading and unavailable states without caching either", async () => {
+  for (const [data, status] of [
+    [{ status: "collecting" }, 202],
+    [{ status: "unavailable" }, 503],
+    [{}, 200],
+  ] as const) {
+    mocks.um.mockResolvedValueOnce(data);
+    const response = await request("/api/aaa/reports?device=fixture&refresh=true");
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  }
+  expect(await (await request("/api/aaa/user-counters")).json()).toEqual({ users: [] });
+});
+test("config saves support keep, rollback and redacted device changes", async () => {
+  const post = async (path: string, body: unknown) =>
+    (await request(`/api/config${path}`, "POST", body)).json() as Promise<Record<string, unknown>>;
+  expect((await request("/api/config", "POST", { config: { devices: 42 } })).status).toBe(400);
+  expect(await post("/keep", {})).toEqual({ kept: false });
+  expect(await post("/rollback", {})).toMatchObject({ rolledBack: false });
+  const config = getConfig();
+  const first = await post("", { config });
+  expect(await post("/keep", { pendingId: first.pendingId })).toEqual({ kept: true });
+  expect(first).toMatchObject({ rollbackMs: 60000, devicesChanged: false });
+  const change = {
+    ...config,
+    devices: { ...config.devices, branch: { host: "192.0.2.3", password: "secret-here" } },
+  };
+  const second = await post("?scope=devices", { config: change, rollbackMs: 5000 });
+  expect(await post("/rollback", { pendingId: second.pendingId })).toMatchObject({
+    rolledBack: true,
+  });
+  expect(second.devicesChanged).toBe(true);
+  expect(JSON.stringify(second)).not.toContain("secret-here");
+  expect(getConfig().devices).not.toHaveProperty("branch");
 });

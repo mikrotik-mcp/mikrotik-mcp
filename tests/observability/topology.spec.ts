@@ -135,3 +135,26 @@ describe("buildTopology", () => {
     expect(g.edges.every((e) => e.from !== e.to)).toBe(true);
   });
 });
+test("deduplicates sparse neighbours and matches known identity aliases", () => {
+  const rows = [
+    { identity: "SWITCH" },
+    { identity: "SWITCH" },
+    { mac: "AA:BB:CC:DD:EE:FF" },
+    { mac: "AA:BB:CC:DD:EE:FF", identity: "discovered" },
+    { identity: "AP" },
+    { ip: "10.1.1.5" },
+    { mac: "---" },
+    {},
+  ];
+  const graph = buildTopology({
+    devices: [device("gw", {}), device("other", { host: undefined }, { identity: "switch" })],
+    neighborsByDevice: { gw: rows },
+  });
+  expect(graph.edges.filter((edge) => edge.to === "other")).toHaveLength(1);
+  expect(graph.nodes.find((node) => node.mac === "AA:BB:CC:DD:EE:FF")).toMatchObject({
+    identity: "discovered",
+    suggestedConfig: { mac: "AA:BB:CC:DD:EE:FF" },
+  });
+  expect(graph.nodes.some((node) => node.suggestedConfig?.host === "10.1.1.5")).toBe(true);
+  expect(graph.nodes.filter((node) => node.kind === "neighbor")).toHaveLength(4);
+});

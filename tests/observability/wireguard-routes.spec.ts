@@ -175,3 +175,36 @@ test("peer history identity survives RouterOS renumbering and never exposes the 
   expect(await read("*2", key)).toBe(id);
   expect(await read("*1", `${"Q".repeat(43)}=`)).not.toBe(id);
 });
+test("peer history accepts only stable hashes and supported windows", async () => {
+  const path = "/api/wireguard/history?device=edge";
+  expect((await call(path))?.status).toBe(503);
+  const read = vi.fn(() => ({ activity: [] }));
+  const query = (suffix: string) => {
+    const url = new URL(`http://x${path}${suffix}`);
+    return wireguardRoutes(new Request(url), url, { read } as never);
+  };
+  const peer = "a".repeat(64);
+  for (const suffix of ["", "&peer=bad&days=7", `&peer=${peer}&days=3`])
+    expect((await query(suffix))?.status).toBe(400);
+  expect((await query(`&peer=${peer}&days=7`))?.status).toBe(200);
+  expect(read).toHaveBeenCalledWith("edge", peer, 7, false);
+});
+test("formats IPv6 endpoints, denies malformed requests and surfaces failed reads", async () => {
+  for (const host of ["2001:db8::1", "[2001:db8::1]"]) {
+    setConfig(MikrotikConfigSchema.parse({ devices: { edge: { host } }, defaultDevice: "edge" }));
+    command.mockImplementation(async (cmd: string) =>
+      cmd.startsWith("/interface wireguard print") ? "0 name=wg0 listen-port=51820" : router(cmd),
+    );
+    const result = await (await call("/api/wireguard/users"))!.json();
+    expect(result.interfaceOptions[0].endpoint).toBe("[2001:db8::1]:51820");
+  }
+  command.mockImplementation(async (cmd: string) =>
+    cmd.startsWith("/interface wireguard print") ? "failure: no" : router(cmd),
+  );
+  await expect(call("/api/wireguard/users")).rejects.toThrow("failure: no");
+  expect((await call("/api/wireguard/missing"))?.status).toBe(405);
+  const url = new URL("http://x/api/wireguard/onboard");
+  expect(
+    (await wireguardRoutes(new Request(url, { method: "POST", body: "{" }), url))?.status,
+  ).toBe(400);
+});

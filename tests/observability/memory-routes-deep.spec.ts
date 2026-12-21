@@ -118,3 +118,34 @@ test("request and storage failures map to stable HTTP errors", async () => {
   state.failure = "";
   expect((await request("/api/memory/unknown"))?.status).toBe(404);
 });
+test("search, recall and graph lifecycle dispatch typed data to the workspace", async () => {
+  const send = (path: string, data: object, method = "POST") =>
+    request(`/api/memory/${path}`, { method, body: JSON.stringify(data) });
+  const relations = [{ from: "router", to: "home", relationType: "in" }];
+  expect(await (await send("relations", { relations }))?.json()).toEqual({
+    created: relations,
+    count: 1,
+  });
+  expect(
+    (await send("observations", { observations: [{ entityName: "router", contents: ["up"] }] }))
+      ?.status,
+  ).toBe(200);
+  expect((await send("recall", { query: "router" }))?.status).toBe(200);
+  expect(store.recall).toHaveBeenCalledWith(expect.objectContaining({ query: "router" }));
+  store.openNodes.mockReturnValueOnce({ entities: [{ name: "router" }], relations } as never);
+  expect(await (await request("/api/memory/entity/router"))?.json()).toEqual({
+    entity: { name: "router" },
+    relations,
+  });
+  for (const path of ["facts/2/history", "entities", "search", "search?q=router", "activity"])
+    expect((await request(`/api/memory/${path}`))?.status).toBe(200);
+  expect(store.history).toHaveBeenCalledWith(2);
+  expect(store.searchNodes).toHaveBeenCalledWith("router", 50);
+  for (const [path, data] of [
+    ["observations", { deletions: [{ entityName: "router", observations: ["up"] }] }],
+    ["relations", { relations }],
+    ["entities", { names: ["router"] }],
+  ] as const)
+    expect(await (await send(path, data, "DELETE"))?.json()).toEqual({ removed: 1 });
+  expect((await send("recall", { query: "x".repeat(256001) }))?.status).toBe(400);
+});

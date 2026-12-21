@@ -219,3 +219,12 @@ test("menu-only discovery remains valid but changes require the matching target 
   }
   expect(command).not.toHaveBeenCalled();
 });
+test("unknown schemas, malformed forms and unnecessary review are rejected before execution", async () => {
+  const url = new URL("https://lab.invalid/api/routeros/schema");
+  expect((await routerosRoutes(new Request(url), url)).status).toBe(403);
+  url.pathname = "/api/routeros/run";
+  expect((await routerosRoutes(new Request(url), url)).ok).toBe(false);
+  expect((await call({})).status).toBe(400);
+  expect((await review(read)).status).toBe(400);
+  expect(command).not.toHaveBeenCalled();
+});

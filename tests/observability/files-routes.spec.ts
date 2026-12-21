@@ -1,3 +1,7 @@
+import { setJobsFile } from "../../src/observability/files-schedules";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 /** Dashboard Files: paths, listings, search, transfers and the route guards — on a fake SFTP. */
 import { EventEmitter } from "node:events";
 import { Readable, Writable } from "node:stream";
@@ -82,15 +86,21 @@ function fakeSftp(tree: Record<string, string | "dir">, options: { failWrites?: 
 
 const routers: Record<string, ReturnType<typeof fakeSftp>> = {};
 const endpoints: Record<string, Record<string, unknown>> = {};
-const config = { readOnly: false };
+const config = {
+  readOnly: false,
+  devices: { alpha: { disabled: false }, beta: { disabled: true } },
+};
 const audit = vi.fn();
 
 vi.mock("../../src/ssh/client", () => ({
   MikroTikSSHClient: class {
     lastError = undefined;
     constructor(private readonly options: { name: string }) {}
-    connect = async () => true;
-    sftp = async () => routers[this.options.name]!.sftp;
+    connect = async () => !endpoints[this.options.name]?.offline;
+    sftp = async () => {
+      if (endpoints[this.options.name]?.sftpError) throw endpoints[this.options.name]?.sftpError;
+      return routers[this.options.name]!.sftp;
+    };
     disconnect = () => {};
   },
 }));
@@ -104,7 +114,7 @@ vi.mock("../../src/core/runtime", () => ({
   resolveDeviceName: (name: string) => name,
 }));
 vi.mock("../../src/core/transport", () => ({
-  isMacTelnetDevice: () => false,
+  isMacTelnetDevice: (device: { mac?: string }) => !!device.mac,
   resolveJump: () => undefined,
   sshOptionsOf: (dc: { name: string }) => ({ name: dc.name }),
 }));
@@ -112,6 +122,7 @@ const commands: string[] = [];
 vi.mock("../../src/core/connector", () => ({
   executeMikrotikCommand: async (command: string) => {
     commands.push(command);
+    if (command.includes("free-hdd-space")) return "12/32/arm/7.18";
     // A fake `/tool fetch`: the destination pulls the file from the source.
     const fetch = command.match(/^\/tool fetch .*src-path=(\S+) dst-path=(\S+)/);
     if (fetch && !command.includes("unreachable"))
@@ -680,4 +691,108 @@ test("a locked page answers only its state", async () => {
     new URL("http://dash.test/api/files/list?device=alpha"),
   )) as Response;
   expect(list.status).toBe(403);
+});
+const cloud = vi.hoisted(() => ({ configured: false, write: vi.fn() }));
+vi.mock("../../src/core/s3", () => ({
+  isS3Configured: () => cloud.configured,
+  s3Key: (name: string) => name,
+  getS3Client: () => cloud,
+}));
+test("manual job collects matching files once, skips unchanged files and can be removed", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "obs-vault-"));
+  vi.stubEnv("MIKROTIK_BACKUP_DIR", dir);
+  setJobsFile(undefined);
+  try {
+    const path = "/api/files/jobs";
+    expect((await call("POST", path, {})).status).toBe(400);
+    expect((await call("POST", `${path}/run`)).status).toBe(404);
+    const job = (await (await call("POST", path, { devices: ["alpha"], everyMs: 3600000 })).json())
+      .job;
+    expect(await (await call("GET", path)).json()).toMatchObject({ jobs: [{ id: job.id }] });
+    for (let i = 0; i < 2; i++)
+      expect((await call("POST", `${path}/run`, { id: job.id })).status).toBe(200);
+    expect(files.listVault().map((f) => f.name)).toEqual(["alpha_backup.backup"]);
+    expect(readFileSync(join(dir, "alpha_backup.backup"), "utf8")).toBe("BINARY");
+    expect(await (await call("POST", `${path}/remove`, { id: job.id })).json()).toEqual({
+      ok: true,
+    });
+    const save = { device: "alpha", paths: ["/notes.txt"], s3: true };
+    expect((await call("POST", "/api/files/vault/save", save)).status).toBe(400);
+    cloud.configured = true;
+    expect((await call("POST", "/api/files/vault/save", save)).status).toBe(200);
+    expect(cloud.write).toHaveBeenCalledWith("alpha_notes.txt", Buffer.from("wan is ether1\n"));
+    expect(
+      (await call("POST", "/api/files/vault/send", { name: "missing", device: "alpha" })).status,
+    ).toBe(404);
+  } finally {
+    cloud.configured = false;
+    setJobsFile(undefined);
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("SFTP errors do not poison a future session and MAC-only devices fail early", async () => {
+  const read = () => call("GET", "/api/files/list?device=alpha");
+  for (const [endpoint, code] of [
+    [{ mac: "00:11:22:33:44:55" }, 400],
+    [{ offline: true }, 502],
+    [{ sftpError: "no sftp" }, 502],
+    [{ sftpError: new Error("denied") }, 502],
+  ] as const) {
+    endpoints.alpha = endpoint;
+    expect((await read()).status).toBe(code);
+  }
+  endpoints.alpha = {};
+  expect((await read()).status).toBe(200);
+  routers.alpha!.sftp.emit("close");
+  routers.alpha!.sftp.emit("error", new Error("closed"));
+  expect((await read()).status).toBe(200);
+  expect(await (await call("GET", "/api/files/usage?device=alpha")).json()).toEqual({
+    free: 12,
+    total: 32,
+    arch: "arm",
+    version: "7.18",
+  });
+});
+test("invalid paths and empty file selections are rejected before writes", async () => {
+  for (const [path, body] of [
+    ["delete", {}],
+    ["rename", { from: "/", to: "/a" }],
+    ["mkdir", { path: "/" }],
+    ["search", { q: "" }],
+    ["search", { q: "test" }],
+    ["vault/save", {}],
+    ["transfer", { from: { device: "alpha", path: "/a" }, to: { device: "alpha", path: "/a" } }],
+  ] as const) {
+    expect(
+      (await call("POST", `/api/files/${path}`, { ...body, device: "alpha" })).status,
+      path,
+    ).toBe(400);
+  }
+  expect((await call("GET", "/api/files/list")).status).toBe(400);
+  expect((await call("GET", "/api/files/zip?device=alpha")).status).toBe(400);
+  expect((await call("PUT", "/api/files/other")).status).toBe(405);
+  expect((await call("POST", "/api/files/upload?device=alpha&path=/")).status).toBe(400);
+  const url = new URL("http://dash.test/api/files/upload?device=alpha&path=/partial");
+  const response = await routes(
+    new Request(url, { method: "POST", body: "x", headers: { "content-length": "45" } }),
+    url,
+  );
+  expect(response?.status).toBe(502);
+  expect(routers.alpha!.disk.has("/partial")).toBe(false);
+});
+test("direct fetch excludes unreachable sources and destinations", () => {
+  const source = { host: "192.0.2.1", password: "test" };
+  expect(files.directBlocker({}, source)).toContain("no IP");
+  expect(files.directBlocker({ ...source, jumpVia: "hop" }, source)).toContain("jump");
+  expect(files.directBlocker(source, {})).toContain("SSH");
+  expect(files.fetchCommand({}, "a", "b")).not.toContain("undefined");
+});
+test("very deep trees cannot be deleted in part", async () => {
+  for (let i = 1; i <= 10; i++) routers.alpha!.disk.set("/deep".repeat(i), "dir");
+  const response = await call("POST", "/api/files/delete", { device: "alpha", paths: ["/deep"] });
+  expect((await response.json()).failed).toHaveLength(1);
+  expect(routers.alpha!.disk.has("/deep")).toBe(true);
+  routers.alpha!.disk.set("/large.txt", Buffer.alloc(files.MAX_CONTENT_BYTES + 1));
+  expect((await call("GET", "/api/files/read?device=alpha&path=/large.txt")).ok).toBe(false);
 });

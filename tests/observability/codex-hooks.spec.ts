@@ -1,5 +1,7 @@
+import { codexExecutable, pluginId, pluginFiles } from "../../src/observability/codex-plugin";
 import {
   appendFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -22,6 +24,7 @@ vi.mock("bun:sqlite", () => import("../_stubs/sqlite"));
 let home: string;
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   rmSync(home, { recursive: true, force: true });
 });
 function fixture() {
@@ -46,7 +49,7 @@ function fixture() {
   writeFileSync(join(home, "config.toml"), "");
   const action = (name: Parameters<typeof codexHooks>[1], bin: string | null = null) =>
     codexHooks(options, name, home, bin);
-  return { dir, action, options, build, spawn };
+  return { dir, action, options, build, spawn, settings };
 }
 it("keeps a working stdio registration if the local marketplace upgrade fails", async () => {
   const { action, dir, spawn, build, options } = fixture();
@@ -169,4 +172,81 @@ it("attributes public updates and the final reply only to the matching tool call
   } finally {
     store.close();
   }
+});
+it("requires a local database and a matching http endpoint and respects inline policies", async () => {
+  const { options, settings } = fixture();
+  vi.stubEnv("CODEX_HOME", home);
+  const http = { ...options, stdio: false };
+  expect((await codexHooks({ ...http, host: "example.org" }, "status")).reason).toBe("local");
+  expect((await codexHooks({ ...http, dbPath: ":memory:" }, "status")).reason).toBe("database");
+  Object.assign(settings, {
+    mcp_servers: {
+      disabled: { enabled: false },
+      "invalid name": {},
+      broken: { url: "malformed" },
+      remote: { url: "https://router.example" },
+      other: { url: "http://localhost:8000" },
+      mikrotik: { url: "http://localhost:9000" },
+    },
+  });
+  expect((await codexHooks(http, "status")).reason).toBe("connection");
+  Object.assign(settings.mcp_servers, { mikrotik: { url: "http://localhost:8000" } });
+  expect((await codexHooks(http, "disable")).state).toBe("disabled");
+  Object.assign(settings, { hooks: { Stop: [{ hooks: [{ command: "mikrotik-mcp-sessions" }] }] } });
+  expect((await codexHooks(http, "enable")).state).toBe("blocked");
+  Object.assign(settings, { hooks: {} });
+  for (const hooks of [[], { Stop: [{}] }]) {
+    writeFileSync(join(home, "hooks.json"), JSON.stringify({ hooks }));
+    expect((await codexHooks(http, "enable")).state).toBe("blocked");
+  }
+  rmSync(join(home, "hooks.json"));
+  mkdirSync(join(home, "hooks.json"));
+  expect((await codexHooks(http, "enable")).state).toBe("blocked");
+  rmSync(join(home, "config.toml"));
+  expect((await codexHooks(http, "status")).reason).toBe("config");
+  vi.stubGlobal("Bun", {});
+  expect(codexExecutable()).toBeNull();
+  vi.stubGlobal("Bun", { which: () => "/fixture" });
+  expect(codexExecutable()).toBe("/fixture");
+});
+it("does not claim a foreign marketplace or an externally installed plugin", async () => {
+  const { settings, action, spawn } = fixture();
+  Object.assign(settings, { plugins: { [pluginId]: { enabled: true } } });
+  expect(await action("auto")).toMatchObject({ state: "unchanged" });
+  expect(await action("enable")).toMatchObject({ state: "blocked", reason: "cli" });
+  expect(await action("enable", "test-cli")).toMatchObject({
+    state: "blocked",
+    reason: "conflict",
+  });
+  expect(spawn).not.toHaveBeenCalled();
+});
+it("validates the installed hook manifest and removes via the same CLI", async () => {
+  const { dir, action, spawn, settings } = fixture();
+  const root = join(dir, "marketplace");
+  const dest = join(home, "plugins/cache/mikrotik-local/mikrotik-mcp/1.0.0");
+  spawn.mockImplementation((...args: unknown[]) => {
+    const command = args[0] as string[];
+    if (command[2] === "add") {
+      mkdirSync(dest, { recursive: true });
+      cpSync(join(root, "plugins/mikrotik-mcp"), dest, { recursive: true });
+      Object.assign(settings, {
+        marketplaces: { "mikrotik-local": { source: root, source_type: "local" } },
+        plugins: { [pluginId]: { enabled: true } },
+      });
+    }
+    return { exited: Promise.resolve(0) };
+  });
+  expect(await action("enable", "test-cli")).toMatchObject({ state: "pending", plugin: true });
+  expect(pluginFiles(home)).toBe(join(dest, "hooks/hooks.json"));
+  writeFileSync(join(dest, "hooks/hooks.json"), '{"hooks":{}}');
+  expect((await action("status", "test-cli")).state).toBe("incomplete");
+  expect((await action("disable", "test-cli")).state).toBe("disabled");
+  expect(spawn).toHaveBeenCalledWith(["test-cli", "plugin", "remove", pluginId], expect.anything());
+});
+it("falls back to inline hooks only on a fresh install and detects later configuration loss", async () => {
+  const { settings, action } = fixture();
+  expect(await action("enable", "test-cli")).toMatchObject({ plugin: false, state: "pending" });
+  Object.assign(settings, { mcp_servers: undefined });
+  expect((await action("status")).state).toBe("incomplete");
+  expect((await action("enable")).reason).toBe("connection");
 });

@@ -96,3 +96,32 @@ test("history and preview distinguish no event store from a quiet rule", async (
   } as unknown as EventStore);
   expect(await withHistory!.json()).toMatchObject({ sampled: 1, matched: 1, fires: 1 });
 });
+vi.mock("../../src/alerts/channels", () => ({
+  redactChannels: () => ({}),
+  deliver: async (channel: string) => ({ channel }),
+}));
+vi.mock("../../src/core/runtime", async (orig) => ({
+  ...(await orig<object>()),
+  getConfig: () => ({ alerts: { channels: {} } }),
+}));
+test("disabled and muted alerts remain distinct and invalid updates preserve state", async () => {
+  state.rules = [
+    { ...rule, mutedUntil: Date.now() + 60000 },
+    { ...rule, enabled: false, id: "off" },
+  ];
+  expect(await (await request("/api/alerts"))?.json()).toMatchObject({
+    rules: [{ status: "muted" }, { status: "disabled" }],
+  });
+  const path = "/api/alerts/rules/ssh-errors";
+  const patch = (data: object) => request(path, { ...post(data), method: "PATCH" });
+  expect((await patch({ channels: [] }))?.status).toBe(400);
+  expect((await patch({ mute: "0s" }))?.status).toBe(200);
+  expect(state.rules[0]?.mutedUntil).toBeUndefined();
+  expect((await request("/api/alerts/history"))?.ok).toBe(true);
+  expect((await request("/api/alerts/test", post({})))?.status).toBe(400);
+  expect(await (await request("/api/alerts/test", post({ channel: "mcp" })))?.json()).toEqual({
+    channel: "mcp",
+  });
+  state.enabled = false;
+  expect((await patch({ enabled: true }))?.status).toBe(400);
+});

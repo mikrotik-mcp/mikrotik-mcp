@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { beforeEach, expect, test, vi, afterEach } from "vite-plus/test";
 import { MikrotikConfigSchema } from "../../src/config";
 import { atomicWrite } from "../../src/config-write";
 import { getConfig, setConfig } from "../../src/core/runtime";
@@ -95,6 +95,9 @@ const store = {
 };
 
 beforeEach(() => {
+  vi.stubEnv("GH_TOKEN", "");
+  vi.stubEnv("GITHUB_TOKEN", "");
+  vi.stubGlobal("fetch", vi.fn());
   vi.clearAllMocks();
   setConfig(
     MikrotikConfigSchema.parse({
@@ -266,4 +269,98 @@ test("update_feedback MCP tool updates feedback status and resolution notes with
       replacement_tool: "update_script, update_scheduler",
     }),
   );
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+const memory = vi.hoisted(() => vi.fn());
+vi.mock("../../src/feedback/memory-sync", async (orig) => ({
+  ...(await orig<object>()),
+  syncFeedbackToMemory: memory,
+}));
+test.each(["/1/github-issue", "/batch"])(
+  "tracks GitHub confirmations and produces safe fallback URLs for %s",
+  async (path) => {
+    const issue = async (status: number, response: unknown) => {
+      const github = { token: "local-fixture", labels: [] };
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json(response, { status }));
+      return request(
+        path,
+        "POST",
+        path === "/batch" ? { action: "github_issue", ids: [1, 2], github } : github,
+      );
+    };
+    for (const number of [1, undefined]) {
+      const res = await issue(201, {
+        html_url: "https://github.com/example/example/issues/1",
+        number,
+      });
+      expect(await res.json()).toMatchObject({ mode: "api", number: number ?? null });
+    }
+    for (const [status, data, expected] of [
+      [403, { message: "forbidden" }, 403],
+      [503, {}, 502],
+      [200, {}, 502],
+    ] as const) {
+      const res = await issue(status, data);
+      expect(res.status).toBe(expected);
+      const fallback = (await res.json()).fallbackUrl;
+      expect(fallback).toContain("issues/new");
+      expect(fallback).not.toContain("local-fixture");
+    }
+  },
+);
+test("sync actions handle missing issues, unavailable memory and idempotent edits", async () => {
+  for (const action of ["sync-memory", "github-issue"])
+    expect((await request(`/9/${action}`, "POST")).status).toBe(404);
+  memory.mockResolvedValueOnce(null).mockResolvedValue(45);
+  expect((await request("/1/sync-memory", "POST")).status).toBe(400);
+  expect(await (await request("/1/sync-memory", "POST")).json()).toMatchObject({
+    memoryFactId: 45,
+  });
+  memory.mockResolvedValueOnce(null);
+  expect(
+    await (await request("/batch", "POST", { action: "sync_memory", ids: [1, 2, 9] })).json(),
+  ).toMatchObject({ memorySyncedCount: 1 });
+  for (const patch of [
+    { status: "open" },
+    { fixed_in_version: "7.18" },
+    { resolution_note: "resolved" },
+  ]) {
+    store.update.mockReturnValueOnce({ ...store.update(), status: "open" });
+    expect((await request("/1", "PATCH", patch)).status).toBe(200);
+    store.update.mockReturnValueOnce({ ...store.update(), status: "open" });
+    expect(
+      await (await request("/batch", "POST", { action: "update", ids: [1, 9], patch })).json(),
+    ).toMatchObject({ updatedCount: 1 });
+  }
+  expect(store.update).toHaveBeenCalledWith(1, {}, 45);
+});
+test("validates malformed requests and classifies storage errors without leaking paths", async () => {
+  expect((await request("", "POST", undefined, "{")).status).toBe(400);
+  expect((await request("", "POST", undefined, "x".repeat(256001))).status).toBe(400);
+  expect((await request("/batch", "POST", { action: "github_issue", ids: [9] })).status).toBe(404);
+  expect((await request("/batch", "POST", { action: "merge", ids: [1, 1] })).status).toBe(400);
+  expect((await request("/1", "DELETE")).status).toBe(200);
+  expect((await request("", "DELETE")).status).toBe(200);
+  expect(await (await request("", "DELETE", { all: true })).json()).toMatchObject({ removed: 3 });
+  for (const [error, status] of [
+    [new Error("not found"), 404],
+    ["secret", 503],
+    [new Error("private path"), 503],
+  ] as const) {
+    vi.mocked(getFeedbackStore).mockRejectedValueOnce(error);
+    const res = await request("/summary");
+    expect(res.status).toBe(status);
+    expect(await res.text()).not.toMatch(/secret|private path/);
+  }
+});
+test("unchanged feedback settings do not reopen the store and disabling clears its summary", async () => {
+  expect(await (await request("/config")).json()).toMatchObject({ summary: summaryStub });
+  expect((await request("/config", "POST", {})).status).toBe(200);
+  expect(openFeedbackStore).not.toHaveBeenCalled();
+  expect(await (await request("/config", "POST", { enabled: false })).json()).toMatchObject({
+    summary: null,
+  });
 });

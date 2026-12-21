@@ -1,3 +1,4 @@
+import { ProxyFileError } from "../../src/core/proxy-files";
 import { listSocksAccess, setSocksAccess } from "../../src/socks5/access";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { executeMikrotikCommand } from "../../src/core/connector";
@@ -39,6 +40,12 @@ vi.mock("../../src/proxy-portal/resources", async (orig) => ({
   portalLimitSummary: vi.fn(),
   setPortalQuota: vi.fn(),
   revokePortalResource: vi.fn(),
+  recordPortalActivity: vi.fn(),
+  retireAssignedVpnProfile: vi.fn(),
+  portalOperations: async (...args: unknown[]) => ({ args }),
+  refreshLegacyTelegram: async () => {
+    throw new Error("offline");
+  },
 }));
 vi.mock("../../src/core/connector", () => ({ executeMikrotikCommand: vi.fn() }));
 vi.mock("../../src/core/scoped-access", () => ({ assertDeviceAccess: vi.fn() }));
@@ -46,6 +53,7 @@ vi.mock("../../src/core/runtime", async (orig) => ({
   ...(await orig<typeof import("../../src/core/runtime")>()),
   tryResolveDeviceName: (name: string) => name,
   listDevices: () => ({ names: ["lab"], default: "lab" }),
+  getDevice: () => ({ mtproxy: {} }),
 }));
 vi.mock("../../src/observability/portal-access", async (orig) => ({
   ...(await orig<typeof import("../../src/observability/portal-access")>()),
@@ -63,6 +71,7 @@ vi.mock("../../src/proxy-portal/account", () => ({
   syncAccountWireGuardPeer: vi.fn(),
   listAccountVpnProfiles: vi.fn(),
   setAccountVpnProfile: vi.fn(),
+  disconnectAccountOpenVpn: vi.fn(),
 }));
 vi.mock("../../src/observability/recorder", () => ({ recordToolCall: vi.fn() }));
 vi.mock("../../src/socks5/access", async (orig) => ({
@@ -383,4 +392,113 @@ test("reconciliation retries only failed accounts, respects quota and skips unch
     stop();
     vi.useRealTimers();
   }
+});
+const gateway = vi.hoisted(() => ({
+  block: vi.fn(),
+  release: vi.fn(),
+  deny: vi.fn(),
+  telegram: vi.fn(),
+  whatsapp: vi.fn(),
+}));
+vi.mock("../../src/proxy-portal/openvpn-native", () => ({
+  blockNativeOpenVpn: gateway.block,
+  releaseNativeOpenVpn: gateway.release,
+}));
+vi.mock("../../src/proxy-portal/account-storage", async (orig) => ({
+  ...(await orig<object>()),
+  hasAccountVpnProfile: async () => true,
+}));
+vi.mock("../../src/proxy-portal/resource-store", async (orig) => ({
+  ...(await orig<object>()),
+  setPortalCapacity: vi.fn(),
+}));
+vi.mock("../../src/core/proxy-client-control", () => ({ disconnectProxyUser: gateway.deny }));
+vi.mock("../../src/whatsapp/access", () => ({
+  listWhatsAppAccess: async () => ({ configured: false }),
+  setWhatsAppAccess: gateway.whatsapp,
+}));
+vi.mock("../../src/mtproxy/service", async (orig) => ({
+  ...(await orig<object>()),
+  listMtproxy: async () => ({ users: [{ username: "alice" }] }),
+  mtproxyDisconnectSupported: async () => true,
+  disconnectMtproxySessions: gateway.telegram,
+  mutateMtproxy: async () => ({ pending: false }),
+}));
+vi.mock("../../src/observability/portal-atlas-analytics", () => ({
+  portalAtlasAnalytics: async (device: string, days: number) => ({ device, days }),
+}));
+vi.mock("../../src/observability/portal-atlas-gateway", async (orig) => ({
+  ...(await orig<object>()),
+  portalAtlasGateway: async () => ({ revision: 2 }),
+  savePortalAtlasGateway: vi.fn(),
+}));
+
+test("gateway settings validate the origin, capacity and profile ownership", async () => {
+  expect((await request("analytics", {}))?.status).toBe(405);
+  expect(await (await request("analytics"))?.json()).toEqual({ device: "lab", days: 7 });
+  expect(await (await request("gateway"))?.json()).toMatchObject({ revision: 2, canEdit: true });
+  expect((await request("gateway", { revision: 2, publicUrl: "http://unsafe.test" }))?.status).toBe(
+    400,
+  );
+  expect((await request("gateway", { revision: 2, publicUrl: null }))?.status).toBe(200);
+  expect((await request("capacity", { protocol: "openvpn", limit: 4 }))?.status).toBe(200);
+  expect((await request("quota", { protocol: "openvpn", limit: 2, username: null }))?.status).toBe(
+    200,
+  );
+  const input = { username: "alice", protocol: "openvpn" };
+  for (const protocol of ["openvpn", "socks5"])
+    expect((await request("disconnect", { ...input, protocol }))?.status).toBe(200);
+  expect(gateway.deny).toHaveBeenCalledWith("lab", { ...input, protocol: "socks5" });
+  expect((await request("disconnect", { ...input, username: "gone" }))?.status).toBe(404);
+  vi.mocked(resourceConnectionAllowed).mockResolvedValue(true);
+  for (const content of ["vpn", null])
+    expect((await request("profile", { ...input, content }))?.status).toBe(200);
+  expect(setAccountVpnProfile).toHaveBeenCalledWith("lab", "alice", "openvpn", "vpn", true);
+  expect(setAccountVpnProfile).toHaveBeenCalledWith("lab", "alice", "openvpn", null, false);
+  vi.mocked(portalRadiusAccounts).mockResolvedValue([
+    { username: "alice", identityChanged: true, globalDisabled: true },
+  ]);
+  expect((await request("profile", { ...input, content: "vpn" }))?.status).toBe(409);
+});
+test("portal reads reject bad paging and distinguish incomplete inventories", async () => {
+  async function read(path: string) {
+    const url = new URL(`/api/portal-admin/${path}`, origin);
+    return portalAdminRoutes(new Request(url), url);
+  }
+  expect((await read("history"))?.status).toBe(400);
+  expect((await read("history?device=other"))?.status).toBe(404);
+  expect((await read("missing?device=lab"))?.status).toBe(404);
+  expect((await read("history?device=lab&protocol=openvpn&days=30&offset=-1"))?.status).toBe(400);
+  expect((await request("history"))?.status).toBe(200);
+  expect(await (await request("operations"))?.json()).toEqual({
+    args: ["lab", "openvpn", null, 0, 0],
+    inventoryComplete: true,
+  });
+  expect(
+    await (
+      await read(
+        "operations?device=lab&protocol=mtproxy&username=alice&itemsOffset=2&activityOffset=1",
+      )
+    )?.json(),
+  ).toEqual({ args: ["lab", "mtproxy", "alice", 2, 1], inventoryComplete: false });
+});
+test("retries apply revocations to gateway credentials and disconnect even when a SOCKS account is gone", async () => {
+  vi.mocked(resourceConnectionAllowed).mockResolvedValue(true);
+  vi.mocked(portalPolicySnapshot).mockResolvedValue({
+    pending: [
+      { username: "alice", enabled: false },
+      { username: "bob", enabled: true },
+    ],
+  } as never);
+  vi.mocked(listSocksAccess).mockResolvedValue({ configured: false } as never);
+  vi.mocked(setSocksAccess).mockRejectedValueOnce(new ProxyFileError(404, "gone"));
+  for (const protocol of ["openvpn", "socks5", "mtproxy", "whatsapp"])
+    expect((await request("retry", { protocol }))?.status, protocol).toBe(200);
+  expect(gateway.block).toHaveBeenCalledWith("lab", "alice");
+  expect(gateway.release).toHaveBeenCalledWith("lab", "bob");
+  expect(gateway.deny).toHaveBeenCalledWith("lab", { protocol: "socks5", username: "alice" });
+  expect(gateway.telegram).toHaveBeenCalledWith("lab", "alice");
+  expect(gateway.whatsapp).toHaveBeenCalledTimes(2);
+  gateway.telegram.mockRejectedValueOnce(new Error("offline"));
+  expect((await request("retry", { protocol: "mtproxy" }))?.status).toBe(502);
 });

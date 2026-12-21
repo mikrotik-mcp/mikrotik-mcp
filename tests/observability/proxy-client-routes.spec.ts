@@ -176,3 +176,61 @@ test("checks device scope and origin before dispatching one targeted, audited pr
   });
   expect((await request()).status).toBe(403);
 });
+vi.mock("../../src/mtproxy/service", async (original) => ({
+  ...(await original<object>()),
+  listMtproxy: async () => ({
+    users: [
+      { username: "used", enabled: true, expiresAt: null },
+      { username: "past", enabled: true, expiresAt: "2001-01-01" },
+      { username: "gone", enabled: true, expiresAt: null },
+    ],
+  }),
+  mtproxyDisconnectSupported: async () => true,
+}));
+vi.mock("../../src/core/proxy-policy", async (original) => ({
+  ...(await original<object>()),
+  listProxyRadiusAccounts: async () => [
+    { username: "used" },
+    { username: "past" },
+    { username: "gone", globalDisabled: true },
+  ],
+}));
+test("Telegram eligibility requires both a valid credential and an enabled account", async () => {
+  setConfig(
+    MikrotikConfigSchema.parse({
+      defaultDevice: "r",
+      devices: {
+        r: {
+          mtproxy: {
+            apiUrl: "https://control.example.test",
+            tokenFrom: "env:TELEMT_FIXTURE_API_TOKEN",
+          },
+        },
+      },
+    }),
+  );
+  const response = await request(undefined, "device=r&protocol=mtproxy");
+  expect(await response.json()).toMatchObject({
+    eligibilityAvailable: true,
+    users: [
+      { username: "used", eligible: true },
+      { username: "retired", eligible: false },
+    ],
+  });
+});
+test("unsupported methods, malformed disconnects and unconfigured policies are distinguished", async () => {
+  expect((await request(undefined, "")).status).toBe(400);
+  expect((await request({ method: "PUT" })).status).toBe(405);
+  for (const body of ["{", "{}"])
+    expect(
+      (
+        await request({
+          method: "POST",
+          body,
+          headers: { "content-type": "application/json", origin: "http://dashboard.local" },
+        })
+      ).status,
+    ).toBe(400);
+  policy.mockResolvedValue({ configured: false });
+  expect(await (await request()).json()).toMatchObject({ eligibilityAvailable: false });
+});
