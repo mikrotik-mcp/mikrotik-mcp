@@ -5,6 +5,10 @@ import * as host from "../src/embeddings/capacity";
 import models from "../src/embeddings/models.json";
 import {
   embed,
+  dot,
+  local,
+  fingerprint,
+  dimensions,
   folder,
   indexResources,
   indexWindow,
@@ -32,7 +36,7 @@ class FakeWorker {
   unref = vi.fn();
   terminate = vi.fn();
   postMessage = vi.fn();
-  onmessage!: (event: { data: { vectors: Float32Array[] } }) => void;
+  onmessage!: (event: { data: { vectors: Float32Array[] } | { error: string } }) => void;
   finish() {
     this.onmessage({ data: { vectors: [new Float32Array([1])] } });
   }
@@ -109,4 +113,40 @@ test("external providers keep one batch per window", async () => {
   for (const key of ["openai", "ollama"] as const) await indexWindow(key, dispatch, () => true);
   expect(dispatch.mock.calls).toEqual([[1], [1]]);
   expect(machines).toHaveLength(0);
+});
+test("interactive jobs enforce queue bounds and propagate a failed inference to its waiters", async () => {
+  const jobs = Array.from({ length: 16 }, () => embed("mini", ["input"], "memory"));
+  const settled = Promise.allSettled(jobs);
+  await expect(embed("mini", ["overflow"], "memory")).rejects.toThrow("queue full");
+  expect(machines).toHaveLength(1);
+  machines[0]!.onmessage({ data: { error: "failure" } });
+  const results = await settled;
+  expect(results.every((r) => r.status === "rejected")).toBe(true);
+  expect(machines[0]!.terminate).toHaveBeenCalledOnce();
+  expect(indexResources()).toMatchObject({ memory: 0, tools: 0 });
+});
+test("admission accounts for missing models, memory pressure and busy workers", async () => {
+  await expect(local("bge", ["a"])).rejects.toThrow("not installed");
+  const limit = (ramMB: number) =>
+    setConfig({
+      ...original,
+      memory: { ...original.memory, engine: { ...defaults, ramMB, workerLimit: 1 } },
+    });
+  limit(1);
+  await expect(local("mini", ["a"])).rejects.toThrow("budget");
+  limit(0);
+  const job = embed("mini", ["a"], "memory", true);
+  await expect(embed("mini", ["b"], "tools", true)).rejects.toThrow("busy");
+  machines[0]!.finish();
+  await job;
+  expect(machines[0]!.unref).toHaveBeenCalledOnce();
+});
+test("external indexes keep distinct identities and reject vectors of different dimensions", async () => {
+  expect(fingerprint("ollama")).toBe("ollama:nomic-embed-text");
+  expect(fingerprint("openai")).toBe("openai:text-embedding-3-small");
+  expect(dimensions("ollama")).toBe(768);
+  expect(dot(new Float32Array(2), new Float32Array(1))).toBe(-1);
+  const dispatch = vi.fn();
+  await indexWindow("openai", dispatch, () => false);
+  expect(dispatch).not.toHaveBeenCalled();
 });

@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
+  remote: vi.fn(),
+  pluginUrl: vi.fn(),
+  hooks: vi.fn(),
+  memory: vi.fn(),
+  approvals: vi.fn(),
+  notify: vi.fn(),
+  broadcast: vi.fn(),
   config: vi.fn(),
   setConfig: vi.fn(),
   changed: vi.fn<(listener: () => void) => void>(),
@@ -38,9 +45,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/core/ip-location", () => ({ startIpLocationUpdates: () => ({ stop: vi.fn() }) }));
-vi.mock("../src/config", () => ({ loadConfig: mocks.config }));
+vi.mock("../src/config", async (original) => ({
+  ...(await original<object>()),
+  loadConfig: mocks.config,
+}));
 vi.mock("../src/core/runtime", () => ({
-  getConfig: () => ({ devices: {} }),
+  getConfig: () => ({ devices: {}, approvals: { notify: ["ops"] } }),
+  setPluginDashboardUrl: mocks.pluginUrl,
   onConfigChanged: mocks.changed,
   setConfig: mocks.setConfig,
 }));
@@ -94,6 +105,7 @@ vi.mock("../src/alerts/engine", () => ({
     constructor(public options: unknown) {}
   },
   setAlertEngine: mocks.setEngine,
+  getAlertEngine: () => ({ broadcast: mocks.broadcast }),
 }));
 vi.mock("../src/tools/atlas", () => ({ atlasTools: mocks.atlas }));
 vi.mock("../src/atlas/rosetta-sync", () => ({ configureLibrarySync: mocks.configureLibrarySync }));
@@ -169,6 +181,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   process.removeAllListeners("SIGINT");
   process.removeAllListeners("SIGTERM");
+  while (process.listeners("exit").includes(mocks.poolClose)) process.off("exit", mocks.poolClose);
 });
 
 test("help and version flags take priority without loading config or starting transport", async () => {
@@ -328,4 +341,109 @@ test("container password warning and scheduler rejection are surfaced", async ()
   await invoke("serve");
   expect(mocks.warn).toHaveBeenCalledWith(expect.stringContaining("plaintext password"));
   expect(mocks.error).toHaveBeenCalledWith("Scheduled audits disabled: schedule invalid");
+});
+vi.mock("../src/observability/remote", () => ({ runRemoteDashboard: mocks.remote }));
+vi.mock("../src/observability/codex-hooks", () => ({ codexHooks: mocks.hooks }));
+vi.mock("../src/embeddings/startup", () => ({
+  beginMemorySetup: mocks.memory,
+  allowToolCalls: vi.fn(),
+}));
+vi.mock("../src/core/approvals", () => ({
+  prepareApprovalQueue: async () => ({ activate: mocks.approvals }),
+  setApprovalNotifier: mocks.notify,
+}));
+vi.mock("../src/observability/audit-syslog", () => ({
+  createSyslogSink: () => ({ send: vi.fn() }),
+}));
+vi.mock("../src/observability/recorder", () => ({ setAuditSink: vi.fn() }));
+vi.mock("../src/snapshots/git-mirror", () => ({ configureGitMirror: vi.fn() }));
+
+test("remote dashboard defaults to loopback and honors flag precedence", async () => {
+  vi.stubEnv("MIKROTIK_DASHBOARD_SERVER", "http://example.test");
+  vi.stubEnv("MIKROTIK_DASHBOARD_SERVER_TOKEN", "test");
+  try {
+    await invoke("dashboard");
+    await vi.waitFor(() =>
+      expect(mocks.remote).toHaveBeenCalledWith({
+        server: "http://example.test",
+        host: "127.0.0.1",
+        token: "test",
+        port: 9090,
+      }),
+    );
+    await invoke(
+      "dashboard",
+      "--server",
+      "http://edge.test",
+      "--server-token",
+      "new",
+      "--host",
+      "localhost",
+      "--port",
+      "9123",
+    );
+    await vi.waitFor(() =>
+      expect(mocks.remote).toHaveBeenCalledWith({
+        server: "http://edge.test",
+        host: "localhost",
+        token: "new",
+        port: 9123,
+      }),
+    );
+    vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    mocks.remote.mockImplementationOnce(() => {
+      throw new Error("offline");
+    });
+    await invoke("dashboard");
+    await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(2));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+test("plugin startup publishes the chosen dashboard port without registering local hooks", async () => {
+  mocks.config.mockReturnValue(
+    config({
+      mcp: { transport: "streamable-http" },
+      dashboard: { enabled: true, dbPath: ":memory:" },
+    }),
+  );
+  mocks.dashboard.mockResolvedValue({ server: { port: 9124 } });
+  await invoke("serve", "--plugin");
+  expect(mocks.pluginUrl).toHaveBeenCalledWith("http://127.0.0.1:9124");
+  expect(mocks.hooks).not.toHaveBeenCalled();
+});
+test("persisted approvals announce risk and warn if the operator has no dashboard", async () => {
+  mocks.config.mockReturnValue(
+    config({
+      memory: { enabled: true },
+      audit: { syslog: { protocol: "udp", host: "example.test", port: 514 } },
+      approvals: { enabled: true, persist: true, minRisk: "WRITE" },
+      gitMirror: { dir: "/test" },
+    }),
+  );
+  await invoke("serve");
+  expect(mocks.approvals).toHaveBeenCalled();
+  expect(mocks.memory).toHaveBeenCalled();
+  expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining("no one can approve"));
+  const notify = mocks.notify.mock.calls[0]![0];
+  for (const [risk, device, severity] of [
+    ["DANGEROUS", "edge", "critical"],
+    ["WRITE", undefined, "high"],
+  ]) {
+    notify({ risk, device, tool: "test", requestedAt: 1, title: "Test", id: "one" });
+    expect(mocks.broadcast).toHaveBeenLastCalledWith(
+      ["ops"],
+      expect.objectContaining({ severity, device }),
+    );
+  }
+});
+test.each(["pending", "error"])("writable dashboards report %s hook state", async (state) => {
+  mocks.config.mockReturnValue(config({ dashboard: { enabled: true, dbPath: ":memory:" } }));
+  mocks.hooks.mockResolvedValue({ state });
+  await invoke("serve");
+  await vi.waitFor(() =>
+    expect(state === "pending" ? mocks.info : mocks.warn).toHaveBeenCalledWith(
+      expect.stringContaining("Codex session hook"),
+    ),
+  );
 });

@@ -142,3 +142,41 @@ it("verifies model files in the worker, masks padding and normalizes pooled vect
   output(Array.from({ length: 8 }, () => 0));
   expect(await run()).toMatchObject({ error: expect.stringContaining("Empty embedding") });
 });
+it("offline imports work with downloads disabled and report missing files without fetching", async () => {
+  setConfig({
+    ...original,
+    memory: { ...original.memory, engine: { ...defaults, downloads: false } },
+  });
+  await expect(install("mini")).rejects.toThrow("downloads disabled");
+  const files = globalThis.Bun;
+  let available = false;
+  vi.stubGlobal("Bun", {
+    file: (path: string) => {
+      if (!path.startsWith(join(root, "imports"))) return files.file(path);
+      if (!available) throw new Error("Missing file");
+      return new Blob(["{}"]);
+    },
+  });
+  await expect(install("mini", "import")).rejects.toThrow("Missing file");
+  expect(model().job?.error).toContain("offline folder");
+  available = true;
+  await install("mini", "import");
+  expect(model()).toMatchObject({ installed: true, job: { source: "import", status: "complete" } });
+  expect(download).not.toHaveBeenCalled();
+});
+it("checks disk quota before download and distinguishes server errors from corrupt files", async () => {
+  setConfig({ ...original, memory: { ...original.memory, engine: { ...defaults, diskMB: 0 } } });
+  await expect(install("mini")).rejects.toThrow("Storage limit");
+  expect(model().job?.error).toContain("quota");
+  expect(download).not.toHaveBeenCalled();
+  setConfig({ ...original, memory: { ...original.memory, engine: defaults } });
+  for (const response of [
+    new Response(null, { status: 503 }),
+    new Response(null, { status: 204 }),
+  ]) {
+    download.mockResolvedValueOnce(response);
+    await expect(install("mini")).rejects.toThrow("Download failed");
+    expect(model().job?.error).toContain("connectivity");
+    expect(model().installed).toBe(false);
+  }
+});

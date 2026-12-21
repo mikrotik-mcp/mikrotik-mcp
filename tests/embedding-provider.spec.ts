@@ -169,3 +169,35 @@ test("custom providers discover models, verify dimensions and keep authorization
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test("refreshing providers rejects duplicate endpoints, removed providers and unavailable services", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "provider-refresh-"));
+  vi.stubEnv("MIKROTIK_EMBEDDING_PROVIDERS", join(dir, "test.json"));
+  try {
+    const manage = (args: object) => manageProvider(args, () => []);
+    const add = { action: "add", name: "Acme", url: "https://example.test/v1", key: "test" };
+    expect(providerList()).toEqual([]);
+    request.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await expect(manage(add)).rejects.toThrow("unavailable");
+    const discover = () =>
+      request.mockResolvedValueOnce(Response.json({ data: [{ id: "sample" }] }));
+    discover();
+    const { id } = await manage(add);
+    discover();
+    await expect(manage(add)).rejects.toThrow("Duplicate");
+    await expect(manage({ action: "verify", id, model: "wrong" })).rejects.toThrow("Unknown model");
+    discover();
+    expect((await manage({ action: "refresh", id })).providers).toHaveLength(1);
+    for (let i = 0; i < 2; i++) {
+      request.mockResolvedValueOnce(Response.json({ data: [{ index: 0, embedding: [1, 0] }] }));
+      expect(
+        (await manage({ action: "verify", id, model: "sample" })).providers[0]?.verified,
+      ).toHaveLength(1);
+    }
+    await manage({ action: "remove", id });
+    await expect(manage({ action: "refresh", id })).rejects.toThrow("Missing provider");
+    request.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await expect(embed("openai", ["test"], "memory")).rejects.toThrow("service unavailable");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

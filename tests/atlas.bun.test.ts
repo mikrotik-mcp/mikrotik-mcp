@@ -307,3 +307,54 @@ test.skipIf(!reference)(
   },
   30000,
 );
+test("offline library details, version history and targeted hardware recommendations use SQLite evidence", () => {
+  const db = new Database(":memory:");
+  try {
+    db.run(`CREATE TABLE pages(id INTEGER PRIMARY KEY,title,url,text,code);
+CREATE VIRTUAL TABLE pages_fts USING fts5(title,path,text,code);
+INSERT INTO pages VALUES(1,'VPN','url','WireGuard notes','sample');
+INSERT INTO pages_fts VALUES('VPN','','WireGuard notes','sample');
+CREATE TABLE ros_versions(version);
+INSERT INTO ros_versions VALUES ('7.19'),('7.20'),('preview');
+CREATE TABLE command_versions(command_path,ros_version);
+INSERT INTO command_versions VALUES('/ip/test/add','7.19'),('/ip/test/remove','7.20'),('/ip/test/remove','preview');
+CREATE TABLE changelogs(id,version,released,category,is_breaking,description);
+INSERT INTO changelogs VALUES(1,'7.19',1,'VPN',0,'Notes');
+CREATE TABLE callouts(id INTEGER PRIMARY KEY,page_id,type,content);
+CREATE VIRTUAL TABLE callouts_fts USING fts5(content);
+INSERT INTO callouts VALUES(1,1,'warning','Avoid reboot');
+INSERT INTO callouts_fts VALUES('Avoid reboot');
+CREATE TABLE device_overview(device_id,rosetta_device_id,name,specs_json,discontinued,category);
+INSERT INTO device_overview VALUES(1,1,'Lab','{}',0,'wifi'),(2,2,'Retired','{}',1,'wifi');
+CREATE TABLE device_aliases(rosetta_device_id,alias);
+INSERT INTO device_aliases VALUES(1,'labtest');
+CREATE TABLE devices(id,product_name,product_code,architecture,cpu,cpu_cores,ram_mb,eth_gigabit,eth_2500,sfp_plus_ports,max_power_w,msrp_usd,product_url,block_diagram_url);
+INSERT INTO devices(id,msrp_usd) VALUES(1,100),(2,80);
+CREATE TABLE device_test_results(device_id,test_type,mode,configuration,packet_size,throughput_mbps,throughput_kpps);
+INSERT INTO device_test_results VALUES(1,'ethernet','Routing','25 ip filter rules',512,500,2),(2,'ethernet','Routing','25 ip filter rules',512,600,3),(1,'ipsec','256 tunnels','AES-256-CBC + SHA256',512,200,1);`);
+    const query = (section: string, query = "", extra: object = {}) =>
+      searchLibrary(db, libraryInput.parse({ section, query, ...extra })).rows;
+    expect(query("examples", "WireGuard")[0]).toMatchObject({ excerpt: "sample" });
+    expect(query("page", "VPN")[0]).toMatchObject({ excerpt: "WireGuard notes" });
+    expect(query("page", "none")).toEqual([]);
+    expect(query("warnings", "reboot")[0]).toMatchObject({ type: "warning" });
+    expect(() => query("manual", "?!")).toThrow("search words");
+    expect(query("changes")).toHaveLength(1);
+    expect(query("changes", "VPN", { to: "7.20" })).toHaveLength(0);
+    expect(query("history", "/ip test add")).toContainEqual({
+      version: "7.19",
+      path: "/ip/test/add",
+      present: true,
+    });
+    expect(() => query("history")).toThrow("command path");
+    expect(() => query("diff", "", { from: "7.19", to: "7.19" })).toThrow("different versions");
+    expect(query("diff", "", { from: "7.19", to: "7.20" })).toHaveLength(2);
+    expect(query("hardware", "labtest")).toMatchObject([{ model: "Lab" }]);
+    expect(() => query("hardware", "a,b,c,d,e,f,g")).toThrow("six");
+    expect(query("benchmarks")).toHaveLength(2);
+    expect(query("recommend")).toMatchObject([{ model: "Lab", throughput_mbps: 500 }]);
+    expect(query("recommend", "", { test: "ipsec" })).toMatchObject([{ throughput_mbps: 200 }]);
+  } finally {
+    db.close();
+  }
+});

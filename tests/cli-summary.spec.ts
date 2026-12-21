@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 /** The start summary: listen URLs, device rows and their text. */
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 const summary = await import("../src/cli-summary");
 // Colour codes start with the escape character; build it so the source has no control character.
@@ -83,4 +83,52 @@ test("the endpoints say how to reach MCP and the dashboard, and never print the 
   expect(plain(summary.endpointLines(stdio, [])).join("\n")).toMatch(
     /MCP\s+stdio[\s\S]*Dashboard\s+off/,
   );
+});
+test("interactive startup prints one device table on stderr after probing", async () => {
+  const { MikrotikConfigSchema } = await import("../src/config");
+  const cfg = MikrotikConfigSchema.parse({
+    devices: { edge: { host: "192.0.2.1" } },
+    dashboard: { enabled: true },
+    mcp: { transport: "sse" },
+  });
+  const tty = Object.getOwnPropertyDescriptor(process.stderr, "isTTY");
+  const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  vi.useFakeTimers();
+  try {
+    Object.defineProperty(process.stderr, "isTTY", { value: true, configurable: true });
+    let ready = false;
+    const checking = summary.printStartSummary(
+      cfg,
+      () => (ready ? { reachable: true, latencyMs: null, checkedAt: 1 } : undefined),
+      async () => {
+        await Promise.resolve();
+        ready = true;
+      },
+    );
+    await vi.advanceTimersByTimeAsync(250);
+    await checking;
+    const output = write.mock.calls.map(([line]) => line).join("");
+    expect(output).toContain("Checking 1 router");
+    expect(output).toContain("/sse");
+    expect(output).toContain("no token");
+    expect(output).toContain("edge");
+    Object.defineProperty(process.stderr, "isTTY", { value: false, configurable: true });
+    write.mockClear();
+    await summary.printStartSummary(cfg, () => undefined);
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+    write.mockRestore();
+    if (tty) Object.defineProperty(process.stderr, "isTTY", tty);
+    else Reflect.deleteProperty(process.stderr, "isTTY");
+  }
+});
+test("sparse device summaries omit missing metadata", () => {
+  const rows = summary.deviceRows({ lab: { jumpHost: "gateway" } } as never, "lab", () => ({
+    reachable: false,
+    checkedAt: 1,
+    latencyMs: null,
+  }));
+  expect(rows[0]).toMatchObject({ state: "offline", detail: "not reachable", address: "?:22" });
+  expect(plain(summary.deviceLines(rows)).join(" ")).not.toContain("undefined");
 });
