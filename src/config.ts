@@ -8,7 +8,7 @@
  */
 import { EngineSchema } from "./embeddings/settings";
 import { SECRET_REF } from "./core/secret-ref";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { settings as veyrSettings } from "./veyr/settings";
@@ -919,7 +919,7 @@ export const AtlasConfigSchema = z.strictObject({
 export const MikrotikConfigSchema = z.object({
   /** Administrator-approved service probe destinations; no probes allowed by default. */
   serviceProbes: ServiceProbeConfigSchema.default(() => ServiceProbeConfigSchema.parse({})),
-  /** Named devices the server can reach. Always has at least one entry. */
+  /** Named devices the server can reach. Empty during first-time plugin setup. */
   devices: z
     .record(z.string(), DeviceConfigSchema)
     .default(() => ({ default: DeviceConfigSchema.parse({}) })),
@@ -1251,13 +1251,19 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
   }
 
   // 2) Multi-device source (file wins over the inline env var).
-  const configFile = pick("config", "MIKROTIK_CONFIG_FILE");
+  const plugin = argv.includes("--plugin");
+  const devicesInline = flags.devices ?? env("MIKROTIK_DEVICES");
+  const defaultPath = plugin
+    ? join(homedir(), ".mikrotik-mcp", "plugin.json")
+    : DEFAULT_CONFIG_FILE;
+  const configFile =
+    pick("config", "MIKROTIK_CONFIG_FILE") ??
+    (plugin && existsSync(defaultPath) ? defaultPath : undefined);
   // Remember where this config came from so the dashboard's Config Studio knows
   // which file to write back to (and whether one even existed).
   configSource = configFile
     ? { path: resolve(configFile), fromFile: true }
-    : { path: DEFAULT_CONFIG_FILE, fromFile: false };
-  const devicesInline = flags.devices ?? env("MIKROTIK_DEVICES");
+    : { path: defaultPath, fromFile: false };
   let fileS3: Record<string, unknown> | undefined = {};
   let fileDashboard: Record<string, unknown> | undefined = {};
   let fileTools: Record<string, unknown> | undefined;
@@ -1316,7 +1322,7 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
     appViewsRaw === undefined ? undefined : !/^(0|false|no|off)$/i.test(appViewsRaw);
 
   const mcp = overlay(fileMcp, {
-    transport: pick("transport", "MIKROTIK_MCP__TRANSPORT", "MCP_TRANSPORT"),
+    transport: plugin ? "stdio" : pick("transport", "MIKROTIK_MCP__TRANSPORT", "MCP_TRANSPORT"),
     host: pick("mcp-host", "MIKROTIK_MCP__HOST"),
     port: pick("mcp-port", "MIKROTIK_MCP__PORT"),
     allowedHosts: pick("mcp-allowed-hosts", "MIKROTIK_MCP__ALLOWED_HOSTS"),
@@ -1382,8 +1388,9 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
   // config-file `dashboard` block is the baseline; explicit env/flags (e.g.
   // `--dashboard-port`) override it.
   const dashboard = overlay(fileDashboard, {
-    enabled: boolOpt(pick("dashboard", "MIKROTIK_DASHBOARD__ENABLED", "MIKROTIK_DASHBOARD")),
-    host: pick("dashboard-host", "MIKROTIK_DASHBOARD__HOST"),
+    enabled:
+      plugin || boolOpt(pick("dashboard", "MIKROTIK_DASHBOARD__ENABLED", "MIKROTIK_DASHBOARD")),
+    host: plugin ? "127.0.0.1" : pick("dashboard-host", "MIKROTIK_DASHBOARD__HOST"),
     port: pick("dashboard-port", "MIKROTIK_DASHBOARD__PORT"),
     dbPath: pick("dashboard-db", "MIKROTIK_DASHBOARD__DB_PATH"),
     maxEvents: pick("dashboard-max-events", "MIKROTIK_DASHBOARD__MAX_EVENTS"),
@@ -1408,6 +1415,8 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
     enabled: boolOpt(pick("memory-enabled", "MIKROTIK_MEMORY__ENABLED")),
     dbPath: pick("memory-db", "MIKROTIK_MEMORY__DB_PATH"),
   });
+  // Keep the first device setup usable before optional embedding models are installed.
+  if (plugin && memory.engine === undefined) memory.engine = { mode: "lexical" };
 
   // 6b) LLM tool feedback. Config-file block is the baseline; env/flags override.
   const feedback = overlay(fileFeedback, {
@@ -1454,6 +1463,7 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): MikrotikConf
     // File-only blocks first, so anything assembled from env/flags below wins.
     ...fileBlocks,
     devices:
+      plugin ||
       Object.keys(devices).length ||
       env("MIKROTIK_KEEPASS_FILE") ||
       (

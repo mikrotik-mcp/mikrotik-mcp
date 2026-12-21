@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { MikrotikConfigSchema } from "../src/config";
 import type { ToolContext } from "../src/core/context";
-import { getConfig, setConfig } from "../src/core/runtime";
+import { getConfig, setConfig, setPluginDashboardUrl } from "../src/core/runtime";
 import { deviceTools } from "../src/tools/devices";
 
 const initial = getConfig();
@@ -29,6 +29,17 @@ beforeEach(() =>
   ),
 );
 afterEach(() => setConfig(initial));
+
+test("the plugin reports the bound dashboard address before a router is configured", async ({
+  onTestFinished,
+}) => {
+  setConfig(MikrotikConfigSchema.parse({ devices: {} }));
+  setPluginDashboardUrl("http://127.0.0.1:49152");
+  onTestFinished(() => setPluginDashboardUrl(undefined));
+  const result = await deviceTools[0].handler({} as never, ctx);
+  expect(result).toContain("CONFIGURED MIKROTIK DEVICES (0)");
+  expect(result).toContain("Dashboard: http://127.0.0.1:49152");
+});
 
 test("inventory reports names, default, auth and endpoints without credentials", async () => {
   const result = await deviceTools[0].handler({} as never, ctx);

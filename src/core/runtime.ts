@@ -11,6 +11,17 @@ import { MikrotikConfigSchema } from "../config";
 
 let active: MikrotikConfig = MikrotikConfigSchema.parse({});
 
+// The bound port can differ from the saved preference when two clients start.
+let pluginDashboardUrl: string | undefined;
+
+export function getPluginDashboardUrl(): string | undefined {
+  return pluginDashboardUrl;
+}
+
+export function setPluginDashboardUrl(url: string | undefined): void {
+  pluginDashboardUrl = url;
+}
+
 /**
  * Listeners fired whenever the active config is replaced.
  *

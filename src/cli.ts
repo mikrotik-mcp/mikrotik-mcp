@@ -21,7 +21,7 @@ import { loadConfig, parseFlags } from "./config";
 import { closeAll as closeConnectionPool } from "./core/connection-pool";
 import { allowToolCalls, beginMemorySetup } from "./embeddings/startup";
 import { closeMemoryStore } from "./memory/accessor";
-import { getConfig, onConfigChanged, setConfig } from "./core/runtime";
+import { getConfig, onConfigChanged, setConfig, setPluginDashboardUrl } from "./core/runtime";
 import { startRoutingMonitor, stopRoutingMonitor } from "./service-routing/service";
 import { startFlightRecorder, stopFlightRecorder } from "./flight-recorder/service";
 import { createDeviceClient, describeTransport } from "./core/transport";
@@ -79,6 +79,7 @@ MULTIPLE DEVICES — give each router a name to target per tool call
                      "devices": { "site-a": { "host": "...", ... },
                                   "site-b": { "host": "...", ... } } }
   MIKROTIK_DEVICES Inline JSON alternative to --config
+  --plugin         Start stdio and a local dashboard using ~/.mikrotik-mcp/plugin.json
 
 TRANSPORT OPTIONS
   --transport          stdio | sse | streamable-http   (MIKROTIK_MCP__TRANSPORT)
@@ -243,6 +244,7 @@ async function main(): Promise<void> {
   }
 
   // serve
+  const plugin = argv.includes("--plugin");
   // When re-exec'd by a hard restart (dashboard "restart process"), wait for the
   // old process to release its ports before this fresh one binds them.
   const restartDelayMs = Number.parseInt(process.env.MIKROTIK_RESTART_DELAY_MS ?? "", 10);
@@ -391,6 +393,11 @@ async function main(): Promise<void> {
   const startDashboard = async (): Promise<void> => {
     if (!cfg.dashboard.enabled) return;
     try {
+      if (plugin) {
+        const { server } = await runDashboard(cfg.dashboard, cfg.mcp.transport, true);
+        setPluginDashboardUrl(`http://127.0.0.1:${server.port}`);
+        return;
+      }
       await runDashboard(cfg.dashboard, cfg.mcp.transport);
       if (!cfg.readOnly) {
         const { codexHooks } = await import("./observability/codex-hooks");
@@ -428,6 +435,7 @@ async function main(): Promise<void> {
     );
 
   if (cfg.mcp.transport === "stdio") {
+    if (plugin) process.stdin.once("end", () => void shutdown("stdin closed"));
     // Connect the stdio transport FIRST so `initialize` is answered immediately
     // (Claude Desktop times out the handshake after ~60s). runStdio() resolves
     // right after `server.connect()` and the process stays alive on the stdin

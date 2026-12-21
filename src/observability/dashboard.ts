@@ -706,7 +706,9 @@ async function configRoutes(req: Request, url: URL, admin: ConfigAdmin): Promise
     const device = mergeDeviceDraft(body.device, name, current.devices);
     const config = validateConfig({
       ...current,
-      defaultDevice: current.defaultDevice || name,
+      defaultDevice: Object.hasOwn(current.devices, current.defaultDevice)
+        ? current.defaultDevice
+        : name,
       devices: { ...current.devices, [name]: device },
     });
     if (!config.ok || !config.value) return json({ ok: false, errors: config.errors }, 400);
@@ -1776,6 +1778,7 @@ export interface DashboardHandle {
 export async function runDashboard(
   cfg: DashboardConfig,
   transportLabel: string,
+  allowPortFallback = false,
 ): Promise<DashboardHandle> {
   const mtproxySync = new MtproxyReconciler();
   let proxyUsage: ProxyUsageStore | undefined;
@@ -2526,7 +2529,7 @@ export async function runDashboard(
     return new Response("Not Found", { status: 404 });
   }
 
-  const server = serve<SocketData>({
+  const options: Bun.Serve.Options<SocketData> = {
     hostname: cfg.host,
     port: cfg.port,
     idleTimeout: 0,
@@ -2692,7 +2695,14 @@ export async function runDashboard(
         // The dashboard is push-only; inbound messages are ignored (keep-alive).
       },
     },
-  });
+  };
+  let server: Server<SocketData>;
+  try {
+    server = serve<SocketData>(options);
+  } catch (error) {
+    if (!allowPortFallback || (error as NodeJS.ErrnoException).code !== "EADDRINUSE") throw error;
+    server = serve<SocketData>({ ...options, port: 0 });
+  }
 
   // When bound to all interfaces, "0.0.0.0" isn't a usable URL — surface the
   // actual LAN addresses so the dashboard can be opened from another device.
@@ -2705,7 +2715,7 @@ export async function runDashboard(
           .filter((a) => a && a.family === "IPv4" && !a.internal)
           .map((a) => `http://${a!.address}:${cfg.port}`),
       ].join("  ")
-    : `http://${cfg.host}:${cfg.port}`;
+    : `http://${cfg.host}:${server.port ?? cfg.port}`;
   logger.info(
     `Observability dashboard ready — open ${urls} ` +
       `(db=${cfg.dbPath}, capture=${cfg.captureBody ? "on" : "off"}${cfg.token ? ", token required" : ""})`,

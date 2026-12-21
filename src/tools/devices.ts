@@ -9,7 +9,7 @@
  */
 import type { ToolModule } from "../core/registry";
 import { READ, defineTool } from "../core/registry";
-import { listDevices, getConfig } from "../core/runtime";
+import { listDevices, getConfig, getPluginDashboardUrl } from "../core/runtime";
 import { deviceEndpoints, endpointAddress } from "../core/device-endpoints";
 
 export const deviceTools: ToolModule = [
@@ -49,6 +49,8 @@ export const deviceTools: ToolModule = [
           : "";
         return `• ${name}${tag}: ${d.username}@${d.mac || endpointAddress(d.host, d.port)} [auth: ${auth}]${desc}${details}`;
       });
+      const dashboard = getPluginDashboardUrl();
+      if (dashboard) lines.push(`Dashboard: ${dashboard}`);
       return `CONFIGURED MIKROTIK DEVICES (${names.length}):\n\n${lines.join("\n")}`;
     },
   }),
