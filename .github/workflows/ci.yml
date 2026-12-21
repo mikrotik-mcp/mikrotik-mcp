@@ -23,11 +23,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up the Vitest runner
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 26.x
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
 
       - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install website dependencies for repository-wide lint
+        working-directory: docs
         run: bun install --frozen-lockfile
 
       - name: Lint
