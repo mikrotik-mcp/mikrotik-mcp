@@ -3,6 +3,10 @@
   "title": "list_queue_trees",
   "type": "object",
   "properties": {
+    "stats": {
+      "description": "Read live rate, byte, packet and drop counters with /queue tree print stats.",
+      "type": "boolean"
+    },
     "name_filter": {
       "type": "string"
     },

@@ -12,7 +12,15 @@ import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
+import {
+  hasConsoleError,
+  looksLikeError,
+  isEmpty,
+  Cmd,
+  quoted,
+  quoteValue,
+  whereClause,
+} from "../core/routeros";
 
 /**
  * Shared "create, then verify" flow: when RouterOS echoes a new `.id` (`*N` or a
@@ -64,6 +72,11 @@ const CakeFlowmode = z.enum([
 ]);
 const CakeDiffserv = z.enum(["besteffort", "diffserv3", "diffserv4", "diffserv8"]);
 const CakeAckFilter = z.enum(["filter", "aggressive", "none"]);
+
+const treeStats = z
+  .boolean()
+  .optional()
+  .describe("Read live rate, byte, packet and drop counters with /queue tree print stats.");
 
 export const queueTools: ToolModule = [
   // ── Queue Types ───────────────────────────────────────────────
@@ -400,8 +413,9 @@ export const queueTools: ToolModule = [
     title: "List Queue Tree Entries",
     annotations: READ,
     description:
-      "Lists all hierarchical queue tree nodes (`/queue tree print`) on the device. Supports filtering by `name_filter` (substring match), `parent_filter` (exact interface or parent queue name), `disabled_only`, and `invalid_only`. Returns the shaping hierarchy; use `get_queue_tree` for full detail on one node. For flat per-target rate-limiting queues use `list_simple_queues`.",
+      "Lists all hierarchical queue tree nodes (`/queue tree print`) on the device. Supports filtering by `name_filter` (substring match), `parent_filter` (exact interface or parent queue name), `disabled_only`, and `invalid_only`. Use stats=true for live rate, bytes and drops. Returns the shaping hierarchy by default; use `get_queue_tree` for full detail on one node. For flat per-target rate-limiting queues use `list_simple_queues`.",
     inputSchema: {
+      stats: treeStats,
       name_filter: z.string().optional(),
       parent_filter: z.string().optional(),
       disabled_only: z.boolean().default(false),
@@ -415,10 +429,11 @@ export const queueTools: ToolModule = [
       if (a.disabled_only) filters.push("disabled=yes");
       if (a.invalid_only) filters.push("invalid=yes");
 
-      let cmd = "/queue tree print";
-      if (filters.length) cmd += ` where ${filters.join(" ")}`;
-
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const cmd = new Cmd("/queue tree print")
+        .raw(a.stats ? "stats" : undefined)
+        .raw(whereClause(filters).trim() || undefined);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (hasConsoleError(result)) return { isError: true, text: "Failed to read queue trees." };
       return isEmpty(result)
         ? "No queue trees found matching the criteria."
         : `QUEUE TREES:\n\n${result}`;
@@ -430,14 +445,18 @@ export const queueTools: ToolModule = [
     title: "Get Queue Tree Entry Detail",
     annotations: READ,
     description:
-      "Retrieves full detail for a single queue tree node (`/queue tree print detail where name=...`). Returns all attributes including bandwidth limits, parent, packet-mark, priority, qdisc reference, and enabled state, or a not-found message. Use `list_queue_trees` to discover names and `update_queue_tree` to modify. For simple per-target queues use `get_simple_queue`.",
-    inputSchema: { name: z.string() },
+      "Retrieves full detail for a single queue tree node (`/queue tree print detail where name=...`). Use stats=true for live rate, bytes and drops. Returns all attributes by default including bandwidth limits, parent, packet-mark, priority, qdisc reference, and enabled state, or a not-found message. Use `list_queue_trees` to discover names and `update_queue_tree` to modify. For simple per-target queues use `get_simple_queue`.",
+    inputSchema: { name: z.string(), stats: treeStats },
     async handler(a, ctx) {
       ctx.info(`Getting queue tree details: name=${a.name}`);
       const result = await executeMikrotikCommand(
-        `/queue tree print detail where name=${quoted(a.name)}`,
+        new Cmd("/queue tree print")
+          .raw(a.stats ? "stats" : "detail")
+          .raw(`where name=${quoted(a.name)}`)
+          .build(),
         ctx,
       );
+      if (hasConsoleError(result)) return { isError: true, text: "Failed to read queue tree." };
       return isEmpty(result)
         ? `Queue tree '${a.name}' not found.`
         : `QUEUE TREE DETAILS:\n\n${result}`;

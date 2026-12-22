@@ -166,24 +166,26 @@ Creates a hierarchical bandwidth-shaping node (`/queue tree add`) attached to a 
 
 **List Queue Tree Entries** · Risk: **read**
 
-Lists all hierarchical queue tree nodes (`/queue tree print`) on the device. Supports filtering by `name_filter` (substring match), `parent_filter` (exact interface or parent queue name), `disabled_only`, and `invalid_only`. Returns the shaping hierarchy; use `get_queue_tree` for full detail on one node. For flat per-target rate-limiting queues use `list_simple_queues`.
+Lists all hierarchical queue tree nodes (`/queue tree print`) on the device. Supports filtering by `name_filter` (substring match), `parent_filter` (exact interface or parent queue name), `disabled_only`, and `invalid_only`. Use stats=true for live rate, bytes and drops. Returns the shaping hierarchy by default; use `get_queue_tree` for full detail on one node. For flat per-target rate-limiting queues use `list_simple_queues`.
 
-| Parameter       | Required | Definition                           |
-| --------------- | -------- | ------------------------------------ |
-| `name_filter`   | No       | `{"type":"string"}`                  |
-| `parent_filter` | No       | `{"type":"string"}`                  |
-| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}` |
-| `invalid_only`  | Yes      | `{"default":false,"type":"boolean"}` |
+| Parameter       | Required | Definition                                                                                        |
+| --------------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `stats`         | No       | Read live rate, byte, packet and drop counters with /queue tree print stats. `{"type":"boolean"}` |
+| `name_filter`   | No       | `{"type":"string"}`                                                                               |
+| `parent_filter` | No       | `{"type":"string"}`                                                                               |
+| `disabled_only` | Yes      | `{"default":false,"type":"boolean"}`                                                              |
+| `invalid_only`  | Yes      | `{"default":false,"type":"boolean"}`                                                              |
 
 ## get_queue_tree
 
 **Get Queue Tree Entry Detail** · Risk: **read**
 
-Retrieves full detail for a single queue tree node (`/queue tree print detail where name=...`). Returns all attributes including bandwidth limits, parent, packet-mark, priority, qdisc reference, and enabled state, or a not-found message. Use `list_queue_trees` to discover names and `update_queue_tree` to modify. For simple per-target queues use `get_simple_queue`.
+Retrieves full detail for a single queue tree node (`/queue tree print detail where name=...`). Use stats=true for live rate, bytes and drops. Returns all attributes by default including bandwidth limits, parent, packet-mark, priority, qdisc reference, and enabled state, or a not-found message. Use `list_queue_trees` to discover names and `update_queue_tree` to modify. For simple per-target queues use `get_simple_queue`.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter | Required | Definition                                                                                        |
+| --------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `name`    | Yes      | `{"type":"string"}`                                                                               |
+| `stats`   | No       | Read live rate, byte, packet and drop counters with /queue tree print stats. `{"type":"boolean"}` |
 
 ## update_queue_tree
 

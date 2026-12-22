@@ -5,6 +5,10 @@
   "properties": {
     "name": {
       "type": "string"
+    },
+    "stats": {
+      "description": "Read live rate, byte, packet and drop counters with /queue tree print stats.",
+      "type": "boolean"
     }
   },
   "required": ["name"],
