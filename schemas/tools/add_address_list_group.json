@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_address_list_group",
+  "type": "object",
+  "properties": {
+    "group": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Unique temporary group marker stored as the exact comment"
+    },
+    "entries": {
+      "minItems": 1,
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              }
+            ]
+          }
+        },
+        "required": ["list", "address"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["group", "entries"],
+  "additionalProperties": false
+}

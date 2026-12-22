@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "preview_address_list_cleanup",
+  "type": "object",
+  "properties": {
+    "group": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Unique temporary group marker stored as the exact comment"
+    },
+    "targets": {
+      "minItems": 1,
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "list": {
+                "type": "string",
+                "minLength": 1
+              },
+              "address": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv4",
+                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "cidrv4",
+                    "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+                  }
+                ]
+              },
+              "table": {
+                "type": "string",
+                "const": "address-list"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^\\*[\\da-f]+$"
+              }
+            },
+            "required": ["list", "address", "table", "id"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "table": {
+                "type": "string",
+                "enum": ["nat", "filter"]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^\\*[\\da-f]+$"
+              },
+              "chain": {
+                "type": "string",
+                "minLength": 1
+              },
+              "action": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dst_address_list": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["table", "id", "chain", "action", "dst_address_list"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": ["group", "targets"],
+  "additionalProperties": false
+}

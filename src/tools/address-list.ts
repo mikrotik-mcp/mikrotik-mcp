@@ -8,9 +8,141 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
+import { listItemIds } from "./_resolve-rule-id";
+import { executeRuleCreate, readCreatedRule } from "./_create-rule";
+import {
+  extractCreatedId,
+  whereClause,
+  looksLikeError,
+  isEmpty,
+  Cmd,
+  quoted,
+} from "../core/routeros";
+
+const group = z
+  .string()
+  .trim()
+  .min(1)
+  .max(128)
+  .describe("Unique temporary group marker stored as the exact comment");
+const entry = z.object({
+  list: z.string().trim().min(1),
+  address: z.union([z.ipv4(), z.cidrv4()]),
+});
+const stable = z.string().regex(/^\*[\da-f]+$/i);
+const entries = z.array(entry).min(1).max(32);
+const cleanupTargets = z
+  .array(
+    z.union([
+      entry.extend({ table: z.literal("address-list"), id: stable }),
+      z.object({
+        table: z.enum(["nat", "filter"]),
+        id: stable,
+        chain: z.string().min(1),
+        action: z.string().min(1),
+        dst_address_list: z.string().min(1),
+      }),
+    ]),
+  )
+  .min(1)
+  .max(32);
 
 export const addressListTools: ToolModule = [
+  defineTool({
+    name: "add_address_list_group",
+    title: "Add grouped IPv4 address-list entries",
+    annotations: WRITE,
+    description:
+      "Validate a temporary group before writing, then add entries in order. Not atomic. Stops at the first unconfirmed write and reports created IDs and unattempted entries. Reconcile before retrying.",
+    inputSchema: { group, entries },
+    async handler(a, ctx) {
+      const batch = entries.parse(a.entries);
+      if (new Set(batch.map((e) => JSON.stringify([e.list, e.address]))).size !== batch.length)
+        return { isError: true, text: "Duplicate list/address pair. Nothing written." };
+      const created = [];
+      for (const [index, item] of batch.entries()) {
+        const cmd = new Cmd("/ip firewall address-list add")
+          .set("list", item.list)
+          .set("address", item.address)
+          .set("comment", a.group);
+        let id;
+        try {
+          id = extractCreatedId(await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx));
+        } catch {
+          /* A transport failure may follow a successful write. */
+        }
+        if (!id)
+          return {
+            isError: true,
+            text: JSON.stringify({
+              error: "Stopped at unconfirmed write. Check before retrying.",
+              partial: created.length > 0,
+              created,
+              unconfirmed: item,
+              unattempted: batch.slice(index + 1),
+            }),
+          };
+        created.push({ ...item, id, table: "address-list" });
+      }
+      return JSON.stringify({ group: a.group, created });
+    },
+  }),
+  defineTool({
+    name: "copy_firewall_rule",
+    title: "Copy a firewall rule beside its source",
+    annotations: WRITE,
+    description:
+      "Copy one IPv4 filter or NAT rule using copy-from. Select the stable source ID and placement. Optionally replace the destination list and label the copy for cleanup.",
+    inputSchema: {
+      table: z.enum(["filter", "nat"]),
+      copy_from: stable,
+      placement: z.enum(["before", "after"]),
+      dst_address_list: z.string().min(1).optional(),
+      group: group.optional(),
+    },
+    async handler(a, ctx) {
+      const scope = a.table === "filter" ? "/ip firewall filter" : "/ip firewall nat";
+      const ids = await listItemIds(scope, ctx);
+      const source = ids.findIndex((id) => id.toLowerCase() === a.copy_from.toLowerCase());
+      if (source < 0) return { isError: true, text: "Source not found. No copy created." };
+      const before = ids[source + (a.placement === "after" ? 1 : 0)];
+      const cmd = new Cmd(`${scope} add`)
+        .set("copy-from", ids[source])
+        .opt("dst-address-list", a.dst_address_list)
+        .opt("comment", a.group);
+      const out = await executeRuleCreate(scope, cmd, ctx, before);
+      if (looksLikeError(out)) return { isError: true, text: `Failed to copy rule: ${out}` };
+      return readCreatedRule(scope, out, "Firewall rule", ctx, before);
+    },
+  }),
+  defineTool({
+    name: "preview_address_list_cleanup",
+    title: "Preview conditional cleanup of a temporary group",
+    annotations: READ,
+    description:
+      "Check exact group comment, stable IDs and original match fields for address-list entries, filter and NAT rules. Report only matches as candidates. No removal.",
+    inputSchema: { group, targets: cleanupTargets },
+    async handler(a, ctx) {
+      const matches = [],
+        skipped = [];
+      for (const item of cleanupTargets.parse(a.targets)) {
+        const check = new Cmd(`/ip firewall ${item.table} print count-only where`)
+          .set(".id", item.id)
+          .set("comment", a.group);
+        if (item.table === "address-list")
+          check.set("list", item.list).set("address", item.address);
+        else
+          check
+            .set("chain", item.chain)
+            .set("action", item.action)
+            .set("dst-address-list", item.dst_address_list);
+        const count = (await executeMikrotikCommand(check.build(), ctx)).trim();
+        if (count === "1") matches.push(item);
+        else skipped.push({ ...item, reason: count === "0" ? "missing or changed" : "unverified" });
+      }
+      return JSON.stringify({ matches, skipped });
+    },
+  }),
   defineTool({
     name: "add_address_list_entry",
     title: "Add Firewall Address-List Entry",

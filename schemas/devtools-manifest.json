@@ -1468,6 +1468,9 @@
       "description": "Firewall address-lists (`/ip firewall address-list`).",
       "alwaysOn": false,
       "tools": [
+        "add_address_list_group",
+        "copy_firewall_rule",
+        "preview_address_list_cleanup",
         "add_address_list_entry",
         "list_address_lists",
         "get_address_list_entry",
@@ -9028,6 +9031,30 @@
     {
       "name": "forward_port",
       "module": "port-forward",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_address_list_group",
+      "module": "address-list",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "copy_firewall_rule",
+      "module": "address-list",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "preview_address_list_cleanup",
+      "module": "address-list",
       "group": "Security",
       "noDevice": false,
       "requires": null,

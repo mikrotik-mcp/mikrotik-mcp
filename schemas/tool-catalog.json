@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.17.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1362,
+  "toolCount": 1365,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -28521,6 +28521,194 @@
           }
         },
         "required": ["protocol", "external_port", "internal_host", "apply"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_address_list_group",
+      "title": "Add grouped IPv4 address-list entries",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Validate a temporary group before writing, then add entries in order. Not atomic. Stops at the first unconfirmed write and reports created IDs and unattempted entries. Reconcile before retrying.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Unique temporary group marker stored as the exact comment"
+          },
+          "entries": {
+            "minItems": 1,
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "list": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "address": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "ipv4",
+                      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                    },
+                    {
+                      "type": "string",
+                      "format": "cidrv4",
+                      "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+                    }
+                  ]
+                }
+              },
+              "required": ["list", "address"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["group", "entries"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "copy_firewall_rule",
+      "title": "Copy a firewall rule beside its source",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Copy one IPv4 filter or NAT rule using copy-from. Select the stable source ID and placement. Optionally replace the destination list and label the copy for cleanup.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "enum": ["filter", "nat"]
+          },
+          "copy_from": {
+            "type": "string",
+            "pattern": "^\\*[\\da-f]+$"
+          },
+          "placement": {
+            "type": "string",
+            "enum": ["before", "after"]
+          },
+          "dst_address_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Unique temporary group marker stored as the exact comment"
+          }
+        },
+        "required": ["table", "copy_from", "placement"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "preview_address_list_cleanup",
+      "title": "Preview conditional cleanup of a temporary group",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Check exact group comment, stable IDs and original match fields for address-list entries, filter and NAT rules. Report only matches as candidates. No removal.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Unique temporary group marker stored as the exact comment"
+          },
+          "targets": {
+            "minItems": 1,
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "list": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "address": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "ipv4",
+                          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                        },
+                        {
+                          "type": "string",
+                          "format": "cidrv4",
+                          "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+                        }
+                      ]
+                    },
+                    "table": {
+                      "type": "string",
+                      "const": "address-list"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^\\*[\\da-f]+$"
+                    }
+                  },
+                  "required": ["list", "address", "table", "id"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "table": {
+                      "type": "string",
+                      "enum": ["nat", "filter"]
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^\\*[\\da-f]+$"
+                    },
+                    "chain": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "action": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "dst_address_list": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["table", "id", "chain", "action", "dst_address_list"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": ["group", "targets"],
         "additionalProperties": false
       }
     },

@@ -91,3 +91,55 @@ test("exact selector preview distinguishes zero and multiple matches", async () 
     expect(command.mock.calls.at(-1)?.[0]).toContain("find where comment=trial.* disabled=no");
   }
 });
+
+test("groups are validated before writes and disclose partial success", async () => {
+  const entries = ["a", "b", "c"].map((list) => ({ list, address: "192.0.2.1" }));
+  await expect(
+    run("add_address_list_group", {
+      group: "trial",
+      entries: [...entries, { list: "d", address: "invalid" }],
+    }),
+  ).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*1").mockRejectedValueOnce(new Error("timeout"));
+  const report = await run("add_address_list_group", { group: "trial", entries });
+  expect(report).toMatchObject({ isError: true, text: expect.stringContaining('"partial":true') });
+  expect(command).toHaveBeenCalledTimes(2);
+});
+test("copies before the successor of a NAT rule", async () => {
+  command
+    .mockResolvedValueOnce("*A\n*B")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce("0 chain=dstnat")
+    .mockResolvedValueOnce("*A\n*C\n*B");
+  await run("copy_firewall_rule", {
+    table: "nat",
+    copy_from: "*A",
+    placement: "after",
+    group: "trial",
+  });
+  expect(command.mock.calls[2][0]).toContain("add copy-from=*A comment=trial place-before=*B");
+});
+test("cleanup excludes changed NAT rules and unrelated entries", async () => {
+  const rule = {
+    table: "nat",
+    id: "*B",
+    chain: "dstnat",
+    action: "accept",
+    dst_address_list: "trial",
+  };
+  const item = { table: "address-list", list: "a", address: "192.0.2.1", id: "*A" };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  const text = await run("preview_address_list_cleanup", {
+    group: "trial",
+    targets: [item, rule, { ...item, id: "*C" }],
+  });
+  expect(JSON.parse(text as string)).toMatchObject({
+    matches: [item],
+    skipped: [{ id: "*B" }, { id: "*C" }],
+  });
+  expect(command.mock.calls[1][0]).toContain(
+    "nat print count-only where .id=*B comment=trial chain=dstnat action=accept dst-address-list=trial",
+  );
+});

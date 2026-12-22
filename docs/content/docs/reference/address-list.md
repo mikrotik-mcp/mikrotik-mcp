@@ -5,12 +5,51 @@ description: "Firewall address-lists (`/ip firewall address-list`)."
 
 ## Tools
 
+- [Add grouped IPv4 address-list entries](#add_address_list_group)
+- [Copy a firewall rule beside its source](#copy_firewall_rule)
+- [Preview conditional cleanup of a temporary group](#preview_address_list_cleanup)
 - [Add Firewall Address-List Entry](#add_address_list_entry)
 - [List Firewall Address-List Entries](#list_address_lists)
 - [Get Firewall Address-List Entry Detail](#get_address_list_entry)
 - [Remove Firewall Address-List Entry](#remove_address_list_entry)
 - [Enable Firewall Address-List Entry](#enable_address_list_entry)
 - [Disable Firewall Address-List Entry](#disable_address_list_entry)
+
+## add_address_list_group
+
+**Add grouped IPv4 address-list entries** · Risk: **write**
+
+Validate a temporary group before writing, then add entries in order. Not atomic. Stops at the first unconfirmed write and reports created IDs and unattempted entries. Reconcile before retrying.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group`   | Yes      | Unique temporary group marker stored as the exact comment `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `entries` | Yes      | `{"minItems":1,"maxItems":32,"type":"array","items":{"type":"object","properties":{"list":{"type":"string","minLength":1},"address":{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}]}},"required":["list","address"],"additionalProperties":false}}` |
+
+## copy_firewall_rule
+
+**Copy a firewall rule beside its source** · Risk: **write**
+
+Copy one IPv4 filter or NAT rule using copy-from. Select the stable source ID and placement. Optionally replace the destination list and label the copy for cleanup.
+
+| Parameter          | Required | Definition                                                                                                  |
+| ------------------ | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `table`            | Yes      | `{"type":"string","enum":["filter","nat"]}`                                                                 |
+| `copy_from`        | Yes      | `{"type":"string","pattern":"^\\*[\\da-f]+$"}`                                                              |
+| `placement`        | Yes      | `{"type":"string","enum":["before","after"]}`                                                               |
+| `dst_address_list` | No       | `{"type":"string","minLength":1}`                                                                           |
+| `group`            | No       | Unique temporary group marker stored as the exact comment `{"type":"string","minLength":1,"maxLength":128}` |
+
+## preview_address_list_cleanup
+
+**Preview conditional cleanup of a temporary group** · Risk: **read**
+
+Check exact group comment, stable IDs and original match fields for address-list entries, filter and NAT rules. Report only matches as candidates. No removal.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group`   | Yes      | Unique temporary group marker stored as the exact comment `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `targets` | Yes      | `{"minItems":1,"maxItems":32,"type":"array","items":{"anyOf":[{"type":"object","properties":{"list":{"type":"string","minLength":1},"address":{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"cidrv4","pattern":"^((25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\/([0-9]\|[1-2][0-9]\|3[0-2])$"}]},"table":{"type":"string","const":"address-list"},"id":{"type":"string","pattern":"^\\*[\\da-f]+$"}},"required":["list","address","table","id"],"additionalProperties":false},{"type":"object","properties":{"table":{"type":"string","enum":["nat","filter"]},"id":{"type":"string","pattern":"^\\*[\\da-f]+$"},"chain":{"type":"string","minLength":1},"action":{"type":"string","minLength":1},"dst_address_list":{"type":"string","minLength":1}},"required":["table","id","chain","action","dst_address_list"],"additionalProperties":false}]}}` |
 
 ## add_address_list_entry
 

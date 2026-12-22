@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "copy_firewall_rule",
+  "type": "object",
+  "properties": {
+    "table": {
+      "type": "string",
+      "enum": ["filter", "nat"]
+    },
+    "copy_from": {
+      "type": "string",
+      "pattern": "^\\*[\\da-f]+$"
+    },
+    "placement": {
+      "type": "string",
+      "enum": ["before", "after"]
+    },
+    "dst_address_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "group": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Unique temporary group marker stored as the exact comment"
+    }
+  },
+  "required": ["table", "copy_from", "placement"],
+  "additionalProperties": false
+}
