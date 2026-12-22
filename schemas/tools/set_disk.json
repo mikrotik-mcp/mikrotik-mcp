@@ -7,6 +7,10 @@
       "type": "string",
       "description": "Disk slot to modify"
     },
+    "mount_filesystem": {
+      "description": "Mount or unmount one exact partition without formatting",
+      "type": "boolean"
+    },
     "label": {
       "description": "Volume / disk label",
       "type": "string"

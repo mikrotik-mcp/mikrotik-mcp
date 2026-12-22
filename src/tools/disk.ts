@@ -2,7 +2,7 @@
  * Storage / disk management — `/disk` (RouterOS 7.8+ storage subsystem).
  *
  * Covers every part of the disk surface: physical drives (NVMe/SATA/USB/eMMC),
- * partitions, filesystems and encryption (format-drive), labels and state (set),
+ * partitions, filesystems and encryption (format), labels and state (set),
  * software RAID / rsync / RAM virtual disks (add/remove), SMB & NFS sharing
  * (set on the disk entry), and removable-media eject. Disks are identified by
  * their RouterOS `slot` (e.g. `nvme1`, `usb1`, `sata1-part1`). Every tool guards
@@ -21,6 +21,7 @@ import {
 } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
+  hasConsoleError,
   whereClause,
   looksLikeError,
   isEmpty,
@@ -113,7 +114,7 @@ export const diskTools: ToolModule = [
     title: "Format Disk (Destructive Erase)",
     annotations: DANGEROUS,
     description:
-      "Erase and (re)format a disk or partition (`/disk format-drive`) — PERMANENTLY DESTROYS all data on the " +
+      "Erase and (re)format a disk or partition (`/disk format` or legacy `format-drive`) — PERMANENTLY DESTROYS all data on the " +
       "target slot. Use to prepare new storage, change filesystem, repartition, or enable encryption. " +
       "Requires confirm=true. `file_system` picks the filesystem (ext4, exfat, fat32, ntfs). `label` sets the " +
       "volume label. `partition_size` (e.g. '10G') formats only part of the drive (creating a partition) " +
@@ -142,7 +143,27 @@ export const diskTools: ToolModule = [
       ctx.info(`Format disk requested: slot=${a.slot}, confirm=${a.confirm}`);
       if (!a.confirm) return "Format not confirmed. Pass confirm=true to ERASE the disk.";
 
-      const cmd = new Cmd(`/disk format-drive ${quoteValue(a.slot)}`)
+      // Probe syntax without the passphrase. Never retry a destructive command.
+      const probe = async (verb: string) =>
+        (
+          await executeMikrotikCommand(
+            `:put [:typeof [:parse ${quoted(`/disk ${verb} ${quoteValue(a.slot)}`)}]]`,
+            { ...ctx, risk: "READ" },
+          )
+        ).trim();
+      let verb = "format";
+      let support = await probe(verb);
+      if (/^bad command name disk\b/i.test(support)) return NOT_AVAILABLE;
+      if (/^bad command name format\b/i.test(support)) {
+        verb = "format-drive";
+        support = await probe(verb);
+      }
+      if (support !== "code")
+        return {
+          isError: true,
+          text: "Disk format syntax unsupported or unverified. Nothing was formatted.",
+        };
+      const cmd = new Cmd(`/disk ${verb} ${quoteValue(a.slot)}`)
         .opt("file-system", a.file_system)
         .opt("label", a.label)
         .opt("partition-size", a.partition_size)
@@ -151,8 +172,8 @@ export const diskTools: ToolModule = [
         .build();
 
       const result = await executeMikrotikCommand(cmd, ctx);
-      if (commandUnsupported(result)) return NOT_AVAILABLE;
-      if (looksLikeError(result)) return `Failed to format disk: ${redactSecrets(result)}`;
+      if (hasConsoleError(result) || looksLikeError(result) || /\[y\/n\]/i.test(result))
+        return { isError: true, text: `Failed to format disk: ${redactSecrets(result)}` };
       return `Formatting disk '${a.slot}'…\n\n${redactSecrets(result)}`;
     },
   }),
@@ -168,6 +189,10 @@ export const diskTools: ToolModule = [
       "and does NOT configure sharing (use share_disk). Identify by `slot` from list_disks.",
     inputSchema: {
       slot: z.string().describe("Disk slot to modify"),
+      mount_filesystem: z
+        .boolean()
+        .optional()
+        .describe("Mount or unmount one exact partition without formatting"),
       label: z.string().optional().describe("Volume / disk label"),
       comment: z.string().optional(),
       raid_master: z.string().optional().describe("Slot of the RAID disk to make this a member of"),
@@ -176,7 +201,15 @@ export const diskTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Setting disk properties: slot=${a.slot}`);
-      const cmd = new Cmd(`/disk set [find slot=${quoted(a.slot)}]`)
+      const selector = `slot=${quoted(a.slot)}`;
+      if (a.mount_filesystem !== undefined) {
+        const count = await executeMikrotikCommand(`/disk print count-only where ${selector}`, ctx);
+        if (commandUnsupported(count)) return NOT_AVAILABLE;
+        if (count.trim() !== "1")
+          return { isError: true, text: "Expected one exact disk slot. No changes made." };
+      }
+      const cmd = new Cmd(`/disk set [find ${selector}]`)
+        .bool("mount-filesystem", a.mount_filesystem)
         .opt("label", a.label)
         .opt("comment", a.comment)
         .opt("raid-master", a.raid_master)
@@ -192,6 +225,17 @@ export const diskTools: ToolModule = [
         `/disk print detail where slot=${quoted(a.slot)}`,
         ctx,
       );
+      if (a.mount_filesystem !== undefined) {
+        const state = await executeMikrotikCommand(
+          `:put [/disk get [find ${selector}] mount-filesystem]`,
+          ctx,
+        );
+        if (!(a.mount_filesystem ? /^(yes|true)$/ : /^(no|false)$/).test(state.trim()))
+          return {
+            isError: true,
+            text: "Disk update sent but mount-filesystem verification failed. Inspect get_disk before retrying.",
+          };
+      }
       return `Disk '${a.slot}' updated.\n\n${detail}`;
     },
   }),

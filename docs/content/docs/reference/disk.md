@@ -43,7 +43,7 @@ Get full detail for a single disk by slot (`/disk print detail where slot=...`) 
 
 **Format Disk (Destructive Erase)** · Risk: **dangerous**
 
-Erase and (re)format a disk or partition (`/disk format-drive`) — PERMANENTLY DESTROYS all data on the target slot. Use to prepare new storage, change filesystem, repartition, or enable encryption. Requires confirm=true. `file_system` picks the filesystem (ext4, exfat, fat32, ntfs). `label` sets the volume label. `partition_size` (e.g. '10G') formats only part of the drive (creating a partition) instead of the whole device. `encryption` + `encryption_password` create an encrypted volume (supply the RouterOS encryption value, e.g. 'aes-cbc'). Identify the disk by `slot` from list_disks. For read-only inspection use list_disks / get_disk.
+Erase and (re)format a disk or partition (`/disk format` or legacy `format-drive`) — PERMANENTLY DESTROYS all data on the target slot. Use to prepare new storage, change filesystem, repartition, or enable encryption. Requires confirm=true. `file_system` picks the filesystem (ext4, exfat, fat32, ntfs). `label` sets the volume label. `partition_size` (e.g. '10G') formats only part of the drive (creating a partition) instead of the whole device. `encryption` + `encryption_password` create an encrypted volume (supply the RouterOS encryption value, e.g. 'aes-cbc'). Identify the disk by `slot` from list_disks. For read-only inspection use list_disks / get_disk.
 
 | Parameter             | Required | Definition                                                                                                  |
 | --------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
@@ -61,14 +61,15 @@ Erase and (re)format a disk or partition (`/disk format-drive`) — PERMANENTLY 
 
 Update a disk's non-destructive properties (`/disk set [find slot=...]`) — set its `label` or `comment`, enable/disable it, or assign it to a software RAID array via `raid_master` (the slot of the RAID disk created with add_disk) or attach it under a `parent`. Does NOT erase data (use format_disk for that) and does NOT configure sharing (use share_disk). Identify by `slot` from list_disks.
 
-| Parameter     | Required | Definition                                                         |
-| ------------- | -------- | ------------------------------------------------------------------ |
-| `slot`        | Yes      | Disk slot to modify `{"type":"string"}`                            |
-| `label`       | No       | Volume / disk label `{"type":"string"}`                            |
-| `comment`     | No       | `{"type":"string"}`                                                |
-| `raid_master` | No       | Slot of the RAID disk to make this a member of `{"type":"string"}` |
-| `parent`      | No       | Parent disk slot to attach under `{"type":"string"}`               |
-| `disabled`    | No       | `{"type":"boolean"}`                                               |
+| Parameter          | Required | Definition                                                                   |
+| ------------------ | -------- | ---------------------------------------------------------------------------- |
+| `slot`             | Yes      | Disk slot to modify `{"type":"string"}`                                      |
+| `mount_filesystem` | No       | Mount or unmount one exact partition without formatting `{"type":"boolean"}` |
+| `label`            | No       | Volume / disk label `{"type":"string"}`                                      |
+| `comment`          | No       | `{"type":"string"}`                                                          |
+| `raid_master`      | No       | Slot of the RAID disk to make this a member of `{"type":"string"}`           |
+| `parent`           | No       | Parent disk slot to attach under `{"type":"string"}`                         |
+| `disabled`         | No       | `{"type":"boolean"}`                                                         |
 
 ## share_disk
 

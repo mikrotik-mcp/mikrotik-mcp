@@ -28,13 +28,16 @@ test("disk listing distinguishes unsupported menu, empty inventory and filtered 
 test("format is blocked without explicit confirmation and redacts returned secrets", async () => {
   expect(await call("format_disk", { slot: "usb1", confirm: false })).toContain("not confirmed");
   expect(execute).not.toHaveBeenCalled();
-  execute.mockResolvedValueOnce("format started");
+  execute.mockResolvedValueOnce("code").mockResolvedValueOnce("format started");
   expect(await call("format_disk", { slot: "usb1", confirm: true, file_system: "ext4" })).toContain(
     "Formatting disk",
   );
-  expect(execute.mock.calls[0][0]).toContain("file-system=ext4");
-  execute.mockResolvedValueOnce("failure: cannot format");
-  expect(await call("format_disk", { slot: "usb1", confirm: true })).toContain("Failed to format");
+  expect(execute.mock.calls[1][0]).toBe("/disk format usb1 file-system=ext4");
+  execute.mockResolvedValueOnce("code").mockResolvedValueOnce("failure: cannot format");
+  expect(await call("format_disk", { slot: "usb1", confirm: true })).toMatchObject({
+    isError: true,
+  });
+  expect(execute).toHaveBeenCalledTimes(4);
 });
 
 test("property and share updates skip no-ops and verify successful writes", async () => {
@@ -58,4 +61,35 @@ test("eject and remove verify a slot exists before changing disk state", async (
   expect(await call("remove_disk", { slot: "missing" })).toContain("not found");
   execute.mockResolvedValueOnce("1").mockResolvedValueOnce("");
   expect(await call("remove_disk", { slot: "usb1" })).toContain("removed");
+});
+
+test("probes only, then formats once with the supported spelling", async () => {
+  const args = { slot: "usb1", confirm: true };
+  execute.mockResolvedValueOnce("bad command name disk");
+  expect(await call("format_disk", args)).toContain("not available");
+  execute.mockResolvedValueOnce("bad command name format").mockResolvedValueOnce("code");
+  await call("format_disk", args);
+  expect(execute.mock.calls[3][0]).toBe("/disk format-drive usb1");
+  execute.mockResolvedValueOnce("syntax error");
+  expect(await call("format_disk", args)).toMatchObject({ isError: true });
+  expect(execute).toHaveBeenCalledTimes(5);
+});
+test("mount changes require one slot and a matching independent read", async () => {
+  const args = { slot: "usb1-part1", mount_filesystem: false };
+  execute.mockResolvedValueOnce("2");
+  expect(await call("set_disk", args)).toMatchObject({ isError: true });
+  for (const state of ["yes", "false"]) {
+    execute
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("slot=usb1-part1")
+      .mockResolvedValueOnce(state);
+    const result = await call("set_disk", args);
+    if (state === "yes") expect(result).toMatchObject({ isError: true });
+    else expect(result).toContain("updated");
+  }
+  expect(execute.mock.calls[2][0]).toContain("mount-filesystem=no");
+  expect(execute.mock.calls.map(([cmd]) => cmd)).not.toContainEqual(
+    expect.stringContaining("/disk format"),
+  );
 });

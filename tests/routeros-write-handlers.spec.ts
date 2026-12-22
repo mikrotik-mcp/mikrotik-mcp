@@ -235,6 +235,7 @@ beforeEach(() => {
         return "0";
       return "1";
     }
+    if (text.endsWith(" mount-filesystem]")) return "true";
     if (text.startsWith(":foreach")) return "*A\n*B";
     if (text.startsWith(":put [") && text.includes(" add ")) return "*A";
     if (text.includes(" print")) return "0 name=fixture disabled=no";
