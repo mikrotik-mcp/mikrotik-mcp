@@ -7,6 +7,11 @@
       "description": "Partial user match",
       "type": "string"
     },
+    "exact_user": {
+      "description": "Exact account for before/after session checks, without regex matching",
+      "type": "string",
+      "minLength": 1
+    },
     "active_only": {
       "default": false,
       "description": "Only show currently active sessions",

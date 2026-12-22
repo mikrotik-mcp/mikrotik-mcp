@@ -1981,6 +1981,7 @@
         "list_user_manager_profiles",
         "remove_user_manager_profile",
         "assign_user_manager_profile",
+        "unassign_user_manager_profile",
         "list_user_manager_user_profiles",
         "provision_user_manager_router_secret",
         "add_user_manager_router",
@@ -11572,6 +11573,16 @@
     },
     {
       "name": "assign_user_manager_profile",
+      "module": "user-manager",
+      "group": "AAA",
+      "noDevice": false,
+      "requires": {
+        "packages": ["user-manager"]
+      },
+      "ui": null
+    },
+    {
+      "name": "unassign_user_manager_profile",
       "module": "user-manager",
       "group": "AAA",
       "noDevice": false,

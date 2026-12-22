@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { createContext } from "../src/core/context";
 import { addAaaEntity } from "../src/tools/aaa-data";
+import { userManagerTools } from "../src/tools/user-manager";
 import { quoteValue } from "../src/core/routeros";
 
 const run = vi.hoisted(() => vi.fn());
@@ -101,4 +102,30 @@ test("rejects malformed profile/name values before device I/O", async () => {
     (await addAaaEntity(ctx, "um-users", { name: "alice", profile: 5 as unknown as string })).ok,
   ).toBe(false);
   expect(run).not.toHaveBeenCalled();
+});
+
+test("scoped sessions bracket a single guarded unassignment", async () => {
+  const call = (name: string, args: Record<string, string>) =>
+    userManagerTools.find((t) => t.name === name)!.handler(args as never, ctx);
+  const args = { id: "*A", user: "alice", profile: "gold" };
+  run
+    .mockResolvedValueOnce("active=yes")
+    .mockResolvedValueOnce(".id=*A profile=gold\n.id=*B profile=shared")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("removed")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0");
+  await call("list_user_manager_sessions", { exact_user: "alice" });
+  expect(await call("list_user_manager_user_profiles", { user_filter: "alice" })).toContain("*B");
+  expect(await call("unassign_user_manager_profile", args)).toContain("removed");
+  await call("list_user_manager_sessions", { exact_user: "alice" });
+  expect(await call("unassign_user_manager_profile", args)).toContain("already absent");
+  const cmds = run.mock.calls.map(([cmd]) => cmd);
+  expect(cmds[0]).toBe('/user-manager session print where user="alice"');
+  expect(cmds[5]).toBe(cmds[0]);
+  expect(cmds.filter((c) => c.includes(" remove "))).toEqual([
+    expect.stringContaining("user-profile find where .id=*A user=alice profile=gold"),
+  ]);
+  expect(cmds[3]).not.toContain("/user-manager profile remove");
 });

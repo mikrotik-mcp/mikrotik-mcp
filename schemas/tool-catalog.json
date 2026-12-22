@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.17.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1365,
+  "toolCount": 1366,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -38631,6 +38631,37 @@
       }
     },
     {
+      "name": "unassign_user_manager_profile",
+      "title": "Unassign one User Manager profile",
+      "risk": "destructive",
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Remove one exact user-profile assignment by stable ID after verifying user and profile. Preserve other assignments and the shared profile. Inspect list_user_manager_sessions with exact_user before and after cleanup.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[\\da-f]+$"
+          },
+          "user": {
+            "type": "string",
+            "minLength": 1
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["id", "user", "profile"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "list_user_manager_user_profiles",
       "title": "List User Manager User-Profile Assignments",
       "risk": "read",
@@ -38990,6 +39021,11 @@
           "user_filter": {
             "description": "Partial user match",
             "type": "string"
+          },
+          "exact_user": {
+            "description": "Exact account for before/after session checks, without regex matching",
+            "type": "string",
+            "minLength": 1
           },
           "active_only": {
             "default": false,

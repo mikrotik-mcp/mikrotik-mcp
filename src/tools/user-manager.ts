@@ -446,6 +446,44 @@ const userManagerToolsDefs: ToolModule = [
   }),
 
   defineTool({
+    name: "unassign_user_manager_profile",
+    title: "Unassign one User Manager profile",
+    annotations: DESTRUCTIVE,
+    description:
+      "Remove one exact user-profile assignment by stable ID after verifying user and profile. Preserve other assignments and the shared profile. Inspect list_user_manager_sessions with exact_user before and after cleanup.",
+    inputSchema: {
+      id: z.string().regex(/^\*[\da-f]+$/i),
+      user: z.string().min(1),
+      profile: z.string().min(1),
+    },
+    async handler(a, ctx) {
+      const selector = new Cmd("/user-manager user-profile find where")
+        .set(".id", a.id)
+        .set("user", a.user)
+        .set("profile", a.profile)
+        .build();
+      const count = new Cmd("/user-manager user-profile print count-only where")
+        .set(".id", a.id)
+        .build();
+      const before = (await executeMikrotikCommand(count, ctx)).trim();
+      if (commandUnsupported(before)) return NOT_AVAILABLE;
+      if (before === "0") return "Assignment already absent. Nothing removed.";
+      if (before !== "1")
+        return { isError: true, text: "Cannot verify a single assignment. Nothing removed." };
+      const out = await executeMikrotikCommand(
+        `:do { :local ids [${selector}]; :if ([:len $ids]=1) do={/user-manager user-profile remove [:pick $ids 0]; :put "removed"} else={:put "changed"} }`,
+        ctx,
+      );
+      if (out.trim() === "changed") return "Assignment changed or missing. Nothing removed.";
+      if (out.trim() !== "removed" || (await executeMikrotikCommand(count, ctx)).trim() !== "0")
+        return {
+          isError: true,
+          text: "Removal not verified. Inspect assignments before retrying.",
+        };
+      return `Assignment ${a.id} removed. Shared profile retained.`;
+    },
+  }),
+  defineTool({
     name: "list_user_manager_user_profiles",
     title: "List User Manager User-Profile Assignments",
     annotations: READ,
@@ -464,7 +502,7 @@ const userManagerToolsDefs: ToolModule = [
       if (a.user_filter) filters.push(`user~${quoted(a.user_filter)}`);
 
       const result = await executeMikrotikCommand(
-        `/user-manager user-profile print${whereClause(filters)}`,
+        `:foreach row in=[/user-manager user-profile print as-value${whereClause(filters)}] do={:put $row}`,
         ctx,
       );
       if (commandUnsupported(result)) return NOT_AVAILABLE;
@@ -771,12 +809,18 @@ const userManagerToolsDefs: ToolModule = [
       " clients use list_user_manager_routers.",
     inputSchema: {
       user_filter: z.string().optional().describe("Partial user match"),
+      exact_user: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact account for before/after session checks, without regex matching"),
       active_only: z.boolean().default(false).describe("Only show currently active sessions"),
     },
     async handler(a, ctx) {
       ctx.info("Listing User Manager sessions");
       const filters: string[] = [];
       if (a.user_filter) filters.push(`user~${quoted(a.user_filter)}`);
+      if (a.exact_user) filters.push(`user=${quoted(a.exact_user)}`);
       if (a.active_only) filters.push("active=yes");
 
       const result = await executeMikrotikCommand(

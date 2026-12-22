@@ -17,6 +17,7 @@ description: "Built-in RADIUS server: users, profiles, routers (NAS), limitation
 - [List User Manager Service Profiles](#list_user_manager_profiles)
 - [Remove User Manager Service Profile](#remove_user_manager_profile)
 - [Assign Service Profile to User Manager User](#assign_user_manager_profile)
+- [Unassign one User Manager profile](#unassign_user_manager_profile)
 - [List User Manager User-Profile Assignments](#list_user_manager_user_profiles)
 - [Provision a User Manager NAS with a Private Secret File](#provision_user_manager_router_secret)
 - [Add User Manager RADIUS Client (Router/NAS)](#add_user_manager_router)
@@ -181,6 +182,18 @@ Creates a user-profile assignment in User Manager (`/user-manager user-profile a
 | `user`    | Yes      | User to assign the profile to `{"type":"string"}` |
 | `profile` | Yes      | Profile to assign `{"type":"string"}`             |
 
+## unassign_user_manager_profile
+
+**Unassign one User Manager profile** · Risk: **destructive**
+
+Remove one exact user-profile assignment by stable ID after verifying user and profile. Preserve other assignments and the shared profile. Inspect list_user_manager_sessions with exact_user before and after cleanup.
+
+| Parameter | Required | Definition                                     |
+| --------- | -------- | ---------------------------------------------- |
+| `id`      | Yes      | `{"type":"string","pattern":"^\\*[\\da-f]+$"}` |
+| `user`    | Yes      | `{"type":"string","minLength":1}`              |
+| `profile` | Yes      | `{"type":"string","minLength":1}`              |
+
 ## list_user_manager_user_profiles
 
 **List User Manager User-Profile Assignments** · Risk: **read**
@@ -306,10 +319,11 @@ Permanently deletes a User Manager limitation template (`/user-manager limitatio
 
 Returns User Manager RADIUS accounting session records (`/user-manager session print`) — the log of authentication and accounting events for users connecting through registered RADIUS clients. Optionally filter by partial `user_filter` or restrict to currently active sessions with `active_only=true`. Returns session data including bytes transferred, uptime, and status. For the user accounts themselves use list_user_manager_users; for registered RADIUS clients use list_user_manager_routers.
 
-| Parameter     | Required | Definition                                                               |
-| ------------- | -------- | ------------------------------------------------------------------------ |
-| `user_filter` | No       | Partial user match `{"type":"string"}`                                   |
-| `active_only` | Yes      | Only show currently active sessions `{"default":false,"type":"boolean"}` |
+| Parameter     | Required | Definition                                                                                              |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `user_filter` | No       | Partial user match `{"type":"string"}`                                                                  |
+| `exact_user`  | No       | Exact account for before/after session checks, without regex matching `{"type":"string","minLength":1}` |
+| `active_only` | Yes      | Only show currently active sessions `{"default":false,"type":"boolean"}`                                |
 
 ## list_user_manager_profile_limitations
 
