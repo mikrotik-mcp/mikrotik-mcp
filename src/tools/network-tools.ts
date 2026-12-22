@@ -73,6 +73,12 @@ export const networkToolTools: ToolModule = [
       "Returns packet statistics (sent/received/loss/RTT) or a failure message if unreachable. " +
       "For hop-by-hop path discovery use `traceroute`; for throughput measurement use `bandwidth_test`.",
     inputSchema: {
+      as_value: z
+        .boolean()
+        .optional()
+        .describe(
+          "Preview /ping as-value rows inline as JSON without storing or running a notification script.",
+        ),
       address: z.string().describe("Target host or IP to ping"),
       count: z
         .number()
@@ -121,9 +127,15 @@ export const networkToolTools: ToolModule = [
         .build();
       // Cap the read so an unreachable host can't hang, and never wait past the host's own limit.
       const result = flattenLiveOutput(
-        await executeMikrotikCommand(cmd, ctx, {
-          maxMs: Math.min(a.count * 1500 + 6000, PING_BUDGET_MS + 8000),
-        }),
+        await executeMikrotikCommand(
+          a.as_value
+            ? `:put [:serialize to=json options=json.no-string-conversion value=[${cmd} as-value]]`
+            : cmd,
+          ctx,
+          {
+            maxMs: Math.min(a.count * 1500 + 6000, PING_BUDGET_MS + 8000),
+          },
+        ),
       );
       if (looksLikeError(result)) return `Failed to ping ${a.address}: ${result}`;
       if (isEmpty(result)) return `No response from ${a.address}.`;

@@ -1,5 +1,6 @@
 /** PPP profiles, secrets, and active sessions — `/ppp`. The shared backend for L2TP/PPTP/SSTP/OpenVPN. */
 import { unsetProperties } from "../core/schema";
+import { readScriptField } from "./_script-source";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -132,8 +133,17 @@ export const pppTools: ToolModule = [
       "Use list_ppp_profiles to enumerate available profile names first. " +
       "For VPN user accounts (secrets) use get_ppp_secret instead. " +
       "Returns all profile fields: local/remote address, DNS, rate-limit, encryption, TCP-MSS, bridge, only-one, and comment.",
-    inputSchema: { name: z.string() },
+    inputSchema: {
+      name: z.string(),
+      on_down_only: z
+        .boolean()
+        .optional()
+        .describe(
+          "Return exact on-down script text for editing, including literal escapes and newlines. May contain secrets.",
+        ),
+    },
     async handler(a, ctx) {
+      if (a.on_down_only) return readScriptField("/ppp profile", a.name, "on-down", ctx);
       ctx.info(`Getting PPP profile details: name=${a.name}`);
       const result = await executeMikrotikCommand(
         `/ppp profile print detail where name=${quoted(a.name)}`,

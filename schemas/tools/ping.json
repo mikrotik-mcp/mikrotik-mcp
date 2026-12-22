@@ -3,6 +3,10 @@
   "title": "ping",
   "type": "object",
   "properties": {
+    "as_value": {
+      "description": "Preview /ping as-value rows inline as JSON without storing or running a notification script.",
+      "type": "boolean"
+    },
     "address": {
       "type": "string",
       "description": "Target host or IP to ping"

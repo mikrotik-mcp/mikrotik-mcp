@@ -69,9 +69,10 @@ Lists all PPP profiles (`/ppp profile print`) — reusable connection templates 
 
 Fetches full detail for a single named PPP profile (`/ppp profile print detail where name=...`). Use list_ppp_profiles to enumerate available profile names first. For VPN user accounts (secrets) use get_ppp_secret instead. Returns all profile fields: local/remote address, DNS, rate-limit, encryption, TCP-MSS, bridge, only-one, and comment.
 
-| Parameter | Required | Definition          |
-| --------- | -------- | ------------------- |
-| `name`    | Yes      | `{"type":"string"}` |
+| Parameter      | Required | Definition                                                                                                                      |
+| -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `name`         | Yes      | `{"type":"string"}`                                                                                                             |
+| `on_down_only` | No       | Return exact on-down script text for editing, including literal escapes and newlines. May contain secrets. `{"type":"boolean"}` |
 
 ## update_ppp_profile
 

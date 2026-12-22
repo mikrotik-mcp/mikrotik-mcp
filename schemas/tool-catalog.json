@@ -7629,6 +7629,28 @@
           "command": {
             "type": "string",
             "description": "A RouterOS command, or a script of several lines"
+          },
+          "mock_queues": {
+            "description": "Offline only. Simulate /queue tree or /queue simple print [count-only] where name=... or enable/disable/remove [find name=...]. Use fixtures from one menu.",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "disabled": {
+                  "type": "boolean"
+                },
+                "parent": {
+                  "type": "string"
+                }
+              },
+              "required": ["name", "disabled"],
+              "additionalProperties": false
+            }
           }
         },
         "required": ["command"],
@@ -34474,6 +34496,10 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "on_down_only": {
+            "description": "Return exact on-down script text for editing, including literal escapes and newlines. May contain secrets.",
+            "type": "boolean"
           }
         },
         "required": ["name"],
@@ -42643,6 +42669,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "as_value": {
+            "description": "Preview /ping as-value rows inline as JSON without storing or running a notification script.",
+            "type": "boolean"
+          },
           "address": {
             "type": "string",
             "description": "Target host or IP to ping"

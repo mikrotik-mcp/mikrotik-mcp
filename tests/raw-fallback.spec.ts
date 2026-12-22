@@ -6,6 +6,8 @@ import { registerTools, toolAccess } from "../src/core/registry";
 import { executeMikrotikCommand } from "../src/core/connector";
 import { auditOutput } from "../src/observability/event";
 import { rawCommandTools, dedicatedToolHintForCommand } from "../src/tools/raw-command";
+import { pppTools } from "../src/tools/ppp";
+import { networkToolTools } from "../src/tools/network-tools";
 import { schedulerTools } from "../src/tools/scheduler";
 import { containerTools } from "../src/tools/container";
 import { inventoryTools } from "../src/tools/routeros-inventory";
@@ -152,7 +154,14 @@ test("recognizes nested commands and ignores quoted CLI examples", () => {
   expect(dedicatedToolHintForCommand("/future menu print")).toBeUndefined();
 });
 async function run(name: string, input: Record<string, unknown>) {
-  const t = [...schedulerTools, ...containerTools, ...inventoryTools].find((t) => t.name === name)!;
+  const t = [
+    ...pppTools,
+    ...networkToolTools,
+    ...rawCommandTools,
+    ...schedulerTools,
+    ...containerTools,
+    ...inventoryTools,
+  ].find((t) => t.name === name)!;
   return t.handler(z.object(t.inputSchema ?? {}).parse(input), { info: vi.fn(), error: vi.fn() });
 }
 test("stored script checks compile without executing or exposing source", async () => {
@@ -164,7 +173,7 @@ test("stored script checks compile without executing or exposing source", async 
   expect(cmd).not.toContain("script run");
   exec.mockResolvedValueOnce("missing");
   expect(await run("check_stored_script", { name: "x" })).toMatchObject({ isError: true });
-  exec.mockResolvedValueOnce(":put 42");
+  exec.mockResolvedValueOnce(JSON.stringify({ text: ":put 42" }));
   expect(await run("get_script", { name: "x", source_only: true })).toBe(":put 42");
   expect(auditOutput("get_script", {}, ":put 42", false)).not.toContain(":put 42");
 });
@@ -194,4 +203,42 @@ test("reference and key counts never infer zero from an error", async () => {
   await expect(run("count_container_file_references", { file: "x" })).rejects.toThrow("Unknown");
   expect(await run("count_script_references", { pattern: "web" })).toMatchObject({ isError: true });
   expect(await run("inspect_routeros_metadata", keyCount)).toMatchObject({ isError: true });
+});
+
+test("exact reads preserve whitespace, literal escapes and actual line breaks", async () => {
+  const text = `  :put "Last failure: test";${"x".repeat(900)}\\n\r\n\n`;
+  for (const [name, args] of [
+    ["get_script", { source_only: true }],
+    ["get_ppp_profile", { on_down_only: true }],
+  ] as const) {
+    exec.mockResolvedValueOnce(JSON.stringify({ text }));
+    expect(await run(name, { name: "x", ...args })).toBe(text);
+    expect(exec.mock.calls.at(-1)?.[0]).toContain(":serialize");
+    expect(auditOutput(name, {}, text, false)).not.toContain("Last failure");
+  }
+});
+test("queue fixtures never fall through to a live parser", async () => {
+  const mock_queues = [
+    { name: "trial", disabled: false },
+    { name: "shared", disabled: false },
+  ];
+  const preview = await run("validate_routeros_command", {
+    command: "/queue tree disable [find name=trial]",
+    mock_queues,
+  });
+  if (typeof preview !== "string") throw new TypeError("Missing offline preview");
+  expect(JSON.parse(preview)).toMatchObject({
+    count: 1,
+    after: [{ disabled: true }, { disabled: false }],
+  });
+  expect(
+    await run("validate_routeros_command", { command: "/system reboot", mock_queues }),
+  ).toMatchObject({ isError: true });
+  expect(exec).not.toHaveBeenCalled();
+});
+test("inline ping preview only runs bounded ping", async () => {
+  exec.mockResolvedValueOnce("[]");
+  await run("ping", { address: "192.0.2.1", count: 2, as_value: true });
+  expect(exec.mock.calls[0][0]).toContain("[/ping 192.0.2.1 count=2 as-value]");
+  expect(exec).toHaveBeenCalledTimes(1);
 });

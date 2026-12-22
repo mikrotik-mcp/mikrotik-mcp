@@ -199,7 +199,11 @@ beforeEach(() => {
   );
   read.mockReset();
   read.mockImplementation(async (command) =>
-    command.includes("count-only") ? "1" : "0 name=fixture running=yes",
+    command.includes(" on-down]")
+      ? JSON.stringify({ text: "fixture" })
+      : command.includes("count-only")
+        ? "1"
+        : "0 name=fixture running=yes",
   );
 });
 afterEach(() => setConfig(initial));

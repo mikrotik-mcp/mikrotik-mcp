@@ -40,6 +40,7 @@ Sends ICMP echo requests to a target host (`/ping`) from the RouterOS device —
 
 | Parameter         | Required | Definition                                                                                                         |
 | ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `as_value`        | No       | Preview /ping as-value rows inline as JSON without storing or running a notification script. `{"type":"boolean"}`  |
 | `address`         | Yes      | Target host or IP to ping `{"type":"string"}`                                                                      |
 | `count`           | Yes      | Number of echo requests (1-100) `{"default":4,"type":"integer","minimum":1,"maximum":100}`                         |
 | `interface`       | No       | Outgoing interface `{"type":"string"}`                                                                             |

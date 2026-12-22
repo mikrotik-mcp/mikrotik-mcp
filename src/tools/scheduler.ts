@@ -1,4 +1,5 @@
 /** Scheduler & scripts — `/system scheduler` and `/system script`. */
+import { readScriptField } from "./_script-source";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -390,14 +391,7 @@ export const schedulerTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Getting script details: name=${a.name}`);
-      if (a.source_only) {
-        const find = new Cmd("/system script find where").set("name", a.name);
-        const cmd = new Cmd(`:put [/system script get [${find.build()}] source]`);
-        const source = await executeMikrotikCommand(cmd.build(), ctx);
-        if (looksLikeError(source))
-          return { isError: true, text: "Could not read the stored script." };
-        return source;
-      }
+      if (a.source_only) return readScriptField("/system script", a.name, "source", ctx);
       const result = await executeMikrotikCommand(
         `/system script print detail where name=${quoted(a.name)}`,
         ctx,

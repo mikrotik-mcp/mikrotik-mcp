@@ -5,6 +5,10 @@
   "properties": {
     "name": {
       "type": "string"
+    },
+    "on_down_only": {
+      "description": "Return exact on-down script text for editing, including literal escapes and newlines. May contain secrets.",
+      "type": "boolean"
     }
   },
   "required": ["name"],

@@ -279,6 +279,15 @@ export function dedicatedToolHintForCommand(command: string): string | undefined
   return `Check these dedicated tools via invoke_tool: ${[...tools].join(", ")}. Split independent operations into separate calls.`;
 }
 
+const mockQueues = z
+  .array(
+    z.object({
+      name: z.string().min(1),
+      disabled: z.boolean(),
+      parent: z.string().optional(),
+    }),
+  )
+  .max(100);
 export const rawCommandTools: ToolModule = [
   defineTool({
     name: "run_routeros_command",
@@ -372,10 +381,40 @@ export const rawCommandTools: ToolModule = [
       "Returns 'valid' or the problem and where it is.",
     inputSchema: {
       command: z.string().describe("A RouterOS command, or a script of several lines"),
+      mock_queues: mockQueues
+        .optional()
+        .describe(
+          "Offline only. Simulate /queue tree or /queue simple print [count-only] where name=... or enable/disable/remove [find name=...]. Use fixtures from one menu.",
+        ),
     },
     async handler(a, ctx) {
       const text = a.command.trim();
       if (!text) return "Provide a RouterOS command to check.";
+      if (a.mock_queues) {
+        const match =
+          /^\/queue[ /](tree|simple)[ /](?:(print(?: count-only)?) where (name|parent|disabled)=("[^"\\]*"|[\w.-]+)|(enable|disable|remove) \[find (?:where )?(name|parent|disabled)=("[^"\\]*"|[\w.-]+)\])$/.exec(
+            text,
+          );
+        if (!match)
+          return { isError: true, text: "Unsupported offline queue expression. Nothing ran." };
+        const key = (match[3] ?? match[6]) as "name" | "parent" | "disabled";
+        const value = (match[4] ?? match[7]).replace(/^"|"$/g, "");
+        const action = match[2] ?? match[5];
+        const queues: z.infer<typeof mockQueues> = a.mock_queues;
+        const matches = queues.filter(
+          (row) => (key === "disabled" ? (row.disabled ? "yes" : "no") : row[key]) === value,
+        );
+        const after = queues.flatMap((row) => {
+          if (!matches.includes(row) || action.startsWith("print")) return [row];
+          return action === "remove" ? [] : [{ ...row, disabled: action === "disable" }];
+        });
+        return JSON.stringify({
+          offline: true,
+          action,
+          count: matches.length,
+          ...(action === "print count-only" ? {} : { matches, after }),
+        });
+      }
       const problem = await checkSyntax(text, ctx);
       if (problem === undefined)
         return {
