@@ -219,6 +219,11 @@ beforeEach(() => {
   );
   command.mockReset();
   command.mockImplementation(async (text) => {
+    if (text.startsWith("/interface print count-only where name=")) return "0";
+    if (text.startsWith("/interface ovpn-server print count-only where dynamic=no"))
+      return command.mock.calls.some(([cmd]) => cmd.startsWith("/interface ovpn-server add "))
+        ? "1"
+        : "0";
     if (text.startsWith("/user-manager profile-limitation print count-only")) {
       return command.mock.calls.some(([cmd]) =>
         cmd.startsWith("/user-manager profile-limitation add "),

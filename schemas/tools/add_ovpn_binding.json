@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_ovpn_binding",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "description": "Static interface name"
+    },
+    "user": {
+      "type": "string",
+      "minLength": 1
+    },
+    "comment": {
+      "type": "string"
+    }
+  },
+  "required": ["name", "user"],
+  "additionalProperties": false
+}

@@ -26,6 +26,8 @@ const peerNotFound = (id: string): string =>
   notFoundMessage("WireGuard peer", id, "list_wireguard_peers");
 
 const peerListFields = [
+  "name",
+  "comment",
   "interface",
   "disabled",
   "public-key",
@@ -436,7 +438,7 @@ export const wireguardTools: ToolModule = [
     description:
       "`list_wireguard_peers` — READ / list / show / inspect all WireGuard peers" +
       " (`/interface wireguard peers print`). Use this to read which peers are configured and" +
-      " whether the tunnel is up (handshake). Returns each peer's .id, interface, public-key," +
+      " whether the tunnel is up (handshake). Set key_free=true to identify peers by name and comment without requesting keys. Returns each peer's .id, interface, public-key," +
       " allowed-address, endpoint/current-endpoint, last-handshake time, and rx/tx byte counters." +
       " Filter by interface name (interface_filter) or disabled-only. For the interface table use" +
       " list_wireguard_interfaces; for one peer's full detail use get_wireguard_peer; for interfaces" +
@@ -445,19 +447,23 @@ export const wireguardTools: ToolModule = [
     inputSchema: {
       interface_filter: z.string().optional(),
       disabled_only: z.boolean().default(false),
+      key_free: z.boolean().optional().describe("Exclude public keys from the router projection"),
     },
     async handler(a, ctx) {
       ctx.info("Listing WireGuard peers");
+      const projection = a.key_free
+        ? peerListFields.filter((field) => field !== "public-key")
+        : peerListFields;
       const read = new Cmd("/interface wireguard peers print")
         .raw("as-value")
-        .raw(`proplist=${peerListFields.join(",")}`);
+        .raw(`proplist=${projection.join(",")}`);
       if (a.interface_filter || a.disabled_only) {
         read.raw("where");
         if (a.interface_filter) read.set("interface", a.interface_filter);
         if (a.disabled_only) read.set("disabled", "yes");
       }
       // as-value includes the internal item ID and does not truncate columns to the SSH terminal width.
-      const fields = [".id", ...peerListFields].map((field) => quoted(field)).join(";");
+      const fields = [".id", ...projection].map((field) => quoted(field)).join(";");
       const result = await executeMikrotikCommand(
         `:foreach peer in=[${read.build()}] do={ :foreach field in={${fields}} do={ :local value [:tostr ($peer->$field)]; :if ([:len $value]=0) do={ :put ($field . "=" . "unavailable") } else={ :put ($field . "=" . $value) } }; :put "" }`,
         ctx,

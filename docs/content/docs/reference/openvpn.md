@@ -5,6 +5,8 @@ description: "OpenVPN servers — legacy single + RouterOS 7.17 multi-server —
 
 ## Tools
 
+- [List static inbound OpenVPN bindings](#list_ovpn_bindings)
+- [Add a static inbound OpenVPN binding](#add_ovpn_binding)
 - [Analyze OpenVPN Usage & Session Accounting](#analyze_ovpn_usage)
 - [List Active OpenVPN Connections](#list_ovpn_sessions)
 - [Disconnect One OpenVPN Connection](#disconnect_ovpn_session)
@@ -24,6 +26,28 @@ description: "OpenVPN servers — legacy single + RouterOS 7.17 multi-server —
 - [Disable OpenVPN Client Interface](#disable_ovpn_client)
 - [Monitor an OpenVPN Client Once](#monitor_ovpn_client)
 - [Edit an existing OpenVPN client](#update_ovpn_client)
+
+## list_ovpn_bindings
+
+**List static inbound OpenVPN bindings** · Risk: **read**
+
+Read static per-user /interface ovpn-server interfaces separately from listeners and dynamic sessions.
+
+| Parameter | Required | Definition                        |
+| --------- | -------- | --------------------------------- |
+| `user`    | No       | `{"type":"string","minLength":1}` |
+
+## add_ovpn_binding
+
+**Add a static inbound OpenVPN binding** · Risk: **write**
+
+Bind one named static inbound OpenVPN interface to an existing user. Checks for duplicate interface names and user bindings. Does not change listener settings.
+
+| Parameter | Required | Definition                                                   |
+| --------- | -------- | ------------------------------------------------------------ |
+| `name`    | Yes      | Static interface name `{"type":"string","pattern":"^\\S+$"}` |
+| `user`    | Yes      | `{"type":"string","minLength":1}`                            |
+| `comment` | No       | `{"type":"string"}`                                          |
 
 ## analyze_ovpn_usage
 

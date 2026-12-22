@@ -32,6 +32,67 @@ const serverRoutingFields = {
 
 export const openvpnTools: ToolModule = [
   defineTool({
+    name: "list_ovpn_bindings",
+    title: "List static inbound OpenVPN bindings",
+    annotations: READ,
+    description:
+      "Read static per-user /interface ovpn-server interfaces separately from listeners and dynamic sessions.",
+    inputSchema: { user: z.string().min(1).optional() },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/interface ovpn-server print detail show-ids where dynamic=no").opt(
+        "user",
+        a.user,
+      );
+      const rows = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(rows))
+        return { isError: true, text: "Failed to list static OpenVPN bindings." };
+      return isEmpty(rows) ? "No static OpenVPN bindings." : rows;
+    },
+  }),
+  defineTool({
+    name: "add_ovpn_binding",
+    title: "Add a static inbound OpenVPN binding",
+    annotations: WRITE,
+    description:
+      "Bind one named static inbound OpenVPN interface to an existing user. Checks for duplicate interface names and user bindings. Does not change listener settings.",
+    inputSchema: {
+      name: interfaceName("Static interface name"),
+      user: z.string().trim().min(1),
+      comment: z.string().optional(),
+    },
+    async handler(a, ctx) {
+      const scope = "/interface ovpn-server";
+      for (const check of [
+        new Cmd("/interface print count-only where").set("name", a.name),
+        new Cmd(`${scope} print count-only where dynamic=no`).set("user", a.user),
+      ]) {
+        const count = (await executeMikrotikCommand(check.build(), ctx)).trim();
+        if (count !== "0")
+          return {
+            isError: true,
+            text: /^[1-9]\d*$/.test(count)
+              ? "Duplicate interface name or static user binding."
+              : "Could not verify uniqueness. No change made.",
+          };
+      }
+      const cmd = new Cmd(`${scope} add`)
+        .set("name", a.name)
+        .set("user", a.user)
+        .opt("comment", a.comment);
+      const out = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(out)) return { isError: true, text: "OpenVPN binding rejected." };
+      const verify = new Cmd(`${scope} print count-only where dynamic=no`)
+        .set("name", a.name)
+        .set("user", a.user);
+      if ((await executeMikrotikCommand(verify.build(), ctx)).trim() !== "1")
+        return {
+          isError: true,
+          text: "Binding creation unverified. Inspect list_ovpn_bindings before retrying.",
+        };
+      return `Static OpenVPN binding ${a.name} created.`;
+    },
+  }),
+  defineTool({
     name: "analyze_ovpn_usage",
     title: "Analyze OpenVPN Usage & Session Accounting",
     annotations: READ,

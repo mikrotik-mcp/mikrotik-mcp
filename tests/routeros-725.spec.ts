@@ -7,6 +7,7 @@ import { dot1xServerTools } from "../src/tools/dot1x-server";
 import { ipv6DhcpServerTools } from "../src/tools/ipv6-dhcp-server";
 import { routingBgpTools } from "../src/tools/routing-bgp";
 import { vlanTools } from "../src/tools/vlan";
+import { openvpnTools } from "../src/tools/openvpn";
 import { wireguardTools } from "../src/tools/wireguard";
 
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
@@ -161,4 +162,30 @@ describe("RouterOS 7.25 command compatibility", () => {
     expect(command.mock.calls[0][0]).toContain("add-dns-entries=yes");
     expect(command.mock.calls[0][0]).toContain("add-dns-entries-suffix=lan.example");
   });
+});
+
+test("static OpenVPN interfaces are unique and never touch listeners", async () => {
+  const args = { name: "in-ops", user: "ops" };
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("1");
+  expect(await invoke(openvpnTools, "add_ovpn_binding", args)).toMatchObject({ isError: true });
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await invoke(openvpnTools, "add_ovpn_binding", args)).toContain("created");
+  expect(command.mock.calls[4][0]).toBe("/interface ovpn-server add name=in-ops user=ops");
+  command.mockResolvedValueOnce("*A name=in-ops");
+  await invoke(openvpnTools, "list_ovpn_bindings", { user: "ops" });
+  expect(command.mock.calls.at(-1)?.[0]).toContain("dynamic=no user=ops");
+  for (const [cmd] of command.mock.calls) expect(cmd).not.toContain("ovpn-server server");
+});
+test("key-free peer inventory projects identity without requesting keys", async () => {
+  command.mockResolvedValueOnce("name=ops\ncomment=management");
+  expect(await invoke(wireguardTools, "list_wireguard_peers", { key_free: true })).toContain(
+    "management",
+  );
+  expect(command.mock.calls[0][0]).toContain("proplist=name,comment,interface");
+  expect(command.mock.calls[0][0]).not.toContain("key");
 });

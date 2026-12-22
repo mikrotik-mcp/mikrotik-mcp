@@ -9,6 +9,10 @@
     "disabled_only": {
       "default": false,
       "type": "boolean"
+    },
+    "key_free": {
+      "description": "Exclude public keys from the router projection",
+      "type": "boolean"
     }
   },
   "required": ["disabled_only"],

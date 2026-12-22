@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.17.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1366,
+  "toolCount": 1368,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -32886,7 +32886,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "`list_wireguard_peers` — READ / list / show / inspect all WireGuard peers (`/interface wireguard peers print`). Use this to read which peers are configured and whether the tunnel is up (handshake). Returns each peer's .id, interface, public-key, allowed-address, endpoint/current-endpoint, last-handshake time, and rx/tx byte counters. Filter by interface name (interface_filter) or disabled-only. For the interface table use list_wireguard_interfaces; for one peer's full detail use get_wireguard_peer; for interfaces AND peers in one call use get_wireguard_status. Use the .id from this output with update_wireguard_peer, remove_wireguard_peer, enable_wireguard_peer, or disable_wireguard_peer.",
+      "description": "`list_wireguard_peers` — READ / list / show / inspect all WireGuard peers (`/interface wireguard peers print`). Use this to read which peers are configured and whether the tunnel is up (handshake). Set key_free=true to identify peers by name and comment without requesting keys. Returns each peer's .id, interface, public-key, allowed-address, endpoint/current-endpoint, last-handshake time, and rx/tx byte counters. Filter by interface name (interface_filter) or disabled-only. For the interface table use list_wireguard_interfaces; for one peer's full detail use get_wireguard_peer; for interfaces AND peers in one call use get_wireguard_status. Use the .id from this output with update_wireguard_peer, remove_wireguard_peer, enable_wireguard_peer, or disable_wireguard_peer.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -32896,6 +32896,10 @@
           },
           "disabled_only": {
             "default": false,
+            "type": "boolean"
+          },
+          "key_free": {
+            "description": "Exclude public keys from the router projection",
             "type": "boolean"
           }
         },
@@ -36027,6 +36031,58 @@
           }
         },
         "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_ovpn_bindings",
+      "title": "List static inbound OpenVPN bindings",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read static per-user /interface ovpn-server interfaces separately from listeners and dynamic sessions.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_ovpn_binding",
+      "title": "Add a static inbound OpenVPN binding",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Bind one named static inbound OpenVPN interface to an existing user. Checks for duplicate interface names and user bindings. Does not change listener settings.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "Static interface name"
+          },
+          "user": {
+            "type": "string",
+            "minLength": 1
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "user"],
         "additionalProperties": false
       }
     },
