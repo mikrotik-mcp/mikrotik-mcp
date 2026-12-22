@@ -5,10 +5,24 @@ description: "The steps around the basic container tools: read container logs, u
 
 ## Tools
 
+- [Preview container cleanup dependencies](#preview_container_cleanup)
 - [Checksum a staged container archive range](#checksum_container_archive)
 - [Read Container Logs](#get_container_logs)
 - [Upgrade a Container's Image](#upgrade_container_image)
 - [Deploy Containers From One Description](#deploy_container_stack)
+
+## preview_container_cleanup
+
+**Preview container cleanup dependencies** · Risk: **read**
+
+Inspect one exact name, storage, VETH, addresses and possible script, scheduler and logging references. Show stop, per-container and separately approved global layer changes and archive removal scope. No writes. References are literal hints, not proof of exclusive use.
+
+| Parameter          | Required | Definition                                                                                                                     |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `name`             | Yes      | `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"}`                                                              |
+| `file`             | No       | `{"type":"string","maxLength":240,"pattern":"^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz\|\\.xz\|\\.zst)?\|tgz)$"}` |
+| `layer_dir`        | No       | `{"type":"string","minLength":1}`                                                                                              |
+| `global_layer_dir` | No       | `{"type":"string","minLength":1}`                                                                                              |
 
 ## checksum_container_archive
 

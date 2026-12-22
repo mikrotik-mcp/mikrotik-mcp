@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.17.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1360,
+  "toolCount": 1361,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -51265,6 +51265,42 @@
             "minLength": 1
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "preview_container_cleanup",
+      "title": "Preview container cleanup dependencies",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Inspect one exact name, storage, VETH, addresses and possible script, scheduler and logging references. Show stop, per-container and separately approved global layer changes and archive removal scope. No writes. References are literal hints, not proof of exclusive use.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"
+          },
+          "file": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
+          },
+          "layer_dir": {
+            "type": "string",
+            "minLength": 1
+          },
+          "global_layer_dir": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["name"],
         "additionalProperties": false
       }
     },

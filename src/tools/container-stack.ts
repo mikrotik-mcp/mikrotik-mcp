@@ -123,6 +123,170 @@ const archive = z
   .regex(/^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:tar(?:\.gz|\.xz|\.zst)?|tgz)$/i);
 export const containerStackTools: ToolModule = [
   defineTool({
+    name: "preview_container_cleanup",
+    title: "Preview container cleanup dependencies",
+    annotations: READ,
+    description:
+      "Inspect one exact name, storage, VETH, addresses and possible script, scheduler and logging references. Show stop, per-container and separately approved global layer changes and archive removal scope. No writes. References are literal hints, not proof of exclusive use.",
+    inputSchema: {
+      name: z.string().regex(NAME),
+      file: archive.optional(),
+      layer_dir: z.string().min(1).optional(),
+      global_layer_dir: z.string().min(1).optional(),
+    },
+    async handler(a, ctx) {
+      const timings: Record<string, number> = {};
+      const started = performance.now();
+      const incomplete: string[] = [];
+      async function probe(label: string, cmd: string, fields: string[]) {
+        const begin = performance.now();
+        try {
+          const remaining = Math.floor(25000 - (begin - started));
+          if (remaining < 100) return fail();
+          const response = await executeMikrotikCommand(cmd, ctx, {
+            maxMs: Math.min(3500, remaining),
+          });
+          const rows: unknown = JSON.parse(response);
+          if (!Array.isArray(rows) || rows.length > 100) return fail();
+          return rows.map((row: Record<string, unknown>) =>
+            Object.fromEntries(
+              fields.map((key) => {
+                const value = row[key] ?? "";
+                if (typeof value !== "string") throw new TypeError("Unexpected inventory field");
+                return [key, value];
+              }),
+            ),
+          );
+        } catch {
+          return fail();
+        } finally {
+          timings[label] = Math.round(performance.now() - begin);
+        }
+        function fail() {
+          incomplete.push(label);
+          return [];
+        }
+      }
+      // Project on the device. Never transfer environment values, script source or registry credentials.
+      function inspect(
+        menu: string,
+        fields: string[],
+        selector = "",
+        source?: string,
+        terms: string[] = [],
+      ) {
+        const filter = source
+          ? `:local body [:tostr [${menu} get $i ${source}]]; :if (${terms.map((t) => `([:typeof [:find $body ${quoted(t)}]]="num")`).join(" || ")}) do=`
+          : "";
+        const values = fields
+          .map((k) =>
+            k === ".id" ? '".id"=[:tostr $i]' : `${quoted(k)}=[:tostr [${menu} get $i ${k}]]`,
+          )
+          .join(";");
+        return probe(
+          menu,
+          `:do { :local rows [:toarray ""]; :local ids [${menu} find ${selector}]; :if ([:len $ids]>100) do={:error "inventory limit"}; :foreach i in=$ids do={ ${filter || ":do "}{ :set ($rows->[:len $rows]) {${values}} } }; :put [:serialize to=json options=json.no-string-conversion value=$rows] }`,
+          fields,
+        );
+      }
+      const containers = await inspect("/container", [
+        ".id",
+        "name",
+        "interface",
+        "root-dir",
+        "layer-dir",
+        "mountlists",
+        "file",
+      ]);
+      const selected = containers.filter((row) => row.name === a.name);
+      const item = selected[0];
+      if (selected.length !== 1 || !item?.[".id"]?.match(/^\*[\da-f]+$/i))
+        return {
+          isError: true,
+          text: JSON.stringify({ error: "Expected one exact container", timings, incomplete }),
+        };
+      const config = await probe(
+        "/container config",
+        `:put [:serialize to=json options=json.no-string-conversion value={{"layer-dir"=[:tostr [/container config get layer-dir]];"tmpdir"=[:tostr [/container config get tmpdir]]}}]`,
+        ["layer-dir", "tmpdir"],
+      );
+      const paths = [
+        item["root-dir"],
+        item["layer-dir"],
+        a.file,
+        item.file,
+        config[0]?.["layer-dir"],
+      ].filter((v): v is string => !!v);
+      const terms = [
+        ...new Set([item.name, item.interface, item.mountlists, ...paths].filter(Boolean)),
+      ];
+      const shared = containers.filter(
+        (c) =>
+          c !== item &&
+          [c.interface, c.mountlists, c.file, c["root-dir"], c["layer-dir"]].some(
+            (v) => v && terms.includes(v),
+          ),
+      );
+      const files = [];
+      for (const path of new Set(paths))
+        files.push(
+          ...(await inspect(
+            "/file",
+            [".id", "name", "type", "size"],
+            `where name=${quoted(path)}`,
+          )),
+        );
+      const disks = await inspect("/disk", ["slot", "mount-point", "free"]);
+      const veth = await inspect(
+        "/interface veth",
+        [".id", "name", "address"],
+        `where name=${quoted(item.interface)}`,
+      );
+      const addresses = await inspect(
+        "/ip address",
+        [".id", "address", "interface"],
+        `where interface=${quoted(item.interface)}`,
+      );
+      const mounts = await inspect("/container mounts", [".id", "list", "src", "dst"]);
+      const references: Record<string, unknown> = {};
+      for (const [menu, key] of [
+        ["/system script", "source"],
+        ["/system scheduler", "on-event"],
+        ["/system logging", "prefix"],
+      ]) {
+        references[menu] = await inspect(menu, [".id"], "", key, terms);
+      }
+      return JSON.stringify({
+        previewOnly: true,
+        item,
+        config,
+        shared,
+        files,
+        disks,
+        veth,
+        addresses,
+        mounts,
+        references,
+        scope: {
+          stop: item[".id"],
+          set: a.layer_dir ? { id: item[".id"], "layer-dir": a.layer_dir } : null,
+          globalSet: a.global_layer_dir
+            ? {
+                "layer-dir": a.global_layer_dir,
+                requiresSeparateApproval: true,
+                affects: "all containers",
+              }
+            : null,
+          fileRemoval: a.file ?? null,
+        },
+        warning:
+          "Keep shared dependencies. Verify references manually before removal. No changes made.",
+        incomplete,
+        timingsMs: timings,
+      });
+    },
+  }),
+  defineTool({
     name: "checksum_container_archive",
     title: "Checksum a staged container archive range",
     annotations: READ,

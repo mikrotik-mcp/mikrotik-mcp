@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "preview_container_cleanup",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"
+    },
+    "file": {
+      "type": "string",
+      "maxLength": 240,
+      "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
+    },
+    "layer_dir": {
+      "type": "string",
+      "minLength": 1
+    },
+    "global_layer_dir": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

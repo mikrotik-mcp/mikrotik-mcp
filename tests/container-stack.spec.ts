@@ -16,7 +16,9 @@ const run = async (name: string, args: Record<string, unknown>): Promise<string>
   );
   return typeof result === "string" ? result : (result as { text: string }).text;
 };
-beforeEach(() => command.mockReset());
+beforeEach(() => {
+  command.mockReset();
+});
 
 const pihole = {
   name: "pihole",
@@ -185,4 +187,38 @@ test("binary checksum returns only verified range metadata", async () => {
   expect(await run("checksum_container_archive", args)).toContain("offset=30 bytes=10 sha512=");
   expect(command.mock.calls[0][0]).toContain("offset=30 chunk-size=10 as-value");
   expect(await run("checksum_container_archive", args)).not.toContain("sensitive");
+});
+
+test("cleanup preview identifies shared storage and never fetches script bodies", async () => {
+  command.mockImplementation(async (cmd: string) => {
+    if (cmd.includes("[/container find"))
+      return JSON.stringify([
+        { ".id": "*1", name: "app", interface: "veth1", "layer-dir": "usb/layers", env: "secret" },
+        { ".id": "*2", name: "other", "layer-dir": "usb/layers" },
+      ]);
+    if (cmd.includes("/system script")) return '[{".id":"*3","source":"secret"}]';
+    if (cmd.includes("/disk")) throw new Error("secret");
+    return "[]";
+  });
+  const text = await run("preview_container_cleanup", {
+    name: "app",
+    global_layer_dir: "mnt",
+    file: "disk/app.tar",
+  });
+  expect(text).not.toContain("secret");
+  expect(JSON.parse(text)).toMatchObject({
+    shared: [{ name: "other" }],
+    references: { "/system script": [{ ".id": "*3" }] },
+    scope: {
+      stop: "*1",
+      globalSet: { requiresSeparateApproval: true },
+      fileRemoval: "disk/app.tar",
+    },
+    incomplete: ["/disk"],
+    timingsMs: { "/disk": expect.any(Number) },
+  });
+  for (const [cmd, , opts] of command.mock.calls) {
+    expect(cmd).not.toMatch(/\/(?:container|file)(?: config)? (?:set|stop|remove)\b/);
+    expect(opts.maxMs).toBeLessThanOrEqual(3500);
+  }
 });
