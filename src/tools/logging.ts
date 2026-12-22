@@ -50,7 +50,7 @@ export const systemLoggingTools: ToolModule = [
     title: "List System Logging Rules",
     annotations: READ,
     description:
-      "Lists system logging rules (`/system logging print`), optionally filtered by partial topics match or exact action name." +
+      "Lists system logging rules with stable .id values (`/system logging print as-value`), optionally filtered by partial topics match or exact action name." +
       " Returns the topic-to-action routing table — each rule shows which log topics are forwarded to which named action." +
       " To see what each action does (its physical destination) use `list_logging_actions`." +
       " Returns matching rules or a 'no rules found' message.",
@@ -65,7 +65,7 @@ export const systemLoggingTools: ToolModule = [
       if (a.action_filter) filters.push(`action=${quoted(a.action_filter)}`);
 
       const result = await executeMikrotikCommand(
-        `/system logging print${whereClause(filters)}`,
+        `:foreach r in=[/system logging print as-value${whereClause(filters)}] do={:put (".id=" . ($r->".id") . " topics=" . ($r->"topics") . " action=" . ($r->"action") . " prefix=" . ($r->"prefix") . " regex=" . ($r->"regex") . " disabled=" . ($r->"disabled") . " comment=" . ($r->"comment"))}`,
         ctx,
       );
       return isEmpty(result)

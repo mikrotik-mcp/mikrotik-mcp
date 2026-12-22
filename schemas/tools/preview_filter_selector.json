@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "preview_filter_selector",
+  "type": "object",
+  "properties": {
+    "chain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "comment": {
+      "type": "string",
+      "minLength": 1
+    },
+    "log_prefix": {
+      "type": "string",
+      "minLength": 1
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "src_address_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dst_address_list": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

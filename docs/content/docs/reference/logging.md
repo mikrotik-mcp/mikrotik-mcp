@@ -31,7 +31,7 @@ Creates a system logging rule (`/system logging add`) that routes log messages m
 
 **List System Logging Rules** · Risk: **read**
 
-Lists system logging rules (`/system logging print`), optionally filtered by partial topics match or exact action name. Returns the topic-to-action routing table — each rule shows which log topics are forwarded to which named action. To see what each action does (its physical destination) use `list_logging_actions`. Returns matching rules or a 'no rules found' message.
+Lists system logging rules with stable .id values (`/system logging print as-value`), optionally filtered by partial topics match or exact action name. Returns the topic-to-action routing table — each rule shows which log topics are forwarded to which named action. To see what each action does (its physical destination) use `list_logging_actions`. Returns matching rules or a 'no rules found' message.
 
 | Parameter       | Required | Definition                               |
 | --------------- | -------- | ---------------------------------------- |

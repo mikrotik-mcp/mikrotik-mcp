@@ -5,6 +5,7 @@ description: "Filter rules and a guided basic setup (`/ip firewall filter`)."
 
 ## Tools
 
+- [Preview an exact firewall filter selector](#preview_filter_selector)
 - [Get Firewall Rule IDs and Traffic Counters](#get_firewall_rule_counters)
 - [Create Firewall Filter Rule](#create_filter_rule)
 - [List Firewall Filter Rules](#list_filter_rules)
@@ -16,6 +17,22 @@ description: "Filter rules and a guided basic setup (`/ip firewall filter`)."
 - [Disable Firewall Filter Rule](#disable_filter_rule)
 - [Create Basic Firewall Setup](#create_basic_firewall_setup)
 - [Reset Firewall Rule Counters](#reset_firewall_rule_counters)
+
+## preview_filter_selector
+
+**Preview an exact firewall filter selector** · Risk: **read**
+
+Preview stable IDs selected by /ip firewall filter find. All supplied fields match exactly, including comment and log-prefix. No changes.
+
+| Parameter          | Required | Definition                        |
+| ------------------ | -------- | --------------------------------- |
+| `chain`            | No       | `{"type":"string","minLength":1}` |
+| `action`           | No       | `{"type":"string","minLength":1}` |
+| `comment`          | No       | `{"type":"string","minLength":1}` |
+| `log_prefix`       | No       | `{"type":"string","minLength":1}` |
+| `disabled`         | No       | `{"type":"boolean"}`              |
+| `src_address_list` | No       | `{"type":"string","minLength":1}` |
+| `dst_address_list` | No       | `{"type":"string","minLength":1}` |
 
 ## get_firewall_rule_counters
 

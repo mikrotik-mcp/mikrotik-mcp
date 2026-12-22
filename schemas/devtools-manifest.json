@@ -1322,6 +1322,7 @@
       "description": "Filter rules and a guided basic setup (`/ip firewall filter`).",
       "alwaysOn": false,
       "tools": [
+        "preview_filter_selector",
         "get_firewall_rule_counters",
         "create_filter_rule",
         "list_filter_rules",
@@ -8476,6 +8477,14 @@
       "name": "query_rpki_prefix",
       "module": "routing-rpki",
       "group": "Dynamic Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "preview_filter_selector",
+      "module": "firewall-filter",
+      "group": "Security",
       "noDevice": false,
       "requires": null,
       "ui": null

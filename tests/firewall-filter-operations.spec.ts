@@ -46,3 +46,48 @@ test("filter listing preserves RouterOS errors as failures", async () => {
   command.mockResolvedValueOnce("failure: no permissions");
   expect(await run("list_filter_rules", { src_port_filter: "22" })).toContain("Error:");
 });
+
+test("logging rule IDs survive reorder and filter prefixes come from as-value", async () => {
+  for (const rows of [".id=*A\n.id=*B", ".id=*B\n.id=*A"]) {
+    command.mockResolvedValueOnce(rows);
+    expect(await run("list_logging_rules")).toContain(rows);
+    expect(command.mock.calls.at(-1)?.[0]).toContain("print as-value");
+  }
+  for (const name of ["list_filter_rules", "get_filter_rule"]) {
+    if (name === "get_filter_rule") command.mockResolvedValueOnce("1");
+    command
+      .mockResolvedValueOnce("0 chain=input action=log")
+      .mockResolvedValueOnce(
+        JSON.stringify([{ ".id": "*A", chain: "input", "log-prefix": "trial" }]),
+      );
+    expect(await run(name, { rule_id: "*A" })).toContain("log-prefix=trial");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("proplist=chain,log-prefix");
+  }
+});
+test("the supplemental log prefix query respects local interface filters", async () => {
+  command
+    .mockResolvedValueOnce(
+      "0 chain=input action=log in-interface-list=WAN\n1 chain=input action=log out-interface=lan",
+    )
+    .mockResolvedValueOnce(
+      JSON.stringify([
+        { ".id": "*A", chain: "input", "in-interface-list": "WAN", "log-prefix": "outside" },
+        { ".id": "*B", chain: "input", "out-interface": "lan", "log-prefix": "inside" },
+      ]),
+    );
+  const text = await run("list_filter_rules", { interface_filter: "wan" });
+  expect(text).toContain("log-prefix=outside");
+  expect(text).not.toContain("inside");
+});
+test("exact selector preview distinguishes zero and multiple matches", async () => {
+  for (const [rows, result] of [
+    ["", "0 matches"],
+    ["*A\n*D", "2 matches: *A, *D"],
+  ]) {
+    command.mockResolvedValueOnce(rows);
+    expect(await run("preview_filter_selector", { comment: "trial.*", disabled: false })).toContain(
+      result,
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toContain("find where comment=trial.* disabled=no");
+  }
+});

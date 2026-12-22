@@ -12,6 +12,7 @@ import {
 } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
+  hasConsoleError,
   whereClause,
   quoteValue,
   looksLikeError,
@@ -181,8 +182,9 @@ async function updateFilterRule(
   if (a.disabled !== undefined) updates.push(`disabled=${a.disabled ? "yes" : "no"}`);
   if (a.log !== undefined) {
     updates.push(`log=${a.log ? "yes" : "no"}`);
-    if (a.log && a.log_prefix) updates.push(`log-prefix=${quoteValue(a.log_prefix)}`);
   }
+  if ((a.log || a.action === "log") && a.log_prefix !== undefined)
+    updates.push(`log-prefix=${quoteValue(a.log_prefix)}`);
 
   if (updates.length === 0) return "No updates specified.";
 
@@ -205,7 +207,69 @@ async function updateFilterRule(
   return `Firewall filter rule updated successfully:\n\n${details}`;
 }
 
+async function withLogPrefix(
+  detail: string,
+  filters: string[],
+  ctx: ToolContext,
+  matches?: (row: Record<string, string>) => boolean,
+) {
+  if (!/\baction="?log"?(?:\s|$)/m.test(detail)) return detail;
+  const where = filters.some((f) => f.startsWith("action=")) ? filters : [...filters, "action=log"];
+  // RouterOS returns .id implicitly. Project only identity and fields needed for local filtering.
+  const fields =
+    "chain,log-prefix,protocol,src-port,dst-port,in-interface,out-interface,in-interface-list,out-interface-list";
+  const query = `:put [:serialize to=json options=json.no-string-conversion value=[/ip firewall filter print as-value proplist=${fields}${whereClause(where)}]]`;
+  const prefixes = await executeMikrotikCommand(query, ctx);
+  const unavailable = `${detail}\nlog-prefix unavailable`;
+  if (hasConsoleError(prefixes)) return unavailable;
+  try {
+    const rows: unknown = JSON.parse(prefixes);
+    if (!Array.isArray(rows)) return unavailable;
+    const lines = rows
+      .filter((row) => !matches || matches(row))
+      .map(
+        (row) =>
+          `.id=${row[".id"]} chain=${row.chain} log-prefix=${quoteValue(row["log-prefix"] ?? "")}`,
+      );
+    return lines.length ? `${detail}\n${lines.join("\n")}` : unavailable;
+  } catch {
+    return unavailable;
+  }
+}
 export const firewallFilterTools: ToolModule = [
+  defineTool({
+    name: "preview_filter_selector",
+    title: "Preview an exact firewall filter selector",
+    annotations: READ,
+    description:
+      "Preview stable IDs selected by /ip firewall filter find. All supplied fields match exactly, including comment and log-prefix. No changes.",
+    inputSchema: {
+      chain: z.string().min(1).optional(),
+      action: z.string().min(1).optional(),
+      comment: z.string().min(1).optional(),
+      log_prefix: z.string().min(1).optional(),
+      disabled: z.boolean().optional(),
+      src_address_list: z.string().min(1).optional(),
+      dst_address_list: z.string().min(1).optional(),
+    },
+    async handler(a, ctx) {
+      const find = new Cmd("/ip firewall filter find where")
+        .opt("chain", a.chain)
+        .opt("action", a.action)
+        .opt("comment", a.comment)
+        .opt("log-prefix", a.log_prefix)
+        .bool("disabled", a.disabled)
+        .opt("src-address-list", a.src_address_list)
+        .opt("dst-address-list", a.dst_address_list)
+        .build();
+      if (find.endsWith(" where")) return { isError: true, text: "Provide an exact selector." };
+      const out = await executeMikrotikCommand(`:foreach i in=[${find}] do={:put $i}`, ctx);
+      const ids = out.trim() ? out.trim().split(/\s+/) : [];
+      if (ids.some((id) => !/^\*[\da-f]+$/i.test(id)))
+        return { isError: true, text: "Could not verify matching rule IDs." };
+      return `${ids.length} ${ids.length === 1 ? "match" : "matches"}: ${ids.join(", ")}`;
+    },
+  }),
   firewallRuleCounters,
   defineTool({
     name: "create_filter_rule",
@@ -401,7 +465,7 @@ export const firewallFilterTools: ToolModule = [
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .flag("log", a.log)
-        .opt("log-prefix", a.log ? a.log_prefix : undefined);
+        .opt("log-prefix", a.log || a.action === "log" ? a.log_prefix : undefined);
 
       const result = await executeRuleCreate("/ip firewall filter", cmd, ctx, a.place_before);
 
@@ -495,33 +559,31 @@ export const firewallFilterTools: ToolModule = [
       if (looksLikeError(raw)) return "Error: Filter rule listing failed.";
       const protocolWanted = a.protocol_filter?.toLowerCase();
       const interfaceWanted = a.interface_filter?.toLowerCase();
-      const result =
-        protocolWanted || interfaceWanted || a.src_port_filter || a.dst_port_filter
-          ? filterDetailBlocks(raw, (row) => {
-              if (a.src_port_filter && row["src-port"] !== a.src_port_filter) return false;
-              if (a.dst_port_filter && row["dst-port"] !== a.dst_port_filter) return false;
-              if (protocolWanted && (row.protocol ?? "").toLowerCase() !== protocolWanted) {
-                return false;
-              }
-              if (interfaceWanted) {
-                // Matches either direction, and the list forms too — a rule that
-                // matches "WAN" via in-interface-list is a rule on that interface
-                // as far as the caller is concerned.
-                const hit = [
-                  row["in-interface"],
-                  row["out-interface"],
-                  row["in-interface-list"],
-                  row["out-interface-list"],
-                ].some((v) => (v ?? "").toLowerCase().includes(interfaceWanted));
-                if (!hit) return false;
-              }
-              return true;
-            })
-          : raw;
-
+      function matches(row: Record<string, string>) {
+        if (a.src_port_filter && row["src-port"] !== a.src_port_filter) return false;
+        if (a.dst_port_filter && row["dst-port"] !== a.dst_port_filter) return false;
+        if (protocolWanted && (row.protocol ?? "").toLowerCase() !== protocolWanted) {
+          return false;
+        }
+        if (interfaceWanted) {
+          // Matches either direction, and the list forms too — a rule that
+          // matches "WAN" via in-interface-list is a rule on that interface
+          // as far as the caller is concerned.
+          const hit = [
+            row["in-interface"],
+            row["out-interface"],
+            row["in-interface-list"],
+            row["out-interface-list"],
+          ].some((v) => (v ?? "").toLowerCase().includes(interfaceWanted));
+          if (!hit) return false;
+        }
+        return true;
+      }
+      const local = protocolWanted || interfaceWanted || a.src_port_filter || a.dst_port_filter;
+      const result = local ? filterDetailBlocks(raw, matches) : raw;
       return isEmpty(result)
         ? "No firewall filter rules found matching the criteria."
-        : `FIREWALL FILTER RULES:\n\n${result}`;
+        : `FIREWALL FILTER RULES:\n\n${await withLogPrefix(result, filters, ctx, matches)}`;
     },
   }),
 
@@ -551,7 +613,7 @@ export const firewallFilterTools: ToolModule = [
       );
       return isEmpty(result)
         ? `Firewall filter rule '${a.rule_id}' not found.`
-        : `FIREWALL FILTER RULE DETAILS:\n\n${result}`;
+        : `FIREWALL FILTER RULE DETAILS:\n\n${await withLogPrefix(result, [`.id=${id}`], ctx)}`;
     },
   }),
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.17.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1361,
+  "toolCount": 1362,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -25468,6 +25468,51 @@
       }
     },
     {
+      "name": "preview_filter_selector",
+      "title": "Preview an exact firewall filter selector",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Preview stable IDs selected by /ip firewall filter find. All supplied fields match exactly, including comment and log-prefix. No changes.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "chain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1
+          },
+          "log_prefix": {
+            "type": "string",
+            "minLength": 1
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "src_address_list": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dst_address_list": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "get_firewall_rule_counters",
       "title": "Get Firewall Rule IDs and Traffic Counters",
       "risk": "read",
@@ -48231,7 +48276,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists system logging rules (`/system logging print`), optionally filtered by partial topics match or exact action name. Returns the topic-to-action routing table — each rule shows which log topics are forwarded to which named action. To see what each action does (its physical destination) use `list_logging_actions`. Returns matching rules or a 'no rules found' message.",
+      "description": "Lists system logging rules with stable .id values (`/system logging print as-value`), optionally filtered by partial topics match or exact action name. Returns the topic-to-action routing table — each rule shows which log topics are forwarded to which named action. To see what each action does (its physical destination) use `list_logging_actions`. Returns matching rules or a 'no rules found' message.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
