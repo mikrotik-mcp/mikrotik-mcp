@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "checksum_container_archive",
+  "type": "object",
+  "properties": {
+    "file": {
+      "type": "string",
+      "maxLength": 240,
+      "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
+    },
+    "offset": {
+      "default": 0,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "bytes": {
+      "default": 32768,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32768
+    }
+  },
+  "required": ["file", "offset", "bytes"],
+  "additionalProperties": false
+}

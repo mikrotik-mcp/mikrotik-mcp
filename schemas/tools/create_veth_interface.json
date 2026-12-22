@@ -9,6 +9,7 @@
       "description": "VETH interface name (no whitespace, e.g. 'veth1')"
     },
     "address": {
+      "description": "Container IP with prefix, or a list of IPv4/IPv6 addresses with prefixes",
       "anyOf": [
         {
           "anyOf": [
@@ -42,8 +43,7 @@
             ]
           }
         }
-      ],
-      "description": "Container IP with prefix, or a list of IPv4/IPv6 addresses with prefixes"
+      ]
     },
     "gateway": {
       "description": "IPv4 gateway inside the container",
@@ -61,6 +61,6 @@
       "type": "string"
     }
   },
-  "required": ["name", "address"],
+  "required": ["name"],
   "additionalProperties": false
 }

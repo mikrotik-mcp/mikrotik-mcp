@@ -23,6 +23,11 @@
       "type": "string",
       "minLength": 1
     },
+    "layer_dir": {
+      "description": "Layer directory for this container only",
+      "type": "string",
+      "minLength": 1
+    },
     "root_dir": {
       "description": "Dedicated root path on appropriate storage, not internal flash",
       "type": "string",

@@ -8,6 +8,12 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$",
       "description": "Container name"
     },
+    "file": {
+      "description": "Repull a staged local image archive instead of the remote image",
+      "type": "string",
+      "maxLength": 240,
+      "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
+    },
     "stop": {
       "default": false,
       "description": "Stop the container first when it runs",

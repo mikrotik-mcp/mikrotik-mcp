@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.17.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1359,
+  "toolCount": 1360,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -50366,7 +50366,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.",
+      "description": "Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock, TCP listeners or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -50388,7 +50388,7 @@
           },
           "diagnostic": {
             "type": "string",
-            "enum": ["uptime", "architecture", "utc", "storage"]
+            "enum": ["uptime", "architecture", "utc", "storage", "listeners"]
           },
           "confirm": {
             "type": "boolean"
@@ -50434,7 +50434,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a standalone virtual Ethernet interface (/interface veth add) with static container-side IP addresses and optional default gateways. Use add_bridge_port to attach it to an existing bridge.",
+      "description": "Create a standalone virtual Ethernet interface (/interface veth add) with optional static container-side IP addresses and optional default gateways. Use add_bridge_port to attach it to an existing bridge.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -50445,6 +50445,7 @@
             "description": "VETH interface name (no whitespace, e.g. 'veth1')"
           },
           "address": {
+            "description": "Container IP with prefix, or a list of IPv4/IPv6 addresses with prefixes",
             "anyOf": [
               {
                 "anyOf": [
@@ -50478,8 +50479,7 @@
                   ]
                 }
               }
-            ],
-            "description": "Container IP with prefix, or a list of IPv4/IPv6 addresses with prefixes"
+            ]
           },
           "gateway": {
             "description": "IPv4 gateway inside the container",
@@ -50497,7 +50497,7 @@
             "type": "string"
           }
         },
-        "required": ["name", "address"],
+        "required": ["name"],
         "additionalProperties": false
       }
     },
@@ -50545,6 +50545,11 @@
           },
           "tag_filter": {
             "type": "string"
+          },
+          "flag_filter": {
+            "description": "Exact lifecycle flag on newer RouterOS versions",
+            "type": "string",
+            "enum": ["running", "stopped"]
           },
           "status_filter": {
             "description": "Legacy status regex; newer releases may expose flags instead",
@@ -50639,6 +50644,11 @@
             "type": "string",
             "minLength": 1,
             "description": "Previously configured VETH"
+          },
+          "layer_dir": {
+            "description": "Layer directory for this container only",
+            "type": "string",
+            "minLength": 1
           },
           "root_dir": {
             "type": "string",
@@ -50767,6 +50777,11 @@
           },
           "interface": {
             "description": "VETH interface(s); verify target syntax and image interface names",
+            "type": "string",
+            "minLength": 1
+          },
+          "layer_dir": {
+            "description": "Layer directory for this container only",
             "type": "string",
             "minLength": 1
           },
@@ -51254,6 +51269,42 @@
       }
     },
     {
+      "name": "checksum_container_archive",
+      "title": "Checksum a staged container archive range",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read only a SHA-512 checksum and byte count for a bounded binary range on RouterOS. No file contents transferred. A sampled range does not verify the whole image.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "bytes": {
+            "default": 32768,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32768
+          }
+        },
+        "required": ["file", "offset", "bytes"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "get_container_logs",
       "title": "Read Container Logs",
       "risk": "read",
@@ -51300,6 +51351,12 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$",
             "description": "Container name"
+          },
+          "file": {
+            "description": "Repull a staged local image archive instead of the remote image",
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz|\\.xz|\\.zst)?|tgz)$"
           },
           "stop": {
             "default": false,

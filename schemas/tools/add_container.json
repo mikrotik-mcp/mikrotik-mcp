@@ -8,6 +8,11 @@
       "minLength": 1,
       "description": "Previously configured VETH"
     },
+    "layer_dir": {
+      "description": "Layer directory for this container only",
+      "type": "string",
+      "minLength": 1
+    },
     "root_dir": {
       "type": "string",
       "minLength": 1,

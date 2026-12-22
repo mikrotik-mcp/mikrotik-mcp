@@ -110,7 +110,50 @@ export const hideEnvValue = (command: string): string =>
     ? command.replace(/ value=(?:"(?:[^"\\]|\\.)*"|\S+)/, " value=«hidden»")
     : command;
 
+function lifecycle(row?: Record<string, string>) {
+  if (!row) return "unknown";
+  if (row.status) return row.status;
+  const stopped = row.flags === "S" || /^(yes|true)$/.test(row.stopped ?? row[".stopped"]);
+  const running = row.flags === "R" || /^(yes|true)$/.test(row.running ?? row[".running"]);
+  return stopped === running ? "unknown" : stopped ? "stopped" : "running";
+}
+const archive = z
+  .string()
+  .max(240)
+  .regex(/^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:tar(?:\.gz|\.xz|\.zst)?|tgz)$/i);
 export const containerStackTools: ToolModule = [
+  defineTool({
+    name: "checksum_container_archive",
+    title: "Checksum a staged container archive range",
+    annotations: READ,
+    description:
+      "Read only a SHA-512 checksum and byte count for a bounded binary range on RouterOS. No file contents transferred. A sampled range does not verify the whole image.",
+    inputSchema: {
+      file: archive,
+      offset: z.number().int().min(0).max(2147483647).default(0),
+      bytes: z.number().int().min(1).max(32768).default(32768),
+    },
+    async handler(a, ctx) {
+      const readRange = new Cmd("/file read")
+        .set("file", a.file)
+        .set("offset", a.offset)
+        .set("chunk-size", a.bytes)
+        .raw("as-value")
+        .build();
+      const reply = await executeMikrotikCommand(
+        `:do { :local data ([${readRange}]->"data"); :put ([:len $data] . " " . [:convert $data from=raw to=hex transform=sha512]) }`,
+        ctx,
+        { maxMs: 10000 },
+      );
+      const m = /^([1-9]\d*) ([a-f0-9]{128})$/i.exec(reply.trim());
+      if (!m || Number(m[1]) > a.bytes)
+        return {
+          isError: true,
+          text: "No valid checksum. Check archive path, offset and RouterOS support.",
+        };
+      return `offset=${a.offset} bytes=${m[1]} sha512=${m[2]}`;
+    },
+  }),
   defineTool({
     name: "get_container_logs",
     title: "Read Container Logs",
@@ -157,6 +200,9 @@ export const containerStackTools: ToolModule = [
       "so and changes nothing.",
     inputSchema: {
       name: z.string().regex(NAME).describe("Container name"),
+      file: archive
+        .optional()
+        .describe("Repull a staged local image archive instead of the remote image"),
       stop: z.boolean().default(false).describe("Stop the container first when it runs"),
       accept_data_loss: z
         .boolean()
@@ -166,16 +212,18 @@ export const containerStackTools: ToolModule = [
     },
     async handler(a, ctx) {
       const find = `[find name=${quoted(a.name)}]`;
-      const row = parseRecords(
+      const rows = parseRecords(
         await executeMikrotikCommand(
           `/container print detail where name=${quoted(a.name)}`,
           read(ctx),
         ),
-      ).rows[0];
+      ).rows;
+      if (rows.length > 1) return "Not upgraded: ambiguous container name.";
+      const row = rows[0];
       if (!row) return `No container named '${a.name}' is on this router.`;
-      const image = row.tag ?? row["remote-image"] ?? "?";
+      const image = a.file ?? row.tag ?? row["remote-image"] ?? "?";
       const mounts = row.mountlists ?? row.mounts ?? "";
-      const status = row.status ?? "?";
+      const status = lifecycle(row);
       const lines = [
         `Container '${a.name}': image ${image}, status ${status}.`,
         mounts
@@ -187,7 +235,24 @@ export const containerStackTools: ToolModule = [
           ...lines,
           "Not upgraded. Add a mount for the data first, or pass accept_data_loss=true.",
         ].join("\n");
-      const supported = await checkSyntax(`/container repull ${find}`, ctx);
+      if (status !== "running" && status !== "stopped")
+        return [...lines, "Not upgraded: lifecycle state is not confirmed."].join("\n");
+      const repull = new Cmd("/container repull").raw(find).opt("file", a.file).build();
+      if (
+        a.file &&
+        (
+          await executeMikrotikCommand(
+            new Cmd("/file print count-only where")
+              .set("name", a.file)
+              .raw("and type!=directory and size>0")
+              .build(),
+            read(ctx),
+          )
+        ).trim() !== "1"
+      )
+        return "Not upgraded: expected one staged non-empty archive.";
+      const supported = await checkSyntax(repull, ctx);
+      if (supported === undefined) return "Not upgraded: could not check repull support.";
       if (supported)
         return [
           ...lines,
@@ -209,12 +274,14 @@ export const containerStackTools: ToolModule = [
         if (looksLikeError(stopped)) return [...lines, `Failed to stop: ${stopped}`].join("\n");
         // A container takes a moment to stop; a pull on a running one is refused.
         for (let attempt = 0; attempt < 15; attempt += 1) {
-          const now = parseRecords(
-            await executeMikrotikCommand(
-              `/container print detail where name=${quoted(a.name)}`,
-              read(ctx),
-            ),
-          ).rows[0]?.status;
+          const now = lifecycle(
+            parseRecords(
+              await executeMikrotikCommand(
+                `/container print detail where name=${quoted(a.name)}`,
+                read(ctx),
+              ),
+            ).rows[0],
+          );
           if (now === "stopped") break;
           if (attempt === 14)
             return [...lines, `Not upgraded: the container did not stop (status ${now}).`].join(
@@ -223,7 +290,7 @@ export const containerStackTools: ToolModule = [
           await new Promise((resolve) => setTimeout(resolve, 2000));
         }
       }
-      const pulled = await executeMikrotikCommand(`/container repull ${find}`, ctx);
+      const pulled = await executeMikrotikCommand(repull, ctx);
       if (looksLikeError(pulled)) return [...lines, `Failed to pull: ${pulled}`].join("\n");
       return [
         ...lines,

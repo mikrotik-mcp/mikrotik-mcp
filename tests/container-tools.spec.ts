@@ -493,3 +493,18 @@ test.each(["1", "0"])(
     expect(result).not.toContain("private");
   },
 );
+
+test("stages an addressless VETH and filters by explicit flags", async () => {
+  exec.mockResolvedValueOnce("0").mockResolvedValueOnce("").mockResolvedValueOnce("name=veth1");
+  await run("create_veth_interface", { name: "veth1" });
+  expect(calls()[1]).toBe("/interface veth add name=veth1");
+  await run("list_containers", { flag_filter: "stopped" });
+  expect(calls().at(-1)).toContain("where stopped=yes");
+  await expect(run("list_containers", { flag_filter: "S or running" })).rejects.toThrow();
+});
+test("listener probe is fixed and requires positive running evidence", async () => {
+  exec.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("1").mockResolvedValueOnce("LISTEN");
+  await run("exec_container_command", { id: "*A", diagnostic: "listeners", confirm: true });
+  expect(calls()[1]).toContain('->"running"');
+  expect(calls()[2]).toContain('cmd="netstat -lnt"');
+});

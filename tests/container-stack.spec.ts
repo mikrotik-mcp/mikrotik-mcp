@@ -163,3 +163,26 @@ test("logs are read by topic, filtered, and limited to the newest lines", async 
   command.mockResolvedValue("");
   expect(await run("get_container_logs", {})).toContain("A container logs only with logging=yes");
 });
+
+test("only confirmed lifecycle flags permit a staged repull", async () => {
+  const args = { name: "app", file: "disk/app.tar", apply: true, stop: true };
+  command.mockImplementation(router({ containers: "0 X name=app mountlists=data" }));
+  expect(await run("upgrade_container_image", args)).toContain("not confirmed");
+  expect(command).toHaveBeenCalledTimes(1);
+  command
+    .mockResolvedValueOnce("0 S name=app mountlists=data")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("ok")
+    .mockResolvedValueOnce("");
+  expect(await run("upgrade_container_image", args)).toContain("status stopped");
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    '/container repull [find name="app"] file=disk/app.tar',
+  );
+});
+test("binary checksum returns only verified range metadata", async () => {
+  command.mockResolvedValueOnce(`10 ${"a".repeat(128)}`).mockResolvedValueOnce("sensitive");
+  const args = { file: "app.tar", offset: 30, bytes: 10 };
+  expect(await run("checksum_container_archive", args)).toContain("offset=30 bytes=10 sha512=");
+  expect(command.mock.calls[0][0]).toContain("offset=30 chunk-size=10 as-value");
+  expect(await run("checksum_container_archive", args)).not.toContain("sensitive");
+});

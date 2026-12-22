@@ -10,6 +10,11 @@
     "tag_filter": {
       "type": "string"
     },
+    "flag_filter": {
+      "description": "Exact lifecycle flag on newer RouterOS versions",
+      "type": "string",
+      "enum": ["running", "stopped"]
+    },
     "status_filter": {
       "description": "Legacy status regex; newer releases may expose flags instead",
       "type": "string"

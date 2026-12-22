@@ -5,9 +5,22 @@ description: "The steps around the basic container tools: read container logs, u
 
 ## Tools
 
+- [Checksum a staged container archive range](#checksum_container_archive)
 - [Read Container Logs](#get_container_logs)
 - [Upgrade a Container's Image](#upgrade_container_image)
 - [Deploy Containers From One Description](#deploy_container_stack)
+
+## checksum_container_archive
+
+**Checksum a staged container archive range** · Risk: **read**
+
+Read only a SHA-512 checksum and byte count for a bounded binary range on RouterOS. No file contents transferred. A sampled range does not verify the whole image.
+
+| Parameter | Required | Definition                                                                                                                     |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `file`    | Yes      | `{"type":"string","maxLength":240,"pattern":"^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz\|\\.xz\|\\.zst)?\|tgz)$"}` |
+| `offset`  | Yes      | `{"default":0,"type":"integer","minimum":0,"maximum":2147483647}`                                                              |
+| `bytes`   | Yes      | `{"default":32768,"type":"integer","minimum":1,"maximum":32768}`                                                               |
 
 ## get_container_logs
 
@@ -26,12 +39,13 @@ Reads what containers wrote to the RouterOS log. A container's output reaches th
 
 Pulls the newest image for an existing container and keeps its settings (`/container repull`). The container must be stopped; pass `stop=true` to stop it first. What survives: everything in the container's MOUNTS, its env list and its settings. What is LOST: files the container wrote inside its own root directory, because the image is unpacked again. So a container with no mount is refused unless you pass `accept_data_loss=true`. DEFAULTS TO A DRY RUN (`apply=false`) that shows the image, the mounts that protect data, and the steps. The pull runs in the background: check `get_container` until the status is `stopped`, then `start_container`. On a RouterOS version without `repull`, the tool says so and changes nothing.
 
-| Parameter          | Required | Definition                                                                              |
-| ------------------ | -------- | --------------------------------------------------------------------------------------- |
-| `name`             | Yes      | Container name `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"}`        |
-| `stop`             | Yes      | Stop the container first when it runs `{"default":false,"type":"boolean"}`              |
-| `accept_data_loss` | Yes      | Allow the upgrade of a container that has no mount `{"default":false,"type":"boolean"}` |
-| `apply`            | Yes      | false = show the plan; true = upgrade `{"default":false,"type":"boolean"}`              |
+| Parameter          | Required | Definition                                                                                                                                                                                     |
+| ------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`             | Yes      | Container name `{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$"}`                                                                                                               |
+| `file`             | No       | Repull a staged local image archive instead of the remote image `{"type":"string","maxLength":240,"pattern":"^(?:[\\w-][\\w.-]*\\/)*[\\w-][\\w.-]*\\.(?:tar(?:\\.gz\|\\.xz\|\\.zst)?\|tgz)$"}` |
+| `stop`             | Yes      | Stop the container first when it runs `{"default":false,"type":"boolean"}`                                                                                                                     |
+| `accept_data_loss` | Yes      | Allow the upgrade of a container that has no mount `{"default":false,"type":"boolean"}`                                                                                                        |
+| `apply`            | Yes      | false = show the plan; true = upgrade `{"default":false,"type":"boolean"}`                                                                                                                     |
 
 ## deploy_container_stack
 

@@ -2781,7 +2781,12 @@
       "group": "System & Ops",
       "description": "The steps around the basic container tools: read container logs, upgrade an image and keep the data in its mounts, and deploy several containers from one description.",
       "alwaysOn": false,
-      "tools": ["get_container_logs", "upgrade_container_image", "deploy_container_stack"]
+      "tools": [
+        "checksum_container_archive",
+        "get_container_logs",
+        "upgrade_container_image",
+        "deploy_container_stack"
+      ]
     },
     {
       "slug": "safe-mode",
@@ -15276,6 +15281,14 @@
         "deviceMode": "container",
         "minVersion": "7.0"
       },
+      "ui": null
+    },
+    {
+      "name": "checksum_container_archive",
+      "module": "container-stack",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
       "ui": null
     },
     {

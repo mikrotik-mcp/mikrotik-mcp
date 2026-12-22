@@ -53,6 +53,7 @@ const SETTINGS = {
   interface: textValue
     .optional()
     .describe("VETH interface(s); verify target syntax and image interface names"),
+  layer_dir: textValue.optional().describe("Layer directory for this container only"),
   root_dir: textValue
     .optional()
     .describe("Dedicated root path on appropriate storage, not internal flash"),
@@ -88,6 +89,7 @@ const SETTINGS = {
 };
 const fields = {
   interface: "interface",
+  layer_dir: "layer-dir",
   root_dir: "root-dir",
   env: "env",
   envlists: "envlists",
@@ -133,11 +135,12 @@ const diagnostics = {
   uptime: "uptime",
   architecture: "uname -m",
   utc: "date -u",
+  listeners: "netstat -lnt",
   storage: "df -h /",
 } as const;
 const diagnosticInput = {
   ...IDENTITY,
-  diagnostic: z.enum(["uptime", "architecture", "utc", "storage"]),
+  diagnostic: z.enum(["uptime", "architecture", "utc", "storage", "listeners"]),
   confirm: z.boolean(),
 };
 
@@ -235,17 +238,14 @@ const deviceTools: ToolModule = [
     title: "Run a fixed diagnostic inside a container",
     annotations: DANGEROUS,
     description:
-      "Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.",
+      "Run one bounded noninteractive diagnostic (uptime, architecture, UTC clock, TCP listeners or root disk space) in an approved running container with /container shell no-sh. Select one ID, name or tag. No arbitrary commands, arguments, file access or environment dumps. Only use trusted images. The selected program must exist in the image.",
     inputSchema: diagnosticInput,
     async handler(input, ctx) {
       const a = z.object(diagnosticInput).strict().parse(input);
       if (!a.confirm) return "Error: Confirm the container and diagnostic.";
       const id = await target(a, ctx);
-      const running = new Cmd("/container print count-only where")
-        .set(".id", id)
-        .raw("and")
-        .set("status", "running");
-      if ((await containerRead(running.build(), ctx)).trim() !== "1")
+      const running = `{ :local c [/container get ${id}]; :if ((($c->"status")="running") || (($c->"running")=true) || (($c->".running")=true)) do={:put 1} else={:put 0} }`;
+      if ((await containerRead(running, ctx)).trim() !== "1")
         return "Error: Select one running container.";
       const cmd = new Cmd("/container shell")
         .raw(id)
@@ -282,17 +282,20 @@ const deviceTools: ToolModule = [
     title: "Create a Container VETH Interface",
     annotations: WRITE,
     description:
-      "Create a standalone virtual Ethernet interface (/interface veth add) with static container-side IP addresses and optional default gateways. Use add_bridge_port to attach it to an existing bridge.",
+      "Create a standalone virtual Ethernet interface (/interface veth add) with optional static container-side IP addresses and optional default gateways. Use add_bridge_port to attach it to an existing bridge.",
     inputSchema: {
       name: interfaceName("VETH interface name (no whitespace, e.g. 'veth1')"),
       address: z
         .union([vethAddress, z.array(vethAddress).min(1)])
+        .optional()
         .describe("Container IP with prefix, or a list of IPv4/IPv6 addresses with prefixes"),
       gateway: z.ipv4().optional().describe("IPv4 gateway inside the container"),
       gateway6: z.ipv6().optional().describe("IPv6 gateway inside the container"),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
+      if (!a.address && (a.gateway || a.gateway6))
+        throw new Error("Provide an address before a gateway.");
       const count = await containerRead(
         new Cmd("/interface print count-only where").set("name", a.name).build(),
         ctx,
@@ -301,7 +304,7 @@ const deviceTools: ToolModule = [
         throw new Error("Interface name already exists or uniqueness could not be verified.");
       const cmd = new Cmd("/interface veth add")
         .set("name", a.name)
-        .set("address", Array.isArray(a.address) ? a.address.join(",") : a.address)
+        .opt("address", Array.isArray(a.address) ? a.address.join(",") : a.address)
         .opt("gateway", a.gateway)
         .opt("gateway6", a.gateway6)
         .opt("comment", a.comment);
@@ -349,6 +352,10 @@ const deviceTools: ToolModule = [
         .optional()
         .describe("RouterOS name regex, escaped as a command value"),
       tag_filter: z.string().optional(),
+      flag_filter: z
+        .enum(["running", "stopped"])
+        .optional()
+        .describe("Exact lifecycle flag on newer RouterOS versions"),
       status_filter: z
         .string()
         .optional()
@@ -365,6 +372,7 @@ const deviceTools: ToolModule = [
       }).filter(([, v]) => v !== undefined);
       if (filters.length) cmd.raw("where");
       for (const [key, value] of filters) cmd.raw(`${key}~${quoteValue(value as string)}`);
+      if (a.flag_filter) cmd.raw(filters.length ? "and" : "where").set(a.flag_filter, "yes");
       const result = await containerRead(cmd.build(), ctx);
       return result.trim()
         ? `CONTAINERS:\n\n${redactContainerText(result)}`
