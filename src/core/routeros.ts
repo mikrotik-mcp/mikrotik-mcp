@@ -517,3 +517,8 @@ export function indicatesFailure(text: string): boolean {
   const firstLine = text.trimStart().split("\n", 1)[0] ?? "";
   return /^(?:Failed\b|Error:)/.test(firstLine) || /\(line \d+ column \d+\)/.test(text);
 }
+
+/** Match diagnostics on their own lines, never words inside an exported property. */
+export function invalidExport(body: string): boolean {
+  return isEmpty(body) || hasConsoleError(body) || /^\s*#\s*error exporting/im.test(body);
+}

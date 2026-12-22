@@ -19,7 +19,7 @@ import type { ToolContext } from "../core/context";
 import { diffLines } from "../core/diff";
 import { DANGEROUS, READ, WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, menuPath, logSince } from "../core/routeros";
+import { Cmd, invalidExport, isEmpty, looksLikeError, menuPath, logSince } from "../core/routeros";
 import { resolveDeviceName, getDevice } from "../core/runtime";
 import { DEFAULT_SNAPSHOT_DB } from "../config";
 import { noteDriftResult } from "../drift/alert";
@@ -53,7 +53,7 @@ async function runExport(
   opts: { section?: string; terse: boolean; showSensitive: boolean },
 ): Promise<string> {
   const body = await executeMikrotikCommand(buildExport(opts), ctx);
-  if (isEmpty(body) || looksLikeError(body)) {
+  if (invalidExport(body)) {
     throw new Error(`device returned no usable export: ${body.trim() || "(empty)"}`);
   }
   return body;

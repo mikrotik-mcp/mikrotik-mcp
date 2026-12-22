@@ -8,6 +8,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { buildExportCommand } from "../../src/backups/create";
 import { deviceSlug } from "../../src/core/slug";
+import { invalidExport } from "../../src/core/routeros";
 import { safeName } from "../../src/backups/vault";
 
 describe("deviceSlug", () => {
@@ -51,4 +52,15 @@ describe("buildExportCommand", () => {
       "/export verbose terse show-sensitive",
     );
   });
+});
+
+test("rejects incomplete exports, not script output", () => {
+  expect(invalidExport('/system script\nadd source=":put \\"Last failure: test\\""')).toBe(false);
+  for (const body of [
+    " ",
+    "failure: denied",
+    "/system script\nsyntax error (line 1 column 2)",
+    "/ip address\n#error exporting /system script",
+  ])
+    expect(invalidExport(body)).toBe(true);
 });

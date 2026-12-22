@@ -15,7 +15,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { diffLines } from "../core/diff";
 import { READ, WRITE, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { isEmpty, looksLikeError, Cmd, menuPath } from "../core/routeros";
+import { invalidExport, Cmd, menuPath } from "../core/routeros";
 import { resolveDeviceName } from "../core/runtime";
 import { DEFAULT_SNAPSHOT_DB } from "../config";
 import { contentSha, countLines, normalizeExport, parseExportMeta } from "../snapshots/format";
@@ -56,7 +56,7 @@ async function liveExport(
   opts: { section?: string; terse: boolean; showSensitive: boolean },
 ): Promise<string> {
   const body = await executeMikrotikCommand(exportCommand(opts), ctx);
-  if (isEmpty(body) || looksLikeError(body)) {
+  if (invalidExport(body)) {
     throw new Error(`device returned no usable export: ${body.trim() || "(empty)"}`);
   }
   return body;

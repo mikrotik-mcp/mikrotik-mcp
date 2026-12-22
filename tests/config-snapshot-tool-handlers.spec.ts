@@ -163,3 +163,13 @@ test("local snapshot deletion reports an exact count without device access", asy
   expect(rows.size).toBe(0);
   expect(mocks.command).not.toHaveBeenCalled();
 });
+
+test.each([undefined, "system script"])(
+  "preserves script literals in %s export",
+  async (section) => {
+    const body = String.raw`/system script add name=test source=":put \"Last failure: test\"; :put \"syntax error\""`;
+    mocks.command.mockResolvedValueOnce(body);
+    await call("capture_config_snapshot", { section, force: true });
+    expect(store.insert).toHaveBeenCalledWith(expect.objectContaining({ body }));
+  },
+);

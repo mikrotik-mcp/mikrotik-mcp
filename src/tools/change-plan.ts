@@ -19,7 +19,7 @@ import type { ToolContext } from "../core/context";
 import { diffLines } from "../core/diff";
 import { DANGEROUS, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError } from "../core/routeros";
+import { invalidExport, looksLikeError } from "../core/routeros";
 import { getDevice, resolveDeviceName } from "../core/runtime";
 import { captureSnapshot } from "../snapshots/capture";
 import { normalizeExport } from "../snapshots/format";
@@ -41,7 +41,7 @@ export const REVERT_SETTLE_MS = 2_000;
  */
 async function exportConfig(readCtx: ToolContext): Promise<string> {
   const body = await executeMikrotikCommand("/export terse", readCtx);
-  if (looksLikeError(body) || !/^\/[a-z]/m.test(body)) {
+  if (invalidExport(body) || !/^\/[a-z]/m.test(body)) {
     throw new Error("could not read `/export terse` from the device");
   }
   return normalizeExport(body);

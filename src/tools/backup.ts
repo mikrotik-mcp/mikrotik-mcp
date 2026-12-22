@@ -18,6 +18,7 @@ import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
   Cmd,
+  invalidExport,
   isEmpty,
   looksLikeError,
   quoted,
@@ -248,7 +249,7 @@ export const backupTools: ToolModule = [
         cmd.raw(!a.hide_sensitive ? "show-sensitive" : null);
         // No file= parameter — output goes to stdout.
         const body = await executeMikrotikCommand(cmd.build(), ctx);
-        if (isEmpty(body) || looksLikeError(body)) {
+        if (invalidExport(body)) {
           return `Failed to create export: ${body}`;
         }
         const device = resolveDeviceName(ctx.device);
@@ -323,7 +324,7 @@ export const backupTools: ToolModule = [
         cmd.raw(a.compact ? "compact" : null);
         // No file= parameter — output goes to stdout.
         const body = await executeMikrotikCommand(cmd.build(), ctx);
-        if (isEmpty(body) || looksLikeError(body)) {
+        if (invalidExport(body)) {
           return `Failed to export section: ${body}`;
         }
         const device = resolveDeviceName(ctx.device);

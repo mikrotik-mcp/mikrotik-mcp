@@ -6,7 +6,7 @@
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { deviceDateStamp } from "../core/datestamp";
-import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
+import { Cmd, invalidExport } from "../core/routeros";
 import { resolveDeviceName } from "../core/runtime";
 import { deviceSlug } from "../core/slug";
 import { writeBackup } from "./vault";
@@ -65,7 +65,7 @@ export async function createLocalBackup(
 ): Promise<CreateResult> {
   const device = resolveDeviceName(ctx.device);
   const body = await executeMikrotikCommand(buildExportCommand(opts), ctx);
-  if (isEmpty(body) || looksLikeError(body)) {
+  if (invalidExport(body)) {
     return { ok: false, device, error: body.trim() || "(empty export)" };
   }
   const stamp = await deviceDateStamp(ctx);
