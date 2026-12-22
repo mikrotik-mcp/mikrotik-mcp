@@ -9,6 +9,8 @@
   <a href="https://glama.ai/mcp/servers/mikrotik-mcp/mikrotik-mcp"><img alt="MikroTik MCP on Glama" src="https://img.shields.io/badge/Glama-MCP%20listing-7C3AED.svg" /></a>
 </div>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-mikrotik-mcp-mikrotik-mcp-5d1d19a6/badge.svg)](https://www.tensorblock.co/mcp/servers/github-mikrotik-mcp-mikrotik-mcp-5d1d19a6)
+
 **MikroTik MCP** connects Claude, Codex and other MCP clients to one or more MikroTik routers. Inspect the network, investigate a connection, preview changes and verify the result. The server runs on **Bun** and uses SSH by default; no agent is required on the router.
 
 **[Documentation website →](https://mikrotik-mcp.usestrict.dev/docs)** · [Getting started](https://mikrotik-mcp.usestrict.dev/docs/guides/getting-started) · [AI installation prompt](https://mikrotik-mcp.usestrict.dev/docs/guides/installation-assistant) · [Tool reference](https://mikrotik-mcp.usestrict.dev/docs/reference) · [Central Proxy Portal](https://mikrotik-mcp.usestrict.dev/docs/guides/proxy-portal)
