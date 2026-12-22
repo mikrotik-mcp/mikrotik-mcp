@@ -7671,6 +7671,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "terse": {
+            "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
+            "type": "boolean"
+          },
           "type_filter": {
             "description": "RouterOS interface type, e.g. 'ether', 'bridge'",
             "type": "string",
@@ -15643,6 +15647,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "terse": {
+            "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
+            "type": "boolean"
+          },
           "dst_filter": {
             "type": "string"
           },
@@ -40603,7 +40611,12 @@
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {},
+        "properties": {
+          "terse": {
+            "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
+            "type": "boolean"
+          }
+        },
         "additionalProperties": false
       }
     },
@@ -48225,6 +48238,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "count_only": {
+            "description": "Count all matches on the router without transferring messages. Ignores limit.",
+            "type": "boolean"
+          },
           "topics": {
             "type": "string"
           },
@@ -50864,6 +50881,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "terse": {
+            "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
+            "type": "boolean"
+          },
           "name_filter": {
             "description": "RouterOS name regex, escaped as a command value",
             "type": "string"

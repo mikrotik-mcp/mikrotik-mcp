@@ -1,5 +1,6 @@
 /** IP routing table — `/ip route`. */
 import { routeDistance, unsetProperties } from "../core/schema";
+import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import { getCapabilities } from "../core/capability-cache";
 import { executeMikrotikCommand } from "../core/connector";
@@ -196,6 +197,7 @@ export const routeTools: ToolModule = [
       "use get_route_statistics; for IPv6 use list_ipv6_routes. " +
       "Returns all matching route entries.",
     inputSchema: {
+      terse,
       dst_filter: z.string().optional(),
       gateway_filter: z.string().optional(),
       routing_table_filter: z
@@ -226,6 +228,7 @@ export const routeTools: ToolModule = [
       if (a.dynamic_only) filters.push("dynamic=yes");
       if (a.static_only) filters.push("static=yes");
 
+      if (a.terse) return tersePrint("/ip route", whereClause(filters), ctx);
       const result = await executeMikrotikCommand(`/ip route print${whereClause(filters)}`, ctx);
       return isEmpty(result) ? "No routes found matching the criteria." : `ROUTES:\n\n${result}`;
     },

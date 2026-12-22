@@ -3,6 +3,10 @@
   "title": "get_logs",
   "type": "object",
   "properties": {
+    "count_only": {
+      "description": "Count all matches on the router without transferring messages. Ignores limit.",
+      "type": "boolean"
+    },
     "topics": {
       "type": "string"
     },

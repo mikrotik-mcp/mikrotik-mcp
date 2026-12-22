@@ -68,7 +68,9 @@ No tool-specific parameters.
 
 Read hardware health sensor values (`/system health print`) — PSU voltage, CPU/board temperature, and fan speed. Not all models expose sensors; returns a 'no sensors available' message for those. For CPU load and memory usage use `get_system_resources`; for board model and serial number use `get_routerboard`.
 
-No tool-specific parameters.
+| Parameter | Required | Definition                                                                                            |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `terse`   | No       | Return redacted native terse layout for the first 100 matches, capped at 16 KiB. `{"type":"boolean"}` |
 
 ## get_routerboard
 

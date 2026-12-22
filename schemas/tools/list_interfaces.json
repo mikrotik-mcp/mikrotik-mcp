@@ -3,6 +3,10 @@
   "title": "list_interfaces",
   "type": "object",
   "properties": {
+    "terse": {
+      "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
+      "type": "boolean"
+    },
     "type_filter": {
       "description": "RouterOS interface type, e.g. 'ether', 'bridge'",
       "type": "string",

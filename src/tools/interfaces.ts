@@ -1,5 +1,6 @@
 import { unsetProperties, interfaceName, mtuBytes } from "../core/schema";
 /** Generic interfaces — `/interface`. */
+import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
@@ -42,6 +43,7 @@ export const interfaceTools: ToolModule = [
       "For a single interface's full property block use `get_interface`; to create type-specific interfaces use `create_vlan_interface`, `create_wireguard_interface`, or `create_wireless_interface`. " +
       "Returns name, type, MAC, MTU, and running/disabled state for each matched interface.",
     inputSchema: {
+      terse,
       type_filter: InterfaceType.optional().describe(
         "RouterOS interface type, e.g. 'ether', 'bridge'",
       ),
@@ -66,6 +68,7 @@ export const interfaceTools: ToolModule = [
       if (a.running_only) filters.push("running=yes");
       if (a.disabled_only) filters.push("disabled=yes");
 
+      if (a.terse) return tersePrint("/interface", whereClause(filters), ctx, a.show_ids);
       const cmd = new Cmd("/interface print");
       if (a.detail) cmd.raw("detail");
       if (a.show_ids) cmd.raw("show-ids");

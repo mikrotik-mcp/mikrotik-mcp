@@ -22,16 +22,17 @@ description: "Log retrieval, search, statistics and export (`/log`)."
 
 Fetch RouterOS log entries (`/log print`) with any combination of topic, severity, message, prefix, time, and action filters — the general-purpose log reader for arbitrary filter combinations. For a single severity level use `get_logs_by_severity`; for a single named facility use `get_logs_by_topic`; for full-text message search use `search_logs`; for security-keyword presets spanning multiple topics use `get_security_logs`; for login/reboot/config events use `get_system_events`. `print_as`: `value` (default) and `terse` give one line for each entry (time, topics, message); `detail` gives each entry as key=value lines. `limit` keeps the N most recent ENTRIES. `time_filter` is a RouterOS duration string (e.g. `1h`, `30m`, `2d`); `topics` accepts comma-separated RouterOS topic names (e.g. `system,firewall`).
 
-| Parameter        | Required | Definition                                                              |
-| ---------------- | -------- | ----------------------------------------------------------------------- |
-| `topics`         | No       | `{"type":"string"}`                                                     |
-| `action`         | No       | `{"type":"string"}`                                                     |
-| `time_filter`    | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}`      |
-| `message_filter` | No       | `{"type":"string"}`                                                     |
-| `prefix_filter`  | No       | `{"type":"string"}`                                                     |
-| `limit`          | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`             |
-| `follow`         | Yes      | `{"default":false,"type":"boolean"}`                                    |
-| `print_as`       | Yes      | `{"default":"value","type":"string","enum":["value","detail","terse"]}` |
+| Parameter        | Required | Definition                                                                                         |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `count_only`     | No       | Count all matches on the router without transferring messages. Ignores limit. `{"type":"boolean"}` |
+| `topics`         | No       | `{"type":"string"}`                                                                                |
+| `action`         | No       | `{"type":"string"}`                                                                                |
+| `time_filter`    | No       | `{"type":"string","pattern":"^\\d+(?:[wdhms](?:\\d+[wdhms])*)?$"}`                                 |
+| `message_filter` | No       | `{"type":"string"}`                                                                                |
+| `prefix_filter`  | No       | `{"type":"string"}`                                                                                |
+| `limit`          | No       | `{"type":"integer","minimum":1,"maximum":9007199254740991}`                                        |
+| `follow`         | Yes      | `{"default":false,"type":"boolean"}`                                                               |
+| `print_as`       | Yes      | `{"default":"value","type":"string","enum":["value","detail","terse"]}`                            |
 
 ## get_logs_by_severity
 

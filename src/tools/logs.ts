@@ -19,6 +19,7 @@ const TIME_FILTER = z
   .regex(/^\d+(?:[wdhms](?:\d+[wdhms])*)?$/, "Use a RouterOS time such as 30m, 1h or 1d12h.");
 
 interface GetLogsOptions {
+  count_only?: boolean;
   topics?: string;
   action?: string;
   time_filter?: string;
@@ -31,7 +32,7 @@ interface GetLogsOptions {
 
 /** Shared log query used directly by `get_logs` and the convenience views. */
 async function runGetLogs(o: GetLogsOptions, ctx: ToolContext): Promise<string> {
-  const printAs = o.print_as ?? "value";
+  const printAs = o.count_only ? "count-only" : (o.print_as ?? "value");
   ctx.info(
     `Getting logs with filters: topics=${o.topics}, action=${o.action}, time=${o.time_filter}`,
   );
@@ -57,6 +58,11 @@ async function runGetLogs(o: GetLogsOptions, ctx: ToolContext): Promise<string> 
   if (o.time_filter) filters.push(logSince(o.time_filter));
 
   if (filters.length) cmd += ` where ${filters.join(" and ")}`;
+  if (o.count_only) {
+    if (o.follow) return "Error: count_only cannot follow a live stream.";
+    const count = (await executeMikrotikCommand(cmd, ctx)).trim();
+    return /^\d+$/.test(count) ? count : "Error: Invalid log count.";
+  }
   if (o.follow) cmd += " follow";
 
   const result = await executeMikrotikCommand(cmd, ctx);
@@ -117,6 +123,10 @@ export const logTools: ToolModule = [
       " `time_filter` is a RouterOS duration string (e.g. `1h`, `30m`, `2d`);" +
       " `topics` accepts comma-separated RouterOS topic names (e.g. `system,firewall`).",
     inputSchema: {
+      count_only: z
+        .boolean()
+        .optional()
+        .describe("Count all matches on the router without transferring messages. Ignores limit."),
       topics: z.string().optional(),
       action: z.string().optional(),
       time_filter: TIME_FILTER.optional(),
@@ -129,6 +139,7 @@ export const logTools: ToolModule = [
     async handler(a, ctx) {
       return runGetLogs(
         {
+          count_only: a.count_only,
           topics: a.topics,
           action: a.action,
           time_filter: a.time_filter,

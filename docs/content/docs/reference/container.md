@@ -123,13 +123,14 @@ Remove one VETH interface by exact name after its container has been removed. Ve
 
 Discover container .ids, exact names/tags and lifecycle status/flags. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.
 
-| Parameter       | Required | Definition                                                                                       |
-| --------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `name_filter`   | No       | RouterOS name regex, escaped as a command value `{"type":"string"}`                              |
-| `tag_filter`    | No       | `{"type":"string"}`                                                                              |
-| `flag_filter`   | No       | Exact lifecycle flag on newer RouterOS versions `{"type":"string","enum":["running","stopped"]}` |
-| `status_filter` | No       | Legacy status regex; newer releases may expose flags instead `{"type":"string"}`                 |
-| `detail`        | Yes      | `{"default":false,"type":"boolean"}`                                                             |
+| Parameter       | Required | Definition                                                                                            |
+| --------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `terse`         | No       | Return redacted native terse layout for the first 100 matches, capped at 16 KiB. `{"type":"boolean"}` |
+| `name_filter`   | No       | RouterOS name regex, escaped as a command value `{"type":"string"}`                                   |
+| `tag_filter`    | No       | `{"type":"string"}`                                                                                   |
+| `flag_filter`   | No       | Exact lifecycle flag on newer RouterOS versions `{"type":"string","enum":["running","stopped"]}`      |
+| `status_filter` | No       | Legacy status regex; newer releases may expose flags instead `{"type":"string"}`                      |
+| `detail`        | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
 
 ## count_container_file_references
 

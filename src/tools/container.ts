@@ -2,6 +2,7 @@
  * Container tools: exact, bounded target resolution; no implicit package/network
  * changes. Current CLI fields and explicit legacy aliases, never write-and-retry.
  */
+import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import { Cmd, quoted, quoteValue } from "../core/routeros";
 import { interfaceName } from "../core/schema";
@@ -347,6 +348,7 @@ const deviceTools: ToolModule = [
     description:
       "Discover container .ids, exact names/tags and lifecycle status/flags. Pull/start/stop are asynchronous; running is not application health. Sensitive env/command/config fields are masked. Use get_routeros_container_guide before changes.",
     inputSchema: {
+      terse,
       name_filter: z
         .string()
         .optional()
@@ -363,16 +365,16 @@ const deviceTools: ToolModule = [
       detail: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      const cmd = new Cmd("/container print");
-      if (a.detail) cmd.raw("detail");
-      const filters = Object.entries({
-        name: a.name_filter,
-        tag: a.tag_filter,
-        status: a.status_filter,
-      }).filter(([, v]) => v !== undefined);
-      if (filters.length) cmd.raw("where");
-      for (const [key, value] of filters) cmd.raw(`${key}~${quoteValue(value as string)}`);
-      if (a.flag_filter) cmd.raw(filters.length ? "and" : "where").set(a.flag_filter, "yes");
+      const filters: string[] = [];
+      if (a.name_filter !== undefined) filters.push(`name~${quoteValue(a.name_filter)}`);
+      if (a.tag_filter !== undefined) filters.push(`tag~${quoteValue(a.tag_filter)}`);
+      if (a.status_filter !== undefined) filters.push(`status~${quoteValue(a.status_filter)}`);
+      if (a.flag_filter) filters.push(`${a.flag_filter}=yes`);
+      const where = filters.length ? ` where ${filters.join(" and ")}` : "";
+      if (a.terse) return tersePrint("/container", where, ctx);
+      const cmd = new Cmd("/container print")
+        .raw(a.detail ? "detail" : undefined)
+        .raw(where.trim() || undefined);
       const result = await containerRead(cmd.build(), ctx);
       return result.trim()
         ? `CONTAINERS:\n\n${redactContainerText(result)}`

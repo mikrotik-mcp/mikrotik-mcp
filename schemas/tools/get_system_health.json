@@ -2,6 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "get_system_health",
   "type": "object",
-  "properties": {},
+  "properties": {
+    "terse": {
+      "description": "Return redacted native terse layout for the first 100 matches, capped at 16 KiB.",
+      "type": "boolean"
+    }
+  },
   "additionalProperties": false
 }

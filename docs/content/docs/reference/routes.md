@@ -49,17 +49,18 @@ Adds an IPv4 static route (`/ip route add`) to the routing table — use this to
 
 Lists IPv4 routes from `/ip route` with optional filters — the primary tool for inspecting what routes the router knows. `dst_filter` and `gateway_filter` do substring matching; `routing_table_filter` and `distance_filter` do exact matching; `active_only`/`disabled_only`/`dynamic_only`/`static_only` are boolean flags. For a table-scoped view of active routes use get_routing_table; for counts and summary stats use get_route_statistics; for IPv6 use list_ipv6_routes. Returns all matching route entries.
 
-| Parameter              | Required | Definition                                                        |
-| ---------------------- | -------- | ----------------------------------------------------------------- |
-| `dst_filter`           | No       | `{"type":"string"}`                                               |
-| `gateway_filter`       | No       | `{"type":"string"}`                                               |
-| `routing_table_filter` | No       | Exact policy-routing table name (RouterOS v7) `{"type":"string"}` |
-| `routing_mark_filter`  | No       | Deprecated alias for routing_table_filter `{"type":"string"}`     |
-| `distance_filter`      | No       | `{"type":"integer","minimum":1,"maximum":255}`                    |
-| `active_only`          | Yes      | `{"default":false,"type":"boolean"}`                              |
-| `disabled_only`        | Yes      | `{"default":false,"type":"boolean"}`                              |
-| `dynamic_only`         | Yes      | `{"default":false,"type":"boolean"}`                              |
-| `static_only`          | Yes      | `{"default":false,"type":"boolean"}`                              |
+| Parameter              | Required | Definition                                                                                            |
+| ---------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `terse`                | No       | Return redacted native terse layout for the first 100 matches, capped at 16 KiB. `{"type":"boolean"}` |
+| `dst_filter`           | No       | `{"type":"string"}`                                                                                   |
+| `gateway_filter`       | No       | `{"type":"string"}`                                                                                   |
+| `routing_table_filter` | No       | Exact policy-routing table name (RouterOS v7) `{"type":"string"}`                                     |
+| `routing_mark_filter`  | No       | Deprecated alias for routing_table_filter `{"type":"string"}`                                         |
+| `distance_filter`      | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                        |
+| `active_only`          | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
+| `disabled_only`        | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
+| `dynamic_only`         | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
+| `static_only`          | Yes      | `{"default":false,"type":"boolean"}`                                                                  |
 
 ## get_route
 

@@ -5,6 +5,7 @@
  * high-blast-radius lifecycle tools (reboot / shutdown), which require an
  * explicit `confirm=true` guard before they touch the device.
  */
+import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
 import { redactSecrets } from "../utils";
 import { executeMikrotikCommand } from "../core/connector";
@@ -94,7 +95,9 @@ export const systemTools: ToolModule = [
       "Not all models expose sensors; returns a 'no sensors available' message for those. " +
       "For CPU load and memory usage use `get_system_resources`; " +
       "for board model and serial number use `get_routerboard`.",
-    async handler(_a, ctx) {
+    inputSchema: { terse },
+    async handler(a, ctx) {
+      if (a.terse) return tersePrint("/system health", "", ctx);
       ctx.info("Getting system health");
       const result = await executeMikrotikCommand("/system health print", ctx);
       return isEmpty(result)
