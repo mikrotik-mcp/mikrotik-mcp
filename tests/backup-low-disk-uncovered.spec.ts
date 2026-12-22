@@ -42,10 +42,7 @@ test("low disk backup failure recommends local export without claiming a saved f
   const create = backupTools.find((entry) => entry.name === "create_backup");
   if (!create) throw new Error("create_backup missing");
   mocks.command.mockResolvedValueOnce("failure: not enough space");
-  const result = await create.handler(
-    { dont_encrypt: false, include_password: true },
-    ctx as never,
-  );
+  const result = await create.handler({ dont_encrypt: true, include_password: true }, ctx as never);
   expect(result).toContain("device disk is 96% used");
   expect(result).toContain("create_local_backup");
   expect(mocks.command.mock.calls[0][0]).toContain("backup_2026-10-24");

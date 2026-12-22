@@ -29,7 +29,7 @@
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
-import { WRITE, READ, defineTool, invokeCall } from "../core/registry";
+import { WRITE, READ, defineTool, invokeCall, withAuditReason } from "../core/registry";
 import type { RegisterableTool, ToolModule } from "../core/registry";
 import { buildToolIndex, cliToolForQuery, searchToolIndex } from "../core/tool-search";
 import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-search";
@@ -104,14 +104,16 @@ async function gateway(): Promise<GatewayState> {
   for (const mod of moduleCatalog) {
     for (const tool of mod.tools) {
       if (META_NAMES.has(tool.name)) continue;
-      byName.set(tool.name, tool);
+      // Standalone discovery has no bound server shape. Apply the same audit requirement.
+      const inputSchema = withAuditReason(tool.inputSchema, tool.annotations);
+      byName.set(tool.name, { ...tool, inputSchema });
       forIndex.push({
         name: tool.name,
         title: tool.title,
         description: tool.description,
         module: mod.slug,
         group: mod.group,
-        params: Object.keys(tool.inputSchema ?? {}),
+        params: Object.keys(inputSchema ?? {}),
       });
     }
   }

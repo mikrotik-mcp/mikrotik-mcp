@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { MikrotikConfigSchema } from "../src/config";
 import type { ToolContext } from "../src/core/context";
 import { getConfig, setConfig } from "../src/core/runtime";
+import { redactSecrets } from "../src/utils";
 import { backupTools } from "../src/tools/backup";
 
 const state = vi.hoisted(() => ({ low: false, downloaded: Buffer.from("backup-data") }));
@@ -65,14 +66,17 @@ test("backup creation confirms the file and reports a device-side failure", asyn
   command.mockImplementation(async (text) =>
     text.startsWith("/system backup save") ? "failure: no disk" : "",
   );
-  expect(await tool("create_backup").handler({ name: "fixture" }, ctx)).toContain(
-    "Failed to create backup: failure: no disk",
-  );
+  expect(
+    await tool("create_backup").handler({ dont_encrypt: true, name: "fixture" }, ctx),
+  ).toContain("Failed to create backup: failure: no disk");
 });
 
 test("low disk backup is downloaded to local vault and removed only after successful transfer", async () => {
   state.low = true;
-  const result = await tool("create_backup").handler({ name: "daily, home" }, ctx);
+  const result = await tool("create_backup").handler(
+    { dont_encrypt: true, name: "daily, home" },
+    ctx,
+  );
   expect(result).toContain("saved.backup");
   expect(download).toHaveBeenCalledWith(ctx.device, "daily, home.backup");
   expect(command.mock.calls.map(([text]) => text)).toContain(
@@ -81,7 +85,7 @@ test("low disk backup is downloaded to local vault and removed only after succes
 
   command.mockClear();
   download.mockRejectedValueOnce(new Error("SFTP refused"));
-  const failed = await tool("create_backup").handler({ name: "fixture" }, ctx);
+  const failed = await tool("create_backup").handler({ dont_encrypt: true, name: "fixture" }, ctx);
   expect(failed).toContain("SFTP refused");
   expect(command.mock.calls.some(([text]) => text.startsWith("/file remove"))).toBe(false);
 });
@@ -91,7 +95,7 @@ test("low disk backup reports the saved vault copy when the router declines clea
   command.mockImplementation(async (text) =>
     text.startsWith("/file remove") ? "failure: insufficient permissions" : "",
   );
-  const result = await tool("create_backup").handler({ name: "fixture" }, ctx);
+  const result = await tool("create_backup").handler({ dont_encrypt: true, name: "fixture" }, ctx);
   expect(result).toContain("local vault as 'saved.backup'");
   expect(result).toContain(
     "device cleanup could not be confirmed: failure: insufficient permissions",
@@ -229,4 +233,35 @@ test("a failed file listing or streamed export does not count as a backup", asyn
       ctx,
     ),
   ).toMatch(/fail|error/i);
+});
+
+test("encrypted backup resolves only dedicated secrets and never retries in plaintext", async () => {
+  const create = tool("create_backup");
+  const name = "protected";
+  const password_ref = "env:MIKROTIK_BACKUP_PASSWORD_FIXTURE";
+  vi.stubEnv("MIKROTIK_BACKUP_PASSWORD_FIXTURE", "");
+  try {
+    for (const args of [
+      { name },
+      { name, password_ref },
+      { name, password_ref, dont_encrypt: true },
+      { name, password_ref: "env:PATH" },
+    ]) {
+      expect(await create.handler(args, ctx)).toMatchObject({ isError: true });
+    }
+    expect(command).not.toHaveBeenCalled();
+    const secret = 'fixture secret"$';
+    vi.stubEnv("MIKROTIK_BACKUP_PASSWORD_FIXTURE", secret);
+    command.mockResolvedValueOnce(`failure: password=${secret}`);
+    const failed = await create.handler({ name, password_ref }, ctx);
+    expect(failed).not.toContain("fixture secret");
+    expect(command).toHaveBeenCalledTimes(1);
+    const cmd = command.mock.calls[0][0];
+    expect(cmd).toContain("encryption=aes-sha256 password=");
+    expect(cmd).not.toContain("dont-encrypt");
+    expect(redactSecrets(cmd)).not.toContain("fixture secret");
+    expect(await create.handler({ name, password_ref }, ctx)).toContain("successfully");
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

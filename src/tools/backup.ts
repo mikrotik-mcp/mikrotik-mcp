@@ -13,6 +13,7 @@ import {
   executeMikrotikCommand,
   uploadFileToDevice,
 } from "../core/connector";
+import { resolveSecret } from "../core/secret-ref";
 import { deviceDateStamp } from "../core/datestamp";
 import { WRITE, READ, defineTool, DANGEROUS } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -85,20 +86,57 @@ export const backupTools: ToolModule = [
     title: "Create System Backup",
     annotations: WRITE,
     description:
-      "Creates a binary system backup (`/system backup save`) — a full encrypted snapshot of all" +
+      "Creates a binary system backup (`/system backup save`) — a full snapshot of all" +
       " device configuration, suitable for disaster recovery and full-config restore. Unlike" +
       " `create_export` or `export_section` which produce human-readable text files, this produces" +
       " an opaque `.backup` binary that can only be applied via `restore_backup`. Name defaults to" +
       " `backup_<device-datetime>` if omitted; `dont_encrypt=true` skips encryption;" +
-      " `include_password=false` omits credentials from the snapshot. Returns file details of the" +
+      " otherwise supply password_ref pointing to a dedicated host secret. Binary backups contain sensitive configuration. Returns file details of the" +
       " created `.backup` file on success.",
     inputSchema: {
       name: z.string().optional(),
       dont_encrypt: z.boolean().default(false),
-      include_password: z.boolean().default(true),
+      password_ref: z
+        .string()
+        .regex(/^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$/)
+        .optional()
+        .describe(
+          "Dedicated MCP host environment reference, e.g. env:MIKROTIK_BACKUP_PASSWORD. Never send the value.",
+        ),
+      include_password: z
+        .boolean()
+        .default(true)
+        .describe(
+          "Binary backups include sensitive settings. Use a sanitized export to omit them.",
+        ),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
+      if (a.include_password === false)
+        return {
+          isError: true,
+          text: "Binary backups include sensitive settings. Use create_export to omit credentials.",
+        };
+      if (a.dont_encrypt && a.password_ref)
+        return { isError: true, text: "Cannot combine dont_encrypt and password_ref." };
+      let password: string | undefined;
+      if (!a.dont_encrypt) {
+        if (
+          !a.password_ref ||
+          !/^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$/.test(a.password_ref)
+        )
+          return {
+            isError: true,
+            text: "Encryption requires password_ref (env:MIKROTIK_BACKUP_PASSWORD). Nothing saved.",
+          };
+        try {
+          password = resolveSecret(a.password_ref);
+        } catch {
+          return { isError: true, text: "Backup password unavailable. Nothing saved." };
+        }
+        if (!password.trim() || password.includes("\0"))
+          return { isError: true, text: "Invalid backup password. Nothing saved." };
+      }
       // Default name uses the DEVICE's local date-time (Jalali in Tehran, else
       // Gregorian) — not the MCP host clock — so the filename matches the router.
       const name = a.name || `backup_${await deviceDateStamp(ctx)}`;
@@ -107,13 +145,21 @@ export const backupTools: ToolModule = [
       const disk = await checkDiskSpace(ctx);
 
       const cmd = new Cmd("/system backup save").set("name", name);
-      if (a.dont_encrypt) cmd.raw("dont-encrypt=yes");
-      else cmd.set("password", ""); // Empty password for encryption
-      if (!a.include_password) cmd.raw("password-file=no");
+      if (password !== undefined) cmd.set("encryption", "aes-sha256").set("password", password);
+      else cmd.raw("dont-encrypt=yes");
 
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-
-      if (!(result.includes("saved") || result.trim() === "")) {
+      let result: string;
+      try {
+        result = await executeMikrotikCommand(cmd.build(), ctx);
+      } catch {
+        return {
+          isError: true,
+          text: "Backup command failed. Check list_backups before retrying.",
+        };
+      }
+      if (looksLikeError(result) || !(result.includes("saved") || result.trim() === "")) {
+        if (password !== undefined)
+          result = "Encrypted backup failed. No unencrypted retry was attempted.";
         if (disk.low) {
           return (
             `Failed to create backup (device disk is ${disk.usedPct?.toFixed(0)}% used): ${result}\n\n` +

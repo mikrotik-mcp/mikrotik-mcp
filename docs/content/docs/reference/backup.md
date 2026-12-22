@@ -38,14 +38,15 @@ List files and directories of any type on the router, including USB and containe
 
 **Create System Backup** · Risk: **write**
 
-Creates a binary system backup (`/system backup save`) — a full encrypted snapshot of all device configuration, suitable for disaster recovery and full-config restore. Unlike `create_export` or `export_section` which produce human-readable text files, this produces an opaque `.backup` binary that can only be applied via `restore_backup`. Name defaults to `backup_<device-datetime>` if omitted; `dont_encrypt=true` skips encryption; `include_password=false` omits credentials from the snapshot. Returns file details of the created `.backup` file on success.
+Creates a binary system backup (`/system backup save`) — a full snapshot of all device configuration, suitable for disaster recovery and full-config restore. Unlike `create_export` or `export_section` which produce human-readable text files, this produces an opaque `.backup` binary that can only be applied via `restore_backup`. Name defaults to `backup_<device-datetime>` if omitted; `dont_encrypt=true` skips encryption; otherwise supply password_ref pointing to a dedicated host secret. Binary backups contain sensitive configuration. Returns file details of the created `.backup` file on success.
 
-| Parameter          | Required | Definition                           |
-| ------------------ | -------- | ------------------------------------ |
-| `name`             | No       | `{"type":"string"}`                  |
-| `dont_encrypt`     | Yes      | `{"default":false,"type":"boolean"}` |
-| `include_password` | Yes      | `{"default":true,"type":"boolean"}`  |
-| `comment`          | No       | `{"type":"string"}`                  |
+| Parameter          | Required | Definition                                                                                                                                                                        |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`             | No       | `{"type":"string"}`                                                                                                                                                               |
+| `dont_encrypt`     | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                              |
+| `password_ref`     | No       | Dedicated MCP host environment reference, e.g. env:MIKROTIK_BACKUP_PASSWORD. Never send the value. `{"type":"string","pattern":"^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$"}` |
+| `include_password` | Yes      | Binary backups include sensitive settings. Use a sanitized export to omit them. `{"default":true,"type":"boolean"}`                                                               |
+| `comment`          | No       | `{"type":"string"}`                                                                                                                                                               |
 
 ## list_backups
 

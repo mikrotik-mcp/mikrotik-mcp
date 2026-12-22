@@ -20,6 +20,7 @@ import { PINNED_TOOLS, unreachableToolHint } from "../src/core/registry";
 import { getConfig, setConfig } from "../src/core/runtime";
 import { recordToolCall } from "../src/observability/recorder";
 import { createServer } from "../src/server";
+import { toolGatewayTools } from "../src/tools/tool-gateway";
 import { moduleCatalog } from "../src/tools/index";
 
 vi.mock("../src/core/connector", () => ({
@@ -298,6 +299,20 @@ describe("(c) invoke_tool reaches every tool, with the direct-call pipeline", ()
 });
 
 describe("(d) one schema per tool", () => {
+  test("standalone transaction discovery includes every required runtime input without committing", async () => {
+    const { list } = await connect();
+    const runtime = (await list()).find((t) => t.name === "commit_transaction")!.inputSchema;
+    const describe = toolGatewayTools.find((t) => t.name === "describe_tool")!;
+    const out = await describe.handler(
+      { name: "commit_transaction" },
+      { info: vi.fn(), error: vi.fn() },
+    );
+    expect(typeof out).toBe("string");
+    expect(out).toContain("reason (required, text)");
+    expect(describedSchema(out as string)).toMatchObject({ required: runtime.required });
+    expect(executeMikrotikCommand).not.toHaveBeenCalled();
+  });
+
   test("describe_tool returns exactly the tools/list schema, for every tool", async () => {
     const { list, call } = await connect();
     const different: string[] = [];

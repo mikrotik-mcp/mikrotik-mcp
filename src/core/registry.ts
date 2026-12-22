@@ -513,6 +513,22 @@ function htmlEscapedArgument(args: Record<string, unknown>): string | undefined 
   return undefined;
 }
 
+export function withAuditReason(
+  shape: ZodRawShape | undefined,
+  annotations: ToolAnnotations,
+): ZodRawShape | undefined {
+  if (riskOf(annotations) !== "DANGEROUS") return shape;
+  return {
+    ...shape,
+    reason: z
+      .string()
+      .describe(
+        "Your rationale for performing this high-impact action — explain in one concise " +
+          "sentence why this operation is necessary. Logged for audit and accountability.",
+      ),
+  };
+}
+
 export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): RegisterableTool {
   return {
     name: def.name,
@@ -574,22 +590,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
       const gate = gatingDecision(def.requires, multiDevice);
       if (gate.hide) return; // `filter` mode, single device, known unsupported
 
-      // For DANGEROUS (high-blast-radius, non-repeatable) tools, inject a
-      // required `reason` field so the model must explain *why* it chose this
-      // action. Peeled off before the handler runs and logged as an audit trail
-      // in the observability dashboard.
-      const requiresReason = risk === "DANGEROUS";
-      if (requiresReason) {
-        inputSchema = {
-          ...inputSchema,
-          reason: z
-            .string()
-            .describe(
-              "Your rationale for performing this high-impact action — explain in one concise " +
-                "sentence why this operation is necessary. Logged for audit and accountability.",
-            ),
-        };
-      }
+      inputSchema = withAuditReason(inputSchema, def.annotations);
       const execute = async (
         args: Record<string, unknown>,
         ctx: ToolContext,

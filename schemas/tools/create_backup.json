@@ -10,8 +10,14 @@
       "default": false,
       "type": "boolean"
     },
+    "password_ref": {
+      "description": "Dedicated MCP host environment reference, e.g. env:MIKROTIK_BACKUP_PASSWORD. Never send the value.",
+      "type": "string",
+      "pattern": "^env:MIKROTIK_BACKUP_PASSWORD(?:_[A-Z0-9_]+)?$"
+    },
     "include_password": {
       "default": true,
+      "description": "Binary backups include sensitive settings. Use a sanitized export to omit them.",
       "type": "boolean"
     },
     "comment": {
