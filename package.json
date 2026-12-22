@@ -117,7 +117,7 @@
     "@tikoci/centrs": "^0.1.10",
     "@toon-format/toon": "4.4.0",
     "cobe": "^2.2.1",
-    "figlet": "^1.13.1",
+    "figlet": "1.13.0",
     "gradient-string": "^3.0.0",
     "hash-wasm": "4.13.0",
     "ipaddr.js": "^2.5.0",
