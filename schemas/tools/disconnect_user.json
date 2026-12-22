@@ -4,9 +4,18 @@
   "type": "object",
   "properties": {
     "user_id": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^\\*[0-9a-f]+$"
+    },
+    "expected_address": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expected_when": {
+      "type": "string",
+      "minLength": 1
     }
   },
-  "required": ["user_id"],
+  "required": ["user_id", "expected_address", "expected_when"],
   "additionalProperties": false
 }

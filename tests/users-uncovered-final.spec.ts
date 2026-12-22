@@ -4,6 +4,10 @@ import { userTools } from "../src/tools/users";
 
 const command = vi.hoisted(() => vi.fn<(text: string) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+vi.mock("../src/core/runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/core/runtime")>()),
+  getDevice: () => ({ username: "admin" }),
+}));
 const ctx: ToolContext = { device: "fixture", info: vi.fn(), error: vi.fn() };
 const run = (name: string, args: Record<string, unknown> = {}) => {
   const tool = userTools.find((entry) => entry.name === name);
@@ -42,11 +46,26 @@ test("group creation validates policies and verifies by returned id or name", as
 
 test("active sessions, disconnection and export report router responses", async () => {
   expect(await run("get_active_users")).toContain("No active users");
-  command.mockResolvedValueOnce("0 name=ops");
-  expect(await run("get_active_users")).toContain("0 name=ops");
+  command.mockResolvedValueOnce(
+    " .id=*A name=ops address=192.0.2.1 via=ssh when=2026-01-01 12:00:00\n.id=*B name=ops address=192.0.2.2 via=ssh when=2026-01-01 12:01:00",
+  );
+  expect(await run("get_active_users")).toContain(".id=*B name=ops");
+  const args = {
+    user_id: "*A",
+    expected_address: "192.0.2.1",
+    expected_when: "2026-01-01 12:00:00",
+  };
   command.mockResolvedValueOnce("failure: denied");
-  expect(await run("disconnect_user", { user_id: "*A" })).toContain("Failed to disconnect");
-  expect(await run("disconnect_user", { user_id: "*A" })).toContain("disconnected successfully");
+  expect(await run("disconnect_user", args)).toMatchObject({ isError: true });
+  for (const status of ["missing", "changed", "protected"]) {
+    command.mockResolvedValueOnce(status);
+    expect(await run("disconnect_user", args)).toContain("Skipped");
+  }
+  command.mockResolvedValueOnce("removed");
+  expect(await run("disconnect_user", args)).toContain("disconnected successfully");
+  const script = command.mock.calls.at(-1)![0];
+  for (const value of [...Object.values(args), "admin", '/user active remove ($row->".id")'])
+    expect(script).toContain(value);
   expect(await run("export_user_config")).toContain("user_config.rsc");
   command.mockResolvedValueOnce("saved");
   expect(await run("export_user_config", { filename: "backup" })).toContain("Export result: saved");

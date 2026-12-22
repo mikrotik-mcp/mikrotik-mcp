@@ -118,10 +118,10 @@ export const ipServiceTools: ToolModule = [
     title: "List IP Management Services",
     annotations: READ,
     description:
-      "Lists all built-in router management services (`/ip service`) — telnet, ftp, www, ssh, www-ssl, api, api-ssl, winbox — with their port, allowed source subnets, certificate, and enabled/disabled state. Use this to audit which management protocols are exposed before hardening. Returns the full `/ip service print` table. For a single service's detail use `get_ip_service`.",
+      "Lists all built-in router management services (`/ip service`) — telnet, ftp, www, ssh, www-ssl, api, api-ssl, winbox — with their port, allowed source subnets, certificate, and enabled/disabled state. Use this to audit which management protocols are exposed before hardening. Returns `/ip service print detail` including the configured max-sessions ceiling. For a single service's detail use `get_ip_service`.",
     async handler(_a, ctx) {
       ctx.info("Listing IP services");
-      const result = await executeMikrotikCommand("/ip service print", ctx);
+      const result = await executeMikrotikCommand("/ip service print detail", ctx);
       return isEmpty(result) ? "No IP services found." : `IP SERVICES:\n\n${result}`;
     },
   }),

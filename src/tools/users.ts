@@ -8,6 +8,7 @@ import {
 } from "../core/registry";
 /** Users, user groups, active sessions, and SSH keys — `/user`. */
 import { parseItemId } from "./_resolve-rule-id";
+import { getDevice } from "../core/runtime";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -451,7 +452,10 @@ export const userTools: ToolModule = [
       "For the full account list use `list_users`. To forcibly end a session use `disconnect_user` with the `.id` from this output.",
     async handler(_a, ctx) {
       ctx.info("Getting active users");
-      const result = await executeMikrotikCommand("/user active print", ctx);
+      const result = await executeMikrotikCommand(
+        `:foreach row in=[/user active print as-value] do={:put (".id=" . ($row->".id") . " name=" . ($row->"name") . " address=" . ($row->"address") . " via=" . ($row->"via") . " when=" . ($row->"when"))}`,
+        ctx,
+      );
       if (isEmpty(result)) return "No active users found.";
       return `ACTIVE USERS:\n\n${result}`;
     },
@@ -463,16 +467,36 @@ export const userTools: ToolModule = [
     annotations: DESTRUCTIVE,
     description:
       "Forcibly terminate an active user session (`/user active remove <user_id>`). " +
-      "`user_id` is the `.id` from `get_active_users`. " +
+      "Supply .id, address and when from get_active_users. Skips changed sessions and protects all sessions of the MCP management account. " +
       "Does NOT delete the user account — to delete the account use `remove_user`. To prevent future logins without deleting use `disable_user`.",
-    inputSchema: { user_id: z.string() },
+    inputSchema: {
+      user_id: z.string().regex(/^\*[0-9a-f]+$/i),
+      expected_address: z.string().min(1),
+      expected_when: z.string().min(1),
+    },
     async handler(a, ctx) {
-      ctx.info(`Disconnecting user: user_id=${a.user_id}`);
-      const result = await executeMikrotikCommand(
-        `/user active remove ${quoteValue(a.user_id)}`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to disconnect user: ${result}`;
+      const account = getDevice(ctx.device).username;
+      // Check inside the same command as removal to avoid an SSH round trip between them.
+      const cmd = new Cmd(
+        ':local outcome "missing"; :foreach row in=[/user active print as-value] do={',
+      )
+        .raw(`:if ([:tostr ($row->".id")] = ${quoted(a.user_id)}) do={`)
+        .raw(`:if (($row->"name") = ${quoted(account)}) do={:set outcome "protected"} else={`)
+        .raw(
+          `:if (([:tostr ($row->"address")] = ${quoted(a.expected_address)}) && ([:tostr ($row->"when")] = ${quoted(a.expected_when)})) do={`,
+        )
+        .raw(
+          '/user active remove ($row->".id"); :set outcome "removed"} else={:set outcome "changed"}}}}; :put $outcome',
+        )
+        .build();
+      const result = (await executeMikrotikCommand(`{ ${cmd} }`, ctx)).trim();
+      if (["missing", "changed", "protected"].includes(result))
+        return `Skipped session ${a.user_id}: ${result}.`;
+      if (result !== "removed")
+        return {
+          isError: true,
+          text: "Failed to disconnect session. Check get_active_users before retrying.",
+        };
       return `User session ${a.user_id} disconnected successfully.`;
     },
   }),

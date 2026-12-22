@@ -28,7 +28,7 @@ Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=fals
 
 **List IP Management Services** · Risk: **read**
 
-Lists all built-in router management services (`/ip service`) — telnet, ftp, www, ssh, www-ssl, api, api-ssl, winbox — with their port, allowed source subnets, certificate, and enabled/disabled state. Use this to audit which management protocols are exposed before hardening. Returns the full `/ip service print` table. For a single service's detail use `get_ip_service`.
+Lists all built-in router management services (`/ip service`) — telnet, ftp, www, ssh, www-ssl, api, api-ssl, winbox — with their port, allowed source subnets, certificate, and enabled/disabled state. Use this to audit which management protocols are exposed before hardening. Returns `/ip service print detail` including the configured max-sessions ceiling. For a single service's detail use `get_ip_service`.
 
 No tool-specific parameters.
 

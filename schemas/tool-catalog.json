@@ -31582,7 +31582,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists all built-in router management services (`/ip service`) — telnet, ftp, www, ssh, www-ssl, api, api-ssl, winbox — with their port, allowed source subnets, certificate, and enabled/disabled state. Use this to audit which management protocols are exposed before hardening. Returns the full `/ip service print` table. For a single service's detail use `get_ip_service`.",
+      "description": "Lists all built-in router management services (`/ip service`) — telnet, ftp, www, ssh, www-ssl, api, api-ssl, winbox — with their port, allowed source subnets, certificate, and enabled/disabled state. Use this to audit which management protocols are exposed before hardening. Returns `/ip service print detail` including the configured max-sessions ceiling. For a single service's detail use `get_ip_service`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -47605,16 +47605,25 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Forcibly terminate an active user session (`/user active remove <user_id>`). `user_id` is the `.id` from `get_active_users`. Does NOT delete the user account — to delete the account use `remove_user`. To prevent future logins without deleting use `disable_user`.",
+      "description": "Forcibly terminate an active user session (`/user active remove <user_id>`). Supply .id, address and when from get_active_users. Skips changed sessions and protects all sessions of the MCP management account. Does NOT delete the user account — to delete the account use `remove_user`. To prevent future logins without deleting use `disable_user`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "user_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\*[0-9a-f]+$"
+          },
+          "expected_address": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expected_when": {
+            "type": "string",
+            "minLength": 1
           }
         },
-        "required": ["user_id"],
+        "required": ["user_id", "expected_address", "expected_when"],
         "additionalProperties": false
       }
     },
