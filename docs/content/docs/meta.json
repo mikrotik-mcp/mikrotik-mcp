@@ -1,6 +1,10 @@
 {
   "pages": [
     "index",
+    "[Installation](/docs/guides/getting-started)",
+    "[Setup assistant](/docs/guides/installation-assistant)",
+    "[AI clients](/docs/guides/connecting-clients)",
+    "[Multiple routers](/docs/guides/multi-device)",
     "---Explore---",
     "dashboard",
     "guides",

@@ -1,9 +1,17 @@
 import { source } from "@root/lib/source";
-import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/notebook/page";
+import {
+  DocsBody,
+  DocsDescription,
+  DocsPage,
+  DocsTitle,
+  MarkdownCopyButton,
+  ViewOptionsPopover,
+} from "fumadocs-ui/layouts/notebook/page";
 import { notFound } from "next/navigation";
 import { getMDXComponents } from "@root/mdx-components";
 import type { Metadata } from "next";
-import { version } from "../../../../package.json";
+import { githubUrl } from "../../layout.config";
+import { Logo } from "../../logo";
 import Link from "next/link";
 import { siteMetadata } from "@root/lib/metadata";
 
@@ -23,24 +31,49 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
           .filter((entry) => entry.slugs.length === 2 && entry.slugs[0] === params.slug?.[0])
       : [];
 
+  const markdownUrl = `${page.url}.md`;
+  const section = params.slug?.[0];
+  const category =
+    section === "reference"
+      ? "Tool reference"
+      : section === "dashboard"
+        ? "Dashboard"
+        : section === "archive"
+          ? "Design archive"
+          : section === "guides"
+            ? "Guides"
+            : "Get Started";
+
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
+    <DocsPage
+      toc={page.data.toc}
+      full={page.data.full}
+      breadcrumb={{ enabled: false }}
+      tableOfContent={{ enabled: false }}
+      tableOfContentPopover={{ enabled: page.data.toc.length > 3 }}
+    >
       <header className="article-header">
-        <div className="article-kicker">
-          <p className="eyebrow">
-            {params.slug?.[0] === "reference"
-              ? "REFERENCE"
-              : params.slug?.[0] === "guides"
-                ? "OPERATIONS GUIDE"
-                : params.slug?.[0] === "dashboard"
-                  ? "DASHBOARD GUIDE"
-                  : "FIELD GUIDE"}
-          </p>
-          <span className="version-tag">v{version}</span>
+        <p className="category">{category}</p>
+        <div className="article-heading">
+          <DocsTitle>{page.data.title}</DocsTitle>
+          <div className="page-actions">
+            <MarkdownCopyButton markdownUrl={markdownUrl}>Copy page</MarkdownCopyButton>
+            <ViewOptionsPopover
+              aria-label="Page options"
+              markdownUrl={markdownUrl}
+              githubUrl={`${githubUrl}/blob/master/docs/content/docs/${page.path}`}
+            >
+              <span className="sr-only">Page options</span>
+            </ViewOptionsPopover>
+          </div>
         </div>
-        <DocsTitle>{page.data.title}</DocsTitle>
         <DocsDescription>{page.data.description}</DocsDescription>
       </header>
+      {!section && (
+        <div className="welcome-art" aria-hidden="true">
+          <Logo size={160} />
+        </div>
+      )}
       <DocsBody className="article-content">
         <MDX components={getMDXComponents()} />
       </DocsBody>

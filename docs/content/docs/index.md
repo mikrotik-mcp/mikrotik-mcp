@@ -1,11 +1,18 @@
 ---
-title: MikroTik MCP
-description: Connect your AI assistant to RouterOS. Inspect, plan, verify and operate your network.
+title: MikroTik MCP for RouterOS networks
+description: Connect your AI assistant to MikroTik routers through the Model Context Protocol (MCP). Inspect your network and preview changes before applying them.
 ---
 
-MikroTik MCP runs on Bun and connects to RouterOS through SSH, with optional REST acceleration and MAC-Telnet discovery paths. It provides a local dashboard and a searchable catalog of risk-annotated tools.
+**MikroTik MCP runs on Bun** and connects to RouterOS through SSH, with optional REST acceleration and MAC-Telnet discovery paths. It provides a local dashboard and a searchable catalog of risk-annotated tools.
 
 Follow a tool call from the client to the router in the [system architecture diagram](/#architecture).
+
+Install the server globally and check its version.
+
+```bash
+bun add -g @usex/mikrotik-mcp
+mikrotik-mcp --version
+```
 
 ## Start here
 
