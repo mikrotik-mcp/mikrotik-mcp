@@ -8,12 +8,12 @@ import s from "./home.module.css";
 export function RouteDemo({ children }: { children: ReactNode }) {
   const [route, setRoute] = useState("A");
   return (
-    <section className={s.hero} data-route={route} aria-label="MikroTik MCP">
+    <section className={s.demo} data-route={route} aria-label="MikroTik MCP">
       {children}
       <div className={s.console}>
         <div className={s.question}>
           <small>Interactive demo</small>
-          <strong>Why does my call freeze?</strong>
+          <strong>Compare routes</strong>
         </div>
         <div className={s.switches} role="group" aria-label="Preview a route">
           {["A", "B"].map((name) => (

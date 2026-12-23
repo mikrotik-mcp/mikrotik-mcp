@@ -7,9 +7,7 @@ export function ArchitecturePlate() {
       <header className={styles.header}>
         <div>
           <p className="eyebrow">System architecture</p>
-          <h2 id="architecture-heading">
-            Follow a <em>tool call.</em>
-          </h2>
+          <h2 id="architecture-heading">Follow a tool call.</h2>
           <p className={styles.description}>
             Trace a request from the MCP client to RouterOS, then follow its event back to the
             dashboard.

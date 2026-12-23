@@ -1,0 +1,234 @@
+.story {
+  --beam: #68ffdf;
+  --copper: #ff915c;
+  position: relative;
+  display: grid;
+  grid-template-columns: 43% 57%;
+  width: min(1300px, 90%);
+  margin: auto;
+  isolation: isolate;
+}
+.art {
+  position: sticky;
+  top: var(--bar);
+  align-self: start;
+  grid-area: 1 / 2;
+  height: calc(100svh - var(--bar));
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--beam);
+  z-index: -1;
+}
+.art::before,
+.art::after {
+  content: "";
+  position: absolute;
+  inset: 0 -40% 0 -35%;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at 50% 49%,
+    #104b51 0,
+    #092b36 30%,
+    #07131d44 65%,
+    transparent 72%
+  );
+}
+.art::after {
+  background: radial-gradient(#91f5ff42 0.75px, transparent 1px) center/23px 23px;
+  mask-image: radial-gradient(ellipse, black 20%, transparent 72%);
+}
+.scene {
+  width: 111%;
+  height: 100%;
+  position: absolute;
+  overflow: visible;
+  font-family: var(--font-mono);
+  mask-image: linear-gradient(to right, transparent, black 16% 86%, transparent);
+}
+.scene [data-orbit],
+.scene [data-chip],
+.scene [data-projection] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.scene [data-projection] {
+  transform-origin: bottom;
+}
+.steps {
+  grid-area: 1/1;
+  min-width: 0;
+}
+.chapter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: calc(100svh - var(--bar));
+  padding-block: 56px;
+  scroll-margin-top: var(--bar);
+}
+.chapter .step,
+.chapter .scroll {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 500 12px/1.6 var(--font-mono);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--beam);
+}
+.step i {
+  height: 1px;
+  width: 42px;
+  background: currentColor;
+  opacity: 0.65;
+}
+.story .chapter :is(h1, h2) {
+  font: 550 clamp(52px, 6.6vw, 99px)/1.01 var(--font-sans);
+  letter-spacing: -0.066em;
+  margin: 30px 0 24px;
+}
+.story .chapter h1 {
+  margin-top: 0;
+}
+.chapter h1 .step {
+  margin-bottom: 30px;
+}
+.story .chapter h2 {
+  font-size: clamp(48px, 5.6vw, 80px);
+}
+.chapter em {
+  display: block;
+  font-style: normal;
+  width: fit-content;
+  color: var(--beam);
+  background: linear-gradient(112deg, #92ffcc, #44efdb 60%, #65b6ff);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  padding-right: 0.07em;
+}
+.story .chapter p:not(.step) {
+  color: #b6c7d0;
+  font-size: clamp(16px, 1.35vw, 19px);
+  letter-spacing: -0.015em;
+  max-width: 42ch;
+  line-height: 1.6;
+  margin-bottom: 32px;
+}
+.chapter strong {
+  font-weight: 550;
+  color: white;
+}
+.story .chapter .scroll {
+  margin-top: clamp(28px, 6vh, 80px);
+  color: #94a9b5;
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  min-height: 36px;
+}
+.scroll svg {
+  color: var(--beam);
+}
+.story .chapter .scroll:hover {
+  color: white;
+}
+.chapter:not(:first-child) > div {
+  width: min(100%, 440px);
+}
+@media (max-width: 980px) {
+  .story {
+    grid-template-columns: 48% 52%;
+  }
+  .story .chapter h1 {
+    font-size: 6.8vw;
+  }
+}
+@media (max-width: 760px) {
+  .story {
+    grid-template-columns: 100%;
+    width: 90%;
+    --stage: min(44svh, 85vw);
+  }
+  .art {
+    grid-area: 1/1;
+    top: calc(100svh - var(--stage));
+    height: var(--stage);
+    margin-top: calc(100svh - var(--bar) - var(--stage));
+    z-index: 1;
+    background: #070e14;
+  }
+  .art::before {
+    background: radial-gradient(ellipse, #0c3944, #070e14 65%);
+  }
+  .art::after {
+    inset: 0 -6%;
+  }
+  .scene {
+    width: 110%;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, black 8% 92%, transparent);
+  }
+  .chapter {
+    padding: 28px 0 calc(var(--stage) + 10px);
+  }
+  .story .chapter :is(h1, h2) {
+    font-size: clamp(41px, 10.6vw, 64px);
+    margin: 14px 0;
+  }
+  .story .chapter p:not(.step) {
+    font-size: 15px;
+    line-height: 1.5;
+    margin-bottom: 18px;
+  }
+  .chapter .step,
+  .story .chapter .scroll {
+    font-size: 10px;
+    gap: 8px;
+    letter-spacing: 0.07em;
+  }
+  .step i {
+    width: 20px;
+  }
+  .chapter h1 .step {
+    margin-bottom: 14px;
+  }
+  .story .chapter .scroll {
+    margin-top: 10px;
+  }
+  .chapter:first-child > div:has(code) {
+    display: none;
+  }
+  .chapter:not(:first-child) > div code {
+    font-size: clamp(10px, 2.7vw, 12px);
+    padding-inline: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce), (max-height: 680px) and (max-width: 760px) {
+  .story {
+    display: flex;
+    flex-direction: column;
+  }
+  .steps {
+    display: contents;
+  }
+  .chapter {
+    min-height: auto;
+    padding-block: 52px;
+  }
+  .chapter:first-child {
+    order: -1;
+  }
+  .art {
+    position: relative;
+    inset: auto;
+    margin: 0 auto;
+    width: min(100%, 720px);
+    height: auto;
+    aspect-ratio: 7/6;
+  }
+  .scene {
+    width: 100%;
+    height: 100%;
+  }
+}

@@ -19,6 +19,7 @@
     "@types/mdx": "^2.0.14",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
+    "animejs": "5.1.0",
     "fumadocs-core": "^17.0.2",
     "fumadocs-mdx": "^16.1.5",
     "fumadocs-ui": "^17.0.2",
