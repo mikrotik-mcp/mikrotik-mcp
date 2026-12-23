@@ -1,6 +1,6 @@
 ---
 title: "Getting started"
-description: "Practical setup, operations and limits for Getting started."
+description: "Install MikroTik MCP as a plugin or CLI, connect your first RouterOS device over SSH and verify the connection."
 ---
 
 This server bridges an MCP client (Claude Desktop, an agent, your own code) and
@@ -16,7 +16,55 @@ its configuration surface as MCP tools.
 
 ## Install
 
-### Global install (recommended)
+### Install the plugin
+
+The plugin bundles the RouterOS skill with the MCP server and starts a local
+dashboard. Make sure your client can find `bun` on its `PATH`. It runs
+`@usex/mikrotik-mcp@latest` with `bun x`, so you can skip the global install.
+Choose one method per client to avoid duplicate tools.
+
+```sh tab="Codex"
+codex plugin marketplace add mikrotik-mcp/mikrotik-mcp
+codex plugin add mikrotik-mcp@mikrotik-mcp
+```
+
+```sh tab="Claude Code"
+claude plugin marketplace add mikrotik-mcp/mikrotik-mcp
+claude plugin install mikrotik-mcp@mikrotik-mcp
+```
+
+```sh tab="Gemini CLI"
+gemini extensions install https://github.com/mikrotik-mcp/mikrotik-mcp
+```
+
+```sh tab="Antigravity CLI"
+agy plugin install https://github.com/mikrotik-mcp/mikrotik-mcp
+```
+
+```sh tab="Cursor"
+mkdir -p "$HOME/.cursor/plugins/local"
+ln -s "$PWD/plugins/mikrotik-mcp" "$HOME/.cursor/plugins/local/mikrotik-mcp"
+```
+
+**Cursor on macOS or Linux** — Run the Cursor commands from the root of a local
+[repository checkout](https://github.com/mikrotik-mcp/mikrotik-mcp), then restart Cursor.
+Keep the checkout in place so the link stays valid.
+
+**Connect your first router**
+
+1. Open a new chat and ask **“Show my MikroTik dashboard link.”** Keep the
+   client running and open the returned address, usually `http://127.0.0.1:9090`.
+2. Select **Devices → Add device**. Enter the router address and SSH credentials
+   only in the local dashboard, then save.
+3. Ask **“Show the system identity of my router.”** If you have multiple devices,
+   include the device name. Check that the returned identity matches your router.
+
+The plugin saves its settings in `~/.mikrotik-mcp/plugin.json` by default.
+See [plugin settings](/docs/guides/connecting-clients#install-the-plugin) to reuse
+an existing configuration. Once connected, skip the CLI steps and go to
+[Next steps](#next-steps).
+
+### Global CLI install
 
 ```bash
 bun add -g @usex/mikrotik-mcp
@@ -28,6 +76,134 @@ This puts a `mikrotik-mcp` binary on your `PATH`.
 mikrotik-mcp --version      # prints the version, e.g. 1.0.0
 mikrotik-mcp --help         # usage and all flags
 ```
+
+### Manual client configuration
+
+If you installed the plugin, skip this step. For a local client, create a
+[devices.json file](/docs/guides/multi-device) and replace `/path/to/devices.json`
+with its absolute path. Merge the entry into the file shown in your client's tab.
+Keep existing servers and leave SSH credentials in the device file.
+
+<!-- manual-config:start -->
+
+```toml tab="Codex" title="~/.codex/config.toml"
+[mcp_servers.mikrotik]
+command = "mikrotik-mcp"
+args = ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+```
+
+```json tab="Claude Desktop" title="claude_desktop_config.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Claude Code" title=".mcp.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "type": "stdio",
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Cursor" title="~/.cursor/mcp.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="VS Code" title=".vscode/mcp.json"
+{
+  "servers": {
+    "mikrotik": {
+      "type": "stdio",
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Zed" title="settings.json"
+{
+  "context_servers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="GitHub Copilot" title="~/.copilot/mcp-config.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "type": "stdio",
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Gemini CLI" title="~/.gemini/settings.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Antigravity CLI" title="~/.gemini/config/mcp_config.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Windsurf" title="~/.codeium/windsurf/mcp_config.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```text tab="ChatGPT" title="Authenticated HTTPS endpoint (example)"
+https://mcp.example.com/mcp
+```
+
+<!-- manual-config:end -->
+
+Restart your client and ask for the router's system identity. If the client
+cannot find `mikrotik-mcp`, use the executable's absolute path.
+[ChatGPT](/docs/guides/connecting-clients#chatgpt) needs an authenticated HTTPS
+endpoint or a Secure MCP Tunnel. Replace the example URL with your own endpoint.
 
 ### Run as a shared background service
 

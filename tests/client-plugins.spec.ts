@@ -34,7 +34,7 @@ describe("client plugins", () => {
     }
     const url = pkg.repository.url.replace(/\.git$/, "");
     expect(installCommands["Gemini CLI"]).toBe(`gemini extensions install ${url}`);
-    expect(installCommands.Antigravity).toBe(`agy plugin install ${url}`);
+    expect(installCommands["Antigravity CLI"]).toBe(`agy plugin install ${url}`);
   });
 
   test("first launch needs no router, file or embedding model and reuses dashboard edits", ({

@@ -45,7 +45,16 @@ gemini extensions install https://github.com/mikrotik-mcp/mikrotik-mcp
 agy plugin install https://github.com/mikrotik-mcp/mikrotik-mcp
 ```
 
-**Cursor** — From a checkout, link [the plugin folder](plugins/mikrotik-mcp) to `~/.cursor/plugins/local/mikrotik-mcp` and restart Cursor. For the server alone, [add to Cursor](https://cursor.com/en/install-mcp?name=mikrotik&config=eyJjb21tYW5kIjoiYnVuIiwic3RhcnR1cF90aW1lb3V0X3NlYyI6MzAwLCJhcmdzIjpbIngiLCItLWJ1biIsIi0tcGFja2FnZSIsIkB1c2V4L21pa3JvdGlrLW1jcEBsYXRlc3QiLCJtaWtyb3Rpay1tY3AiLCJzZXJ2ZSIsIi0tdHJhbnNwb3J0Iiwic3RkaW8iLCItLXBsdWdpbiIsIi0tZGFzaGJvYXJkIiwiLS1kYXNoYm9hcmQtaG9zdCIsIjEyNy4wLjAuMSJdLCJlbnZfdmFycyI6WyJNSUtST1RJS19DT05GSUdfRklMRSIsIk1JS1JPVElLX0RBU0hCT0FSRF9fUE9SVCJdLCJlbnYiOnsiQlVOX09QVElPTlMiOiItLW5vLWVudi1maWxlIn19).
+**Cursor on macOS or Linux**
+
+Run these commands from the repository root to link [the plugin folder](plugins/mikrotik-mcp), then restart Cursor. Keep the checkout in place.
+
+```sh
+mkdir -p "$HOME/.cursor/plugins/local"
+ln -s "$PWD/plugins/mikrotik-mcp" "$HOME/.cursor/plugins/local/mikrotik-mcp"
+```
+
+For the server alone, [add to Cursor](https://cursor.com/en/install-mcp?name=mikrotik&config=eyJjb21tYW5kIjoiYnVuIiwic3RhcnR1cF90aW1lb3V0X3NlYyI6MzAwLCJhcmdzIjpbIngiLCItLWJ1biIsIi0tcGFja2FnZSIsIkB1c2V4L21pa3JvdGlrLW1jcEBsYXRlc3QiLCJtaWtyb3Rpay1tY3AiLCJzZXJ2ZSIsIi0tdHJhbnNwb3J0Iiwic3RkaW8iLCItLXBsdWdpbiIsIi0tZGFzaGJvYXJkIiwiLS1kYXNoYm9hcmQtaG9zdCIsIjEyNy4wLjAuMSJdLCJlbnZfdmFycyI6WyJNSUtST1RJS19DT05GSUdfRklMRSIsIk1JS1JPVElLX0RBU0hCT0FSRF9fUE9SVCJdLCJlbnYiOnsiQlVOX09QVElPTlMiOiItLW5vLWVudi1maWxlIn19).
 
 Open a new chat and ask **“Show my MikroTik dashboard link.”** Open the returned address (normally [127.0.0.1:9090](http://127.0.0.1:9090)), then choose **Devices → Add device**. Enter credentials only in the dashboard. The plugin saves your settings in `~/.mikrotik-mcp/plugin.json`. See [client setup](docs/content/docs/guides/connecting-clients.md#install-the-plugin) to reuse an existing configuration.
 
@@ -58,7 +67,7 @@ bun add -g @usex/mikrotik-mcp
 mikrotik-mcp --help
 ```
 
-Add this server to a local MCP client, replacing the example host, username and key path:
+For clients that use `mcpServers`, replace the example host, username and key path in this entry:
 
 ```json
 {
@@ -75,6 +84,16 @@ Add this server to a local MCP client, replacing the example host, username and 
   }
 }
 ```
+
+For **Codex**, add this table to `~/.codex/config.toml` and replace the path with your [device file](docs/content/docs/guides/multi-device.md).
+
+```toml
+[mcp_servers.mikrotik]
+command = "mikrotik-mcp"
+args = ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+```
+
+[Manual client configuration](https://mikrotik-mcp.usestrict.dev/docs/guides/connecting-clients#local-stdio-template) includes examples for Claude Desktop, Claude Code, Cursor, VS Code, GitHub Copilot, Gemini CLI, Antigravity CLI, Windsurf, Zed and ChatGPT.
 
 Import the matching **public** key into the intended RouterOS user, then verify connectivity with `auth-check` before making changes. The [setup guide](https://mikrotik-mcp.usestrict.dev/docs/guides/getting-started) covers passwords, key creation and troubleshooting. Prefer one shared process? Follow [service deployment](https://mikrotik-mcp.usestrict.dev/docs/guides/shared-service) and [client configuration](https://mikrotik-mcp.usestrict.dev/docs/guides/connecting-clients). Docker is optional.
 

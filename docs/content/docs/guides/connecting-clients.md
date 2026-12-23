@@ -52,12 +52,43 @@ MCP process. **Shared** means it connects to an already running service.
 
 ## Install the plugin
 
-Codex, Claude Code, Gemini CLI, Antigravity and Cursor can load the server and its RouterOS skill together.
-Follow the [plugin installation commands](https://github.com/mikrotik-mcp/mikrotik-mcp#install-the-plugin).
-Use one registration per client to avoid duplicate tools. Install [Bun](https://bun.sh)
-and make sure `bun` is on the client's `PATH`. The plugin uses `bun x` to run
-`@usex/mikrotik-mcp@latest`. If the client times
-out during the download, reconnect once Bun finishes.
+The plugin loads the MCP server and its RouterOS skill together. Install
+[Bun](https://bun.sh) and make sure `bun` is on your client's `PATH`. The plugin
+uses `bun x` to run `@usex/mikrotik-mcp@latest`.
+
+Choose your client below or [install from a local checkout](#install-from-a-local-checkout).
+Use one method per client to avoid duplicate tools.
+
+```sh tab="Codex"
+codex plugin marketplace add mikrotik-mcp/mikrotik-mcp
+codex plugin add mikrotik-mcp@mikrotik-mcp
+```
+
+```sh tab="Claude Code"
+claude plugin marketplace add mikrotik-mcp/mikrotik-mcp
+claude plugin install mikrotik-mcp@mikrotik-mcp
+```
+
+```sh tab="Gemini CLI"
+gemini extensions install https://github.com/mikrotik-mcp/mikrotik-mcp
+```
+
+```sh tab="Antigravity CLI"
+agy plugin install https://github.com/mikrotik-mcp/mikrotik-mcp
+```
+
+```sh tab="Cursor"
+mkdir -p "$HOME/.cursor/plugins/local"
+ln -s "$PWD/plugins/mikrotik-mcp" "$HOME/.cursor/plugins/local/mikrotik-mcp"
+```
+
+**Cursor on macOS or Linux** — Run the Cursor commands from the root of a local
+[repository checkout](https://github.com/mikrotik-mcp/mikrotik-mcp), then restart Cursor.
+Keep the checkout in place so the link stays valid.
+
+### Connect your first router
+
+If the client times out during the download, reconnect once Bun finishes.
 
 1. Ask for the MikroTik dashboard link. The server starts alongside the plugin
    and listens only on `127.0.0.1`. If port 9090 is busy, use the actual link
@@ -76,28 +107,36 @@ prefer a different port. The plugin ignores project `.env` files. For several
 clients sharing schedules and an approval queue, use the
 [shared service](/docs/guides/shared-service).
 
-To load the plugin manifests from a checkout, run the commands for your client
-from the repository root. These manifests also use the published `latest` tag.
+### Install from a local checkout
 
-```sh
-# Codex
+To load the plugin manifests from a checkout, run your client's commands from
+the repository root. These manifests still use the published `latest` server.
+For Cursor on macOS or Linux, restart the app after linking the plugin.
+
+```sh tab="Codex"
 codex plugin marketplace add "$PWD"
 codex plugin add mikrotik-mcp@mikrotik-mcp
+```
 
-# Claude Code
+```sh tab="Claude Code"
 claude plugin marketplace add "$PWD"
 claude plugin install mikrotik-mcp@mikrotik-mcp
+```
 
-# Gemini CLI
+```sh tab="Gemini CLI"
 gemini extensions install "$PWD"
+```
 
-# Antigravity CLI
+```sh tab="Antigravity CLI"
 agy plugin install "$PWD"
+```
 
-# Cursor on macOS or Linux
+```sh tab="Cursor"
 mkdir -p "$HOME/.cursor/plugins/local"
 ln -s "$PWD/plugins/mikrotik-mcp" "$HOME/.cursor/plugins/local/mikrotik-mcp"
 ```
+
+After installation, [connect your first router](#connect-your-first-router).
 
 ## Prepare once
 
@@ -158,19 +197,132 @@ server command; remove it only when you intend to allow writes.
 
 ### Local stdio template
 
-Apps using the `mcpServers` format can use this local configuration. The app
-launches the executable directly; the command field is not a shell command line.
+For manual setup, choose your client and merge the entry into the file shown.
+Replace `/path/to/devices.json` with the absolute path to your device file.
+If you already installed the plugin, skip this step to avoid duplicate tools.
 
-```json
+<!-- manual-config:start -->
+
+```toml tab="Codex" title="~/.codex/config.toml"
+[mcp_servers.mikrotik]
+command = "mikrotik-mcp"
+args = ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+```
+
+```json tab="Claude Desktop" title="claude_desktop_config.json"
 {
   "mcpServers": {
     "mikrotik": {
-      "command": "/absolute/path/mikrotik-mcp",
-      "args": ["serve", "--transport", "stdio", "--config", "/absolute/path/devices.json"]
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
     }
   }
 }
 ```
+
+```json tab="Claude Code" title=".mcp.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "type": "stdio",
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Cursor" title="~/.cursor/mcp.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="VS Code" title=".vscode/mcp.json"
+{
+  "servers": {
+    "mikrotik": {
+      "type": "stdio",
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Zed" title="settings.json"
+{
+  "context_servers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="GitHub Copilot" title="~/.copilot/mcp-config.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "type": "stdio",
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Gemini CLI" title="~/.gemini/settings.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Antigravity CLI" title="~/.gemini/config/mcp_config.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```json tab="Windsurf" title="~/.codeium/windsurf/mcp_config.json"
+{
+  "mcpServers": {
+    "mikrotik": {
+      "command": "mikrotik-mcp",
+      "args": ["serve", "--transport", "stdio", "--config", "/path/to/devices.json"]
+    }
+  }
+}
+```
+
+```text tab="ChatGPT" title="Authenticated HTTPS endpoint (example)"
+https://mcp.example.com/mcp
+```
+
+<!-- manual-config:end -->
+
+Local clients start the executable directly. Use just the executable name or
+path in `command` and keep the arguments in `args`. For [ChatGPT](#chatgpt),
+replace the example URL with your authenticated HTTPS endpoint or select a
+Secure MCP Tunnel.
+
+#### If the launcher cannot find Bun
 
 A desktop app may not inherit your terminal's `PATH`, including Bun. If the
 installed launcher cannot find Bun, set `command` to the absolute Bun executable
@@ -316,6 +468,13 @@ Enable the server in the MCP panel and use Agent with its tools selected.
 
 ### VS Code and GitHub Copilot
 
+For the Copilot agent, use the **GitHub Copilot** tab in the
+[manual configuration](#local-stdio-template). Its user file is
+`~/.copilot/mcp-config.json` by default. For project scope use `.mcp.json`
+at the workspace root. Both use `mcpServers`. The **VS Code** tab covers the
+editor-managed `.vscode/mcp.json` format below.
+[MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration).
+
 Run **MCP: Add Server** from the Command Palette, choose **HTTP**, and enter
 `http://127.0.0.1:8080/mcp`. Choose the desired user/workspace scope. The VS Code
 workspace format in `.vscode/mcp.json` is:
@@ -348,7 +507,11 @@ assume a VS Code workspace entry has registered it.
 
 ### Antigravity CLI
 
-Install the RouterOS skill and local server with the [Antigravity CLI](https://antigravity.google/docs/plugins/?tab=cli).
+For manual setup, merge the [Antigravity CLI example](#local-stdio-template)
+into `~/.gemini/config/mcp_config.json` and run `agy mcp list`.
+[Antigravity MCP configuration](https://antigravity.google/docs/mcp/?tab=cli).
+
+Alternatively, install the RouterOS skill and local server with the [Antigravity CLI](https://antigravity.google/docs/plugins/?tab=cli).
 
 ```sh
 agy plugin install https://github.com/mikrotik-mcp/mikrotik-mcp

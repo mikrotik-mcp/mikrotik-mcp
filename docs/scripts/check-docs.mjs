@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import { TOML } from "bun";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
@@ -7,6 +8,8 @@ import GithubSlugger from "github-slugger";
 import { toString } from "mdast-util-to-string";
 import { VIEWS, rootView } from "../../ui/observability/routing/navigation.ts";
 import { listPrompts } from "../../src/prompts/index.ts";
+import { installCommands } from "../lib/install-commands.ts";
+import { manualConfigs } from "../lib/manual-config.ts";
 
 // Nested Memory tabs share a single routed workspace and guide.
 const dashboardPages = VIEWS.filter(({ id }) => rootView(id) === id);
@@ -40,6 +43,67 @@ const pages = files(content).filter(
   (file) => file.pathname.endsWith(".md") || file.pathname.endsWith(".mdx"),
 );
 const parser = unified().use(remarkParse).use(remarkGfm);
+for (const client of Object.keys(installCommands)) {
+  assert(Object.hasOwn(manualConfigs, client), `Missing matching manual tab for ${client}`);
+}
+const expectedTabs = Object.entries(installCommands).map(([client, command]) => [
+  `tab="${client}"`,
+  command,
+]);
+for (const guide of ["getting-started", "connecting-clients"]) {
+  const markdown = readFileSync(new URL(`guides/${guide}.md`, content), "utf8");
+  const section = markdown
+    .split(/^#{2,3} Install the plugin$/m)[1]
+    ?.split(/^## |^### Global CLI install$/m)[0];
+  assert(section, `Missing plugin installation section in ${guide}`);
+  const tabs = parser
+    .parse(section)
+    .children.filter((node) => node.type === "code" && node.meta?.startsWith("tab="))
+    .map(({ meta, value }) => [meta, value]);
+  const localTabs =
+    guide === "connecting-clients"
+      ? expectedTabs.map(([label, command]) => [
+          label,
+          command.replace(/(?:https:\/\/github\.com\/)?mikrotik-mcp\/mikrotik-mcp/, '"$PWD"'),
+        ])
+      : [];
+  assert.deepEqual(
+    tabs,
+    [...expectedTabs, ...localTabs],
+    `Check plugin tabs and commands in ${guide}`,
+  );
+  const manual = markdown
+    .split("<!-- manual-config:start -->")[1]
+    ?.split("<!-- manual-config:end -->")[0];
+  assert(manual, `Missing manual configuration in ${guide}`);
+  assert.deepEqual(
+    parser.parse(manual).children.map(({ lang, meta, value }) => [lang, meta, value]),
+    Object.entries(manualConfigs).map(([client, { language, title, code }]) => [
+      language,
+      `tab="${client}" title="${title}"`,
+      code,
+    ]),
+    `Regenerate manual configuration in ${guide}`,
+  );
+}
+for (const [client, { language, code }] of Object.entries(manualConfigs)) {
+  if (client === "ChatGPT") {
+    assert.equal(new URL(code).protocol, "https:");
+    continue;
+  }
+  const config = language === "toml" ? TOML.parse(code) : JSON.parse(code);
+  const root =
+    { Codex: "mcp_servers", "VS Code": "servers", Zed: "context_servers" }[client] ?? "mcpServers";
+  const server = config[root].mikrotik;
+  assert.equal(server.command, "mikrotik-mcp");
+  assert.deepEqual(server.args, [
+    "serve",
+    "--transport",
+    "stdio",
+    "--config",
+    "/path/to/devices.json",
+  ]);
+}
 /** Read real Markdown links and headings, excluding code examples and frontmatter. */
 function inspectMarkdown(text) {
   const tree = parser.parse(text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, ""));
