@@ -1,6 +1,8 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
 import { Logo } from "./logo";
 
+export const githubUrl = "https://github.com/mikrotik-mcp/mikrotik-mcp";
+
 export const baseOptions: BaseLayoutProps = {
   nav: {
     title: (
@@ -10,7 +12,7 @@ export const baseOptions: BaseLayoutProps = {
       </span>
     ),
   },
-  githubUrl: "https://github.com/mikrotik-mcp/mikrotik-mcp",
+  githubUrl,
   links: [
     { text: "Guides", url: "/docs/guides/getting-started" },
     { text: "Dashboard", url: "/docs/dashboard" },

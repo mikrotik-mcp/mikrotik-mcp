@@ -70,16 +70,22 @@ export async function generateMetadata(props: { params: Promise<{ slug?: string[
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
+  const image = `/docs-og/${[...page.slugs, "image.png"].join("/")}`;
   return {
+    alternates: { canonical: page.url, types: { "text/markdown": `${page.url}.md` } },
     title: page.data.title,
     description: page.data.description,
     openGraph: {
       ...siteMetadata.openGraph,
+      url: page.url,
+      type: "article",
+      images: [{ url: image, alt: page.data.title }],
       title: page.data.title,
       description: page.data.description,
     },
     twitter: {
       ...siteMetadata.twitter,
+      images: [image],
       title: page.data.title,
       description: page.data.description,
     },

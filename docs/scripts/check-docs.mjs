@@ -141,6 +141,27 @@ const routeFor = (file) =>
 const routes = new Map(
   pages.map((file) => [routeFor(file), inspectMarkdown(readFileSync(file, "utf8"))]),
 );
+if (process.argv.includes("--built")) {
+  const built = (file) => readFileSync(new URL(`.next/server/app/${file}`, root), "utf8");
+  const sitemap = built("sitemap.xml.body");
+  const { homepage } = JSON.parse(readFileSync(new URL("../package.json", root), "utf8"));
+  const { origin } = new URL(process.env.SITE_URL || homepage);
+  for (const route of ["/", ...routes.keys()]) {
+    const path = route === "/" ? "index" : route.slice(1);
+    const html = built(`${path}.html`);
+    assert.equal(html.match(/<h1\b/g)?.length, 1, `Expected a single page title on ${route}`);
+    assert(sitemap.includes(`<loc>${origin}${route}</loc>`), `Missing sitemap entry for ${route}`);
+    assert(
+      html.includes(`rel="canonical" href="${origin}${route === "/" ? "" : route}"`),
+      `Missing canonical for ${route}`,
+    );
+    assert(
+      html.includes(`type="text/markdown" href="${origin}/${path}.md"`),
+      `Missing Markdown alternate for ${route}`,
+    );
+  }
+}
+
 const linkErrors = [];
 for (const page of pages) {
   const route = routeFor(page);

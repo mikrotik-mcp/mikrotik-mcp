@@ -1,11 +1,43 @@
 import Link from "next/link";
 import { version } from "../../../package.json";
+import { description, origin, siteMetadata } from "@root/lib/metadata";
+import { githubUrl } from "../layout.config";
 import { ArchitecturePlate } from "./architecture-plate";
 import { Install } from "./install";
 import { RouteDemo } from "./route-demo";
 import { Router } from "./router";
 import { Film, Overview, Watch } from "./films";
 import s from "./home.module.css";
+
+export const metadata = {
+  alternates: {
+    canonical: "/",
+    types: { "text/markdown": "/index.md", "text/plain": "/llms.txt" },
+  },
+  openGraph: { ...siteMetadata.openGraph, url: "/" },
+};
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", name: "MikroTik MCP", url: origin, inLanguage: "en" },
+    {
+      "@type": ["SoftwareApplication", "SoftwareSourceCode"],
+      name: "MikroTik MCP",
+      description,
+      url: origin,
+      softwareVersion: version,
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "Linux, macOS, Windows",
+      runtimePlatform: "Bun",
+      programmingLanguage: "TypeScript",
+      codeRepository: githubUrl,
+      license: `${githubUrl}/blob/master/LICENSE`,
+      softwareHelp: { "@type": "WebPage", url: `${origin}/docs` },
+      offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+    },
+  ],
+};
 
 const labs = [
   ["01", "memory", "Memory", "Which edit survives?", "/docs/dashboard/memory"],
@@ -16,6 +48,12 @@ const labs = [
 export default function HomePage() {
   return (
     <main className={s.home}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+        }}
+      />
       <RouteDemo>
         <div className={s.intro}>
           <p className={s.label}>MikroTik MCP &nbsp; / &nbsp; v{version}</p>

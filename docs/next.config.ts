@@ -23,6 +23,14 @@ copyFileSync(
   fileURLToPath(new URL("./app/icon.svg", import.meta.url)),
 );
 const nextConfig: NextConfig = {
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/docs.md", destination: "/markdown" },
+        { source: "/docs/:slug+.md", destination: "/markdown/:slug+" },
+      ],
+    };
+  },
   poweredByHeader: false,
   cleanDistDir: true,
   compress: true,
