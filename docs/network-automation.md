@@ -57,3 +57,7 @@ Use `compare_netbox_inventory` or select the configured router and replace the N
 ## Reservation review
 
 Address space → Read live DHCP and ARP reads the selected router only on request. Merge adds the observed addresses to the local draft. Review possible conflicts across VRFs and old ARP records. The dashboard flags unbound static reservations last seen at least 180 days ago. Use `find_orphan_reservations` with a different threshold in days. Unknown ages are excluded from the stale list. No leases are released.
+
+## Event triggers
+
+Choose login failures, link interruptions or configuration events with a limit of zero to respond to any newly classified event. The first log poll establishes a baseline. A long polling gap or full 50-row page without overlap yields unknown. Classification is based on RouterOS message wording. Management ms measures a resource read including transport setup from the server. It does not measure internet or DNS latency.

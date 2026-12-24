@@ -20,6 +20,8 @@ function describe(c: Check) {
   if (c.metric === "management") return "Management reachable";
   if (c.metric === "interface") return `${c.name || "Interface"} running`;
   if (c.metric === "default routes") return `Active routes ≥ ${c.limit}`;
+  if (c.metric === "management ms") return `Management ≤ ${c.limit} ms`;
+  if (c.metric !== "cpu" && c.metric !== "memory") return `${c.metric} ≤ ${c.limit}`;
   return `${c.metric.toUpperCase()} ≤ ${c.limit}%`;
 }
 function Editor({
@@ -95,7 +97,11 @@ function Editor({
             disabled={!parsed.success || !dirty || busy}
             onClick={() => void save("/workflows", { revision, flows })}
           >
-            {busy ? "Saving…" : dirty ? `Save ${flows.length} workflows` : "Saved"}
+            {busy
+              ? "Saving…"
+              : dirty
+                ? `Save ${flows.length} workflow${flows.length === 1 ? "" : "s"}`
+                : "Saved"}
           </button>
         </div>
       </div>
@@ -154,7 +160,9 @@ function Editor({
               ],
               [
                 "Only if",
-                f.guards.length ? `${f.guards.length} checks pass` : "No restrictions",
+                f.guards.length
+                  ? `${f.guards.length} ${f.guards.length === 1 ? "check passes" : "checks pass"}`
+                  : "No restrictions",
                 f.guards.map(describe).join(" · ") || "Add a safeguard",
                 GitBranch,
               ],

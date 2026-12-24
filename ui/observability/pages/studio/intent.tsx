@@ -47,7 +47,18 @@ export function CheckEditor({ rule, edit }: { rule: Check; edit: (rule: Check) =
         value={rule.metric}
         options={metrics.map((value) => ({ value, label: value }))}
         onChange={(metric) =>
-          edit({ ...rule, metric, limit: metric === "default routes" ? 1 : 80 })
+          edit({
+            ...rule,
+            metric,
+            limit:
+              metric === "default routes"
+                ? 1
+                : metric === "management ms"
+                  ? 250
+                  : ["cpu", "memory"].includes(metric)
+                    ? 80
+                    : 0,
+          })
         }
       />
       {rule.metric === "interface" ? (
@@ -61,10 +72,18 @@ export function CheckEditor({ rule, edit }: { rule: Check; edit: (rule: Check) =
         <span>Management read must succeed</span>
       ) : (
         <NumberInput
-          label={rule.metric === "default routes" ? "Minimum active" : "Maximum %"}
+          label={
+            rule.metric === "default routes"
+              ? "Minimum active"
+              : rule.metric === "management ms"
+                ? "Maximum ms"
+                : ["cpu", "memory"].includes(rule.metric)
+                  ? "Maximum %"
+                  : "Maximum events"
+          }
           value={rule.limit}
           min={0}
-          max={100}
+          max={rule.metric === "management ms" ? 60000 : 100}
           onChange={(v) => edit({ ...rule, limit: v ?? 0 })}
         />
       )}
