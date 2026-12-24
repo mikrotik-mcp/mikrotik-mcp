@@ -1,7 +1,21 @@
+import { JsonDraft } from "./source";
+import { Replay } from "./replay";
+import { validateIntent } from "../../../../src/automation/intent";
 import { RouteAction } from "./route-action";
-import { Field, TextArea, TextInput, NumberInput, Select, Switch } from "../../kit";
+import { Field, TextInput, NumberInput, Select, Switch } from "../../kit";
 import { useState } from "react";
-import { Activity, GitBranch, Archive, Undo2, Redo2, Plus, Copy, Trash2 } from "lucide-react";
+import {
+  Activity,
+  GitBranch,
+  Archive,
+  Route,
+  Zap,
+  Undo2,
+  Redo2,
+  Plus,
+  Copy,
+  Trash2,
+} from "lucide-react";
 import { flow, actions, workflowInput, replayFlow } from "../../../../src/automation/flows";
 import type { Flow } from "../../../../src/automation/flows";
 import type { Check } from "../../../../src/automation/intent";
@@ -67,6 +81,25 @@ function Editor({
     focus(0);
   }
   const replay = f ? replayFlow(f, r.samples, r.intervalSeconds) : [];
+  const [stamp, inspect] = useState<number>();
+  const cursor = replay.findIndex((s) => s.at === stamp);
+  const position = cursor < 0 ? replay.length - 1 : cursor;
+  const decision = replay[position];
+  const fires = replay.filter((v) => v.state === "fire");
+  const nextFire = fires.find((v) => decision && v.at > decision.at) ?? fires[0];
+  const outcomes = f ? validateIntent([f.trigger, ...f.guards], r.samples[position]) : [];
+  const reason =
+    decision && f
+      ? {
+          idle: "The trigger passed at least once in this stretch of samples.",
+          pending: `Waiting for ${f.consecutive} consecutive samples.`,
+          gap: "A gap exceeds twice the recording interval.",
+          unknown: "The trigger needs a reading that is unavailable.",
+          guarded: "At least one guard failed or has no reading.",
+          cooldown: `A previous response started a ${f.cooldown}s cooldown.`,
+          fire: "The trigger stayed outside its limit and every required guard passed.",
+        }[decision.state]
+      : undefined;
   let imported;
   try {
     imported = flow.safeParse(JSON.parse(draft));
@@ -140,16 +173,26 @@ function Editor({
       <details className="loom-source">
         <summary>Workflow JSON · import or export</summary>
         <p>Copy a rule between devices. Imported rules start disabled. Save to persist changes.</p>
-        <Field label="Workflow JSON">
-          <TextArea
-            mono
-            label="Workflow JSON"
-            value={draft}
-            onChange={setDraft}
-            maxLength={4096}
-            rows={7}
-          />
-        </Field>
+        <JsonDraft
+          label="Workflow JSON"
+          text={draft}
+          edit={setDraft}
+          maxLength={4096}
+          keys={[
+            "name",
+            "enabled",
+            "trigger",
+            "guards",
+            "consecutive",
+            "cooldown",
+            "action",
+            "route",
+            "metric",
+            "limit",
+            "policyId",
+            "table",
+          ]}
+        />
         <div className="studio-actions">
           <button disabled={!f} onClick={() => setDraft(JSON.stringify(f, null, 2))}>
             Load selected draft
@@ -217,7 +260,7 @@ function Editor({
               [
                 "When violated",
                 describe(f.trigger),
-                `${f.consecutive} consecutive samples`,
+                `${f.consecutive} consecutive sample${f.consecutive === 1 ? "" : "s"}`,
                 Activity,
               ],
               [
@@ -228,7 +271,12 @@ function Editor({
                 f.guards.map(describe).join(" · ") || "Add a safeguard",
                 GitBranch,
               ],
-              ["Then", f.action, `${f.cooldown}s cooldown`, Archive],
+              [
+                "Then",
+                f.action,
+                `${f.cooldown}s cooldown`,
+                f.action === "switch route" ? Route : Archive,
+              ],
             ].map(([label, title, hint, Icon], i) => (
               <button
                 className="loom-node"
@@ -243,120 +291,144 @@ function Editor({
               </button>
             ))}
           </div>
-          <div className="loom-inspector">
-            {node === 0 ? (
-              <>
-                <h3>Trigger when this expectation fails</h3>
-                <CheckEditor rule={f.trigger} edit={(trigger) => patch({ trigger })} />
-                <Field label="Consecutive samples">
-                  <NumberInput
-                    label="Consecutive samples"
-                    min={1}
-                    max={10}
-                    value={f.consecutive}
-                    onChange={(n) => patch({ consecutive: n ?? 1 })}
-                  />
-                </Field>
-              </>
-            ) : node === 1 ? (
-              <>
-                <h3>Require all checks to pass at firing time</h3>
-                {f.guards.map((g, i) => (
-                  <div key={i}>
-                    <CheckEditor
-                      rule={g}
-                      edit={(next) =>
-                        patch({ guards: f.guards.map((v, k) => (k === i ? next : v)) })
-                      }
+          <div className="loom-workspace">
+            <div className="loom-inspector" data-step={node}>
+              {node === 0 ? (
+                <>
+                  <h3>Trigger when this expectation fails</h3>
+                  <CheckEditor rule={f.trigger} edit={(trigger) => patch({ trigger })} />
+                  <Field label="Consecutive samples">
+                    <NumberInput
+                      label="Consecutive samples"
+                      min={1}
+                      max={10}
+                      value={f.consecutive}
+                      onChange={(n) => patch({ consecutive: n ?? 1 })}
                     />
-                    <button onClick={() => patch({ guards: f.guards.filter((_, k) => i !== k) })}>
-                      Remove guard
-                    </button>
-                  </div>
-                ))}
-                <button
-                  className="studio-go"
-                  disabled={f.guards.length >= 4}
-                  onClick={() =>
-                    patch({ guards: [...f.guards, { metric: "management", limit: 1, name: "" }] })
-                  }
-                >
-                  + Guard
-                </button>
-              </>
-            ) : (
-              <>
-                <h3>Response</h3>
-                <Field label="Action">
-                  <Select
-                    label="Action"
-                    options={actions.map((value) => ({ value, label: value }))}
-                    value={f.action}
-                    onChange={(action) => patch({ action, route: undefined })}
-                  />
-                </Field>
-                <Field label="Cooldown in seconds">
-                  <NumberInput
-                    min={60}
-                    max={86400}
-                    label="Cooldown in seconds"
-                    value={f.cooldown}
-                    onChange={(v) => patch({ cooldown: v ?? 60 })}
-                  />
-                </Field>
-                {f.action === "switch route" ? (
-                  <RouteAction
-                    device={r.device}
-                    revision={revision}
-                    flow={f}
-                    change={(route) => patch({ route })}
-                    saved={!dirty && r.enabled && !busy}
-                  />
-                ) : (
-                  <p>
-                    All actions write a journal entry. Freeze preserves evidence. A proposal leaves
-                    routing unchanged.
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-          <div className="loom-play">
-            <small>REHEARSAL / AS ENABLED</small>
-            <h3>
-              {replay.filter((v) => v.state === "fire").length} responses across {replay.length}{" "}
-              samples
-            </h3>
-            {replay.length ? (
-              <>
-                <div className="studio-strip">
-                  {replay.map((v) => (
-                    <i
-                      key={v.at}
-                      data-state={v.state}
-                      title={`${new Date(v.at).toLocaleString()} · ${v.state}`}
-                    />
+                  </Field>
+                </>
+              ) : node === 1 ? (
+                <>
+                  <h3>Require all checks to pass at firing time</h3>
+                  {f.guards.map((g, i) => (
+                    <div className="loom-guard" key={i}>
+                      <CheckEditor
+                        rule={g}
+                        edit={(next) =>
+                          patch({ guards: f.guards.map((v, k) => (k === i ? next : v)) })
+                        }
+                      />
+                      <button onClick={() => patch({ guards: f.guards.filter((_, k) => i !== k) })}>
+                        Remove guard
+                      </button>
+                    </div>
                   ))}
+                  <button
+                    className="studio-go"
+                    disabled={f.guards.length >= 4}
+                    onClick={() =>
+                      patch({ guards: [...f.guards, { metric: "management", limit: 1, name: "" }] })
+                    }
+                  >
+                    + Guard
+                  </button>
+                </>
+              ) : (
+                <>
+                  <h3>Response</h3>
+                  <Field label="Action">
+                    <Select
+                      label="Action"
+                      options={actions.map((value) => ({ value, label: value }))}
+                      value={f.action}
+                      onChange={(action) => patch({ action, route: undefined })}
+                    />
+                  </Field>
+                  <Field label="Cooldown in seconds">
+                    <NumberInput
+                      min={60}
+                      max={86400}
+                      label="Cooldown in seconds"
+                      value={f.cooldown}
+                      onChange={(v) => patch({ cooldown: v ?? 60 })}
+                    />
+                  </Field>
+                  {f.action === "switch route" ? (
+                    <RouteAction
+                      device={r.device}
+                      revision={revision}
+                      flow={f}
+                      change={(route) => patch({ route })}
+                      saved={!dirty && r.enabled && !busy}
+                    />
+                  ) : (
+                    <p>
+                      All actions write a journal entry. Freeze preserves evidence. A proposal
+                      leaves routing unchanged.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+            <div className="loom-play">
+              <div className="studio-line">
+                <b>
+                  <Zap size={15} />
+                  Rehearsal · as enabled
+                </b>
+                <div className="studio-actions">
+                  <button disabled={!nextFire} onClick={() => inspect(nextFire?.at)}>
+                    Next trigger →
+                  </button>
                 </div>
-                <p>
-                  Amber fires · blue cools down · striped checks blocked · gray idle or unavailable
-                </p>
-                <details>
-                  <summary>Review decisions</summary>
-                  {replay
-                    .slice(-30)
-                    .reverse()
-                    .map((v) => (
-                      <div className="studio-path" key={v.at}>
-                        {new Date(v.at).toLocaleString()}
-                        <strong>{v.state}</strong>
+              </div>
+              <h3>
+                {fires.length} responses across {replay.length} samples
+              </h3>
+              <Replay
+                points={replay}
+                position={position}
+                label="Rehearsal sample"
+                seek={(i) => inspect(i === replay.length - 1 ? undefined : replay[i].at)}
+              />
+              {decision && (
+                <>
+                  <div className="loom-decision" data-result={decision.state}>
+                    <div className="studio-line">
+                      <b>{decision.state}</b>
+                      <span>{decision.state === "fire" ? f.action : "No action"}</span>
+                    </div>
+                    {outcomes.map((o, i) => (
+                      <div className="studio-line" key={i}>
+                        <span>
+                          {i ? "Guard" : "Trigger"} · {describe(o.rule)}
+                        </span>
+                        <code>
+                          {o.actual ?? "—"} · {o.status}
+                        </code>
                       </div>
                     ))}
-                </details>
-              </>
-            ) : (
-              <p>Enable Flight Recorder to rehearse with retained samples.</p>
-            )}
+                    <p>{reason}</p>
+                  </div>
+                  <p>
+                    Amber fires · blue cools down · stripes mark a blocked response. Rehearsal never
+                    runs an action.
+                  </p>
+                  <details>
+                    <summary>Review decisions</summary>
+                    {replay
+                      .slice(-30)
+                      .reverse()
+                      .map((v, i) => (
+                        <button className="studio-path" key={i} onClick={() => inspect(v.at)}>
+                          {new Date(v.at).toLocaleString()}
+                          <strong>{v.state}</strong>
+                        </button>
+                      ))}
+                  </details>
+                </>
+              )}
+            </div>
           </div>
         </>
       ) : (

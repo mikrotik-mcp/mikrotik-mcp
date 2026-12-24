@@ -2,58 +2,139 @@ import { useState } from "react";
 import { DevicePanel } from "./intent";
 import { Slider } from "../../kit";
 import { correlate } from "../../../../src/automation/logs";
+import { Activity, Radio, CircleAlert } from "lucide-react";
 import type { FlightRecord } from "../../../../src/flight-recorder/model";
+
 function Score({ record }: { record: FlightRecord }) {
   const [window, set] = useState(120);
+  const [selected, select] = useState<number>();
+  const [filter, choose] = useState("");
   const { recurring, groups } = correlate(record.events, window);
+  const current = recurring.some(([title]) => title === filter) ? filter : "";
+  const matches = groups.filter(
+    (g) => !current || g.events.some((e) => e.title.split(" · ")[0] === current),
+  );
+  const peak = Math.max(0, ...matches.map((g) => g.events.length));
+  const active = matches.find((g) => g.start === selected) ?? matches.at(-1);
+  const clock = (ts: number) => new Date(ts).toLocaleTimeString();
   return (
-    <>
-      <h2>Incident score</h2>
-      <p>Group observed events by arrival time. Proximity alone cannot establish cause.</p>
-      <Slider
-        value={window}
-        min={10}
-        max={900}
-        step={10}
-        label="Correlation window"
-        format={(n) => `${n}s`}
-        onChange={(v) => set(Number(v))}
-      />
-      <div className="studio-actions">
-        {recurring.slice(0, 8).map(([title, n]) => (
-          <span className="rounded-full border px-3 py-1" key={title}>
-            {title} × {n}
-          </span>
-        ))}
+    <div className="studio-stack">
+      <div className="studio-title">
+        <div>
+          <h2>Incident score</h2>
+          <p>Group arrivals by time. Events in the same window may have different causes.</p>
+        </div>
       </div>
-      {!groups.length && (
-        <p>No events retained. Enable the Flight Recorder to collect router log metadata.</p>
-      )}
-      {groups.reverse().map((g) => (
-        <details key={g.start} className="my-3 rounded-xl border p-4">
-          <summary className="cursor-pointer">
-            {new Date(g.start).toLocaleString()} · {g.events.length} events ·{" "}
-            {(g.end - g.start) / 1000}s
-          </summary>
-          <div className="studio-strip">
-            {g.events.map((e) => (
-              <i
-                key={e.id}
-                title={e.title}
-                data-state={e.failed ? "violation" : e.source === "router-log" ? "pass" : "other"}
-              />
+      <div className="studio-card studio-stack">
+        <div className="studio-line">
+          <b>
+            <Activity size={18} />
+            {record.events.length} events · {groups.length} windows
+          </b>
+          <span>Peak · {peak} per visible window</span>
+        </div>
+        {active ? (
+          <div className="incident-plot">
+            <div
+              className="incident-bars"
+              role="group"
+              aria-label="Event counts per window, oldest first"
+            >
+              {matches.map((g) => (
+                <button
+                  key={g.start}
+                  type="button"
+                  aria-pressed={g === active}
+                  onClick={() => select(g.start)}
+                  data-alert={g.events.some((e) => e.failed)}
+                  title={`${clock(g.start)} · ${g.events.length} events`}
+                  aria-label={`Inspect ${new Date(g.start).toLocaleString()}, ${g.events.length} events`}
+                >
+                  <i style={{ height: `${Math.max(4, (g.events.length * 100) / peak)}%` }} />
+                </button>
+              ))}
+            </div>
+            <div className="studio-line">
+              <code>{clock(matches[0].start)}</code>
+              <span>Amber marks a failure</span>
+              <code>{clock(matches.at(-1)!.end)}</code>
+            </div>
+          </div>
+        ) : (
+          <div className="studio-wire">
+            <Radio size={20} />
+            No events retained. <a href="#/flight-recorder">Open Flight Recorder →</a>
+          </div>
+        )}
+        <Slider
+          value={window}
+          min={10}
+          max={900}
+          step={10}
+          label="Correlation window"
+          format={(n) => `${n}s`}
+          onChange={(v) => {
+            select(undefined);
+            set(Number(v));
+          }}
+        />
+        {recurring.length > 0 && (
+          <div className="studio-actions">
+            <button aria-pressed={!current} onClick={() => choose("")}>
+              All windows
+            </button>
+            {recurring.slice(0, 8).map(([title, n]) => (
+              <button
+                key={title}
+                aria-pressed={current === title}
+                onClick={() => choose(current === title ? "" : title)}
+              >
+                {title} × {n}
+              </button>
             ))}
           </div>
-          {g.events.map((e) => (
-            <div key={e.id} className="studio-path">
-              <time>{new Date(e.at).toLocaleTimeString()}</time>
-              <code>{e.title}</code>
-              <strong>{e.source}</strong>
+        )}
+      </div>
+      {active && (
+        <div className="studio-card studio-stack">
+          <div className="studio-line">
+            <h3>{new Date(active.start).toLocaleString()}</h3>
+            <span>
+              {active.events.length} events over {(active.end - active.start) / 1000}s
+            </span>
+          </div>
+          <ol className="incident-list">
+            {active.events.map((e) => (
+              <li key={e.id} data-alert={!!e.failed}>
+                <time>{clock(e.at)}</time>
+                {e.failed ? <CircleAlert /> : <Radio />}
+                <b>{e.title}</b>
+                <small>{e.source}</small>
+              </li>
+            ))}
+          </ol>
+          {matches.length > 1 && (
+            <div className="studio-actions">
+              <button
+                disabled={active === matches[0]}
+                onClick={() => select(matches[matches.indexOf(active) - 1].start)}
+              >
+                ← Earlier
+              </button>
+              <button
+                disabled={active === matches.at(-1)}
+                onClick={() => select(matches[matches.indexOf(active) + 1].start)}
+              >
+                Later →
+              </button>
+              <span className="studio-caption">
+                {matches.indexOf(active) + 1} / {matches.length}
+              </span>
             </div>
-          ))}
-        </details>
-      ))}
-    </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 export function Events() {
