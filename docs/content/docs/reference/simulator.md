@@ -5,11 +5,32 @@ description: "Offline packet simulator: trace a hypothetical packet through NAT,
 
 ## Tools
 
+- [Compare IPv4 filter verdicts](#analyze_change_impact)
 - [Verify a Filter Policy over Address and Port Sets](#verify_filter_policy)
 - [Simulate a Packet](#simulate_packet)
 - [Simulate a Config Change](#simulate_change)
 - [Explain Firewall Rule Reachability](#explain_rule_reachability)
 - [Run a Packet Suite](#simulate_suite)
+
+## analyze_change_impact
+
+**Compare IPv4 filter verdicts** · Risk: **read**
+
+Compare two complete static exports across joint address and port partitions at filter entry. Reports changed cells and up to 100 witnesses, including newly allowed and blocked traffic. Unknown means incomplete. Does not verify routing or NAT.
+
+| Parameter           | Required | Definition                                                                           |
+| ------------------- | -------- | ------------------------------------------------------------------------------------ |
+| `config_text`       | Yes      | `{"type":"string","minLength":1,"maxLength":200000}`                                 |
+| `source`            | Yes      | `{"type":"string","maxLength":64}`                                                   |
+| `destination`       | Yes      | `{"type":"string","maxLength":64}`                                                   |
+| `source_ports`      | Yes      | `{"default":"0-65535","type":"string","maxLength":64}`                               |
+| `destination_ports` | Yes      | `{"default":"0-65535","type":"string","maxLength":64}`                               |
+| `protocol`          | Yes      | `{"default":"tcp","type":"string","enum":["tcp","udp"]}`                             |
+| `chain`             | Yes      | `{"default":"forward","type":"string","enum":["input","forward","output"]}`          |
+| `in_interface`      | Yes      | `{"default":"bridge","type":"string","maxLength":128}`                               |
+| `out_interface`     | Yes      | `{"default":"ether1","type":"string","maxLength":128}`                               |
+| `connection_state`  | Yes      | `{"default":"new","type":"string","enum":["new","established","related","invalid"]}` |
+| `candidate`         | Yes      | `{"type":"string","minLength":1,"maxLength":200000}`                                 |
 
 ## verify_filter_policy
 

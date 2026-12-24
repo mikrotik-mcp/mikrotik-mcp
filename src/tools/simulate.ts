@@ -23,7 +23,7 @@ import type { ToolModule } from "../core/registry";
 import { looksLikeError } from "../core/routeros";
 import { resolveDeviceName } from "../core/runtime";
 import { buildModel } from "../sim/model";
-import { verificationSchema, verifyPolicy } from "../sim/verify";
+import { compareFilters, impactSchema, verificationSchema, verifyPolicy } from "../sim/verify";
 import type { SimModel } from "../sim/model";
 import { unreachableRules } from "../sim/firewall";
 import type { SimPacket } from "../sim/firewall";
@@ -134,6 +134,17 @@ const SCOPE_NOTE =
   "path that is out of scope downgrades the verdict to UNKNOWN rather than guessing.";
 
 export const simulateTools: ToolModule = [
+  defineTool({
+    name: "analyze_change_impact",
+    title: "Compare IPv4 filter verdicts",
+    annotations: READ,
+    description:
+      "Compare two complete static exports across joint address and port partitions at filter entry. Reports changed cells and up to 100 witnesses, including newly allowed and blocked traffic. Unknown means incomplete. Does not verify routing or NAT.",
+    inputSchema: impactSchema.shape,
+    handler(a) {
+      return JSON.stringify(compareFilters(a));
+    },
+  }),
   defineTool({
     name: "verify_filter_policy",
     title: "Verify a Filter Policy over Address and Port Sets",

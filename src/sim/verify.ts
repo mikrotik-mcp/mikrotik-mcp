@@ -19,7 +19,12 @@ export const verificationSchema = z.object({
   expect: z.enum(["accept", "drop", "reject"]).default("drop"),
 });
 
+export const impactSchema = verificationSchema
+  .omit({ expect: true })
+  .extend({ candidate: verificationSchema.shape.config_text });
 export interface VerificationReport {
+  changes?: { packet: SimPacket; before: string; after: string }[];
+  changedCells?: number;
   status: "proved" | "violated" | "unknown";
   scope: string;
   reason: string;
@@ -90,7 +95,13 @@ function representatives(scope: Interval, boundaries: Interval[]): number[] {
 }
 
 export function verifyPolicy(input: z.input<typeof verificationSchema>): VerificationReport {
-  const a = verificationSchema.parse(input);
+  return evaluate(verificationSchema.parse(input));
+}
+export function compareFilters(input: z.input<typeof impactSchema>) {
+  const { candidate, ...a } = impactSchema.parse(input);
+  return evaluate({ ...a, expect: "drop" }, candidate);
+}
+function evaluate(a: z.output<typeof verificationSchema>, candidate?: string): VerificationReport {
   const result: VerificationReport = {
     status: "unknown",
     scope: SCOPE,
@@ -103,56 +114,64 @@ export function verifyPolicy(input: z.input<typeof verificationSchema>): Verific
     const destination = addressRange(a.destination);
     const sourcePorts = portRange(a.source_ports);
     const destinationPorts = portRange(a.destination_ports);
-    const parsed = parseExport(a.config_text);
-    if (parsed.unparsed.length) throw new UnsupportedModel("Export contains unparsed lines.");
-    const filter = recordsOf(parsed, "/ip/firewall/filter");
-    if (!filter.length)
-      throw new UnsupportedModel(
-        "No filter rules in supplied export; completeness cannot be established.",
-      );
-    if (filter.length > 256)
-      throw new UnsupportedModel("More than 256 filter rules; narrow the supplied model.");
-    const model = buildModel(a.config_text);
-    const lists = recordsOf(parsed, "/ip/firewall/address-list");
     const src: Interval[] = [],
       dst: Interval[] = [],
       sp: Interval[] = [],
       dp: Interval[] = [];
-    for (const rule of filter) {
-      if (rule.op !== "add")
-        throw new UnsupportedModel(`Only exported add rules supported (line ${rule.line}).`);
-      if (["yes", "true"].includes(rule.fields.disabled)) continue;
-      for (const [field, raw] of Object.entries(rule.fields)) {
-        if (!ALLOWED.has(field))
-          throw new UnsupportedModel(`Unsupported ${field} at line ${rule.line}.`);
-        const value = raw.replace(/^!/, "");
-        if (
-          field === "action" &&
-          !["accept", "drop", "reject", "jump", "return", "log", "passthrough"].includes(value)
-        )
-          throw new UnsupportedModel(`Unsupported action ${value} at line ${rule.line}.`);
-        if (field === "src-address" || field === "dst-address")
-          (field === "src-address" ? src : dst).push(addressRange(value));
-        if (field === "src-address-list" || field === "dst-address-list") {
-          const members = lists.filter((r) => r.fields.list === value);
-          if (!members.length)
-            throw new UnsupportedModel(
-              `List ${value} is absent; dynamic membership cannot be proven.`,
-            );
-          for (const member of members) {
-            if (member.op !== "add" || member.fields.timeout || member.fields.dynamic)
-              throw new UnsupportedModel(`List ${value} has non-static membership.`);
-            (field === "src-address-list" ? src : dst).push(
-              addressRange(member.fields.address ?? ""),
-            );
+    const models = [a.config_text, ...(candidate ? [candidate] : [])].map((text) => {
+      const parsed = parseExport(text);
+      if (parsed.unparsed.length) throw new UnsupportedModel("Export contains unparsed lines.");
+      const filter = recordsOf(parsed, "/ip/firewall/filter");
+      if (!filter.length)
+        throw new UnsupportedModel(
+          "No filter rules in supplied export; completeness cannot be established.",
+        );
+      if (filter.length > 256)
+        throw new UnsupportedModel("More than 256 filter rules; narrow the supplied model.");
+      const model = buildModel(text);
+      const lists = recordsOf(parsed, "/ip/firewall/address-list");
+      for (const rule of filter) {
+        if (rule.op !== "add")
+          throw new UnsupportedModel(`Only exported add rules supported (line ${rule.line}).`);
+        if (["yes", "true"].includes(rule.fields.disabled)) continue;
+        for (const [field, raw] of Object.entries(rule.fields)) {
+          if (!ALLOWED.has(field))
+            throw new UnsupportedModel(`Unsupported ${field} at line ${rule.line}.`);
+          const value = raw.replace(/^!/, "");
+          if (
+            field === "action" &&
+            !["accept", "drop", "reject", "jump", "return", "log", "passthrough"].includes(value)
+          )
+            throw new UnsupportedModel(`Unsupported action ${value} at line ${rule.line}.`);
+          if (field === "src-address" || field === "dst-address")
+            (field === "src-address" ? src : dst).push(addressRange(value));
+          if (field === "src-address-list" || field === "dst-address-list") {
+            const members = lists.filter((r) => r.fields.list === value);
+            if (!members.length)
+              throw new UnsupportedModel(
+                `List ${value} is absent; dynamic membership cannot be proven.`,
+              );
+            for (const member of members) {
+              if (member.op !== "add" || member.fields.timeout || member.fields.dynamic)
+                throw new UnsupportedModel(`List ${value} has non-static membership.`);
+              (field === "src-address-list" ? src : dst).push(
+                addressRange(member.fields.address ?? ""),
+              );
+            }
+          }
+          if (["src-port", "dst-port", "port"].includes(field)) {
+            const ranges = value.split(",").map(portRange);
+            if (field !== "dst-port") sp.push(...ranges);
+            if (field !== "src-port") dp.push(...ranges);
           }
         }
-        if (["src-port", "dst-port", "port"].includes(field)) {
-          const ranges = value.split(",").map(portRange);
-          if (field !== "dst-port") sp.push(...ranges);
-          if (field !== "src-port") dp.push(...ranges);
-        }
       }
+      return model;
+    });
+    const [model, after] = models;
+    if (after) {
+      result.changes = [];
+      result.changedCells = 0;
     }
     const axes = [
       representatives(source, src),
@@ -181,6 +200,21 @@ export function verifyPolicy(input: z.input<typeof verificationSchema>): Verific
             };
             const trace = traverseChain(model, model.filter, a.chain, packet);
             result.checked++;
+            if (after) {
+              const next = traverseChain(after, after.filter, a.chain, packet);
+              if (next.verdict === "unknown" || trace.verdict === "unknown")
+                return {
+                  ...result,
+                  witness: packet,
+                  reason: "Unsupported traversal. Comparison incomplete.",
+                };
+              if (trace.verdict !== next.verdict) {
+                result.changedCells = (result.changedCells ?? 0) + 1;
+                if (result.changes && result.changes.length < 100)
+                  result.changes.push({ packet, before: trace.verdict, after: next.verdict });
+              }
+              continue;
+            }
             if (trace.verdict !== a.expect) {
               return {
                 ...result,
@@ -194,7 +228,9 @@ export function verifyPolicy(input: z.input<typeof verificationSchema>): Verific
     return {
       ...result,
       status: "proved",
-      reason: `All ${result.cells} equivalence cells satisfy ${a.expect} within the stated filter-only model.`,
+      reason: after
+        ? "Comparison complete. First 100 changed cell witnesses shown."
+        : `All ${result.cells} equivalence cells satisfy ${a.expect} within the stated filter-only model.`,
     };
   } catch (error) {
     return {

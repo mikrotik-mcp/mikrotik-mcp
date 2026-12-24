@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.18.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1369,
+  "toolCount": 1370,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -31168,6 +31168,90 @@
           }
         },
         "required": ["dns_name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "analyze_change_impact",
+      "title": "Compare IPv4 filter verdicts",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Compare two complete static exports across joint address and port partitions at filter entry. Reports changed cells and up to 100 witnesses, including newly allowed and blocked traffic. Unknown means incomplete. Does not verify routing or NAT.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "config_text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200000
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "destination": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "source_ports": {
+            "default": "0-65535",
+            "type": "string",
+            "maxLength": 64
+          },
+          "destination_ports": {
+            "default": "0-65535",
+            "type": "string",
+            "maxLength": 64
+          },
+          "protocol": {
+            "default": "tcp",
+            "type": "string",
+            "enum": ["tcp", "udp"]
+          },
+          "chain": {
+            "default": "forward",
+            "type": "string",
+            "enum": ["input", "forward", "output"]
+          },
+          "in_interface": {
+            "default": "bridge",
+            "type": "string",
+            "maxLength": 128
+          },
+          "out_interface": {
+            "default": "ether1",
+            "type": "string",
+            "maxLength": 128
+          },
+          "connection_state": {
+            "default": "new",
+            "type": "string",
+            "enum": ["new", "established", "related", "invalid"]
+          },
+          "candidate": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200000
+          }
+        },
+        "required": [
+          "config_text",
+          "source",
+          "destination",
+          "source_ports",
+          "destination_ports",
+          "protocol",
+          "chain",
+          "in_interface",
+          "out_interface",
+          "connection_state",
+          "candidate"
+        ],
         "additionalProperties": false
       }
     },
