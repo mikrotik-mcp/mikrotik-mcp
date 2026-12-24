@@ -1,3 +1,4 @@
+import { Topology } from "./topology";
 import { Extract } from "./extract";
 import { Workflows } from "./workflows";
 import { Events } from "./events";
@@ -91,6 +92,7 @@ function Impact() {
   );
 }
 const panels = {
+  "Failure lab": Topology,
   "Parse output": Extract,
   Workflows,
   "Incident score": Events,

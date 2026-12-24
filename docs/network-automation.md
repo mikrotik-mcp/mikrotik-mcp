@@ -37,3 +37,7 @@ Paste sanitized RouterOS print output and a JSON query into Parse output. Reuse 
 ## Fleet waves
 
 In Atlas Fleet, select targets in the desired order. Choose one to four parallel reads. Stop after a failed batch lets the current batch settle and marks remaining targets skipped. Use `read_fleet` with `batchSize: 1` and `stopOnFailure: true` for a serial canary. A successful read can still contain an unhealthy metric. Only a read failure stops subsequent batches. Use the existing Rollout workspace for managed writes.
+
+## Failure lab
+
+Use `analyze_failure_impact` with a directed graph of preferred next hops toward one exit. The first available neighbor wins, even if it has no onward route. Toggle failed nodes to compare paths, loops and stranded sources. Use lowercase node names. Each pair represents one physical link with a declared forwarding direction. Results model local next-hop failure only, without reconvergence, NAT or firewall policy.
