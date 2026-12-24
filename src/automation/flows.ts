@@ -2,16 +2,19 @@ import { z } from "zod";
 import { check, validateIntent } from "./intent";
 import type { FlightSample } from "../flight-recorder/model";
 
-export const actions = ["journal", "freeze", "propose failover"] as const;
-export const flow = z.object({
-  name: z.string().trim().min(1).max(64),
-  enabled: z.boolean(),
-  trigger: check,
-  guards: z.array(check).max(4),
-  consecutive: z.number().int().min(1).max(10),
-  cooldown: z.number().int().min(60).max(86400),
-  action: z.enum(actions),
-});
+export const actions = ["journal", "freeze", "propose failover", "switch route"] as const;
+export const flow = z
+  .object({
+    name: z.string().trim().min(1).max(64),
+    enabled: z.boolean(),
+    trigger: check,
+    guards: z.array(check).max(4),
+    consecutive: z.number().int().min(1).max(10),
+    cooldown: z.number().int().min(60).max(86400),
+    action: z.enum(actions),
+    route: z.object({ policyId: z.uuid(), table: z.string().min(1).max(64) }).optional(),
+  })
+  .refine((f) => f.action !== "switch route" || !!f.route, "Choose a policy and backup table.");
 export type Flow = z.output<typeof flow>;
 export const workflowInput = z.object({
   flows: z

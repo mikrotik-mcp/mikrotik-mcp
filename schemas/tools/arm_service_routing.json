@@ -16,6 +16,28 @@
     "optimizeLatency": {
       "type": "boolean"
     },
+    "workflow": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "table": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": ["name", "revision", "table"],
+      "additionalProperties": false
+    },
     "confirm": {
       "default": false,
       "type": "boolean"

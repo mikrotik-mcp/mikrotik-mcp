@@ -14,6 +14,7 @@ description: "Scoped dual-stack domain policies, router VRF service probes and e
 - [Probe Service Exits](#probe_service_routing)
 - [Preview Service Routing Change](#preview_service_routing)
 - [Apply Approved Service Routing Preview](#apply_service_routing)
+- [Restore the previous verified service exit](#rollback_service_routing)
 - [Authorize Time-Limited Service Failover](#arm_service_routing)
 
 ## probe_router_https
@@ -119,15 +120,28 @@ After explicit user confirmation, apply the exact fresh preview with a backup, e
 | `planId`  | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
 | `confirm` | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
 
+## rollback_service_routing
+
+**Restore the previous verified service exit** · Risk: **write**
+
+With explicit confirmation of the current rollback ID from list_service_routing, switch one owned policy back. Requires unchanged router facts, healthy previous VRF, snapshot, Safe Mode and read-back. Pauses automation.
+
+| Parameter    | Required | Definition                                                                                                                                                                                                               |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`         | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
+| `rollbackId` | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
+| `confirm`    | Yes      | `{"type":"boolean"}`                                                                                                                                                                                                     |
+
 ## arm_service_routing
 
 **Authorize Time-Limited Service Failover** · Risk: **write**
 
-Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit and cooldown. Defaults to repeated definite failures. Only set optimizeLatency after separate explicit consent to switch healthy routes when three consecutive paired HTTPS probes are at least 25% and 30 ms faster; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.
+Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit and cooldown. For a one-shot event switch provide workflow name, saved revision and destination table with separate explicit consent. This disables periodic switching. Defaults to repeated definite failures. Only set optimizeLatency after separate explicit consent to switch healthy routes when three consecutive paired HTTPS probes are at least 25% and 30 ms faster; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.
 
-| Parameter         | Required | Definition                                                                                                                                                                                                               |
-| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`              | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
-| `minutes`         | Yes      | `{"type":"integer","minimum":0,"maximum":60}`                                                                                                                                                                            |
-| `optimizeLatency` | No       | `{"type":"boolean"}`                                                                                                                                                                                                     |
-| `confirm`         | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                     |
+| Parameter         | Required | Definition                                                                                                                                                                                                                                                                                        |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}`                                                                          |
+| `minutes`         | Yes      | `{"type":"integer","minimum":0,"maximum":60}`                                                                                                                                                                                                                                                     |
+| `optimizeLatency` | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                                                              |
+| `workflow`        | No       | `{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":64},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"table":{"type":"string","minLength":1,"maxLength":64}},"required":["name","revision","table"],"additionalProperties":false}` |
+| `confirm`         | Yes      | `{"default":false,"type":"boolean"}`                                                                                                                                                                                                                                                              |

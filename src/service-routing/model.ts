@@ -106,6 +106,8 @@ export interface RoutingPolicy extends RoutingInput {
   activeTable?: string;
   lastSwitchAt?: number;
   armedUntil?: number;
+  workflow?: { name: string; revision: number; table: string };
+  rollback?: { id: string; previous: string; current: string; fingerprint: string };
   optimizeLatency?: boolean;
   plan?: RoutingPlan;
   samples: PathSample[];

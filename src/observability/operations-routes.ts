@@ -38,6 +38,7 @@ const routing: Record<string, string> = {
   "POST /api/service-routing/probe": "probe_service_routing",
   "POST /api/service-routing/preview": "preview_service_routing",
   "POST /api/service-routing/apply": "apply_service_routing",
+  "POST /api/service-routing/rollback": "rollback_service_routing",
   "POST /api/service-routing/arm": "arm_service_routing",
 };
 export async function operationsRoutes(req: Request, url: URL): Promise<Response | null> {

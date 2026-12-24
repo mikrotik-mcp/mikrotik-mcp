@@ -13,6 +13,7 @@ import {
   previewRouting,
   applyRouting,
   armRouting,
+  rollbackRouting,
 } from "../service-routing/service";
 
 export const serviceRoutingTools: ToolModule = [
@@ -129,19 +130,39 @@ export const serviceRoutingTools: ToolModule = [
     },
   }),
   defineTool({
+    name: "rollback_service_routing",
+    title: "Restore the previous verified service exit",
+    annotations: WRITE,
+    description:
+      "With explicit confirmation of the current rollback ID from list_service_routing, switch one owned policy back. Requires unchanged router facts, healthy previous VRF, snapshot, Safe Mode and read-back. Pauses automation.",
+    inputSchema: { id: z.uuid(), rollbackId: z.uuid(), confirm: z.boolean() },
+    async handler(a, ctx) {
+      return JSON.stringify(await rollbackRouting(a.id, a.rollbackId, a.confirm, ctx));
+    },
+  }),
+  defineTool({
     name: "arm_service_routing",
     title: "Authorize Time-Limited Service Failover",
     annotations: WRITE,
     description:
-      "Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit and cooldown. Defaults to repeated definite failures. Only set optimizeLatency after separate explicit consent to switch healthy routes when three consecutive paired HTTPS probes are at least 25% and 30 ms faster; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.",
+      "Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit and cooldown. For a one-shot event switch provide workflow name, saved revision and destination table with separate explicit consent. This disables periodic switching. Defaults to repeated definite failures. Only set optimizeLatency after separate explicit consent to switch healthy routes when three consecutive paired HTTPS probes are at least 25% and 30 ms faster; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.",
     inputSchema: {
       id: z.uuid(),
       minutes: z.number().int().min(0).max(60),
       optimizeLatency: z.boolean().optional(),
+      workflow: z
+        .object({
+          name: z.string().min(1).max(64),
+          revision: z.number().int().positive(),
+          table: z.string().min(1).max(64),
+        })
+        .optional(),
       confirm: z.boolean().default(false),
     },
     async handler(a, ctx) {
-      return JSON.stringify(await armRouting(a.id, a.minutes, a.confirm, ctx, a.optimizeLatency));
+      return JSON.stringify(
+        await armRouting(a.id, a.minutes, a.confirm, ctx, a.optimizeLatency, a.workflow),
+      );
     },
   }),
 ];

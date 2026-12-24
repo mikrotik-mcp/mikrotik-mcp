@@ -180,6 +180,7 @@ export function freezeFlight(
 }
 
 export function runWorkflows(r: FlightRecord, sample: FlightSample) {
+  const switches: import("../automation/flows").Flow[] = [];
   let freeze = false;
   for (const f of r.flows ?? []) {
     const last = r.lastFired?.[f.name];
@@ -190,8 +191,13 @@ export function runWorkflows(r: FlightRecord, sample: FlightSample) {
     )
       continue;
     r.lastFired = { ...r.lastFired, [f.name]: sample.finishedAt };
+    if (f.action === "switch route") switches.push(f);
     const title =
-      f.action === "propose failover" ? "Review backup health before a manual failover" : f.action;
+      f.action === "switch route"
+        ? "Route check requested"
+        : f.action === "propose failover"
+          ? "Review backup health before a manual failover"
+          : f.action;
     const event: FlightEvent = {
       id: crypto.randomUUID(),
       source: "operator",
@@ -204,4 +210,5 @@ export function runWorkflows(r: FlightRecord, sample: FlightSample) {
     if (f.action === "freeze") freeze = true;
   }
   if (freeze) freezeFlight(r, "Workflow evidence", "workflow", sample.finishedAt);
+  return switches;
 }

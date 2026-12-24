@@ -9,6 +9,8 @@ import {
   previewRouting,
   applyRouting,
   armRouting,
+  rollbackRouting,
+  switchFromWorkflow,
   probeRouting,
   routingTraffic,
 } from "../../src/service-routing/service";
@@ -26,6 +28,8 @@ const mock = vi.hoisted(() => ({
   commands: [] as string[],
   retain: "",
   fail: false,
+  backupVrf: false,
+  probeCode: vi.fn(() => 200),
   commitOk: true,
   locks: new Set<string>(),
   enable: vi.fn(async () => "Safe mode ENABLED"),
@@ -102,7 +106,8 @@ vi.mock("../../src/service-routing/read", () => ({
       }));
     if (path.endsWith("mangle")) return structuredClone(mock.rules);
     if (path.endsWith("address-list")) return structuredClone(mock.addresses);
-    if (path === "/ip vrf") return [{ name: "main" }];
+    if (path === "/ip vrf")
+      return mock.backupVrf ? [{ name: "main" }, { name: "warp" }] : [{ name: "main" }];
     if (path === "/ip dns static") return structuredClone(mock.dns);
     return [];
   },
@@ -121,6 +126,10 @@ vi.mock("../../src/home/read", () => ({
         mock.addresses = mock.addresses.filter(remaining);
       if (command.includes("dns static") && mock.retain !== "dns")
         mock.dns = mock.dns.filter(remaining);
+    }
+    if (command.includes("mangle set ")) {
+      const mark = mock.rules.find((r) => r.action === "mark-routing");
+      if (mark) mark["new-routing-mark"] = command.split("new-routing-mark=")[1];
     }
     if (command.includes(" add ")) {
       if (mock.fail) throw new Error("Lost SSH response");
@@ -145,7 +154,8 @@ vi.mock("../../src/service-contracts/probe", () => ({
   nativeProbeIO: { resolve: async () => ["203.0.113.5"] },
 }));
 vi.mock("../../src/core/connector", () => ({
-  executeMikrotikCommand: async () => '{"status":"finished","code":200}',
+  executeMikrotikCommand: async () =>
+    JSON.stringify({ status: "finished", code: mock.probeCode() }),
 }));
 const ctx = { device: "lab", info: () => {}, error: () => {} };
 const input = {
@@ -165,6 +175,8 @@ beforeEach(() => {
   mock.commands = [];
   mock.readOnly = false;
   mock.fail = false;
+  mock.backupVrf = false;
+  mock.probeCode.mockReset().mockReturnValue(200);
   mock.retain = "";
   vi.clearAllMocks();
   mock.commit.mockResolvedValue({ ok: true });
@@ -379,4 +391,78 @@ it("failed Safe Mode acquisition leaves existing configuration untouched", async
   await expect(applyRouting(p.id, plan.plan!.id, true, ctx)).rejects.toThrow("acquire");
   expect(mock.rules).toEqual([]);
   expect(mock.rollback).not.toHaveBeenCalled();
+});
+
+async function eventFixture() {
+  mock.backupVrf = true;
+  const p = await createRouting(input, ctx);
+  const preview = await previewRouting(p.id, "main", false, ctx);
+  const active = await applyRouting(p.id, preview.plan!.id, true, ctx);
+  active.lastSwitchAt = Date.now() - 4000000;
+  mock.records.set(p.id, active);
+  await probeRouting(p.id, ctx);
+  const workflow = { name: "primary degraded", revision: 5, table: "warp" };
+  const f = {
+    enabled: true,
+    name: workflow.name,
+    action: "switch route" as const,
+    consecutive: 1,
+    cooldown: 60,
+    guards: [],
+    trigger: { metric: "cpu" as const, limit: 80, name: "" },
+    route: { table: "warp", policyId: p.id },
+  };
+  mock.records.set("lab", { device: "lab", enabled: true, revision: 5, flows: [f] });
+  await armRouting(p.id, 5, true, ctx, false, workflow);
+  return { id: p.id, f, workflow };
+}
+it("binds an automatic switch to one approved revision and guards rollback against stale confirmation", async () => {
+  const { id, f } = await eventFixture();
+  expect(await switchFromWorkflow(f, 4, ctx)).toMatch(/Inactive/);
+  expect(await switchFromWorkflow(f, 5, ctx)).toMatch(/Switched/);
+  const switched = mock.records.get(id) as RoutingPolicy;
+  expect(switched.activeTable).toBe("warp");
+  expect(switched.armedUntil).toBeUndefined();
+  expect(await switchFromWorkflow(f, 5, ctx)).toMatch(/Inactive/);
+  const checkpoint = switched.rollback!.id;
+  await expect(rollbackRouting(id, checkpoint, false, ctx)).rejects.toThrow("Confirm");
+  await expect(rollbackRouting(id, crypto.randomUUID(), true, ctx)).rejects.toThrow("stale");
+  mock.rules.push({ comment: "external" });
+  await expect(rollbackRouting(id, checkpoint, true, ctx)).rejects.toThrow("changed");
+  mock.rules.pop();
+  const reverted = await rollbackRouting(id, checkpoint, true, ctx);
+  expect(reverted.activeTable).toBe("main");
+  expect(reverted.rollback).toBeUndefined();
+  await expect(rollbackRouting(id, checkpoint, true, ctx)).rejects.toThrow("stale");
+});
+it("requests Safe Mode rollback on failed post-check and verifies the old exit before marking it active", async () => {
+  const { id, f } = await eventFixture();
+  const rules = structuredClone(mock.rules);
+  mock.rollback.mockImplementationOnce(async () => {
+    mock.rules = rules;
+    return { ok: true };
+  });
+  mock.probeCode
+    .mockReturnValueOnce(200)
+    .mockReturnValueOnce(200)
+    .mockReturnValueOnce(200)
+    .mockReturnValueOnce(500);
+  await expect(switchFromWorkflow(f, 5, ctx)).rejects.toThrow("Destination probe");
+  expect(mock.rollback).toHaveBeenCalledOnce();
+  expect(mock.records.get(id)).toMatchObject({
+    state: "active",
+    activeTable: "main",
+    armedUntil: undefined,
+  });
+  expect(mock.commit).toHaveBeenCalledOnce();
+});
+it("blocks unhealthy destinations and refuses invalid workflow consent", async () => {
+  const { id, f, workflow } = await eventFixture();
+  await expect(armRouting(id, 5, true, ctx, false, { ...workflow, revision: 3 })).rejects.toThrow(
+    "revision",
+  );
+  mock.probeCode.mockReturnValue(500);
+  expect(await switchFromWorkflow(f, 5, ctx)).toMatch(/not verified/);
+  await expect(armRouting(id, 5, true, ctx, false, workflow)).rejects.toThrow("fresh passing");
+  expect(mock.enable).toHaveBeenCalledOnce();
 });

@@ -265,7 +265,21 @@ export async function sampleFlight(device: string): Promise<void> {
       incident.samples.push(sample);
       incident.events.push(...events);
     }
-    runWorkflows(r, sample);
+    for (const f of runWorkflows(r, sample)) {
+      let outcome: string;
+      try {
+        const { switchFromWorkflow } = await import("../service-routing/service");
+        outcome = await switchFromWorkflow(f, r.revision ?? 0, ctx);
+      } catch {
+        outcome = "Switch not confirmed. Inspect Service Routing history before retrying.";
+      }
+      r.events.push({
+        id: crypto.randomUUID(),
+        source: "operator",
+        at: Date.now(),
+        title: `Workflow · ${f.name} · ${outcome}`,
+      });
+    }
     const trigger = detectFlightIncident(r);
     if (trigger && now - (r.incidents.at(-1)?.at ?? 0) >= 300_000)
       freezeFlight(r, trigger.title, trigger.trigger, now);

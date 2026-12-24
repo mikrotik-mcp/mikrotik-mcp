@@ -20,7 +20,7 @@ export const flightRecorderTools: ToolModule = [
     title: "Replace recorder workflows",
     annotations: WRITE,
     description:
-      "Save up to eight named device workflows using the revision from get_flight_recorder (initially 0). Requires active recording to run. Trigger on violated expectation, require all guards to pass, then journal, freeze evidence or propose manual failover. Cooldown in seconds. No router writes.",
+      "Save up to eight named device workflows using the revision from get_flight_recorder (initially 0). Requires active recording to run. Trigger on violated expectation, require all guards to pass, then journal, freeze evidence, propose failover or request a switch. A switch requires separate one-shot arm_service_routing authorization bound to this revision and exit. Saving never arms a route. Cooldown in seconds.",
     inputSchema: workflowInput.shape,
     async handler(a, ctx) {
       return JSON.stringify(await saveWorkflows(a, ctx));

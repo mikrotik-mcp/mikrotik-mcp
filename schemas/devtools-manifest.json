@@ -106,6 +106,7 @@
         "probe_service_routing",
         "preview_service_routing",
         "apply_service_routing",
+        "rollback_service_routing",
         "arm_service_routing"
       ]
     },
@@ -3349,6 +3350,14 @@
     },
     {
       "name": "apply_service_routing",
+      "module": "service-routing",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "rollback_service_routing",
       "module": "service-routing",
       "group": "System & Ops",
       "noDevice": false,

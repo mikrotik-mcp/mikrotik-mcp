@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.18.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1387,
+  "toolCount": 1388,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -1524,6 +1524,37 @@
       }
     },
     {
+      "name": "rollback_service_routing",
+      "title": "Restore the previous verified service exit",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "With explicit confirmation of the current rollback ID from list_service_routing, switch one owned policy back. Requires unchanged router facts, healthy previous VRF, snapshot, Safe Mode and read-back. Pauses automation.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "rollbackId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "rollbackId", "confirm"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "arm_service_routing",
       "title": "Authorize Time-Limited Service Failover",
       "risk": "write",
@@ -1531,7 +1562,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit and cooldown. Defaults to repeated definite failures. Only set optimizeLatency after separate explicit consent to switch healthy routes when three consecutive paired HTTPS probes are at least 25% and 30 ms faster; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.",
+      "description": "Explicitly authorize automatic switching between saved exits for 1-60 minutes, or pause with 0. Requires fresh passing VRF evidence for every exit and cooldown. For a one-shot event switch provide workflow name, saved revision and destination table with separate explicit consent. This disables periodic switching. Defaults to repeated definite failures. Only set optimizeLatency after separate explicit consent to switch healthy routes when three consecutive paired HTTPS probes are at least 25% and 30 ms faster; UNKNOWN never triggers a switch. Expiry stops automation but retains the current route. No new exits or global policy rewrites.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1548,6 +1579,28 @@
           },
           "optimizeLatency": {
             "type": "boolean"
+          },
+          "workflow": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "revision": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "table": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": ["name", "revision", "table"],
+            "additionalProperties": false
           },
           "confirm": {
             "default": false,
@@ -3591,7 +3644,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Save up to eight named device workflows using the revision from get_flight_recorder (initially 0). Requires active recording to run. Trigger on violated expectation, require all guards to pass, then journal, freeze evidence or propose manual failover. Cooldown in seconds. No router writes.",
+      "description": "Save up to eight named device workflows using the revision from get_flight_recorder (initially 0). Requires active recording to run. Trigger on violated expectation, require all guards to pass, then journal, freeze evidence, propose failover or request a switch. A switch requires separate one-shot arm_service_routing authorization bound to this revision and exit. Saving never arms a route. Cooldown in seconds.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3688,7 +3741,24 @@
                 },
                 "action": {
                   "type": "string",
-                  "enum": ["journal", "freeze", "propose failover"]
+                  "enum": ["journal", "freeze", "propose failover", "switch route"]
+                },
+                "route": {
+                  "type": "object",
+                  "properties": {
+                    "policyId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "table": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "required": ["policyId", "table"],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -3813,7 +3883,24 @@
           },
           "action": {
             "type": "string",
-            "enum": ["journal", "freeze", "propose failover"]
+            "enum": ["journal", "freeze", "propose failover", "switch route"]
+          },
+          "route": {
+            "type": "object",
+            "properties": {
+              "policyId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "table": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": ["policyId", "table"],
+            "additionalProperties": false
           }
         },
         "required": ["name", "enabled", "trigger", "guards", "consecutive", "cooldown", "action"],
