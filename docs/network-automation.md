@@ -65,3 +65,5 @@ Choose login failures, link interruptions or configuration events with a limit o
 ## Moving rules between devices
 
 Expand Workflow JSON, load the selected draft and export it. Paste the JSON on the destination router. Import as new validates the draft and always disables it. Review interface names, thresholds and rehearsal results before enabling and saving. Tabs within Studio preserve drafts during navigation. Changing routers, leaving Studio or refreshing the browser can discard unsaved changes.
+
+The rolling inventory has a 2,000,000-byte budget. Each frozen incident keeps up to 500,000 bytes of inventory, newest samples first. Older inventory rows outside the budget appear as explicit gaps. Interface and resource telemetry retain their normal limits. Multiple freeze actions on one poll share a single incident with separate journal entries.
