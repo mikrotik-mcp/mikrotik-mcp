@@ -1,6 +1,6 @@
 {
   "name": "mikrotik-mcp",
-  "version": "7.18.0",
+  "version": "7.19.0",
   "description": "Inspect MikroTik routers, diagnose network problems and manage RouterOS through MCP.",
   "author": {
     "name": "Ali Torki",
