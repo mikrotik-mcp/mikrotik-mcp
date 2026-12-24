@@ -9,3 +9,7 @@ Drag the rewind cursor or search for a MAC. The first frame is a baseline. “Un
 ## Filter impact
 
 Open Automation Studio and replace the two example exports. Trace both filters to see a representative packet for each changed partition (up to 100). The count refers to partitions, not individual addresses. The dashboard evaluates locally. Use `analyze_change_impact` for custom chain, ports, interfaces and connection state. Only complete static IPv4 filters are modeled. Unknown or partial results cannot establish safety.
+
+## Address space
+
+Use `plan_ip_allocation` or Automation Studio → Address space. Supply one routing domain per run. Occupied CIDRs reserve the entire block. NetBox IP address results reserve only the host portion. Paste the combined results arrays from every page of the NetBox IP endpoint, without credentials. A host count of one requests individual addresses. Larger requests reserve network and broadcast. The first eight candidates and up to 100 overlap witnesses are shown. Matching inventory and NetBox entries also overlap. Differences compare host keys. No reservation is made.

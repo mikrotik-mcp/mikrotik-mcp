@@ -1,3 +1,4 @@
+import { Ipam } from "./ipam";
 import { useState } from "react";
 import { TextInput, TextArea, Select } from "../../kit";
 import { compareFilters } from "../../../../src/sim/verify";
@@ -85,7 +86,7 @@ function Impact() {
     </section>
   );
 }
-const panels = { "Filter impact": Impact };
+const panels = { "Address space": Ipam, "Filter impact": Impact };
 export function AutomationStudio() {
   const [tab, open] = useState<keyof typeof panels>("Filter impact");
   const Panel = panels[tab];
