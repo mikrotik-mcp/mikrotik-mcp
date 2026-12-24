@@ -1,3 +1,4 @@
+import { Cpu, CheckCircle2, Loader, Radio } from "lucide-react";
 import { useEffect, useState } from "react";
 import { labGraph } from "../../../../src/automation/chr";
 import type { LabGraph, LabReport } from "../../../../src/automation/chr";
@@ -5,7 +6,7 @@ import { api, postJson } from "../../services/api";
 import { Field, TextInput, Switch } from "../../kit";
 import { RouterPicker } from "../../components/monitoring-ui";
 
-export function ChrLab({ graph }: { graph: LabGraph }) {
+export function ChrLab({ graph }: { graph: LabGraph | undefined }) {
   const [devices, setDevices] = useState<string[]>([]),
     [device, select] = useState(""),
     [id, setId] = useState(""),
@@ -44,7 +45,16 @@ export function ChrLab({ graph }: { graph: LabGraph }) {
   }
   return (
     <div className="chr-run">
-      <h3>Live CHR regression</h3>
+      <div className="studio-line">
+        <b>
+          <Cpu size={17} /> Live CHR regression
+        </b>
+        {graph && (
+          <span className="studio-mono">
+            {graph.nodes.length} guests · {graph.links.length} links
+          </span>
+        )}
+      </div>
       <p>
         Choose a workspace for the report. The sidecar boots its mounted disk, tests both directions
         of every link, drops data ports on the selected nodes and destroys the guests. No production
@@ -76,7 +86,7 @@ export function ChrLab({ graph }: { graph: LabGraph }) {
           />
         </Field>
       </div>
-      {!pending && (
+      {!pending && graph && (
         <Switch
           label={`Boot ${graph.nodes.length} guests · isolate ${graph.failed.join(", ") || "none"} · 10 minute limit`}
           disabled={busy || !device}
@@ -85,7 +95,7 @@ export function ChrLab({ graph }: { graph: LabGraph }) {
         />
       )}
       <div className="studio-actions">
-        {!pending && (
+        {!pending && graph && (
           <button
             className="studio-go"
             disabled={busy || approved !== snapshot || !labGraph.safeParse(graph).success}
@@ -103,14 +113,21 @@ export function ChrLab({ graph }: { graph: LabGraph }) {
           </button>
         )}
       </div>
-      {!labGraph.safeParse(graph).success && (
+      {graph && !labGraph.safeParse(graph).success && (
         <p>Live lab supports 2–6 routers and up to 10 links.</p>
       )}
       {error && <p role="alert">{error}</p>}
       {report && (
-        <div aria-live="polite">
+        <div className="chr-report" aria-live="polite">
           <div className="studio-path">
-            <strong>{report.state}</strong>
+            <strong>
+              {!report.cleaned ? (
+                <Loader size={16} />
+              ) : report.state === "passed" ? (
+                <CheckCircle2 size={16} />
+              ) : null}
+              {report.state}
+            </strong>
             <code>{report.ready.join(" · ") || "Waiting for SSH"}</code>
             {report.cleaned ? "Guests removed" : "Cleanup pending"}
           </div>
@@ -121,7 +138,10 @@ export function ChrLab({ graph }: { graph: LabGraph }) {
               <code>
                 {c.from} → {c.to}
               </code>
-              {c.received}/3 · {c.expected === c.received > 0 ? "As expected" : "Mismatch"}
+              <span data-ok={c.expected === c.received > 0}>
+                <Radio size={14} />
+                {c.received}/3 · {c.expected === c.received > 0 ? "As expected" : "Mismatch"}
+              </span>
             </div>
           ))}
         </div>
