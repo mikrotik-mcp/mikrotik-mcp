@@ -1,9 +1,25 @@
+import { reconciliation, compareNetBox } from "../automation/netbox";
+import { assertDeviceAccess } from "../core/scoped-access";
+import { resolveDeviceName } from "../core/runtime";
 import { analyzeFailure, topology } from "../automation/topology";
 import { extract, extraction } from "../automation/extract";
 import { defineTool, READ } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { planAddresses, ipamInput } from "../automation/ipam";
 export const automationTools: ToolModule = [
+  defineTool({
+    name: "compare_netbox_inventory",
+    title: "Read NetBox IPv4 inventory",
+    annotations: READ,
+    description:
+      "Fetch the server-configured device-specific NetBox IPv4 selection and reconcile supplied host addresses and occupied ranges. Requires a scoped read token on the server. Returns IPs and a candidate plan without reserving addresses.",
+    inputSchema: reconciliation.shape,
+    async handler(a, ctx) {
+      const device = resolveDeviceName(ctx.device);
+      assertDeviceAccess([device], "compare_netbox_inventory", "READ");
+      return JSON.stringify(await compareNetBox(a, device));
+    },
+  }),
   defineTool({
     name: "analyze_failure_impact",
     title: "Rehearse network failures",

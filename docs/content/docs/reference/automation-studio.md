@@ -5,9 +5,22 @@ description: "Address planning, network validation and incident workflows."
 
 ## Tools
 
+- [Read NetBox IPv4 inventory](#compare_netbox_inventory)
 - [Rehearse network failures](#analyze_failure_impact)
 - [Extract structured RouterOS rows](#parse_routeros_output)
 - [Reconcile IPv4 space](#plan_ip_allocation)
+
+## compare_netbox_inventory
+
+**Read NetBox IPv4 inventory** · Risk: **read**
+
+Fetch the server-configured device-specific NetBox IPv4 selection and reconcile supplied host addresses and occupied ranges. Requires a scoped read token on the server. Returns IPs and a candidate plan without reserving addresses.
+
+| Parameter  | Required | Definition                                                                                                        |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `pool`     | Yes      | `{"type":"string","maxLength":18,"pattern":"^[0-9.]+(?:\\/\\d{1,2})?$"}`                                          |
+| `hosts`    | Yes      | `{"type":"integer","minimum":1,"maximum":65534}`                                                                  |
+| `occupied` | Yes      | `{"maxItems":4096,"type":"array","items":{"type":"string","maxLength":18,"pattern":"^[0-9.]+(?:\\/\\d{1,2})?$"}}` |
 
 ## analyze_failure_impact
 

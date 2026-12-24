@@ -1,3 +1,4 @@
+import { automationTools } from "../tools/automation";
 import { z } from "zod";
 import { createContext } from "../core/context";
 import { serviceRoutingTools } from "../tools/service-routing";
@@ -7,6 +8,7 @@ import { recoveryLabTools } from "../tools/recovery-lab";
 import { readOperationBody, DashboardInputError } from "./bounded-request";
 
 const routing: Record<string, string> = {
+  "POST /api/automation/netbox": "compare_netbox_inventory",
   "GET /api/address-sets": "list_address_sets",
   "POST /api/address-sets": "create_address_set",
   "POST /api/address-sets/compose": "compose_address_set",
@@ -37,6 +39,7 @@ const routing: Record<string, string> = {
 export async function operationsRoutes(req: Request, url: URL): Promise<Response | null> {
   if (
     ![
+      "/api/automation/netbox",
       "/api/address-sets",
       "/api/service-routing",
       "/api/flight-recorder",
@@ -45,6 +48,7 @@ export async function operationsRoutes(req: Request, url: URL): Promise<Response
   )
     return null;
   const tool = [
+    ...automationTools,
     ...addressSetTools,
     ...serviceRoutingTools,
     ...flightRecorderTools,
@@ -57,7 +61,10 @@ export async function operationsRoutes(req: Request, url: URL): Promise<Response
         ? JSON.parse(
             await readOperationBody(
               req,
-              url.pathname.startsWith("/api/address-sets") ? 512_000 : 8192,
+              url.pathname === "/api/automation/netbox" ||
+                url.pathname.startsWith("/api/address-sets")
+                ? 512_000
+                : 8192,
             ),
           )
         : url.pathname === "/api/service-routing/addresses"

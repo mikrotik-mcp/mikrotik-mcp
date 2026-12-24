@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "compare_netbox_inventory",
+  "type": "object",
+  "properties": {
+    "pool": {
+      "type": "string",
+      "maxLength": 18,
+      "pattern": "^[0-9.]+(?:\\/\\d{1,2})?$"
+    },
+    "hosts": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65534
+    },
+    "occupied": {
+      "maxItems": 4096,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 18,
+        "pattern": "^[0-9.]+(?:\\/\\d{1,2})?$"
+      }
+    }
+  },
+  "required": ["pool", "hosts", "occupied"],
+  "additionalProperties": false
+}

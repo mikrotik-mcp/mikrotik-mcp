@@ -167,7 +167,12 @@
       "group": "System & Ops",
       "description": "Address planning, network validation and incident workflows.",
       "alwaysOn": false,
-      "tools": ["analyze_failure_impact", "parse_routeros_output", "plan_ip_allocation"]
+      "tools": [
+        "compare_netbox_inventory",
+        "analyze_failure_impact",
+        "parse_routeros_output",
+        "plan_ip_allocation"
+      ]
     },
     {
       "slug": "recovery-lab",
@@ -3625,6 +3630,14 @@
     {
       "name": "export_network_incident",
       "module": "flight-recorder",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "compare_netbox_inventory",
+      "module": "automation-studio",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,
