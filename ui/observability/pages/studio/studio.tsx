@@ -1,3 +1,4 @@
+import { Workflows } from "./workflows";
 import { Events } from "./events";
 import { Intent } from "./intent";
 import { Ipam } from "./ipam";
@@ -89,6 +90,7 @@ function Impact() {
   );
 }
 const panels = {
+  Workflows,
   "Incident score": Events,
   Expectations: Intent,
   "Address space": Ipam,

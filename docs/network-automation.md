@@ -21,3 +21,11 @@ Select a device under Expectations. Each strip evaluates the current draft over 
 ## Incident score
 
 Use the time slider to regroup retained events or call `correlate_network_events`. Each group starts at its first observed event. Recurrence counts refer to event classes across the rolling window. Use `normalize_router_logs` with sanitized rows only. Capture gaps, clock differences and polling can obscure the sequence.
+
+## Event workflows
+
+In Automation Studio → Workflows, select a device. Edit each connected node, review the rehearsal, enable the draft and save the complete set before leaving the tab. Saving replaces all workflows on that router. Use Undo before saving to recover deleted drafts. Another operator's save changes the revision. Reload to review it before editing again.
+
+The recorder must be running. A trigger fires on consecutive violations. Unknown observations or gaps over twice the configured interval interrupt the sequence. Every guard must pass on the final sample. Sustained violations may fire again after cooldown. Rehearsal assumes an enabled rule with no earlier cooldown. Live cooldown is keyed by workflow name. Freeze stores an incident with retained history and two minutes of subsequent observations. Journal and failover proposals stay in local events. Nothing switches routes or sends messages.
+
+Use `get_flight_recorder` for flows and revision (default 0), `preview_event_workflow` to rehearse one rule and `save_event_workflows` to save. Keep names free of sensitive data.
