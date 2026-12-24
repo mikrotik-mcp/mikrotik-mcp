@@ -31,6 +31,12 @@ The traffic panel shows observed download/upload totals and rates for the policy
 
 **Pause automation** revokes that window. **Remove policy…** previews removal of the managed policy before confirmation.
 
+## Restore the previous exit
+
+[Automation Studio](/docs/dashboard/automation-studio) can authorize a single event-driven switch. After a verified switch on a policy with probes, select the policy and review the current and previous exits. Confirm restoration and choose **Roll back**. The server checks for configuration drift and tests the previous exit before changing the routing mark. A verified restoration pauses automation. A newer switch replaces the checkpoint.
+
+An uncertain result requires inspection of the router and backup before retrying. Check delivery from a client as well as the router. For manual policies without an approved probe, preview and confirm the old exit as a new change.
+
 ## Reusable address sets
 
 The **Address sets** workspace composes reusable prefix sets, reviews revisions and stages deployment to router lists. This is distinct from live inventory and from a domain policy. Read [address sets](/docs/guides/address-sets) for merge, validation and rollout details.

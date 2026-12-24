@@ -58,6 +58,7 @@
     "client-checks",
     "round-trip",
     "packets",
+    "automation-studio",
     "flight-recorder",
     "support-bundles",
     "simulator",

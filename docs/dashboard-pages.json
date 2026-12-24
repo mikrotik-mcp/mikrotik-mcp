@@ -15,6 +15,11 @@
     "sub": "Rehearse portable recovery in an isolated CHR environment"
   },
   {
+    "id": "automation-studio",
+    "label": "Automation Studio",
+    "sub": "Compare policies and rehearse network decisions"
+  },
+  {
     "id": "flight-recorder",
     "label": "Flight Recorder",
     "sub": "Preserved evidence before, during and after an incident"

@@ -7,6 +7,8 @@ Open the dashboard with `mikrotik-mcp --dashboard --dashboard-port 9090`. Select
 
 The header stays visible while you scroll the page. Tables, toolbars and menus use the dashboard’s shadcn ScrollArea. Move the pointer over the panel you want to scroll, or focus it with the keyboard. Wide tables and toolbars can scroll horizontally.
 
+Open [Automation Studio](/docs/dashboard/automation-studio) to rehearse workflows, authorize a service switch or run a CHR link test.
+
 Under **Router configuration**, open [RouterOS Inventory](/docs/dashboard/routeros-inventory) to inspect a table or setting. Use [RouterOS Operations](/docs/dashboard/routeros-operations) to run a diagnostic, review a change or investigate recent calls on the selected router.
 
 Open [RouterOS Atlas](/docs/dashboard/atlas) to search offline manuals, compare releases and hardware, and read several routers together.

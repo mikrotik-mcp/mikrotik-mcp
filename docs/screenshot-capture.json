@@ -40,6 +40,14 @@
       "width": 2380
     },
     {
+      "id": "automation-studio",
+      "fullPage": true,
+      "canvasCount": 0,
+      "height": 1440,
+      "viewportHeight": 1440,
+      "width": 1536
+    },
+    {
       "id": "flight-recorder",
       "fullPage": true,
       "canvasCount": 0,

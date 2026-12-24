@@ -2189,6 +2189,21 @@
       "reviewScope": "Controls, states, workflows, execution boundaries and limitations checked against source. Primary full-page preview retained."
     },
     {
+      "id": "automation-studio",
+      "screenshot": true,
+      "detailsReviewed": true,
+      "privacyCheck": "Synthetic offline capture reviewed visually. No real device data, IP addresses, backup names or usernames.",
+      "fullPage": true,
+      "reviewedSources": [
+        "ui/observability/pages/studio/studio.tsx",
+        "ui/observability/pages/studio/workflows.tsx",
+        "ui/observability/pages/studio/route-action.tsx",
+        "ui/observability/pages/studio/chr.tsx",
+        "src/service-routing/service.ts"
+      ],
+      "reviewScope": "Workflow editor, authorization, CHR controls, review tools and rollback boundaries."
+    },
+    {
       "id": "flight-recorder",
       "screenshot": true,
       "detailsReviewed": true,
