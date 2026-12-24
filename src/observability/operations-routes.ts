@@ -8,6 +8,7 @@ import { recoveryLabTools } from "../tools/recovery-lab";
 import { readOperationBody, DashboardInputError } from "./bounded-request";
 
 const routing: Record<string, string> = {
+  "POST /api/automation/leases": "find_orphan_reservations",
   "POST /api/automation/netbox": "compare_netbox_inventory",
   "GET /api/address-sets": "list_address_sets",
   "POST /api/address-sets": "create_address_set",
@@ -39,6 +40,7 @@ const routing: Record<string, string> = {
 export async function operationsRoutes(req: Request, url: URL): Promise<Response | null> {
   if (
     ![
+      "/api/automation/leases",
       "/api/automation/netbox",
       "/api/address-sets",
       "/api/service-routing",

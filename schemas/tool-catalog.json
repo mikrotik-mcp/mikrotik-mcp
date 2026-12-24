@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.18.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1383,
+  "toolCount": 1384,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -4072,6 +4072,31 @@
           }
         },
         "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "find_orphan_reservations",
+      "title": "Audit DHCP reservations and ARP conflicts",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read live DHCP leases and IPv4 ARP. Report non-bound static reservations older than the threshold and IPs observed with multiple MACs. A stale record or overlapping VRFs can explain a finding. Never releases an address.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "days": {
+            "default": 180,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          }
+        },
+        "required": ["days"],
         "additionalProperties": false
       }
     },

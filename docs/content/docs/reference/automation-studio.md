@@ -5,10 +5,21 @@ description: "Address planning, network validation and incident workflows."
 
 ## Tools
 
+- [Audit DHCP reservations and ARP conflicts](#find_orphan_reservations)
 - [Read NetBox IPv4 inventory](#compare_netbox_inventory)
 - [Rehearse network failures](#analyze_failure_impact)
 - [Extract structured RouterOS rows](#parse_routeros_output)
 - [Reconcile IPv4 space](#plan_ip_allocation)
+
+## find_orphan_reservations
+
+**Audit DHCP reservations and ARP conflicts** · Risk: **read**
+
+Read live DHCP leases and IPv4 ARP. Report non-bound static reservations older than the threshold and IPs observed with multiple MACs. A stale record or overlapping VRFs can explain a finding. Never releases an address.
+
+| Parameter | Required | Definition                                                    |
+| --------- | -------- | ------------------------------------------------------------- |
+| `days`    | Yes      | `{"default":180,"type":"integer","minimum":1,"maximum":3650}` |
 
 ## compare_netbox_inventory
 

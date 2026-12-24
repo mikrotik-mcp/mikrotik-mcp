@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "find_orphan_reservations",
+  "type": "object",
+  "properties": {
+    "days": {
+      "default": 180,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3650
+    }
+  },
+  "required": ["days"],
+  "additionalProperties": false
+}

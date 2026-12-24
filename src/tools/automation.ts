@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { rows } from "../home/read";
+import { auditLeases } from "../automation/leases";
 import { reconciliation, compareNetBox } from "../automation/netbox";
 import { assertDeviceAccess } from "../core/scoped-access";
 import { resolveDeviceName } from "../core/runtime";
@@ -7,6 +10,24 @@ import { defineTool, READ } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { planAddresses, ipamInput } from "../automation/ipam";
 export const automationTools: ToolModule = [
+  defineTool({
+    name: "find_orphan_reservations",
+    title: "Audit DHCP reservations and ARP conflicts",
+    annotations: READ,
+    description:
+      "Read live DHCP leases and IPv4 ARP. Report non-bound static reservations older than the threshold and IPs observed with multiple MACs. A stale record or overlapping VRFs can explain a finding. Never releases an address.",
+    inputSchema: { days: z.number().int().min(1).max(3650).default(180) },
+    async handler(a, ctx) {
+      assertDeviceAccess([resolveDeviceName(ctx.device)], "find_orphan_reservations", "READ");
+      const leases = await rows(
+        "/ip dhcp-server lease",
+        "address,mac-address,dynamic,status,last-seen",
+        ctx,
+      );
+      const arp = await rows("/ip arp", "address,mac-address", ctx);
+      return JSON.stringify(auditLeases(leases, arp, a.days));
+    },
+  }),
   defineTool({
     name: "compare_netbox_inventory",
     title: "Read NetBox IPv4 inventory",

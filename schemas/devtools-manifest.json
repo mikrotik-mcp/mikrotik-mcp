@@ -168,6 +168,7 @@
       "description": "Address planning, network validation and incident workflows.",
       "alwaysOn": false,
       "tools": [
+        "find_orphan_reservations",
         "compare_netbox_inventory",
         "analyze_failure_impact",
         "parse_routeros_output",
@@ -3630,6 +3631,14 @@
     {
       "name": "export_network_incident",
       "module": "flight-recorder",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "find_orphan_reservations",
+      "module": "automation-studio",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,
