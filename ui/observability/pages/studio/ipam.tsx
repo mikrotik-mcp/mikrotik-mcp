@@ -1,3 +1,4 @@
+import type { auditLeases } from "../../../../src/automation/leases";
 import { api, postJson } from "../../services/api";
 import { useEffect, useState } from "react";
 import { RouterPicker } from "../../components/monitoring-ui";
@@ -49,6 +50,24 @@ export function Ipam() {
       setBusy(false);
     }
   }
+  const [audit, setAudit] = useState<ReturnType<typeof auditLeases>>();
+  async function readLeases() {
+    setBusy(true);
+    setError("");
+    setAudit(undefined);
+    try {
+      setAudit(
+        await postJson<ReturnType<typeof auditLeases>>(
+          `/api/automation/leases?device=${encodeURIComponent(device)}`,
+          { days: 180 },
+        ),
+      );
+    } catch {
+      setError("Could not read the lease and ARP tables. Check access and table size.");
+    } finally {
+      setBusy(false);
+    }
+  }
   let result;
   try {
     result = planAddresses({
@@ -67,11 +86,56 @@ export function Ipam() {
     <section>
       <h2>Carve out an address block</h2>
       <div className="studio-actions">
-        <RouterPicker value={device} routers={devices} onChange={setDevice} disabled={busy} />
+        <RouterPicker
+          value={device}
+          routers={devices}
+          onChange={(d) => {
+            setDevice(d);
+            setAudit(undefined);
+          }}
+          disabled={busy}
+        />
         <button disabled={busy || !device} onClick={() => void load()}>
           Replace NetBox input from server
         </button>
       </div>
+      <div className="studio-actions">
+        <button disabled={busy || !device} onClick={() => void readLeases()}>
+          Read live DHCP and ARP
+        </button>
+        {audit && (
+          <button
+            disabled={busy}
+            onClick={() =>
+              O(
+                [...new Set([...occupied.split(/[,\s]+/).filter(Boolean), ...audit.occupied])].join(
+                  "\n",
+                ),
+              )
+            }
+          >
+            Merge {audit.occupied.length} observed addresses
+          </button>
+        )}
+      </div>
+      {audit && (
+        <details open>
+          <summary>
+            {audit.stale.length} stale reservations · {audit.conflicts.length} possible conflicts
+          </summary>
+          <p>Review across routing domains. Existing leases remain reserved.</p>
+          {audit.stale.map((v, i) => (
+            <div key={i} className="studio-path">
+              {v.address} · {v.mac} · last seen {v.days} days ago
+            </div>
+          ))}
+          {audit.conflicts.map((v) => (
+            <div key={v.ip} className="studio-path">
+              {v.ip} · {v.owners.join(" / ")}
+            </div>
+          ))}
+        </details>
+      )}
       {origin && <p>Last loaded from {origin}</p>}
       {error && <p role="alert">{error}</p>}
       <p>

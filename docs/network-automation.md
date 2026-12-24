@@ -53,3 +53,7 @@ For an isolated single-router test, use Recovery Lab to prepare a snapshot, insp
 Set `MIKROTIK_NETBOX_DEVICE` to one enabled device name, `MIKROTIK_NETBOX_URL` to a trusted HTTPS endpoint ending in `/api/ipam/ip-addresses/` with query parameters restricting the selection to IPv4 and the appropriate routing domain, and `MIKROTIK_NETBOX_AUTH` to the complete read-only Token or Bearer authorization header value. Keep secrets in the server environment. Anyone allowed this tool for that device can read the entire selection. The server follows no redirects and constructs pagination itself. It rejects incomplete pages and selections over 4096 addresses.
 
 Use `compare_netbox_inventory` or select the configured router and replace the NetBox input from the server. This updates the draft only. Check the occupied ranges against your current reservations.
+
+## Reservation review
+
+Address space → Read live DHCP and ARP reads the selected router only on request. Merge adds the observed addresses to the local draft. Review possible conflicts across VRFs and old ARP records. The dashboard flags unbound static reservations last seen at least 180 days ago. Use `find_orphan_reservations` with a different threshold in days. Unknown ages are excluded from the stale list. No leases are released.
