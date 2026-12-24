@@ -81,3 +81,20 @@
 .studio-path strong:last-child {
   color: var(--primary);
 }
+.studio-strip {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+  margin-top: 12px;
+}
+.studio-strip i {
+  flex: 1;
+  background: var(--border);
+  border-radius: 2px;
+}
+.studio-strip [data-state="pass"] {
+  background: var(--success);
+}
+.studio-strip [data-state="violation"] {
+  background: var(--warning);
+}

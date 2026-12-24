@@ -13,3 +13,7 @@ Open Automation Studio and replace the two example exports. Trace both filters t
 ## Address space
 
 Use `plan_ip_allocation` or Automation Studio → Address space. Supply one routing domain per run. Occupied CIDRs reserve the entire block. NetBox IP address results reserve only the host portion. Paste the combined results arrays from every page of the NetBox IP endpoint, without credentials. A host count of one requests individual addresses. Larger requests reserve network and broadcast. The first eight candidates and up to 100 overlap witnesses are shown. Matching inventory and NetBox entries also overlap. Differences compare host keys. No reservation is made.
+
+## Expectations
+
+Select a device under Expectations. Each strip evaluates the current draft over up to 80 previous samples. Green means pass, amber means violation and gray means unknown. Replace saved checks updates one device's local expectations. Use `create_network_intent` and `validate_network_intent` for MCP access. Route checks need inventory recording. Tunnel checks use the running flag, which does not establish end-to-end availability.

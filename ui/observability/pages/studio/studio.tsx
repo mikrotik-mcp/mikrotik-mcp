@@ -1,3 +1,4 @@
+import { Intent } from "./intent";
 import { Ipam } from "./ipam";
 import { useState } from "react";
 import { TextInput, TextArea, Select } from "../../kit";
@@ -86,7 +87,7 @@ function Impact() {
     </section>
   );
 }
-const panels = { "Address space": Ipam, "Filter impact": Impact };
+const panels = { Expectations: Intent, "Address space": Ipam, "Filter impact": Impact };
 export function AutomationStudio() {
   const [tab, open] = useState<keyof typeof panels>("Filter impact");
   const Panel = panels[tab];
