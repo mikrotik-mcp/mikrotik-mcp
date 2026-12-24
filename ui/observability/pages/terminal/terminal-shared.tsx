@@ -1,3 +1,4 @@
+import { RouterOSCode } from "../../components/routeros-code";
 /**
  * Shared view: one router's terminal activity from the moment of sharing, for
  * a second person to follow. It shows commands and outputs and has no input.
@@ -66,7 +67,9 @@ export function SharedView({ id }: { id: string }): ReactNode {
               <span className="pr" title={entry.device}>
                 ›
               </span>
-              <code className="cmd">{entry.command}</code>
+              <code className="cmd routeros-syntax">
+                <RouterOSCode text={entry.command} />
+              </code>
               <span className="sp" />
               <span className="term-ch" data-tone={entry.ok ? "ok" : "bad"}>
                 {entry.ok ? `✓ ${entry.ms} ms` : "✕ failed"}

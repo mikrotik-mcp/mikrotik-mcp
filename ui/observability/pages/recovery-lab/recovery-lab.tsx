@@ -1,3 +1,4 @@
+import { RouterOSCode } from "../../components/routeros-code";
 import { compareRuns } from "../../../../src/automation/clab";
 /**
  * Recovery lab (the Rec-Lab board): rehearse a restore of a reviewed config
@@ -606,8 +607,10 @@ export function RecoveryLabView(): ReactNode {
             >
               {showCommands ? (
                 <PanelScrollArea className="max-h-[240px]">
-                  <pre className="monitor-pre lab-commands">
-                    {run.commands.join("\n") || "No supported portable records."}
+                  <pre className="monitor-pre lab-commands routeros-syntax">
+                    <RouterOSCode
+                      text={run.commands.join("\n") || "No supported portable records."}
+                    />
                   </pre>
                 </PanelScrollArea>
               ) : undefined}
@@ -785,7 +788,9 @@ export function RecoveryLabView(): ReactNode {
                 </dd>
               </dl>
               <PanelScrollArea className="max-h-[120px]">
-                <pre className="monitor-pre lab-transfer">{run.commands.join("\n")}</pre>
+                <pre className="monitor-pre lab-transfer routeros-syntax">
+                  <RouterOSCode text={run.commands.join("\n")} />
+                </pre>
               </PanelScrollArea>
             </>
           )}

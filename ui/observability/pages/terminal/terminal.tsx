@@ -923,7 +923,11 @@ function TerminalWorkspace(): ReactNode {
             <Radio size={15} />
           </span>
           <span>
-            Sent <code>{sent.command}</code> to{" "}
+            Sent{" "}
+            <code className="routeros-syntax">
+              <RouterOSCode text={sent.command} />
+            </code>{" "}
+            to{" "}
             <b>
               {sent.results.length} pane{sent.results.length === 1 ? "" : "s"}
             </b>
@@ -1191,7 +1195,13 @@ function TerminalWorkspace(): ReactNode {
             at={rowMenu && menuRow ? rowMenu : null}
             onClose={() => setRowMenu(null)}
             label="Command actions"
-            head={menuRow && <b>{menuRow.command}</b>}
+            head={
+              menuRow && (
+                <b className="routeros-syntax">
+                  <RouterOSCode text={menuRow.command} />
+                </b>
+              )
+            }
             groups={
               menuRow
                 ? [

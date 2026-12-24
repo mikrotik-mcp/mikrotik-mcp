@@ -1,3 +1,4 @@
+import { RouterOSCode } from "../../components/routeros-code";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, RefreshCw } from "lucide-react";
@@ -621,8 +622,15 @@ export function AddressSets({
           </header>
           <div className="monitor-panel-body flex flex-col gap-4">
             <PanelScrollArea className="max-h-[320px]">
-              <pre className="monitor-pre">
-                {revision.plan.commands.map((cmd, i) => `${i + 1}  ${cmd}`).join("\n")}
+              <pre className="monitor-pre routeros-syntax">
+                {revision.plan.commands.map((cmd, i) => (
+                  <span key={i}>
+                    {i > 0 && "\n"}
+                    {i + 1}
+                    {"  "}
+                    <RouterOSCode text={cmd} />
+                  </span>
+                ))}
               </pre>
             </PanelScrollArea>
             <CheckRow checked={consent} disabled={busy} onChange={setConsent}>

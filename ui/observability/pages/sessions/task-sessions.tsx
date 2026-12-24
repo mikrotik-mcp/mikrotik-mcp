@@ -1,3 +1,4 @@
+import { RouterOSCode } from "../../components/routeros-code";
 import { taskTime, openMillis } from "../../../../src/observability/task-time";
 import type { TaskClock, TaskPeriod } from "../../../../src/observability/task-time";
 import { useEffect, useState } from "react";
@@ -750,9 +751,9 @@ function CommandDetails({ event, shared = false }: { event: ToolEvent; shared?: 
       </summary>
       {open &&
         commands.map((command, i) => (
-          <code dir="ltr" key={i}>
+          <code dir="ltr" key={i} className="routeros-syntax">
             {command.device && command.device !== event.device ? `${command.device} › ` : ""}
-            {command.text}
+            <RouterOSCode text={command.text} />
           </code>
         ))}
       {open && commands.length < count && (

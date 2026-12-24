@@ -1,3 +1,4 @@
+import { RouterOSCode } from "../../components/routeros-code";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, SyntheticEvent } from "react";
@@ -718,7 +719,9 @@ function Workspace({ choice }: { choice: RouterChoice }) {
         {p.commands.length > 0 && (
           <DetailBlock label="Commands" aside={String(p.commands.length)}>
             <PanelScrollArea className="max-h-[360px]">
-              <pre className="monitor-pre break-words">{p.commands.join("\n")}</pre>
+              <pre className="monitor-pre break-words routeros-syntax">
+                <RouterOSCode text={p.commands.join("\n")} />
+              </pre>
             </PanelScrollArea>
           </DetailBlock>
         )}
@@ -1014,10 +1017,12 @@ function Workspace({ choice }: { choice: RouterChoice }) {
           <details className="home-commands">
             <summary>Exact RouterOS changes and rollback</summary>
             <PanelScrollArea orientation="horizontal">
-              <pre>
-                {preview.commands.join("\n")}
-                {"\n\n# Undo only this policy\n"}
-                {preview.undo.join("\n")}
+              <pre className="routeros-syntax">
+                <RouterOSCode
+                  text={[...preview.commands, "", "# Undo only this policy", ...preview.undo].join(
+                    "\n",
+                  )}
+                />
               </pre>
             </PanelScrollArea>
           </details>

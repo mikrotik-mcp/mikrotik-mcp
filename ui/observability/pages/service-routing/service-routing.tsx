@@ -1,3 +1,4 @@
+import { RouterOSCode } from "../../components/routeros-code";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -914,7 +915,9 @@ export function ServiceRoutingView() {
             </Note>
           ))}
           <PanelScrollArea className="max-h-[45vh]">
-            <pre className="monitor-pre">{policy?.plan?.commands.join("\n")}</pre>
+            <pre className="monitor-pre routeros-syntax">
+              <RouterOSCode text={policy?.plan?.commands.join("\n") ?? ""} />
+            </pre>
           </PanelScrollArea>
           <CheckRow checked={consent} onChange={setConsent}>
             I reviewed the scope, the shared-IP risk and these commands. Apply this exact preview

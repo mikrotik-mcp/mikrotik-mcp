@@ -1,3 +1,4 @@
+import { RouterOSCode } from "../../components/routeros-code";
 /**
  * Scheduled commands: a read command that the server runs at a time or on a
  * repeat, also when no browser is open. Results go to the command history.
@@ -162,7 +163,9 @@ export function ScheduleDrawer({
               data-ok={item.lastOk === null ? undefined : String(item.lastOk)}
             >
               <div className="term-hrow-main">
-                <code className="term-code">{item.command}</code>
+                <code className="term-code routeros-syntax">
+                  <RouterOSCode text={item.command} />
+                </code>
                 <span className="m">
                   {item.device} · {repeatLabel(item.everyMs)} ·{" "}
                   {item.nextRun === null

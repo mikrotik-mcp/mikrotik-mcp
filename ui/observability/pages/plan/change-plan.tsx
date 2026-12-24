@@ -1,3 +1,4 @@
+import { RouterOSCode } from "../../components/routeros-code";
 /**
  * Change Plan (the Cfg-Plan board): paste intended RouterOS commands and get a
  * risk-scored plan in a safe order. Pure analysis: no device I/O.
@@ -178,7 +179,11 @@ function Summary({ plan }: { plan: ChangePlan | null }): ReactNode {
             tone={s.risk === "high" ? "bad" : "warn"}
             icon={<TriangleAlert aria-hidden="true" />}
           >
-            Step {pad(order.get(s.index) ?? s.index)} ({s.command}): {s.lockoutRisk}.
+            Step {pad(order.get(s.index) ?? s.index)} (
+            <code className="routeros-syntax">
+              <RouterOSCode text={s.command} />
+            </code>
+            ): {s.lockoutRisk}.
           </MonitorNote>
         ))}
       </div>
@@ -249,8 +254,8 @@ function Steps({ plan }: { plan: ChangePlan }): ReactNode {
             <span data-col="op" className={`plan-op ${OP_TONE[s.op] ?? "text-faint"}`}>
               {OP_MARK[s.op] ?? "•"}
             </span>
-            <code data-col="command" className="trunc" title={s.command}>
-              {s.command}
+            <code data-col="command" className="trunc routeros-syntax" title={s.command}>
+              <RouterOSCode text={s.command} />
             </code>
             {s.lockoutRisk ? (
               <span data-col="lock" className="plan-lock" title={s.lockoutRisk}>

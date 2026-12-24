@@ -1,3 +1,4 @@
+import { RouterOSCode } from "../../components/routeros-code";
 /**
  * Rollout (the Cfg-Plan-Rollout board): the wave board for a staged fleet
  * change. A rollout is minutes long and mostly waiting, so the page answers
@@ -286,7 +287,9 @@ function Detail({
         <MonitorPanel title="Commands" description="Sent to every router in the rollout.">
           <div className="flex min-w-0 flex-col gap-2.5">
             <PanelScrollArea orientation="horizontal">
-              <pre className="monitor-pre whitespace-pre">{rollout.commands.join("\n")}</pre>
+              <pre className="monitor-pre whitespace-pre routeros-syntax">
+                <RouterOSCode text={rollout.commands.join("\n")} />
+              </pre>
             </PanelScrollArea>
             {rollout.notes.length > 0 && (
               <>
@@ -658,7 +661,9 @@ export function RolloutView({ switcher }: { switcher?: ReactNode }): ReactNode {
                 label: "Commands",
                 value: (
                   <PanelScrollArea orientation="horizontal">
-                    <pre className="monitor-pre whitespace-pre">{dRow.commands.join("\n")}</pre>
+                    <pre className="monitor-pre whitespace-pre routeros-syntax">
+                      <RouterOSCode text={dRow.commands.join("\n")} />
+                    </pre>
                   </PanelScrollArea>
                 ),
               },

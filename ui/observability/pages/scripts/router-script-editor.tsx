@@ -1,5 +1,5 @@
 import { PanelScrollArea } from "../../app/dashboard-scroll";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Code2 } from "lucide-react";
 import { Compartment, EditorState, Prec, StateEffect } from "@codemirror/state";
 import {
@@ -69,11 +69,16 @@ export function SourceEditor({
   source,
   onChange,
   disabled,
+  label = "RouterOS source",
+  maxLength,
 }: {
+  label?: string;
+  maxLength?: number;
   source: string;
   onChange: (value: string) => void;
   disabled: boolean;
 }) {
+  const id = useId();
   const host = useRef<HTMLDivElement>(null),
     editor = useRef<EditorView | null>(null);
   const initial = useRef(source),
@@ -90,12 +95,19 @@ export function SourceEditor({
         doc: initial.current,
         extensions: [
           lineNumbers(),
+          ...(maxLength
+            ? [
+                EditorState.transactionFilter.of((tr) =>
+                  tr.docChanged && tr.newDoc.length > maxLength ? [] : tr,
+                ),
+              ]
+            : []),
           highlightActiveLineGutter(),
           history(),
           permissions.current.of([]),
           EditorView.contentAttributes.of({
-            id: "rsc-source",
-            "aria-label": "RouterOS source",
+            id,
+            "aria-label": label,
             dir: "ltr",
             spellcheck: "false",
           }),
@@ -120,7 +132,7 @@ export function SourceEditor({
       editor.current = null;
       view.destroy();
     };
-  }, []);
+  }, [id, label, maxLength]);
   useEffect(() => {
     editor.current?.dispatch({
       effects: permissions.current.reconfigure([
@@ -137,8 +149,8 @@ export function SourceEditor({
   return (
     <PanelScrollArea className="rsc-editor-scroll">
       <div className="rsc-editor routeros-syntax">
-        <label htmlFor="rsc-source">
-          <Code2 size={15} /> RouterOS source <small>{source.split("\n").length} lines</small>
+        <label htmlFor={id}>
+          <Code2 size={15} /> {label} <small>{source.split("\n").length} lines</small>
         </label>
         <div ref={host} />
       </div>
