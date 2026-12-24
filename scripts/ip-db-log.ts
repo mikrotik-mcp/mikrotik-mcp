@@ -1,3 +1,4 @@
+import type { CountryCounts } from "./ip-db-counts";
 import figlet from "figlet";
 
 const output = process.stderr;
@@ -148,11 +149,64 @@ export function buildLog(status: Status, message: string) {
   output.write(`  ${paint(label, palette[status])}  ${message}\n`);
 }
 
-export function formatIpCounts(ipv4: bigint, ipv6: bigint) {
-  const line = (label: string, value: bigint, tint: string) => {
-    const digits = value.toLocaleString("en-US").split(",");
-    const count = digits.map((group, i) => paint(group, i % 2 ? tint : "1")).join(paint(",", "2"));
-    return `  ${paint(label, tint)}  ${count}`;
-  };
-  return [line("╭─ IPv4", ipv4, palette.done), line("╰─ IPv6", ipv6, palette.merge)].join("\n");
+export function formatIpCounts(counts: Map<string, CountryCounts>, width = output.columns || 140) {
+  const rows = [...counts]
+    .filter(([, row]) => row.new4 > 0n || row.new6 > 0n)
+    .sort(([a], [b]) => a.localeCompare(b));
+  const total = { ipv4: 0n, new4: 0n, ipv6: 0n, new6: 0n };
+  for (const row of counts.values()) {
+    total.ipv4 += row.ipv4;
+    total.new4 += row.new4;
+    total.ipv6 += row.ipv6;
+    total.new6 += row.new6;
+  }
+  rows.push(["ALL", total]);
+  const number = (n: bigint) => n.toLocaleString("en-US");
+  const values = rows.map(([code, r]) => [
+    code,
+    number(r.ipv4),
+    number(r.new4),
+    number(r.ipv6),
+    number(r.new6),
+  ]);
+  const compact = width < 87;
+  const gap = compact ? " " : "  ";
+  const header = [
+    "CC",
+    "IPv4 total",
+    compact ? "New" : "New v4",
+    "IPv6 total",
+    compact ? "New" : "New v6",
+  ];
+  const widths = header.map((label, i) =>
+    Math.max(label.length, ...values.map((row) => row[i].length)),
+  );
+  const line = (row: string[]) =>
+    row
+      .map((cell, i) => {
+        if (!i) return paint(cell.padEnd(widths[i]), "1");
+        const tint = i % 2 ? palette.check : cell === "0" ? "2" : palette.done;
+        return paint(cell.padStart(widths[i]), tint);
+      })
+      .join(gap);
+  const length = widths.reduce((a, b) => a + b) + 4 * gap.length;
+  if (length > width) {
+    const pair = (label: string, v4: string, v6: string) =>
+      `${label.padEnd(10)}${v4.padStart(widths[1])}  ${v6.padStart(widths[3])}`;
+    return [
+      paint(pair("CC", "IPv4", "IPv6"), "1"),
+      ...values.map(
+        ([code, v4, n4, v6, n6]) =>
+          `${pair(`${code.padEnd(4)}Total`, v4, v6)}\n${paint(pair("    New", n4, n6), n4 === "0" && n6 === "0" ? "2" : palette.done)}`,
+      ),
+    ].join("\n");
+  }
+  const divider = paint("─".repeat(length), "2");
+  return [
+    line(header),
+    divider,
+    ...values.slice(0, -1).map(line),
+    ...(values.length > 1 ? [divider] : []),
+    line(values.at(-1)!),
+  ].join("\n");
 }
