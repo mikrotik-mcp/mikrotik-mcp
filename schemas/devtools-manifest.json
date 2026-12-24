@@ -182,6 +182,9 @@
       "description": "Isolated CHR rehearsal orchestration with immutable snapshot subsets, coverage and verified runner evidence.",
       "alwaysOn": false,
       "tools": [
+        "run_lab_regression",
+        "get_lab_regression",
+        "stop_lab_regression",
         "generate_lab_topology",
         "export_lab_config",
         "compare_lab_results",
@@ -3671,6 +3674,34 @@
     {
       "name": "plan_ip_allocation",
       "module": "automation-studio",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "run_lab_regression",
+      "module": "recovery-lab",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "get_lab_regression",
+      "module": "recovery-lab",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "stop_lab_regression",
+      "module": "recovery-lab",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,

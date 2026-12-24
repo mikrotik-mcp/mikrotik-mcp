@@ -1,9 +1,17 @@
 import { sha256 } from "./model";
 /** Administrator-controlled destination, never a tool argument; no redirects or shell/VM spawning. */
-export function runnerConfig(): { base: string; token: string; binding: string } | undefined {
-  const value = process.env.MIKROTIK_RECOVERY_RUNNER_URL;
-  const token = process.env.MIKROTIK_RECOVERY_RUNNER_TOKEN;
+export function runnerConfig(
+  lab = false,
+): { base: string; token: string; binding: string } | undefined {
+  const value = lab
+    ? process.env.MIKROTIK_CHR_RUNNER_URL
+    : process.env.MIKROTIK_RECOVERY_RUNNER_URL;
+  const token = lab
+    ? process.env.MIKROTIK_CHR_RUNNER_TOKEN
+    : process.env.MIKROTIK_RECOVERY_RUNNER_TOKEN;
   if (!value && !token) return;
+  if (lab && !/^\S{32,256}$/.test(token ?? ""))
+    throw new Error("Configure a dedicated CHR runner token of at least 32 characters.");
   if (!value || !token || token.length < 24 || /[\r\n]/.test(token))
     throw new Error(
       "Recovery runner URL and a token of at least 24 characters must be configured by the administrator.",
@@ -29,13 +37,18 @@ export async function callRunner(
   method: "GET" | "PUT" | "DELETE",
   path: string,
   body?: unknown,
+  lab = false,
 ): Promise<unknown> {
-  const cfg = runnerConfig();
+  const cfg = runnerConfig(lab);
   if (!cfg)
     throw new Error(
       "No isolated recovery runner configured. Prepare and inspect locally; execution is unavailable.",
     );
-  if (!/^\/v1\/(capabilities|runs\/[a-f0-9-]{36})$/.test(path))
+  if (
+    lab
+      ? !/^\/v1\/labs\/[a-f0-9-]{36}$/.test(path)
+      : !/^\/v1\/(capabilities|runs\/[a-f0-9-]{36})$/.test(path)
+  )
     throw new Error("Invalid runner operation.");
   if (method === "GET" && body !== undefined)
     throw new Error("Read-only runner operations cannot contain a request body.");

@@ -5,6 +5,9 @@ description: "Isolated CHR rehearsal orchestration with immutable snapshot subse
 
 ## Tools
 
+- [Run isolated multi-router CHR lab](#run_lab_regression)
+- [Read CHR link evidence](#get_lab_regression)
+- [Stop disposable CHR guests](#stop_lab_regression)
 - [Export a Containerlab CHR topology](#generate_lab_topology)
 - [Extract portable rehearsal commands](#export_lab_config)
 - [Compare CHR rehearsal results](#compare_lab_results)
@@ -14,6 +17,38 @@ description: "Isolated CHR rehearsal orchestration with immutable snapshot subse
 - [Start Approved Recovery Rehearsal](#start_recovery_lab)
 - [Read Recovery Runner Evidence](#poll_recovery_lab)
 - [Destroy Owned Disposable Lab](#destroy_recovery_lab)
+
+## run_lab_regression
+
+**Run isolated multi-router CHR lab** · Risk: **write**
+
+With explicit confirmation, boot 2–6 disposable CHRs on the configured lab runner, wire up to 10 private links, verify both directions, disable selected nodes' data ports and retest. No production config or device changes. Automatic cleanup within ten minutes. Poll with get_lab_regression.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `graph`   | Yes      | `{"type":"object","properties":{"nodes":{"minItems":2,"maxItems":6,"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}},"links":{"minItems":1,"maxItems":10,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"},"to":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}},"required":["from","to"],"additionalProperties":false}},"exit":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"},"failed":{"default":[],"maxItems":32,"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}}},"required":["nodes","links","exit","failed"],"additionalProperties":false}` |
+| `confirm` | Yes      | `{"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+
+## get_lab_regression
+
+**Read CHR link evidence** · Risk: **read**
+
+Read boot status, directed ping evidence and cleanup for a device-scoped isolated lab run.
+
+| Parameter | Required | Definition                                                                                                                                                                                                               |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`      | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
+
+## stop_lab_regression
+
+**Stop disposable CHR guests** · Risk: **write**
+
+Confirm stopping this lab and discarding its temporary VM overlays. Poll until cleaned.
+
+| Parameter | Required | Definition                                                                                                                                                                                                               |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`      | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
+| `confirm` | Yes      | `{"type":"boolean"}`                                                                                                                                                                                                     |
 
 ## generate_lab_topology
 
