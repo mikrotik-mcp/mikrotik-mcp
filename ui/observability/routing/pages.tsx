@@ -27,6 +27,7 @@ import { ServiceRoutingView } from "../pages/service-routing/service-routing";
 import { IpIntelligenceView } from "../pages/ip-intelligence/ip-intelligence";
 import { NetworkLab } from "../pages/network-lab";
 import { BandwidthView } from "../pages/bandwidth/bandwidth";
+import { AutomationStudio } from "../pages/studio/studio";
 import { FlightRecorderView } from "../pages/flight-recorder/flight-recorder";
 import { Atlas, atlasRoutes } from "../pages/atlas/atlas";
 import { RecoveryLabView } from "../pages/recovery-lab/recovery-lab";
@@ -249,6 +250,7 @@ export const pages = {
   "ip-intelligence": IpIntelligenceView,
   "network-lab": NetworkLab,
   bandwidth: BandwidthView,
+  "automation-studio": AutomationStudio,
   "flight-recorder": FlightRecorderView,
   atlas: Atlas,
   ...atlasRoutes,

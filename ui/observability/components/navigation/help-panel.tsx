@@ -57,6 +57,13 @@ const HELP: Record<RootViewId, { what: string; tips: string[] }> = {
       "History polling reads local storage; live addresses and readiness load only on request. Runtime credentials are used; server and firewall settings stay unchanged.",
     ],
   },
+  "automation-studio": {
+    what: "Rehearse network changes before deployment.",
+    tips: [
+      "Use complete sanitized exports.",
+      "Unknown means the model cannot establish the result.",
+    ],
+  },
   "flight-recorder": {
     what: "Keep bounded local evidence before an incident, then freeze a pre/post-event window.",
     tips: [

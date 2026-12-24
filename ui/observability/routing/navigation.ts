@@ -26,6 +26,7 @@ export type RootViewId =
   | "atlas"
   | AtlasId
   | "recovery-lab"
+  | "automation-studio"
   | "flight-recorder"
   | "service-routing"
   | "client-checks"
@@ -137,6 +138,11 @@ export const VIEWS: { id: ViewId; label: string; sub: string }[] = [
     id: "recovery-lab",
     label: "Recovery Lab",
     sub: "Rehearse portable recovery in an isolated CHR environment",
+  },
+  {
+    id: "automation-studio",
+    label: "Automation Studio",
+    sub: "Compare policies and rehearse network decisions",
   },
   {
     id: "flight-recorder",

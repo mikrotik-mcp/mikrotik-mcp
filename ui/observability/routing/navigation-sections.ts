@@ -54,7 +54,10 @@ const sections: Omit<NavigationSection, "views">[] = [
     description: "Troubleshoot paths, inspect packets and collect evidence",
     topics: [
       { label: "Investigate", views: ["investigations", "ip-intelligence", "client-checks"] },
-      { label: "Performance lab", views: ["network-lab", "bandwidth", "round-trip", "simulator"] },
+      {
+        label: "Performance lab",
+        views: ["automation-studio", "network-lab", "bandwidth", "round-trip", "simulator"],
+      },
       { label: "Capture & evidence", views: ["packets", "flight-recorder", "support-bundles"] },
     ],
   },

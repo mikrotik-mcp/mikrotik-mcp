@@ -94,6 +94,7 @@ export function NavIcon({ name }: { name: ViewId }): ReactNode {
     ),
     "network-lab": <path d="M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8M11 17h1" />,
     bandwidth: <path d="M3 17h18M5 13l4-5 4 3 6-7M15 4h4v4" />,
+    "automation-studio": <path d="M3 4h6v6H3zM15 14h6v6h-6zM9 7h9v7M6 10v7h9" />,
     "flight-recorder": (
       <>
         <rect x="3" y="4" width="18" height="16" rx="3" />

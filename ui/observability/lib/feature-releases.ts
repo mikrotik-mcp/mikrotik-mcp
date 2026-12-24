@@ -25,6 +25,7 @@ export const FEATURE_RELEASES: Record<ViewId, string | null> = {
   "portal-atlas": null,
   "wireguard-users": "6.16.0",
   "service-routing": null,
+  "automation-studio": null,
   "flight-recorder": null,
   atlas: "7.15.0",
   ...mapAtlasPages(() => "7.15.0"),

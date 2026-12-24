@@ -1,0 +1,83 @@
+.studio {
+  max-width: 1180px;
+  margin: auto;
+  padding: clamp(8px, 2vw, 28px);
+  line-height: 1.55;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.studio h1,
+.studio h2,
+.studio h3 {
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.studio h1 {
+  font-size: clamp(24px, 3vw, 36px);
+}
+.studio h2 {
+  font-size: 22px;
+}
+.studio nav,
+.studio-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.studio nav button,
+.studio-go,
+.studio-actions button {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-weight: 550;
+}
+.studio nav button[aria-pressed="true"],
+.studio-go {
+  background: var(--foreground);
+  color: var(--background);
+}
+.studio button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.studio section {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: clamp(10px, 2vw, 26px);
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+  align-items: end;
+}
+.studio-path {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-block-end: 1px solid var(--border);
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.studio-path strong {
+  font: 600 12px monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.studio-path code {
+  font-size: 12px;
+  flex: 1;
+  text-align: center;
+}
+.studio-path strong:last-child {
+  color: var(--primary);
+}
