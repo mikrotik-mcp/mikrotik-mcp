@@ -121,3 +121,43 @@ test("the parser renders highlighted JSON and both filters have distinct code ed
   await click("Trace both filters →");
   expect(host.querySelector(".studio-verdicts")?.textContent).toContain("1 changed cell");
 });
+
+test("numbered print output keeps every character and highlights individual RouterOS tokens", async () => {
+  const { loadHighlighter, staticSpans } =
+    await import("../../ui/observability/pages/terminal/terminal-highlight");
+  await loadHighlighter();
+  const source =
+    "0 R name=ether1 mtu=1500 type=ether\n  DAc dst-address=192.0.2.0/24 gateway=ether1\n/interface print detail";
+  const lines = staticSpans(source);
+  expect(lines.map((line) => line.map((t) => t.text).join("")).join("\n")).toBe(source);
+  for (const [text, kind] of [
+    ["R", "keyword"],
+    ["name", "argument"],
+    ["1500", "number"],
+    ["ether1", "string"],
+    ["DAc", "keyword"],
+    ["/interface", "path"],
+  ]) {
+    expect(lines.flat().find((t) => t.text === text)?.color).toBe(`var(--term-syn-${kind})`);
+  }
+});
+test("field map samples source rows and updates the query and preview together", async () => {
+  await click("Parse output");
+  expect(button("Include name").textContent).toContain("ether1");
+  await click("Next input row");
+  expect(button("Include name").textContent).toContain("ether2");
+  await click("Include type");
+  expect(host.querySelectorAll(".extract-wires [data-on=true]")).toHaveLength(3);
+  const template = () =>
+    JSON.parse(host.querySelector<HTMLTextAreaElement>(".extract textarea")!.value);
+  expect(template().select).toEqual(["name", "mtu", "type"]);
+  await click("Include name");
+  await click("Include mtu");
+  expect(button("Include type").disabled).toBe(true);
+  await click("JSON");
+  expect(host.querySelector(".extract-board pre")?.textContent).toContain("wireguard");
+  await click("Load example");
+  expect(template().select).toEqual(["name", "mtu"]);
+  await click("Undo load example");
+  expect(template().select).toEqual(["type"]);
+});
