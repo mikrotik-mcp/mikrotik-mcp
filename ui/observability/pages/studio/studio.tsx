@@ -1,3 +1,4 @@
+import { Extract } from "./extract";
 import { Workflows } from "./workflows";
 import { Events } from "./events";
 import { Intent } from "./intent";
@@ -90,6 +91,7 @@ function Impact() {
   );
 }
 const panels = {
+  "Parse output": Extract,
   Workflows,
   "Incident score": Events,
   Expectations: Intent,

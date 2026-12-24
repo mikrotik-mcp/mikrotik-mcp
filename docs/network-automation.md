@@ -29,3 +29,7 @@ In Automation Studio → Workflows, select a device. Edit each connected node, r
 The recorder must be running. A trigger fires on consecutive violations. Unknown observations or gaps over twice the configured interval interrupt the sequence. Every guard must pass on the final sample. Sustained violations may fire again after cooldown. Rehearsal assumes an enabled rule with no earlier cooldown. Live cooldown is keyed by workflow name. Freeze stores an incident with retained history and two minutes of subsequent observations. Journal and failover proposals stay in local events. Nothing switches routes or sends messages.
 
 Use `get_flight_recorder` for flows and revision (default 0), `preview_event_workflow` to rehearse one rule and `save_event_workflows` to save. Keep names free of sensitive data.
+
+## Parse output
+
+Paste sanitized RouterOS print output and a JSON query into Parse output. Reuse the query with `parse_routeros_output` or `read_fleet`. For example, `{"select":["name","mtu"],"where":[{"field":"mtu","op":"gt","value":"1450"}]}` projects two columns after filtering. The dashboard parses locally. Remove sensitive fields before sending any text to MCP.
