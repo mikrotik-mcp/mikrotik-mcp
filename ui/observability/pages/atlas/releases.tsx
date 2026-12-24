@@ -1,3 +1,4 @@
+import { JsonView } from "../../components/highlight";
 import { useState } from "react";
 import { ArrowLeftRight, ChevronRight, GitBranch, ListChecks } from "lucide-react";
 import { Checkbox, CopyButton } from "../../kit";
@@ -117,7 +118,7 @@ export function Draft({ body, tool }: { body: object; tool: string }) {
         <CopyButton text={text} label="Copy arguments" />
       </div>
       <code>{tool}</code>
-      <pre>{text}</pre>
+      <JsonView value={body} maxHeight={300} />
     </section>
   );
 }

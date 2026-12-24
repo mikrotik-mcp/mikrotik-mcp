@@ -1,3 +1,4 @@
+import { JsonView } from "../../components/highlight";
 import { origin, progress } from "./evidence";
 import { LocalFile } from "./import";
 import { exportGraph } from "../../../../src/network-lab/export-graph";
@@ -634,9 +635,7 @@ function Findings({
       {r.details !== undefined && (
         <details>
           <summary>Analysis details</summary>
-          <PanelScrollArea className="nl-details" orientation="both">
-            <pre>{json(r.details)}</pre>
-          </PanelScrollArea>
+          <JsonView value={r.details} maxHeight={380} />
         </details>
       )}
     </section>

@@ -3,7 +3,7 @@
  * approvals are on. Approve lets the model run that one call; Reject tells it no.
  */
 import { TextInput } from "../../kit";
-import { PanelScrollArea } from "../../app/dashboard-scroll";
+import { JsonView } from "../highlight";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import type { ApprovalRequest } from "../../../../src/core/approvals";
@@ -131,9 +131,7 @@ export function ApprovalsPanel(): ReactNode {
               </span>
             </div>
             {request.reason && <p className="approvals-reason">Reason given: {request.reason}</p>}
-            <PanelScrollArea className="max-h-[180px]">
-              <pre className="approvals-args">{JSON.stringify(request.args, null, 2)}</pre>
-            </PanelScrollArea>
+            <JsonView value={request.args} maxHeight={180} />
             <div className="approvals-actions">
               <MonitorButton
                 variant="primary"

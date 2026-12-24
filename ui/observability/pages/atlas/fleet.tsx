@@ -17,7 +17,7 @@ import {
   MonitorEmpty,
   StatusBadge,
 } from "../../components/monitoring-ui";
-import { PanelScrollArea } from "../../app/dashboard-scroll";
+import { JsonView, highlightJson } from "../../components/highlight";
 import { RecordTable } from "../terminal/terminal-table";
 import { atlasRead, options } from "./shared";
 import type { Status } from "./shared";
@@ -54,11 +54,7 @@ function Receipt({ value }: { value: unknown }) {
       </>
     );
   }
-  return (
-    <PanelScrollArea className="max-h-[320px]">
-      <pre>{typeof value === "string" ? value : JSON.stringify(value, null, 2)}</pre>
-    </PanelScrollArea>
-  );
+  return <JsonView value={value} maxHeight={320} />;
 }
 
 const examples = [
@@ -262,7 +258,7 @@ function Preview({ draft }: { draft: typeof initialQuery }) {
       </div>
       {sample()}
       <div className="ax-command-line">
-        <code>{JSON.stringify(body)}</code>
+        <code>{highlightJson(JSON.stringify(body))}</code>
         <CopyButton text={JSON.stringify(body, null, 2)} label="Copy query" />
       </div>
     </div>
