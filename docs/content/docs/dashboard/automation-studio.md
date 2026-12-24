@@ -12,7 +12,7 @@ Open **Diagnostics → Automation Studio** (`#/automation-studio`). Select **Wor
 1. Choose **New**. Give the workflow a unique name. Use **When violated** to set the expectation and the number of consecutive violations. For example, try a maximum CPU load of 80% for three samples.
 2. Select **Only if** to add up to four guards. Each guard must pass on the last sample. Missing observations or gaps longer than twice the sampling interval interrupt the sequence.
 3. Select **Then**. Journal records a local event. Freeze preserves an incident. Propose failover records a recommendation. Set the cooldown to limit repeats during a sustained violation.
-4. Open **Review decisions**. The timeline replays saved samples as if the draft were enabled, starting without a previous cooldown. It never changes a router. Check the blocked and unknown samples as well as the triggers.
+4. Select **Next trigger** to jump to the next response. Drag the sample slider to inspect each decision and its trigger and guard values. Open **Review decisions** for recent results. The timeline replays saved samples as if the draft were enabled, starting without a previous cooldown. It never changes a router. Check the blocked and unknown samples as well as the triggers.
 5. Turn on **Enabled after save** and save the complete set of up to eight workflows. The editor supports undo, redo, duplication and JSON import. Review imported thresholds and destinations before enabling them.
 
 ## Authorize one route change
@@ -25,7 +25,7 @@ The server snapshots configuration, takes Safe Mode and changes the managed rout
 
 ## Run a failure drill
 
-In **Failure lab**, set the exit and ordered next hops. Select failed nodes to compare paths, loops and stranded sources. The model uses the first available neighbor. The Containerlab download exports wiring only.
+In **Failure lab**, open **Topology JSON** to set the exit and ordered next hops. Toggle a router in the diagram or use its button below the map. Select a source in the route inspector or path comparison to trace the selected path. **Restore all** clears the simulated outages. The model uses the first available neighbor. The Containerlab download exports wiring only.
 
 For a real link test, configure the [isolated CHR runner](https://github.com/mikrotik-mcp/mikrotik-mcp/tree/master/deployments/chr-lab). Choose a report owner, review the graph, confirm boot and select **Run isolated lab**. Save the run ID. **Refresh evidence** shows successful SSH connections and ICMP replies in each direction before and after the selected data ports go down. **Stop and discard guests** cancels the run. Check for **Guests removed** before starting another run.
 
@@ -33,8 +33,8 @@ The runner uses 2–6 disposable guests and up to ten links. It tests adjacency 
 
 ## Inspect evidence and drafts
 
-- **Expectations** checks draft requirements against recorded samples.
-- **Incident score** groups recorder events by time and event class.
-- **Address space** compares IPv4 reservations with NetBox, DHCP or ARP evidence. Review proposed ranges before assigning addresses.
-- **Parse output** extracts rows from pasted RouterOS text. Remove credentials before pasting.
-- **Filter impact** compares two filter exports and shows representative packets for changed decisions. Review unsupported conditions before relying on the result.
+- **Expectations** checks draft requirements against up to 80 recent samples. Drag the slider to compare the same point in time across all checks.
+- **Incident score** groups recorder events by arrival time. Select a bar to see its events or choose a recurring class to show windows that include it.
+- **Address space** compares IPv4 reservations with NetBox, DHCP or ARP evidence. Select a candidate CIDR to highlight its position in the pool and copy it. A cell can represent multiple addresses. Review the range before assigning addresses.
+- **Parse output** extracts rows from pasted RouterOS text. Remove credentials before pasting. Select fields to update the highlighted query and switch between the searchable table and JSON.
+- **Filter impact** compares two syntax-highlighted RouterOS filter exports and shows representative packets for changed decisions. Review unsupported conditions before relying on the result.
