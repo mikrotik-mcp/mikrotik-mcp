@@ -1,3 +1,4 @@
+import { Replay } from "./replay";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { api } from "../../services/api";
 import { LoadingState } from "../../components/loading-state";
@@ -72,6 +73,7 @@ export function FlightRecorderView() {
   const [selected, setSelected] = useState<string>();
   const [configure, setConfigure] = useState(false),
     [freeze, setFreeze] = useState(false);
+  const [inventory, setInventory] = useState(false);
   const [adaptive, setAdaptive] = useState(false);
   const [interval, setIntervalValue] = useState(60),
     [window, setWindow] = useState(60),
@@ -190,6 +192,7 @@ export function FlightRecorderView() {
               icon={<SlidersHorizontal aria-hidden="true" strokeWidth={STROKE} />}
               onClick={() => {
                 setIntervalValue(r!.intervalSeconds);
+                setInventory(r!.inventory ?? false);
                 setAdaptive(r!.adaptive ?? false);
                 setWindow(r!.windowMinutes);
                 setRetention(r!.retentionDays);
@@ -387,6 +390,7 @@ export function FlightRecorderView() {
               ? "MCP write and failure metadata is connected."
               : "MCP tool events are unavailable: dashboard recording is off."}
           </MonitorNote>
+          <Replay samples={samples} key={w.device + incident?.id} />
           <MonitorPanel title="Evidence timeline" description="Newest first." flush>
             <PanelScrollArea className="max-h-[640px]" orientation="vertical">
               <ol className="flight-timeline">
@@ -441,6 +445,7 @@ export function FlightRecorderView() {
                   await w.action("/configure", {
                     enabled: true,
                     intervalSeconds: interval,
+                    inventory,
                     adaptive,
                     windowMinutes: window,
                     retentionDays: retention,
@@ -457,6 +462,11 @@ export function FlightRecorderView() {
         <div className="flight-dialog-body">
           <label className="monitor-fl">
             Adaptive sampling · 30 s during incidents
+            <MonitorSwitch
+              label="Record IP, MAC, Wi-Fi and routes in local history and exports"
+              checked={inventory}
+              onChange={setInventory}
+            />
             <MonitorSwitch label="Adaptive sampling" checked={adaptive} onChange={setAdaptive} />
           </label>
           <div className="monitor-fl">
