@@ -28,6 +28,16 @@ describe("structured router routing reads", () => {
     ]);
     expect(parseRoutingRows("[]")).toEqual([]);
   });
+  it("joins CHR active routes by ID even when print omits flags", () => {
+    for (const path of ["/ip route", "/ipv6 route"])
+      expect(routingReadCommand(path)).toContain(`"active"=[${path} find where active]`);
+    const rows = [{ ".id": "*50" }, { ".id": "*21" }];
+    expect(
+      parseRoutingRows(JSON.stringify({ rows, active: ["*21"] }), "active").map((r) => r.active),
+    ).toEqual(["no", "yes"]);
+    expect(() => parseRoutingRows('{"rows":[{}],"active":[]}')).toThrow("Missing route ID");
+    expect(() => parseRoutingRows('{"rows":[],"active":[true]}')).toThrow("Invalid active");
+  });
   it("rejects malformed, truncated, oversize and non-array replies instead of empty success", () => {
     for (const raw of [
       "failure: timeout",

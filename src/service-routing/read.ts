@@ -27,7 +27,12 @@ export function routingReadCommand(path: string, lists?: string[]): string {
     : "";
   const find = new Cmd(`${path} find`).raw(where).build();
   const print = new Cmd(`${path} print`).raw("detail as-value").raw(where).build();
-  return `:if ([:len [${find}]] > ${ROUTING_ROW_LIMIT}) do={:put "MCP_ROUTING_ROW_LIMIT"} else={:put [:serialize to=json value=[${print}]]}`;
+  // CHR 7.17 omits the active flag from route print as-value.
+  const value =
+    path === "/ip route" || path === "/ipv6 route"
+      ? `{"rows"=[${print}];"active"=[${new Cmd(`${path} find`).raw("where active").build()}]}`
+      : `[${print}]`;
+  return `:if ([:len [${find}]] > ${ROUTING_ROW_LIMIT}) do={:put "MCP_ROUTING_ROW_LIMIT"} else={:put [:serialize to=json value=${value}]}`;
 }
 
 export function parseRoutingRows(raw: string, fields?: string): Row[] {
@@ -46,6 +51,18 @@ export function parseRoutingRows(raw: string, fields?: string): Row[] {
   } catch {
     throw new Error("Router did not return valid structured routing data; no rows were accepted.");
   }
+  let active: Set<string> | undefined;
+  if (data && typeof data === "object" && "active" in data && "rows" in data) {
+    const ids = data.active;
+    if (
+      !Array.isArray(ids) ||
+      ids.length > ROUTING_ROW_LIMIT ||
+      ids.some((id) => typeof id !== "string")
+    )
+      throw new Error("Invalid active route IDs.");
+    active = new Set(ids);
+    data = data.rows;
+  }
   if (
     !Array.isArray(data) ||
     data.length > ROUTING_ROW_LIMIT ||
@@ -61,6 +78,10 @@ export function parseRoutingRows(raw: string, fields?: string): Row[] {
       else if (typeof value === "string" || typeof value === "number") row[key] = String(value);
       else if (Array.isArray(value) && value.every((v) => ["string", "number"].includes(typeof v)))
         row[key] = value.join(",");
+    }
+    if (active && (!keys || keys.has("active"))) {
+      if (!row[".id"]) throw new Error("Missing route ID.");
+      row.active = active.has(row[".id"]) ? "yes" : "no";
     }
     return row;
   });
