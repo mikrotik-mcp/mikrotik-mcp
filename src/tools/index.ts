@@ -18,6 +18,7 @@ import { homeInternetTools } from "./home-internet";
 import { serviceContractTools } from "./service-contracts";
 import { serviceRoutingTools } from "./service-routing";
 import { networkLabTools } from "./network-lab";
+import { automationTools } from "./automation";
 import { flightRecorderTools } from "./flight-recorder";
 import { recoveryLabTools } from "./recovery-lab";
 import { roundTripTools } from "./round-trip";
@@ -290,6 +291,13 @@ export const moduleCatalog: ModuleInfo[] = [
     description:
       "Durable bounded pre/post-incident telemetry, off-router log metadata and MCP change correlation.",
     tools: flightRecorderTools,
+  },
+  {
+    label: "Automation Studio",
+    slug: "automation-studio",
+    group: "System & Ops",
+    description: "Address planning, network validation and incident workflows.",
+    tools: automationTools,
   },
   {
     label: "Recovery Lab",

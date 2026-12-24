@@ -156,6 +156,14 @@
       ]
     },
     {
+      "slug": "automation-studio",
+      "label": "Automation Studio",
+      "group": "System & Ops",
+      "description": "Address planning, network validation and incident workflows.",
+      "alwaysOn": false,
+      "tools": ["plan_ip_allocation"]
+    },
+    {
       "slug": "recovery-lab",
       "label": "Recovery Lab",
       "group": "System & Ops",
@@ -3560,6 +3568,14 @@
     {
       "name": "export_network_incident",
       "module": "flight-recorder",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "plan_ip_allocation",
+      "module": "automation-studio",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,

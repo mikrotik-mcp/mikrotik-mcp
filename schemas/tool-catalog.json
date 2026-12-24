@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.18.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1370,
+  "toolCount": 1371,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -3711,6 +3711,61 @@
           }
         },
         "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "plan_ip_allocation",
+      "title": "Reconcile IPv4 space",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Plan aligned IPv4 candidates from supplied occupied ranges and NetBox IP results. Use hosts=1 for individual addresses. Reports union coverage and overlap witnesses. An omitted reservation can invalidate the plan. No writes.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pool": {
+            "type": "string",
+            "maxLength": 18,
+            "pattern": "^[0-9.]+(?:\\/\\d{1,2})?$"
+          },
+          "hosts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65534
+          },
+          "occupied": {
+            "maxItems": 4096,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 18,
+              "pattern": "^[0-9.]+(?:\\/\\d{1,2})?$"
+            }
+          },
+          "netbox": {
+            "default": [],
+            "maxItems": 4096,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string",
+                  "maxLength": 18,
+                  "pattern": "^[0-9.]+(?:\\/\\d{1,2})?$"
+                }
+              },
+              "required": ["address"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["pool", "hosts", "occupied", "netbox"],
         "additionalProperties": false
       }
     },
