@@ -61,3 +61,7 @@ Address space → Read live DHCP and ARP reads the selected router only on reque
 ## Event triggers
 
 Choose login failures, link interruptions or configuration events with a limit of zero to respond to any newly classified event. The first log poll establishes a baseline. A long polling gap or full 50-row page without overlap yields unknown. Classification is based on RouterOS message wording. Management ms measures a resource read including transport setup from the server. It does not measure internet or DNS latency.
+
+## Moving rules between devices
+
+Expand Workflow JSON, load the selected draft and export it. Paste the JSON on the destination router. Import as new validates the draft and always disables it. Review interface names, thresholds and rehearsal results before enabling and saving. Tabs within Studio preserve drafts during navigation. Changing routers, leaving Studio or refreshing the browser can discard unsaved changes.
