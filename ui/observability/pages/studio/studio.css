@@ -99,3 +99,11 @@
 .studio-strip [data-state="violation"] {
   background: var(--warning);
 }
+.chr-run {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
+}

@@ -67,3 +67,9 @@ Choose login failures, link interruptions or configuration events with a limit o
 Expand Workflow JSON, load the selected draft and export it. Paste the JSON on the destination router. Import as new validates the draft and always disables it. Review interface names, thresholds and rehearsal results before enabling and saving. Tabs within Studio preserve drafts during navigation. Changing routers, leaving Studio or refreshing the browser can discard unsaved changes.
 
 The rolling inventory has a 2,000,000-byte budget. Each frozen incident keeps up to 500,000 bytes of inventory, newest samples first. Older inventory rows outside the budget appear as explicit gaps. Interface and resource telemetry retain their normal limits. Multiple freeze actions on one poll share a single incident with separate journal entries.
+
+## Live multi-router regression
+
+Configure the [separate CHR runner](../deployments/chr-lab/README.md). In Failure lab, choose the report owner, review the graph, confirm boot and run. Refresh evidence until cleanup completes. Keep the ID to reopen a report. Use `run_lab_regression` with `graph` and `confirm: true`, `get_lab_regression` with the returned ID, or `stop_lab_regression` with ID and confirmation. A start timeout can leave a running lab. Check its ID before retrying.
+
+The runner uses 2–6 fresh CHRs, at most ten links, private /30s in 198.18.0.0/24 and three ICMP probes per direction. Each expected live direction needs at least one response. Failed nodes lose their data ports while management stays accessible. The exit and ordered next hops belong to the separate path simulation. Link verification does not validate production routes, firewall rules or application availability. This runner uses its mounted disk independently of the Containerlab image field.

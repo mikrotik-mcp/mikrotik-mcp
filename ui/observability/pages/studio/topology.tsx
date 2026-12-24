@@ -1,3 +1,4 @@
+import { ChrLab } from "./chr";
 import { generateLab, clabInput } from "../../../../src/automation/clab";
 import { TextInput, Field, TipTarget, TextArea } from "../../kit";
 import { useState } from "react";
@@ -165,6 +166,7 @@ export function Topology() {
         </div>
       ))}
       <p>Top line is baseline. An asterisk marks a changed path or outcome.</p>
+      <ChrLab graph={data} />
       <h3>Containerlab · physical topology</h3>
       <p>
         Choose a trusted, locally available CHR image. The topology includes every link, without
