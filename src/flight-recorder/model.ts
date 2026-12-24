@@ -4,6 +4,7 @@ import type { WorkspaceRecord } from "../operations/store";
 
 export const recorderInput = z.object({
   enabled: z.boolean(),
+  inventory: z.boolean().optional(),
   adaptive: z.boolean().optional(),
   // No defaults here: a setting that is not given keeps its saved value.
   // A new record starts from blankFlight (60 s, 60 min, 7 days).
@@ -18,6 +19,7 @@ export interface FlightSample {
   cpu?: number;
   memory?: number;
   interfaces: { name: string; running: boolean; rx?: number; tx?: number }[];
+  inventory?: Record<string, Record<string, string>[]>;
   gaps: string[];
 }
 export interface FlightEvent {
@@ -40,7 +42,8 @@ export interface FlightIncident {
   complete: boolean;
 }
 export interface FlightRecord
-  extends WorkspaceRecord, Required<Omit<z.infer<typeof recorderInput>, "adaptive">> {
+  extends WorkspaceRecord, Required<Omit<z.infer<typeof recorderInput>, "adaptive" | "inventory">> {
+  inventory?: boolean;
   adaptive?: boolean;
   samples: FlightSample[];
   events: FlightEvent[];

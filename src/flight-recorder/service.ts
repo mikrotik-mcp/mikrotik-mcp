@@ -74,6 +74,7 @@ export async function configureFlight(input: unknown, ctx: ToolContext) {
     a = recorderInput.parse(input);
   await edit(device, async (r) => {
     r.enabled = a.enabled;
+    r.inventory = a.inventory ?? r.inventory ?? false;
     r.adaptive = a.adaptive ?? r.adaptive ?? false;
     r.intervalSeconds = a.intervalSeconds ?? r.intervalSeconds;
     r.windowMinutes = a.windowMinutes ?? r.windowMinutes;
@@ -101,7 +102,7 @@ export async function exportIncident(id: string, ctx: ToolContext) {
     exportedAt: Date.now(),
     incident,
     privacy:
-      "Review device/interface names before sharing. Raw logs, commands, arguments and credentials are excluded.",
+      "Review IP, MAC, route and device/interface names before sharing. Raw logs, commands, arguments and credentials are excluded.",
     interpretation:
       "Chronology is receipt time on the MCP host. Correlation is not causation; routerTime is untrusted, uncorrected router text.",
   };
@@ -165,6 +166,29 @@ export async function sampleFlight(device: string): Promise<void> {
             }));
         } catch {
           sample.gaps.push("Interface state unavailable.");
+        }
+        if (r.inventory) {
+          sample.inventory = {};
+          for (const [path, fields] of [
+            ["/ip arp", "address,mac-address,interface"],
+            ["/ip dhcp-server lease", "address,mac-address,status"],
+            ["/ip route", "dst-address,gateway,routing-table,active"],
+            ["/interface wifi registration-table", "mac-address,interface"],
+          ] as const) {
+            try {
+              const list = await rows(path, fields, ctx);
+              if (list.length > 64) sample.gaps.push(`${path} capped at 64`);
+              sample.inventory[path] = list.slice(0, 64).map((row) =>
+                Object.fromEntries(
+                  Object.entries(row)
+                    .filter(([k]) => k !== "#")
+                    .map(([k, v]) => [k, v.slice(0, 128)]),
+                ),
+              );
+            } catch {
+              sample.gaps.push(`${path} unavailable`);
+            }
+          }
         }
         try {
           const raw = await checkedRead(FLIGHT_LOG_COMMAND, ctx);

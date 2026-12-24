@@ -148,6 +148,7 @@
       "description": "Durable bounded pre/post-incident telemetry, off-router log metadata and MCP change correlation.",
       "alwaysOn": false,
       "tools": [
+        "find_network_changes",
         "get_flight_recorder",
         "configure_flight_recorder",
         "freeze_network_incident",
@@ -3514,6 +3515,14 @@
     {
       "name": "read_network_lab_evidence",
       "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "find_network_changes",
+      "module": "flight-recorder",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,

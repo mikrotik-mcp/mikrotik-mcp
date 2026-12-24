@@ -1,3 +1,4 @@
+import { history } from "../flight-recorder/history";
 import { z } from "zod";
 import { defineTool, READ, WRITE } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -9,6 +10,23 @@ import {
   exportIncident,
 } from "../flight-recorder/service";
 export const flightRecorderTools: ToolModule = [
+  defineTool({
+    name: "find_network_changes",
+    title: "Replay network observations",
+    annotations: READ,
+    description:
+      "Replay retained observations from the last completed sample at or before from through to (Unix milliseconds). Set both equal for point-in-time state. Filter by IP, MAC, route or interface. Missing observations do not prove removal. Inventory requires opt-in.",
+    inputSchema: {
+      from: z.number().int().nonnegative(),
+      to: z.number().int().nonnegative(),
+      query: z.string().max(128).optional(),
+    },
+    async handler(a, ctx) {
+      return JSON.stringify(
+        history((await getFlight(ctx)).recorder.samples, a.from, a.to, a.query),
+      );
+    },
+  }),
   defineTool({
     name: "get_flight_recorder",
     title: "Read Network Flight Recorder",
@@ -25,7 +43,7 @@ export const flightRecorderTools: ToolModule = [
     title: "Configure Network Flight Recorder",
     annotations: WRITE,
     description:
-      "Explicitly enable/disable periodic read-only router collection and local retention. intervalSeconds, windowMinutes and retentionDays keep their saved value when left out (first use: 60 s, 60 min, 7 days). No router configuration writes. Stores bounded resources, interface state, classified log metadata and MCP write/failure metadata; no raw messages or credentials. Requires the MCP process to stay running. SSH polling can miss logs; not a lossless syslog service.",
+      "Explicitly enable/disable periodic read-only router collection and local retention. intervalSeconds, windowMinutes and retentionDays keep their saved value when left out (first use: 60 s, 60 min, 7 days). No router configuration writes. inventory=true also retains IP, MAC, Wi-Fi and IPv4 route metadata in samples and exports. Stores bounded resources, interface state, classified log metadata and MCP write/failure metadata; no raw messages or credentials. Requires the MCP process to stay running. SSH polling can miss logs; not a lossless syslog service.",
     inputSchema: recorderInput.shape,
     async handler(a, ctx) {
       return JSON.stringify(await configureFlight(a, ctx));

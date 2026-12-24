@@ -5,10 +5,23 @@ description: "Durable bounded pre/post-incident telemetry, off-router log metada
 
 ## Tools
 
+- [Replay network observations](#find_network_changes)
 - [Read Network Flight Recorder](#get_flight_recorder)
 - [Configure Network Flight Recorder](#configure_flight_recorder)
 - [Freeze Network Incident Evidence](#freeze_network_incident)
 - [Export Network Incident Evidence](#export_network_incident)
+
+## find_network_changes
+
+**Replay network observations** · Risk: **read**
+
+Replay retained observations from the last completed sample at or before from through to (Unix milliseconds). Set both equal for point-in-time state. Filter by IP, MAC, route or interface. Missing observations do not prove removal. Inventory requires opt-in.
+
+| Parameter | Required | Definition                                                  |
+| --------- | -------- | ----------------------------------------------------------- |
+| `from`    | Yes      | `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `to`      | Yes      | `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `query`   | No       | `{"type":"string","maxLength":128}`                         |
 
 ## get_flight_recorder
 
@@ -22,11 +35,12 @@ No tool-specific parameters.
 
 **Configure Network Flight Recorder** · Risk: **write**
 
-Explicitly enable/disable periodic read-only router collection and local retention. intervalSeconds, windowMinutes and retentionDays keep their saved value when left out (first use: 60 s, 60 min, 7 days). No router configuration writes. Stores bounded resources, interface state, classified log metadata and MCP write/failure metadata; no raw messages or credentials. Requires the MCP process to stay running. SSH polling can miss logs; not a lossless syslog service.
+Explicitly enable/disable periodic read-only router collection and local retention. intervalSeconds, windowMinutes and retentionDays keep their saved value when left out (first use: 60 s, 60 min, 7 days). No router configuration writes. inventory=true also retains IP, MAC, Wi-Fi and IPv4 route metadata in samples and exports. Stores bounded resources, interface state, classified log metadata and MCP write/failure metadata; no raw messages or credentials. Requires the MCP process to stay running. SSH polling can miss logs; not a lossless syslog service.
 
 | Parameter         | Required | Definition                                      |
 | ----------------- | -------- | ----------------------------------------------- |
 | `enabled`         | Yes      | `{"type":"boolean"}`                            |
+| `inventory`       | No       | `{"type":"boolean"}`                            |
 | `adaptive`        | No       | `{"type":"boolean"}`                            |
 | `intervalSeconds` | No       | `{"type":"integer","minimum":30,"maximum":300}` |
 | `windowMinutes`   | No       | `{"type":"integer","minimum":15,"maximum":360}` |
