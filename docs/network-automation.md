@@ -84,3 +84,14 @@ The runner uses 2–6 fresh CHRs, at most ten links, private /30s in 198.18.0.0/
 If verification fails before commit, closing the Safe Mode session requests a revert. Only matching read-back verifies restoration. Ambiguous commit or unverified recovery leaves the policy uncertain. Inspect the router and backup before any further changes. HTTPS probes originate on the router, so also check client traffic.
 
 For manual domain policies without an approved probe, preview and confirm the old exit as a new change. After a confirmed switch on a policy with probes, open Service Routing, review the previous exit, tick the restoration confirmation and choose **Roll back**. MCP clients use `list_service_routing` and `rollback_service_routing` with the policy ID, latest rollback ID and explicit confirmation. Rollback checks for drift and requires a healthy previous VRF. It takes its own snapshot and verifies restoration before commit. A successful rollback pauses automation. A new switch supersedes the previous checkpoint.
+
+### Rehearsing a switch in an isolated lab
+
+Use a separate dashboard configuration and database with only the lab router. The disposable link runner removes its guests after the checks. Use a persistent test CHR for the policy, a second guest as a client and two VRFs with active default routes and return paths to that client. Give each exit a distinct response at the same approved HTTPS address. Import the lab CA on the guests and verify the certificate name. Use an SSH account that can reach the interactive prompt without a password change.
+
+- Check both exits, preview the primary, apply it and record a fresh client response. Capture the route mark and counters.
+- Set a workflow threshold that a real sample will cross. Save it, check exits and authorize once. Both the workflow cooldown and the policy cooldown apply. The initial apply also starts the policy cooldown.
+- After the event, verify the new mark, the second exit's response and the consumed authorization. A router probe alone cannot verify client forwarding.
+- Make the previous exit unhealthy and confirm rollback is blocked. Restore it, review the checkpoint and roll back. Verify the original client response and that automation remains paused.
+
+The isolated link test works on CHR 7.17.2. For HTTPS switching use a RouterOS build with support for `http-max-redirect-count=0` and VRF-aware fetch, tested on CHR 7.25.3. The 7.17.2 fetch parser rejected the redirect limit in this lab. Keep certificate checks and the redirect limit enabled. If a lab status request times out, retry **Refresh evidence** with the same run ID.
