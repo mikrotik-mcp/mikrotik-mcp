@@ -160,53 +160,28 @@ export function formatIpCounts(counts: Map<string, CountryCounts>, width = outpu
     total.ipv6 += row.ipv6;
     total.new6 += row.new6;
   }
-  rows.push(["ALL", total]);
+  const regions = new Intl.DisplayNames("en", { type: "region" });
   const number = (n: bigint) => n.toLocaleString("en-US");
-  const values = rows.map(([code, r]) => [
-    code,
-    number(r.ipv4),
-    number(r.new4),
-    number(r.ipv6),
-    number(r.new6),
-  ]);
-  const compact = width < 87;
-  const gap = compact ? " " : "  ";
-  const header = [
-    "CC",
-    "IPv4 total",
-    compact ? "New" : "New v4",
-    "IPv6 total",
-    compact ? "New" : "New v6",
-  ];
-  const widths = header.map((label, i) =>
-    Math.max(label.length, ...values.map((row) => row[i].length)),
-  );
-  const line = (row: string[]) =>
-    row
-      .map((cell, i) => {
-        if (!i) return paint(cell.padEnd(widths[i]), "1");
-        const tint = i % 2 ? palette.check : cell === "0" ? "2" : palette.done;
-        return paint(cell.padStart(widths[i]), tint);
-      })
-      .join(gap);
-  const length = widths.reduce((a, b) => a + b) + 4 * gap.length;
-  if (length > width) {
-    const pair = (label: string, v4: string, v6: string) =>
-      `${label.padEnd(10)}${v4.padStart(widths[1])}  ${v6.padStart(widths[3])}`;
-    return [
-      paint(pair("CC", "IPv4", "IPv6"), "1"),
-      ...values.map(
-        ([code, v4, n4, v6, n6]) =>
-          `${pair(`${code.padEnd(4)}Total`, v4, v6)}\n${paint(pair("    New", n4, n6), n4 === "0" && n6 === "0" ? "2" : palette.done)}`,
-      ),
+  const family = (label: string, added: bigint, count: bigint) => {
+    const gain = `${number(added)} new`;
+    const size = `${number(count)} total`;
+    const gap = gain.length + size.length + 13 <= width ? "  ·  " : "\n        ";
+    return `  ${label}  ${paint(gain, added ? palette.done : "2")}${gap}${size}`;
+  };
+  const block = (title: string, row: CountryCounts) =>
+    [
+      paint(title, "1"),
+      family("IPv4", row.new4, row.ipv4),
+      family("IPv6", row.new6, row.ipv6),
     ].join("\n");
+
+  const sections = rows.map(([code, row]) => {
+    const name = regions.of(code);
+    return block(name && name !== code ? `${code} · ${name}` : code, row);
+  });
+  if (!rows.length) {
+    sections.push("No country gained any IPv4 or IPv6 addresses since the previous build.");
   }
-  const divider = paint("─".repeat(length), "2");
-  return [
-    line(header),
-    divider,
-    ...values.slice(0, -1).map(line),
-    ...(values.length > 1 ? [divider] : []),
-    line(values.at(-1)!),
-  ].join("\n");
+  sections.push(block("Database totals", total));
+  return sections.join("\n\n");
 }

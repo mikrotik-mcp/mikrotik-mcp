@@ -7,6 +7,7 @@
  * lookups are cached without expiry and exported to ipquery.json.
  * Source downloads are cached and verified against GitHub release SHA-256 digests.
  */
+import { countryCounts } from "./ip-db-counts";
 import {
   formatIpCounts,
   buildBanner,
@@ -160,26 +161,6 @@ function trailing(address: Uint8Array, fill: 0 | 255) {
  * (`old` is -1 for an empty leaf).
  */
 export class Trie {
-  addressCounts() {
-    const counts = { ipv4: 0n, ipv6: 0n };
-    const visit = (slot: number, bits: number, zeroPrefix: boolean) => {
-      if (!slot) return;
-      if (slot > 0) {
-        visit(this.slots[slot * 2], bits - 1, zeroPrefix);
-        visit(this.slots[slot * 2 + 1], bits - 1, zeroPrefix && bits <= 32);
-        return;
-      }
-      // MMDB reserves ::/96 for IPv4, even when a leaf spans both families.
-      const size = 1n << BigInt(bits);
-      const v4 = zeroPrefix ? 1n << BigInt(Math.min(bits, 32)) : 0n;
-      counts.ipv4 += v4;
-      counts.ipv6 += size - v4;
-    };
-    visit(this.slots[0], 127, true);
-    visit(this.slots[1], 127, false);
-    return counts;
-  }
-
   // Two slots per node: 0 = empty, > 0 = child node, < 0 = ~recordId.
   private slots = new Int32Array(1 << 16);
   private nodes = 1;
@@ -746,7 +727,6 @@ async function buildDatabase(
   files: Map<string, string>,
   kind: "city" | "asn",
   requestedIp?: string,
-  report?: (counts: ReturnType<Trie["addressCounts"]>) => void,
 ) {
   const records: string[][] = [];
   const interned = new Map<string, number>();
@@ -980,7 +960,6 @@ async function buildDatabase(
     const result = found as { country?: { iso_code?: string }; city?: { names: { en: string } } };
     return result.country?.iso_code === row[0] && (result.city?.names.en ?? "") === row[3];
   });
-  report?.(trie.addressCounts());
   return bytes;
 }
 
@@ -1054,9 +1033,18 @@ async function main() {
   let summary = "";
   try {
     buildStage(2, "Build City database");
-    const city = await buildDatabase(files, "city", args[1], (counts) => {
-      summary = formatIpCounts(counts.ipv4, counts.ipv6);
-    });
+    const city = await buildCity(files, args[1]);
+    const cityPath = join(OUTPUT, "city.mmdb");
+    const previous = existsSync(cityPath) ? readFileSync(cityPath) : undefined;
+    buildLog(
+      "check",
+      previous
+        ? "Comparing country assignments with installed City database"
+        : "First build · all addresses count as new",
+    );
+    summary = formatIpCounts(
+      countryCounts(Buffer.from(city.buffer, city.byteOffset, city.byteLength), previous),
+    );
     await write(join(staging, "city.mmdb"), city);
     buildStage(3, "Build ASN database");
     await write(join(staging, "asn.mmdb"), await buildASN(files, args[1]));
