@@ -1,4 +1,4 @@
-import { evaluateFlow, workflowInput } from "../automation/flows";
+import { workflowInput } from "../automation/flows";
 import { cadence } from "../network-lab/adaptive";
 import { operationsStore } from "../operations/store";
 import { getConfig, resolveDeviceName } from "../core/runtime";
@@ -15,6 +15,7 @@ import {
   blankFlight,
   logEvidence,
   detectFlightIncident,
+  runWorkflows,
   freezeFlight,
   trimFlight,
 } from "./model";
@@ -264,33 +265,7 @@ export async function sampleFlight(device: string): Promise<void> {
       incident.samples.push(sample);
       incident.events.push(...events);
     }
-    let freeze = false;
-    for (const f of r.flows ?? []) {
-      const last = r.lastFired?.[f.name];
-      if (
-        !f.enabled ||
-        evaluateFlow(
-          f,
-          r.samples,
-          r.intervalSeconds,
-          typeof last === "number" ? last : undefined,
-        ) !== "fire"
-      )
-        continue;
-      r.lastFired = { ...r.lastFired, [f.name]: sample.finishedAt };
-      const title =
-        f.action === "propose failover"
-          ? "Review backup health before a manual failover"
-          : f.action;
-      r.events.push({
-        id: crypto.randomUUID(),
-        source: "operator",
-        at: sample.finishedAt,
-        title: `Workflow · ${f.name} · ${title}`,
-      });
-      if (f.action === "freeze") freeze = true;
-    }
-    if (freeze) freezeFlight(r, "Workflow evidence", "workflow", sample.finishedAt);
+    runWorkflows(r, sample);
     const trigger = detectFlightIncident(r);
     if (trigger && now - (r.incidents.at(-1)?.at ?? 0) >= 300_000)
       freezeFlight(r, trigger.title, trigger.trigger, now);

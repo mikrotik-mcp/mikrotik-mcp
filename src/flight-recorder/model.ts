@@ -1,3 +1,4 @@
+import { evaluateFlow } from "../automation/flows";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import type { WorkspaceRecord } from "../operations/store";
@@ -125,10 +126,25 @@ export function detectFlightIncident(
   if (recent.length === 3 && recent.every((s) => (s.cpu ?? -1) >= 90))
     return { trigger: "resources", title: "Sustained CPU pressure observed" };
 }
+// Limit only the optional high-volume inventory. Keep telemetry and explain missing rows.
+function boundInventory(samples: FlightSample[], bytes: number) {
+  for (let i = samples.length - 1; i >= 0; i--) {
+    const sample = samples[i];
+    if (!sample.inventory) continue;
+    if (bytes >= 0) bytes -= Buffer.byteLength(JSON.stringify(sample.inventory));
+    if (bytes < 0)
+      samples[i] = {
+        ...sample,
+        inventory: undefined,
+        gaps: [...sample.gaps, "Inventory outside capture byte limit."],
+      };
+  }
+}
 /** Persisted rolling windows and frozen incidents are bounded by count AND age. */
 export function trimFlight(record: FlightRecord, now: number): FlightRecord {
   const since = now - record.windowMinutes * 60_000;
   record.samples = record.samples.filter((s) => s.at >= since).slice(-720);
+  boundInventory(record.samples, 2_000_000);
   record.events = record.events.filter((s) => s.at >= since).slice(-500);
   record.seenLogs = record.seenLogs.slice(-500);
   record.incidents = record.incidents
@@ -136,6 +152,7 @@ export function trimFlight(record: FlightRecord, now: number): FlightRecord {
     .slice(-30);
   for (const i of record.incidents) {
     i.samples = i.samples.slice(-720);
+    boundInventory(i.samples, 500_000);
     i.events = i.events.slice(-500);
     i.complete = now >= i.until || !record.enabled;
   }
@@ -160,4 +177,31 @@ export function freezeFlight(
   };
   record.incidents.push(incident);
   return incident;
+}
+
+export function runWorkflows(r: FlightRecord, sample: FlightSample) {
+  let freeze = false;
+  for (const f of r.flows ?? []) {
+    const last = r.lastFired?.[f.name];
+    if (
+      !f.enabled ||
+      evaluateFlow(f, r.samples, r.intervalSeconds, typeof last === "number" ? last : undefined) !==
+        "fire"
+    )
+      continue;
+    r.lastFired = { ...r.lastFired, [f.name]: sample.finishedAt };
+    const title =
+      f.action === "propose failover" ? "Review backup health before a manual failover" : f.action;
+    const event: FlightEvent = {
+      id: crypto.randomUUID(),
+      source: "operator",
+      at: sample.finishedAt,
+      title: `Workflow · ${f.name} · ${title}`,
+    };
+    r.events.push(event);
+    for (const incident of r.incidents)
+      if (!incident.complete && sample.at <= incident.until) incident.events.push(event);
+    if (f.action === "freeze") freeze = true;
+  }
+  if (freeze) freezeFlight(r, "Workflow evidence", "workflow", sample.finishedAt);
 }
