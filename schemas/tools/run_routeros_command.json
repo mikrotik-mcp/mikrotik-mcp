@@ -7,6 +7,10 @@
       "type": "string",
       "description": "Full RouterOS CLI command exactly as typed, e.g. '/ip address print'"
     },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    },
     "fallback_reason": {
       "description": "Required when dedicated tools match. Explain the missing operation or confirmed defect, without secrets. Never use to bypass an access denial.",
       "type": "string",
@@ -19,6 +23,6 @@
       "type": "boolean"
     }
   },
-  "required": ["command", "check_syntax"],
+  "required": ["command", "reason", "check_syntax"],
   "additionalProperties": false
 }

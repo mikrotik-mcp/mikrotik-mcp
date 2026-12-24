@@ -5224,10 +5224,11 @@
     {
       "name": "invoke_tool",
       "title": "Invoke a Tool by Name",
-      "risk": "write",
+      "risk": "dangerous",
       "annotations": {
-        "destructiveHint": false,
-        "openWorldHint": false
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": false
       },
       "description": "Execute ANY tool in the catalog by its exact name with the given arguments — the way to run a tool you found via find_tools when it is not in your tool list. A tool that is not in your tool list is NOT missing; it runs here. The call goes through the same pipeline as a direct call: the same schema validation, access and risk checks, safety guards and audit record (saved under the target tool's own name and Tool call ID). Put the target's arguments in `arguments`, exactly as describe_tool lists them — including `reason` when the target requires it. To choose a device, set `device` on THIS call or inside `arguments`. Unknown argument names are rejected, not ignored. If validation fails, nothing runs and you get every parameter of the tool back with its description: correct the arguments and call again.",
       "inputSchema": {
@@ -8643,12 +8644,13 @@
     {
       "name": "run_routeros_command",
       "title": "Run a RouterOS Command (raw CLI)",
-      "risk": "write",
+      "risk": "dangerous",
       "annotations": {
-        "destructiveHint": false,
-        "openWorldHint": false
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": false
       },
-      "description": "⚠️ LAST RESORT — do NOT call this tool directly. ALWAYS call `find_tools` first to locate the dedicated tool for your task, then run it via `invoke_tool`. Dedicated tools provide schema validation, structured output, and accurate risk annotations that this raw command lacks. Use raw CLI only for an authorized operation after checking that no dedicated tool or combination covers it, or identifying a defect in the matching tool. An access denial also applies to raw CLI. Describe the missing capability in fallback_reason without secrets. The server records a local Feedback issue before execution. If recording fails, the command is refused. Do not file a second report.\n\nWhen you do use it: pass one RouterOS CLI command exactly as typed in the terminal. The command is executed as-is with NO validation — it can be destructive, so review carefully. By default the command is first parsed on the router WITHOUT running it; a command the router does not know (a wrong menu, a misspelled parameter, RouterOS v6 syntax) is refused with the place of the problem, and nothing runs. Verify changes with dedicated read tools. For multi-command scripts use add_script + run_script instead.",
+      "description": "⚠️ LAST RESORT — do NOT call this tool directly. ALWAYS call `find_tools` first to locate the dedicated tool for your task, then run it via `invoke_tool`. Dedicated tools provide schema validation, structured output, and operation-specific risk annotations. Raw CLI always requires an audit reason. Use raw CLI only for an authorized operation after checking that no dedicated tool or combination covers it, or identifying a defect in the matching tool. An access denial also applies to raw CLI. Describe the missing capability in fallback_reason without secrets. The server records a local Feedback issue before execution. If recording fails, the command is refused. Do not file a second report.\n\nWhen you do use it: pass one RouterOS CLI command exactly as typed in the terminal. The command is executed as-is with NO validation — it can be destructive, so review carefully. By default the command is first parsed on the router WITHOUT running it; a command the router does not know (a wrong menu, a misspelled parameter, RouterOS v6 syntax) is refused with the place of the problem, and nothing runs. Verify changes with dedicated read tools. For multi-command scripts use add_script + run_script instead.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8656,6 +8658,10 @@
           "command": {
             "type": "string",
             "description": "Full RouterOS CLI command exactly as typed, e.g. '/ip address print'"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           },
           "fallback_reason": {
             "description": "Required when dedicated tools match. Explain the missing operation or confirmed defect, without secrets. Never use to bypass an access denial.",
@@ -8669,7 +8675,7 @@
             "type": "boolean"
           }
         },
-        "required": ["command", "check_syntax"],
+        "required": ["command", "reason", "check_syntax"],
         "additionalProperties": false
       }
     },
@@ -26949,11 +26955,12 @@
     {
       "name": "update_filter_rule",
       "title": "Update Firewall Filter Rule",
-      "risk": "write-idempotent",
+      "risk": "destructive",
       "annotations": {
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
-        "openWorldHint": false
+        "openWorldHint": false,
+        "readOnlyHint": false
       },
       "description": "Updates an existing IPv4 firewall FILTER rule (`/ip firewall filter`) in place and returns its new detail. To reorder it use move_filter_rule; to toggle it on/off use enable_filter_rule / disable_filter_rule; for IPv6 use update_ipv6_filter_rule. rule_id: the `.id` from list_filter_rules e.g. \"*1\" or \"0\". connection_state: comma-separated e.g. \"established,related\". limit: RouterOS rate string e.g. \"10,5:packet\". tcp_flags: RouterOS flag expression e.g. \"syn,!ack\". Pass \"\" to clear an optional field (e.g. src_address=\"\").",
       "inputSchema": {
@@ -27203,11 +27210,12 @@
     {
       "name": "disable_filter_rule",
       "title": "Disable Firewall Filter Rule",
-      "risk": "write-idempotent",
+      "risk": "destructive",
       "annotations": {
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
-        "openWorldHint": false
+        "openWorldHint": false,
+        "readOnlyHint": false
       },
       "description": "Disables one IPv4 firewall FILTER rule (`/ip firewall filter`) by id WITHOUT deleting it, so it stops matching traffic but stays in the config. Idempotent and reversible with enable_filter_rule. For IPv6 use disable_ipv6_filter_rule. rule_id: the `.id` from list_filter_rules e.g. \"*1\" or \"0\".",
       "inputSchema": {
@@ -48859,11 +48867,12 @@
     {
       "name": "update_user",
       "title": "Update Local User Account",
-      "risk": "write-idempotent",
+      "risk": "destructive",
       "annotations": {
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
-        "openWorldHint": false
+        "openWorldHint": false,
+        "readOnlyHint": false
       },
       "description": "Modify a local user account (`/user set [find name=...]`). Can change login name (`new_name`), `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. For toggling enabled/disabled state only, prefer `enable_user` or `disable_user`. Returns the updated user detail with passwords redacted.",
       "inputSchema": {
@@ -48921,11 +48930,12 @@
     {
       "name": "disable_user",
       "title": "Disable Local User Account",
-      "risk": "write-idempotent",
+      "risk": "destructive",
       "annotations": {
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
-        "openWorldHint": false
+        "openWorldHint": false,
+        "readOnlyHint": false
       },
       "description": "Disable a local user account (`/user set [find name=...] disabled=yes`), preventing new logins without deleting the account. To re-enable use `enable_user`. For a full attribute update use `update_user`. To permanently delete the account use `remove_user`.",
       "inputSchema": {
@@ -55522,11 +55532,12 @@
     {
       "name": "update_feedback",
       "title": "Update or Resolve a Tool Feedback Issue",
-      "risk": "write-idempotent",
+      "risk": "destructive",
       "annotations": {
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
-        "openWorldHint": false
+        "openWorldHint": false,
+        "readOnlyHint": false
       },
       "description": "Update an existing tool-feedback issue in the MCP host's local feedback database (`~/.mikrotik-mcp/feedback.db`) by `id` (or `issue_id`). Coding agents and operators use this after implementing a missing tool, fixing a schema/command-builder bug, or discovering a reliable workaround: set `status='resolved'` (or `'in_progress'` / `'wont_fix'`), record `resolution_note`, `replacement_tool`, `fixed_in_version`, and `workaround`, and format important tool names, file paths, and key terms in **bold** (`**...**`). Resolved guidance is automatically synced into MCP Knowledge Memory (`mcp-tool-feedback` shared policy entity) so future AI sessions immediately learn the fix via `memory_recall`. Does not contact a router.",
       "inputSchema": {

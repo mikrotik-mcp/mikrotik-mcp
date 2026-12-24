@@ -15,6 +15,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { MikrotikConfigSchema } from "../src/config";
 import { resetSessionScope } from "../src/core/access";
+import { listApprovals, resetApprovals } from "../src/core/approvals";
 import { executeMikrotikCommand } from "../src/core/connector";
 import { PINNED_TOOLS, unreachableToolHint } from "../src/core/registry";
 import { getConfig, setConfig } from "../src/core/runtime";
@@ -120,6 +121,50 @@ afterEach(async () => {
 });
 
 describe("(a) the pinned core set is always in tools/list", () => {
+  test("tools/list warns about replacement, disablement and arbitrary execution", async () => {
+    const tools = await (await connect()).list();
+    for (const name of [
+      "update_filter_rule",
+      "disable_filter_rule",
+      "update_user",
+      "disable_user",
+      "update_feedback",
+    ]) {
+      expect(
+        tools.find((t) => t.name === name),
+        name,
+      ).toMatchObject({
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+      });
+    }
+    for (const name of ["run_routeros_command", "invoke_tool"]) {
+      const tool = tools.find((t) => t.name === name);
+      expect(tool, name).toMatchObject({
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+      });
+      if (name === "invoke_tool") expect(tool?.inputSchema.required).not.toContain("reason");
+      else expect(tool?.inputSchema.required).toContain("reason");
+    }
+  });
+
+  test("default approvals gate raw commands directly and through the gateway", async () => {
+    const { call, invoke } = await connect({ approvals: { enabled: true } });
+    const name = "run_routeros_command";
+    const args = { command: "/future print", reason: "Check lab telemetry" };
+    try {
+      for (const run of [call, invoke]) {
+        resetApprovals();
+        expect((await run(name, args)).isError).toBe(true);
+        expect(listApprovals()).toMatchObject([
+          { tool: name, risk: "DANGEROUS", status: "pending" },
+        ]);
+        expect(executeMikrotikCommand).not.toHaveBeenCalled();
+      }
+    } finally {
+      resetApprovals();
+    }
+  });
+
   test("full surface: every catalog tool, pinned ones first and in fixed order", async () => {
     const names = (await (await connect()).list()).map((tool) => tool.name);
     expect(names.slice(0, PINNED_TOOLS.length)).toEqual(PINNED_TOOLS);

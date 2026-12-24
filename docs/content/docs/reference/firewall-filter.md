@@ -144,7 +144,7 @@ Gets the full detail of one IPv4 firewall FILTER rule (`/ip firewall filter`) by
 
 ## update_filter_rule
 
-**Update Firewall Filter Rule** · Risk: **write-idempotent**
+**Update Firewall Filter Rule** · Risk: **destructive**
 
 Updates an existing IPv4 firewall FILTER rule (`/ip firewall filter`) in place and returns its new detail. To reorder it use move_filter_rule; to toggle it on/off use enable_filter_rule / disable_filter_rule; for IPv6 use update_ipv6_filter_rule. rule_id: the `.id` from list_filter_rules e.g. "*1" or "0". connection_state: comma-separated e.g. "established,related". limit: RouterOS rate string e.g. "10,5:packet". tcp_flags: RouterOS flag expression e.g. "syn,!ack". Pass "" to clear an optional field (e.g. src_address="").
 
@@ -236,7 +236,7 @@ Enables (un-disables) one IPv4 firewall FILTER rule (`/ip firewall filter`) by i
 
 ## disable_filter_rule
 
-**Disable Firewall Filter Rule** · Risk: **write-idempotent**
+**Disable Firewall Filter Rule** · Risk: **destructive**
 
 Disables one IPv4 firewall FILTER rule (`/ip firewall filter`) by id WITHOUT deleting it, so it stops matching traffic but stays in the config. Idempotent and reversible with enable_filter_rule. For IPv6 use disable_ipv6_filter_rule. rule_id: the `.id` from list_filter_rules e.g. "*1" or "0".
 

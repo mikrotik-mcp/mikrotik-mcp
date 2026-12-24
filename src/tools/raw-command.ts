@@ -9,7 +9,7 @@
 import { cliToolForQuery } from "../core/tool-search";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { READ, WRITE, defineTool } from "../core/registry";
+import { READ, DANGEROUS, auditReason, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { hasConsoleError } from "../core/routeros";
 import { checkSyntax, describeProblem } from "../core/syntax-check";
@@ -292,11 +292,11 @@ export const rawCommandTools: ToolModule = [
   defineTool({
     name: "run_routeros_command",
     title: "Run a RouterOS Command (raw CLI)",
-    annotations: WRITE,
+    annotations: { ...DANGEROUS, readOnlyHint: false, openWorldHint: true },
     description:
       "⚠️ LAST RESORT — do NOT call this tool directly. ALWAYS call `find_tools` first to locate the " +
       "dedicated tool for your task, then run it via `invoke_tool`. Dedicated tools provide schema " +
-      "validation, structured output, and accurate risk annotations that this raw command lacks. " +
+      "validation, structured output, and operation-specific risk annotations. Raw CLI always requires an audit reason. " +
       "Use raw CLI only for an authorized operation after checking that no dedicated tool or " +
       "combination covers it, or identifying a defect in the matching tool. An access denial " +
       "also applies to raw CLI. Describe the missing capability in fallback_reason without secrets. " +
@@ -312,6 +312,7 @@ export const rawCommandTools: ToolModule = [
       command: z
         .string()
         .describe("Full RouterOS CLI command exactly as typed, e.g. '/ip address print'"),
+      reason: auditReason,
       fallback_reason: z
         .string()
         .trim()

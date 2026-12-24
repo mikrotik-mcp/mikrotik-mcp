@@ -9,7 +9,7 @@
  * operator/agent resolution note immediately.
  */
 import { z } from "zod";
-import { READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import { READ, WRITE, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { getFeedbackStore } from "../feedback/accessor";
 import { syncFeedbackToMemory } from "../feedback/memory-sync";
@@ -58,7 +58,7 @@ export const feedbackTools: ToolModule = [
   feedbackTool({
     name: "update_feedback",
     title: "Update or Resolve a Tool Feedback Issue",
-    annotations: WRITE_IDEMPOTENT,
+    annotations: { ...DESTRUCTIVE, readOnlyHint: false },
     description:
       "Update an existing tool-feedback issue in the MCP host's local feedback database (`~/.mikrotik-mcp/feedback.db`) by `id` (or `issue_id`). Coding agents and operators use this after implementing a missing tool, fixing a schema/command-builder bug, or discovering a reliable workaround: set `status='resolved'` (or `'in_progress'` / `'wont_fix'`), record `resolution_note`, `replacement_tool`, `fixed_in_version`, and `workaround`, and format important tool names, file paths, and key terms in **bold** (`**...**`). Resolved guidance is automatically synced into MCP Knowledge Memory (`mcp-tool-feedback` shared policy entity) so future AI sessions immediately learn the fix via `memory_recall`. Does not contact a router.",
     inputSchema: UpdateFeedbackSchema.shape,

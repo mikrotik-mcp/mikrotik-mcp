@@ -183,7 +183,7 @@ export const userTools: ToolModule = [
   defineTool({
     name: "update_user",
     title: "Update Local User Account",
-    annotations: WRITE_IDEMPOTENT,
+    annotations: { ...DESTRUCTIVE, readOnlyHint: false },
     description:
       "Modify a local user account (`/user set [find name=...]`). " +
       "Can change login name (`new_name`), `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. " +
@@ -236,7 +236,7 @@ export const userTools: ToolModule = [
   defineTool({
     name: "disable_user",
     title: "Disable Local User Account",
-    annotations: WRITE_IDEMPOTENT,
+    annotations: { ...DESTRUCTIVE, readOnlyHint: false },
     description:
       "Disable a local user account (`/user set [find name=...] disabled=yes`), preventing new logins without deleting the account. " +
       "To re-enable use `enable_user`. For a full attribute update use `update_user`. To permanently delete the account use `remove_user`.",

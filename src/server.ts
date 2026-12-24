@@ -64,12 +64,13 @@ Tool discovery — reuse what the current task already learned:
        parameters so you can correct the call.
     4. Use multiple dedicated tools for compound operations. Use raw CLI only when those tools
        cannot perform the authorized operation or a confirmed defect prevents it. Access denials
-       still apply. Supply \`fallback_reason\` describing the exact gap or defect without secrets.
+       still apply. Supply \`reason\` for the audit log and \`fallback_reason\` describing the exact
+       gap or defect without secrets.
        The server automatically records raw fallbacks in Feedback with the call ID.
        Do not submit a duplicate report. Never bundle independent
        commands in a script for convenience. Verify changes with dedicated read tools.
-  Dedicated tools have schema validation, structured output, and correct risk
-  annotations — a raw command has none of these. Always prefer the dedicated
+  Dedicated tools have schema validation, structured output, and operation-specific risk
+  annotations. Raw commands are always DANGEROUS. Always prefer the dedicated
   tool path. These tools are always in your tool list: find_tools, describe_tool,
   invoke_tool, get_access_scope, safe_mode_status, enable_safe_mode,
   commit_safe_mode, rollback_safe_mode, get_tool_call, submit_feedback,

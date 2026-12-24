@@ -513,20 +513,19 @@ function htmlEscapedArgument(args: Record<string, unknown>): string | undefined 
   return undefined;
 }
 
+export const auditReason = z
+  .string()
+  .describe(
+    "Your rationale for performing this high-impact action — explain in one concise " +
+      "sentence why this operation is necessary. Logged for audit and accountability.",
+  );
+
 export function withAuditReason(
   shape: ZodRawShape | undefined,
   annotations: ToolAnnotations,
 ): ZodRawShape | undefined {
   if (riskOf(annotations) !== "DANGEROUS") return shape;
-  return {
-    ...shape,
-    reason: z
-      .string()
-      .describe(
-        "Your rationale for performing this high-impact action — explain in one concise " +
-          "sentence why this operation is necessary. Logged for audit and accountability.",
-      ),
-  };
+  return { ...shape, reason: auditReason };
 }
 
 export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): RegisterableTool {
@@ -590,7 +589,8 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
       const gate = gatingDecision(def.requires, multiDevice);
       if (gate.hide) return; // `filter` mode, single device, known unsupported
 
-      inputSchema = withAuditReason(inputSchema, def.annotations);
+      // The gateway advertises worst-case risk. Only the target can require an audit reason.
+      if (!def.dispatcher) inputSchema = withAuditReason(inputSchema, def.annotations);
       const execute = async (
         args: Record<string, unknown>,
         ctx: ToolContext,

@@ -150,7 +150,9 @@ valid on a router with the `wireless` package and not valid on one with `wifi`.
 `run_routeros_command` makes the same check first and refuses a command the
 router does not know; nothing runs. Pass `check_syntax=false` to skip it.
 
-Every raw fallback requires a successful local Feedback recording before execution, even with `check_syntax=false`. When dedicated tools match, explain the unsupported operation in `fallback_reason` without including secrets.
+Every raw command is classified as **DANGEROUS**. Supply `reason` for the audit log, even with `check_syntax=false`. When using `invoke_tool`, put `reason` inside the target's `arguments`. If approvals are enabled at the default threshold, the server waits for approval before contacting the router.
+
+Every raw fallback requires a successful local Feedback recording before execution. When dedicated tools match, explain the unsupported operation in `fallback_reason`. Keep secrets out of both fields.
 
 Limits to know:
 

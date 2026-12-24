@@ -47,6 +47,7 @@ function gateway() {
 test("direct and delegated raw calls stop before syntax and write verification", async () => {
   const api = gateway();
   const args = {
+    reason: "Check lab inventory",
     command: '/container print where name="never-echo"; /file print',
     check_syntax: false,
   };
@@ -69,6 +70,7 @@ test("unknown commands record a linked issue before dispatch, even on device fai
   const api = gateway();
   exec.mockResolvedValueOnce("").mockResolvedValueOnce("failure: no such item");
   const result = await api.run("run_routeros_command", {
+    reason: "Inspect an unsupported lab feature",
     command: '/future/feature/print where password="secret-value"',
     check_syntax: false,
   });
@@ -89,6 +91,7 @@ test("disabled Feedback rejects raw CLI before any router I/O", async () => {
   const config = getConfig();
   setConfig({ ...config, feedback: { ...config.feedback, enabled: false } });
   const result = await gateway().run("run_routeros_command", {
+    reason: "Inspect an unsupported lab feature",
     command: "/future print",
     check_syntax: true,
   });
@@ -103,7 +106,7 @@ test("failure to save feedback prevents raw execution and omits the underlying e
   });
   const result = await gateway().run("invoke_tool", {
     name: "run_routeros_command",
-    arguments: { command: "/future print", check_syntax: false },
+    arguments: { command: "/future print", reason: "Check lab telemetry", check_syntax: false },
   });
   expect(result?.isError).toBe(true);
   expect(JSON.stringify(result?.content)).toContain("required Feedback issue");
@@ -117,6 +120,7 @@ test("specific fallback still runs the original command through write verificati
     name: "run_routeros_command",
     arguments: {
       command,
+      reason: "Inspect experimental container metadata",
       check_syntax: false,
       fallback_reason: "Missing experimental field on this RouterOS version",
     },

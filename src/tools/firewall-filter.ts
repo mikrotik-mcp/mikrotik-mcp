@@ -620,7 +620,7 @@ export const firewallFilterTools: ToolModule = [
   defineTool({
     name: "update_filter_rule",
     title: "Update Firewall Filter Rule",
-    annotations: WRITE_IDEMPOTENT,
+    annotations: { ...DESTRUCTIVE, readOnlyHint: false },
     description:
       "Updates an existing IPv4 firewall FILTER rule (`/ip firewall filter`) in place and returns " +
       "its new detail. To reorder it use move_filter_rule; to toggle it on/off use " +
@@ -799,7 +799,7 @@ export const firewallFilterTools: ToolModule = [
   defineTool({
     name: "disable_filter_rule",
     title: "Disable Firewall Filter Rule",
-    annotations: WRITE_IDEMPOTENT,
+    annotations: { ...DESTRUCTIVE, readOnlyHint: false },
     description:
       "Disables one IPv4 firewall FILTER rule (`/ip firewall filter`) by id WITHOUT deleting it, " +
       "so it stops matching traffic but stays in the config. Idempotent and reversible with " +

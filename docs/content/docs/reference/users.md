@@ -68,7 +68,7 @@ Fetch full detail for a single local user account (`/user print detail where nam
 
 ## update_user
 
-**Update Local User Account** · Risk: **write-idempotent**
+**Update Local User Account** · Risk: **destructive**
 
 Modify a local user account (`/user set [find name=...]`). Can change login name (`new_name`), `password`, `group`, allowed source `address` (pass empty string to remove address restriction), `comment`, or `disabled` state. For toggling enabled/disabled state only, prefer `enable_user` or `disable_user`. Returns the updated user detail with passwords redacted.
 
@@ -94,7 +94,7 @@ Permanently delete a local user account (`/user remove [find name=...]`). Refuse
 
 ## disable_user
 
-**Disable Local User Account** · Risk: **write-idempotent**
+**Disable Local User Account** · Risk: **destructive**
 
 Disable a local user account (`/user set [find name=...] disabled=yes`), preventing new logins without deleting the account. To re-enable use `enable_user`. For a full attribute update use `update_user`. To permanently delete the account use `remove_user`.
 

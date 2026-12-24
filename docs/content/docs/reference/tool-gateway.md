@@ -65,7 +65,7 @@ Return the exact input schema, parameters (name · required · description), ris
 
 ## invoke_tool
 
-**Invoke a Tool by Name** · Risk: **write**
+**Invoke a Tool by Name** · Risk: **dangerous**
 
 Execute ANY tool in the catalog by its exact name with the given arguments — the way to run a tool you found via find_tools when it is not in your tool list. A tool that is not in your tool list is NOT missing; it runs here. The call goes through the same pipeline as a direct call: the same schema validation, access and risk checks, safety guards and audit record (saved under the target tool's own name and Tool call ID). Put the target's arguments in `arguments`, exactly as describe_tool lists them — including `reason` when the target requires it. To choose a device, set `device` on THIS call or inside `arguments`. Unknown argument names are rejected, not ignored. If validation fails, nothing runs and you get every parameter of the tool back with its description: correct the arguments and call again.
 

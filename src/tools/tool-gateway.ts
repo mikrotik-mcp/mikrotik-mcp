@@ -29,7 +29,7 @@
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
-import { WRITE, READ, defineTool, invokeCall, withAuditReason } from "../core/registry";
+import { DANGEROUS, READ, defineTool, invokeCall, withAuditReason } from "../core/registry";
 import type { RegisterableTool, ToolModule } from "../core/registry";
 import { buildToolIndex, cliToolForQuery, searchToolIndex } from "../core/tool-search";
 import type { ScoredTool, ToolForIndex, ToolSearchIndex } from "../core/tool-search";
@@ -695,7 +695,7 @@ export const toolGatewayTools: ToolModule = [
         return (
           `No tools matched "${a.query}". Try different keywords (a RouterOS scope like ` +
           "'firewall', 'dhcp', 'wireguard', 'certificate'). If no dedicated tool covers the authorized operation, use " +
-          `${howToRun("run_routeros_command", ctx)}. Include fallback_reason without secrets. Feedback is filed automatically.`
+          `${howToRun("run_routeros_command", ctx)}. Include reason and fallback_reason without secrets. Feedback is filed automatically.`
         );
       }
       // For each tool: the name, what it is for, and a ready call. No schema
@@ -782,7 +782,7 @@ export const toolGatewayTools: ToolModule = [
   defineTool({
     name: "invoke_tool",
     title: "Invoke a Tool by Name",
-    annotations: WRITE,
+    annotations: { ...DANGEROUS, readOnlyHint: false, openWorldHint: true },
     dispatcher: true,
     description:
       "Execute ANY tool in the catalog by its exact name with the given arguments — the way to run " +
