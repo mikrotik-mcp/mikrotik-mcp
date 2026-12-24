@@ -448,7 +448,9 @@ it("requests Safe Mode rollback on failed post-check and verifies the old exit b
   const { id, f } = await eventFixture();
   const rules = structuredClone(mock.rules);
   mock.rollback.mockImplementationOnce(async () => {
-    mock.rules = rules;
+    setTimeout(() => {
+      mock.rules = rules;
+    }, 25);
     return { ok: true };
   });
   mock.probeCode

@@ -430,9 +430,14 @@ async function apply(
     routerRoutingInventory.clear();
     if (owned && !commitAttempted) {
       await safe.rollback().catch(() => {});
-      if (guard && previous && !safe.isActive && !safe.requiresRecovery) {
-        const restored = await facts(policy, ctx).catch(() => undefined);
-        if (restored && fingerprint(restored) === plan.fingerprint) {
+      if (guard && previous) {
+        // CHR may still expose the new mark immediately after SSH disconnect.
+        for (const delay of [0, 500, 1000]) {
+          if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+          if (safe.isActive || safe.requiresRecovery) break;
+          const restored = await facts(policy, ctx).catch(() => undefined);
+          if (!restored || safe.isActive || safe.requiresRecovery) break;
+          if (fingerprint(restored) !== plan.fingerprint) continue;
           policy.state = "active";
           policy.plan = undefined;
           policy.error = error instanceof Error ? error.message : "Verification failed";
