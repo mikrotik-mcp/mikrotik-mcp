@@ -41,14 +41,19 @@ vi.mock("../src/observability/recorder", () => ({
   subscribe: () => () => {},
   isRecording: () => true,
 }));
+vi.mock("../src/core/connector", () => ({
+  executeMikrotikCommand: async (cmd: string) => {
+    mock.commands.push(cmd);
+    if (mock.failure) throw new Error("timeout");
+    return '{"time":"12:00:00","topics":["system","info"],"message":"password=secret changed"}';
+  },
+}));
 vi.mock("../src/home/read", () => ({
   rows: async () => [{ name: "wan", running: "yes" }],
   checkedRead: async (cmd: string) => {
     mock.commands.push(cmd);
     if (mock.failure) throw new Error("timeout");
-    return cmd.includes("/log")
-      ? '{"time":"12:00:00","topics":["system","info"],"message":"password=secret changed"}'
-      : "cpu-load: 12\ntotal-memory: 100MiB\nfree-memory: 50MiB";
+    return "cpu-load: 12\ntotal-memory: 100MiB\nfree-memory: 50MiB";
   },
 }));
 const ctx = { device: "lab", info: () => {}, error: () => {} };

@@ -39,6 +39,12 @@ vi.mock("../../src/observability/recorder", () => ({
   subscribe: () => () => {},
   isRecording: () => true,
 }));
+vi.mock("../../src/core/connector", () => ({
+  executeMikrotikCommand: async (command: string) => {
+    state.commands.push(command);
+    return state.log;
+  },
+}));
 vi.mock("../../src/home/read", () => ({
   rows: async () => {
     if (state.interfaceFailure) throw new Error("inventory unavailable");
@@ -47,9 +53,7 @@ vi.mock("../../src/home/read", () => ({
   checkedRead: async (command: string) => {
     state.commands.push(command);
     if (state.readFailure) throw new Error("offline");
-    return command.includes("/log")
-      ? state.log
-      : "cpu-load: 18\ntotal-memory: 100MiB\nfree-memory: 25MiB";
+    return "cpu-load: 18\ntotal-memory: 100MiB\nfree-memory: 25MiB";
   },
 }));
 const ctx = { device: "lab", info() {}, error() {} };
@@ -154,3 +158,24 @@ test("excessive router logs are marked as a gap", async () => {
     "log collection unavailable",
   );
 });
+
+test("an old CLI error inside JSON is metadata, but an actual failed log command is a gap", async () => {
+  state.log = JSON.stringify({ message: "failure: bad command name", topics: ["script", "error"] });
+  await configureFlight({ enabled: true }, ctx);
+  await sampleFlight("lab");
+  const record = (await getFlight(ctx)).recorder;
+  expect(record.samples[0].gaps).toEqual([]);
+  expect(record.events[0].source).toBe("router-log");
+  expect(JSON.stringify(record)).not.toContain("bad command");
+});
+test.each(['{"error":"bad command"}', "failure: bad command name", " ".repeat(512001)])(
+  "rejects malformed or oversized log input %#",
+  async (log) => {
+    state.log = log;
+    await configureFlight({ enabled: true }, ctx);
+    await sampleFlight("lab");
+    expect((await getFlight(ctx)).recorder.samples[0].gaps.join()).toContain(
+      "Router log collection unavailable",
+    );
+  },
+);

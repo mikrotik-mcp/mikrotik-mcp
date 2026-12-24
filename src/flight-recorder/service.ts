@@ -3,6 +3,7 @@ import { cadence } from "../network-lab/adaptive";
 import { operationsStore } from "../operations/store";
 import { getConfig, resolveDeviceName } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
+import { executeMikrotikCommand } from "../core/connector";
 import { createContext } from "../core/context";
 import type { ToolContext } from "../core/context";
 import { checkedRead, rows } from "../home/read";
@@ -216,12 +217,25 @@ export async function sampleFlight(device: string): Promise<void> {
           }
         }
         try {
-          const raw = await checkedRead(FLIGHT_LOG_COMMAND, ctx);
+          // A log message can itself contain "bad command". Validate the JSON envelope, not its text.
+          const raw = await executeMikrotikCommand(FLIGHT_LOG_COMMAND, ctx, { maxMs: 8000 });
+          if (raw.length > 512_000) throw new Error("Log read too large");
           const logs = raw.trim()
             ? raw
                 .trim()
                 .split(/\r?\n/)
-                .map((line) => JSON.parse(line) as Record<string, string>)
+                .map((line) => {
+                  const row: unknown = JSON.parse(line);
+                  if (
+                    !row ||
+                    typeof row !== "object" ||
+                    Array.isArray(row) ||
+                    !("message" in row) ||
+                    typeof row.message !== "string"
+                  )
+                    throw new Error("Invalid log entry");
+                  return row;
+                })
             : [];
           if (logs.length > 50) throw new Error("Log cap exceeded");
           let overlap = false;
