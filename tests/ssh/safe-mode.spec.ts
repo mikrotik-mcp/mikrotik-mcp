@@ -213,6 +213,20 @@ describe("Safe Mode interactive round trips", () => {
     }
   });
 
+  test("reads through a CHR hard-wrapped echo and terminal status requests", async () => {
+    const command =
+      ':put [/ip firewall mangle get [find where comment="mcp-rehearsal"] new-routing-mark]';
+    const { manager } = session((_input, emit) => {
+      emit(`\x1B[c${command.slice(0, 52)}\r\n${command.slice(52)}\r\n`);
+      emit("\rlabbackup\r\n\r\r\r\x1B[9999B[admin@Home] <SAFE> \x1B[c");
+    });
+    try {
+      expect(await manager.execute(command)).toBe("labbackup");
+    } finally {
+      await manager.rollback();
+    }
+  });
+
   test("preserves a device error after a scrolled echo", async () => {
     const command = '/ip firewall filter add comment="a long command"';
     const { manager } = session((_input, emit) => {

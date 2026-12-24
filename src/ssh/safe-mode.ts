@@ -28,7 +28,7 @@ const PROMPT_RE =
 /** Strip ANSI/VT escape sequences RouterOS emits on interactive shells. */
 const ANSI_RE =
   // oxlint-disable-next-line no-control-regex
-  /\x1B(?:\[[0-9;]*[mA-HJ-MSTfhilnprsu]|[()][0-9A-Za-z]|\[?\?\d+[hl])/g;
+  /\x1B(?:\[[0-9;]*[mA-HJ-MSTcfhilnprsu]|[()][0-9A-Za-z]|\[?\?\d+[hl])/g;
 
 function stripAnsi(text: string): string {
   return text.replace(ANSI_RE, "");
@@ -233,7 +233,16 @@ export class SafeModeManager {
       this.channel.on("close", this.handleUnexpectedDrop);
       this.channel.on("error", this.handleUnexpectedDrop);
 
-      const initial = (await this.readUntilPrompt(20_000)).text;
+      // A fresh CHR user may be offered a license display before the first prompt.
+      const displayLicense = /(?:^|\n)Do you want to see the software license\? \[Y\/n\]:\s*$/;
+      let initial = (
+        await this.readUntilPrompt(20_000, (c) => PROMPT_RE.test(c) || displayLicense.test(c))
+      ).text;
+      if (displayLicense.test(initial)) {
+        const ready = this.readUntilPrompt(20_000);
+        this.channel.write("n");
+        initial = (await ready).text;
+      }
       if (!PROMPT_RE.test(initial)) {
         this.cleanup();
         return `Error: Timed out waiting for MikroTik shell prompt. Got: ${JSON.stringify(initial.slice(0, 300))}`;
@@ -243,7 +252,9 @@ export class SafeModeManager {
       // after Ctrl+X RouterOS can echo a redraw of the still-normal prompt
       // before the `<SAFE>` marker appears, which would otherwise be misread as
       // "did not activate". Fall back to the timeout buffer either way.
-      const activation = this.readUntilPrompt(10_000, (c) => isSafeModeActivated(c));
+      // CHR sends "[Safe Mode taken]" before a separate prompt redraw. Drain
+      // that redraw so it cannot acknowledge the first command by mistake.
+      const activation = this.readUntilPrompt(10_000, (c) => classifyPrompt(c) === "safe");
       this.channel.write(CTRL_X);
       const response = (await activation).text;
       // Activation is confirmed EITHER by the prompt switching to the `<SAFE>`
@@ -538,6 +549,7 @@ export class SafeModeManager {
     const lines = text.split("\n");
     const result: string[] = [];
     let pastEcho = false;
+    let wrapped = "";
     const sent = command.trim();
     const isEcho = (line: string): boolean => {
       if (line === sent) return true;
@@ -553,7 +565,10 @@ export class SafeModeManager {
     for (const line of lines) {
       const stripped = line.trim();
       if (!pastEcho) {
-        if (isEcho(stripped)) pastEcho = true;
+        // Some CHR terminals hard-wrap the echo at the negotiated width.
+        const part = wrapped + line;
+        if (isEcho(stripped) || part.trim() === sent) pastEcho = true;
+        else wrapped = sent.startsWith(part) ? part : "";
         continue;
       }
       // RouterOS may echo once before CR and again on its redrawn prompt.

@@ -29,6 +29,7 @@ class FakeRouter {
     "/ip firewall filter add chain=input action=drop",
   ];
   hang: Hang = "none";
+  displayLicense = false;
   /** Everything typed into the interactive Safe Mode shell. */
   shellWrites: string[] = [];
   /** Every command run on a separate one-shot connection. */
@@ -71,17 +72,34 @@ class FakeRouter {
       },
     });
     this.channel = channel;
-    setTimeout(() => channel.emit("data", Buffer.from("[admin@fake] > ")), 0);
+    setTimeout(
+      () =>
+        channel.emit(
+          "data",
+          Buffer.from(
+            this.displayLicense
+              ? "Do you want to see the software license? [Y/n]: "
+              : "[admin@fake] > ",
+          ),
+        ),
+      0,
+    );
     return channel;
   }
 
   private onInput(input: string): void {
     const say = (text: string): void => void this.channel?.emit("data", Buffer.from(text));
     const prompt = (): string => (this.held ? "[admin@fake] <SAFE> " : "[admin@fake] > ");
+    if (this.displayLicense && input === "n") {
+      this.displayLicense = false;
+      say(prompt());
+      return;
+    }
     if (input === "\x18") {
       if (!this.held) {
         this.held = [...this.config]; // enter Safe Mode
-        say(prompt());
+        say("[Safe Mode taken]\r\n");
+        setTimeout(() => say(prompt()), 1);
         return;
       }
       if (this.hang === "commit-lost") {
@@ -300,4 +318,15 @@ describe("direct write without Safe Mode", () => {
     expect(result).toContain("differs from the pre-change export (+1/-1)");
     expect(result).toContain("APPLIED");
   });
+});
+
+test("declines the optional CHR license display only during shell setup", async () => {
+  home.displayLicense = true;
+  const manager = getSafeModeManager("home");
+  const ready = manager.enable().then((message) => {
+    expect(message).toContain("ENABLED");
+    return manager.execute(':put "verified"');
+  });
+  expect(await settle(ready)).toBe("verified");
+  expect(home.shellWrites.slice(0, 2)).toEqual(["n", "\x18"]);
 });
