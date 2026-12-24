@@ -1,4 +1,17 @@
-import { Field, TextInput, TextArea, Select } from "../../kit";
+import {
+  Network,
+  Workflow,
+  ScanText,
+  Activity,
+  ListChecks,
+  Grid2X2,
+  ShieldCheck,
+  ArrowRight,
+  CircuitBoard,
+  Route,
+} from "lucide-react";
+import { SourceEditor } from "../scripts/router-script-editor";
+import { Field, TextInput, Select } from "../../kit";
 import { Topology } from "./topology";
 import { Extract } from "./extract";
 import { Workflows } from "./workflows";
@@ -20,41 +33,67 @@ function Impact() {
   const [protocol, setProtocol] = useState<"tcp" | "udp">("tcp");
   const [result, setResult] = useState<ReturnType<typeof compareFilters>>();
   return (
-    <section onChangeCapture={() => setResult(undefined)}>
-      <h2>Which packets change course?</h2>
-      <p>
-        Sample exports · IPv4 forward · bridge → ether1 · new connections · after destination NAT
-      </p>
-      <div className="studio-pair">
-        <Field label="Current filter">
-          <TextArea
-            label="Current filter"
-            mono
-            rows={7}
-            maxLength={200000}
-            value={before}
-            onChange={setBefore}
-          />
-        </Field>
-        <Field label="Proposed filter">
-          <TextArea
-            label="Proposed filter"
-            mono
-            rows={7}
-            maxLength={200000}
-            value={candidate}
-            onChange={setCandidate}
-          />
-        </Field>
+    <section>
+      <div className="studio-title">
+        <div>
+          <h2>Filter impact</h2>
+          <p>
+            Compare new IPv4 connections after destination NAT. Start with the sample exports or
+            paste your own.
+          </p>
+        </div>
+      </div>
+      <div className="studio-pair studio-filters">
+        <SourceEditor
+          label="Current filter"
+          source={before}
+          onChange={(v) => {
+            setBefore(v);
+            setResult(undefined);
+          }}
+          disabled={false}
+          maxLength={200000}
+        />
+        <SourceEditor
+          label="Proposed filter"
+          source={candidate}
+          onChange={(v) => {
+            setCandidate(v);
+            setResult(undefined);
+          }}
+          disabled={false}
+          maxLength={200000}
+        />
+      </div>
+      <div className="studio-wire">
+        <Route size={17} />
+        bridge
+        <ArrowRight />
+        forward
+        <ArrowRight />
+        ether1
+      </div>
+      <div className="studio-pair studio-trace">
         <Field label="Source">
-          <TextInput label="Source" maxLength={64} value={source} onChange={setSource} />
+          <TextInput
+            label="Source"
+            maxLength={64}
+            value={source}
+            onChange={(v) => {
+              setSource(v);
+              setResult(undefined);
+            }}
+          />
         </Field>
         <Field label="Destination">
           <TextInput
             label="Destination"
             maxLength={64}
             value={destination}
-            onChange={setDestination}
+            onChange={(v) => {
+              setDestination(v);
+              setResult(undefined);
+            }}
           />
         </Field>
         <Field label="Protocol">
@@ -81,7 +120,7 @@ function Impact() {
         </button>
       </div>
       {result && (
-        <div aria-live="polite">
+        <div className="studio-verdicts" aria-live="polite">
           <h3>
             {result.status === "unknown"
               ? "Incomplete"
@@ -89,13 +128,18 @@ function Impact() {
             · {result.checked} / {result.cells} checked
           </h3>
           <p>{result.reason}</p>
+          {result.changedCells !== undefined && !!result.checked && (
+            <div className="studio-ratio">
+              <i style={{ width: `${(100 * result.changedCells) / result.checked}%` }} />
+            </div>
+          )}
           {result.changes?.map(({ before, after, packet: p }, i) => (
             <div className="studio-path" key={i}>
-              <strong>{before}</strong>
+              <strong data-verdict={before}>{before}</strong>
               <code>
                 {p.srcAddress}:{p.srcPort} → {p.dstAddress}:{p.dstPort}
               </code>
-              <strong>{after}</strong>
+              <strong data-verdict={after}>{after}</strong>
             </div>
           ))}
         </div>
@@ -104,38 +148,45 @@ function Impact() {
   );
 }
 const panels = {
-  "Failure lab": Topology,
-  "Parse output": Extract,
-  Workflows,
-  "Incident score": Events,
-  Expectations: Intent,
-  "Address space": Ipam,
-  "Filter impact": Impact,
-};
+  "Failure lab": [Topology, Network],
+  "Parse output": [Extract, ScanText],
+  Workflows: [Workflows, Workflow],
+  "Incident score": [Events, Activity],
+  Expectations: [Intent, ListChecks],
+  "Address space": [Ipam, Grid2X2],
+  "Filter impact": [Impact, ShieldCheck],
+} as const;
 export function AutomationStudio() {
-  const [tab, open] = useState<keyof typeof panels>("Filter impact");
-  const [visited, visit] = useState<(keyof typeof panels)[]>(["Filter impact"]);
+  const [tab, open] = useState<keyof typeof panels>("Failure lab");
+  const [visited, visit] = useState<(keyof typeof panels)[]>(["Failure lab"]);
   return (
     <div className="studio">
       <header>
-        <h1>Automation Studio</h1>
+        <h1>
+          <CircuitBoard aria-hidden="true" size={29} />
+          Automation Studio
+        </h1>
         <nav aria-label="Studio tools">
-          {(Object.keys(panels) as (keyof typeof panels)[]).map((name) => (
-            <button
-              key={name}
-              aria-pressed={tab === name}
-              onClick={() => {
-                open(name);
-                if (!visited.includes(name)) visit([...visited, name]);
-              }}
-            >
-              {name}
-            </button>
-          ))}
+          {(Object.keys(panels) as (keyof typeof panels)[]).map((name) => {
+            const Icon = panels[name][1];
+            return (
+              <button
+                key={name}
+                aria-pressed={tab === name}
+                onClick={() => {
+                  open(name);
+                  if (!visited.includes(name)) visit([...visited, name]);
+                }}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {name}
+              </button>
+            );
+          })}
         </nav>
       </header>
       {visited.map((name) => {
-        const Panel = panels[name];
+        const [Panel] = panels[name];
         return (
           <div hidden={tab !== name} key={name}>
             <Panel />
