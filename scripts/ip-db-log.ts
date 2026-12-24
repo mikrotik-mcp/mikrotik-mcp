@@ -147,3 +147,12 @@ export function buildLog(status: Status, message: string) {
   const label = status.toUpperCase().padEnd(6);
   output.write(`  ${paint(label, palette[status])}  ${message}\n`);
 }
+
+export function formatIpCounts(ipv4: bigint, ipv6: bigint) {
+  const line = (label: string, value: bigint, tint: string) => {
+    const digits = value.toLocaleString("en-US").split(",");
+    const count = digits.map((group, i) => paint(group, i % 2 ? tint : "1")).join(paint(",", "2"));
+    return `  ${paint(label, tint)}  ${count}`;
+  };
+  return [line("╭─ IPv4", ipv4, palette.done), line("╰─ IPv6", ipv6, palette.merge)].join("\n");
+}

@@ -7,7 +7,14 @@
  * lookups are cached without expiry and exported to ipquery.json.
  * Source downloads are cached and verified against GitHub release SHA-256 digests.
  */
-import { buildBanner, buildLog, buildStage, startProgress, endProgress } from "./ip-db-log";
+import {
+  formatIpCounts,
+  buildBanner,
+  buildLog,
+  buildStage,
+  startProgress,
+  endProgress,
+} from "./ip-db-log";
 import { Database } from "bun:sqlite";
 import ipaddr from "ipaddr.js";
 import { isIP } from "node:net";
@@ -153,8 +160,8 @@ function trailing(address: Uint8Array, fill: 0 | 255) {
  * (`old` is -1 for an empty leaf).
  */
 export class Trie {
-  countryCounts(records: string[][]) {
-    const counts = new Map<string, { ipv4: bigint; ipv6: bigint }>();
+  addressCounts() {
+    const counts = { ipv4: 0n, ipv6: 0n };
     const visit = (slot: number, bits: number, zeroPrefix: boolean) => {
       if (!slot) return;
       if (slot > 0) {
@@ -162,17 +169,11 @@ export class Trie {
         visit(this.slots[slot * 2 + 1], bits - 1, zeroPrefix && bits <= 32);
         return;
       }
-      const country = records[~slot][0];
-      let row = counts.get(country);
-      if (!row) {
-        row = { ipv4: 0n, ipv6: 0n };
-        counts.set(country, row);
-      }
       // MMDB reserves ::/96 for IPv4, even when a leaf spans both families.
       const size = 1n << BigInt(bits);
       const v4 = zeroPrefix ? 1n << BigInt(Math.min(bits, 32)) : 0n;
-      row.ipv4 += v4;
-      row.ipv6 += size - v4;
+      counts.ipv4 += v4;
+      counts.ipv6 += size - v4;
     };
     visit(this.slots[0], 127, true);
     visit(this.slots[1], 127, false);
@@ -745,7 +746,7 @@ async function buildDatabase(
   files: Map<string, string>,
   kind: "city" | "asn",
   requestedIp?: string,
-  report?: (counts: ReturnType<Trie["countryCounts"]>) => void,
+  report?: (counts: ReturnType<Trie["addressCounts"]>) => void,
 ) {
   const records: string[][] = [];
   const interned = new Map<string, number>();
@@ -979,7 +980,7 @@ async function buildDatabase(
     const result = found as { country?: { iso_code?: string }; city?: { names: { en: string } } };
     return result.country?.iso_code === row[0] && (result.city?.names.en ?? "") === row[3];
   });
-  report?.(trie.countryCounts(records));
+  report?.(trie.addressCounts());
   return bytes;
 }
 
@@ -1054,19 +1055,7 @@ async function main() {
   try {
     buildStage(2, "Build City database");
     const city = await buildDatabase(files, "city", args[1], (counts) => {
-      const format = (country: string, v4: string, v6: string) =>
-        `${country.padEnd(8) + v4.padStart(14)}  ${v6.padStart(51)}`;
-      const lines = [format("Country", "IPv4", "IPv6")];
-      let total4 = 0n;
-      let total6 = 0n;
-      for (const country of [...counts.keys()].sort()) {
-        const { ipv4, ipv6 } = counts.get(country)!;
-        lines.push(format(country, ipv4.toLocaleString("en-US"), ipv6.toLocaleString("en-US")));
-        total4 += ipv4;
-        total6 += ipv6;
-      }
-      lines.push(format("Total", total4.toLocaleString("en-US"), total6.toLocaleString("en-US")));
-      summary = lines.join("\n");
+      summary = formatIpCounts(counts.ipv4, counts.ipv6);
     });
     await write(join(staging, "city.mmdb"), city);
     buildStage(3, "Build ASN database");
@@ -1082,11 +1071,11 @@ async function main() {
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
-  process.stderr.write(`\nUnique IP addresses in city.mmdb\n${summary}\n`);
   buildLog(
     "done",
     `Updated assets/iplocation/{city,asn}.mmdb in ${((performance.now() - started) / 1000).toFixed(0)}s.`,
   );
+  process.stderr.write(`\n${summary}\n`);
 }
 
 if (import.meta.main) {
