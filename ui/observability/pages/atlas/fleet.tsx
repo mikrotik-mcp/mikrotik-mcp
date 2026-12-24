@@ -1,7 +1,16 @@
 import { useState } from "react";
 import { Play, ArrowRight, Search, X, Plus, Server, Router, Check } from "lucide-react";
 import { querySchema, processRows } from "../../../../src/atlas/query";
-import { CopyButton, Field, MultiSelect, Select, TextArea, TextInput } from "../../kit";
+import {
+  Slider,
+  Switch,
+  CopyButton,
+  Field,
+  MultiSelect,
+  Select,
+  TextArea,
+  TextInput,
+} from "../../kit";
 import {
   MonitorButton,
   MonitorNote,
@@ -12,7 +21,9 @@ import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { RecordTable } from "../terminal/terminal-table";
 import { atlasRead, options } from "./shared";
 import type { Status } from "./shared";
-type FleetResult = { results: { device: string; ok: boolean; error?: string; value?: unknown }[] };
+type FleetResult = {
+  results: { device: string; ok: boolean; skipped?: boolean; error?: string; value?: unknown }[];
+};
 function Receipt({ value }: { value: unknown }) {
   const rows = Array.isArray(value)
     ? value
@@ -368,6 +379,8 @@ function Builder({
 export function Fleet({ status, builder = false }: { status: Status; builder?: boolean }) {
   const devices = status.devices.filter((d) => !d.disabled);
   const names = devices.map((d) => d.name);
+  const [size, setSize] = useState(4),
+    [stop, setStop] = useState(false);
   const [targets, setTargets] = useState<string[]>(() => (names.length === 1 ? names : []));
   const [tool, setTool] = useState(
     status.tools.find((t) => t.name === (builder ? "list_interfaces" : "get_system_resources"))
@@ -395,6 +408,8 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
       const body = {
         tool,
         targets,
+        batchSize: size,
+        stopOnFailure: stop,
         arguments: JSON.parse(args),
         query:
           mode === "Visual" ? buildQuery(draft) : mode === "Query" ? JSON.parse(query) : undefined,
@@ -474,15 +489,35 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
               Clear selection
             </MonitorButton>
           </div>
+          <Slider
+            label="Parallel reads"
+            value={size}
+            min={1}
+            max={4}
+            disabled={busy}
+            onChange={(n) => {
+              setSize(Number(n));
+              setResult(undefined);
+            }}
+          />
+          <Switch
+            label="Stop after a failed batch"
+            checked={stop}
+            disabled={busy}
+            onCheckedChange={(v) => {
+              setStop(v);
+              setResult(undefined);
+            }}
+          />
           <div className="ax-switchboard">
             <div className="ax-hub">
               <Server size={32} />
               <b>MCP</b>
               <span>
-                {Math.ceil(targets.length / 4)}{" "}
-                {targets.length > 0 && targets.length <= 4 ? "batch" : "batches"}
+                {Math.ceil(targets.length / size)}{" "}
+                {targets.length > 0 && targets.length <= size ? "batch" : "batches"}
               </span>
-              <small>4 at a time</small>
+              <small>{size} at a time</small>
             </div>
             <div className="ax-lanes">
               {devices.map((device) => {
@@ -518,12 +553,14 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
                         {outcome
                           ? outcome.ok
                             ? "Received"
-                            : "Failed"
+                            : outcome.skipped
+                              ? "Skipped"
+                              : "Failed"
                           : i < 0
                             ? "Add to run"
                             : busy
                               ? "Requested"
-                              : `Batch ${Math.floor(i / 4) + 1} / port ${(i % 4) + 1}`}
+                              : `Batch ${Math.floor(i / size) + 1} / port ${(i % size) + 1}`}
                       </em>
                       {i >= 0 ? <Check size={18} /> : <Plus size={18} />}
                     </span>

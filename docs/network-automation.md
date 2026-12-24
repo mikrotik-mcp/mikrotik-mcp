@@ -33,3 +33,7 @@ Use `get_flight_recorder` for flows and revision (default 0), `preview_event_wor
 ## Parse output
 
 Paste sanitized RouterOS print output and a JSON query into Parse output. Reuse the query with `parse_routeros_output` or `read_fleet`. For example, `{"select":["name","mtu"],"where":[{"field":"mtu","op":"gt","value":"1450"}]}` projects two columns after filtering. The dashboard parses locally. Remove sensitive fields before sending any text to MCP.
+
+## Fleet waves
+
+In Atlas Fleet, select targets in the desired order. Choose one to four parallel reads. Stop after a failed batch lets the current batch settle and marks remaining targets skipped. Use `read_fleet` with `batchSize: 1` and `stopOnFailure: true` for a serial canary. A successful read can still contain an unhealthy metric. Only a read failure stops subsequent batches. Use the existing Rollout workspace for managed writes.
