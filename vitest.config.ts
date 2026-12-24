@@ -27,6 +27,8 @@ export default defineConfig({
       "tests/observability/*.bun.test.ts",
     ],
     environment: "node",
+    // The HTTP retention test measures live heap before and after 1,000 requests.
+    execArgv: ["--expose-gc"],
     setupFiles: ["./tests/_stubs/setup.ts"],
     globals: false,
     coverage: {
