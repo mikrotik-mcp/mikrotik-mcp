@@ -99,7 +99,7 @@ Import the matching **public** key into the intended RouterOS user, then verify 
 
 ## Explore the dashboard
 
-Open **Diagnostics → Automation Studio** to rehearse event workflows, compare filter policies, allocate IPv4 space, inspect incidents, parse RouterOS output and model outages. [Network automation guide](docs/network-automation.md) covers recorder privacy, optional NetBox access, Atlas fleet controls and CHR lab exports.
+Open **Diagnostics → Automation Studio** to rehearse event workflows, compare filter policies, allocate IPv4 space, inspect incidents, parse RouterOS output and model outages. [Network automation guide](docs/network-automation.md) covers recorder privacy, optional NetBox access, Atlas fleet controls, multi-router CHR tests and one-shot service route switches with verified rollback.
 
 [RouterOS Atlas](docs/content/docs/dashboard/atlas.md) links 14 dedicated pages in **RouterOS Intelligence**, **Fleet Operations** and **Security & Governance**. MCP and Docker automatically install Rosetta, check for updates daily and keep the last verified database available offline. Open **Knowledge Base → Changelog** for release notes and article changes. Open **Network → RouterOS Atlas → Connections** to select another file, disconnect the library or manage the MCP tools.
 

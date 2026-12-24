@@ -91,6 +91,7 @@ export function ServiceRoutingView() {
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
   const [managingProbes, setManagingProbes] = useState(false);
+  const [rollbackId, reviewRollback] = useState("");
   const [consent, setConsent] = useState(false);
   const [review, setReview] = useState(false);
   const [optimizeLatency, setOptimizeLatency] = useState(false);
@@ -578,11 +579,38 @@ export function ServiceRoutingView() {
                     <span className="flex items-center gap-2 text-[13px] text-fg-secondary">
                       <StatusDot tone={armed(policy) ? "good" : "default"} />
                       {armed(policy)
-                        ? `${policy.optimizeLatency ? "Adaptive routing" : "Automatic failover"} on until ${hhmm(policy.armedUntil)}`
+                        ? `${policy.workflow ? `Workflow ${policy.workflow.name} → ${policy.workflow.table}` : policy.optimizeLatency ? "Adaptive routing" : "Automatic failover"} on until ${hhmm(policy.armedUntil)}`
                         : "Automatic failover off"}{" "}
-                      · switches after {policy.failuresBeforeSwitch} failures ·{" "}
-                      {policy.cooldownSeconds} s cooldown
+                      ·{" "}
+                      {policy.workflow
+                        ? "one switch on trigger"
+                        : `switches after ${policy.failuresBeforeSwitch} failures`}{" "}
+                      · {policy.cooldownSeconds} s cooldown
                     </span>
+                    {policy.rollback && policy.state === "active" && (
+                      <>
+                        <CheckRow
+                          checked={rollbackId === policy.rollback.id}
+                          onChange={(v) => reviewRollback(v ? policy.rollback!.id : "")}
+                        >
+                          Restore {policy.name} from {policy.rollback.current} to{" "}
+                          {policy.rollback.previous} and pause automation.
+                        </CheckRow>
+                        <MonitorButton
+                          disabled={w.busy || rollbackId !== policy.rollback.id}
+                          onClick={() => {
+                            reviewRollback("");
+                            void w.action("/rollback", {
+                              id: policy.id,
+                              rollbackId,
+                              confirm: true,
+                            });
+                          }}
+                        >
+                          Roll back to {policy.rollback.previous}
+                        </MonitorButton>
+                      </>
+                    )}
                     <span className="monitor-hint">
                       Domains resolve on the router. CDNs change addresses often, so a few
                       connections may still leave through the main table.

@@ -1,3 +1,4 @@
+import { RouteAction } from "./route-action";
 import { Field, TextArea, TextInput, NumberInput, Select, Switch } from "../../kit";
 import { useState } from "react";
 import { Activity, GitBranch, Archive, Undo2, Redo2, Plus, Copy, Trash2 } from "lucide-react";
@@ -285,13 +286,13 @@ function Editor({
               </>
             ) : (
               <>
-                <h3>Local response</h3>
+                <h3>Response</h3>
                 <Field label="Action">
                   <Select
                     label="Action"
                     options={actions.map((value) => ({ value, label: value }))}
                     value={f.action}
-                    onChange={(action) => patch({ action })}
+                    onChange={(action) => patch({ action, route: undefined })}
                   />
                 </Field>
                 <Field label="Cooldown in seconds">
@@ -303,10 +304,20 @@ function Editor({
                     onChange={(v) => patch({ cooldown: v ?? 60 })}
                   />
                 </Field>
-                <p>
-                  All actions write a journal entry. Freeze also preserves evidence. Failover
-                  requires a manual change.
-                </p>
+                {f.action === "switch route" ? (
+                  <RouteAction
+                    device={r.device}
+                    revision={revision}
+                    flow={f}
+                    change={(route) => patch({ route })}
+                    saved={!dirty && r.enabled && !busy}
+                  />
+                ) : (
+                  <p>
+                    All actions write a journal entry. Freeze preserves evidence. A proposal leaves
+                    routing unchanged.
+                  </p>
+                )}
               </>
             )}
           </div>
