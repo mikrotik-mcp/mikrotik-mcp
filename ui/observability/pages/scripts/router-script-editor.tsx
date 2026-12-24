@@ -70,9 +70,11 @@ export function SourceEditor({
   onChange,
   disabled,
   label = "RouterOS source",
+  output = false,
   maxLength,
 }: {
   label?: string;
+  output?: boolean;
   maxLength?: number;
   source: string;
   onChange: (value: string) => void;
@@ -112,8 +114,12 @@ export function SourceEditor({
             spellcheck: "false",
           }),
           EditorView.theme({}, { dark: true }),
-          autocompletion({ override: [completions], defaultKeymap: false }),
-          Prec.high(keymap.of([...completionKeymap, { key: "Tab", run: acceptCompletion }])),
+          output
+            ? EditorView.lineWrapping
+            : [
+                autocompletion({ override: [completions], defaultKeymap: false }),
+                Prec.high(keymap.of([...completionKeymap, { key: "Tab", run: acceptCompletion }])),
+              ],
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) change.current(update.state.doc.toString());
@@ -132,7 +138,7 @@ export function SourceEditor({
       editor.current = null;
       view.destroy();
     };
-  }, [id, label, maxLength]);
+  }, [id, label, maxLength, output]);
   useEffect(() => {
     editor.current?.dispatch({
       effects: permissions.current.reconfigure([

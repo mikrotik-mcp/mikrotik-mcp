@@ -731,12 +731,6 @@ button.lab-row:hover {
   width: 10px;
   height: 10px;
 }
-.studio-columns button {
-  font-family: var(--font-mono, monospace);
-}
-.studio-filters:has(.studio-json) .rsc-editor .cm-editor {
-  min-height: 204px;
-}
 @container studio (width<740px) {
   .pool-grid {
     grid-template-columns: minmax(0, 1fr);
