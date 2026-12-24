@@ -19,6 +19,23 @@ from datetime import datetime
 sys.path.insert(0, str(Path(__file__).parent))
 from core import search, get_cip_brief
 
+# These scripts print emoji, which raises UnicodeEncodeError when stdout/stderr is
+# a cp1252 pipe or file (Windows without PYTHONUTF8). Same intent as the guard in
+# ui-ux-pro-max/scripts/search.py.
+for _stream in (sys.stdout, sys.stderr):
+    _encoding = getattr(_stream, "encoding", None)
+    if _encoding and _encoding.lower().replace("-", "") != "utf8" and hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors=_stream.errors)
+
+# Mockup file types and their MIME types. generate.py saves each mockup with the
+# extension of the type Gemini returns, and the Pro model returns JPEG.
+IMAGE_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
+
 # Deliverable descriptions for presentation
 DELIVERABLE_INFO = {
     "business card": {
@@ -129,10 +146,10 @@ def generate_html(brand_name, industry, images_dir, output_path=None, style=None
         print(f"Error: Directory not found: {images_dir}")
         return None
 
-    # Get all PNG images
-    images = sorted(images_dir.glob("*.png"))
+    # Get all mockup images
+    images = sorted(path for path in images_dir.glob("*") if path.suffix.lower() in IMAGE_TYPES)
     if not images:
-        print(f"Error: No PNG images found in {images_dir}")
+        print(f"Error: No PNG, JPEG or WebP images found in {images_dir}")
         return None
 
     # Get CIP brief for brand info
@@ -345,7 +362,7 @@ def generate_html(brand_name, industry, images_dir, output_path=None, style=None
         img_base64 = get_image_base64(image_path)
 
         if img_base64:
-            img_src = f"data:image/png;base64,{img_base64}"
+            img_src = f"data:{IMAGE_TYPES[image_path.suffix.lower()]};base64,{img_base64}"
         else:
             img_src = str(image_path)
 
@@ -406,7 +423,7 @@ Examples:
     parser.add_argument("--brand", "-b", required=True, help="Brand name")
     parser.add_argument("--industry", "-i", default="technology", help="Industry type")
     parser.add_argument("--style", "-s", help="Design style")
-    parser.add_argument("--images", required=True, help="Directory containing CIP mockup images")
+    parser.add_argument("--images", required=True, help="Directory containing CIP mockup images (PNG, JPEG or WebP)")
     parser.add_argument("--output", "-o", help="Output HTML file path")
 
     args = parser.parse_args()

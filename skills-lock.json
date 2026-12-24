@@ -13,8 +13,8 @@
       "wellKnownDigest": "sha256:9561ed7395fae894506d1340e31813150a31cbbe74e76a46d849f627724ac08c"
     },
     "asd-ste100": {
-      "commit": "9c351694439ea1171f36c65b91ba661e7a0499c8",
-      "computedHash": "8249c452dfc3c991870a7e9dd9ff948f42ede848e9fd92048f0c1ffc7e8db4ec",
+      "commit": "d0840dcf1696a499e86b80a1f49af674b53f419c",
+      "computedHash": "945a3f43f9e7b768a6679d10769ec49164251d4558e277d6945341bdfb9c455b",
       "skillPath": "SKILL.md",
       "source": "danyuchn/asd-ste100-skill",
       "sourceType": "github"
@@ -27,8 +27,8 @@
       "sourceType": "github"
     },
     "brand": {
-      "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "computedHash": "d5619310b76bd204efd2f8b3832f72b5a2899712be0ab94d1b4b671271419c54",
+      "commit": "813772fca40395c162d07851e652ce9f01d1c0f1",
+      "computedHash": "326390a8b57dc7a800b1a88a309431d3235b5376e8100573507d9af57a1f2b1d",
       "skillPath": ".claude/skills/brand/SKILL.md",
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github"
@@ -79,22 +79,22 @@
       "sourceType": "github"
     },
     "design": {
-      "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "computedHash": "52615ebb7dc66ad7cb627ca8c91da4067b966c2f640a4beaa6856234372e21d0",
+      "commit": "813772fca40395c162d07851e652ce9f01d1c0f1",
+      "computedHash": "3b7357d4b813b9523a4cf39e53557b7e585456fb614fbd7660de60d5da992b28",
       "skillPath": ".claude/skills/design/SKILL.md",
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github"
     },
     "design-system": {
-      "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "computedHash": "9efdc106c73d8d298b5a90d55c56995840a37f754fb9d498d14e6562bdaadc23",
+      "commit": "813772fca40395c162d07851e652ce9f01d1c0f1",
+      "computedHash": "f7af73a2c90466a78b36fea94da7f1a85ce2543c0f12f2a8c84ea2e294820762",
       "skillPath": ".claude/skills/design-system/SKILL.md",
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github"
     },
     "diagram-design": {
-      "commit": "8a6398c954b61fd98e0a7cfbd4f384ec10e1b7d6",
-      "computedHash": "45fd5074301f4caaf500049f00da7e6e5fa7cdacda106e823ada264b7c44f3a5",
+      "commit": "aadb0331b392a43329d6bae45f5976e22a519a24",
+      "computedHash": "e8038c3df481eb3088bc161179258626e20122eaa26b1600fa121705fe7a6cbe",
       "skillPath": "skills/diagram-design/SKILL.md",
       "source": "cathrynlavery/diagram-design",
       "sourceType": "github"
@@ -168,7 +168,8 @@
       "sourceType": "github"
     },
     "routeros-container": {
-      "computedHash": "",
+      "commit": "e2de1e8a43f0b1459a369d26c2436401d59f3b29",
+      "computedHash": "5f4e7a9aa2d4ae304c052a18fd2bbd56b21c6fc151ab58c8dba9c8486dfad413",
       "skillPath": "skills/tikoci/routeros-container/SKILL.md",
       "source": "aiskillstore/marketplace",
       "sourceType": "github"
@@ -194,6 +195,7 @@
       "sourceType": "github"
     },
     "routeros-mndp": {
+      "commit": "e2de1e8a43f0b1459a369d26c2436401d59f3b29",
       "computedHash": "da10ed761119d18291f6c70edf0afd34bea7387b024b3c3f4a81f3edb031fd2c",
       "skillPath": "skills/tikoci/routeros-mndp/SKILL.md",
       "source": "aiskillstore/marketplace",
@@ -220,8 +222,8 @@
       "sourceType": "github"
     },
     "shadcn": {
-      "commit": "968d8cb9dc42ae5d52e8fd356cf84596ec832a26",
-      "computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8",
+      "commit": "3f0c4acdb926c227e3d39f500802815f8de261c3",
+      "computedHash": "837ecde5b9364a0fd9b8c422c00476e7b3e962d94d6380d6a203d5b6913463ed",
       "skillPath": "skills/shadcn/SKILL.md",
       "source": "shadcn-ui/ui",
       "sourceType": "github"
@@ -234,22 +236,22 @@
       "sourceType": "github"
     },
     "ui-styling": {
-      "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "computedHash": "a598d8ad69832a394d4040e4c94e4b9c7b8daf2b1fdca050929058f7b70bc816",
+      "commit": "813772fca40395c162d07851e652ce9f01d1c0f1",
+      "computedHash": "d22a868f280a7a72ac59b5254a5eea8564d74b754479190136a1fd0d06dada95",
       "skillPath": ".claude/skills/ui-styling/SKILL.md",
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github"
     },
     "ui-ux-pro-max": {
-      "commit": "e59ff376a41f7ca47b7541ad5c116495cbade3ee",
-      "computedHash": "9700c4f6c9460810a4158f3a6d3238d8ee58bc682e0aa7190c2c333cf6c666b1",
+      "commit": "813772fca40395c162d07851e652ce9f01d1c0f1",
+      "computedHash": "ad997df0821dade6668f72ecdb89c46a2eab499cc0a069bcc9ee9683f60f76e9",
       "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github"
     },
     "unslop": {
-      "commit": "620163eedb3529d9cd23a3994ed8d287d06f760d",
-      "computedHash": "34b16270083f9892424a0b41dec4d5f25a73709c9cffa7702e57c723000e6df5",
+      "commit": "7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd",
+      "computedHash": "b18de44e5c6f82ec0d31d47a0845ef84b900cff8a23517bdab1dec629a937a5e",
       "skillPath": "skills/unslop/SKILL.md",
       "source": "heydamir/unslop",
       "sourceType": "github"

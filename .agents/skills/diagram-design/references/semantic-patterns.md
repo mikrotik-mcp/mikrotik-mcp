@@ -17,6 +17,8 @@ Use one primary pattern per figure. A second pattern may supply at most one supp
 | How defenses reduce risk and what risk remains | **Compensating security layers** | Layer stack |
 | Which sub-elements a system decomposes into, each independently citable and traced to its implementation | **Traceable block decomposition** | Tree |
 | How one subject progresses through phases, waits, retries, cancellation, and terminal outcomes | **Lifecycle phase map** | State Machine |
+| An agreed problem needs investigation questions, shared information dependencies and one integration decision | **Problem-investigation decomposition** | Dependency graph |
+| Where things sit along a linear asset, and how long each stretch is | **Route strip** | Timeline |
 
 ## 1. Fan-in queue / bottleneck
 
@@ -145,6 +147,41 @@ Use one primary pattern per figure. A second pattern may supply at most one supp
 **Static fallback:** Show the complete primary rail, every supporting state, both terminal outcomes, and all labeled transitions in one frame. Position and band labels must distinguish progress, interruption/recovery, and termination without relying on color.
 
 **Nearest visual type:** **State Machine**. Use **Sequence** when actor messages or request timing carry the story; use ordinary **State Machine** without this pattern when dense transition logic and guards matter more than one subject's progress.
+
+## 10. Problem-investigation decomposition
+
+**Selection triggers:** A problem statement has been agreed at a high level but is not yet researchable. The reader needs several investigation questions, at least one shared or converging information dependency, and one integration question that decides what evidence or test comes next. Use this when the dominant relationship is investigation dependency, not structure. If every question has exactly one informational parent and no findings converge, use [Tree](type-tree.md) directly.
+
+**Required primitives:** One visible normalized problem statement inside the SVG; 3-6 investigation questions with stable IDs; typed dependency arrows whose visible meaning is "findings needed by"; at least one question that consumes findings from more than one predecessor; one focal integration question; and visible known and unknown information in a `data-problem-annotations` strip, with separate `data-problem-information="known"` and `data-problem-information="unknown"` text bindings. Each connector must physically join its declared source and target boxes, with one arrowhead at the target. The shared dependency is what distinguishes this pattern from an issue tree. Keep proposed solutions outside the decomposition. Keeping the normalized problem inside the SVG preserves it in SVG, PNG and PDF exports.
+
+**Complexity budget:** At most 6 investigation questions plus one integration question, at most 9 dependency edges, at most 4 rank layers, no cycles, and one focal integration question. Apply Dependency graph's node, edge, connector and fan-in rules as well. Every investigation question must feed the integration question, directly or transitively. In this acyclic variant, the single focal integration node takes the accent role otherwise reserved for the cycle; all other nodes and edges remain neutral.
+
+**Anti-patterns:** A one-parent hierarchy with no shared or converging dependency; claiming MECE or exhaustive coverage without supplied evidence; solution options disguised as investigation questions; unlabelled links whose relationship is ambiguous; a cycle presented as investigation order; multiple integration questions competing for focus; inventing targets, baselines or findings to complete the frame.
+
+**Static fallback:** Show the normalized problem, every investigation question and dependency, the known and unknown annotations, and the integration question in one static frame. The arrow meaning remains visible without motion or colour alone.
+
+**Nearest visual type:** **Dependency graph**. It already owns ranked acyclic layers, directed edges and fan-in. This pattern specializes the semantics: findings travel from prerequisite questions to dependent questions, and investigation ends at one focal integration question. Use Tree directly for strict one-parent decomposition.
+
+The pattern can be produced by the calling agent from supplied problem material without an external APASES service. Bind each question and dependency with the `data-problem-*` contract checked by the installed `scripts/verify_problem_investigation.py`, and mark illustrative input explicitly.
+
+## 11. Route strip
+
+**Selection triggers:** A reader needs to locate sites and intermediate drops along one linear asset, compare span lengths or see exactly how much distance a break omits.
+
+**Required primitives:** Use one `data-grammar="route-strip"` root with a nonempty `data-route-strip` name, positive `data-total-m` and `data-scale-px-per-m`, a single `data-unit="m"` and `data-grid-tolerance="4"`.
+
+- Give each site an `id`. Draw each span as one 16px-high `<rect>` from the centre of `data-a` to the centre of `data-z` (site IDs). Record its full `data-length-m`, `data-install` and `data-basis`, even across a break. Print that length in a `<text data-span="A Z">` (the two site IDs) under the band. Installation is one of `buried`, `duct`, `aerial`, `surface`, `indoor`, `subsea`.
+- Record cumulative `data-pos-m` and snapped `data-cx` on sites, drops and ticks. Markers also carry `data-kind` and `data-basis`. Choose `measured`, `surveyed` or `estimated` for the basis. Draw estimated marks hollow.
+- Centre each end marker on `data-cx` in a 16×16 box. The six kinds are `terminal` (square), `station` (circle), `junction` (diamond), `enclosure` (vertical rectangle), `chamber` (hexagon) and `support` (triangle). The only additional kind is `drop`, a circle of `r=4` with a vertical hairline leader to the band. Ticks have no kind. Keep all bands and site markers on one row, and use only `g`, `rect`, `circle`, `polygon`, `line`, `text`, `title` and `desc` with plain coordinates and paint attributes (no `dx`, `transform`, `style` or `tspan`). Centre span labels and the omitted number with `text-anchor="middle"`. Draw the axis on the tick row, open only under a break. Every marker, drop and tick needs `data-pos-m`, and page CSS must not transform, resize or hide anything that could match content inside the strip.
+- Declare the omitted length in `data-axis-break`, its bounds in `data-from-m` and `data-to-m`, and its snapped centre in `data-cx`. Subtract omitted metres before scaling. Inside the break group, print the omitted length and draw an 8px paper mask with two slashes over both band and axis, after the bands in source order. Keep breaks strictly inside the route and apart from each other. Leave at least 16px to a site, 8px to a drop and 4px to a tick.
+
+**Complexity budget:** Up to 9 sites, 8 spans, 6 drops, 2 breaks and 1 coral element. Include a legend above two marker kinds. Split excess detail into an overview and individual spans.
+
+**Anti-patterns:** Equal spacing for unequal distances, silent compression, events at or inside a break, or estimates drawn as measured sites.
+
+**Static fallback:** Keep site IDs, span lengths, omission amounts and the hollow estimate key visible in print. In a repository checkout, `scripts/verify-route-strip.py` checks the contract.
+
+**Nearest visual type:** [Timeline](type-timeline.md).
 
 ## Composition rules
 
