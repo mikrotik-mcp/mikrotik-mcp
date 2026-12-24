@@ -17,3 +17,7 @@ Use `plan_ip_allocation` or Automation Studio → Address space. Supply one rout
 ## Expectations
 
 Select a device under Expectations. Each strip evaluates the current draft over up to 80 previous samples. Green means pass, amber means violation and gray means unknown. Replace saved checks updates one device's local expectations. Use `create_network_intent` and `validate_network_intent` for MCP access. Route checks need inventory recording. Tunnel checks use the running flag, which does not establish end-to-end availability.
+
+## Incident score
+
+Use the time slider to regroup retained events or call `correlate_network_events`. Each group starts at its first observed event. Recurrence counts refer to event classes across the rolling window. Use `normalize_router_logs` with sanitized rows only. Capture gaps, clock differences and polling can obscure the sequence.

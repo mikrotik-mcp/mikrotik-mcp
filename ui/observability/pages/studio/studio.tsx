@@ -1,3 +1,4 @@
+import { Events } from "./events";
 import { Intent } from "./intent";
 import { Ipam } from "./ipam";
 import { useState } from "react";
@@ -87,7 +88,12 @@ function Impact() {
     </section>
   );
 }
-const panels = { Expectations: Intent, "Address space": Ipam, "Filter impact": Impact };
+const panels = {
+  "Incident score": Events,
+  Expectations: Intent,
+  "Address space": Ipam,
+  "Filter impact": Impact,
+};
 export function AutomationStudio() {
   const [tab, open] = useState<keyof typeof panels>("Filter impact");
   const Panel = panels[tab];
