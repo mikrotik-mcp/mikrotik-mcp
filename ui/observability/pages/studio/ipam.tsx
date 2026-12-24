@@ -1,8 +1,8 @@
+import { Field, TextInput, TextArea, NumberInput } from "../../kit";
 import type { auditLeases } from "../../../../src/automation/leases";
 import { api, postJson } from "../../services/api";
 import { useEffect, useState } from "react";
 import { RouterPicker } from "../../components/monitoring-ui";
-import { TextInput, TextArea, NumberInput } from "../../kit";
 import { planAddresses } from "../../../../src/automation/ipam";
 export function Ipam() {
   const [pool, P] = useState("10.20.0.0/24"),
@@ -143,26 +143,34 @@ export function Ipam() {
         independent verification.
       </p>
       <div className="studio-pair">
-        <TextInput label="Parent network" value={pool} onChange={P} />
-        <NumberInput label="Hosts required" value={hosts} onChange={H} min={1} max={65534} />
-        <TextArea
-          mono
-          label="Occupied IPs or entire CIDRs"
-          value={occupied}
-          onChange={O}
-          maxLength={100000}
-        />
-        <TextArea
-          mono
-          label="NetBox IP results array"
-          value={netbox}
-          onChange={(value) => {
-            source("");
-            N(value);
-          }}
-          disabled={busy}
-          maxLength={500000}
-        />
+        <Field label="Parent network">
+          <TextInput label="Parent network" value={pool} onChange={P} />
+        </Field>
+        <Field label="Hosts required">
+          <NumberInput label="Hosts required" value={hosts} onChange={H} min={1} max={65534} />
+        </Field>
+        <Field label="Occupied IPs or entire CIDRs">
+          <TextArea
+            mono
+            label="Occupied IPs or entire CIDRs"
+            value={occupied}
+            onChange={O}
+            maxLength={100000}
+          />
+        </Field>
+        <Field label="NetBox IP results array">
+          <TextArea
+            mono
+            label="NetBox IP results array"
+            value={netbox}
+            onChange={(value) => {
+              source("");
+              N(value);
+            }}
+            disabled={busy}
+            maxLength={500000}
+          />
+        </Field>
       </div>
       {result ? (
         <>

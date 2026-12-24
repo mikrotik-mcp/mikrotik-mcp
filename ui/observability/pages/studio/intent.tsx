@@ -1,10 +1,10 @@
+import { Field, TextInput, NumberInput, Select } from "../../kit";
 import { useState } from "react";
 import { metrics, intent, validateIntent } from "../../../../src/automation/intent";
 import type { Check } from "../../../../src/automation/intent";
 import type { FlightRecord } from "../../../../src/flight-recorder/model";
 import { useOperations } from "../../components/operations-ui";
 import { RouterPicker } from "../../components/monitoring-ui";
-import { TextInput, NumberInput, Select } from "../../kit";
 
 export function DevicePanel({
   children,
@@ -42,36 +42,40 @@ export function DevicePanel({
 export function CheckEditor({ rule, edit }: { rule: Check; edit: (rule: Check) => void }) {
   return (
     <div className="studio-pair">
-      <Select
-        label="Metric"
-        value={rule.metric}
-        options={metrics.map((value) => ({ value, label: value }))}
-        onChange={(metric) =>
-          edit({
-            ...rule,
-            metric,
-            limit:
-              metric === "default routes"
-                ? 1
-                : metric === "management ms"
-                  ? 250
-                  : ["cpu", "memory"].includes(metric)
-                    ? 80
-                    : 0,
-          })
-        }
-      />
-      {rule.metric === "interface" ? (
-        <TextInput
-          label="Running interface"
-          value={rule.name}
-          onChange={(name) => edit({ ...rule, name })}
-          maxLength={100}
+      <Field label="Metric">
+        <Select
+          label="Metric"
+          value={rule.metric}
+          options={metrics.map((value) => ({ value, label: value }))}
+          onChange={(metric) =>
+            edit({
+              ...rule,
+              metric,
+              limit:
+                metric === "default routes"
+                  ? 1
+                  : metric === "management ms"
+                    ? 250
+                    : ["cpu", "memory"].includes(metric)
+                      ? 80
+                      : 0,
+            })
+          }
         />
+      </Field>
+      {rule.metric === "interface" ? (
+        <Field label="Running interface">
+          <TextInput
+            label="Running interface"
+            value={rule.name}
+            onChange={(name) => edit({ ...rule, name })}
+            maxLength={100}
+          />
+        </Field>
       ) : rule.metric === "management" ? (
         <span>Management read must succeed</span>
       ) : (
-        <NumberInput
+        <Field
           label={
             rule.metric === "default routes"
               ? "Minimum active"
@@ -81,11 +85,23 @@ export function CheckEditor({ rule, edit }: { rule: Check; edit: (rule: Check) =
                   ? "Maximum %"
                   : "Maximum events"
           }
-          value={rule.limit}
-          min={0}
-          max={rule.metric === "management ms" ? 60000 : 100}
-          onChange={(v) => edit({ ...rule, limit: v ?? 0 })}
-        />
+        >
+          <NumberInput
+            label={
+              rule.metric === "default routes"
+                ? "Minimum active"
+                : rule.metric === "management ms"
+                  ? "Maximum ms"
+                  : ["cpu", "memory"].includes(rule.metric)
+                    ? "Maximum %"
+                    : "Maximum events"
+            }
+            value={rule.limit}
+            min={0}
+            max={rule.metric === "management ms" ? 60000 : 100}
+            onChange={(v) => edit({ ...rule, limit: v ?? 0 })}
+          />
+        </Field>
       )}
     </div>
   );

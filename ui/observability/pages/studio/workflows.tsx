@@ -1,10 +1,10 @@
+import { Field, TextArea, TextInput, NumberInput, Select, Switch } from "../../kit";
 import { useState } from "react";
 import { Activity, GitBranch, Archive, Undo2, Redo2, Plus, Copy, Trash2 } from "lucide-react";
-import { actions, workflowInput, replayFlow } from "../../../../src/automation/flows";
+import { flow, actions, workflowInput, replayFlow } from "../../../../src/automation/flows";
 import type { Flow } from "../../../../src/automation/flows";
 import type { Check } from "../../../../src/automation/intent";
 import type { FlightRecord } from "../../../../src/flight-recorder/model";
-import { TextInput, NumberInput, Select, Switch } from "../../kit";
 import { DevicePanel, CheckEditor } from "./intent";
 import "./workflows.css";
 const seed: Flow = {
@@ -40,6 +40,7 @@ function Editor({
     [node, focus] = useState(0);
   const index = Math.max(0, Math.min(selected, flows.length - 1)),
     f = flows[index];
+  const [draft, setDraft] = useState("");
   const [revision] = useState(r.revision ?? 0);
   const parsed = workflowInput.safeParse({ revision, flows });
   function change(next: Flow[]) {
@@ -51,11 +52,27 @@ function Editor({
     change(flows.map((v, k) => (k === index ? { ...v, ...delta } : v)));
   }
   function add(value: Flow) {
-    change([...flows, { ...value, enabled: false, name: `Runbook ${flows.length + 1}` }]);
+    change([
+      ...flows,
+      {
+        ...value,
+        enabled: false,
+        name: flows.some((item) => item.name === value.name)
+          ? `Runbook ${flows.length + 1}`
+          : value.name,
+      },
+    ]);
     pick(flows.length);
     focus(0);
   }
   const replay = f ? replayFlow(f, r.samples, r.intervalSeconds) : [];
+  let imported;
+  try {
+    imported = flow.safeParse(JSON.parse(draft));
+  } catch {
+    imported = undefined;
+  }
+  const candidate = imported?.success ? imported.data : undefined;
   const dirty = JSON.stringify(flows) !== JSON.stringify(r.flows ?? []);
   return (
     <div className="loom">
@@ -119,16 +136,60 @@ function Editor({
           </button>
         ))}
       </div>
+      <details className="loom-source">
+        <summary>Workflow JSON · import or export</summary>
+        <p>Copy a rule between devices. Imported rules start disabled. Save to persist changes.</p>
+        <Field label="Workflow JSON">
+          <TextArea
+            mono
+            label="Workflow JSON"
+            value={draft}
+            onChange={setDraft}
+            maxLength={4096}
+            rows={7}
+          />
+        </Field>
+        <div className="studio-actions">
+          <button disabled={!f} onClick={() => setDraft(JSON.stringify(f, null, 2))}>
+            Load selected draft
+          </button>
+          <button
+            disabled={!candidate || flows.length >= 8}
+            onClick={() => {
+              if (candidate) {
+                add(candidate);
+                setDraft("");
+              }
+            }}
+          >
+            Import as new
+          </button>
+          {f && (
+            <a
+              className="studio-go"
+              download="workflow.json"
+              href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(f, null, 2))}`}
+            >
+              Export selected ↓
+            </a>
+          )}
+        </div>
+        {draft && !candidate && (
+          <p role="alert">{imported?.error?.issues[0]?.message ?? "Enter valid workflow JSON."}</p>
+        )}
+      </details>
       {!parsed.success && <p role="alert">{parsed.error.issues[0]?.message}</p>}
       {f ? (
         <>
           <div className="loom-head">
-            <TextInput
-              label="Workflow name"
-              maxLength={64}
-              value={f.name}
-              onChange={(name) => patch({ name })}
-            />
+            <Field label="Workflow name">
+              <TextInput
+                label="Workflow name"
+                maxLength={64}
+                value={f.name}
+                onChange={(name) => patch({ name })}
+              />
+            </Field>
             <Switch
               label="Enabled after save"
               checked={f.enabled}
@@ -186,13 +247,15 @@ function Editor({
               <>
                 <h3>Trigger when this expectation fails</h3>
                 <CheckEditor rule={f.trigger} edit={(trigger) => patch({ trigger })} />
-                <NumberInput
-                  label="Consecutive samples"
-                  min={1}
-                  max={10}
-                  value={f.consecutive}
-                  onChange={(n) => patch({ consecutive: n ?? 1 })}
-                />
+                <Field label="Consecutive samples">
+                  <NumberInput
+                    label="Consecutive samples"
+                    min={1}
+                    max={10}
+                    value={f.consecutive}
+                    onChange={(n) => patch({ consecutive: n ?? 1 })}
+                  />
+                </Field>
               </>
             ) : node === 1 ? (
               <>
@@ -223,19 +286,23 @@ function Editor({
             ) : (
               <>
                 <h3>Local response</h3>
-                <Select
-                  label="Action"
-                  options={actions.map((value) => ({ value, label: value }))}
-                  value={f.action}
-                  onChange={(action) => patch({ action })}
-                />
-                <NumberInput
-                  min={60}
-                  max={86400}
-                  label="Cooldown in seconds"
-                  value={f.cooldown}
-                  onChange={(v) => patch({ cooldown: v ?? 60 })}
-                />
+                <Field label="Action">
+                  <Select
+                    label="Action"
+                    options={actions.map((value) => ({ value, label: value }))}
+                    value={f.action}
+                    onChange={(action) => patch({ action })}
+                  />
+                </Field>
+                <Field label="Cooldown in seconds">
+                  <NumberInput
+                    min={60}
+                    max={86400}
+                    label="Cooldown in seconds"
+                    value={f.cooldown}
+                    onChange={(v) => patch({ cooldown: v ?? 60 })}
+                  />
+                </Field>
                 <p>
                   All actions write a journal entry. Freeze also preserves evidence. Failover
                   requires a manual change.

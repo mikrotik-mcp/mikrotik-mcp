@@ -26,14 +26,16 @@ export function Topology() {
         <h2>Remove a router from the path</h2>
         <p>Correct the topology to resume the simulation.</p>
         <div className="studio-pair">
-          <TextArea
-            label="Topology JSON"
-            mono
-            rows={16}
-            value={code}
-            onChange={edit}
-            maxLength={30000}
-          />
+          <Field label="Topology JSON">
+            <TextArea
+              label="Topology JSON"
+              mono
+              rows={16}
+              value={code}
+              onChange={edit}
+              maxLength={30000}
+            />
+          </Field>
           <p role="alert">{e instanceof Error ? e.message.slice(0, 250) : "Check topology"}</p>
         </div>
       </section>
@@ -53,14 +55,16 @@ export function Topology() {
         traffic.
       </p>
       <div className="studio-pair">
-        <TextArea
-          label="Topology JSON"
-          mono
-          rows={19}
-          value={code}
-          onChange={edit}
-          maxLength={30000}
-        />
+        <Field label="Topology JSON">
+          <TextArea
+            label="Topology JSON"
+            mono
+            rows={19}
+            value={code}
+            onChange={edit}
+            maxLength={30000}
+          />
+        </Field>
         <div>
           <svg
             viewBox="0 0 440 350"
