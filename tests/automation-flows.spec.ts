@@ -1,0 +1,31 @@
+import { it, expect } from "vite-plus/test";
+import { flow, replayFlow, workflowInput } from "../src/automation/flows";
+const rule = flow.parse({
+  name: "pressure",
+  enabled: true,
+  trigger: { metric: "cpu", limit: 75 },
+  guards: [{ metric: "management", limit: 1 }],
+  cooldown: 120,
+  consecutive: 2,
+  action: "freeze",
+});
+it("rehearses cooling, missing data and guards chronologically", () => {
+  const series = [1, 2, 3, 4, 5, 6, 12].map((i) => ({
+    at: i * 60000,
+    finishedAt: i * 60000 + 10,
+    reachable: i !== 5,
+    cpu: i === 6 ? undefined : 90,
+    interfaces: [],
+    gaps: [],
+  }));
+  expect(replayFlow(rule, series, 60).map((r) => r.state)).toEqual([
+    "pending",
+    "fire",
+    "cooldown",
+    "fire",
+    "guarded",
+    "unknown",
+    "gap",
+  ]);
+  expect(workflowInput.safeParse({ revision: 0, flows: [rule, rule] }).success).toBe(false);
+});

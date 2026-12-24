@@ -1,3 +1,4 @@
+import { evaluateFlow, workflowInput } from "../automation/flows";
 import { cadence } from "../network-lab/adaptive";
 import { operationsStore } from "../operations/store";
 import { getConfig, resolveDeviceName } from "../core/runtime";
@@ -56,6 +57,19 @@ async function edit<T>(device: string, work: (r: FlightRecord) => Promise<T>): P
   } finally {
     if (queues.get(device) === task) queues.delete(device);
   }
+}
+export async function saveWorkflows(input: unknown, ctx: ToolContext) {
+  const device = access(ctx, "save_event_workflows", true);
+  const { flows, revision } = workflowInput.parse(input);
+  return edit(device, async (r) => {
+    if ((r.revision ?? 0) !== revision) throw new Error("Workflows changed. Reload before saving.");
+    r.revision = revision + 1;
+    r.flows = flows;
+    r.lastFired = Object.fromEntries(
+      flows.map((f) => [f.name, r.lastFired?.[f.name]]).filter(([, at]) => typeof at === "number"),
+    );
+    return { revision: r.revision, flows };
+  });
 }
 export async function saveIntent(checks: import("../automation/intent").Check[], ctx: ToolContext) {
   const device = access(ctx, "create_network_intent", true);
@@ -229,6 +243,33 @@ export async function sampleFlight(device: string): Promise<void> {
       incident.samples.push(sample);
       incident.events.push(...events);
     }
+    let freeze = false;
+    for (const f of r.flows ?? []) {
+      const last = r.lastFired?.[f.name];
+      if (
+        !f.enabled ||
+        evaluateFlow(
+          f,
+          r.samples,
+          r.intervalSeconds,
+          typeof last === "number" ? last : undefined,
+        ) !== "fire"
+      )
+        continue;
+      r.lastFired = { ...r.lastFired, [f.name]: sample.finishedAt };
+      const title =
+        f.action === "propose failover"
+          ? "Review backup health before a manual failover"
+          : f.action;
+      r.events.push({
+        id: crypto.randomUUID(),
+        source: "operator",
+        at: sample.finishedAt,
+        title: `Workflow · ${f.name} · ${title}`,
+      });
+      if (f.action === "freeze") freeze = true;
+    }
+    if (freeze) freezeFlight(r, "Workflow evidence", "workflow", sample.finishedAt);
     const trigger = detectFlightIncident(r);
     if (trigger && now - (r.incidents.at(-1)?.at ?? 0) >= 300_000)
       freezeFlight(r, trigger.title, trigger.trigger, now);

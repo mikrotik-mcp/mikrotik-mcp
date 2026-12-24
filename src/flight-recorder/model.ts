@@ -36,7 +36,7 @@ export interface FlightIncident {
   at: number;
   until: number;
   title: string;
-  trigger: "manual" | "management" | "interface" | "resources";
+  trigger: "workflow" | "manual" | "management" | "interface" | "resources";
   samples: FlightSample[];
   events: FlightEvent[];
   complete: boolean;
@@ -44,6 +44,9 @@ export interface FlightIncident {
 export interface FlightRecord
   extends WorkspaceRecord, Required<Omit<z.infer<typeof recorderInput>, "adaptive" | "inventory">> {
   checks?: import("../automation/intent").Check[];
+  flows?: import("../automation/flows").Flow[];
+  revision?: number;
+  lastFired?: Record<string, number>;
   inventory?: boolean;
   adaptive?: boolean;
   samples: FlightSample[];

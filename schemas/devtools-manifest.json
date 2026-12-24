@@ -148,6 +148,8 @@
       "description": "Durable bounded pre/post-incident telemetry, off-router log metadata and MCP change correlation.",
       "alwaysOn": false,
       "tools": [
+        "save_event_workflows",
+        "preview_event_workflow",
         "normalize_router_logs",
         "correlate_network_events",
         "create_network_intent",
@@ -3528,6 +3530,22 @@
     {
       "name": "read_network_lab_evidence",
       "module": "network-lab",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "save_event_workflows",
+      "module": "flight-recorder",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "preview_event_workflow",
+      "module": "flight-recorder",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,

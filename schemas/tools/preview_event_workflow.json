@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "preview_event_workflow",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "trigger": {
+      "type": "object",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": ["cpu", "memory", "interface", "default routes", "management"]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "name": {
+          "default": "",
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "required": ["metric", "limit", "name"],
+      "additionalProperties": false
+    },
+    "guards": {
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": ["cpu", "memory", "interface", "default routes", "management"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "name": {
+            "default": "",
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["metric", "limit", "name"],
+        "additionalProperties": false
+      }
+    },
+    "consecutive": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "cooldown": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 86400
+    },
+    "action": {
+      "type": "string",
+      "enum": ["journal", "freeze", "propose failover"]
+    }
+  },
+  "required": ["name", "enabled", "trigger", "guards", "consecutive", "cooldown", "action"],
+  "additionalProperties": false
+}

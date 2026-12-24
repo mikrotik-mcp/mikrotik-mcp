@@ -1,18 +1,44 @@
-import { correlate } from "../automation/logs";
-import { logEvidence, recorderInput } from "../flight-recorder/model";
-import { intent, validateIntent } from "../automation/intent";
+import { flow, workflowInput, replayFlow } from "../automation/flows";
 import {
+  saveWorkflows,
   saveIntent,
   getFlight,
   configureFlight,
   freezeIncident,
   exportIncident,
 } from "../flight-recorder/service";
+import { correlate } from "../automation/logs";
+import { logEvidence, recorderInput } from "../flight-recorder/model";
+import { intent, validateIntent } from "../automation/intent";
 import { history } from "../flight-recorder/history";
 import { z } from "zod";
 import { defineTool, READ, WRITE } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 export const flightRecorderTools: ToolModule = [
+  defineTool({
+    name: "save_event_workflows",
+    title: "Replace recorder workflows",
+    annotations: WRITE,
+    description:
+      "Save up to eight named device workflows using the revision from get_flight_recorder (initially 0). Requires active recording to run. Trigger on violated expectation, require all guards to pass, then journal, freeze evidence or propose manual failover. Cooldown in seconds. No router writes.",
+    inputSchema: workflowInput.shape,
+    async handler(a, ctx) {
+      return JSON.stringify(await saveWorkflows(a, ctx));
+    },
+  }),
+  defineTool({
+    name: "preview_event_workflow",
+    title: "Replay a draft workflow",
+    annotations: READ,
+    description:
+      "Dry-run a draft as enabled over retained samples without actions, starting with no prior cooldown.",
+    inputSchema: flow.shape,
+    async handler(a, ctx) {
+      const r = (await getFlight(ctx)).recorder;
+      return JSON.stringify(replayFlow(a, r.samples, r.intervalSeconds));
+    },
+  }),
+
   defineTool({
     name: "normalize_router_logs",
     title: "Classify log observations",
