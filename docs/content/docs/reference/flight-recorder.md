@@ -5,11 +5,33 @@ description: "Durable bounded pre/post-incident telemetry, off-router log metada
 
 ## Tools
 
+- [Save router expectations](#create_network_intent)
+- [Check recorded router state](#validate_network_intent)
 - [Replay network observations](#find_network_changes)
 - [Read Network Flight Recorder](#get_flight_recorder)
 - [Configure Network Flight Recorder](#configure_flight_recorder)
 - [Freeze Network Incident Evidence](#freeze_network_incident)
 - [Export Network Incident Evidence](#export_network_incident)
+
+## create_network_intent
+
+**Save router expectations** · Risk: **write**
+
+Replace the local checks for this device. CPU and memory are maximum percentages, default routes is a minimum main-table count. Interface checks need a name. No router writes.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                       |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checks`  | Yes      | `{"minItems":1,"maxItems":12,"type":"array","items":{"type":"object","properties":{"metric":{"type":"string","enum":["cpu","memory","interface","default routes","management"]},"limit":{"type":"integer","minimum":0,"maximum":100},"name":{"default":"","type":"string","maxLength":100}},"required":["metric","limit","name"],"additionalProperties":false}}` |
+
+## validate_network_intent
+
+**Check recorded router state** · Risk: **read**
+
+Compare supplied or saved expectations against the last retained sample. Includes observed time, violations, unknowns and remediation advice. This is historical evidence.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                                                                                       |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checks`  | No       | `{"minItems":1,"maxItems":12,"type":"array","items":{"type":"object","properties":{"metric":{"type":"string","enum":["cpu","memory","interface","default routes","management"]},"limit":{"type":"integer","minimum":0,"maximum":100},"name":{"default":"","type":"string","maxLength":100}},"required":["metric","limit","name"],"additionalProperties":false}}` |
 
 ## find_network_changes
 

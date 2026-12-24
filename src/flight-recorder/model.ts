@@ -43,6 +43,7 @@ export interface FlightIncident {
 }
 export interface FlightRecord
   extends WorkspaceRecord, Required<Omit<z.infer<typeof recorderInput>, "adaptive" | "inventory">> {
+  checks?: import("../automation/intent").Check[];
   inventory?: boolean;
   adaptive?: boolean;
   samples: FlightSample[];

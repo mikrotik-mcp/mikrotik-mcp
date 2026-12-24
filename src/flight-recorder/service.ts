@@ -57,6 +57,13 @@ async function edit<T>(device: string, work: (r: FlightRecord) => Promise<T>): P
     if (queues.get(device) === task) queues.delete(device);
   }
 }
+export async function saveIntent(checks: import("../automation/intent").Check[], ctx: ToolContext) {
+  const device = access(ctx, "create_network_intent", true);
+  await edit(device, async (r) => {
+    r.checks = checks;
+  });
+  return { device, checks };
+}
 export async function getFlight(ctx: ToolContext) {
   const device = access(ctx, "get_flight_recorder");
   return {

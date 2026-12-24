@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.18.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1371,
+  "toolCount": 1373,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -3572,6 +3572,94 @@
           }
         },
         "required": ["channel"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_network_intent",
+      "title": "Save router expectations",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Replace the local checks for this device. CPU and memory are maximum percentages, default routes is a minimum main-table count. Interface checks need a name. No router writes.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "checks": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "metric": {
+                  "type": "string",
+                  "enum": ["cpu", "memory", "interface", "default routes", "management"]
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "name": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 100
+                }
+              },
+              "required": ["metric", "limit", "name"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["checks"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "validate_network_intent",
+      "title": "Check recorded router state",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Compare supplied or saved expectations against the last retained sample. Includes observed time, violations, unknowns and remediation advice. This is historical evidence.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "checks": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "metric": {
+                  "type": "string",
+                  "enum": ["cpu", "memory", "interface", "default routes", "management"]
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "name": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 100
+                }
+              },
+              "required": ["metric", "limit", "name"],
+              "additionalProperties": false
+            }
+          }
+        },
         "additionalProperties": false
       }
     },

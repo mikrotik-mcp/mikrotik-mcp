@@ -19,6 +19,7 @@ const routing: Record<string, string> = {
   "POST /api/recovery-lab/poll": "poll_recovery_lab",
   "POST /api/recovery-lab/destroy": "destroy_recovery_lab",
   "GET /api/flight-recorder": "get_flight_recorder",
+  "POST /api/flight-recorder/intent": "create_network_intent",
   "POST /api/flight-recorder/configure": "configure_flight_recorder",
   "POST /api/flight-recorder/freeze": "freeze_network_incident",
   "POST /api/flight-recorder/export": "export_network_incident",

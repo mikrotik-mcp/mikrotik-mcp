@@ -1,15 +1,47 @@
-import { history } from "../flight-recorder/history";
-import { z } from "zod";
-import { defineTool, READ, WRITE } from "../core/registry";
-import type { ToolModule } from "../core/registry";
-import { recorderInput } from "../flight-recorder/model";
+import { intent, validateIntent } from "../automation/intent";
 import {
+  saveIntent,
   getFlight,
   configureFlight,
   freezeIncident,
   exportIncident,
 } from "../flight-recorder/service";
+import { history } from "../flight-recorder/history";
+import { z } from "zod";
+import { defineTool, READ, WRITE } from "../core/registry";
+import type { ToolModule } from "../core/registry";
+import { recorderInput } from "../flight-recorder/model";
 export const flightRecorderTools: ToolModule = [
+  defineTool({
+    name: "create_network_intent",
+    title: "Save router expectations",
+    annotations: WRITE,
+    description:
+      "Replace the local checks for this device. CPU and memory are maximum percentages, default routes is a minimum main-table count. Interface checks need a name. No router writes.",
+    inputSchema: intent.shape,
+    async handler(a, ctx) {
+      return JSON.stringify(await saveIntent(a.checks, ctx));
+    },
+  }),
+  defineTool({
+    name: "validate_network_intent",
+    title: "Check recorded router state",
+    annotations: READ,
+    description:
+      "Compare supplied or saved expectations against the last retained sample. Includes observed time, violations, unknowns and remediation advice. This is historical evidence.",
+    inputSchema: intent.partial().shape,
+    async handler(a, ctx) {
+      const r = (await getFlight(ctx)).recorder;
+      const sample = r.samples.at(-1);
+      const checks = a.checks ?? r.checks;
+      if (!checks) throw new Error("Supply checks or save an intent first.");
+      return JSON.stringify({
+        at: sample?.finishedAt ?? null,
+        results: validateIntent(checks, sample),
+      });
+    },
+  }),
+
   defineTool({
     name: "find_network_changes",
     title: "Replay network observations",
