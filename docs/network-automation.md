@@ -47,3 +47,9 @@ Use `analyze_failure_impact` with a directed graph of preferred next hops toward
 Failure lab exports a JSON-formatted YAML file for [Containerlab CHR](https://containerlab.dev/manual/kinds/vr-ros/). Set the tagged image to a trusted local build. The generated wiring starts at ether2. Configure data addressing separately. The topology describes the full graph, including nodes selected for simulated failure. Downloading it never starts containers.
 
 For an isolated single-router test, use Recovery Lab to prepare a snapshot, inspect the supported command subset, confirm execution on the configured runner, poll, compare previous results and destroy the run. The MCP equivalents are `generate_lab_topology`, `export_lab_config`, the existing Recovery Lab operations and `compare_lab_results`. The latter reports a regression only on an explicit pass to fail transition. Unknown is never a pass. Review differing command sets before attributing changes to software versions.
+
+## Optional NetBox connection
+
+Set `MIKROTIK_NETBOX_DEVICE` to one enabled device name, `MIKROTIK_NETBOX_URL` to a trusted HTTPS endpoint ending in `/api/ipam/ip-addresses/` with query parameters restricting the selection to IPv4 and the appropriate routing domain, and `MIKROTIK_NETBOX_AUTH` to the complete read-only Token or Bearer authorization header value. Keep secrets in the server environment. Anyone allowed this tool for that device can read the entire selection. The server follows no redirects and constructs pagination itself. It rejects incomplete pages and selections over 4096 addresses.
+
+Use `compare_netbox_inventory` or select the configured router and replace the NetBox input from the server. This updates the draft only. Check the occupied ranges against your current reservations.

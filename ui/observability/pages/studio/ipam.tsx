@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { api, postJson } from "../../services/api";
+import { useEffect, useState } from "react";
+import { RouterPicker } from "../../components/monitoring-ui";
 import { TextInput, TextArea, NumberInput } from "../../kit";
 import { planAddresses } from "../../../../src/automation/ipam";
 export function Ipam() {
@@ -6,6 +8,47 @@ export function Ipam() {
     [hosts, H] = useState<number | null>(50),
     [occupied, O] = useState("10.20.0.0/26\n10.20.0.129"),
     [netbox, N] = useState("[]");
+  const [device, setDevice] = useState(""),
+    [devices, setDevices] = useState<string[]>([]),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  useEffect(() => {
+    const c = new AbortController();
+    void api<{ devices: { name: string }[] }>("/api/devices", c.signal)
+      .then((data) => setDevices(data.devices.map((d) => d.name)))
+      .catch(() => {
+        if (!c.signal.aborted) setError("Unable to load devices.");
+      });
+    return () => c.abort();
+  }, []);
+  const [origin, source] = useState("");
+  async function load() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await postJson<{ netbox: { address: string }[] }>(
+        `/api/automation/netbox?device=${encodeURIComponent(device)}`,
+        {
+          pool,
+          hosts,
+          occupied: occupied
+            .trim()
+            .split(/[,\s]+/)
+            .filter(Boolean),
+        },
+      );
+      if (response) {
+        N(JSON.stringify(response.netbox));
+        source(device);
+      }
+    } catch {
+      setError(
+        "NetBox unavailable. Check the device, inventory and server configuration. The previous input is unchanged.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   let result;
   try {
     result = planAddresses({
@@ -23,6 +66,14 @@ export function Ipam() {
   return (
     <section>
       <h2>Carve out an address block</h2>
+      <div className="studio-actions">
+        <RouterPicker value={device} routers={devices} onChange={setDevice} disabled={busy} />
+        <button disabled={busy || !device} onClick={() => void load()}>
+          Replace NetBox input from server
+        </button>
+      </div>
+      {origin && <p>Last loaded from {origin}</p>}
+      {error && <p role="alert">{error}</p>}
       <p>
         Replace the sample with all known reservations and routed subnets. Candidates require
         independent verification.
@@ -41,7 +92,11 @@ export function Ipam() {
           mono
           label="NetBox IP results array"
           value={netbox}
-          onChange={N}
+          onChange={(value) => {
+            source("");
+            N(value);
+          }}
+          disabled={busy}
           maxLength={500000}
         />
       </div>
