@@ -1,7 +1,8 @@
+import { clabInput, generateLab, compareRuns } from "../automation/clab";
+import { buildRecoverySubset, recoveryInput } from "../recovery-lab/model";
 import { z } from "zod";
 import { defineTool, READ, WRITE, DESTRUCTIVE } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { recoveryInput } from "../recovery-lab/model";
 import {
   getRecovery,
   recoveryInventory,
@@ -11,6 +12,44 @@ import {
   destroyRecovery,
 } from "../recovery-lab/service";
 export const recoveryLabTools: ToolModule = [
+  defineTool({
+    name: "generate_lab_topology",
+    title: "Export a Containerlab CHR topology",
+    annotations: READ,
+    description:
+      "Generate a JSON-compatible YAML topology for a trusted tagged CHR image. Full physical graph, no IP or failure configuration. No VM launch.",
+    inputSchema: clabInput.shape,
+    handler(a) {
+      return JSON.stringify(generateLab(a), null, 2);
+    },
+  }),
+  defineTool({
+    name: "export_lab_config",
+    title: "Extract portable rehearsal commands",
+    annotations: READ,
+    description:
+      "Generate the same additive subset as Recovery Lab from sanitized RouterOS export text. Inspect coverage. Does not send or execute commands.",
+    inputSchema: { config_text: z.string().min(1).max(200000) },
+    handler(a) {
+      return JSON.stringify(buildRecoverySubset(a.config_text));
+    },
+  }),
+  defineTool({
+    name: "compare_lab_results",
+    title: "Compare CHR rehearsal results",
+    annotations: READ,
+    description:
+      "Compare two local Recovery Lab runs for one device, including command identity, regressions and missing evidence.",
+    inputSchema: { before: z.uuid(), after: z.uuid() },
+    async handler(a, ctx) {
+      const { runs } = await getRecovery(ctx);
+      const before = runs.find((r) => r.id === a.before),
+        after = runs.find((r) => r.id === a.after);
+      if (!before || !after) throw new Error("Choose two retained runs on this router.");
+      return JSON.stringify(compareRuns(before, after));
+    },
+  }),
+
   defineTool({
     name: "get_recovery_lab",
     title: "Read Recovery Lab",

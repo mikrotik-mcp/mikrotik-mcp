@@ -1,3 +1,4 @@
+import { REQUIRED_CHECKS } from "../automation/clab";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { Cmd } from "../core/routeros";
@@ -10,13 +11,7 @@ export const recoveryInput = z.object({
   version: rosVersion,
   mode: z.enum(["restore", "upgrade"]).default("restore"),
 });
-export const REQUIRED_CHECKS = [
-  "authenticated-boot",
-  "import",
-  "configuration-readback",
-  "reboot-persistence",
-  "isolation",
-] as const;
+export { REQUIRED_CHECKS };
 export const capabilitiesSchema = z.object({
   protocol: z.literal("mikrotik-recovery/v1"),
   runnerId: z.string().regex(/^[a-zA-Z0-9_.-]{1,80}$/),

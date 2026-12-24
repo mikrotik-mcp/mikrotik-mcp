@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "export_lab_config",
+  "type": "object",
+  "properties": {
+    "config_text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200000
+    }
+  },
+  "required": ["config_text"],
+  "additionalProperties": false
+}

@@ -5,12 +5,51 @@ description: "Isolated CHR rehearsal orchestration with immutable snapshot subse
 
 ## Tools
 
+- [Export a Containerlab CHR topology](#generate_lab_topology)
+- [Extract portable rehearsal commands](#export_lab_config)
+- [Compare CHR rehearsal results](#compare_lab_results)
 - [Read Recovery Lab](#get_recovery_lab)
 - [Inspect Recovery Lab Inputs](#recovery_lab_inventory)
 - [Prepare Isolated Recovery Rehearsal](#prepare_recovery_lab)
 - [Start Approved Recovery Rehearsal](#start_recovery_lab)
 - [Read Recovery Runner Evidence](#poll_recovery_lab)
 - [Destroy Owned Disposable Lab](#destroy_recovery_lab)
+
+## generate_lab_topology
+
+**Export a Containerlab CHR topology** · Risk: **read**
+
+Generate a JSON-compatible YAML topology for a trusted tagged CHR image. Full physical graph, no IP or failure configuration. No VM launch.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                          |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nodes`   | Yes      | `{"minItems":2,"maxItems":32,"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}}`                                                                                                                                                          |
+| `links`   | Yes      | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"},"to":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}},"required":["from","to"],"additionalProperties":false}}` |
+| `exit`    | Yes      | `{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}`                                                                                                                                                                                                              |
+| `failed`  | Yes      | `{"default":[],"maxItems":32,"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}}`                                                                                                                                                          |
+| `name`    | Yes      | `{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}`                                                                                                                                                                                                              |
+| `image`   | Yes      | `{"type":"string","maxLength":200,"pattern":"^[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][a-zA-Z0-9_.-]*$"}`                                                                                                                                                                 |
+
+## export_lab_config
+
+**Extract portable rehearsal commands** · Risk: **read**
+
+Generate the same additive subset as Recovery Lab from sanitized RouterOS export text. Inspect coverage. Does not send or execute commands.
+
+| Parameter     | Required | Definition                                           |
+| ------------- | -------- | ---------------------------------------------------- |
+| `config_text` | Yes      | `{"type":"string","minLength":1,"maxLength":200000}` |
+
+## compare_lab_results
+
+**Compare CHR rehearsal results** · Risk: **read**
+
+Compare two local Recovery Lab runs for one device, including command identity, regressions and missing evidence.
+
+| Parameter | Required | Definition                                                                                                                                                                                                               |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `before`  | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
+| `after`   | Yes      | `{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\|00000000-0000-0000-0000-000000000000\|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}` |
 
 ## get_recovery_lab
 

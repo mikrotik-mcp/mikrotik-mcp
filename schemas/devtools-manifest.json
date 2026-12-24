@@ -176,6 +176,9 @@
       "description": "Isolated CHR rehearsal orchestration with immutable snapshot subsets, coverage and verified runner evidence.",
       "alwaysOn": false,
       "tools": [
+        "generate_lab_topology",
+        "export_lab_config",
+        "compare_lab_results",
         "get_recovery_lab",
         "recovery_lab_inventory",
         "prepare_recovery_lab",
@@ -3646,6 +3649,30 @@
     {
       "name": "plan_ip_allocation",
       "module": "automation-studio",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "generate_lab_topology",
+      "module": "recovery-lab",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "export_lab_config",
+      "module": "recovery-lab",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "compare_lab_results",
+      "module": "recovery-lab",
       "group": "System & Ops",
       "noDevice": false,
       "requires": null,
