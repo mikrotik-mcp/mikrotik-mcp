@@ -98,6 +98,25 @@ const routeros = {
   ],
   repository: {
     ...grammar.repository,
+    // The upstream grammar treats each numbered print row as one opaque token.
+    "output-lines": {
+      patterns: [
+        {
+          begin: "^[ \\t]*(?:(\\d+)[ \\t]+)?(?:([A-Z][A-Za-z]*\\+?)[ \\t]+)?(?=[.a-zA-Z][\\w.-]*=)",
+          beginCaptures: {
+            1: { name: "constant.numeric.routeros" },
+            2: { name: "keyword.control.routeros" },
+          },
+          end: "$",
+          patterns: [
+            { match: "[.a-zA-Z][\\w.-]*(?==)", name: "support.type.property-name.routeros" },
+            { match: "=", name: "punctuation.separator.routeros" },
+            { include: "#value" },
+          ],
+        },
+        ...grammar.repository["output-lines"].patterns,
+      ],
+    },
     value: {
       patterns: [
         { begin: '(?<=config-string=)"(?=[ \\t]*$)', end: '"', patterns: embedded },
