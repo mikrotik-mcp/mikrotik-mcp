@@ -32,6 +32,10 @@ Use `get_flight_recorder` for flows and revision (default 0), `preview_event_wor
 
 ## Parse output
 
+Choose Interfaces, Routes or DHCP leases to preview a highlighted example command. **Load example** replaces both editors. **Undo load example** restores the previous input and query. The command can be copied but is never run by the parser.
+
+Use the arrows on **Field map** to inspect values from different input records. Select fields to update the JSON query and result columns together. Switch to **JSON** to copy structured rows. The table search only filters the visible table. To filter the exported rows, add a `where` condition to the query.
+
 Paste sanitized RouterOS print output and a JSON query into Parse output. Reuse the query with `parse_routeros_output` or `read_fleet`. For example, `{"select":["name","mtu"],"where":[{"field":"mtu","op":"gt","value":"1450"}]}` projects two columns after filtering. The dashboard parses locally. Remove sensitive fields before sending any text to MCP.
 
 ## Fleet waves
