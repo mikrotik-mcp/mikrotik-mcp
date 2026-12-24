@@ -1,8 +1,20 @@
+import { analyzeFailure, topology } from "../automation/topology";
 import { extract, extraction } from "../automation/extract";
 import { defineTool, READ } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { planAddresses, ipamInput } from "../automation/ipam";
 export const automationTools: ToolModule = [
+  defineTool({
+    name: "analyze_failure_impact",
+    title: "Rehearse network failures",
+    description:
+      "Trace ordered directed next hops toward a declared exit before and after specified node outages. Detect loops, stranded nodes and changed paths. Offline topology model only, no protocol convergence or firewall inference.",
+    annotations: READ,
+    inputSchema: topology.shape,
+    handler(a) {
+      return JSON.stringify(analyzeFailure(a));
+    },
+  }),
   defineTool({
     name: "parse_routeros_output",
     title: "Extract structured RouterOS rows",

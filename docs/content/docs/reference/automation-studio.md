@@ -5,8 +5,22 @@ description: "Address planning, network validation and incident workflows."
 
 ## Tools
 
+- [Rehearse network failures](#analyze_failure_impact)
 - [Extract structured RouterOS rows](#parse_routeros_output)
 - [Reconcile IPv4 space](#plan_ip_allocation)
+
+## analyze_failure_impact
+
+**Rehearse network failures** · Risk: **read**
+
+Trace ordered directed next hops toward a declared exit before and after specified node outages. Detect loops, stranded nodes and changed paths. Offline topology model only, no protocol convergence or firewall inference.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                          |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nodes`   | Yes      | `{"minItems":2,"maxItems":32,"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}}`                                                                                                                                                          |
+| `links`   | Yes      | `{"minItems":1,"maxItems":128,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"},"to":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}},"required":["from","to"],"additionalProperties":false}}` |
+| `exit`    | Yes      | `{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}`                                                                                                                                                                                                              |
+| `failed`  | Yes      | `{"default":[],"maxItems":32,"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,30}$"}}`                                                                                                                                                          |
 
 ## parse_routeros_output
 
