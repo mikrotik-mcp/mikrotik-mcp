@@ -195,6 +195,15 @@ describe("service routing lifecycle", () => {
       createRouting({ ...input, domain: "*.example.com", dnsLearningConfirmed: true }, ctx),
     ).rejects.toThrow(/must match/);
   });
+  it("leaves unprobed manual switches on the ordinary preview path", async () => {
+    const p = await createRouting({ ...input, target: undefined, domain: "example.com" }, ctx);
+    for (const table of ["main", "warp"]) {
+      const plan = await previewRouting(p.id, table, false, ctx);
+      const applied = await applyRouting(p.id, plan.plan!.id, true, ctx);
+      expect(applied.activeTable).toBe(table);
+      expect(applied.rollback).toBeUndefined();
+    }
+  });
   it("previews and verifies a wildcard DNS learner without broadening DNS settings", async () => {
     const p = await createRouting(
       { ...input, target: undefined, domain: "*.example.com", dnsLearningConfirmed: true },

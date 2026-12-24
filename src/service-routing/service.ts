@@ -404,7 +404,11 @@ async function apply(
     policy.state = plan.remove ? "removed" : "active";
     policy.activeTable = plan.remove ? undefined : plan.table;
     policy.rollback =
-      previous && previous !== policy.activeTable && policy.activeTable && !guard?.rollback
+      policy.target &&
+      previous &&
+      previous !== policy.activeTable &&
+      policy.activeTable &&
+      !guard?.rollback
         ? {
             id: randomUUID(),
             previous,
