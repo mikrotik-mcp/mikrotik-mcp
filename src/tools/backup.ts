@@ -4,11 +4,13 @@
  * Covers creating/restoring system backups, generating configuration exports,
  * importing scripts, and moving files on and off the device filesystem.
  */
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { z } from "zod";
 import { redactSecrets } from "../utils";
 import { checkDiskSpace } from "../backups/disk-check";
 import { backupDir, writeBinaryBackup, writeBackup } from "../backups/vault";
 import {
+  withDeviceSftp,
   downloadFileFromDevice,
   executeMikrotikCommand,
   uploadFileToDevice,
@@ -74,9 +76,15 @@ export const backupTools: ToolModule = [
       name_filter: z.string().min(1).optional().describe("RouterOS name regex, e.g. home-socks5"),
     },
     async handler(a, ctx) {
-      const cmd = new Cmd("/file print").set("proplist", "name,type,size");
+      const legacy = await isRouterOS6(ctx);
+      const cmd = legacy
+        ? new Cmd("/file print as-value")
+        : new Cmd("/file print").set("proplist", "name,type,size");
       if (a.name_filter) cmd.raw(`where name~${quoted(a.name_filter)}`);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      const result = await executeMikrotikCommand(
+        legacy ? legacyPrint(cmd.build(), "name,type,size") : cmd.build(),
+        ctx,
+      );
       if (looksLikeError(result)) return { text: result, isError: true };
       return isEmpty(result) ? "No files matched." : `FILES:\n\n${result}`;
     },
@@ -623,7 +631,15 @@ export const backupTools: ToolModule = [
       // RouterOS 7.16 replaced creation-time with last-modified.
       let result: string;
       try {
-        result = await executeMikrotikCommand(metadata("last-modified"), ctx);
+        result = await executeMikrotikCommand(
+          (await isRouterOS6(ctx))
+            ? legacyPrint(
+                new Cmd("/file print as-value where").set("name", a.filename).build(),
+                "name,type,size,creation-time",
+              )
+            : metadata("last-modified"),
+          ctx,
+        );
       } catch (error) {
         if (!/input does not match any value of value-name/i.test(String(error))) throw error;
         result = "input does not match any value of value-name";
@@ -655,10 +671,20 @@ export const backupTools: ToolModule = [
       const count = new Cmd("/file print count-only where").set("name", name).build();
       if ((await executeMikrotikCommand(count, ctx)).trim() !== "0")
         return "Error: Path already exists or could not be checked.";
-      const result = await executeMikrotikCommand(
-        new Cmd("/file add").set("name", name).set("type", type).build(),
-        ctx,
-      );
+      const result =
+        type === "directory" && (await isRouterOS6(ctx))
+          ? await withDeviceSftp(
+              resolveDeviceName(ctx.device),
+              "write",
+              (sftp) =>
+                new Promise<string>((resolve, reject) =>
+                  sftp.mkdir(name, (err) => (err ? reject(err) : resolve(""))),
+                ),
+            )
+          : await executeMikrotikCommand(
+              new Cmd("/file add").set("name", name).set("type", type).build(),
+              ctx,
+            );
       if (looksLikeError(result)) return "Error: RouterOS rejected file creation.";
       if ((await executeMikrotikCommand(count, ctx)).trim() !== "1")
         return "Error: Creation could not be verified. Check list_files before retrying.";
@@ -702,7 +728,17 @@ export const backupTools: ToolModule = [
       const cmd = new Cmd(copy ? "/file copy" : "/file set")
         .set(copy ? "number" : "numbers", a.source)
         .set("name", a.destination);
-      const raw = await executeMikrotikCommand(cmd.build(), ctx);
+      const raw =
+        !copy && (await isRouterOS6(ctx))
+          ? await withDeviceSftp(
+              resolveDeviceName(ctx.device),
+              "write",
+              (sftp) =>
+                new Promise<string>((resolve, reject) =>
+                  sftp.rename(a.source, a.destination, (err) => (err ? reject(err) : resolve(""))),
+                ),
+            )
+          : await executeMikrotikCommand(cmd.build(), ctx);
       if (
         looksLikeError(raw) ||
         (await count(a.destination, true)) !== "1" ||
@@ -760,7 +796,15 @@ export const backupTools: ToolModule = [
             .set("chunk-size", a.bytes ?? 1024);
         else cmd.set("number", a.filename).set("n", a.lines ?? 10);
       }
-      let result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
+      const legacy = chunk && (await isRouterOS6(ctx));
+      const offset = a.offset ?? 0;
+      const file = new Cmd("/file find where").set("name", a.filename).build();
+      const request = legacy
+        ? new Cmd(
+            `:local f [${file}]; :if ([/file get $f size]>4095) do={ :error "File exceeds RouterOS 6 preview limit" }; :put [:pick [/file get $f contents] ${offset} ${offset + (a.bytes ?? 1024)}]`,
+          ).build()
+        : cmd.build();
+      let result = await executeMikrotikCommand(request, ctx, { maxMs: 10000 });
       let omitted = false;
       if (tree && commandUnsupported(result) && result.includes("recursive-print")) {
         // CHR 7.25.3 lists nested paths through /file print. Bound the fallback

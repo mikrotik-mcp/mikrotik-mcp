@@ -1,4 +1,5 @@
 /** Bridge L2 Filter, NAT, and Multicast Database — `/interface bridge filter|nat|mdb`. */
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -125,8 +126,9 @@ export const bridgeFirewallTools: ToolModule = [
       if (a.action_filter) filters.push(`action=${quoteValue(a.action_filter)}`);
       if (a.comment_filter) filters.push(`comment~${quoted(a.comment_filter)}`);
       const showIds = a.show_ids ? " show-ids" : "";
+      const cmd = `/interface bridge filter print detail${showIds}${whereClause(filters)}`;
       const result = await executeMikrotikCommand(
-        `/interface bridge filter print detail${showIds}${whereClause(filters)}`,
+        showIds && (await isRouterOS6(ctx)) ? legacyPrint(cmd) : cmd,
         ctx,
       );
       return isEmpty(result)
@@ -309,8 +311,9 @@ export const bridgeFirewallTools: ToolModule = [
       if (a.chain_filter) filters.push(`chain=${quoteValue(a.chain_filter)}`);
       if (a.comment_filter) filters.push(`comment~${quoted(a.comment_filter)}`);
       const showIds = a.show_ids ? " show-ids" : "";
+      const cmd = `/interface bridge nat print detail${showIds}${whereClause(filters)}`;
       const result = await executeMikrotikCommand(
-        `/interface bridge nat print detail${showIds}${whereClause(filters)}`,
+        showIds && (await isRouterOS6(ctx)) ? legacyPrint(cmd) : cmd,
         ctx,
       );
       return isEmpty(result) ? "No bridge NAT rules found." : `BRIDGE NAT RULES:\n\n${result}`;

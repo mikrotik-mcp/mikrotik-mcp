@@ -5,7 +5,7 @@
  *   1. Validates tool metadata (name, title, non-empty description, valid annotations).
  *   2. Synthesizes a schema-valid input payload directly from its Zod `inputSchema` (handling
  *      enums, numbers with min/max, booleans, arrays, records, unions, and defaults).
- *   3. Executes `tool.handler(parsedArgs, ctx)` against a mocked `executeMikrotikCommand` connector
+ *   3. Leaves CHR-covered handlers to the live suite. For other fixtures, executes `tool.handler(parsedArgs, ctx)` against a mocked `executeMikrotikCommand` connector
  *      (for RouterOS tools) and verifies it returns a non-empty string without throwing an unhandled
  *      runtime error, and that every emitted RouterOS command starts with a valid `/` or `:` prefix
  *      and contains no `undefined` or `[object Object]` serialization leaks.
@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
+import { liveToolNames } from "./chr-cases";
 import { moduleCatalog } from "../src/tools/index";
 
 const command = vi.hoisted(() => vi.fn());
@@ -210,6 +211,7 @@ afterEach(() => {
   expect(unexpectedFetch).not.toHaveBeenCalled();
 });
 
+const live = liveToolNames(new Set(moduleCatalog.flatMap((m) => m.tools.map((t) => t.name))));
 describe("All registered MCP tools — contract & handler execution suite", () => {
   for (const mod of moduleCatalog) {
     describe(`[${mod.slug}] ${mod.label}`, () => {
@@ -222,7 +224,7 @@ describe("All registered MCP tools — contract & handler execution suite", () =
       }
 
       for (const tool of mod.tools) {
-        test(`${tool.name}: metadata, schema & safe command execution`, async () => {
+        test(`${tool.name}: metadata, schema and offline contracts`, async () => {
           expect(tool.name).toMatch(/^[a-z0-9_]+$/);
           expect(tool.title.length).toBeGreaterThan(2);
           expect(tool.description.length).toBeGreaterThan(10);
@@ -280,7 +282,7 @@ describe("All registered MCP tools — contract & handler execution suite", () =
           }
 
           const args = buildValidArgs(tool.inputSchema);
-          if (NON_ROUTEROS_SLUGS.has(mod.slug)) {
+          if (live.has(tool.name) || NON_ROUTEROS_SLUGS.has(mod.slug)) {
             // Host-side/stateful modules are exercised by their dedicated specs; validate schema metadata here.
             if (tool.inputSchema) {
               expect(Object.keys(tool.inputSchema).length).toBeGreaterThanOrEqual(0);
@@ -446,10 +448,18 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
     .split(/\s+/),
 )("%s reports a rejected command and stops before read-back", async (name) => {
   command.mockImplementation(async (cmd: string) =>
-    cmd.includes("count-only") ? "1" : "failure: denied",
+    cmd.includes("count-only")
+      ? "1"
+      : cmd.startsWith(":foreach i in=[/")
+        ? "*1\n*2"
+        : "failure: denied",
   );
   expect(await reply(name)).toMatch(/^(Failed|Error:)/);
-  expect(command.mock.calls.filter(([cmd]) => !cmd.includes("count-only"))).toHaveLength(1);
+  expect(
+    command.mock.calls.filter(
+      ([cmd]) => !cmd.includes("count-only") && !cmd.startsWith(":foreach i in=[/"),
+    ),
+  ).toHaveLength(1);
 });
 
 test.each(

@@ -1,4 +1,5 @@
 /** RIP — `/routing rip` (instance, interface-template, static-neighbor, neighbor) — RouterOS v7. */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -30,7 +31,10 @@ export const routingRipTools: ToolModule = [
       "config, and enabled/disabled state. Requires RouterOS v7 with the routing package.",
     async handler(_a, ctx) {
       ctx.info("Listing RIP instances");
-      const result = await executeMikrotikCommand("/routing rip instance print detail", ctx);
+      const result = await executeMikrotikCommand(
+        (await isRouterOS6(ctx)) ? "/routing rip print" : "/routing rip instance print detail",
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No RIP instances found." : `RIP INSTANCES:\n\n${result}`;
     },
@@ -172,7 +176,9 @@ export const routingRipTools: ToolModule = [
     async handler(_a, ctx) {
       ctx.info("Listing RIP interface templates");
       const result = await executeMikrotikCommand(
-        "/routing rip interface-template print detail",
+        (await isRouterOS6(ctx))
+          ? "/routing rip interface print detail"
+          : "/routing rip interface-template print detail",
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -205,9 +211,14 @@ export const routingRipTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding RIP interface template for instance ${a.instance}`);
-      const cmd = new Cmd("/routing rip interface-template add")
-        .set("instance", a.instance)
-        .set("interfaces", a.interfaces)
+      const legacy = await isRouterOS6(ctx);
+      if (legacy && a.instance !== "default")
+        return "Error: RouterOS 6 has only the default instance.";
+      const cmd = new Cmd(
+        legacy ? "/routing rip interface add" : "/routing rip interface-template add",
+      )
+        .opt("instance", legacy ? undefined : a.instance)
+        .set(legacy ? "interface" : "interfaces", a.interfaces)
         .opt("key-chain", a.key_chain)
         .opt("comment", a.comment);
       if (a.passive !== undefined) cmd.bool("passive", a.passive);
@@ -238,7 +249,7 @@ export const routingRipTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Removing RIP interface template ${a.template_id}`);
       const result = await executeMikrotikCommand(
-        `/routing rip interface-template remove ${quoteValue(a.template_id)}`,
+        `${(await isRouterOS6(ctx)) ? "/routing rip interface" : "/routing rip interface-template"} remove ${quoteValue(a.template_id)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -260,7 +271,12 @@ export const routingRipTools: ToolModule = [
       "Returns address, instance, and enabled/disabled state. Requires RouterOS v7 with the routing package.",
     async handler(_a, ctx) {
       ctx.info("Listing RIP static neighbors");
-      const result = await executeMikrotikCommand("/routing rip static-neighbor print detail", ctx);
+      const result = await executeMikrotikCommand(
+        (await isRouterOS6(ctx))
+          ? "/routing rip neighbor print detail"
+          : "/routing rip static-neighbor print detail",
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result)
         ? "No RIP static neighbors found."
@@ -286,9 +302,12 @@ export const routingRipTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding RIP static neighbor ${a.address}`);
-      const cmd = new Cmd("/routing rip static-neighbor add")
+      const legacy = await isRouterOS6(ctx);
+      if (legacy && a.instance && a.instance !== "default")
+        return "Error: RouterOS 6 has only the default instance.";
+      const cmd = new Cmd(legacy ? "/routing rip neighbor add" : "/routing rip static-neighbor add")
         .set("address", a.address)
-        .opt("instance", a.instance)
+        .opt("instance", legacy ? undefined : a.instance)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();
@@ -314,7 +333,7 @@ export const routingRipTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Removing RIP static neighbor ${a.neighbor_id}`);
       const result = await executeMikrotikCommand(
-        `/routing rip static-neighbor remove ${quoteValue(a.neighbor_id)}`,
+        `${(await isRouterOS6(ctx)) ? "/routing rip neighbor" : "/routing rip static-neighbor"} remove ${quoteValue(a.neighbor_id)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;

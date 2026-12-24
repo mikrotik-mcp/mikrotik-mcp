@@ -1,6 +1,7 @@
 /** Fixed read projections from the RouterOS 7.25.3 extra tree and model-specific CLI reference.
  * Keep CLI fields and scope local. Do not select secrets, scripts or payloads.
  */
+import { isRouterOS6, legacyProjection, legacyRows } from "../core/routeros-v6";
 import { z } from "zod";
 import { Cmd, looksLikeError } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
@@ -88,7 +89,14 @@ export const inventoryTools: ToolModule = [
       const command = new Cmd(
         `:do { :local ids [${find}]; :local page [:pick $ids ${a.offset} ${end}]; :local rows [:toarray ""]; :if ([:len $page]>0) do={ :set rows [${read}] }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]}] }`,
       ).build();
-      const raw = await executeMikrotikCommand(command, ctx, { maxMs: 15000 });
+      const legacy = await isRouterOS6(ctx);
+      const keys = [".id", ...fields.split(",")];
+      const request = legacy
+        ? new Cmd(
+            `:local ids [${find}]; :put [:len $ids]; :local page [:pick $ids ${a.offset} ${end}]; :if ([:len $page]>0) do={ :foreach row in=[${base} print as-value from=$page] do={ ${legacyProjection(keys)} } }`,
+          ).build()
+        : command;
+      const raw = await executeMikrotikCommand(request, ctx, { maxMs: 15000 });
       if (raw.trim() === "interrupted")
         return a.menu === "/system/backup/cloud"
           ? "Error: RouterOS interrupted the cloud backup listing. Check cloud service availability and the router license."
@@ -101,7 +109,14 @@ export const inventoryTools: ToolModule = [
             total: z.coerce.number().int().nonnegative(),
             rows: z.array(z.record(z.string(), z.unknown())).max(a.limit),
           })
-          .parse(JSON.parse(raw));
+          .parse(
+            legacy
+              ? {
+                  total: raw.split(/\r?\n/, 1)[0],
+                  rows: legacyRows(raw.replace(/^\d+(?:\r?\n|$)/, ""), keys),
+                }
+              : JSON.parse(raw),
+          );
         const allowed = new Set([".id", ...fields.split(",")]);
         const rows = result.rows.map((row) =>
           Object.fromEntries(Object.entries(row).filter(([k]) => allowed.has(k))),
@@ -141,14 +156,21 @@ export const inventoryTools: ToolModule = [
       const command = new Cmd(
         `:do { :local values [${read}]; :local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($values->$field)]!="nil") do={ :set ($selected->$field) ($values->$field) } }; :put [:serialize to=json options=json.no-string-conversion value=$selected] }`,
       );
-      const raw = await executeMikrotikCommand(command.build(), ctx, { maxMs: 10000 });
+      const legacy = await isRouterOS6(ctx);
+      const raw = await executeMikrotikCommand(
+        legacy
+          ? new Cmd(`:local row [${read}]; ${legacyProjection(fields)}`).build()
+          : command.build(),
+        ctx,
+        { maxMs: 10000 },
+      );
       if (raw.trim() === "interrupted")
         return "Error: RouterOS interrupted this settings read. Check hardware support and router logs.";
       if (looksLikeError(raw))
         return "Error: Settings unavailable. Check router version and privileges.";
       try {
         // RouterOS serializes an empty associative projection as [] on CHR.
-        const decoded: unknown = JSON.parse(raw);
+        const decoded: unknown = legacy ? legacyRows(raw, fields)[0] : JSON.parse(raw);
         if (Array.isArray(decoded) && decoded.length === 0)
           return "Error: No supported settings returned. Check device hardware and installed packages.";
         const result = z.record(z.string(), z.unknown()).parse(decoded);
@@ -177,12 +199,24 @@ export const inventoryTools: ToolModule = [
           ? "/system default-configuration"
           : `/system default-configuration ${view}`;
       const read = new Cmd(`${path} print as-value`).build();
+      const legacy = await isRouterOS6(ctx);
+      const summary = legacy
+        ? ':put ([:len $body] . "," . ($body~"/interface bridge") . "," . ($body~"/ip firewall") . "," . ($body~"/interface wifi") . "," . ($body~"/ip dhcp-server"))'
+        : ':put [:serialize to=json value={"length"=[:len $body];"bridge"=($body~"/interface bridge");"firewall"=($body~"/ip firewall");"wifi"=($body~"/interface wifi");"dhcp"=($body~"/ip dhcp-server")}]';
       const cmd = new Cmd(
-        `:do { :local cfg [${read}]; :local body ""; :foreach k,v in=$cfg do={ :if ([:typeof $v]="str") do={ :set body ($body . $v) } }; :put [:serialize to=json value={"length"=[:len $body];"bridge"=($body~"/interface bridge");"firewall"=($body~"/ip firewall");"wifi"=($body~"/interface wifi");"dhcp"=($body~"/ip dhcp-server")}] }`,
+        `:do { :local cfg [${read}]; :local body ""; :foreach k,v in=$cfg do={ :if ([:typeof $v]="str") do={ :set body ($body . $v) } }; ${summary} }`,
       );
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
       if (!looksLikeError(result)) {
         try {
+          const decoded: unknown = legacy
+            ? Object.fromEntries(
+                ["length", "bridge", "firewall", "wifi", "dhcp"].map((key, i) => [
+                  key,
+                  JSON.parse(result.split(",")[i]!),
+                ]),
+              )
+            : JSON.parse(result);
           const metadata = z
             .object({
               length: z.number().int().nonnegative(),
@@ -191,7 +225,7 @@ export const inventoryTools: ToolModule = [
               wifi: z.boolean(),
               dhcp: z.boolean(),
             })
-            .parse(JSON.parse(result));
+            .parse(decoded);
           return JSON.stringify({ view, ...metadata });
         } catch {
           /* Never expose a malformed response. */
@@ -219,6 +253,15 @@ export const inventoryTools: ToolModule = [
           await executeMikrotikCommand(cmd.raw("count-only").build(), ctx, { maxMs: 10000 })
         ).trim();
         return /^\d+$/.test(count) ? count : { isError: true, text: "Metadata count unavailable." };
+      }
+      if (action.endsWith("/print") && (await isRouterOS6(ctx))) {
+        const keys = fields.split(",");
+        const request = new Cmd(
+          `:local rows [${cmd.build()} as-value]; :foreach row in=[:pick $rows 0 ${limit}] do={ ${legacyProjection(keys)} }`,
+        );
+        return JSON.stringify(
+          legacyRows(await executeMikrotikCommand(request.build(), ctx, { maxMs: 10000 }), keys),
+        );
       }
       cmd.raw("as-value").set("proplist", fields);
       if (action.endsWith("monitor-data")) cmd.raw("once");

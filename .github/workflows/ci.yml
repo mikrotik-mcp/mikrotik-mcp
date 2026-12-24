@@ -11,6 +11,63 @@ permissions:
   contents: read
 
 jobs:
+  routeros:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: "6.49.18"
+            sha256: "35564cf6316db0dc0ba5313d31bca3359675d32a9058e85655f91524b22f3d53"
+          - version: "7.17.2"
+            sha256: "a5b8a4d7c694c548a50f76c389224f224b7cda9432c1af95c1e24525e555b34b"
+    env:
+      CHR_VERSION: ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 26.x
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Verify and extract MikroTik CHR
+        run: |
+          mkdir -p .cache/chr-test
+          cd .cache/chr-test
+          curl --retry 3 --fail --location --proto '=https' --output chr.zip "https://download.mikrotik.com/routeros/$CHR_VERSION/chr-$CHR_VERSION.img.zip"
+          echo '${{ matrix.sha256 }}  chr.zip' | sha256sum --check
+          unzip chr.zip "chr-$CHR_VERSION.img"
+      - name: Verify RouterOS 6 multicast and NTP packages
+        if: matrix.version == '6.49.18'
+        run: |
+          cd .cache/chr-test
+          curl --retry 3 --fail --location --proto '=https' --output packages6.zip "https://download.mikrotik.com/routeros/$CHR_VERSION/all_packages-x86-$CHR_VERSION.zip"
+          echo '62282c17be3c3565c30e8e0314453113ffb527e82ec0ae01aebf45bf5f074d3c  packages6.zip' | sha256sum --check
+          unzip packages6.zip "multicast-$CHR_VERSION.npk" "ntp-$CHR_VERSION.npk"
+      - name: Run MCP against a disposable RouterOS VM
+        env:
+          CHR_CHECK_COVERAGE: "1"
+        run: bun run test:chr
+      - name: Summarize live tool coverage
+        run: |
+          bun scripts/chr-coverage.ts
+          echo "CHR $CHR_VERSION successful tools: $(jq length .cache/chr-test/$CHR_VERSION/exercised.json)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save CHR coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chr-exercised-tools-${{ matrix.version }}
+          path: |
+            .cache/chr-test/${{ matrix.version }}/exercised.json
+            .cache/chr-test/${{ matrix.version }}/coverage.tsv
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
   verify:
     runs-on: ${{ matrix.os }}
     outputs:

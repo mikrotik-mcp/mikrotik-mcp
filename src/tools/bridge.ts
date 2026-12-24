@@ -200,7 +200,10 @@ export const bridgeTools: ToolModule = [
         `/interface bridge print detail where name=${quoted(a.name)}`,
         ctx,
       );
-      return isEmpty(result) ? `Bridge '${a.name}' not found.` : `BRIDGE DETAILS:\n\n${result}`;
+      // CHR prints the flag legend even when no bridge matches.
+      return isEmpty(result.replace(/^\s*Flags:[^\r\n]*/, ""))
+        ? `Bridge '${a.name}' not found.`
+        : `BRIDGE DETAILS:\n\n${result}`;
     },
   }),
 

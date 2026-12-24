@@ -1,11 +1,3 @@
-import {
-  DANGEROUS,
-  WRITE_IDEMPOTENT,
-  WRITE,
-  READ,
-  DESTRUCTIVE,
-  defineTool,
-} from "../core/registry";
 /**
  * Wireless — `/interface wifi` · `/interface wifiwave2` · `/interface wireless` · `/interface wlan`.
  *
@@ -14,6 +6,15 @@ import {
  * around a lot between v6 and v7, so every tool first auto-detects which wireless
  * command path the device speaks before issuing its real command.
  */
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import {
+  DANGEROUS,
+  WRITE_IDEMPOTENT,
+  WRITE,
+  READ,
+  DESTRUCTIVE,
+  defineTool,
+} from "../core/registry";
 import { z } from "zod";
 import { runWifiSurvey } from "../core/wifi-survey";
 import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
@@ -895,7 +896,9 @@ For legacy systems:
       const fields = V7_WIFI.includes(path)
         ? "action,interface,mac-address,disabled,signal-range,comment"
         : "authentication,forwarding,interface,mac-address,disabled,signal-range,comment";
-      const cmd = new Cmd(`${path} access-list print as-value`).set("proplist", `${fields},.id`);
+      const cmd = new Cmd(`${path} access-list print as-value`);
+      const legacy = await isRouterOS6(ctx);
+      if (!legacy) cmd.set("proplist", fields);
       if (a.mac || a.interface)
         cmd
           .raw("where")
@@ -903,7 +906,9 @@ For legacy systems:
           .raw(a.mac && a.interface ? "and" : undefined)
           .opt("interface", a.interface);
       const result = await executeMikrotikCommand(
-        new Cmd(":put").raw(`[${cmd.build()}]`).build(),
+        legacy
+          ? legacyPrint(cmd.build(), `.id,${fields}`)
+          : new Cmd(":put").raw(`[${cmd.build()}]`).build(),
         ctx,
       );
       if (looksLikeError(result)) return "Error: Failed to list wireless access rules.";

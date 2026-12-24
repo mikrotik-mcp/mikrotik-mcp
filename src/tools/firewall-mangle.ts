@@ -16,7 +16,7 @@ import {
   quoted,
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
-import { ruleResolver } from "./_resolve-rule-id";
+import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
 
 const resolveMangleRuleId = ruleResolver("/ip firewall mangle");
@@ -672,11 +672,8 @@ export const firewallMangleTools: ToolModule = [
       const id = await resolveMangleRuleId(a.rule_id, ctx);
       if (!id) return `Mangle rule '${a.rule_id}' not found.`;
 
-      const result = await executeMikrotikCommand(
-        `/ip firewall mangle move ${id} destination=${quoteValue(a.destination)}`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to move mangle rule: ${result}`;
+      const problem = await moveRuleToPosition("/ip firewall mangle", id, a.destination, ctx);
+      if (problem) return problem;
       return `Mangle rule '${a.rule_id}' (${id}) moved to position ${a.destination}.`;
     },
   }),

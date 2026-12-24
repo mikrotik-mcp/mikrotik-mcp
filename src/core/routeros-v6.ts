@@ -1,0 +1,62 @@
+import { getCapabilities } from "./capability-cache";
+import { Cmd, quoted } from "./routeros";
+
+export async function isRouterOS6(ctx: { device?: string }) {
+  try {
+    return (await getCapabilities(ctx.device)).version?.major === 6;
+  } catch {
+    // Unknown versions retain the existing command dialect. The connector
+    // still resolves and authorizes the target before executing anything.
+    return false;
+  }
+}
+
+// Only use with generated print commands and fixed, allowlisted fields.
+// v6 has as-value but no proplist or show-ids. Project on the device so
+// file contents and wireless credentials never cross the SSH channel.
+export function legacyPrint(command: string, fields?: string) {
+  const read = command.replace(
+    /^(\/[a-z0-9 -]+? print)(?: detail| terse)? show-ids(?= |$)/,
+    "$1 as-value",
+  );
+  const projection = fields
+    ?.split(",")
+    .map((key) => {
+      if (!/^[.a-z0-9-]+$/.test(key)) throw new Error("Invalid projection field");
+      return `${quoted(`${key}=`)} . ($row->${quoted(key)})`;
+    })
+    .join(' . ";" . ');
+  return new Cmd(
+    `:foreach row in=[${read}] do={ :put ${projection ? `(${projection})` : "$row"} }`,
+  ).build();
+}
+
+// RouterOS 6 has no :serialize. Length-prefix each value in bytes, including
+// empty fields. Semicolons, quotes and newlines in user data are not separators.
+export function legacyProjection(fields: string[]) {
+  const keys = fields.map(quoted).join(";");
+  return `:foreach k in={${keys}} do={ :local v [:tostr ($row->$k)]; :put ([:len $v] . ":" . $v . ",") }`;
+}
+
+export function legacyRows(output: string, fields: string[]) {
+  if (!fields.length) throw new Error("Missing projection fields");
+  const data = Buffer.from(output);
+  const rows: Record<string, string>[] = [];
+  let pos = 0;
+  while (pos < data.length) {
+    const row: Record<string, string> = {};
+    for (const key of fields) {
+      const colon = data.indexOf(58, pos);
+      const n = data.toString("utf8", pos, colon);
+      if (!/^\d{1,8}$/.test(n)) throw new Error("Invalid RouterOS 6 field length");
+      const end = colon + 1 + Number(n);
+      if (data[end] !== 44) throw new Error("Incomplete RouterOS 6 field");
+      row[key] = data.toString("utf8", colon + 1, end);
+      pos = end + 1;
+      if (data[pos] === 13) pos++;
+      if (data[pos] === 10) pos++;
+    }
+    rows.push(row);
+  }
+  return rows;
+}

@@ -1,4 +1,5 @@
 /** Policy routing rules — `/routing rule` (RouterOS v7). */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -37,12 +38,14 @@ export const routingRuleTools: ToolModule = [
       disabled_only: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/ip route rule" : "/routing rule";
       ctx.info("Listing routing rules");
       const filters: string[] = [];
       if (a.table_filter) filters.push(`table=${quoted(a.table_filter)}`);
       if (a.disabled_only) filters.push("disabled=yes");
       const result = await executeMikrotikCommand(
-        `/routing rule print detail${whereClause(filters)}`,
+        `${menu} print detail${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -63,9 +66,11 @@ export const routingRuleTools: ToolModule = [
       rule_id: z.string().describe('Rule id from list output, e.g. "*3"'),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/ip route rule" : "/routing rule";
       ctx.info(`Getting routing rule: ${a.rule_id}`);
       const result = await executeMikrotikCommand(
-        `/routing rule print detail where .id=${quoteValue(a.rule_id)}`,
+        `${menu} print detail where .id=${quoteValue(a.rule_id)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -103,8 +108,10 @@ export const routingRuleTools: ToolModule = [
         .describe("Insert before this rule id to control ordering"),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/ip route rule" : "/routing rule";
       ctx.info(`Adding routing rule: action=${a.action}, table=${a.table}`);
-      const cmd = new Cmd("/routing rule add")
+      const cmd = new Cmd(`${menu} add`)
         .set("action", a.action)
         .opt("table", a.table)
         .opt("src-address", a.src_address)
@@ -148,8 +155,10 @@ export const routingRuleTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/ip route rule" : "/routing rule";
       ctx.info(`Updating routing rule: ${a.rule_id}`);
-      const base = `/routing rule set ${quoteValue(a.rule_id)}`;
+      const base = `${menu} set ${quoteValue(a.rule_id)}`;
       const cmd = new Cmd(base);
       if (a.action !== undefined) cmd.set("action", a.action);
       const clearable: Array<[string, string | undefined]> = [
@@ -173,7 +182,7 @@ export const routingRuleTools: ToolModule = [
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update routing rule: ${result}`;
       const details = await executeMikrotikCommand(
-        `/routing rule print detail where .id=${quoteValue(a.rule_id)}`,
+        `${menu} print detail where .id=${quoteValue(a.rule_id)}`,
         ctx,
       );
       return `Routing rule updated successfully:\n\n${details}`;
@@ -190,11 +199,10 @@ export const routingRuleTools: ToolModule = [
       "with the routing package. For removing static routes use `remove_route`. Returns a confirmation message on success.",
     inputSchema: { rule_id: z.string().describe('Rule id, e.g. "*3"') },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/ip route rule" : "/routing rule";
       ctx.info(`Removing routing rule: ${a.rule_id}`);
-      const result = await executeMikrotikCommand(
-        `/routing rule remove ${quoteValue(a.rule_id)}`,
-        ctx,
-      );
+      const result = await executeMikrotikCommand(`${menu} remove ${quoteValue(a.rule_id)}`, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to remove routing rule: ${result}`;
       return `Routing rule '${a.rule_id}' removed successfully.`;
@@ -215,9 +223,11 @@ export const routingRuleTools: ToolModule = [
       enabled: z.boolean().describe("true to enable, false to disable"),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/ip route rule" : "/routing rule";
       ctx.info(`Setting routing rule ${a.rule_id} enabled=${a.enabled}`);
       const result = await executeMikrotikCommand(
-        `/routing rule set ${quoteValue(a.rule_id)} disabled=${yesno(!a.enabled)}`,
+        `${menu} set ${quoteValue(a.rule_id)} disabled=${yesno(!a.enabled)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;

@@ -126,7 +126,7 @@ test("lists only selected access fields on modern Wi-Fi with stable IDs", async 
   ).toContain("*AA");
   const cmd = command.mock.calls[1]![0];
   expect(cmd).toContain(
-    "/interface wifi access-list print as-value proplist=action,interface,mac-address,disabled,signal-range,comment,.id",
+    "/interface wifi access-list print as-value proplist=action,interface,mac-address,disabled,signal-range,comment",
   );
   expect(cmd).toContain("where mac-address=AA:BB:CC:DD:EE:FF and interface=wifi1");
 });

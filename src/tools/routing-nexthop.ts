@@ -1,4 +1,5 @@
 /** Resolved routing next-hops — `/routing nexthop` (RouterOS v7, read-only). */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, defineTool } from "../core/registry";
@@ -36,7 +37,7 @@ export const routingNexthopTools: ToolModule = [
       if (a.gateway_filter) filters.push(`gateway~${quoted(a.gateway_filter)}`);
       if (a.active_only) filters.push("active=yes");
       const result = await executeMikrotikCommand(
-        `/routing nexthop print detail${whereClause(filters)}`,
+        `${(await isRouterOS6(ctx)) ? "/ip route nexthop" : "/routing nexthop"} print detail${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -57,10 +58,17 @@ export const routingNexthopTools: ToolModule = [
       "Returns two counts: total next-hops and active next-hops.",
     async handler(_a, ctx) {
       ctx.info("Getting routing next-hop statistics");
-      const total = await executeMikrotikCommand("/routing nexthop print count-only", ctx);
+      const total = await executeMikrotikCommand(
+        (await isRouterOS6(ctx))
+          ? "/ip route nexthop print count-only"
+          : "/routing nexthop print count-only",
+        ctx,
+      );
       if (commandUnsupported(total)) return UNSUPPORTED;
       const active = await executeMikrotikCommand(
-        "/routing nexthop print count-only where active=yes",
+        (await isRouterOS6(ctx))
+          ? "/ip route nexthop print count-only where active=yes"
+          : "/routing nexthop print count-only where active=yes",
         ctx,
       );
       return `ROUTING NEXT-HOP STATISTICS:\n\nTotal next-hops: ${total.trim()}\nActive next-hops: ${active.trim()}`;

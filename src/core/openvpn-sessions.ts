@@ -1,3 +1,4 @@
+import { isRouterOS6, legacyProjection, legacyRows } from "./routeros-v6";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { Cmd, quoteValue, looksLikeError } from "./routeros";
@@ -56,14 +57,30 @@ function access(ctx: ToolContext, write = false) {
 }
 
 /** Bounded, one-shot read; stringify time/session-id before JSON to avoid epoch-time coercion. */
-export function openVpnSessionsCommand(): string {
+const sessionFields = [
+  ".id",
+  "name",
+  "service",
+  "address",
+  "caller-id",
+  "session-id",
+  "uptime",
+  "encoding",
+  "radius",
+  "rx-byte",
+  "tx-byte",
+];
+export function openVpnSessionsCommand(legacy = false): string {
   const find = new Cmd("/ppp active find where").set("service", "ovpn").build();
   const read = new Cmd("/ppp active print")
     .raw("detail as-value")
     .raw("where")
     .set("service", "ovpn")
     .build();
-  return `{ :if ([:len [${find}]] > ${SESSION_LIMIT}) do={ :error "OpenVPN session limit exceeded" }; :local stats [/interface print stats as-value where dynamic=yes]; :local rows [:toarray ""]; :foreach row in=[${read}] do={ :local target ("<ovpn-" . ($row->"name") . ">"); :foreach iface in=$stats do={ :if (($iface->"name") = $target) do={ :set ($row->"rx-byte") ($iface->"rx-byte"); :set ($row->"tx-byte") ($iface->"tx-byte") } }; :set ($row->"uptime") [:tostr ($row->"uptime")]; :set ($row->"session-id") [:tostr ($row->"session-id")]; :set ($rows->[:len $rows]) $row }; :put [:serialize to=json options=json.no-string-conversion value=$rows] }`;
+  const emit = legacy
+    ? `:foreach row in=$rows do={ ${legacyProjection(sessionFields)} }`
+    : ":put [:serialize to=json options=json.no-string-conversion value=$rows]";
+  return `{ :if ([:len [${find}]] > ${SESSION_LIMIT}) do={ :error "OpenVPN session limit exceeded" }; :local stats [/interface print stats as-value where dynamic=yes]; :local rows [:toarray ""]; :foreach row in=[${read}] do={ :local target ("<ovpn-" . ($row->"name") . ">"); :foreach iface in=$stats do={ :if (($iface->"name") = $target) do={ :set ($row->"rx-byte") ($iface->"rx-byte"); :set ($row->"tx-byte") ($iface->"tx-byte") } }; :set ($row->"uptime") [:tostr ($row->"uptime")]; :set ($row->"session-id") [:tostr ($row->"session-id")]; :set ($rows->[:len $rows]) $row }; ${emit} }`;
 }
 
 /** Dynamic OpenVPN interface TX/RX counters are client download/upload. */
@@ -138,8 +155,13 @@ export function parseOpenVpnSessions(output: string): OpenVpnSession[] {
 }
 
 async function read(ctx: ToolContext) {
-  const output = await executeMikrotikCommand(openVpnSessionsCommand(), ctx, { maxMs: 10_000 });
-  return parseOpenVpnSessions(output);
+  const legacy = await isRouterOS6(ctx);
+  const output = await executeMikrotikCommand(
+    legacy ? openVpnSessionsCommand(true) : openVpnSessionsCommand(),
+    ctx,
+    { maxMs: 10_000 },
+  );
+  return parseOpenVpnSessions(legacy ? JSON.stringify(legacyRows(output, sessionFields)) : output);
 }
 
 export async function listOpenVpnSessions(ctx: ToolContext): Promise<OpenVpnSnapshot> {

@@ -1,4 +1,5 @@
 /** Scheduler & scripts — `/system scheduler` and `/system script`. */
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { readScriptField } from "./_script-source";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -572,10 +573,10 @@ export const schedulerTools: ToolModule = [
       "List live /system script job instances and their stable .id, owner, script name, policy and start time. Filters by exact script or owner. Does not read script source. Use list_scripts for stored definitions.",
     inputSchema: { script: z.string().min(1).optional(), owner: z.string().min(1).optional() },
     async handler(a, ctx) {
-      const query = new Cmd("/system script job print as-value").set(
-        "proplist",
-        "script,owner,started,policy",
-      );
+      const query = new Cmd("/system script job print as-value");
+      const fields = "script,owner,started,policy";
+      const legacy = await isRouterOS6(ctx);
+      if (!legacy) query.set("proplist", fields);
       if (a.script || a.owner)
         query
           .raw("where")
@@ -583,7 +584,9 @@ export const schedulerTools: ToolModule = [
           .raw(a.script && a.owner ? "and" : undefined)
           .opt("owner", a.owner);
       const result = await executeMikrotikCommand(
-        new Cmd(`:foreach row in=[${query.build()}] do={:put $row}`).build(),
+        legacy
+          ? legacyPrint(query.build(), fields)
+          : new Cmd(`:foreach row in=[${query.build()}] do={:put $row}`).build(),
         ctx,
       );
       if (looksLikeError(result)) return "Error: Failed to list script jobs.";

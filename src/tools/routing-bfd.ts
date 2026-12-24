@@ -1,4 +1,5 @@
 /** Bidirectional Forwarding Detection — `/routing bfd` (RouterOS v7). */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -30,8 +31,10 @@ export const routingBfdTools: ToolModule = [
       "Requires RouterOS v7 with the routing package. To see live BFD neighbor state use `list_bfd_sessions`. " +
       "Returns all configuration entries with full detail.",
     async handler(_a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/routing bfd interface" : "/routing bfd configuration";
       ctx.info("Listing BFD configurations");
-      const result = await executeMikrotikCommand("/routing bfd configuration print detail", ctx);
+      const result = await executeMikrotikCommand(`${menu} print detail`, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No BFD configurations found." : `BFD CONFIGURATIONS:\n\n${result}`;
     },
@@ -65,9 +68,11 @@ export const routingBfdTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/routing bfd interface" : "/routing bfd configuration";
       ctx.info(`Adding BFD configuration for ${a.interfaces}`);
-      const cmd = new Cmd("/routing bfd configuration add")
-        .set("interfaces", a.interfaces)
+      const cmd = new Cmd(`${menu} add`)
+        .set(legacy ? "interface" : "interfaces", a.interfaces)
         .opt("vrf", a.vrf)
         .opt("min-rx", a.min_rx)
         .opt("min-tx", a.min_tx)
@@ -107,10 +112,12 @@ export const routingBfdTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/routing bfd interface" : "/routing bfd configuration";
       ctx.info(`Updating BFD configuration ${a.config_id}`);
-      const base = `/routing bfd configuration set ${quoteValue(a.config_id)}`;
+      const base = `${menu} set ${quoteValue(a.config_id)}`;
       const cmd = new Cmd(base)
-        .opt("interfaces", a.interfaces)
+        .opt(legacy ? "interface" : "interfaces", a.interfaces)
         .opt("vrf", a.vrf)
         .opt("min-rx", a.min_rx)
         .opt("min-tx", a.min_tx)
@@ -126,7 +133,7 @@ export const routingBfdTools: ToolModule = [
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update BFD configuration: ${result}`;
       const details = await executeMikrotikCommand(
-        `/routing bfd configuration print detail where .id=${quoteValue(a.config_id)}`,
+        `${menu} print detail where .id=${quoteValue(a.config_id)}`,
         ctx,
       );
       return `BFD configuration updated successfully:\n\n${details}`;
@@ -145,11 +152,10 @@ export const routingBfdTools: ToolModule = [
       config_id: z.string().describe('Configuration id, e.g. "*1"'),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/routing bfd interface" : "/routing bfd configuration";
       ctx.info(`Removing BFD configuration ${a.config_id}`);
-      const result = await executeMikrotikCommand(
-        `/routing bfd configuration remove ${quoteValue(a.config_id)}`,
-        ctx,
-      );
+      const result = await executeMikrotikCommand(`${menu} remove ${quoteValue(a.config_id)}`, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to remove BFD configuration: ${result}`;
       return `BFD configuration '${a.config_id}' removed successfully.`;
@@ -170,9 +176,11 @@ export const routingBfdTools: ToolModule = [
       enabled: z.boolean(),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/routing bfd interface" : "/routing bfd configuration";
       ctx.info(`Setting BFD configuration ${a.config_id} enabled=${a.enabled}`);
       const result = await executeMikrotikCommand(
-        `/routing bfd configuration set ${quoteValue(a.config_id)} disabled=${yesno(!a.enabled)}`,
+        `${menu} set ${quoteValue(a.config_id)} disabled=${yesno(!a.enabled)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -200,7 +208,7 @@ export const routingBfdTools: ToolModule = [
       const filters: string[] = [];
       if (a.up_only) filters.push("status=up");
       const result = await executeMikrotikCommand(
-        `/routing bfd session print detail${whereClause(filters)}`,
+        `${(await isRouterOS6(ctx)) ? "/routing bfd neighbor" : "/routing bfd session"} print detail${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;

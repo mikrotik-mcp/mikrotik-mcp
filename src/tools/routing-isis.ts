@@ -163,7 +163,7 @@ export const routingIsisTools: ToolModule = [
         .set("instance", a.instance)
         .set("interfaces", a.interfaces)
         .opt("levels", a.levels)
-        .bool("passive", a.passive)
+        .flag("passive", a.passive)
         .opt("hello-interval", a.hello_interval)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)

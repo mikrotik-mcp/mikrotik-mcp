@@ -18,7 +18,7 @@
  * the value is not a syntactically valid RouterOS id.
  */
 import { executeMikrotikCommand } from "../core/connector";
-import { isEmpty, parseItemId } from "../core/routeros";
+import { isEmpty, parseItemId, Cmd, looksLikeError } from "../core/routeros";
 import type { ToolContext } from "../core/context";
 
 export { parseItemId } from "../core/routeros";
@@ -84,4 +84,24 @@ export function notFoundMessage(what: string, id: string, listTool: string): str
     ? ""
     : ` '${id}' is not a valid reference — pass the \`.id\` from ${listTool} (e.g. "*1F") or a bare row position (e.g. "3").`;
   return `${what} '${id}' not found.${shape}`;
+}
+
+// RouterOS moves before a stable item ID. Omitting that ID moves to the end.
+export async function moveRuleToPosition(
+  scope: string,
+  id: string,
+  destination: number,
+  ctx: ToolContext,
+): Promise<string | undefined> {
+  const before = await listItemIds(scope, ctx);
+  if (!before.includes(id)) return "Error: Source rule disappeared before move.";
+  if (!Number.isInteger(destination) || destination < 0 || destination >= before.length)
+    return "Error: Destination position is out of range.";
+  if (before[destination] === id) return "NO CHANGE: Rule is already at the requested position.";
+  const target = before.filter((item) => item !== id)[destination];
+  const cmd = new Cmd(`${scope} move`).raw(id).raw(target);
+  const result = await executeMikrotikCommand(cmd.build(), ctx);
+  if (looksLikeError(result)) return `Failed to move rule: ${result}`;
+  if ((await listItemIds(scope, ctx))[destination] !== id)
+    return "Error: Rule position could not be verified after move. Check the current order before retrying.";
 }

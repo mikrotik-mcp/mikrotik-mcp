@@ -1,4 +1,5 @@
 /** MPLS & LDP & Traffic Engineering — `/mpls`. */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -82,7 +83,10 @@ export const mplsTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Listing MPLS LDP status");
-      const instances = await executeMikrotikCommand("/mpls ldp print detail", ctx);
+      const instances = await executeMikrotikCommand(
+        (await isRouterOS6(ctx)) ? "/mpls ldp print" : "/mpls ldp print detail",
+        ctx,
+      );
       const ifaces = await executeMikrotikCommand("/mpls ldp interface print detail", ctx);
       const parts = [
         `MPLS LDP INSTANCES:\n\n${isEmpty(instances) ? "(none)" : instances}`,
@@ -124,7 +128,10 @@ export const mplsTools: ToolModule = [
         .build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create MPLS LDP instance: ${result}`;
-      const details = await executeMikrotikCommand("/mpls ldp print detail", ctx);
+      const details = await executeMikrotikCommand(
+        (await isRouterOS6(ctx)) ? "/mpls ldp print" : "/mpls ldp print detail",
+        ctx,
+      );
       return `MPLS LDP instance created successfully:\n\n${details}`;
     },
   }),
@@ -227,7 +234,8 @@ export const mplsTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Updating /mpls settings");
-      const base = "/mpls settings set";
+      const menu = (await isRouterOS6(ctx)) ? "/mpls" : "/mpls settings";
+      const base = `${menu} set`;
       const cmd = new Cmd(base)
         .opt("dynamic-label-range", a.dynamic_label_range)
         .bool("propagate-ttl", a.propagate_ttl)
@@ -237,7 +245,7 @@ export const mplsTools: ToolModule = [
       if (cmd === base) return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update MPLS settings: ${result}`;
-      const details = await executeMikrotikCommand("/mpls settings print", ctx);
+      const details = await executeMikrotikCommand(`${menu} print`, ctx);
       return `MPLS settings updated successfully:\n\n${details}`;
     },
   }),

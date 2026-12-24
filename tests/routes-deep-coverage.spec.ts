@@ -112,17 +112,13 @@ test("check_route_path does not send `/ip route check` when the version probe fa
   expect(issued().some((text) => text.includes("route check"))).toBe(false);
 });
 
-test("check_route_path uses `/ip route check` on v6 and falls back when it is unsupported", async () => {
+test("v6 route lookup uses a bounded query with a routing mark", async () => {
   caps.mockResolvedValue({ version: { major: 6 } });
-  command.mockResolvedValueOnce("status: ok\ninterface: ether1\nnexthop: 10.0.0.1");
-  expect(await run("check_route_path", { destination: "8.8.8.8" })).toContain("nexthop: 10.0.0.1");
-  expect(issued()).toEqual(["/ip route check 8.8.8.8"]);
-  command
-    .mockReset()
-    .mockResolvedValueOnce("bad command name check")
-    .mockResolvedValueOnce("*A dst-address=0.0.0.0/0 active=yes");
-  await run("check_route_path", { destination: "8.8.8.8" });
-  expect(issued()[1]).toBe("/ip route print detail where 8.8.8.8 in dst-address active=yes");
+  command.mockResolvedValueOnce("dst-address=0.0.0.0/0 active=yes");
+  await run("check_route_path", { destination: "8.8.8.8", routing_table: "vpn" });
+  expect(issued()).toEqual([
+    "/ip route print detail where 8.8.8.8 in dst-address active=yes routing-mark=vpn",
+  ]);
 });
 
 test("route cache uses the v7 fallback only when the v6 command is unsupported", async () => {

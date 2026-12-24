@@ -15,7 +15,7 @@ import {
   quoted,
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
-import { ruleResolver } from "./_resolve-rule-id";
+import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
 
 const resolveNatRuleId = ruleResolver("/ip firewall nat");
@@ -180,8 +180,9 @@ export const firewallNatTools: ToolModule = [
     async handler({ address, port }, ctx) {
       const base =
         "/ip firewall connection print count-only where protocol=tcp tcp-state=established";
+      // Older RouterOS parses both branches and expects a port after a bare IP.
       const split = new Cmd(base)
-        .set("reply-src-address", address)
+        .raw(`reply-src-address=${quoted(address)}`)
         .set("reply-src-port", port)
         .build();
       const combined = new Cmd(base).set("reply-src-address", `${address}:${port}`).build();
@@ -617,11 +618,8 @@ export const firewallNatTools: ToolModule = [
       const id = await resolveNatRuleId(a.rule_id, ctx);
       if (!id) return `NAT rule '${a.rule_id}' not found.`;
 
-      const result = await executeMikrotikCommand(
-        `/ip firewall nat move ${id} destination=${quoteValue(a.destination)}`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to move NAT rule: ${result}`;
+      const problem = await moveRuleToPosition("/ip firewall nat", id, a.destination, ctx);
+      if (problem) return problem;
       return `NAT rule '${a.rule_id}' (${id}) moved to position ${a.destination}.`;
     },
   }),

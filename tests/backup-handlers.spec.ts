@@ -1,3 +1,6 @@
+import { primeCapabilities } from "../src/core/capability-cache";
+import { unknownCapabilities } from "../src/core/capability";
+import { parseVersion } from "../src/core/firmware-lifecycle";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { MikrotikConfigSchema } from "../src/config";
 import type { ToolContext } from "../src/core/context";
@@ -38,6 +41,7 @@ beforeEach(() => {
       defaultDevice: "backup-fixture",
     }),
   );
+  primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.17.2") });
   state.low = false;
   command.mockReset();
   download.mockReset().mockResolvedValue(state.downloaded);

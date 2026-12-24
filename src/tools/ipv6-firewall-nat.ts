@@ -14,7 +14,7 @@ import {
   quoted,
 } from "../core/routeros";
 import type { ToolContext } from "../core/context";
-import { ruleResolver } from "./_resolve-rule-id";
+import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 import { executeRuleCreate, readCreatedRule } from "./_create-rule";
 
 const resolveRuleId = ruleResolver("/ipv6 firewall nat");
@@ -502,11 +502,8 @@ export const ipv6FirewallNatTools: ToolModule = [
       const id = await resolveRuleId(a.rule_id, ctx);
       if (!id) return `IPv6 firewall NAT rule '${a.rule_id}' not found.`;
 
-      const result = await executeMikrotikCommand(
-        `/ipv6 firewall nat move ${id} destination=${quoteValue(a.destination)}`,
-        ctx,
-      );
-      if (looksLikeError(result)) return `Failed to move IPv6 firewall NAT rule: ${result}`;
+      const problem = await moveRuleToPosition("/ipv6 firewall nat", id, a.destination, ctx);
+      if (problem) return problem;
       return `IPv6 firewall NAT rule '${a.rule_id}' (${id}) moved to position ${a.destination}.`;
     },
   }),

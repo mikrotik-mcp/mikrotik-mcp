@@ -1,3 +1,4 @@
+import { isRouterOS6 } from "../core/routeros-v6";
 /** IP VRF (Virtual Routing and Forwarding) — `/ip vrf`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -23,9 +24,10 @@ export const ipVrfTools: ToolModule = [
       disabled: z.boolean().default(false),
     },
     async handler(a, ctx) {
+      const [menu, key] = await vrfMenu(ctx);
       ctx.info(`Creating IP VRF: name=${a.name}, interfaces=${a.interfaces}`);
-      const cmd = new Cmd("/ip vrf add")
-        .set("name", a.name)
+      const cmd = new Cmd(`${menu} add`)
+        .set(key, a.name)
         .set("interfaces", a.interfaces)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
@@ -33,7 +35,7 @@ export const ipVrfTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to create IP VRF: ${result}`;
       const details = await executeMikrotikCommand(
-        `/ip vrf print detail where name=${quoted(a.name)}`,
+        `${menu} print detail where ${key}=${quoted(a.name)}`,
         ctx,
       );
       return `IP VRF created successfully:\n\n${details}`;
@@ -49,10 +51,11 @@ export const ipVrfTools: ToolModule = [
       name_filter: z.string().optional().describe("Partial VRF name match"),
     },
     async handler(a, ctx) {
+      const [menu, key] = await vrfMenu(ctx);
       ctx.info("Listing IP VRFs");
-      const filters = a.name_filter ? [`name~${quoted(a.name_filter)}`] : [];
+      const filters = a.name_filter ? [`${key}~${quoted(a.name_filter)}`] : [];
       const result = await executeMikrotikCommand(
-        `/ip vrf print detail${whereClause(filters)}`,
+        `${menu} print detail${whereClause(filters)}`,
         ctx,
       );
       return isEmpty(result) ? "No IP VRFs found." : `IP VRFS:\n\n${result}`;
@@ -73,10 +76,11 @@ export const ipVrfTools: ToolModule = [
       unset: unsetProperties,
     },
     async handler(a, ctx) {
+      const [menu, key] = await vrfMenu(ctx);
       ctx.info(`Updating IP VRF: name=${a.name}`);
-      const base = `/ip vrf set [find name=${quoted(a.name)}]`;
+      const base = `${menu} set [find ${key}=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
-        .opt("name", a.new_name)
+        .opt(key, a.new_name)
         .opt("interfaces", a.interfaces)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
@@ -86,7 +90,7 @@ export const ipVrfTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update IP VRF: ${result}`;
       const details = await executeMikrotikCommand(
-        `/ip vrf print detail where name=${quoted(a.new_name ?? a.name)}`,
+        `${menu} print detail where ${key}=${quoted(a.new_name ?? a.name)}`,
         ctx,
       );
       return isEmpty(details)
@@ -102,14 +106,15 @@ export const ipVrfTools: ToolModule = [
     description: "Permanently removes an IP VRF (`/ip vrf remove [find name=...]`).",
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
+      const [menu, key] = await vrfMenu(ctx);
       ctx.info(`Removing IP VRF: name=${a.name}`);
       const count = await executeMikrotikCommand(
-        `/ip vrf print count-only where name=${quoted(a.name)}`,
+        `${menu} print count-only where ${key}=${quoted(a.name)}`,
         ctx,
       );
       if (count.trim() === "0") return `IP VRF '${a.name}' not found.`;
       const result = await executeMikrotikCommand(
-        `/ip vrf remove [find name=${quoted(a.name)}]`,
+        `${menu} remove [find ${key}=${quoted(a.name)}]`,
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove IP VRF: ${result}`;
@@ -117,3 +122,9 @@ export const ipVrfTools: ToolModule = [
     },
   }),
 ];
+
+async function vrfMenu(ctx: { device?: string }) {
+  return (await isRouterOS6(ctx))
+    ? (["/ip route vrf", "routing-mark"] as const)
+    : (["/ip vrf", "name"] as const);
+}

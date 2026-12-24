@@ -1,3 +1,5 @@
+/** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
+import { isRouterOS6 } from "../core/routeros-v6";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -6,7 +8,6 @@ import {
   DESTRUCTIVE,
   defineTool,
 } from "../core/registry";
-/** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
 import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -92,7 +93,7 @@ export const routingBgpTools: ToolModule = [
       const filters: string[] = [];
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       const result = await executeMikrotikCommand(
-        `/routing bgp connection print detail${whereClause(filters)}`,
+        `${(await isRouterOS6(ctx)) ? "/routing bgp peer" : "/routing bgp connection"} print detail${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -113,7 +114,7 @@ export const routingBgpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Getting BGP connection: ${a.name}`);
       const result = await executeMikrotikCommand(
-        `/routing bgp connection print detail where name=${quoted(a.name)}`,
+        `${(await isRouterOS6(ctx)) ? "/routing bgp peer" : "/routing bgp connection"} print detail where name=${quoted(a.name)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -229,14 +230,15 @@ export const routingBgpTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding BGP connection: ${a.name}`);
-      const cmd = new Cmd("/routing bgp connection add")
+      const legacy = await isRouterOS6(ctx);
+      const cmd = new Cmd(legacy ? "/routing bgp peer add" : "/routing bgp connection add")
         .set("name", a.name)
-        .set("remote.address", a.remote_address)
-        .opt("remote.as", a.remote_as)
-        .opt("remote.port", a.remote_port)
+        .set(legacy ? "remote-address" : "remote.address", a.remote_address)
+        .opt(legacy ? "remote-as" : "remote.as", a.remote_as)
+        .opt(legacy ? "remote-port" : "remote.port", a.remote_port)
         .opt("as", a.as)
         .opt("local.role", a.local_role)
-        .opt("local.address", a.local_address)
+        .opt(legacy ? "update-source" : "local.address", a.local_address)
         .opt("local.port", a.local_port)
         .opt("router-id", a.router_id)
         .opt("cluster-id", a.cluster_id)
@@ -250,11 +252,11 @@ export const routingBgpTools: ToolModule = [
         .opt("tcp-md5-key", a.tcp_md5_key)
         .bool("connect", a.connect)
         .bool("listen", a.listen)
-        .opt("input.filter", a.input_filter)
+        .opt(legacy ? "in-filter" : "input.filter", a.input_filter)
         .opt("input.accept-nlri", a.input_accept_nlri)
         .opt("input.allow-as", a.input_allow_as)
         .bool("input.ignore-as-path-len", a.input_ignore_as_path_len)
-        .opt("output.filter", a.output_filter)
+        .opt(legacy ? "out-filter" : "output.filter", a.output_filter)
         .opt("output.network", a.output_network)
         .opt("output.default-originate", a.output_default_originate)
         .opt("output.redistribute", a.output_redistribute)
@@ -271,7 +273,7 @@ export const routingBgpTools: ToolModule = [
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to add BGP connection: ${result}`;
       const details = await executeMikrotikCommand(
-        `/routing bgp connection print detail where name=${quoted(a.name)}`,
+        `${(await isRouterOS6(ctx)) ? "/routing bgp peer" : "/routing bgp connection"} print detail where name=${quoted(a.name)}`,
         ctx,
       );
       return `BGP connection '${a.name}' added successfully:\n\n${details}`;
@@ -325,14 +327,15 @@ export const routingBgpTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating BGP connection: ${a.name}`);
-      const base = `/routing bgp connection set [find name=${quoted(a.name)}]`;
+      const legacy = await isRouterOS6(ctx);
+      const base = `${legacy ? "/routing bgp peer" : "/routing bgp connection"} set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
-        .opt("remote.address", a.remote_address)
-        .opt("remote.as", a.remote_as)
-        .opt("remote.port", a.remote_port)
+        .opt(legacy ? "remote-address" : "remote.address", a.remote_address)
+        .opt(legacy ? "remote-as" : "remote.as", a.remote_as)
+        .opt(legacy ? "remote-port" : "remote.port", a.remote_port)
         .opt("as", a.as)
         .opt("local.role", a.local_role)
-        .opt("local.address", a.local_address)
+        .opt(legacy ? "update-source" : "local.address", a.local_address)
         .opt("local.port", a.local_port)
         .opt("router-id", a.router_id)
         .opt("cluster-id", a.cluster_id)
@@ -341,10 +344,10 @@ export const routingBgpTools: ToolModule = [
         .opt("keepalive-time", a.keepalive_time)
         .opt("nexthop-choice", a.nexthop_choice)
         .opt("tcp-md5-key", a.tcp_md5_key)
-        .opt("input.filter", a.input_filter)
+        .opt(legacy ? "in-filter" : "input.filter", a.input_filter)
         .opt("input.accept-nlri", a.input_accept_nlri)
         .opt("input.allow-as", a.input_allow_as)
-        .opt("output.filter", a.output_filter)
+        .opt(legacy ? "out-filter" : "output.filter", a.output_filter)
         .opt("output.network", a.output_network)
         .opt("output.default-originate", a.output_default_originate)
         .opt("output.redistribute", a.output_redistribute)
@@ -370,7 +373,7 @@ export const routingBgpTools: ToolModule = [
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update BGP connection: ${result}`;
       const details = await executeMikrotikCommand(
-        `/routing bgp connection print detail where name=${quoted(a.name)}`,
+        `${(await isRouterOS6(ctx)) ? "/routing bgp peer" : "/routing bgp connection"} print detail where name=${quoted(a.name)}`,
         ctx,
       );
       return `BGP connection '${a.name}' updated successfully:\n\n${details}`;
@@ -390,7 +393,7 @@ export const routingBgpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Removing BGP connection: ${a.name}`);
       const result = await executeMikrotikCommand(
-        `/routing bgp connection remove [find name=${quoted(a.name)}]`,
+        `${(await isRouterOS6(ctx)) ? "/routing bgp peer" : "/routing bgp connection"} remove [find name=${quoted(a.name)}]`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -415,7 +418,7 @@ export const routingBgpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Setting BGP connection ${a.name} enabled=${a.enabled}`);
       const result = await executeMikrotikCommand(
-        `/routing bgp connection set [find name=${quoted(a.name)}] disabled=${yesno(!a.enabled)}`,
+        `${(await isRouterOS6(ctx)) ? "/routing bgp peer" : "/routing bgp connection"} set [find name=${quoted(a.name)}] disabled=${yesno(!a.enabled)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -558,7 +561,7 @@ export const routingBgpTools: ToolModule = [
       const filters: string[] = [];
       if (a.established_only) filters.push("established=yes");
       const result = await executeMikrotikCommand(
-        `/routing bgp session print detail${whereClause(filters)}`,
+        `${(await isRouterOS6(ctx)) ? "/routing bgp peer print status" : "/routing bgp session print detail"}${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;

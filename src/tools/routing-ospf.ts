@@ -1,4 +1,5 @@
 /** OSPF — `/routing ospf` (instance, area, area-range, interface-template, neighbor, lsa) — RouterOS v7. */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -76,9 +77,11 @@ export const routingOspfTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding OSPF instance: ${a.name}`);
+      const legacy = await isRouterOS6(ctx);
+      if (legacy && a.version !== 2) return "Error: RouterOS 6 uses a separate OSPFv3 menu.";
       const cmd = new Cmd("/routing ospf instance add")
         .set("name", a.name)
-        .set("version", a.version)
+        .opt("version", legacy ? undefined : a.version)
         .opt("router-id", a.router_id)
         .opt("vrf", a.vrf)
         .opt("redistribute", a.redistribute)
@@ -320,7 +323,7 @@ export const routingOspfTools: ToolModule = [
       ctx.info(`Adding OSPF area range ${a.prefix} to ${a.area}`);
       const cmd = new Cmd("/routing ospf area range add")
         .set("area", a.area)
-        .set("prefix", a.prefix)
+        .set((await isRouterOS6(ctx)) ? "range" : "prefix", a.prefix)
         .bool("advertise", a.advertise)
         .opt("cost", a.cost)
         .opt("comment", a.comment);
@@ -369,7 +372,9 @@ export const routingOspfTools: ToolModule = [
     async handler(_a, ctx) {
       ctx.info("Listing OSPF interface templates");
       const result = await executeMikrotikCommand(
-        "/routing ospf interface-template print detail",
+        (await isRouterOS6(ctx))
+          ? "/routing ospf interface print detail"
+          : "/routing ospf interface-template print detail",
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;

@@ -1,5 +1,5 @@
-import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 /** Certificates — `/certificate`. */
+import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -325,9 +325,14 @@ export const certificateTools: ToolModule = [
         .set("file-name", a.file_name);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return "Error: RouterOS rejected certificate export.";
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "1")
-        return "Error: Export not yet confirmed. Check list_files before retrying.";
-      return `Public certificate exported to ${file}`;
+      // CHR can acknowledge export before the file appears. Never repeat the write.
+      for (const delay of [0, 250, 500, 1000, 2000]) {
+        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+        const count = (await executeMikrotikCommand(check, ctx)).trim();
+        if (count === "1") return `Public certificate exported to ${file}`;
+        if (count !== "0") break;
+      }
+      return "Error: Export not yet confirmed. Check list_files before retrying.";
     },
   }),
   defineTool({

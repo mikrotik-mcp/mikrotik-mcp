@@ -2,7 +2,7 @@
 import { routeDistance, unsetProperties } from "../core/schema";
 import { terse, tersePrint } from "./_terse";
 import { z } from "zod";
-import { getCapabilities } from "../core/capability-cache";
+import { isRouterOS6 } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -80,6 +80,7 @@ async function addRoute(
   ctx: Parameters<typeof executeMikrotikCommand>[1],
 ): Promise<string> {
   ctx.info(`Adding route: dst=${a.dst_address}, gateway=${a.gateway}`);
+  const legacy = await isRouterOS6(ctx);
   const cmd = new Cmd("/ip route add")
     .set("dst-address", a.dst_address)
     .set("gateway", a.gateway)
@@ -88,14 +89,14 @@ async function addRoute(
     .opt("target-scope", a.target_scope)
     // RouterOS v7 renamed the route's `routing-mark` property to `routing-table`
     // (v6's name is accepted here as a deprecated alias for back-compat).
-    .opt("routing-table", a.routing_table ?? a.routing_mark)
+    .opt(legacy ? "routing-mark" : "routing-table", a.routing_table ?? a.routing_mark)
     .opt("comment", a.comment)
     .flag("disabled", a.disabled)
     .opt("vrf-interface", a.vrf_interface)
     .opt("pref-src", a.pref_src)
     .opt("check-gateway", a.check_gateway)
     .bool("suppress-hw-offload", a.suppress_hw_offload)
-    .raw(routeTypeArg(a.type))
+    .raw(legacy && a.type ? `type=${a.type}` : routeTypeArg(a.type))
     .build();
 
   const result = await executeMikrotikCommand(cmd, ctx);
@@ -220,7 +221,10 @@ export const routeTools: ToolModule = [
       if (a.dst_filter) filters.push(`dst-address~${quoted(a.dst_filter)}`);
       if (a.gateway_filter) filters.push(`gateway~${quoted(a.gateway_filter)}`);
       const tableFilter = a.routing_table_filter ?? a.routing_mark_filter;
-      if (tableFilter) filters.push(`routing-table=${quoted(tableFilter)}`);
+      if (tableFilter)
+        filters.push(
+          `${(await isRouterOS6(ctx)) ? "routing-mark" : "routing-table"}=${quoted(tableFilter)}`,
+        );
       if (a.distance_filter !== undefined)
         filters.push(`distance=${quoteValue(a.distance_filter)}`);
       if (a.active_only) filters.push("active=yes");
@@ -311,7 +315,8 @@ export const routeTools: ToolModule = [
       // v7 property is `routing-table`; `routing_mark` is the v6-named alias.
       const table = a.routing_table ?? a.routing_mark;
       if (table !== undefined) {
-        cmd.raw(table === "" ? "!routing-table" : `routing-table=${quoteValue(table)}`);
+        const prop = (await isRouterOS6(ctx)) ? "routing-mark" : "routing-table";
+        cmd.raw(table === "" ? `!${prop}` : `${prop}=${quoteValue(table)}`);
       }
       if (a.comment !== undefined) cmd.raw(`comment=${quoteValue(a.comment)}`);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
@@ -328,7 +333,8 @@ export const routeTools: ToolModule = [
       if (a.check_gateway !== undefined) cmd.raw(`check-gateway=${quoteValue(a.check_gateway)}`);
       if (a.suppress_hw_offload !== undefined)
         cmd.bool("suppress-hw-offload", a.suppress_hw_offload);
-      if (a.type !== undefined) cmd.raw(routeTypeArg(a.type, true));
+      if (a.type !== undefined)
+        cmd.raw((await isRouterOS6(ctx)) ? `type=${a.type}` : routeTypeArg(a.type, true));
 
       const built = cmd.unset(a.unset).build();
       if (built === base) return "No updates specified.";
@@ -428,7 +434,9 @@ export const routeTools: ToolModule = [
       ctx.info(`Getting routing table: table=${a.table_name}`);
       const filters: string[] = [];
       if (a.table_name && a.table_name !== "main")
-        filters.push(`routing-table=${quoted(a.table_name)}`);
+        filters.push(
+          `${(await isRouterOS6(ctx)) ? "routing-mark" : "routing-table"}=${quoted(a.table_name)}`,
+        );
       if (a.protocol_filter) filters.push(`protocol=${quoted(a.protocol_filter)}`);
       if (a.active_only) filters.push("active=yes");
 
@@ -446,11 +454,7 @@ export const routeTools: ToolModule = [
     description:
       "Resolves which nexthop RouterOS would use for a given IPv4 destination " +
       '— answers "which gateway will this packet take?" without sending any traffic. ' +
-      "Version-aware: uses `/ip route check` only on a device known to run v6; on v7+ (and " +
-      "when the version is unknown) it uses " +
-      "`/ip route print where <dest> in dst-address active=yes` and never sends the check " +
-      "command. Optionally scoped by `routing_table` (v7) / `routing_mark` (v6) " +
-      "for policy-routing table lookups. " +
+      "Uses a bounded active-route query with routing-mark on v6 and routing-table on v7. " +
       "For listing all known routes use list_routes; for a named-table view use get_routing_table. " +
       "Returns the resolved nexthop and interface detail.",
     inputSchema: {
@@ -464,22 +468,8 @@ export const routeTools: ToolModule = [
       ctx.info(`Checking route path to: ${a.destination}`);
       const table = a.routing_table;
 
-      // `/ip route check` exists only on RouterOS v6. On v7 the console does not
-      // reject it: it starts a live view that streams until the hard timeout.
-      // So send it ONLY to a device known to run v6; v7 and unknown versions use
-      // the print query below, which works on both.
-      const major = (await getCapabilities(ctx.device).catch(() => undefined))?.version?.major;
-      if (major !== undefined && major < 7) {
-        const v6Cmd = new Cmd(`/ip route check ${quoteValue(a.destination)}`)
-          .opt("routing-mark", table)
-          .build();
-        const v6Result = await executeMikrotikCommand(v6Cmd, ctx);
-        if (!commandUnsupported(v6Result) && !looksLikeError(v6Result) && !isEmpty(v6Result)) {
-          return `ROUTE PATH TO ${a.destination}:\n\n${v6Result}`;
-        }
-      }
-
-      // v7+ (or v6 fallback): query active routes instead.
+      // route check can stream indefinitely even on v6. Read the covering routes once.
+      const legacy = await isRouterOS6(ctx);
       // `<dest> in dst-address` finds routes whose prefix COVERS the target
       // (e.g. 0.0.0.0/0 covers 8.8.8.8).  The old `dst-address in <dest>`
       // was backwards — it checked if the route prefix was a SUBSET of the
@@ -488,7 +478,8 @@ export const routeTools: ToolModule = [
       // property, so filtering by `routing-table=main` returns nothing —
       // omit the filter for "main" (same logic as get_routing_table).
       const where = [`${quoteValue(a.destination)} in dst-address`, "active=yes"];
-      if (table && table !== "main") where.push(`routing-table=${quoteValue(table)}`);
+      if (table && table !== "main")
+        where.push(`${legacy ? "routing-mark" : "routing-table"}=${quoteValue(table)}`);
       const v7Cmd = `/ip route print detail where ${where.join(" ")}`;
       const v7Result = await executeMikrotikCommand(v7Cmd, ctx);
       if (looksLikeError(v7Result)) return `Failed to check route to ${a.destination}: ${v7Result}`;
@@ -599,7 +590,7 @@ export const routeTools: ToolModule = [
       ctx.info(`Adding blackhole route: dst=${a.dst_address}`);
       const cmd = new Cmd("/ip route add")
         .set("dst-address", a.dst_address)
-        .raw("blackhole")
+        .raw((await isRouterOS6(ctx)) ? "type=blackhole" : "blackhole")
         .set("distance", a.distance)
         .opt("comment", a.comment)
         .build();

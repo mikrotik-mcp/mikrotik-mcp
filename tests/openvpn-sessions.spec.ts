@@ -31,6 +31,9 @@ const { run, allowed, safe } = vi.hoisted(() => ({
 }));
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: run }));
 vi.mock("../src/core/scoped-access", () => ({ assertDeviceAccess: allowed }));
+vi.mock("../src/core/capability-cache", () => ({
+  getCapabilities: async () => ({ version: { major: 7 } }),
+}));
 vi.mock("../src/core/runtime", () => ({
   resolveDeviceName: (name: string) => {
     if (name === "unknown") throw new Error("Unknown router");

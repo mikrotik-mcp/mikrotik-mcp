@@ -1,4 +1,5 @@
 /** IP Storage & Media Services — `/ip smb`, `/ip tftp`, and `/ip media`. */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
@@ -72,11 +73,14 @@ export const ipStorageServicesTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding SMB share: name=${a.name}, dir=${a.directory}`);
+      const legacy = await isRouterOS6(ctx);
+      if (legacy && a.read_only)
+        return "Error: RouterOS 6 enforces read-only access on SMB users, not individual shares.";
       const cmd = new Cmd("/ip smb shares add")
         .set("name", a.name)
         .set("directory", a.directory)
         .opt("valid-users", a.valid_users)
-        .bool("read-only", a.read_only)
+        .bool("read-only", legacy ? undefined : a.read_only)
         .opt("max-sessions", a.max_sessions)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)

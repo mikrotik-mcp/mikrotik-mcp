@@ -16976,7 +16976,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Resolves which nexthop RouterOS would use for a given IPv4 destination — answers \"which gateway will this packet take?\" without sending any traffic. Version-aware: uses `/ip route check` only on a device known to run v6; on v7+ (and when the version is unknown) it uses `/ip route print where <dest> in dst-address active=yes` and never sends the check command. Optionally scoped by `routing_table` (v7) / `routing_mark` (v6) for policy-routing table lookups. For listing all known routes use list_routes; for a named-table view use get_routing_table. Returns the resolved nexthop and interface detail.",
+      "description": "Resolves which nexthop RouterOS would use for a given IPv4 destination — answers \"which gateway will this packet take?\" without sending any traffic. Uses a bounded active-route query with routing-mark on v6 and routing-table on v7. For listing all known routes use list_routes; for a named-table view use get_routing_table. Returns the resolved nexthop and interface detail.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18273,7 +18273,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a static DNS record in `/ip dns static` — the local override table that answers DNS queries before upstream resolvers are consulted. Supports A (address), CNAME (cname), MX (mx_preference + mx_exchange), TXT (text), and SRV (srv_priority + srv_weight + srv_port + srv_target) record types; provide exactly one record type's fields per call. A regexp pattern may also be set for wildcard hostname matching — for a simpler regexp-only interface use add_dns_regexp instead. To inspect existing records use list_dns_static. Returns the created entry's full detail including its `.id`.",
+      "description": "Creates a static DNS record in `/ip dns static` — the local override table that answers DNS queries before upstream resolvers are consulted. Supports A (address), CNAME (cname), MX (mx_preference + mx_exchange), TXT (text), and SRV (srv_priority + srv_weight + srv_port + srv_target) record types; provide exactly one record type's fields per call. A regexp replaces the name for wildcard hostname matching — for a simpler regexp-only interface use add_dns_regexp instead. To inspect existing records use list_dns_static. Returns the created entry's full detail including its `.id`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18637,7 +18637,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a regexp-pattern static DNS record (`/ip dns static add`) that matches any hostname satisfying the given regular expression and resolves it to a fixed IP address (IPv4 or IPv6) — useful for wildcard domains, captive portals, or ad-blocking. Simplified interface requiring only `regexp` (RouterOS regex) and `address` (IPv4 or IPv6), plus optional `ttl` (default 1d), `comment`, and `disabled`. For full record-type support (CNAME, MX, SRV, TXT) or to set both a hostname and regexp use add_dns_static. Returns the created entry's full detail including its `.id`.",
+      "description": "Creates a regexp-pattern static DNS record (`/ip dns static add`) that matches any hostname satisfying the given regular expression and resolves it to a fixed IP address (IPv4 or IPv6) — useful for wildcard domains, captive portals, or ad-blocking. Simplified interface requiring only `regexp` (RouterOS regex) and `address` (IPv4 or IPv6), plus optional `ttl` (default 1d), `comment`, and `disabled`. For full record-type support (CNAME, MX, SRV, TXT) use add_dns_static. Returns the created entry's full detail including its `.id`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

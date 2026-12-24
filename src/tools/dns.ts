@@ -1,4 +1,5 @@
 /** DNS server, static records, cache, and regexp — `/ip dns`. */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { parseItemId } from "./_resolve-rule-id";
 import { portNumber, unsetProperties } from "../core/schema";
 import { z } from "zod";
@@ -19,7 +20,7 @@ import {
 } from "../core/routeros";
 
 interface AddDnsStaticArgs {
-  name: string;
+  name?: string;
   type?: string;
   address?: string;
   cname?: string;
@@ -65,9 +66,11 @@ interface UpdateDnsStaticArgs {
 }
 
 async function addDnsStatic(a: AddDnsStaticArgs, ctx: ToolContext): Promise<string> {
-  ctx.info(`Adding static DNS entry: name=${a.name}`);
+  const selector = a.regexp || a.name;
+  if (!selector) return "Error: Provide a DNS name or regexp.";
+  ctx.info(`Adding static DNS entry: ${selector}`);
 
-  const cmd = new Cmd("/ip dns static add").set("name", a.name);
+  const cmd = new Cmd("/ip dns static add").opt("name", a.regexp ? undefined : a.name);
   cmd.opt("type", a.type);
   cmd.opt("address", a.address);
   cmd.opt("cname", a.cname);
@@ -113,7 +116,7 @@ async function addDnsStatic(a: AddDnsStaticArgs, ctx: ToolContext): Promise<stri
   }
 
   const details = await executeMikrotikCommand(
-    `/ip dns static print detail where name=${quoted(a.name)}`,
+    `/ip dns static print detail where ${a.regexp ? "regexp" : "name"}=${quoted(selector)}`,
     ctx,
   );
   return details.trim()
@@ -314,7 +317,7 @@ export const dnsTools: ToolModule = [
       "DNS queries before upstream resolvers are consulted. Supports A (address), CNAME (cname), " +
       "MX (mx_preference + mx_exchange), TXT (text), and SRV (srv_priority + srv_weight + " +
       "srv_port + srv_target) record types; provide exactly one record type's fields per call. " +
-      "A regexp pattern may also be set for wildcard hostname matching — for a simpler regexp-only " +
+      "A regexp replaces the name for wildcard hostname matching — for a simpler regexp-only " +
       "interface use add_dns_regexp instead. " +
       "To inspect existing records use list_dns_static. " +
       "Returns the created entry's full detail including its `.id`.",
@@ -592,7 +595,7 @@ export const dnsTools: ToolModule = [
       "wildcard domains, captive portals, or ad-blocking. " +
       "Simplified interface requiring only `regexp` (RouterOS regex) and `address` (IPv4 or IPv6), plus " +
       "optional `ttl` (default 1d), `comment`, and `disabled`. " +
-      "For full record-type support (CNAME, MX, SRV, TXT) or to set both a hostname and regexp " +
+      "For full record-type support (CNAME, MX, SRV, TXT) " +
       "use add_dns_static. " +
       "Returns the created entry's full detail including its `.id`.",
     inputSchema: {
@@ -605,7 +608,6 @@ export const dnsTools: ToolModule = [
     handler: (a, ctx) =>
       addDnsStatic(
         {
-          name: "dummy",
           address: a.address,
           regexp: a.regexp,
           ttl: a.ttl,
@@ -639,7 +641,14 @@ export const dnsTools: ToolModule = [
 
       const typeMap = { A: "ipv4", AAAA: "ipv6", ANY: "any", ANY6: "any6" } as const;
       const type = typeMap[a.type as keyof typeof typeMap];
-      const result = await executeMikrotikCommand(dnsResolveCommand(a.name, a.server, type), ctx);
+      const result = await executeMikrotikCommand(
+        dnsResolveCommand(
+          a.name,
+          a.server,
+          type === "ipv4" && (await isRouterOS6(ctx)) ? undefined : type,
+        ),
+        ctx,
+      );
       if (looksLikeError(result)) return `Failed to resolve ${a.name}: ${result}`;
       return isEmpty(result)
         ? `Failed to resolve ${a.name}`

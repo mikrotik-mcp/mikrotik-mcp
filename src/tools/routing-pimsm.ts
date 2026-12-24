@@ -1,4 +1,5 @@
 /** PIM-SM — `/routing pimsm` (instance, interface-template, rp, neighbor) — RouterOS v7. */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -29,7 +30,10 @@ export const routingPimsmTools: ToolModule = [
       "Returns a detail printout of every instance, or 'No PIM-SM instances found.' if none exist.",
     async handler(_a, ctx) {
       ctx.info("Listing PIM-SM instances");
-      const result = await executeMikrotikCommand("/routing pimsm instance print detail", ctx);
+      const result = await executeMikrotikCommand(
+        (await isRouterOS6(ctx)) ? "/routing pim print" : "/routing pimsm instance print detail",
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No PIM-SM instances found." : `PIM-SM INSTANCES:\n\n${result}`;
     },
@@ -161,7 +165,9 @@ export const routingPimsmTools: ToolModule = [
     async handler(_a, ctx) {
       ctx.info("Listing PIM-SM interface templates");
       const result = await executeMikrotikCommand(
-        "/routing pimsm interface-template print detail",
+        (await isRouterOS6(ctx))
+          ? "/routing pim interface print detail"
+          : "/routing pimsm interface-template print detail",
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -217,9 +223,14 @@ export const routingPimsmTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding PIM-SM interface template for instance ${a.instance}`);
-      const cmd = new Cmd("/routing pimsm interface-template add")
-        .set("instance", a.instance)
-        .set("interfaces", a.interfaces)
+      const legacy = await isRouterOS6(ctx);
+      if (legacy && a.instance !== "default")
+        return "Error: RouterOS 6 has only the default instance.";
+      const cmd = new Cmd(
+        legacy ? "/routing pim interface add" : "/routing pimsm interface-template add",
+      )
+        .opt("instance", legacy ? undefined : a.instance)
+        .set(legacy ? "interface" : "interfaces", a.interfaces)
         .opt("priority", a.priority)
         .opt("hello-period", a.hello_period)
         .opt("hello-delay", a.hello_delay)
@@ -257,7 +268,7 @@ export const routingPimsmTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Removing PIM-SM interface template ${a.template_id}`);
       const result = await executeMikrotikCommand(
-        `/routing pimsm interface-template remove ${quoteValue(a.template_id)}`,
+        `${(await isRouterOS6(ctx)) ? "/routing pim interface" : "/routing pimsm interface-template"} remove ${quoteValue(a.template_id)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -359,7 +370,12 @@ export const routingPimsmTools: ToolModule = [
       "Returns a detail printout of all discovered PIM peers, or 'No PIM-SM neighbors found.'",
     async handler(_a, ctx) {
       ctx.info("Listing PIM-SM neighbors");
-      const result = await executeMikrotikCommand("/routing pimsm neighbor print detail", ctx);
+      const result = await executeMikrotikCommand(
+        (await isRouterOS6(ctx))
+          ? "/routing pim neighbors print"
+          : "/routing pimsm neighbor print detail",
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No PIM-SM neighbors found." : `PIM-SM NEIGHBORS:\n\n${result}`;
     },

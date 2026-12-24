@@ -1,4 +1,5 @@
 /** OpenVPN (OVPN) — `/interface ovpn-server` + `/interface ovpn-client`. RouterOS 7 supports UDP + TCP. */
+import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
 import { z } from "zod";
 import { interfaceName, mtuBytes, portNumber, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -43,7 +44,10 @@ export const openvpnTools: ToolModule = [
         "user",
         a.user,
       );
-      const rows = await executeMikrotikCommand(cmd.build(), ctx);
+      const rows = await executeMikrotikCommand(
+        (await isRouterOS6(ctx)) ? legacyPrint(cmd.build()) : cmd.build(),
+        ctx,
+      );
       if (looksLikeError(rows))
         return { isError: true, text: "Failed to list static OpenVPN bindings." };
       return isEmpty(rows) ? "No static OpenVPN bindings." : rows;
@@ -202,14 +206,17 @@ export const openvpnTools: ToolModule = [
       // `enabled=yes` is rejected as a parser error on 7.17+. Send the modern
       // `disabled` form first and fall back to `enabled` only when an older
       // device's parser rejects it.
-      const cmd = params()
-        .bool("disabled", a.enabled === undefined ? undefined : !a.enabled)
-        .build();
+      const single = a.enabled !== undefined && (await isRouterOS6(ctx));
+      const cmd = single
+        ? params().bool("enabled", a.enabled).build()
+        : params()
+            .bool("disabled", a.enabled === undefined ? undefined : !a.enabled)
+            .build();
 
       if (cmd === "/interface ovpn-server server set") return "No updates specified.";
 
       let result = await executeMikrotikCommand(cmd, ctx);
-      if (a.enabled !== undefined && containsRawParserError(result)) {
+      if (!single && a.enabled !== undefined && containsRawParserError(result)) {
         const legacy = params().bool("enabled", a.enabled).build();
         result = await executeMikrotikCommand(legacy, ctx);
       }
@@ -319,6 +326,11 @@ export const openvpnTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Listing OpenVPN servers");
+      if (await isRouterOS6(ctx)) {
+        if (a.name_filter) return "No named OpenVPN servers on RouterOS 6.";
+        const server = await executeMikrotikCommand("/interface ovpn-server server print", ctx);
+        return `LEGACY OPENVPN SERVER:\n${server}`;
+      }
       const filters: string[] = [];
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       const result = await executeMikrotikCommand(

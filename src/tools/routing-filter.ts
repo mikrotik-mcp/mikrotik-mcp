@@ -1,3 +1,5 @@
+/** Routing filters — `/routing filter rule`, `select-rule`, `num-list` (RouterOS v7). */
+import { isRouterOS6 } from "../core/routeros-v6";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -6,7 +8,6 @@ import {
   DESTRUCTIVE,
   defineTool,
 } from "../core/registry";
-/** Routing filters — `/routing filter rule`, `select-rule`, `num-list` (RouterOS v7). */
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -42,11 +43,13 @@ export const routingFilterTools: ToolModule = [
       chain_filter: z.string().optional().describe("Show only rules in this chain"),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/routing filter" : "/routing filter rule";
       ctx.info("Listing routing filter rules");
       const filters: string[] = [];
       if (a.chain_filter) filters.push(`chain=${quoted(a.chain_filter)}`);
       const result = await executeMikrotikCommand(
-        `/routing filter rule print detail${whereClause(filters)}`,
+        `${menu} print detail${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -80,10 +83,14 @@ export const routingFilterTools: ToolModule = [
         .describe("Insert before this rule id to control ordering"),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      if (legacy && a.rule !== undefined && !/^(accept|discard|reject);?$/.test(a.rule.trim()))
+        return "Error: RouterOS 6 supports only simple accept, discard or reject actions here.";
+      const menu = legacy ? "/routing filter" : "/routing filter rule";
       ctx.info(`Adding routing filter rule to chain ${a.chain}`);
-      const cmd = new Cmd("/routing filter rule add")
+      const cmd = new Cmd(`${menu} add`)
         .set("chain", a.chain)
-        .set("rule", a.rule)
+        .set(legacy ? "action" : "rule", legacy ? a.rule.trim().replace(/;$/, "") : a.rule)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .opt("place-before", a.place_before)
@@ -115,11 +122,16 @@ export const routingFilterTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      if (legacy && a.rule !== undefined && !/^(accept|discard|reject);?$/.test(a.rule.trim()))
+        return "Error: RouterOS 6 supports only simple accept, discard or reject actions here.";
+      const menu = legacy ? "/routing filter" : "/routing filter rule";
       ctx.info(`Updating routing filter rule ${a.rule_id}`);
-      const base = `/routing filter rule set ${quoteValue(a.rule_id)}`;
+      const base = `${menu} set ${quoteValue(a.rule_id)}`;
       const cmd = new Cmd(base);
       if (a.chain !== undefined) cmd.set("chain", a.chain);
-      if (a.rule !== undefined) cmd.set("rule", a.rule);
+      if (a.rule !== undefined)
+        cmd.set(legacy ? "action" : "rule", legacy ? a.rule.trim().replace(/;$/, "") : a.rule);
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
 
@@ -130,7 +142,7 @@ export const routingFilterTools: ToolModule = [
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update routing filter rule: ${result}`;
       const details = await executeMikrotikCommand(
-        `/routing filter rule print detail where .id=${quoteValue(a.rule_id)}`,
+        `${menu} print detail where .id=${quoteValue(a.rule_id)}`,
         ctx,
       );
       return `Routing filter rule updated successfully:\n\n${details}`;
@@ -148,11 +160,10 @@ export const routingFilterTools: ToolModule = [
       "To deactivate without deleting use set_routing_filter_rule_enabled.",
     inputSchema: { rule_id: z.string().describe('Rule id, e.g. "*3"') },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/routing filter" : "/routing filter rule";
       ctx.info(`Removing routing filter rule ${a.rule_id}`);
-      const result = await executeMikrotikCommand(
-        `/routing filter rule remove ${quoteValue(a.rule_id)}`,
-        ctx,
-      );
+      const result = await executeMikrotikCommand(`${menu} remove ${quoteValue(a.rule_id)}`, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to remove routing filter rule: ${result}`;
       return `Routing filter rule '${a.rule_id}' removed successfully.`;
@@ -174,9 +185,11 @@ export const routingFilterTools: ToolModule = [
       enabled: z.boolean(),
     },
     async handler(a, ctx) {
+      const legacy = await isRouterOS6(ctx);
+      const menu = legacy ? "/routing filter" : "/routing filter rule";
       ctx.info(`Setting routing filter rule ${a.rule_id} enabled=${a.enabled}`);
       const result = await executeMikrotikCommand(
-        `/routing filter rule set ${quoteValue(a.rule_id)} disabled=${yesno(!a.enabled)}`,
+        `${menu} set ${quoteValue(a.rule_id)} disabled=${yesno(!a.enabled)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;

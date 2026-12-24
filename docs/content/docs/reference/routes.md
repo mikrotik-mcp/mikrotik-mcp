@@ -143,7 +143,7 @@ Reads IPv4 route entries scoped by routing table (`/ip route print`) — for any
 
 **Check IPv4 Route Path** · Risk: **read**
 
-Resolves which nexthop RouterOS would use for a given IPv4 destination — answers "which gateway will this packet take?" without sending any traffic. Version-aware: uses `/ip route check` only on a device known to run v6; on v7+ (and when the version is unknown) it uses `/ip route print where <dest> in dst-address active=yes` and never sends the check command. Optionally scoped by `routing_table` (v7) / `routing_mark` (v6) for policy-routing table lookups. For listing all known routes use list_routes; for a named-table view use get_routing_table. Returns the resolved nexthop and interface detail.
+Resolves which nexthop RouterOS would use for a given IPv4 destination — answers "which gateway will this packet take?" without sending any traffic. Uses a bounded active-route query with routing-mark on v6 and routing-table on v7. For listing all known routes use list_routes; for a named-table view use get_routing_table. Returns the resolved nexthop and interface detail.
 
 | Parameter       | Required | Definition                                                                          |
 | --------------- | -------- | ----------------------------------------------------------------------------------- |

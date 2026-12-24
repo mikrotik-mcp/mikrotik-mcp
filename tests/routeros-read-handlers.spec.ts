@@ -1,3 +1,6 @@
+import { primeCapabilities } from "../src/core/capability-cache";
+import { unknownCapabilities } from "../src/core/capability";
+import { parseVersion } from "../src/core/firmware-lifecycle";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import { MikrotikConfigSchema } from "../src/config";
@@ -197,6 +200,7 @@ beforeEach(() => {
       defaultDevice: "fixture",
     }),
   );
+  primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.17.2") });
   read.mockReset();
   read.mockImplementation(async (command) =>
     command.includes(" on-down]")
