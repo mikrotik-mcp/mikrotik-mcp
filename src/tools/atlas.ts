@@ -42,7 +42,7 @@ export const atlasTools: ToolModule = [
     annotations: READ,
     noDevice: true,
     description:
-      "Run one device READ tool across enabled targets, tags or all (up to 64), four at a time. Use arguments for tool parameters. Optional per-device query filters, groups, aggregates, sorts and projects rows. Grouped columns are group and sum, avg or count. Alternatively use a bounded jq_filter. Each device returns its own outcome.",
+      "Run one device READ tool across enabled targets, tags or all (up to 64), in waves of batchSize (1–4, default 4). stopOnFailure skips later waves after a failed read. Use arguments for tool parameters. Optional per-device query filters, groups, aggregates, sorts and projects rows. Grouped columns are group and sum, avg or count. Alternatively use a bounded jq_filter. Each device returns its own outcome.",
     inputSchema: fleetInput.shape,
     async handler(a, ctx) {
       if (!ctx.tools) throw new Error("Requires a running server.");

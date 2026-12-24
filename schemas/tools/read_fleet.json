@@ -42,6 +42,14 @@
         }
       ]
     },
+    "batchSize": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "stopOnFailure": {
+      "type": "boolean"
+    },
     "arguments": {
       "default": {},
       "type": "object",

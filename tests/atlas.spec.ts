@@ -267,3 +267,21 @@ test("fleet concurrency stays bounded even if one of the first four reads fails"
   expect(result.results.map((r) => r.device)).toEqual(Object.keys(devices));
   expect(result.results.filter((r) => !r.ok)).toHaveLength(1);
 });
+test("fleet stops before the next wave on a failed canary", async () => {
+  const devices = { west: {}, east: {}, north: {} };
+  setConfig(MikrotikConfigSchema.parse({ devices }));
+  let called = 0;
+  const result = await readFleet(
+    fleetInput.parse({ ...input, batchSize: 1, stopOnFailure: true }),
+    {
+      ...tools,
+      run: async () => {
+        called++;
+        throw new Error("offline");
+      },
+    },
+    [sample],
+  );
+  expect(called).toBe(1);
+  expect(result.results.slice(1)).toMatchObject([{ skipped: true }, { skipped: true }]);
+});

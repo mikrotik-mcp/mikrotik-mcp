@@ -20,6 +20,8 @@ export const fleetInput = z.strictObject({
     z.array(z.string().trim().min(1)).min(1).max(64),
     z.strictObject({ tags: z.array(column).min(1).max(12) }),
   ]),
+  batchSize: z.number().int().min(1).max(4).optional(),
+  stopOnFailure: z.boolean().optional(),
   arguments: z.record(z.string(), z.unknown()).default({}),
   query: querySchema.optional(),
   jq_filter: z
@@ -104,8 +106,9 @@ export async function readFleet(request: Request, tools: ToolAccess, catalog: Re
   const args = z.strictObject(shape as z.ZodRawShape).parse(request.arguments);
   const results = [];
   const max = Math.min(48000, Math.floor(240000 / devices.length));
-  for (let i = 0; i < devices.length; i += 4) {
-    const batch = devices.slice(i, i + 4);
+  const size = request.batchSize ?? 4;
+  for (let i = 0; i < devices.length; i += size) {
+    const batch = devices.slice(i, i + size);
     const settled = await Promise.allSettled(
       batch.map(async (device) => {
         const result = await tools.run(request.tool, { ...args, device });
@@ -127,6 +130,17 @@ export async function readFleet(request: Request, tools: ToolAccess, catalog: Re
           : { ok: false, error: String(item.reason).slice(0, 800) }),
       })),
     );
+    if (request.stopOnFailure && settled.some((item) => item.status === "rejected")) {
+      results.push(
+        ...devices.slice(i + size).map((device) => ({
+          device,
+          ok: false,
+          skipped: true,
+          error: "Skipped after an earlier batch failed.",
+        })),
+      );
+      break;
+    }
   }
   return { tool: request.tool, results };
 }
