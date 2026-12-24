@@ -12,7 +12,10 @@ import { routingAddressCache } from "../../ui/observability/pages/service-routin
 import { routingSections } from "../../src/service-routing/inventory";
 import type { RoutingInventory } from "../../src/service-routing/inventory";
 vi.hoisted(() => Reflect.deleteProperty(Element.prototype, "animate"));
-vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => {
+  const post = vi.fn();
+  return { api: vi.fn(), postJson: post, postOperation: post };
+});
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const inventory: RoutingInventory = {
@@ -424,4 +427,18 @@ test("late responses from the previous router never replace the selected router"
   expect(host.textContent).toBe("new");
   await act(async () => resolveOld({ ...inventory, device: "old" }));
   expect(host.textContent).toBe("new");
+});
+
+test("a successful probe refreshes evidence even if the policy carries a prior switch error", async () => {
+  await mount();
+  await policiesTab();
+  vi.mocked(postJson).mockResolvedValueOnce({ ...policy, error: "Prior switch cancelled" });
+  vi.mocked(api).mockClear();
+  await act(async () =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "Check exits")!.click(),
+  );
+  expect(
+    vi.mocked(api).mock.calls.some(([path]) => path === "/api/service-routing?device=lab"),
+  ).toBe(true);
+  expect(host.textContent).not.toContain("Prior switch cancelled");
 });

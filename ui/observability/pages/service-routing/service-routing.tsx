@@ -521,7 +521,10 @@ export function ServiceRoutingView() {
                     </Note>
                   )}
                   {policy.error && (
-                    <Note tone="bad">
+                    <Note tone={policy.state === "active" ? "warn" : "bad"}>
+                      {policy.state === "active" && (
+                        <b>Previous change cancelled · check decision history</b>
+                      )}
                       <span>{policy.error}</span>
                     </Note>
                   )}

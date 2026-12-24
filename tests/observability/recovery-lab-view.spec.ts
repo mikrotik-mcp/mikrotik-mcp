@@ -4,7 +4,10 @@ import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vite-plus/test";
 import { RecoveryLabView } from "../../ui/observability/pages/recovery-lab/recovery-lab";
 import { api, postJson } from "../../ui/observability/services/api";
-vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => {
+  const post = vi.fn();
+  return { api: vi.fn(), postJson: post, postOperation: post };
+});
 test("unconfigured lab explains its boundary without sending data", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.mocked(api).mockImplementation(async (path) =>

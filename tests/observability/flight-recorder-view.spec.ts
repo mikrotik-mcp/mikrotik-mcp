@@ -5,7 +5,10 @@ import { expect, test, vi } from "vite-plus/test";
 import { FlightRecorderView } from "../../ui/observability/pages/flight-recorder/flight-recorder";
 import { blankFlight } from "../../src/flight-recorder/model";
 import { api, postJson } from "../../ui/observability/services/api";
-vi.mock("../../ui/observability/services/api", () => ({ api: vi.fn(), postJson: vi.fn() }));
+vi.mock("../../ui/observability/services/api", () => {
+  const post = vi.fn();
+  return { api: vi.fn(), postJson: post, postOperation: post };
+});
 test("empty capture stays paused and settings require an explicit enable action", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.mocked(api).mockImplementation(async (path) =>

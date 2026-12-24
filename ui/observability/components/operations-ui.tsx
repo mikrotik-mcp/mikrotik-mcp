@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { RefreshCw, AlertTriangle, ShieldCheck } from "lucide-react";
 import { RouterPicker } from "../kit";
 import { Button } from "@/components/ui/button";
-import { api, postJson } from "../services/api";
+import { api, postOperation } from "../services/api";
 import "../styles/operations.css";
 
 /** Device-scoped loading with stale-response suppression; a missing sample is never zero. */
@@ -80,11 +80,10 @@ export function useOperations<T>(endpoint: string) {
     setError("");
     const g = generation.current;
     try {
-      const result = await postJson<R & { error?: string }>(
+      const result = await postOperation<R>(
         `${endpoint}${suffix}?device=${encodeURIComponent(device)}`,
         body,
       );
-      if (result.error) throw new Error(result.error);
       if (g === generation.current) {
         await refresh();
         return result;
