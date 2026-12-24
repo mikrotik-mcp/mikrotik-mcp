@@ -163,7 +163,7 @@
     .lab-source button,
     .lab-toggles button,
     .studio-chip
-  ):enabled:hover {
+  ):not(.studio-go):enabled:hover {
   border-color: var(--input);
   background: var(--accent);
 }
