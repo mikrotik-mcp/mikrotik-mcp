@@ -1,3 +1,4 @@
+import { compareRuns } from "../../../../src/automation/clab";
 /**
  * Recovery lab (the Rec-Lab board): rehearse a restore of a reviewed config
  * subset in a disposable, isolated CHR, and show exactly what the rehearsal
@@ -194,6 +195,8 @@ export function RecoveryLabView(): ReactNode {
   const [showCommands, setShowCommands] = useState(false);
   // The open coverage row, kept per run so another run starts closed.
   const [scopeSel, setScopeSel] = useState<{ run: string; i: number }>();
+  const [baseline, setBaseline] = useState("");
+  const previous = w.data?.runs.find((r) => r.id === baseline);
   const run = w.data?.runs.find((r) => r.id === id) ?? w.data?.runs[0];
   const { refresh, busy } = w;
   const scope = scopeSel && scopeSel.run === run?.id ? scopeSel.i : undefined;
@@ -428,6 +431,38 @@ export function RecoveryLabView(): ReactNode {
                 bodyClassName="flex flex-col gap-2"
               >
                 <CheckPath checks={run.result.checks} />
+                <Field label="Compare with a previous rehearsal">
+                  <Select
+                    label="Baseline"
+                    value={baseline}
+                    onChange={setBaseline}
+                    placeholder="Choose a baseline"
+                    options={(w.data?.runs ?? [])
+                      .filter((v) => v.result && v.id !== run.id)
+                      .map((v) => ({
+                        value: v.id,
+                        label: `${v.version} · ${new Date(v.preparedAt).toLocaleString()}`,
+                      }))}
+                  />
+                </Field>
+                {previous && previous.id !== run.id && (
+                  <div>
+                    <p>
+                      {previous.commandSha256 === run.commandSha256
+                        ? "Same command set"
+                        : "Command sets differ"}
+                    </p>
+                    {compareRuns(previous, run).checks.map((c) => (
+                      <div key={c.name} className="lab-check">
+                        <b>{c.name}</b>
+                        <span>
+                          {c.before} → {c.after}
+                        </span>
+                        <strong>{c.regression ? "Regression" : ""}</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {run.result.checks.map((c) => (
                   <div key={c.name} className="lab-check">
                     <b>{c.name.replaceAll("-", " ")}</b>

@@ -41,3 +41,9 @@ In Atlas Fleet, select targets in the desired order. Choose one to four parallel
 ## Failure lab
 
 Use `analyze_failure_impact` with a directed graph of preferred next hops toward one exit. The first available neighbor wins, even if it has no onward route. Toggle failed nodes to compare paths, loops and stranded sources. Use lowercase node names. Each pair represents one physical link with a declared forwarding direction. Results model local next-hop failure only, without reconvergence, NAT or firewall policy.
+
+## CHR regression lab
+
+Failure lab exports a JSON-formatted YAML file for [Containerlab CHR](https://containerlab.dev/manual/kinds/vr-ros/). Set the tagged image to a trusted local build. The generated wiring starts at ether2. Configure data addressing separately. The topology describes the full graph, including nodes selected for simulated failure. Downloading it never starts containers.
+
+For an isolated single-router test, use Recovery Lab to prepare a snapshot, inspect the supported command subset, confirm execution on the configured runner, poll, compare previous results and destroy the run. The MCP equivalents are `generate_lab_topology`, `export_lab_config`, the existing Recovery Lab operations and `compare_lab_results`. The latter reports a regression only on an explicit pass to fail transition. Unknown is never a pass. Review differing command sets before attributing changes to software versions.

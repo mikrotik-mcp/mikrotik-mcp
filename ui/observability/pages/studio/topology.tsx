@@ -1,5 +1,6 @@
+import { generateLab, clabInput } from "../../../../src/automation/clab";
+import { TextInput, Field, TipTarget, TextArea } from "../../kit";
 import { useState } from "react";
-import { TipTarget, TextArea } from "../../kit";
 import { analyzeFailure, topology } from "../../../../src/automation/topology";
 const initial = {
   nodes: ["home", "nl2", "nl3", "exit"],
@@ -13,6 +14,7 @@ const initial = {
   failed: ["nl2"],
 };
 export function Topology() {
+  const [image, setImage] = useState("vrnetlab/mikrotik_routeros:7.17.0");
   const [code, edit] = useState(JSON.stringify(initial, null, 2));
   let model, paths;
   try {
@@ -38,6 +40,7 @@ export function Topology() {
     );
   }
   const data = model;
+  const lab = clabInput.safeParse({ ...data, name: "rehearsal", image });
   const position = (name: string) => {
     const a = (data.nodes.indexOf(name) * 2 * Math.PI) / data.nodes.length;
     return { x: 220 + 150 * Math.sin(a), y: 175 - 130 * Math.cos(a) };
@@ -158,6 +161,25 @@ export function Topology() {
         </div>
       ))}
       <p>Top line is baseline. An asterisk marks a changed path or outcome.</p>
+      <h3>Containerlab · physical topology</h3>
+      <p>
+        Choose a trusted, locally available CHR image. The topology includes every link, without
+        outage states or addresses. Use an isolated lab host.
+      </p>
+      <Field label="Tagged image">
+        <TextInput value={image} onChange={setImage} label="Tagged image" />
+      </Field>
+      {lab.success ? (
+        <a
+          className="studio-go text-center"
+          download="rehearsal.clab.yml"
+          href={`data:application/yaml;charset=utf-8,${encodeURIComponent(JSON.stringify(generateLab(lab.data), null, 2))}`}
+        >
+          Download CHR topology ↓
+        </a>
+      ) : (
+        <p role="alert">Supply an image name and tag.</p>
+      )}
     </section>
   );
 }
