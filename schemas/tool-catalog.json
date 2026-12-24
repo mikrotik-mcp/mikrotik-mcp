@@ -3615,12 +3615,22 @@
                   "properties": {
                     "metric": {
                       "type": "string",
-                      "enum": ["cpu", "memory", "interface", "default routes", "management"]
+                      "enum": [
+                        "cpu",
+                        "memory",
+                        "interface",
+                        "default routes",
+                        "management",
+                        "management ms",
+                        "login failures",
+                        "link interruptions",
+                        "configuration events"
+                      ]
                     },
                     "limit": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 100
+                      "maximum": 60000
                     },
                     "name": {
                       "default": "",
@@ -3639,12 +3649,22 @@
                     "properties": {
                       "metric": {
                         "type": "string",
-                        "enum": ["cpu", "memory", "interface", "default routes", "management"]
+                        "enum": [
+                          "cpu",
+                          "memory",
+                          "interface",
+                          "default routes",
+                          "management",
+                          "management ms",
+                          "login failures",
+                          "link interruptions",
+                          "configuration events"
+                        ]
                       },
                       "limit": {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 100
+                        "maximum": 60000
                       },
                       "name": {
                         "default": "",
@@ -3720,12 +3740,22 @@
             "properties": {
               "metric": {
                 "type": "string",
-                "enum": ["cpu", "memory", "interface", "default routes", "management"]
+                "enum": [
+                  "cpu",
+                  "memory",
+                  "interface",
+                  "default routes",
+                  "management",
+                  "management ms",
+                  "login failures",
+                  "link interruptions",
+                  "configuration events"
+                ]
               },
               "limit": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 100
+                "maximum": 60000
               },
               "name": {
                 "default": "",
@@ -3744,12 +3774,22 @@
               "properties": {
                 "metric": {
                   "type": "string",
-                  "enum": ["cpu", "memory", "interface", "default routes", "management"]
+                  "enum": [
+                    "cpu",
+                    "memory",
+                    "interface",
+                    "default routes",
+                    "management",
+                    "management ms",
+                    "login failures",
+                    "link interruptions",
+                    "configuration events"
+                  ]
                 },
                 "limit": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 100
+                  "maximum": 60000
                 },
                 "name": {
                   "default": "",
@@ -3856,7 +3896,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Replace the local checks for this device. CPU and memory are maximum percentages, default routes is a minimum main-table count. Interface checks need a name. No router writes.",
+      "description": "Replace the local checks for this device. Management ms measures resource read time. Event metrics count newly observed classified logs per complete poll since baseline. Event and duration limits are maxima. CPU and memory are maximum percentages, default routes is a minimum main-table count. Interface checks need a name. No router writes.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3870,12 +3910,22 @@
               "properties": {
                 "metric": {
                   "type": "string",
-                  "enum": ["cpu", "memory", "interface", "default routes", "management"]
+                  "enum": [
+                    "cpu",
+                    "memory",
+                    "interface",
+                    "default routes",
+                    "management",
+                    "management ms",
+                    "login failures",
+                    "link interruptions",
+                    "configuration events"
+                  ]
                 },
                 "limit": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 100
+                  "maximum": 60000
                 },
                 "name": {
                   "default": "",
@@ -3915,12 +3965,22 @@
               "properties": {
                 "metric": {
                   "type": "string",
-                  "enum": ["cpu", "memory", "interface", "default routes", "management"]
+                  "enum": [
+                    "cpu",
+                    "memory",
+                    "interface",
+                    "default routes",
+                    "management",
+                    "management ms",
+                    "login failures",
+                    "link interruptions",
+                    "configuration events"
+                  ]
                 },
                 "limit": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 100
+                  "maximum": 60000
                 },
                 "name": {
                   "default": "",

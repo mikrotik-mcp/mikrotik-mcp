@@ -1,12 +1,26 @@
 import { z } from "zod";
 import type { FlightSample } from "../flight-recorder/model";
-export const metrics = ["cpu", "memory", "interface", "default routes", "management"] as const;
+export const metrics = [
+  "cpu",
+  "memory",
+  "interface",
+  "default routes",
+  "management",
+  "management ms",
+  "login failures",
+  "link interruptions",
+  "configuration events",
+] as const;
 export const check = z
   .object({
     metric: z.enum(metrics),
-    limit: z.number().int().min(0).max(100),
+    limit: z.number().int().min(0).max(60000),
     name: z.string().trim().max(100).default(""),
   })
+  .refine(
+    (a) => a.metric === "management ms" || a.limit <= 100,
+    "Maximum 100 except for milliseconds",
+  )
   .refine((a) => a.metric !== "interface" || !!a.name, "Specify the interface or tunnel name");
 export const intent = z.object({ checks: z.array(check).min(1).max(12) });
 export type Check = z.output<typeof check>;
@@ -29,6 +43,18 @@ export function validateIntent(checks: Check[], sample?: FlightSample) {
         advice = "Check carrier, peer state and backup path.";
         break;
       }
+      case "management ms":
+        actual = sample?.managementMs;
+        expected = limit;
+        advice = "Inspect management transport latency and resource pressure.";
+        break;
+      case "login failures":
+      case "link interruptions":
+      case "configuration events":
+        actual = sample?.signals?.[metric];
+        expected = limit;
+        advice = "Inspect the corresponding recorder events and validate the time window.";
+        break;
       case "management":
         actual = sample?.reachable == null ? undefined : Number(sample.reachable);
         advice = "Check the management path from the MCP host.";
@@ -50,7 +76,11 @@ export function validateIntent(checks: Check[], sample?: FlightSample) {
     const status =
       actual === undefined
         ? "unknown"
-        : (metric === "cpu" || metric === "memory" ? actual <= expected : actual >= expected)
+        : (
+              ["interface", "management", "default routes"].includes(metric)
+                ? actual >= expected
+                : actual <= expected
+            )
           ? "pass"
           : "violation";
     return {

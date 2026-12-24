@@ -81,7 +81,7 @@ export const flightRecorderTools: ToolModule = [
     title: "Save router expectations",
     annotations: WRITE,
     description:
-      "Replace the local checks for this device. CPU and memory are maximum percentages, default routes is a minimum main-table count. Interface checks need a name. No router writes.",
+      "Replace the local checks for this device. Management ms measures resource read time. Event metrics count newly observed classified logs per complete poll since baseline. Event and duration limits are maxima. CPU and memory are maximum percentages, default routes is a minimum main-table count. Interface checks need a name. No router writes.",
     inputSchema: intent.shape,
     async handler(a, ctx) {
       return JSON.stringify(await saveIntent(a.checks, ctx));

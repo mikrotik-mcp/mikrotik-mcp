@@ -17,6 +17,8 @@ export interface FlightSample {
   finishedAt: number;
   reachable: boolean | null;
   cpu?: number;
+  managementMs?: number;
+  signals?: Record<"login failures" | "link interruptions" | "configuration events", number>;
   memory?: number;
   interfaces: { name: string; running: boolean; rx?: number; tx?: number }[];
   inventory?: Record<string, Record<string, string>[]>;
@@ -53,6 +55,7 @@ export interface FlightRecord
   events: FlightEvent[];
   incidents: FlightIncident[];
   seenLogs: string[];
+  logBaselineAt?: number;
   lastAttempt?: number;
   error?: string;
 }

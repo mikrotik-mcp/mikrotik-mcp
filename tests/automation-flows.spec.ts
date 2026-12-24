@@ -29,3 +29,26 @@ it("rehearses cooling, missing data and guards chronologically", () => {
   ]);
   expect(workflowInput.safeParse({ revision: 0, flows: [rule, rule] }).success).toBe(false);
 });
+it("fires on new classified events but never on unknown initial history", () => {
+  const f = flow.parse({
+    ...rule,
+    consecutive: 1,
+    trigger: { metric: "login failures", limit: 0 },
+  });
+  const sample = { at: 1, finishedAt: 5, interfaces: [], gaps: [], reachable: true };
+  expect(
+    replayFlow(
+      f,
+      [
+        sample,
+        {
+          ...sample,
+          at: 60001,
+          finishedAt: 60005,
+          signals: { "login failures": 1, "link interruptions": 0, "configuration events": 0 },
+        },
+      ],
+      60,
+    ).map((r) => r.state),
+  ).toEqual(["unknown", "fire"]);
+});

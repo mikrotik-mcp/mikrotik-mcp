@@ -12,12 +12,22 @@
         "properties": {
           "metric": {
             "type": "string",
-            "enum": ["cpu", "memory", "interface", "default routes", "management"]
+            "enum": [
+              "cpu",
+              "memory",
+              "interface",
+              "default routes",
+              "management",
+              "management ms",
+              "login failures",
+              "link interruptions",
+              "configuration events"
+            ]
           },
           "limit": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 100
+            "maximum": 60000
           },
           "name": {
             "default": "",

@@ -94,6 +94,7 @@ export async function configureFlight(input: unknown, ctx: ToolContext) {
   const device = access(ctx, "configure_flight_recorder", true),
     a = recorderInput.parse(input);
   await edit(device, async (r) => {
+    if (!a.enabled) r.logBaselineAt = undefined;
     r.enabled = a.enabled;
     r.inventory = a.inventory ?? r.inventory ?? false;
     r.adaptive = a.adaptive ?? r.adaptive ?? false;
@@ -158,8 +159,10 @@ export async function sampleFlight(device: string): Promise<void> {
       sample.gaps.push("Capture skipped: router is in Safe Mode.");
     else {
       try {
+        const started = performance.now();
         const resource = parseSystemResource(await checkedRead("/system resource print", ctx));
         if (!resource || !Number.isFinite(resource.cpuLoad)) throw new Error("No resource sample");
+        sample.managementMs = Math.round(performance.now() - started);
         sample.reachable = true;
         sample.cpu = resource.cpuLoad;
         if (
@@ -220,13 +223,31 @@ export async function sampleFlight(device: string): Promise<void> {
                 .map((line) => JSON.parse(line) as Record<string, string>)
             : [];
           if (logs.length > 50) throw new Error("Log cap exceeded");
+          let overlap = false;
           for (const row of logs) {
             const e = logEvidence(row, Date.now());
             if (!r.seenLogs.includes(e.id)) {
               events.push(e);
               r.seenLogs.push(e.id);
-            }
+            } else overlap = true;
           }
+          if (
+            r.logBaselineAt &&
+            now - r.logBaselineAt <= seconds * 2000 &&
+            (logs.length < 50 || overlap)
+          ) {
+            sample.signals = {
+              "login failures": events.filter((e) => e.title.startsWith("Authentication failure"))
+                .length,
+              "link interruptions": events.filter((e) =>
+                e.title.startsWith("Link or session interruption"),
+              ).length,
+              "configuration events": events.filter((e) =>
+                e.title.startsWith("Configuration activity"),
+              ).length,
+            };
+          }
+          r.logBaselineAt = now;
           if (logs.length === 50)
             sample.gaps.push(
               "Only the newest 50 router log entries were checked; earlier entries may be missing.",
