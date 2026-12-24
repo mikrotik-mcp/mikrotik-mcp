@@ -3,7 +3,7 @@ import { AddressMap } from "./address-map";
 import { ipamInput, planAddresses } from "../../../../src/automation/ipam";
 import { Field, TextInput, TextArea, NumberInput } from "../../kit";
 import type { auditLeases } from "../../../../src/automation/leases";
-import { api, postJson } from "../../services/api";
+import { api, postOperation } from "../../services/api";
 import { useEffect, useState } from "react";
 import { RouterPicker } from "../../components/monitoring-ui";
 export function Ipam() {
@@ -29,7 +29,7 @@ export function Ipam() {
     setBusy(true);
     setError("");
     try {
-      const response = await postJson<{ netbox: { address: string }[] }>(
+      const response = await postOperation<{ netbox: { address: string }[] }>(
         `/api/automation/netbox?device=${encodeURIComponent(device)}`,
         {
           pool,
@@ -59,7 +59,7 @@ export function Ipam() {
     setAudit(undefined);
     try {
       setAudit(
-        await postJson<ReturnType<typeof auditLeases>>(
+        await postOperation<ReturnType<typeof auditLeases>>(
           `/api/automation/leases?device=${encodeURIComponent(device)}`,
           { days: 180 },
         ),

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Field, Select, Switch } from "../../kit";
-import { api, postJson } from "../../services/api";
+import { api, postOperation } from "../../services/api";
 import type { Flow } from "../../../../src/automation/flows";
 import type { RoutingPolicy } from "../../../../src/service-routing/model";
 
@@ -42,7 +42,7 @@ export function RouteAction({
     wait(true);
     fail("");
     try {
-      const result = await postJson<RoutingPolicy>(
+      const result = await postOperation<RoutingPolicy>(
         `${path}/${action === "probe" ? "probe" : "arm"}${scope}`,
         action === "probe"
           ? { id: p.id }

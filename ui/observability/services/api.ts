@@ -54,7 +54,20 @@ export async function postJson<T>(
   signal?: AbortSignal,
   reviewToken?: string,
 ): Promise<T> {
-  const res = await fetch(withToken(path), {
+  const res = await postResponse(path, body, signal, reviewToken);
+  // Config routes return structured errors with non-2xx; surface the JSON body.
+  return mutationResult<T>(res);
+}
+
+/** A failed request is distinct from a valid lab report containing a guest error. */
+export async function postOperation<T>(path: string, body: unknown): Promise<T> {
+  const res = await postResponse(path, body);
+  if (!res.ok) throw await responseError(res);
+  return res.json() as Promise<T>;
+}
+
+function postResponse(path: string, body: unknown, signal?: AbortSignal, reviewToken?: string) {
+  return fetch(withToken(path), {
     signal,
     method: "POST",
     headers: {
@@ -64,8 +77,6 @@ export async function postJson<T>(
     },
     body: JSON.stringify(body),
   });
-  // Config routes return structured errors with non-2xx; surface the JSON body.
-  return mutationResult<T>(res);
 }
 
 /** DELETE with a JSON body, forwarding the token; returns the parsed JSON body. */

@@ -2,7 +2,7 @@ import { Cpu, CheckCircle2, Loader, Radio } from "lucide-react";
 import { useEffect, useState } from "react";
 import { labGraph } from "../../../../src/automation/chr";
 import type { LabGraph, LabReport } from "../../../../src/automation/chr";
-import { api, postJson } from "../../services/api";
+import { api, postOperation } from "../../services/api";
 import { Field, TextInput, Switch } from "../../kit";
 import { RouterPicker } from "../../components/monitoring-ui";
 
@@ -29,7 +29,7 @@ export function ChrLab({ graph }: { graph: LabGraph | undefined }) {
     setBusy(true);
     fail("");
     try {
-      const r = await postJson<LabReport>(
+      const r = await postOperation<LabReport>(
         `/api/recovery-lab/multi/${action}?device=${encodeURIComponent(device)}`,
         action === "start" ? { graph, confirm: true } : { id, confirm: action === "stop" },
       );

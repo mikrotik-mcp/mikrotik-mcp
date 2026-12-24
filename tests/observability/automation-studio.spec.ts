@@ -31,7 +31,7 @@ vi.mock("../../ui/observability/services/api", async (importOriginal) => ({
             })),
           },
         },
-  postJson: vi.fn(() => {
+  postOperation: vi.fn(() => {
     throw new Error("Studio previews must stay local");
   }),
 }));
