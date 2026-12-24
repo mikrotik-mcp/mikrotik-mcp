@@ -28,6 +28,13 @@ describe("structured router routing reads", () => {
     ]);
     expect(parseRoutingRows("[]")).toEqual([]);
   });
+  it("reassembles CHR Safe Mode wraps without changing escaped newlines or accepting extra output", () => {
+    const row = { comment: `${"x".repeat(90)}\nsecond`, address: "198.18.92.10" };
+    const raw = JSON.stringify([row]);
+    const wrapped = `${raw.slice(0, 81)}\r\n${raw.slice(81)}`;
+    expect(parseRoutingRows(wrapped)[0]).toMatchObject(row);
+    expect(() => parseRoutingRows(`${wrapped}\n[]`)).toThrow();
+  });
   it("joins CHR active routes by ID even when print omits flags", () => {
     for (const path of ["/ip route", "/ipv6 route"])
       expect(routingReadCommand(path)).toContain(`"active"=[${path} find where active]`);

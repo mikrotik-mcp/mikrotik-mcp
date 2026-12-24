@@ -47,7 +47,8 @@ export function parseRoutingRows(raw: string, fields?: string): Row[] {
     );
   let data: unknown;
   try {
-    data = JSON.parse(raw.trim());
+    // This command emits one compact JSON value. The Safe Mode PTY hard-wraps even inside strings.
+    data = JSON.parse(raw.replace(/[\r\n]/g, ""));
   } catch {
     throw new Error("Router did not return valid structured routing data; no rows were accepted.");
   }
