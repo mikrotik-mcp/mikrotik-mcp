@@ -5,6 +5,8 @@ description: "Durable bounded pre/post-incident telemetry, off-router log metada
 
 ## Tools
 
+- [Classify log observations](#normalize_router_logs)
+- [Group recorded incidents](#correlate_network_events)
 - [Save router expectations](#create_network_intent)
 - [Check recorded router state](#validate_network_intent)
 - [Replay network observations](#find_network_changes)
@@ -12,6 +14,26 @@ description: "Durable bounded pre/post-incident telemetry, off-router log metada
 - [Configure Network Flight Recorder](#configure_flight_recorder)
 - [Freeze Network Incident Evidence](#freeze_network_incident)
 - [Export Network Incident Evidence](#export_network_incident)
+
+## normalize_router_logs
+
+**Classify log observations** · Risk: **read**
+
+Classify supplied sanitized RouterOS log rows. No raw messages in the result. Use host receive timestamps in milliseconds. Remove secrets before submitting.
+
+| Parameter | Required | Definition                                                                                                                                                                                                                                                                                |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rows`    | Yes      | `{"maxItems":250,"type":"array","items":{"type":"object","properties":{"at":{"type":"integer","minimum":0,"maximum":9007199254740991},"message":{"type":"string","maxLength":512},"topics":{"type":"string","maxLength":100}},"required":["at","message"],"additionalProperties":false}}` |
+
+## correlate_network_events
+
+**Group recorded incidents** · Risk: **read**
+
+Group local Flight Recorder events by receive time, with recurring event counts. Window starts at the first event in each group. Correlation is not proof of cause.
+
+| Parameter       | Required | Definition                                                    |
+| --------------- | -------- | ------------------------------------------------------------- |
+| `windowSeconds` | Yes      | `{"default":120,"type":"integer","minimum":1,"maximum":3600}` |
 
 ## create_network_intent
 

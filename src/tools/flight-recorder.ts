@@ -1,3 +1,5 @@
+import { correlate } from "../automation/logs";
+import { logEvidence, recorderInput } from "../flight-recorder/model";
 import { intent, validateIntent } from "../automation/intent";
 import {
   saveIntent,
@@ -10,8 +12,44 @@ import { history } from "../flight-recorder/history";
 import { z } from "zod";
 import { defineTool, READ, WRITE } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { recorderInput } from "../flight-recorder/model";
 export const flightRecorderTools: ToolModule = [
+  defineTool({
+    name: "normalize_router_logs",
+    title: "Classify log observations",
+    annotations: READ,
+    description:
+      "Classify supplied sanitized RouterOS log rows. No raw messages in the result. Use host receive timestamps in milliseconds. Remove secrets before submitting.",
+    inputSchema: {
+      rows: z
+        .array(
+          z.object({
+            at: z.number().int().nonnegative(),
+            message: z.string().max(512),
+            topics: z.string().max(100).optional(),
+          }),
+        )
+        .max(250),
+    },
+    handler(a) {
+      return JSON.stringify(
+        a.rows.map((row: { message: string; topics?: string; at: number }) =>
+          logEvidence(row, row.at),
+        ),
+      );
+    },
+  }),
+  defineTool({
+    name: "correlate_network_events",
+    title: "Group recorded incidents",
+    annotations: READ,
+    description:
+      "Group local Flight Recorder events by receive time, with recurring event counts. Window starts at the first event in each group. Correlation is not proof of cause.",
+    inputSchema: { windowSeconds: z.number().int().min(1).max(3600).default(120) },
+    async handler(a, ctx) {
+      return JSON.stringify(correlate((await getFlight(ctx)).recorder.events, a.windowSeconds));
+    },
+  }),
+
   defineTool({
     name: "create_network_intent",
     title: "Save router expectations",

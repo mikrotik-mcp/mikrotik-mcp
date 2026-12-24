@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.18.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1373,
+  "toolCount": 1375,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -3572,6 +3572,74 @@
           }
         },
         "required": ["channel"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "normalize_router_logs",
+      "title": "Classify log observations",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Classify supplied sanitized RouterOS log rows. No raw messages in the result. Use host receive timestamps in milliseconds. Remove secrets before submitting.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rows": {
+            "maxItems": 250,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                "topics": {
+                  "type": "string",
+                  "maxLength": 100
+                }
+              },
+              "required": ["at", "message"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["rows"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "correlate_network_events",
+      "title": "Group recorded incidents",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Group local Flight Recorder events by receive time, with recurring event counts. Window starts at the first event in each group. Correlation is not proof of cause.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "windowSeconds": {
+            "default": 120,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          }
+        },
+        "required": ["windowSeconds"],
         "additionalProperties": false
       }
     },
