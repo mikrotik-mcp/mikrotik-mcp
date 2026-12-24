@@ -1,7 +1,19 @@
+import { extract, extraction } from "../automation/extract";
 import { defineTool, READ } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { planAddresses, ipamInput } from "../automation/ipam";
 export const automationTools: ToolModule = [
+  defineTool({
+    name: "parse_routeros_output",
+    title: "Extract structured RouterOS rows",
+    description:
+      "Apply a reusable JSON filter, projection or aggregation to supplied sanitized RouterOS print text (key-value, columnar or detail). Remove credentials before submission. No router I/O.",
+    annotations: READ,
+    inputSchema: extraction.shape,
+    handler(a) {
+      return JSON.stringify(extract(a));
+    },
+  }),
   defineTool({
     name: "plan_ip_allocation",
     title: "Reconcile IPv4 space",

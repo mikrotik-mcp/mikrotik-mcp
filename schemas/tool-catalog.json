@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.18.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1377,
+  "toolCount": 1378,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -4064,6 +4064,101 @@
           }
         },
         "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parse_routeros_output",
+      "title": "Extract structured RouterOS rows",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Apply a reusable JSON filter, projection or aggregation to supplied sanitized RouterOS print text (key-value, columnar or detail). Remove credentials before submission. No router I/O.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "query": {
+            "type": "object",
+            "properties": {
+              "where": {
+                "maxItems": 12,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "op": {
+                      "type": "string",
+                      "enum": ["eq", "contains", "gt", "lt"]
+                    },
+                    "value": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": ["field", "op", "value"],
+                  "additionalProperties": false
+                }
+              },
+              "groupBy": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "aggregate": {
+                "type": "string",
+                "enum": ["sum", "avg", "count"]
+              },
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "select": {
+                "minItems": 1,
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "orderBy": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "direction": {
+                "default": "desc",
+                "type": "string",
+                "enum": ["asc", "desc"]
+              },
+              "limit": {
+                "default": 25,
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 250
+              }
+            },
+            "required": ["direction", "limit"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["text", "query"],
         "additionalProperties": false
       }
     },
