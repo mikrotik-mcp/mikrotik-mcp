@@ -172,12 +172,10 @@ export function fetchCommand(
     throw new Error("The HTTPS probe requires a numeric destination and source IP.");
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error("The HTTPS probe requires a valid TCP port.");
+  // Keep the TLS name and path in the URL while pinning the approved address and VRF.
   return new Cmd("/tool fetch")
     .set("address", `${address}@${table}`)
-    .set("host", host)
-    .set("mode", "https")
-    .set("src-path", path)
-    .set("port", port)
+    .set("url", `https://${host}:${port}${path}`)
     .opt("src-address", sourceAddress)
     .set("http-method", "head")
     .set("check-certificate", "yes")
@@ -265,7 +263,7 @@ async function probe(policy: RoutingPolicy, ctx: ToolContext): Promise<void> {
           sample.elapsedMs = Date.now() - start;
           if (looksLikeError(raw)) {
             // Parser/transport errors do not establish failure of the service itself.
-            if (/failure:.*(?:fetch|SSL|connection|timeout|resolving|status)/i.test(raw)) {
+            if (/failure:.*(?:fetch failed|SSL|connection|timeout|resolving|status)/i.test(raw)) {
               sample.state = "fail";
               sample.detail = "Router fetch reported an HTTP, TLS or connection failure.";
             } else
@@ -341,6 +339,7 @@ async function apply(
   ctx: ToolContext,
   guard?: { until: number; rollback?: boolean },
 ) {
+  const priorState = policy.state;
   const previous = policy.activeTable;
   const checkDeadline = () => {
     if (guard && Date.now() >= guard.until) throw new Error("Switch authorization expired.");
@@ -360,14 +359,18 @@ async function apply(
   policy.workflow = undefined;
   await save(policy, "Apply started; outcome must be read back before being considered active.");
   let owned = false,
+    writeStarted = false,
     commitAttempted = false;
   try {
     if (!(await safe.enable()).startsWith("Safe mode ENABLED"))
-      throw new Error("Could not acquire Safe Mode.");
+      throw new Error(
+        "Could not acquire Safe Mode. Check the SSH account and interactive login, then preview again.",
+      );
     owned = true;
     if (fingerprint(await facts(policy, ctx)) !== plan.fingerprint)
       throw new Error("Router changed while entering Safe Mode.");
     checkDeadline();
+    writeStarted = true;
     for (const command of plan.commands) await checkedRead(command, ctx);
     const after = await facts(policy, ctx);
     const matched = after.mangle.filter((r) => r.comment === ownerTag(policy.id));
@@ -428,25 +431,32 @@ async function apply(
     routerRoutingInventory.clear();
   } catch (error) {
     routerRoutingInventory.clear();
-    if (owned && !commitAttempted) {
-      await safe.rollback().catch(() => {});
-      if (guard && previous) {
-        // CHR may still expose the new mark immediately after SSH disconnect.
-        for (const delay of [0, 500, 1000]) {
-          if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-          if (safe.isActive || safe.requiresRecovery) break;
-          const restored = await facts(policy, ctx).catch(() => undefined);
-          if (!restored || safe.isActive || safe.requiresRecovery) break;
-          if (fingerprint(restored) !== plan.fingerprint) continue;
-          policy.state = "active";
-          policy.plan = undefined;
-          policy.error = error instanceof Error ? error.message : "Verification failed";
-          await save(
-            policy,
-            `Switch cancelled. Rollback verified on ${previous}. Automation paused.`,
-          );
-          throw error;
-        }
+    if (owned && !commitAttempted) await safe.rollback().catch(() => {});
+    if (!writeStarted) {
+      policy.state = priorState;
+      policy.plan = undefined;
+      await save(
+        policy,
+        "No routing commands sent. Automation paused. Review a new preview before retrying.",
+      );
+      throw error;
+    }
+    if (owned && !commitAttempted && guard && previous) {
+      // CHR may still expose the new mark immediately after SSH disconnect.
+      for (const delay of [0, 500, 1000]) {
+        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+        if (safe.isActive || safe.requiresRecovery) break;
+        const restored = await facts(policy, ctx).catch(() => undefined);
+        if (!restored || safe.isActive || safe.requiresRecovery) break;
+        if (fingerprint(restored) !== plan.fingerprint) continue;
+        policy.state = "active";
+        policy.plan = undefined;
+        policy.error = error instanceof Error ? error.message : "Verification failed";
+        await save(
+          policy,
+          `Switch cancelled. Rollback verified on ${previous}. Automation paused.`,
+        );
+        throw error;
       }
     }
     policy.error = error instanceof Error ? error.message : "Apply failed";
@@ -594,6 +604,9 @@ export async function switchFromWorkflow(
   const route = f.route;
   if (!f.enabled || f.action !== "switch route" || !route)
     throw new Error("Missing enabled routing workflow.");
+  // Consumed workflows can fire again during manual rollback. Recheck all grants under the lock.
+  if (!(await routingPolicy(route.policyId, device)).workflow)
+    return "Inactive or expired route authorization.";
   return locked(device, async () => {
     const policy = await routingPolicy(route.policyId, device);
     const { workflow, armedUntil: until } = policy;

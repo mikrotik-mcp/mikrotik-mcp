@@ -116,15 +116,12 @@ describe("standalone router HTTPS probe", () => {
     expect(mock.resolve).toHaveBeenCalledWith("example.com", 2500);
     expect(mock.execute).toHaveBeenCalledOnce();
     expect(mock.execute).toHaveBeenCalledWith(
-      expect.stringContaining("address=203.0.113.5@main host=example.com"),
+      expect.stringContaining("address=203.0.113.5@main url=https://example.com:443/health"),
       expect.objectContaining({ device: "lab" }),
       { maxMs: 5500 },
     );
     const [command] = mock.commands;
     for (const option of [
-      "mode=https",
-      "src-path=/health",
-      "port=443",
       "http-method=head",
       "check-certificate=yes",
       "http-max-redirect-count=0",
@@ -135,7 +132,7 @@ describe("standalone router HTTPS probe", () => {
       expect(command).toContain(option);
     }
     expect(command).not.toContain("src-address=");
-    expect(command).not.toContain("url=");
+    expect(command).not.toContain("src-path=");
   });
 
   it.each(["unconfigured", "__proto__", "tcpOnly"])(
@@ -203,6 +200,9 @@ describe("service routing probe evidence", () => {
     const policy = await createRouting(input, ctx);
     mock.response = "failure: SSL handshake failed";
     expect((await probeRouting(policy.id, ctx)).samples.at(-1)).toMatchObject({ state: "fail" });
+    mock.response =
+      "failure: Conflicting remote paths provided in URI and parameter (/tool/fetch; line 1)";
+    expect((await probeRouting(policy.id, ctx)).samples.at(-1)).toMatchObject({ state: "unknown" });
     mock.response = "syntax error";
     expect((await probeRouting(policy.id, ctx)).samples.at(-1)).toMatchObject({ state: "unknown" });
     expect(mock.locks.size).toBe(0);

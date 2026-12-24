@@ -400,6 +400,11 @@ it("failed Safe Mode acquisition leaves existing configuration untouched", async
   await expect(applyRouting(p.id, plan.plan!.id, true, ctx)).rejects.toThrow("acquire");
   expect(mock.rules).toEqual([]);
   expect(mock.rollback).not.toHaveBeenCalled();
+  const saved = (await listRouting(ctx)).policies[0];
+  expect(saved.state).toBe("draft");
+  expect(saved.plan).toBeUndefined();
+  await expect(applyRouting(p.id, plan.plan!.id, true, ctx)).rejects.toThrow("Preview expired");
+  await expect(previewRouting(p.id, "main", false, ctx)).resolves.toHaveProperty("plan.id");
 });
 
 async function eventFixture() {
@@ -432,7 +437,13 @@ it("binds an automatic switch to one approved revision and guards rollback again
   const switched = mock.records.get(id) as RoutingPolicy;
   expect(switched.activeTable).toBe("warp");
   expect(switched.armedUntil).toBeUndefined();
-  expect(await switchFromWorkflow(f, 5, ctx)).toMatch(/Inactive/);
+  mock.locks.add("lab");
+  try {
+    expect(await switchFromWorkflow(f, 5, ctx)).toMatch(/Inactive/);
+    expect(mock.locks.has("lab")).toBe(true);
+  } finally {
+    mock.locks.delete("lab");
+  }
   const checkpoint = switched.rollback!.id;
   await expect(rollbackRouting(id, checkpoint, false, ctx)).rejects.toThrow("Confirm");
   await expect(rollbackRouting(id, crypto.randomUUID(), true, ctx)).rejects.toThrow("stale");
