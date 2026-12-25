@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -243,6 +244,15 @@ tx-bits-per-second: 11.6Mbps`}</Snippet>
           For AI agents
         </Link>
         <GitHubLink />
+        <a href="https://allmcps.com/mcp/mikrotik-mcp-bun?verify=e32928c1-0947-4b16-a0a2-b1a8edb2ac1f">
+          <Image
+            src="https://allmcps.com/api/badge/mikrotik-mcp-bun?style=directory"
+            alt="MikroTik MCP on AllMCPs"
+            width={220}
+            height={40}
+            unoptimized
+          />
+        </a>
       </footer>
     </main>
   );

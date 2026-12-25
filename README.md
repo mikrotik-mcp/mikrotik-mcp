@@ -7,6 +7,7 @@
   <a href="#test-coverage"><img alt="Unit test line coverage" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmikrotik-mcp%2Fmikrotik-mcp%2Fcoverage-badge%2Funit-lines.json" /></a>
   <a href="https://mikrotik-mcp.usestrict.dev/docs"><img alt="Documentation" src="https://img.shields.io/badge/docs-field%20guide-1F2937.svg" /></a>
   <a href="https://glama.ai/mcp/servers/mikrotik-mcp/mikrotik-mcp"><img alt="MikroTik MCP on Glama" src="https://img.shields.io/badge/Glama-MCP%20listing-7C3AED.svg" /></a>
+  <a href="https://allmcps.com/mcp/mikrotik-mcp-bun?verify=e32928c1-0947-4b16-a0a2-b1a8edb2ac1f"><img alt="MikroTik MCP on AllMCPs" src="https://allmcps.com/api/badge/mikrotik-mcp-bun" /></a>
 </div>
 
 **MikroTik MCP** connects Claude, Codex and other MCP clients to one or more MikroTik routers. Inspect the network, investigate a connection, preview changes and verify the result. The server runs on **Bun** and uses SSH by default; no agent is required on the router.
