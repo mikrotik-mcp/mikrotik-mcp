@@ -7,6 +7,7 @@ import {
   defineTool,
 } from "../core/registry";
 /** IoT, LoRa, GPS & UPS — `/iot`, `/lora`, `/system gps`, `/system ups`. */
+import { isRouterOS6 } from "../core/routeros-v6";
 import { z } from "zod";
 import { portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -54,7 +55,7 @@ export const iotTelemetryTools: ToolModule = [
         .opt("username", a.username)
         .opt("password", a.password)
         .bool("ssl", a.ssl)
-        .bool("auto-connect", a.auto_connect)
+        .bool("auto-connect", (await isRouterOS6(ctx)) ? undefined : a.auto_connect)
         .opt("client-id", a.client_id)
         .opt("comment", a.comment)
         .build();
@@ -110,7 +111,7 @@ export const iotTelemetryTools: ToolModule = [
       const modbus = await executeMikrotikCommand("/iot modbus print", ctx);
       return [
         `IOT BLUETOOTH:\n\n${isEmpty(bt) ? "(none)" : bt}`,
-        `IOT GPIO DIGITAL:\n\n${isEmpty(gpio) ? "(none)" : gpio}`,
+        `IOT GPIO DIGITAL:\n\n${commandUnsupported(gpio) ? "(GPIO unsupported)" : isEmpty(gpio) ? "(none)" : gpio}`,
         `IOT MODBUS:\n\n${isEmpty(modbus) ? "(none)" : modbus}`,
       ].join("\n\n");
     },
