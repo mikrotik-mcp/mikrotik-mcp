@@ -117,3 +117,45 @@ describe("VLAN IPv4 scaffold safety", () => {
     expect(exec).toHaveBeenCalledTimes(2);
   });
 });
+
+const expanded = {
+  configure_ports: true,
+  tagged_ports: "ether2",
+  untagged_ports: "ether3",
+  wifi_datapath_id: "*7",
+  ipv6_gateway: "2001:db8::1/64",
+  ipv6_isolate_from: ["fd00::/8"],
+  ipv6_isolation_before: "*1",
+  enable_vlan_filtering: true,
+};
+test("previews dual-stack placement and activates filtering last", async () => {
+  const plan = z.string().parse(await run(expanded));
+  for (const part of [
+    "admit-only-vlan-tagged",
+    "pvid=20",
+    "/interface wifi datapath set",
+    "/ipv6 address add",
+    "place-before=*1",
+    "vlan-filtering=yes",
+  ])
+    expect(plan).toContain(part);
+  expect(plan.indexOf("vlan-filtering=yes")).toBeGreaterThan(plan.indexOf("pvid=20"));
+  expect(await run({ ...expanded, apply: true })).toContain("confirm_management_access");
+  expect(exec).not.toHaveBeenCalled();
+});
+test("rejects ambiguous bridge lookups before applying", async () => {
+  exec.mockResolvedValueOnce("*A;*B");
+  expect(await run({ ...expanded, apply: true, confirm_management_access: true })).toContain(
+    "No changes applied",
+  );
+  expect(exec).toHaveBeenCalledTimes(1);
+});
+test("stops before port changes if IPv6 forward placement is wrong", async () => {
+  exec.mockImplementation(async (c) =>
+    c.includes(":foreach") ? "*1\n*2" : c.startsWith(":put") ? "*2" : "",
+  );
+  expect(await run({ ...expanded, apply: true, confirm_management_access: true })).toContain(
+    "placement unverified",
+  );
+  expect(exec.mock.calls.some(([c]) => c.includes("vlan-filtering=yes"))).toBe(false);
+});

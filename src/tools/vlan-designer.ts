@@ -2,6 +2,7 @@
  * Partial IPv4 VLAN scaffolding, paired with device-independent design knowledge.
  * Never equate command completion with verified L2 or dual-stack isolation.
  */
+import { listItemIds } from "./_resolve-rule-id";
 import { z } from "zod";
 import { interfaceName } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -57,8 +58,8 @@ export const vlanDesignerTools: ToolModule = [
       "Preview partial IPv4 VLAN interface/gateway/DHCP scaffolding (apply=false, no router I/O). " +
       "Read get_vlan_segmentation_guide first. Does NOT produce a complete isolated network. " +
       "Optional NAT requires explicit wan_interface; isolation drops require a reviewed isolation_before .id. " +
-      "Bridge membership includes the CPU when ports are supplied, but port PVID/admission, filtering, Wi-Fi, " +
-      "INPUT and IPv6 policies remain separate work. apply=true runs sequential non-idempotent writes only " +
+      "Optional PVID/admission, Wi-Fi datapath, IPv6 gateway and forward drops. Enabling VLAN filtering " +
+      "is last and risks management lockout. apply=true runs sequential non-idempotent writes only " +
       "after explicit approval, backup and a protected management/Safe Mode plan; failures may leave partial state. " +
       "Read back and test clients; never retry blindly or claim isolation from command success.",
     inputSchema: {
@@ -112,6 +113,39 @@ export const vlanDesignerTools: ToolModule = [
         .describe(
           "Current enabled forward rule .id from a fresh read; insert drops before this reviewed rule, not after broad accepts. Required with isolate_from",
         ),
+      configure_ports: z
+        .boolean()
+        .default(false)
+        .describe(
+          "Set ingress filtering and frame admission on listed bridge ports, and PVID on access ports",
+        ),
+      enable_vlan_filtering: z
+        .boolean()
+        .default(false)
+        .describe("Enable bridge-wide VLAN filtering last. Review the entire VLAN table first."),
+      confirm_management_access: z
+        .boolean()
+        .default(false)
+        .describe("Confirm an independent management path for port, Wi-Fi or bridge changes"),
+      wifi_datapath_id: z
+        .string()
+        .regex(/^\*[0-9a-f]+$/i)
+        .optional()
+        .describe("Stable ID of a reviewed WiFi datapath. Affects all users of this profile."),
+      ipv6_gateway: z
+        .cidrv6()
+        .optional()
+        .describe("IPv6 interface address with prefix. Does not enable advertisements."),
+      ipv6_isolate_from: z
+        .array(z.cidrv6())
+        .max(32)
+        .optional()
+        .describe("IPv6 forward destinations blocked on entry from this VLAN"),
+      ipv6_isolation_before: z
+        .string()
+        .regex(/^\*[0-9a-f]+$/i)
+        .optional()
+        .describe("Enabled IPv6 forward rule ID for insertion"),
       apply: z.boolean().default(false).describe("false = preview (default); true = build"),
     },
     async handler(a, ctx) {
@@ -243,12 +277,102 @@ export const vlanDesignerTools: ToolModule = [
         });
       }
 
+      const ports = [...new Set([...tagged, ...untagged])].filter((p) => p !== a.bridge);
+      const v6: string[] = a.ipv6_isolate_from ?? [];
+      const l2 = a.configure_ports || a.enable_vlan_filtering || !!a.wifi_datapath_id;
+      const coverage =
+        l2 || a.ipv6_gateway || v6.length
+          ? "Partial configuration. Review INPUT, client isolation, Wi-Fi hardware support and management reachability independently. No automatic rollback."
+          : COVERAGE;
+      if (a.apply && l2 && !a.confirm_management_access)
+        return "Error: confirm_management_access required before L2 changes.";
+      if (v6.length && !a.ipv6_isolation_before) return "Error: ipv6_isolation_before required.";
+      if (a.configure_ports && (!ports.length || ports.length > 64))
+        return "Error: specify 1–64 bridge ports.";
+      if (a.ipv6_gateway)
+        groups.push({
+          label: "IPv6 gateway",
+          commands: [
+            new Cmd("/ipv6 address add")
+              .set("interface", vlanIf)
+              .set("address", a.ipv6_gateway)
+              .set("advertise", "no")
+              .build(),
+          ],
+        });
+      const drops = v6.map((dst) =>
+        new Cmd("/ipv6 firewall filter add")
+          .set("chain", "forward")
+          .set("in-interface", vlanIf)
+          .set("dst-address", dst)
+          .set("action", "drop")
+          .set("place-before", a.ipv6_isolation_before!)
+          .build(),
+      );
+      if (drops.length) groups.push({ label: "IPv6 forward isolation", commands: drops });
+      // Resolve the complete plan before the first write. Ambiguous find results must never update multiple ports.
+      const select = async (find: Cmd) => {
+        if (!a.apply) return `[${find.build()}]`;
+        const id = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
+        return /^\*[0-9a-f]+$/i.test(id) ? id : null;
+      };
+      if (a.configure_ports) {
+        const commands: string[] = [];
+        for (const port of ports) {
+          const id = await select(
+            new Cmd("/interface bridge port find where")
+              .set("bridge", a.bridge)
+              .raw("and")
+              .set("interface", port)
+              .raw("and dynamic=no"),
+          );
+          if (!id)
+            return "Error: expected one static bridge port per interface. No changes applied.";
+          const access = untagged.includes(port);
+          commands.push(
+            new Cmd("/interface bridge port set")
+              .raw(id)
+              .set("ingress-filtering", "yes")
+              .set(
+                "frame-types",
+                access ? "admit-only-untagged-and-priority-tagged" : "admit-only-vlan-tagged",
+              )
+              .opt("pvid", access ? a.vlan_id : undefined)
+              .build(),
+          );
+        }
+        groups.push({ label: "Port admission", commands });
+      }
+      if (a.wifi_datapath_id) {
+        const id = await select(
+          new Cmd("/interface wifi datapath find where").set(".id", a.wifi_datapath_id),
+        );
+        if (!id) return "Error: WiFi datapath unavailable. No changes applied.";
+        groups.push({
+          label: "WiFi datapath",
+          commands: [
+            new Cmd("/interface wifi datapath set")
+              .raw(id)
+              .set("bridge", a.bridge)
+              .set("vlan-id", a.vlan_id)
+              .build(),
+          ],
+        });
+      }
+      if (a.enable_vlan_filtering) {
+        const id = await select(new Cmd("/interface bridge find where").set("name", a.bridge));
+        if (!id) return "Error: expected a unique bridge. No changes applied.";
+        groups.push({
+          label: "Activate VLAN filtering",
+          commands: [new Cmd("/interface bridge set").raw(id).set("vlan-filtering", "yes").build()],
+        });
+      }
       const all = groups.flatMap((g) => g.commands);
       if (!a.apply) {
         const preview = groups
           .map((g) => `# ${g.label}\n${g.commands.map((c) => `  ${c}`).join("\n")}`)
           .join("\n\n");
-        return `DRY RUN — VLAN ${a.vlan_id} '${a.name}' (${a.subnet}); ${all.length} command(s):\n\n${COVERAGE}\n\n${preview}\n\nApply only within the complete approved migration plan.`;
+        return `DRY RUN — VLAN ${a.vlan_id} '${a.name}' (${a.subnet}); ${all.length} command(s):\n\n${coverage}\n\n${preview}\n\nApply only within the complete approved migration plan.`;
       }
 
       // Revalidate the placement target before any writes; a stale row number/id
@@ -265,20 +389,36 @@ export const vlanDesignerTools: ToolModule = [
         if (anchor.trim() !== "1")
           return "Error: isolation_before is not a unique enabled forward rule. No changes applied; read rules again.";
       }
+      if (
+        drops.length &&
+        !(await select(
+          new Cmd("/ipv6 firewall filter find where")
+            .set(".id", a.ipv6_isolation_before!)
+            .raw("and chain=forward and disabled=no"),
+        ))
+      )
+        return "Error: IPv6 placement requires an enabled forward rule. No changes applied.";
       const done: string[] = [];
       for (const cmd of all) {
         let result: string;
         try {
-          result = await executeMikrotikCommand(cmd, ctx);
+          const verify = drops.includes(cmd);
+          result = await executeMikrotikCommand(verify ? `:put [${cmd}]` : cmd, ctx);
+          if (verify && !looksLikeError(result)) {
+            const ids = await listItemIds("/ipv6 firewall filter", ctx);
+            const i = ids.indexOf(result.trim());
+            if (i < 0 || ids[i + 1]?.toUpperCase() !== a.ipv6_isolation_before!.toUpperCase())
+              return "Error: IPv6 drop placement unverified. Partial changes possible. Inspect rules before continuing.";
+          }
         } catch (error) {
-          return `Error: VLAN apply stopped after ${done.length}/${all.length} acknowledged commands: ${String(error)}. The last command may already have applied. Read back partial state; do not retry blindly.\n${COVERAGE}`;
+          return `Error: VLAN apply stopped after ${done.length}/${all.length} acknowledged commands: ${String(error)}. The last command may already have applied. Read back partial state; do not retry blindly.\n${coverage}`;
         }
         if (looksLikeError(result)) {
-          return `Built ${done.length}/${all.length} commands, then FAILED: ${result}\nReview partial segment (the VLAN may exist without DHCP/firewall). Do not retry blindly.\n${COVERAGE}`;
+          return `Built ${done.length}/${all.length} commands, then FAILED: ${result}\nReview partial segment (the VLAN may exist without DHCP/firewall). Do not retry blindly.\n${coverage}`;
         }
         done.push(cmd);
       }
-      return `IPv4 scaffold '${a.name}' (id ${a.vlan_id}, ${a.subnet}): ${done.length} command(s) completed. Isolation and connectivity are UNVERIFIED.\n${COVERAGE}`;
+      return `${coverage === COVERAGE ? "IPv4 scaffold" : "Segment"} '${a.name}' (id ${a.vlan_id}, ${a.subnet}): ${done.length} command(s) completed. Isolation and connectivity are UNVERIFIED.\n${coverage}`;
     },
   }),
 ];
