@@ -92,4 +92,20 @@ export const routingGmpTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
   }),
+  rowOperation({
+    name: "update_gmp_entry",
+    title: "Update gmp entry",
+    path: "/routing gmp",
+    operation: "set",
+    description:
+      "Update a configured local multicast receiver. Use comma-separated groups, interfaces and optional source addresses",
+    fields: {
+      interfaces: z.string().trim().min(1).optional(),
+      groups: z.string().trim().min(1).optional(),
+      sources: z.string().trim().min(1).optional(),
+      exclude: z.boolean().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
+    },
+  }),
 ];

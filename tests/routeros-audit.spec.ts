@@ -189,3 +189,25 @@ test("add_gmp_entry refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("update_gmp_entry builds the requested command", async () => {
+  await run("update_gmp_entry", {
+    confirm: true,
+    id: "*A",
+    interfaces: "bridge",
+    groups: "239.1.1.1",
+  });
+  expect(issued()).toContain("groups=239.1.1.1");
+});
+
+test("update_gmp_entry refuses unconfirmed writes", async () => {
+  expect(
+    await run("update_gmp_entry", {
+      id: "*A",
+      interfaces: "bridge",
+      groups: "239.1.1.1",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
