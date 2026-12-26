@@ -197,17 +197,21 @@ export const ipStorageServicesTools: ToolModule = [
     name: "update_media_settings",
     title: "Update DLNA Media Server Settings",
     annotations: WRITE_IDEMPOTENT,
-    description: "Configures DLNA media server settings (`/ip media settings set`).",
+    description:
+      "Configure DLNA media settings. RouterOS 7.17 supports thumbnails here. Enable or disable individual shares using update_media_share.",
     inputSchema: {
       enabled: z.boolean().optional(),
       interface: z.string().optional(),
+      thumbnails: z
+        .string()
+        .optional()
+        .describe("Thumbnail storage path. An empty string clears the setting."),
     },
     async handler(a, ctx) {
       ctx.info("Updating /ip media settings");
-      const cmd = new Cmd("/ip media settings set")
-        .bool("enabled", a.enabled)
-        .opt("interface", a.interface)
-        .build();
+      const settings = new Cmd("/ip media settings set");
+      if (a.thumbnails !== undefined) settings.set("thumbnails", a.thumbnails);
+      const cmd = settings.bool("enabled", a.enabled).opt("interface", a.interface).build();
       if (cmd === "/ip media settings set") return "No updates specified.";
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update media settings: ${result}`;

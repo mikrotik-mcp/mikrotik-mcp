@@ -111,12 +111,13 @@ No tool-specific parameters.
 
 **Update DLNA Media Server Settings** · Risk: **write-idempotent**
 
-Configures DLNA media server settings (`/ip media settings set`).
+Configure DLNA media settings. RouterOS 7.17 supports thumbnails here. Enable or disable individual shares using update_media_share.
 
-| Parameter   | Required | Definition           |
-| ----------- | -------- | -------------------- |
-| `enabled`   | No       | `{"type":"boolean"}` |
-| `interface` | No       | `{"type":"string"}`  |
+| Parameter    | Required | Definition                                                                      |
+| ------------ | -------- | ------------------------------------------------------------------------------- |
+| `enabled`    | No       | `{"type":"boolean"}`                                                            |
+| `interface`  | No       | `{"type":"string"}`                                                             |
+| `thumbnails` | No       | Thumbnail storage path. An empty string clears the setting. `{"type":"string"}` |
 
 ## add_media_share
 

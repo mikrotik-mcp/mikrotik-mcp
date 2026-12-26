@@ -839,6 +839,12 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
       ),
     ).toContain("enabled: yes");
 
+    command.mockResolvedValueOnce("").mockResolvedValueOnce("thumbnails:");
+    await getTool(ipStorageServicesTools, "update_media_settings").handler(
+      { thumbnails: "" } as never,
+      ctx,
+    );
+    expect(command.mock.calls.at(-2)?.[0]).toBe('/ip media settings set thumbnails=""');
     command.mockResolvedValueOnce("part0 active");
     expect(
       await getTool(hardwarePartitionsTools, "list_partitions").handler({} as never, ctx),

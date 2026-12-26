@@ -19122,7 +19122,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Configures DLNA media server settings (`/ip media settings set`).",
+      "description": "Configure DLNA media settings. RouterOS 7.17 supports thumbnails here. Enable or disable individual shares using update_media_share.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19131,6 +19131,10 @@
             "type": "boolean"
           },
           "interface": {
+            "type": "string"
+          },
+          "thumbnails": {
+            "description": "Thumbnail storage path. An empty string clears the setting.",
             "type": "string"
           }
         }

@@ -8,6 +8,10 @@
     },
     "interface": {
       "type": "string"
+    },
+    "thumbnails": {
+      "description": "Thumbnail storage path. An empty string clears the setting.",
+      "type": "string"
     }
   }
 }
