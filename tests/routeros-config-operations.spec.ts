@@ -182,7 +182,7 @@ test.each([
       tcp_port: 5555,
       client: "192.0.2.2",
     },
-    "remote-addresses=192.0.2.2/32",
+    "protocol=raw tcp-port=5555 local-address=192.0.2.1 allowed-addresses=192.0.2.2/32",
   ],
   [
     {

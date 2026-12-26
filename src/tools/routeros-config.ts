@@ -431,13 +431,13 @@ export const routerConfigTools: ToolModule = [
           case "/port/remote-access":
             if (r.local_address === "0.0.0.0" || r.client === "0.0.0.0")
               return "Error: Specify individual addresses.";
-            check.set("ip-port", r.tcp_port);
+            check.set("tcp-port", r.tcp_port);
             cmd
               .set("port", r.port)
-              .set("protocol", "tcp-server")
-              .set("ip-port", r.tcp_port)
+              .set("protocol", "raw")
+              .set("tcp-port", r.tcp_port)
               .set("local-address", r.local_address)
-              .set("remote-addresses", `${r.client}/32`);
+              .set("allowed-addresses", `${r.client}/32`);
             break;
           case "/snmp/community":
             if (r.authentication_password === r.encryption_password)
