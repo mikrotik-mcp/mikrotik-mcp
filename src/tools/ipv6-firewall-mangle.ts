@@ -60,6 +60,18 @@ async function updateMangleRule(
     hop_limit?: string;
     content?: string;
     headers?: string;
+    in_bridge_port?: string;
+    in_bridge_port_list?: string;
+    out_bridge_port?: string;
+    out_bridge_port_list?: string;
+    tos?: string;
+    tls_host?: string;
+    address_list?: string;
+    address_list_timeout?: string;
+    connection_nat_state?: string;
+    src_prefix?: string;
+    dst_prefix?: string;
+    sniff_id?: string;
     limit?: string;
     dst_limit?: string;
     connection_mark?: string;
@@ -128,6 +140,18 @@ async function updateMangleRule(
   put("hop-limit", a.hop_limit);
   put("content", a.content);
   put("headers", a.headers);
+  put("in-bridge-port", a.in_bridge_port);
+  put("in-bridge-port-list", a.in_bridge_port_list);
+  put("out-bridge-port", a.out_bridge_port);
+  put("out-bridge-port-list", a.out_bridge_port_list);
+  put("tos", a.tos);
+  put("tls-host", a.tls_host);
+  put("address-list", a.address_list);
+  put("address-list-timeout", a.address_list_timeout);
+  put("connection-nat-state", a.connection_nat_state);
+  put("src-prefix", a.src_prefix);
+  put("dst-prefix", a.dst_prefix);
+  put("sniff-id", a.sniff_id);
   put("limit", a.limit);
   put("dst-limit", a.dst_limit);
   put("connection-mark", a.connection_mark);
@@ -458,6 +482,19 @@ export const ipv6FirewallMangleTools: ToolModule = [
       'Pass "" (empty string) for an optional field to clear it. ' +
       "Returns the updated rule's full detail.",
     inputSchema: {
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      tls_host: z.string().trim().min(1).optional(),
+      address_list: z.string().trim().min(1).optional(),
+      address_list_timeout: z.string().trim().min(1).optional(),
+      connection_nat_state: z.string().trim().min(1).optional(),
+      src_prefix: z.string().trim().min(1).optional(),
+      dst_prefix: z.string().trim().min(1).optional(),
+      sniff_id: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       rule_id: z.string(),
       chain: z.string().optional(),
