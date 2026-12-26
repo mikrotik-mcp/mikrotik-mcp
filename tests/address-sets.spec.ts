@@ -116,6 +116,15 @@ test("empty composition cannot become a revision", async () => {
   ).rejects.toThrow("empty");
   expect(mock.saved.size).toBe(0);
 });
+test("find IDs and serialized IDs have the same case-insensitive identity", async () => {
+  const r = await createAddressSet(input, ctx);
+  mock.rule[".id"] = "*D";
+  const ref = { ...reference, id: "*d" };
+  await expect(previewAddressSet(r.id, [ref, { ...ref, id: "*D" }], false, ctx)).rejects.toThrow(
+    "unique",
+  );
+  expect((await previewAddressSet(r.id, [ref], false, ctx)).plan).toBeDefined();
+});
 test("publication backs up, verifies generation and restores references without deleting lists", async () => {
   const r = await createAddressSet(input, ctx);
   const preview = await previewAddressSet(r.id, [reference], false, ctx);

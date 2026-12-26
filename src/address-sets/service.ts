@@ -85,7 +85,8 @@ async function facts(r: AddressSetRevision, refs: SetReference[], ctx: ToolConte
   for (const table of new Set(refs.map((ref) => ref.table))) {
     const rows = await readRoutingRows(`${pathFor(r)} ${table}`, undefined, ctx);
     for (const ref of refs.filter((item) => item.table === table)) {
-      const rule = rows.find((row) => row[".id"] === ref.id);
+      // CHR prints *d from find and *D from JSON serialization for the same row.
+      const rule = rows.find((row) => row[".id"]?.toUpperCase() === ref.id.toUpperCase());
       if (!rule) throw new Error(`Rule ${table} ${ref.id} no longer exists.`);
       const { "#": _position, ...stable } = rule;
       rules.push({ reference: ref, rule: stable });
@@ -179,7 +180,7 @@ export async function previewAddressSet(
     : referenceSchema.array().min(1).max(8).parse(references);
   if (
     !refs.length ||
-    new Set(refs.map((v) => `${v.table}/${v.id}/${v.field}`)).size !== refs.length
+    new Set(refs.map((v) => `${v.table}/${v.id.toUpperCase()}/${v.field}`)).size !== refs.length
   )
     throw new Error("Choose 1–8 unique rule references.");
   // RouterOS Safe Mode has a finite undo history; never silently exceed it.
