@@ -399,3 +399,20 @@ test("manage_ptp_clock handles scoped evidence", async () => {
   );
   expect(command).toHaveBeenCalledTimes(2);
 });
+
+test("manage_ptp_port handles scoped evidence", async () => {
+  command
+    .mockResolvedValueOnce('[{"name":"c"}]')
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce('[{".id":"*F","interface":"sfp1"}]')
+    .mockResolvedValueOnce('[{"state":"slave"}]');
+  const r = await json("manage_ptp_port", {
+    action: "add",
+    ptp: "c",
+    interface: "sfp1",
+    sync_interval: 0,
+    confirm: true,
+  });
+  expect(r.status[0].state).toBe("slave");
+  expect(command.mock.calls[1]?.[0]).toContain("sync-interval=0");
+});

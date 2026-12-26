@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_ptp_port",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["add", "set", "remove"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "confirm": {
+      "default": false,
+      "description": "Preview first. Confirm only after reviewing service impact and arranging rollback.",
+      "type": "boolean"
+    },
+    "ptp": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "interface": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "role": {
+      "type": "string",
+      "enum": ["bmca", "master", "slave"]
+    },
+    "vlan_id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4094
+    },
+    "sync_interval": {
+      "type": "integer",
+      "minimum": -128,
+      "maximum": 127
+    },
+    "announce_interval": {
+      "type": "integer",
+      "minimum": -128,
+      "maximum": 127
+    },
+    "delay_interval": {
+      "type": "integer",
+      "minimum": -128,
+      "maximum": 127
+    },
+    "pdelay_interval": {
+      "type": "integer",
+      "minimum": -128,
+      "maximum": 127
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["action", "reason"]
+}

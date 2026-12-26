@@ -139,7 +139,8 @@
         "explain_wifi_provisioning",
         "trace_wifi_roaming",
         "verify_ipv6_filter_policy",
-        "manage_ptp_clock"
+        "manage_ptp_clock",
+        "manage_ptp_port"
       ]
     },
     {
@@ -3612,6 +3613,14 @@
     },
     {
       "name": "manage_ptp_clock",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_ptp_port",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,

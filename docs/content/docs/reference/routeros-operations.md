@@ -28,6 +28,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Trace WiFi roaming](#trace_wifi_roaming)
 - [Verify IPv6 filter policy](#verify_ipv6_filter_policy)
 - [Manage a PTP clock](#manage_ptp_clock)
+- [Manage a PTP port](#manage_ptp_port)
 
 ## audit_routeros_coverage
 
@@ -369,3 +370,24 @@ Preview or change a hardware PTP clock. Add requires a name. Removal requires an
 | `transport`  | No       | `{"type":"string","enum":["auto","ipv4","l2-non-forwardable","l2-forwardable"]}`                                                                                                  |
 | `ptp_mode`   | No       | `{"type":"string","enum":["ordinary-clock","transparent-clock"]}`                                                                                                                 |
 | `reason`     | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## manage_ptp_port
+
+**Manage a PTP port** · Risk: **dangerous**
+
+Preview, add, edit or remove a PTP port by stable ID. A new port requires ptp and interface. Read the resulting port status separately from write acceptance. A missing status is not a synchronization failure.
+
+| Parameter           | Required | Definition                                                                                                                                                                        |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`            | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
+| `id`                | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`           | No       | Preview first. Confirm only after reviewing service impact and arranging rollback. `{"default":false,"type":"boolean"}`                                                           |
+| `ptp`               | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `interface`         | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `role`              | No       | `{"type":"string","enum":["bmca","master","slave"]}`                                                                                                                              |
+| `vlan_id`           | No       | `{"type":"integer","minimum":1,"maximum":4094}`                                                                                                                                   |
+| `sync_interval`     | No       | `{"type":"integer","minimum":-128,"maximum":127}`                                                                                                                                 |
+| `announce_interval` | No       | `{"type":"integer","minimum":-128,"maximum":127}`                                                                                                                                 |
+| `delay_interval`    | No       | `{"type":"integer","minimum":-128,"maximum":127}`                                                                                                                                 |
+| `pdelay_interval`   | No       | `{"type":"integer","minimum":-128,"maximum":127}`                                                                                                                                 |
+| `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
