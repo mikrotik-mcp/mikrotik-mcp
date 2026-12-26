@@ -44,6 +44,8 @@ export async function manage(
       requires: "confirm=true after target and rollback review",
     });
   const before = id ? await table(ctx, path, projection, { ".id": id }, 1) : undefined;
+  if (before === null)
+    return "Error: Target table unavailable. Check package and hardware support.";
   if (
     id &&
     (!before || before.length !== 1 || before[0]?.[".id"]?.toUpperCase() !== id.toUpperCase())

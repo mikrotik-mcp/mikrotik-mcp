@@ -23,7 +23,7 @@ export const homeInternetTools: ToolModule = [
     title: "Compare Internet Paths",
     annotations: READ,
     description:
-      "Compare up to three existing enabled FIB routing tables with five ICMP probes each to one explicit IPv4 or IPv6 target. Optional service_alias compares approved DNS on the MCP host and TLS-verified HTTPS HEAD on the router for main or matching VRFs. Plain FIB tables cannot establish an HTTPS path. For calls/gaming suggest the lowest-loss/latency candidate; download throughput is unmeasured, so no fastest-download recommendation. Router output mangle may affect probes. Selection is separate: preview_home_policy, then explicit user approval and apply_home_policy. Never switches routes automatically.",
+      "Compare main on v6 or up to three enabled VRFs on v7 with five ICMP probes each to one explicit IPv4 or IPv6 target. Optional service_alias compares approved DNS on the MCP host and TLS-verified HTTPS HEAD on the router for main or matching VRFs. Plain FIB tables cannot establish an HTTPS path. For calls/gaming suggest the lowest-loss/latency candidate; download throughput is unmeasured, so no fastest-download recommendation. Router output mangle may affect probes. Selection is separate: preview_home_policy, then explicit user approval and apply_home_policy. Never switches routes automatically.",
     inputSchema: compareInput.shape,
     handler: async (a, ctx) => JSON.stringify(await comparePaths(a, ctx)),
   }),

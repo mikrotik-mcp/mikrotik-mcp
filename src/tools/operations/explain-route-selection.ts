@@ -1,3 +1,4 @@
+import { isRouterOS6 } from "../../core/routeros-v6";
 import { z } from "zod";
 import { defineTool, READ } from "../../core/registry";
 import { label, table, flag, report, ip } from "./read";
@@ -19,16 +20,17 @@ export const explainRouteSelection = defineTool({
   name: "explain_route_selection",
   title: "Explain route selection",
   description:
-    "Inspect v7 active and competing routes for both endpoints. Applies simple ordered routing rules, explicit marks and VRF context. Supply the actual post-mangle mark where applicable. Unsupported selectors or ECMP do not yield a guessed next hop.",
+    "Inspect active and competing routes for both endpoints. Applies simple ordered routing rules, explicit marks and VRF context. Supply the actual post-mangle mark where applicable. Unsupported selectors or ECMP do not yield a guessed next hop.",
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {
+    const legacy = await isRouterOS6(ctx);
     if (a.src.includes(":") !== a.dst.includes(":")) return "Error: Mixed address families.";
     const routes = (target: string) =>
       table(
         ctx,
-        "/routing route",
-        "dst-address,routing-table,active,disabled,distance,gateway,immediate-gw,blackhole,unreachable,prohibit,ecmp,belongs-to",
+        legacy ? (a.src.includes(":") ? "/ipv6 route" : "/ip route") : "/routing route",
+        "dst-address,routing-table,active,disabled,distance,routing-mark,gateway,immediate-gw,blackhole,unreachable,prohibit,ecmp,belongs-to",
         {},
         256,
         `${quoteValue(target)} in dst-address`,
@@ -38,7 +40,7 @@ export const explainRouteSelection = defineTool({
       routes(a.src),
       table(
         ctx,
-        "/routing rule",
+        legacy ? "/ip route rule" : "/routing rule",
         "src-address,dst-address,interface,routing-mark,action,table,disabled,min-prefix",
       ),
       table(
@@ -50,7 +52,10 @@ export const explainRouteSelection = defineTool({
     ]);
     const candidates = (rows: Row[] | null, tableName: string) =>
       rows
-        ?.filter((r) => (r["routing-table"] ?? "main") === tableName && !flag(r.disabled))
+        ?.filter(
+          (r) =>
+            (r["routing-table"] ?? r["routing-mark"] ?? "main") === tableName && !flag(r.disabled),
+        )
         .sort((x, y) => prefix(y) - prefix(x) || Number(x.distance) - Number(y.distance));
     let selected = a.routing_mark ?? a.vrf ?? "main",
       reason = a.routing_mark ? "declared mark" : a.vrf ? "declared VRF" : "main",

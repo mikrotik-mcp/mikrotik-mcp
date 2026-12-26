@@ -1,3 +1,4 @@
+import { isRouterOS6 } from "../../core/routeros-v6";
 import { z } from "zod";
 import { defineTool, READ } from "../../core/registry";
 import { table, report, parts } from "./read";
@@ -20,6 +21,7 @@ export const diagnoseVpnPeer = defineTool({
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {
+    const legacy = await isRouterOS6(ctx);
     const wg = a.vpn_type === "wireguard",
       v6 = a.remote_prefix.includes(":");
     if (v6 !== a.local_prefix.includes(":")) return "Error: Mixed families.";
@@ -35,7 +37,7 @@ export const diagnoseVpnPeer = defineTool({
       ),
       table(
         ctx,
-        "/routing route",
+        legacy ? `${path} route` : "/routing route",
         "dst-address,active,gateway,routing-table",
         {},
         128,

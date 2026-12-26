@@ -25,7 +25,7 @@ export const auditVlanPath = defineTool({
   name: "audit_vlan_path",
   title: "Audit an ordered VLAN path",
   description:
-    "Check declared hops from ingress to egress on authorized RouterOS v7 devices. Include the bridge as a tagged endpoint only when the CPU must participate. Null data, unsupported tables and over 128 entries per bridge are unknown. No link discovery or writes.",
+    "Check declared hops from ingress to egress on authorized RouterOS devices. Include the bridge as a tagged endpoint only when the CPU must participate. Null data, unsupported tables and over 128 entries per bridge are unknown. No link discovery or writes.",
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {
@@ -67,7 +67,7 @@ export const auditVlanPath = defineTool({
             }),
         );
       const member = (id: number, mode: string) =>
-        memberships(id)?.some((v) => parts(v[`current-${mode}`] ?? v[mode]).includes(h.port));
+        memberships(id)?.some((v) => parts(v[`current-${mode}`] || v[mode]).includes(h.port));
       const problems = [];
       if (member(a.vlan_id, h.mode) === false) problems.push("membership");
       if (h.stp_state && h.stp_state !== "forwarding") problems.push("STP");

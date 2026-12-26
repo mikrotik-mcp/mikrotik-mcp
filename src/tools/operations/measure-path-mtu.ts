@@ -1,3 +1,4 @@
+import { isRouterOS6 } from "../../core/routeros-v6";
 import { z } from "zod";
 import { defineTool, READ } from "../../core/registry";
 import { label, ip, report } from "./read";
@@ -18,10 +19,11 @@ export const measurePathMtu = defineTool({
   name: "measure_path_mtu",
   title: "Measure path MTU bounds",
   description:
-    "Bounded RouterOS ICMP probes to one operator-approved alias. Size is the RouterOS ping size, with estimated payload for standard IP and ICMP headers. Report a lower bound from replies. Silence is inconclusive, never proof of fragmentation.",
+    "The table option selects a routing table on v6 and a VRF on v7. Bounded RouterOS ICMP probes to one operator-approved alias. Size is the RouterOS ping size, with estimated payload for standard IP and ICMP headers. Report a lower bound from replies. Silence is inconclusive, never proof of fragmentation.",
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {
+    const legacy = await isRouterOS6(ctx);
     const v6 = a.family === "ipv6";
     if (a.min_bytes > a.max_bytes || (a.source && a.source.includes(":") !== v6))
       return "Error: Check size bounds and source family.";
@@ -40,9 +42,9 @@ export const measurePathMtu = defineTool({
         .set("count", 1)
         .set("size", bytes)
         .opt("src-address", a.source)
-        .opt("routing-table", a.table)
+        .opt(legacy ? "routing-table" : "vrf", a.table)
         .raw(v6 ? undefined : "do-not-fragment");
-      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 3000 });
+      const raw = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 3000 }).catch(() => "");
       const status = /\breceived=1\b/.test(raw)
         ? "reply"
         : /too large|too big|fragmentation needed|cannot fragment/i.test(raw)

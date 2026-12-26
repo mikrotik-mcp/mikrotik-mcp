@@ -1,3 +1,4 @@
+import { isRouterOS6 } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { Cmd, isEmpty, looksLikeError } from "../core/routeros";
@@ -194,15 +195,11 @@ export async function comparePaths(
   const a = compareInput.parse(input),
     device = resolveDeviceName(ctx.device);
   assertDeviceAccess([device], "compare_home_paths", "READ");
-  const tables = await rows("/routing table", "name,fib,disabled", ctx, read);
+  const legacy = await isRouterOS6(ctx);
+  const tables = legacy ? [{ name: "main" }] : await rows("/ip vrf", "name,disabled", ctx, read);
   const names = [...new Set(a.tables)];
-  if (
-    names.some(
-      (name) =>
-        !tables.some((t) => t.name === name && enabled(t) && (t.fib === "yes" || t.fib === "true")),
-    )
-  )
-    throw new Error("Choose an existing enabled FIB routing table.");
+  if (names.some((name) => !tables.some((t) => t.name === name && enabled(t))))
+    throw new Error("Choose an existing enabled VRF on v7 or main on v6.");
   const paths = [];
   let service: Comparison["service"];
   if (a.service_alias) {
@@ -214,15 +211,8 @@ export async function comparePaths(
       service.dns = "approved host answer";
       if (resolved.target.kind === "https") {
         const { fetchCommand } = await import("../service-routing/service");
-        const vrfs = names.some((n) => n !== "main")
-          ? await rows("/ip vrf", "name,disabled", ctx, read).catch(() => [])
-          : [];
         const target = resolved.target;
         for (const table of names) {
-          if (table !== "main" && !vrfs.some((v) => v.name === table && enabled(v))) {
-            service.observations.push({ table, state: "unknown: no matching VRF" });
-            continue;
-          }
           const start = Date.now();
           try {
             const result = JSON.parse(
@@ -266,7 +256,7 @@ export async function comparePaths(
           await checkedRead(
             new Cmd("/ping")
               .set("address", a.target)
-              .set("routing-table", table)
+              .set(legacy ? "routing-table" : "vrf", table)
               .set("count", 5)
               .set("interval", "200ms")
               .build(),

@@ -20,6 +20,7 @@ const mock = vi.hoisted(() => ({
   locks: new Set<string>(),
 }));
 vi.mock("../src/core/runtime", () => ({
+  onConfigChanged: vi.fn(),
   resolveDeviceName: (name: string) => name,
   getConfig: () => ({
     devices: { lab: {} },

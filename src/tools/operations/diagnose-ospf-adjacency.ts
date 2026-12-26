@@ -14,7 +14,7 @@ export const diagnoseOspfAdjacency = defineTool({
   name: "diagnose_ospf_adjacency",
   title: "Diagnose OSPF adjacency",
   description:
-    "Compare v7 OSPF link and neighbor state on two authorized devices. Pass the interfaces and optional instance. Compare timers, network type, passive state, MTU and authentication method only. Multiple candidates remain unknown.",
+    "Compare OSPF link and neighbor state on two authorized devices. Pass the interfaces and optional instance. Compare timers, network type, passive state, MTU and authentication method only. Multiple candidates remain unknown.",
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {

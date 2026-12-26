@@ -5,9 +5,10 @@ import { setConfig } from "../src/core/runtime";
 import type { ToolContext } from "../src/core/context";
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
 vi.mock("../src/core/connector", () => ({ executeMikrotikCommand: command }));
+const ros = vi.hoisted(() => ({ major: 7 }));
 vi.mock("../src/core/capability-cache", () => ({
   getCapabilities: async () => ({
-    version: { major: 7, minor: 25, raw: "7.25.3" },
+    version: { major: ros.major, minor: 25, raw: "7.25.3" },
     board: "CHR",
     packages: new Set(["routeros"]),
   }),
@@ -21,6 +22,7 @@ const run = async (name: string, data: Record<string, unknown>) => {
 const json = async (name: string, data: Record<string, unknown>) =>
   JSON.parse(await run(name, data));
 beforeEach(() => {
+  ros.major = 7;
   command.mockReset().mockResolvedValue("");
   setConfig({
     devices: { edge: { host: "192.0.2.1", port: 22 }, core: { host: "192.0.2.2", port: 22 } },
@@ -29,6 +31,34 @@ beforeEach(() => {
   } as unknown as Parameters<typeof setConfig>[0]);
 });
 
+test("v6 reads project IDs and length-prefixed fields without JSON or proplist", async () => {
+  ros.major = 6;
+  const { table } = await import("../src/tools/operations/read");
+  command.mockResolvedValueOnce("2:*A,\r\n5:a;b=c,\r\n4:true,\r\n");
+  expect(await table(ctx, "/ip route", "comment,active")).toEqual([
+    { ".id": "*A", comment: "a;b=c", active: "true" },
+  ]);
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).toContain("/ip route get $i");
+  expect(cmd).not.toMatch(/proplist|:serialize/);
+  command.mockResolvedValueOnce("overflow");
+  expect(await table(ctx, "/ip route", "active")).toBeNull();
+});
+test("v7 reads active flags by stable ID and drops unexpected columns", async () => {
+  const { table } = await import("../src/tools/operations/read");
+  command.mockResolvedValueOnce('[{".id":"*2","active":true,"other":"secret"}]');
+  expect(await table(ctx, "/routing route", "active")).toEqual([{ ".id": "*2", active: "true" }]);
+  const cmd = command.mock.calls[0]![0];
+  expect(cmd).toContain("/routing route get $i");
+  expect(cmd).not.toMatch(/proplist|where .id in/);
+});
+test("v7 Ethernet statistics use vertical key-value output", async () => {
+  command.mockImplementation(async (c) =>
+    c.includes("monitor") ? "name: ether1\nstatus: link-ok" : "name: ether1\nrx-drop: 1 032",
+  );
+  const r = await json("diagnose_link_degradation", { local_port: "ether1", sample_seconds: 0.1 });
+  expect(r.ends[0].counters["rx-drop"]).toBe(1032);
+});
 test("audit_routeros_coverage handles scoped evidence", async () => {
   command
     .mockResolvedValueOnce("child add cmd")
@@ -221,7 +251,9 @@ test("forecast_dhcp_exhaustion handles scoped evidence", async () => {
 });
 
 test("audit_hardware_offload handles scoped evidence", async () => {
-  command.mockResolvedValueOnce('[{"interface":"p","hw":true,"hw-offload":false}]');
+  command.mockImplementation(async (c) =>
+    c.includes("/interface bridge port") ? '[{"interface":"p","hw":true,"hw-offload":false}]' : "",
+  );
   const r = await json("audit_hardware_offload", { switch: "s", bridge: "br", ports: ["p", "q"] });
   expect(r.links[0].review).toBe(true);
   expect(r.missing).toEqual(["q"]);
@@ -611,7 +643,7 @@ test("compare_home_paths handles scoped evidence", async () => {
     addresses: ["192.0.2.1"],
   };
   command.mockImplementation(async (c) =>
-    c.includes("/routing table")
+    c.includes("/ip vrf")
       ? "0 name=main fib=yes"
       : c.includes("fetch")
         ? '{"status":"finished","code":200}'
@@ -626,6 +658,10 @@ test("compare_home_paths handles scoped evidence", async () => {
   expect(result.service.observations[0].state).toBe("HTTPS passed");
   await run("compare_home_paths", { tables: ["main"], target: "2001:db8::1", goal: "gaming" });
   expect(command.mock.calls.at(-1)?.[0]).toContain("2001:db8::1");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("vrf=main");
+  ros.major = 6;
+  await run("compare_home_paths", { tables: ["main"], target: "192.0.2.1", goal: "calls" });
+  expect(command.mock.calls.at(-1)?.[0]).toContain("routing-table=main");
 });
 
 test("map_l2_fabric correlates advertised peers across authorized devices and bounds reads", async () => {

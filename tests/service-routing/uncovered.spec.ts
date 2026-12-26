@@ -26,6 +26,7 @@ const rig = vi.hoisted(() => ({
   })),
 }));
 vi.mock("../../src/core/runtime", () => ({
+  onConfigChanged: vi.fn(),
   resolveDeviceName: (name: string) => name,
   getConfig: () => ({
     devices: { lab: {} },

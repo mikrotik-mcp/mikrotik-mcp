@@ -13,7 +13,7 @@ export const diagnoseClientAccess = defineTool({
   name: "diagnose_client_access",
   title: "Diagnose client access",
   description:
-    "Correlate a single client with current v7 DHCP/ARP or IPv6 neighbor evidence, WiFi, bridge VLAN and default routes. Summarize policy and DNS context without attributing firewall hits to a client. No active tests. Use create_client_check to verify delivery.",
+    "Correlate a single client with current DHCP/ARP or IPv6 neighbor evidence, WiFi, bridge VLAN and default routes. Summarize policy and DNS context without attributing firewall hits to a client. No active tests. Use create_client_check to verify delivery.",
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {

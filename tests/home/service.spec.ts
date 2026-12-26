@@ -74,7 +74,8 @@ function fixture(command: string): string {
   if (command.includes("/ip firewall connection")) return "0";
   if (command.includes("/ip dhcp-server lease"))
     return "0 address=192.168.88.10 mac-address=AA:BB:CC:DD:EE:FF status=bound dynamic=no host-name=laptop";
-  if (command.includes("/routing table")) return "0 name=main fib=yes\n1 name=fiber fib=yes";
+  if (command.includes("/routing table") || command.includes("/ip vrf"))
+    return "0 name=main fib=yes\n1 name=fiber fib=yes";
   if (command.includes("/ip route print"))
     return "0 dst-address=0.0.0.0/0 routing-table=fiber active=yes";
   if (command.includes("/ip address print")) return "0 address=192.168.88.1/24 interface=bridge";

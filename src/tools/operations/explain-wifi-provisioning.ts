@@ -63,6 +63,7 @@ export const explainWifiProvisioning = defineTool({
       };
     });
     return report(ctx, {
+      available: rules !== null && radios !== null && profiles !== null,
       cap_hint: a.cap,
       applied,
       candidates,

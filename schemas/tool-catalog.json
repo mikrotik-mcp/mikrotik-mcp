@@ -685,7 +685,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Compare up to three existing enabled FIB routing tables with five ICMP probes each to one explicit IPv4 or IPv6 target. Optional service_alias compares approved DNS on the MCP host and TLS-verified HTTPS HEAD on the router for main or matching VRFs. Plain FIB tables cannot establish an HTTPS path. For calls/gaming suggest the lowest-loss/latency candidate; download throughput is unmeasured, so no fastest-download recommendation. Router output mangle may affect probes. Selection is separate: preview_home_policy, then explicit user approval and apply_home_policy. Never switches routes automatically.",
+      "description": "Compare main on v6 or up to three enabled VRFs on v7 with five ICMP probes each to one explicit IPv4 or IPv6 target. Optional service_alias compares approved DNS on the MCP host and TLS-verified HTTPS HEAD on the router for main or matching VRFs. Plain FIB tables cannot establish an HTTPS path. For calls/gaming suggest the lowest-loss/latency candidate; download throughput is unmeasured, so no fastest-download recommendation. Router output mangle may affect probes. Selection is separate: preview_home_policy, then explicit user approval and apply_home_policy. Never switches routes automatically.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1903,7 +1903,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Check declared hops from ingress to egress on authorized RouterOS v7 devices. Include the bridge as a tagged endpoint only when the CPU must participate. Null data, unsupported tables and over 128 entries per bridge are unknown. No link discovery or writes.",
+      "description": "Check declared hops from ingress to egress on authorized RouterOS devices. Include the bridge as a tagged endpoint only when the CPU must participate. Null data, unsupported tables and over 128 entries per bridge are unknown. No link discovery or writes.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2165,7 +2165,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Inspect v7 active and competing routes for both endpoints. Applies simple ordered routing rules, explicit marks and VRF context. Supply the actual post-mangle mark where applicable. Unsupported selectors or ECMP do not yield a guessed next hop.",
+      "description": "Inspect active and competing routes for both endpoints. Applies simple ordered routing rules, explicit marks and VRF context. Supply the actual post-mangle mark where applicable. Unsupported selectors or ECMP do not yield a guessed next hop.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2240,7 +2240,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Correlate a single client with current v7 DHCP/ARP or IPv6 neighbor evidence, WiFi, bridge VLAN and default routes. Summarize policy and DNS context without attributing firewall hits to a client. No active tests. Use create_client_check to verify delivery.",
+      "description": "Correlate a single client with current DHCP/ARP or IPv6 neighbor evidence, WiFi, bridge VLAN and default routes. Summarize policy and DNS context without attributing firewall hits to a client. No active tests. Use create_client_check to verify delivery.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2345,7 +2345,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Bounded RouterOS ICMP probes to one operator-approved alias. Size is the RouterOS ping size, with estimated payload for standard IP and ICMP headers. Report a lower bound from replies. Silence is inconclusive, never proof of fragmentation.",
+      "description": "The table option selects a routing table on v6 and a VRF on v7. Bounded RouterOS ICMP probes to one operator-approved alias. Size is the RouterOS ping size, with estimated payload for standard IP and ICMP headers. Report a lower bound from replies. Silence is inconclusive, never proof of fragmentation.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2639,7 +2639,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Compare one exact v7 prefix with session state, route selection and outbound advertisement evidence. Supply optional retained pre-filter and RPKI observations. Local RIB visibility alone cannot establish inbound policy acceptance from this peer.",
+      "description": "Compare one exact prefix with session state, route selection and outbound advertisement evidence. Supply optional retained pre-filter and RPKI observations. Local RIB visibility alone cannot establish inbound policy acceptance from this peer.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2698,7 +2698,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Compare v7 OSPF link and neighbor state on two authorized devices. Pass the interfaces and optional instance. Compare timers, network type, passive state, MTU and authentication method only. Multiple candidates remain unknown.",
+      "description": "Compare OSPF link and neighbor state on two authorized devices. Pass the interfaces and optional instance. Compare timers, network type, passive state, MTU and authentication method only. Multiple candidates remain unknown.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

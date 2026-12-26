@@ -73,7 +73,7 @@ Compare two supplied command inventories with argument and enum differences. Inc
 
 **Audit an ordered VLAN path** · Risk: **read**
 
-Check declared hops from ingress to egress on authorized RouterOS v7 devices. Include the bridge as a tagged endpoint only when the CPU must participate. Null data, unsupported tables and over 128 entries per bridge are unknown. No link discovery or writes.
+Check declared hops from ingress to egress on authorized RouterOS devices. Include the bridge as a tagged endpoint only when the CPU must participate. Null data, unsupported tables and over 128 entries per bridge are unknown. No link discovery or writes.
 
 | Parameter         | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -102,7 +102,7 @@ Offline comparison of observed and proposed access facts. Supply the intended po
 
 **Explain route selection** · Risk: **read**
 
-Inspect v7 active and competing routes for both endpoints. Applies simple ordered routing rules, explicit marks and VRF context. Supply the actual post-mangle mark where applicable. Unsupported selectors or ECMP do not yield a guessed next hop.
+Inspect active and competing routes for both endpoints. Applies simple ordered routing rules, explicit marks and VRF context. Supply the actual post-mangle mark where applicable. Unsupported selectors or ECMP do not yield a guessed next hop.
 
 | Parameter         | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -119,7 +119,7 @@ Inspect v7 active and competing routes for both endpoints. Applies simple ordere
 
 **Diagnose client access** · Risk: **read**
 
-Correlate a single client with current v7 DHCP/ARP or IPv6 neighbor evidence, WiFi, bridge VLAN and default routes. Summarize policy and DNS context without attributing firewall hits to a client. No active tests. Use create_client_check to verify delivery.
+Correlate a single client with current DHCP/ARP or IPv6 neighbor evidence, WiFi, bridge VLAN and default routes. Summarize policy and DNS context without attributing firewall hits to a client. No active tests. Use create_client_check to verify delivery.
 
 | Parameter        | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -146,7 +146,7 @@ Test an administrator-approved service alias from the MCP host. Pin the full app
 
 **Measure path MTU bounds** · Risk: **read**
 
-Bounded RouterOS ICMP probes to one operator-approved alias. Size is the RouterOS ping size, with estimated payload for standard IP and ICMP headers. Report a lower bound from replies. Silence is inconclusive, never proof of fragmentation.
+The table option selects a routing table on v6 and a VRF on v7. Bounded RouterOS ICMP probes to one operator-approved alias. Size is the RouterOS ping size, with estimated payload for standard IP and ICMP headers. Report a lower bound from replies. Silence is inconclusive, never proof of fragmentation.
 
 | Parameter      | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -213,7 +213,7 @@ Compare configured bridge hardware offload with observed hw-offload flags, switc
 
 **Explain BGP prefix visibility** · Risk: **read**
 
-Compare one exact v7 prefix with session state, route selection and outbound advertisement evidence. Supply optional retained pre-filter and RPKI observations. Local RIB visibility alone cannot establish inbound policy acceptance from this peer.
+Compare one exact prefix with session state, route selection and outbound advertisement evidence. Supply optional retained pre-filter and RPKI observations. Local RIB visibility alone cannot establish inbound policy acceptance from this peer.
 
 | Parameter             | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -229,7 +229,7 @@ Compare one exact v7 prefix with session state, route selection and outbound adv
 
 **Diagnose OSPF adjacency** · Risk: **read**
 
-Compare v7 OSPF link and neighbor state on two authorized devices. Pass the interfaces and optional instance. Compare timers, network type, passive state, MTU and authentication method only. Multiple candidates remain unknown.
+Compare OSPF link and neighbor state on two authorized devices. Pass the interfaces and optional instance. Compare timers, network type, passive state, MTU and authentication method only. Multiple candidates remain unknown.
 
 | Parameter     | Required | Definition                                        |
 | ------------- | -------- | ------------------------------------------------- |
