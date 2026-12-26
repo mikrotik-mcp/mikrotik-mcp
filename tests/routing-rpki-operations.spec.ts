@@ -29,3 +29,10 @@ test("prefix lookup separates exact queries from origin checks", async () => {
     "/routing rpki rpki-check group=edge prefix=2001:db8::/32 origin-as=64512",
   );
 });
+
+test("an RTR transport can sync before the group is ready", async () => {
+  command.mockResolvedValueOnce("rpki group not ready");
+  expect(await run("query_rpki_prefix", { group: "lab", prefix: "192.0.2.0/24" })).toMatch(
+    /^Error:/,
+  );
+});

@@ -209,7 +209,7 @@ export const routingRpkiTools: ToolModule = [
         .opt("origin-as", a.origin_as);
       if (a.exact) cmd.raw("exact");
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 10000 });
-      if (looksLikeError(result))
+      if (looksLikeError(result) || /rpki group not ready/i.test(result))
         return "Error: RPKI lookup failed. Verify group and router support.";
       return result.trim().slice(0, 8192) || "No RPKI data returned.";
     },
