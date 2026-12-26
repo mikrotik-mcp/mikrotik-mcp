@@ -1327,7 +1327,12 @@
       "group": "Dynamic Routing",
       "description": "Group Management Protocol (IGMP/MLD) interfaces and memberships (`/routing gmp`).",
       "alwaysOn": false,
-      "tools": ["list_gmp_interfaces", "list_gmp_group_memberships", "list_gmp_entries"]
+      "tools": [
+        "list_gmp_interfaces",
+        "list_gmp_group_memberships",
+        "list_gmp_entries",
+        "add_gmp_entry"
+      ]
     },
     {
       "slug": "routing-rpki",
@@ -8640,6 +8645,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "add_gmp_entry",
+      "module": "routing-gmp",
+      "group": "Dynamic Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "list_rpki_sessions",

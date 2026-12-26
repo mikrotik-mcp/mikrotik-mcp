@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "add_gmp_entry",
+  "type": "object",
+  "properties": {
+    "interfaces": {
+      "type": "string",
+      "minLength": 1
+    },
+    "groups": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sources": {
+      "type": "string",
+      "minLength": 1
+    },
+    "exclude": {
+      "type": "boolean"
+    },
+    "comment": {
+      "type": "string"
+    },
+    "disabled": {
+      "type": "boolean"
+    },
+    "confirm": {
+      "type": "boolean",
+      "description": "Set true after reviewing the target and impact"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["interfaces", "groups", "confirm", "reason"]
+}

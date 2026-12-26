@@ -172,3 +172,20 @@ test("update_pimsm_rp refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("add_gmp_entry builds the requested command", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("add_gmp_entry", { confirm: true, interfaces: "bridge", groups: "239.1.1.1" });
+  expect(issued()).toContain("groups=239.1.1.1");
+});
+
+test("add_gmp_entry refuses unconfirmed writes", async () => {
+  expect(
+    await run("add_gmp_entry", {
+      interfaces: "bridge",
+      groups: "239.1.1.1",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});

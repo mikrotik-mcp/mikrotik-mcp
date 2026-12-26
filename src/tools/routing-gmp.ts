@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 /** GMP (Group Management Protocol: IGMP/MLD) — `/routing gmp` (RouterOS v7). */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
@@ -73,6 +74,22 @@ export const routingGmpTools: ToolModule = [
         : isEmpty(result)
           ? "No GMP entries."
           : result;
+    },
+  }),
+  rowOperation({
+    name: "add_gmp_entry",
+    title: "Add gmp entry",
+    path: "/routing gmp",
+    operation: "add",
+    description:
+      "Add a configured local multicast receiver. Use comma-separated groups, interfaces and optional source addresses",
+    fields: {
+      interfaces: z.string().trim().min(1),
+      groups: z.string().trim().min(1),
+      sources: z.string().trim().min(1).optional(),
+      exclude: z.boolean().optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
     },
   }),
 ];
