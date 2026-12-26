@@ -556,3 +556,17 @@ test("update_wireguard_peer builds the requested command", async () => {
   await run("update_wireguard_peer", { peer_id: "*A", client_allowed_address: "10.0.0.0/8" });
   expect(issued()).toContain("client-allowed-address=10.0.0.0/8");
 });
+
+test("add_container builds the requested command", async () => {
+  command.mockResolvedValueOnce("0");
+  await run("add_container", {
+    interface: "veth1",
+    root_dir: "disk/one",
+    name: "one",
+    remote_image: "lab:1",
+    restart_policy: "on-failure",
+    stop_on_unhealthy: false,
+  });
+  expect(issued()).toContain("restart-policy=on-failure");
+  expect(issued()).toContain("stop-on-unhealthy=no");
+});

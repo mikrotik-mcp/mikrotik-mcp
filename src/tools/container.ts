@@ -50,6 +50,21 @@ async function target(a: Identity, ctx: ToolContext): Promise<string> {
   );
 }
 
+const runtimeSettings = {
+  restart_policy: z.enum(["no", "on-failure", "always"]).optional(),
+  restart_interval: z.string().trim().min(1).optional(),
+  restart_max_count: z.number().int().min(0).max(4294967295).optional(),
+  healthcheck_interval: z.string().trim().min(1).optional(),
+  healthcheck_retries: z.number().int().min(1).max(65535).optional(),
+  healthcheck_timeout: z.string().trim().min(1).optional(),
+  healthcheck_start_interval: z.string().trim().min(1).optional(),
+  healthcheck_start_period: z.string().trim().min(1).optional(),
+  stop_on_unhealthy: z.boolean().optional(),
+  shm_size: z.string().trim().min(1).optional(),
+  swap_max: z.string().trim().min(1).optional(),
+  check_certificate: z.boolean().optional(),
+  stop_time: z.string().trim().min(1).optional(),
+};
 const SETTINGS = {
   interface: textValue
     .optional()
@@ -123,6 +138,12 @@ function validateSettings(a: Record<string, unknown>): void {
 function settings(cmd: Cmd, a: Record<string, unknown>): string {
   for (const [input, property] of Object.entries(fields))
     if (a[input] !== undefined) cmd.set(property, a[input] as string);
+  for (const key of Object.keys(runtimeSettings)) {
+    const value = a[key],
+      property = key.replaceAll("_", "-");
+    if (typeof value === "boolean") cmd.bool(property, value);
+    else if (typeof value === "number" || typeof value === "string") cmd.set(property, value);
+  }
   return cmd
     .bool("logging", a.logging as boolean | undefined)
     .bool("start-on-boot", a.start_on_boot as boolean | undefined)
@@ -460,6 +481,8 @@ const deviceTools: ToolModule = [
     description:
       "Create one container after approved prerequisite, image/storage and network review. Requires exactly one image source, a unique name, VETH and dedicated root_dir. No package installation, device-mode, NAT or firewall changes are implicit. Use supported image-save archives; no blanket single-layer restriction. Explicit legacy envlist/mounts aliases are available; inspect target syntax before writing. Returns a pending extraction request, not a healthy deployment; poll before starting.",
     inputSchema: {
+      ...runtimeSettings,
+
       ...SETTINGS,
       name: textValue.describe("Unique name for read-back and ambiguous-write recovery"),
       interface: textValue.describe("Previously configured VETH"),

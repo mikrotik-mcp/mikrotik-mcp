@@ -164,34 +164,47 @@ Read one exact, unique container by stable id, name or exact tag; rejects ambigu
 
 Create one container after approved prerequisite, image/storage and network review. Requires exactly one image source, a unique name, VETH and dedicated root_dir. No package installation, device-mode, NAT or firewall changes are implicit. Use supported image-save archives; no blanket single-layer restriction. Explicit legacy envlist/mounts aliases are available; inspect target syntax before writing. Returns a pending extraction request, not a healthy deployment; poll before starting.
 
-| Parameter       | Required | Definition                                                                                           |
-| --------------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `interface`     | Yes      | Previously configured VETH `{"type":"string","minLength":1}`                                         |
-| `layer_dir`     | No       | Layer directory for this container only `{"type":"string","minLength":1}`                            |
-| `root_dir`      | Yes      | Dedicated root path on verified storage `{"type":"string","minLength":1}`                            |
-| `env`           | No       | Sensitive inline environment; verify support on the target `{"type":"string"}`                       |
-| `envlists`      | No       | Current CLI named environment lists `{"type":"string"}`                                              |
-| `envlist`       | No       | Legacy singular envlist; exclusive with envlists `{"type":"string"}`                                 |
-| `mount`         | No       | Inline mount expression supported by the target; not Docker syntax `{"type":"string"}`               |
-| `mountlists`    | No       | Current CLI named mount lists `{"type":"string"}`                                                    |
-| `mounts`        | No       | Legacy mounts reference; exclusive with mountlists `{"type":"string"}`                               |
-| `cmd`           | No       | Command override; may contain secrets `{"type":"string"}`                                            |
-| `entrypoint`    | No       | Entrypoint override; may contain secrets `{"type":"string"}`                                         |
-| `workdir`       | No       | `{"type":"string"}`                                                                                  |
-| `hostname`      | No       | `{"type":"string"}`                                                                                  |
-| `dns`           | No       | `{"type":"string"}`                                                                                  |
-| `user`          | No       | `{"type":"string"}`                                                                                  |
-| `stop_signal`   | No       | `{"type":"string"}`                                                                                  |
-| `devices`       | No       | Device passthrough; extra privilege requires explicit review `{"type":"string"}`                     |
-| `cpu_list`      | No       | `{"type":"string"}`                                                                                  |
-| `memory_high`   | No       | Soft memory pressure threshold, not a hard cap `{"type":"string"}`                                   |
-| `memory_max`    | No       | Hard memory limit only where supported; can terminate processes `{"type":"string"}`                  |
-| `logging`       | No       | `{"type":"boolean"}`                                                                                 |
-| `start_on_boot` | No       | `{"type":"boolean"}`                                                                                 |
-| `comment`       | No       | `{"type":"string"}`                                                                                  |
-| `name`          | Yes      | Unique name for read-back and ambiguous-write recovery `{"type":"string","minLength":1}`             |
-| `remote_image`  | No       | Reviewed architecture-compatible image with pinned version/digest `{"type":"string","minLength":1}`  |
-| `file`          | No       | Uploaded Docker/Podman saved image archive supported by the target `{"type":"string","minLength":1}` |
+| Parameter                    | Required | Definition                                                                                           |
+| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `restart_policy`             | No       | `{"type":"string","enum":["no","on-failure","always"]}`                                              |
+| `restart_interval`           | No       | `{"type":"string","minLength":1}`                                                                    |
+| `restart_max_count`          | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                |
+| `healthcheck_interval`       | No       | `{"type":"string","minLength":1}`                                                                    |
+| `healthcheck_retries`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                     |
+| `healthcheck_timeout`        | No       | `{"type":"string","minLength":1}`                                                                    |
+| `healthcheck_start_interval` | No       | `{"type":"string","minLength":1}`                                                                    |
+| `healthcheck_start_period`   | No       | `{"type":"string","minLength":1}`                                                                    |
+| `stop_on_unhealthy`          | No       | `{"type":"boolean"}`                                                                                 |
+| `shm_size`                   | No       | `{"type":"string","minLength":1}`                                                                    |
+| `swap_max`                   | No       | `{"type":"string","minLength":1}`                                                                    |
+| `check_certificate`          | No       | `{"type":"boolean"}`                                                                                 |
+| `stop_time`                  | No       | `{"type":"string","minLength":1}`                                                                    |
+| `interface`                  | Yes      | Previously configured VETH `{"type":"string","minLength":1}`                                         |
+| `layer_dir`                  | No       | Layer directory for this container only `{"type":"string","minLength":1}`                            |
+| `root_dir`                   | Yes      | Dedicated root path on verified storage `{"type":"string","minLength":1}`                            |
+| `env`                        | No       | Sensitive inline environment; verify support on the target `{"type":"string"}`                       |
+| `envlists`                   | No       | Current CLI named environment lists `{"type":"string"}`                                              |
+| `envlist`                    | No       | Legacy singular envlist; exclusive with envlists `{"type":"string"}`                                 |
+| `mount`                      | No       | Inline mount expression supported by the target; not Docker syntax `{"type":"string"}`               |
+| `mountlists`                 | No       | Current CLI named mount lists `{"type":"string"}`                                                    |
+| `mounts`                     | No       | Legacy mounts reference; exclusive with mountlists `{"type":"string"}`                               |
+| `cmd`                        | No       | Command override; may contain secrets `{"type":"string"}`                                            |
+| `entrypoint`                 | No       | Entrypoint override; may contain secrets `{"type":"string"}`                                         |
+| `workdir`                    | No       | `{"type":"string"}`                                                                                  |
+| `hostname`                   | No       | `{"type":"string"}`                                                                                  |
+| `dns`                        | No       | `{"type":"string"}`                                                                                  |
+| `user`                       | No       | `{"type":"string"}`                                                                                  |
+| `stop_signal`                | No       | `{"type":"string"}`                                                                                  |
+| `devices`                    | No       | Device passthrough; extra privilege requires explicit review `{"type":"string"}`                     |
+| `cpu_list`                   | No       | `{"type":"string"}`                                                                                  |
+| `memory_high`                | No       | Soft memory pressure threshold, not a hard cap `{"type":"string"}`                                   |
+| `memory_max`                 | No       | Hard memory limit only where supported; can terminate processes `{"type":"string"}`                  |
+| `logging`                    | No       | `{"type":"boolean"}`                                                                                 |
+| `start_on_boot`              | No       | `{"type":"boolean"}`                                                                                 |
+| `comment`                    | No       | `{"type":"string"}`                                                                                  |
+| `name`                       | Yes      | Unique name for read-back and ambiguous-write recovery `{"type":"string","minLength":1}`             |
+| `remote_image`               | No       | Reviewed architecture-compatible image with pinned version/digest `{"type":"string","minLength":1}`  |
+| `file`                       | No       | Uploaded Docker/Podman saved image archive supported by the target `{"type":"string","minLength":1}` |
 
 ## update_container
 
