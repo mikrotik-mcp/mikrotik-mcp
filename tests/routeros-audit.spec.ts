@@ -434,3 +434,10 @@ test("update_netwatch builds the requested command", async () => {
   expect(issued()).toContain("type=https-get");
   expect(issued()).toContain("check-certificate=yes");
 });
+
+test("ping builds the requested command", async () => {
+  await run("ping", { address: "192.0.2.1", vrf: "blue", dscp: 46, ttl: 32 });
+  expect(issued()).toContain("vrf=blue");
+  expect(issued()).toContain("dscp=46");
+  expect(issued()).toContain("ttl=32");
+});

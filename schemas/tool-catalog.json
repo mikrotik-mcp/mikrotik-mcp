@@ -44525,6 +44525,26 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "vrf": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ttl": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "dscp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "arp_ping": {
+            "type": "boolean"
+          },
+          "nd_ping": {
+            "type": "boolean"
+          },
           "as_value": {
             "description": "Preview /ping as-value rows inline as JSON without storing or running a notification script.",
             "type": "boolean"

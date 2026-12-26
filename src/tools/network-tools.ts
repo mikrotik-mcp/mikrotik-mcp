@@ -151,6 +151,12 @@ export const networkToolTools: ToolModule = [
       "Returns packet statistics (sent/received/loss/RTT) or a failure message if unreachable. " +
       "For hop-by-hop path discovery use `traceroute`; for throughput measurement use `bandwidth_test`.",
     inputSchema: {
+      vrf: z.string().trim().min(1).optional(),
+      ttl: z.number().int().min(1).max(255).optional(),
+      dscp: z.number().int().min(0).max(63).optional(),
+      arp_ping: z.boolean().optional(),
+      nd_ping: z.boolean().optional(),
+
       as_value: z
         .boolean()
         .optional()
@@ -179,6 +185,8 @@ export const networkToolTools: ToolModule = [
         .describe('Time between packets, e.g. "200ms" or "1s" (RouterOS default: 1s).'),
     },
     async handler(a, ctx) {
+      if (a.arp_ping && a.nd_ping) return "Error: Choose either ARP or ND ping.";
+
       ctx.info(`Pinging ${a.address} (count=${a.count})`);
       const asked = a.interval
         ? Number.parseInt(a.interval, 10) * (a.interval.endsWith("ms") ? 1 : 1000)
@@ -197,6 +205,11 @@ export const networkToolTools: ToolModule = [
           : undefined;
       const cmd = new Cmd(`/ping ${quoteValue(a.address)}`)
         .set("count", a.count)
+        .opt("vrf", a.vrf)
+        .opt("ttl", a.ttl)
+        .opt("dscp", a.dscp)
+        .bool("arp-ping", a.arp_ping)
+        .bool("nd-ping", a.nd_ping)
         .opt("interval", fitted !== undefined ? `${fitted}ms` : a.interval)
         .opt("interface", a.interface)
         .opt("src-address", a.src_address)

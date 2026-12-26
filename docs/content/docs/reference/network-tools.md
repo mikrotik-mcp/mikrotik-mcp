@@ -40,6 +40,11 @@ Sends ICMP echo requests to a target host (`/ping`) from the RouterOS device —
 
 | Parameter         | Required | Definition                                                                                                         |
 | ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `vrf`             | No       | `{"type":"string","minLength":1}`                                                                                  |
+| `ttl`             | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                     |
+| `dscp`            | No       | `{"type":"integer","minimum":0,"maximum":63}`                                                                      |
+| `arp_ping`        | No       | `{"type":"boolean"}`                                                                                               |
+| `nd_ping`         | No       | `{"type":"boolean"}`                                                                                               |
 | `as_value`        | No       | Preview /ping as-value rows inline as JSON without storing or running a notification script. `{"type":"boolean"}`  |
 | `address`         | Yes      | Target host or IP to ping `{"type":"string"}`                                                                      |
 | `count`           | No       | Number of echo requests (1-100) `{"default":4,"type":"integer","minimum":1,"maximum":100}`                         |
