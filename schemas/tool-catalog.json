@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1409,
+  "toolCount": 1410,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -14492,6 +14492,58 @@
           },
           "comment": {
             "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["add", "set", "remove"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Set true after reviewing the target and impact"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["action", "confirm", "reason"]
+      }
+    },
+    {
+      "name": "manage_zerotier_peer_hint",
+      "title": "Manage zerotier peer hint",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Manage a peer hint with a public identity and address/port list. Private identity material is not accepted. (/zerotier peer hint manage). Confirm the target. Refresh before retrying an unverified write.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string",
+            "minLength": 1
+          },
+          "addresses": {
+            "type": "string",
+            "minLength": 1
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "identity": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{10}:0:[a-f0-9]+$"
           },
           "action": {
             "type": "string",

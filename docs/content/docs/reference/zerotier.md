@@ -13,6 +13,7 @@ description: "ZeroTier instances, network interfaces, peers, and self-hosted con
 - [List ZeroTier Self-Hosted Controller & Members](#list_zerotier_controller)
 - [Change one ZeroTier controller member](#manage_zerotier_member)
 - [Manage zerotier controller](#manage_zerotier_controller)
+- [Manage zerotier peer hint](#manage_zerotier_peer_hint)
 
 ## list_zerotier
 
@@ -130,3 +131,21 @@ Manage a ZeroTier controller network. Creation requires name and instance. Expli
 | `id`              | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
 | `confirm`         | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
 | `reason`          | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## manage_zerotier_peer_hint
+
+**Manage zerotier peer hint** · Risk: **dangerous**
+
+Manage a peer hint with a public identity and address/port list. Private identity material is not accepted. (/zerotier peer hint manage). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter   | Required | Definition                                                                                                                                                                        |
+| ----------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instance`  | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `addresses` | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `disabled`  | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`   | No       | `{"type":"string"}`                                                                                                                                                               |
+| `identity`  | No       | `{"type":"string","pattern":"^[a-f0-9]{10}:0:[a-f0-9]+$"}`                                                                                                                        |
+| `action`    | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
+| `id`        | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`   | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`    | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

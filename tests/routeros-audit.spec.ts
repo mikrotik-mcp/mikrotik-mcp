@@ -934,3 +934,22 @@ test("manage_zerotier_controller requires a stable ID for removal", async () => 
   );
   expect(issued()).toBe("");
 });
+
+test("manage_zerotier_peer_hint builds the requested command", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("manage_zerotier_peer_hint", {
+    action: "add",
+    confirm: true,
+    instance: "zt1",
+    addresses: "192.0.2.1/9993",
+    identity: "1234567890:0:abcd",
+  });
+  expect(issued()).toContain("addresses=192.0.2.1/9993");
+});
+
+test("manage_zerotier_peer_hint requires a stable ID for removal", async () => {
+  expect(await run("manage_zerotier_peer_hint", { action: "remove", confirm: true })).toContain(
+    "Error:",
+  );
+  expect(issued()).toBe("");
+});

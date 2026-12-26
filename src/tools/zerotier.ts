@@ -265,4 +265,23 @@ export const zerotierTools: ToolModule = [
         return "New networks must be private. Review member access before enabling.";
     },
   }),
+  rowOperation({
+    name: "manage_zerotier_peer_hint",
+    title: "Manage zerotier peer hint",
+    path: "/zerotier peer hint",
+    operation: "manage",
+    description:
+      "Manage a peer hint with a public identity and address/port list. Private identity material is not accepted.",
+    fields: {
+      instance: z.string().trim().min(1).optional(),
+      addresses: z.string().trim().min(1).optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().optional(),
+      identity: z
+        .string()
+        .regex(/^[a-f0-9]{10}:0:[a-f0-9]+$/i)
+        .optional(),
+    },
+    required: ["instance", "identity", "addresses"],
+  }),
 ];
