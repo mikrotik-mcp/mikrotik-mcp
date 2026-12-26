@@ -131,7 +131,8 @@
         "audit_hardware_offload",
         "explain_bgp_prefix",
         "diagnose_ospf_adjacency",
-        "audit_vrrp_pair"
+        "audit_vrrp_pair",
+        "audit_evpn_vxlan"
       ]
     },
     {
@@ -3540,6 +3541,14 @@
     },
     {
       "name": "audit_vrrp_pair",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "audit_evpn_vxlan",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,

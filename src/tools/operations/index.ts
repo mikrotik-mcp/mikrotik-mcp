@@ -14,6 +14,7 @@ import { auditHardwareOffload } from "./audit-hardware-offload";
 import { explainBgpPrefix } from "./explain-bgp-prefix";
 import { diagnoseOspfAdjacency } from "./diagnose-ospf-adjacency";
 import { auditVrrpPair } from "./audit-vrrp-pair";
+import { auditEvpnVxlan } from "./audit-evpn-vxlan";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -30,4 +31,5 @@ export const operations: ToolModule = [
   explainBgpPrefix,
   diagnoseOspfAdjacency,
   auditVrrpPair,
+  auditEvpnVxlan,
 ];

@@ -1,0 +1,57 @@
+import { z } from "zod";
+import { defineTool, READ } from "../../core/registry";
+import { scope, table, label, ip, vlan, parts, report } from "./read";
+
+const input = z.object({
+  devices: z.array(label).min(2).max(8),
+  vni: z.number().int().min(1).max(16777215),
+  vlan_id: vlan.optional(),
+  vrf: label.optional(),
+  expected_vteps: z.array(ip).max(64).default([]),
+});
+export const auditEvpnVxlan = defineTool({
+  name: "audit_evpn_vxlan",
+  title: "Audit EVPN and VXLAN",
+  description:
+    "Compare one VNI on two to eight devices. Join configured VTEPs, learned FDB counts, bridge VLAN membership and EVPN instances. Missing FDB entries alone cannot diagnose underlay failure.",
+  annotations: READ,
+  inputSchema: input.shape,
+  async handler(a: z.infer<typeof input>, ctx) {
+    const targets = scope(a.devices, "audit_evpn_vxlan", ctx);
+    const sites = [];
+    for (const c of targets) {
+      const vx = await table(
+        c,
+        "/interface vxlan",
+        "name,vni,vrf,local-address,port,running,disabled",
+        { vni: String(a.vni) },
+      );
+      const rows = vx?.filter((r) => !a.vrf || r.vrf === a.vrf),
+        iface = rows?.length === 1 ? rows[0]?.name : undefined;
+      if (!iface) {
+        sites.push({ device: c.device, status: rows?.length === 0 ? "VNI absent" : "unknown" });
+        continue;
+      }
+      const [remote, fdb, evpn, vlans] = await Promise.all([
+        table(c, "/interface vxlan vteps", "interface,remote-ip", { interface: iface }),
+        table(c, "/interface vxlan fdb", "interface,remote-ip", { interface: iface }),
+        table(c, "/routing bgp evpn", "name,vni,vrf,disabled", { vni: String(a.vni) }),
+        a.vlan_id ? table(c, "/interface bridge vlan", "vlan-ids,tagged,untagged,bridge") : null,
+      ]);
+      const seen = new Set([...(remote ?? []), ...(fdb ?? [])].map((r) => r["remote-ip"]));
+      sites.push({
+        device: c.device,
+        tunnel: rows?.[0],
+        evpn,
+        fdb_count: fdb?.length,
+        unobserved_vteps: remote && fdb ? a.expected_vteps.filter((v) => !seen.has(v)) : null,
+        vlan_rows: vlans?.filter(
+          (v) =>
+            parts(v["vlan-ids"]).includes(String(a.vlan_id)) &&
+            [...parts(v.tagged), ...parts(v.untagged)].includes(iface),
+        ),
+      });
+    }
+    return report(ctx, { sites, underlay: "unverified" });
+  },
+});

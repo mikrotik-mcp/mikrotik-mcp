@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1430,
+  "toolCount": 1431,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -97,7 +97,8 @@
         "audit_hardware_offload",
         "explain_bgp_prefix",
         "diagnose_ospf_adjacency",
-        "audit_vrrp_pair"
+        "audit_vrrp_pair",
+        "audit_evpn_vxlan"
       ]
     },
     {

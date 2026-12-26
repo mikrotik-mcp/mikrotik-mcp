@@ -271,3 +271,10 @@ test("audit_vrrp_pair handles scoped evidence", async () => {
   });
   expect(r.status).toMatch(/multiple/);
 });
+
+test("audit_evpn_vxlan handles scoped evidence", async () => {
+  command.mockResolvedValue("[]");
+  const r = await json("audit_evpn_vxlan", { devices: ["edge", "core"], vni: 120 });
+  expect(r.sites[0].status).toBe("VNI absent");
+  expect(r.underlay).toBe("unverified");
+});
