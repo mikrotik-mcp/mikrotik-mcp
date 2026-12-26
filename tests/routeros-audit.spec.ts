@@ -460,3 +460,14 @@ test("check_ip_route builds the requested command", async () => {
   expect(issued()).toContain("dst-ip=192.0.2.1");
   expect(issued()).toContain("src-ip=192.0.2.2");
 });
+
+test("create_bridge builds the requested command", async () => {
+  await run("create_bridge", {
+    name: "lan",
+    ra_guard: true,
+    confirm_security_disruption: true,
+    multicast_querier: true,
+  });
+  expect(issued()).toContain("ra-guard=yes");
+  expect(issued()).toContain("multicast-querier=yes");
+});

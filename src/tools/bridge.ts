@@ -38,6 +38,20 @@ export const bridgeTools: ToolModule = [
       "for standalone 802.1Q VLAN sub-interfaces use `create_vlan_interface`. " +
       "Returns the created bridge's full detail including its `.id`.",
     inputSchema: {
+      ra_guard: z.boolean().optional(),
+      dhcpv6_snooping: z.boolean().optional(),
+      multicast_querier: z.boolean().optional(),
+      multicast_router: z.enum(["disabled", "temporary-query", "permanent"]).optional(),
+      igmp_version: z.number().int().min(2).max(3).optional(),
+      mld_version: z.number().int().min(1).max(2).optional(),
+      port_cost_mode: z.enum(["short", "long"]).optional(),
+      max_learned_entries: z.string().trim().min(1).optional(),
+      region_name: z.string().trim().min(1).optional(),
+      region_revision: z.number().int().min(0).max(65535).optional(),
+      mlag_peer_port: z.string().trim().min(1).optional(),
+      mlag_priority: z.number().int().min(0).max(65535).optional(),
+      mlag_heartbeat: z.string().trim().min(1).optional(),
+
       name: interfaceName("Name for the new bridge, e.g. 'bridge1'"),
       comment: z.string().optional(),
       vlan_filtering: z
@@ -111,8 +125,11 @@ export const bridgeTools: ToolModule = [
         .describe("STP transmit hold count"),
     },
     async handler(a, ctx) {
-      if ((a.arp_inspection || a.ip_source_guard) && !a.confirm_security_disruption)
-        return "Enabling ARP inspection or IP source guard can clear DHCP bindings and interrupt clients. Review DHCP snooping and trusted ports, then set confirm_security_disruption=true.";
+      if (
+        (a.arp_inspection || a.ip_source_guard || a.ra_guard || a.dhcpv6_snooping) &&
+        !a.confirm_security_disruption
+      )
+        return "Enabling ARP inspection, IP source guard, RA guard or DHCPv6 snooping can clear DHCP bindings and interrupt clients. Review DHCP snooping and trusted ports, then set confirm_security_disruption=true.";
       ctx.info(`Creating bridge: name=${a.name}, vlan_filtering=${a.vlan_filtering}`);
       const cmd = new Cmd("/interface bridge add")
         .set("name", a.name)
@@ -135,6 +152,19 @@ export const bridgeTools: ToolModule = [
         .bool("ip-source-guard", a.ip_source_guard)
         .opt("mlag-init-delay", a.mlag_init_delay)
         .bool("mlag-lacp-fallback", a.mlag_lacp_fallback)
+        .bool("ra-guard", a.ra_guard)
+        .bool("dhcpv6-snooping", a.dhcpv6_snooping)
+        .bool("multicast-querier", a.multicast_querier)
+        .opt("multicast-router", a.multicast_router)
+        .opt("igmp-version", a.igmp_version)
+        .opt("mld-version", a.mld_version)
+        .opt("port-cost-mode", a.port_cost_mode)
+        .opt("max-learned-entries", a.max_learned_entries)
+        .opt("region-name", a.region_name)
+        .opt("region-revision", a.region_revision)
+        .opt("mlag-peer-port", a.mlag_peer_port)
+        .opt("mlag-priority", a.mlag_priority)
+        .opt("mlag-heartbeat", a.mlag_heartbeat)
         .bool("igmp-snooping", a.igmp_snooping)
         .bool("fast-forward", a.fast_forward)
         .bool("mvrp", a.mvrp)

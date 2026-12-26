@@ -3,6 +3,59 @@
   "title": "create_bridge",
   "type": "object",
   "properties": {
+    "ra_guard": {
+      "type": "boolean"
+    },
+    "dhcpv6_snooping": {
+      "type": "boolean"
+    },
+    "multicast_querier": {
+      "type": "boolean"
+    },
+    "multicast_router": {
+      "type": "string",
+      "enum": ["disabled", "temporary-query", "permanent"]
+    },
+    "igmp_version": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 3
+    },
+    "mld_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "port_cost_mode": {
+      "type": "string",
+      "enum": ["short", "long"]
+    },
+    "max_learned_entries": {
+      "type": "string",
+      "minLength": 1
+    },
+    "region_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "region_revision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "mlag_peer_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mlag_priority": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "mlag_heartbeat": {
+      "type": "string",
+      "minLength": 1
+    },
     "name": {
       "type": "string",
       "pattern": "^\\S+$",

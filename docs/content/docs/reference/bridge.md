@@ -25,6 +25,19 @@ Creates a bridge interface (`/interface bridge`) — combines multiple interface
 
 | Parameter                     | Required | Definition                                                                                                                                         |
 | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ra_guard`                    | No       | `{"type":"boolean"}`                                                                                                                               |
+| `dhcpv6_snooping`             | No       | `{"type":"boolean"}`                                                                                                                               |
+| `multicast_querier`           | No       | `{"type":"boolean"}`                                                                                                                               |
+| `multicast_router`            | No       | `{"type":"string","enum":["disabled","temporary-query","permanent"]}`                                                                              |
+| `igmp_version`                | No       | `{"type":"integer","minimum":2,"maximum":3}`                                                                                                       |
+| `mld_version`                 | No       | `{"type":"integer","minimum":1,"maximum":2}`                                                                                                       |
+| `port_cost_mode`              | No       | `{"type":"string","enum":["short","long"]}`                                                                                                        |
+| `max_learned_entries`         | No       | `{"type":"string","minLength":1}`                                                                                                                  |
+| `region_name`                 | No       | `{"type":"string","minLength":1}`                                                                                                                  |
+| `region_revision`             | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                   |
+| `mlag_peer_port`              | No       | `{"type":"string","minLength":1}`                                                                                                                  |
+| `mlag_priority`               | No       | `{"type":"integer","minimum":0,"maximum":65535}`                                                                                                   |
+| `mlag_heartbeat`              | No       | `{"type":"string","minLength":1}`                                                                                                                  |
 | `name`                        | Yes      | Name for the new bridge, e.g. 'bridge1' `{"type":"string","pattern":"^\\S+$"}`                                                                     |
 | `comment`                     | No       | `{"type":"string"}`                                                                                                                                |
 | `vlan_filtering`              | No       | Enable 802.1Q VLAN filtering on the bridge `{"default":false,"type":"boolean"}`                                                                    |
