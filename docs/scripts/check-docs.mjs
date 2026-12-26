@@ -23,6 +23,14 @@ const manifest = JSON.parse(
   readFileSync(new URL("../../schemas/devtools-manifest.json", import.meta.url), "utf8"),
 );
 const coverage = JSON.parse(readFileSync(new URL("coverage.json", root), "utf8"));
+assert.equal(coverage.version, manifest.version, "Coverage version drift");
+assert.equal(coverage.toolCount, catalog.tools.length, "Coverage tool count drift");
+assert.equal(coverage.moduleCount, manifest.modules.length, "Coverage module count drift");
+assert.deepEqual(
+  coverage.modules,
+  manifest.modules.map(({ slug, tools }) => ({ slug, tools })),
+  "Coverage module membership drift",
+);
 const captures = JSON.parse(
   readFileSync(new URL("screenshot-capture.json", root), "utf8"),
 ).captures;

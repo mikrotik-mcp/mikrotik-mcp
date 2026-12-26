@@ -7,6 +7,15 @@ const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "
 const catalog = read("../../schemas/tool-catalog.json");
 const manifest = read("../../schemas/devtools-manifest.json");
 const tools = new Map(catalog.tools.map((tool) => [tool.name, tool]));
+const coverage = read("../coverage.json");
+coverage.version = manifest.version;
+coverage.toolCount = tools.size;
+coverage.moduleCount = manifest.modules.length;
+coverage.modules = manifest.modules.map(({ slug, tools }) => ({ slug, tools }));
+writeFileSync(
+  new URL("../coverage.json", import.meta.url),
+  `${JSON.stringify(coverage, null, 2)}\n`,
+);
 const destination = new URL("../content/docs/reference/", import.meta.url);
 const front = (title, description) =>
   `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\n---\n\n`;

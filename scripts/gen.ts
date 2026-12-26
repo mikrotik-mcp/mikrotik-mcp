@@ -61,6 +61,7 @@ export function parseDocsSummary(output: string): {
 }
 
 const DOC_FMT_TARGETS = [
+  "docs/coverage.json",
   "docs/content/docs/reference",
   "docs/content/docs/guides/config-schema.md",
   "docs/content/docs/guides/prompt-catalog.md",

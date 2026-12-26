@@ -1,7 +1,7 @@
 {
-  "version": "7.14.0",
-  "toolCount": 1359,
-  "moduleCount": 194,
+  "version": "7.19.0",
+  "toolCount": 1415,
+  "moduleCount": 195,
   "dashboardCount": 61,
   "modules": [
     {
@@ -76,6 +76,7 @@
         "probe_service_routing",
         "preview_service_routing",
         "apply_service_routing",
+        "rollback_service_routing",
         "arm_service_routing"
       ]
     },
@@ -110,6 +111,13 @@
     {
       "slug": "flight-recorder",
       "tools": [
+        "save_event_workflows",
+        "preview_event_workflow",
+        "normalize_router_logs",
+        "correlate_network_events",
+        "create_network_intent",
+        "validate_network_intent",
+        "find_network_changes",
         "get_flight_recorder",
         "configure_flight_recorder",
         "freeze_network_incident",
@@ -117,8 +125,24 @@
       ]
     },
     {
+      "slug": "automation-studio",
+      "tools": [
+        "find_orphan_reservations",
+        "compare_netbox_inventory",
+        "analyze_failure_impact",
+        "parse_routeros_output",
+        "plan_ip_allocation"
+      ]
+    },
+    {
       "slug": "recovery-lab",
       "tools": [
+        "run_lab_regression",
+        "get_lab_regression",
+        "stop_lab_regression",
+        "generate_lab_topology",
+        "export_lab_config",
+        "compare_lab_results",
         "get_recovery_lab",
         "recovery_lab_inventory",
         "prepare_recovery_lab",
@@ -223,7 +247,8 @@
         "provision_routeros_credential",
         "configure_routeros_list_source",
         "prepare_routeros_app",
-        "stage_routeros_service"
+        "stage_routeros_service",
+        "describe_routeros_fields"
       ]
     },
     {
@@ -426,7 +451,8 @@
         "list_back_to_home_users",
         "add_back_to_home_user",
         "update_back_to_home_user",
-        "remove_back_to_home_user"
+        "remove_back_to_home_user",
+        "manage_back_to_home_file"
       ]
     },
     {
@@ -438,7 +464,9 @@
         "update_zerotier_interface",
         "remove_zerotier_interface",
         "list_zerotier_controller",
-        "manage_zerotier_member"
+        "manage_zerotier_member",
+        "manage_zerotier_controller",
+        "manage_zerotier_peer_hint"
       ]
     },
     {
@@ -468,7 +496,10 @@
         "update_switch_rule",
         "remove_switch_rule",
         "enable_switch_rule",
-        "disable_switch_rule"
+        "disable_switch_rule",
+        "manage_switch_vlan",
+        "manage_switch_host",
+        "move_switch_rule"
       ]
     },
     {
@@ -529,7 +560,10 @@
         "add_tftp_rule",
         "remove_tftp_rule",
         "get_media_settings",
-        "update_media_settings"
+        "update_media_settings",
+        "add_media_share",
+        "update_media_share",
+        "remove_media_share"
       ]
     },
     {
@@ -543,7 +577,9 @@
         "add_mpls_ldp_interface",
         "get_mpls_forwarding_table",
         "list_mpls_traffic_eng",
-        "update_mpls_settings"
+        "update_mpls_settings",
+        "manage_ldp_mapping",
+        "manage_ldp_neighbor"
       ]
     },
     {
@@ -573,7 +609,8 @@
         "flush_route_cache",
         "add_default_route",
         "add_blackhole_route",
-        "get_route_statistics"
+        "get_route_statistics",
+        "check_ip_route"
       ]
     },
     {
@@ -591,7 +628,9 @@
         "remove_dhcp_server",
         "list_dhcp_networks",
         "add_dhcp_alert",
-        "update_dhcp_alert"
+        "update_dhcp_alert",
+        "list_dhcp_leases",
+        "update_dhcp_lease"
       ]
     },
     {
@@ -615,7 +654,8 @@
         "protect_hotspot_login",
         "unprotect_hotspot_login",
         "update_hotspot_user",
-        "redeem_hotspot_voucher"
+        "redeem_hotspot_voucher",
+        "add_hotspot_user"
       ]
     },
     {
@@ -934,7 +974,8 @@
         "list_pimsm_rps",
         "add_pimsm_rp",
         "remove_pimsm_rp",
-        "list_pimsm_neighbors"
+        "list_pimsm_neighbors",
+        "update_pimsm_rp"
       ]
     },
     {
@@ -947,12 +988,22 @@
         "update_igmp_proxy_interface",
         "remove_igmp_proxy_interface",
         "set_igmp_proxy_interface_enabled",
-        "list_igmp_proxy_mfc"
+        "list_igmp_proxy_mfc",
+        "add_igmp_proxy_mfc",
+        "update_igmp_proxy_mfc",
+        "remove_igmp_proxy_mfc"
       ]
     },
     {
       "slug": "routing-gmp",
-      "tools": ["list_gmp_interfaces", "list_gmp_group_memberships"]
+      "tools": [
+        "list_gmp_interfaces",
+        "list_gmp_group_memberships",
+        "list_gmp_entries",
+        "add_gmp_entry",
+        "update_gmp_entry",
+        "remove_gmp_entry"
+      ]
     },
     {
       "slug": "routing-rpki",
@@ -968,6 +1019,7 @@
     {
       "slug": "firewall-filter",
       "tools": [
+        "preview_filter_selector",
         "get_firewall_rule_counters",
         "create_filter_rule",
         "list_filter_rules",
@@ -1073,6 +1125,9 @@
     {
       "slug": "address-list",
       "tools": [
+        "add_address_list_group",
+        "copy_firewall_rule",
+        "preview_address_list_cleanup",
         "add_address_list_entry",
         "list_address_lists",
         "get_address_list_entry",
@@ -1189,6 +1244,7 @@
     {
       "slug": "simulator",
       "tools": [
+        "analyze_change_impact",
         "verify_filter_policy",
         "simulate_packet",
         "simulate_change",
@@ -1383,6 +1439,8 @@
     {
       "slug": "openvpn",
       "tools": [
+        "list_ovpn_bindings",
+        "add_ovpn_binding",
         "analyze_ovpn_usage",
         "list_ovpn_sessions",
         "disconnect_ovpn_session",
@@ -1459,6 +1517,7 @@
         "list_user_manager_profiles",
         "remove_user_manager_profile",
         "assign_user_manager_profile",
+        "unassign_user_manager_profile",
         "list_user_manager_user_profiles",
         "provision_user_manager_router_secret",
         "add_user_manager_router",
@@ -1472,7 +1531,10 @@
         "list_user_manager_profile_limitations",
         "add_user_manager_profile_limitation",
         "save_user_manager_database",
-        "prepare_user_manager_output"
+        "prepare_user_manager_output",
+        "update_user_manager_profile",
+        "update_user_manager_limitation",
+        "update_user_manager_router"
       ]
     },
     {
@@ -2047,7 +2109,13 @@
     },
     {
       "slug": "container-stack",
-      "tools": ["get_container_logs", "upgrade_container_image", "deploy_container_stack"]
+      "tools": [
+        "preview_container_cleanup",
+        "checksum_container_archive",
+        "get_container_logs",
+        "upgrade_container_image",
+        "deploy_container_stack"
+      ]
     },
     {
       "slug": "safe-mode",
