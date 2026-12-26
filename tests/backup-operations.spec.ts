@@ -230,7 +230,9 @@ test.each([
     );
     await rejectEachCheck("transfer_local_vpn_profile", input, checks);
     for (const n of checks) command.mockResolvedValueOnce(n);
-    command.mockResolvedValueOnce("PrivateKey=secret").mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce("PrivateKey=secret");
+    if (request.action === "wg-export") command.mockResolvedValueOnce("0");
+    command.mockResolvedValueOnce("1");
     const result = await run("transfer_local_vpn_profile", input);
     expect(result).not.toMatch(/secret|^Error/);
     expect(command.mock.calls[checks.length]?.[0]).toContain(commandText);

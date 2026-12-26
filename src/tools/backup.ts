@@ -1035,8 +1035,16 @@ export const backupTools: ToolModule = [
         const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
         if (looksLikeError(result))
           return "Error: VPN transfer rejected. Check local files and router support.";
-        if (!importing && (await check(r.file)) !== "1")
-          return "Error: Export not yet verified. Check files before retrying.";
+        if (!importing) {
+          // RouterOS can acknowledge an export before /file lists it. Never repeat the export.
+          let present = await check(r.file);
+          for (let attempt = 0; present === "0" && attempt < 6; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            present = await check(r.file);
+          }
+          if (present !== "1")
+            return "Error: Export not yet verified. Check files before retrying.";
+        }
         return importing
           ? "Import submitted. Verify interfaces, peers and routes."
           : "Export file present. Keep the profile private.";
