@@ -3,6 +3,24 @@
   "title": "create_ipv6_dhcp_server",
   "type": "object",
   "properties": {
+    "prefix_pool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "use_reconfigure": {
+      "type": "boolean"
+    },
+    "address_lists": {
+      "type": "string",
+      "minLength": 1
+    },
+    "insert_queue_before": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ignore_ia_na_bindings": {
+      "type": "boolean"
+    },
     "name": {
       "type": "string"
     },

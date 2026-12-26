@@ -309,3 +309,13 @@ test("add_ipv6_dhcp_client builds the requested command", async () => {
   expect(issued()).toContain("prefix-address-lists=lan");
   expect(issued()).toContain("validate-server-duid=yes");
 });
+
+test("create_ipv6_dhcp_server builds the requested command", async () => {
+  await run("create_ipv6_dhcp_server", {
+    name: "dh6",
+    interface: "bridge",
+    address_pool: "hosts",
+    prefix_pool: "pd",
+  });
+  expect(issued()).toContain("prefix-pool=pd");
+});

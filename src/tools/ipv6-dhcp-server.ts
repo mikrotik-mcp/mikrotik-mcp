@@ -25,6 +25,12 @@ export const ipv6DhcpServerTools: ToolModule = [
       "    preference: server preference (0-255) used in multi-server deployments.\n" +
       "    dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option.",
     inputSchema: {
+      prefix_pool: z.string().trim().min(1).optional(),
+      use_reconfigure: z.boolean().optional(),
+      address_lists: z.string().trim().min(1).optional(),
+      insert_queue_before: z.string().trim().min(1).optional(),
+      ignore_ia_na_bindings: z.boolean().optional(),
+
       name: z.string(),
       interface: z.string(),
       address_pool: z.string().describe("IPv6 pool name the server delegates from"),
@@ -71,6 +77,11 @@ export const ipv6DhcpServerTools: ToolModule = [
         .bool("allow-dual-stack-queue", a.allow_dual_stack_queue)
         .opt("parent-queue", a.parent_queue)
         .opt("dhcp-option", a.dhcp_option?.length ? a.dhcp_option.join(",") : undefined)
+        .opt("prefix-pool", a.prefix_pool)
+        .bool("use-reconfigure", a.use_reconfigure)
+        .opt("address-lists", a.address_lists)
+        .opt("insert-queue-before", a.insert_queue_before)
+        .bool("ignore-ia-na-bindings", a.ignore_ia_na_bindings)
         .opt("comment", a.comment)
         .flag("disabled", a.disabled)
         .build();

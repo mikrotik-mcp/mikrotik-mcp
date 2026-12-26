@@ -31,6 +31,11 @@ dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option
 
 | Parameter                | Required | Definition                                                                   |
 | ------------------------ | -------- | ---------------------------------------------------------------------------- |
+| `prefix_pool`            | No       | `{"type":"string","minLength":1}`                                            |
+| `use_reconfigure`        | No       | `{"type":"boolean"}`                                                         |
+| `address_lists`          | No       | `{"type":"string","minLength":1}`                                            |
+| `insert_queue_before`    | No       | `{"type":"string","minLength":1}`                                            |
+| `ignore_ia_na_bindings`  | No       | `{"type":"boolean"}`                                                         |
 | `name`                   | Yes      | `{"type":"string"}`                                                          |
 | `interface`              | Yes      | `{"type":"string"}`                                                          |
 | `address_pool`           | Yes      | IPv6 pool name the server delegates from `{"type":"string"}`                 |
