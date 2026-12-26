@@ -268,3 +268,14 @@ test("lease updates unset editable properties without clearing selectors", async
   await run("update_dhcp_lease", { ...target, unset: ["rate_limit"] });
   expect(issued()).toContain("set numbers=*A !rate-limit");
 });
+
+test("create_dhcp_server builds the requested command", async () => {
+  await run("create_dhcp_server", {
+    name: "lan",
+    interface: "bridge",
+    add_dns_entries: true,
+    authoritative: "after-10sec-delay",
+  });
+  expect(issued()).toContain("add-dns-entries=yes");
+  expect(issued()).toContain("authoritative=after-10sec-delay");
+});

@@ -7,7 +7,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
 import { whereClause, looksLikeError, isEmpty, Cmd, quoted } from "../core/routeros";
 
-const Authoritative = z.enum(["yes", "no", "after-2sec-delay"]);
+const Authoritative = z.enum(["yes", "no", "after-2sec-delay", "after-10sec-delay"]);
 
 export const dhcpTools: ToolModule = [
   defineTool({
@@ -20,8 +20,23 @@ export const dhcpTools: ToolModule = [
       "For the IP address range the server draws from use `create_dhcp_pool`. " +
       "Returns the created server's full detail including its `.id`.\n\n" +
       'Notes:\n    lease_time: duration e.g. "1d", "12h", "30m", "1h30m"\n' +
-      '    authoritative: "yes" | "no" | "after-2sec-delay"',
+      '    authoritative: "yes" | "no" | "after-2sec-delay" | "after-10sec-delay"',
     inputSchema: {
+      add_dns_entries: z.boolean().optional(),
+      add_dns_entries_suffix: z.string().trim().min(1).optional(),
+      dhcp_option_set: z.string().trim().min(1).optional(),
+      address_lists: z.string().trim().min(1).optional(),
+      use_reconfigure: z.boolean().optional(),
+      allow_dual_stack_queue: z.boolean().optional(),
+      parent_queue: z.string().trim().min(1).optional(),
+      bootp_lease_time: z.string().trim().min(1).optional(),
+      dynamic_lease_identifiers: z.string().trim().min(1).optional(),
+      insert_queue_before: z.string().trim().min(1).optional(),
+      support_broadband_tr101: z.boolean().optional(),
+      use_framed_as_classless: z.boolean().optional(),
+
+      client_mac_limit: z.union([z.literal("unlimited"), z.number().int().positive()]).optional(),
+
       name: z.string(),
       interface: z.string(),
       lease_time: z
@@ -83,6 +98,19 @@ export const dhcpTools: ToolModule = [
         .opt("relay", a.relay)
         .opt("server-address", a.server_address)
         .opt("lease-script", a.lease_script)
+        .opt("client-mac-limit", a.client_mac_limit)
+        .bool("add-dns-entries", a.add_dns_entries)
+        .opt("add-dns-entries-suffix", a.add_dns_entries_suffix)
+        .opt("dhcp-option-set", a.dhcp_option_set)
+        .opt("address-lists", a.address_lists)
+        .bool("use-reconfigure", a.use_reconfigure)
+        .bool("allow-dual-stack-queue", a.allow_dual_stack_queue)
+        .opt("parent-queue", a.parent_queue)
+        .opt("bootp-lease-time", a.bootp_lease_time)
+        .opt("dynamic-lease-identifiers", a.dynamic_lease_identifiers)
+        .opt("insert-queue-before", a.insert_queue_before)
+        .bool("support-broadband-tr101", a.support_broadband_tr101)
+        .bool("use-framed-as-classless", a.use_framed_as_classless)
         .opt("comment", a.comment)
         .build();
 

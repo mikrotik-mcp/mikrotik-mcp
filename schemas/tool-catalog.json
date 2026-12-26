@@ -16872,11 +16872,67 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv4 DHCP server (`/ip dhcp-server`) bound to a specific interface — assigns a name, address pool, lease time, and authoritative mode to the server process. For the subnet parameters pushed to clients (gateway, DNS, domain, NTP) use `create_dhcp_network`. For the IP address range the server draws from use `create_dhcp_pool`. Returns the created server's full detail including its `.id`.\n\nNotes:\n    lease_time: duration e.g. \"1d\", \"12h\", \"30m\", \"1h30m\"\n    authoritative: \"yes\" | \"no\" | \"after-2sec-delay\"",
+      "description": "Creates an IPv4 DHCP server (`/ip dhcp-server`) bound to a specific interface — assigns a name, address pool, lease time, and authoritative mode to the server process. For the subnet parameters pushed to clients (gateway, DNS, domain, NTP) use `create_dhcp_network`. For the IP address range the server draws from use `create_dhcp_pool`. Returns the created server's full detail including its `.id`.\n\nNotes:\n    lease_time: duration e.g. \"1d\", \"12h\", \"30m\", \"1h30m\"\n    authoritative: \"yes\" | \"no\" | \"after-2sec-delay\" | \"after-10sec-delay\"",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "add_dns_entries": {
+            "type": "boolean"
+          },
+          "add_dns_entries_suffix": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dhcp_option_set": {
+            "type": "string",
+            "minLength": 1
+          },
+          "address_lists": {
+            "type": "string",
+            "minLength": 1
+          },
+          "use_reconfigure": {
+            "type": "boolean"
+          },
+          "allow_dual_stack_queue": {
+            "type": "boolean"
+          },
+          "parent_queue": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bootp_lease_time": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dynamic_lease_identifiers": {
+            "type": "string",
+            "minLength": 1
+          },
+          "insert_queue_before": {
+            "type": "string",
+            "minLength": 1
+          },
+          "support_broadband_tr101": {
+            "type": "boolean"
+          },
+          "use_framed_as_classless": {
+            "type": "boolean"
+          },
+          "client_mac_limit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "unlimited"
+              },
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -16898,7 +16954,7 @@
           "authoritative": {
             "default": "yes",
             "type": "string",
-            "enum": ["yes", "no", "after-2sec-delay"]
+            "enum": ["yes", "no", "after-2sec-delay", "after-10sec-delay"]
           },
           "delay_threshold": {
             "type": "string"

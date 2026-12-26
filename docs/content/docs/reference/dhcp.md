@@ -25,27 +25,40 @@ Creates an IPv4 DHCP server (`/ip dhcp-server`) bound to a specific interface â€
 
 Notes:
 lease_time: duration e.g. "1d", "12h", "30m", "1h30m"
-authoritative: "yes" | "no" | "after-2sec-delay"
+authoritative: "yes" | "no" | "after-2sec-delay" | "after-10sec-delay"
 
-| Parameter             | Required | Definition                                                                                                       |
-| --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `name`                | Yes      | `{"type":"string"}`                                                                                              |
-| `interface`           | Yes      | `{"type":"string"}`                                                                                              |
-| `lease_time`          | No       | Lease duration e.g. "1d", "12h", "30m", "1h30m" `{"default":"1d","type":"string"}`                               |
-| `address_pool`        | No       | `{"type":"string"}`                                                                                              |
-| `disabled`            | No       | `{"default":false,"type":"boolean"}`                                                                             |
-| `authoritative`       | No       | `{"default":"yes","type":"string","enum":["yes","no","after-2sec-delay"]}`                                       |
-| `delay_threshold`     | No       | `{"type":"string"}`                                                                                              |
-| `add_arp`             | No       | Add dynamic ARP entry for each lease (use with reply-only ARP on the interface) `{"type":"boolean"}`             |
-| `always_broadcast`    | No       | Always send replies as broadcast `{"type":"boolean"}`                                                            |
-| `ipv6_only_preferred` | No       | RouterOS 7.25+ advertise DHCP option 108 for IPv6-only preferred clients `{"type":"boolean"}`                    |
-| `bootp_support`       | No       | Which BOOTP requests to answer `{"type":"string","enum":["none","static","dynamic"]}`                            |
-| `conflict_detection`  | No       | Ping/ARP-probe an address before offering it to detect conflicts `{"type":"boolean"}`                            |
-| `use_radius`          | No       | Use RADIUS for leases (accounting = RADIUS accounting only) `{"type":"string","enum":["yes","no","accounting"]}` |
-| `relay`               | No       | DHCP relay address this server services `{"type":"string"}`                                                      |
-| `server_address`      | No       | Override the server identifier address sent to clients `{"type":"string"}`                                       |
-| `lease_script`        | No       | Script run on lease assign/release `{"type":"string"}`                                                           |
-| `comment`             | No       | `{"type":"string"}`                                                                                              |
+| Parameter                   | Required | Definition                                                                                                             |
+| --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `add_dns_entries`           | No       | `{"type":"boolean"}`                                                                                                   |
+| `add_dns_entries_suffix`    | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `dhcp_option_set`           | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `address_lists`             | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `use_reconfigure`           | No       | `{"type":"boolean"}`                                                                                                   |
+| `allow_dual_stack_queue`    | No       | `{"type":"boolean"}`                                                                                                   |
+| `parent_queue`              | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `bootp_lease_time`          | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `dynamic_lease_identifiers` | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `insert_queue_before`       | No       | `{"type":"string","minLength":1}`                                                                                      |
+| `support_broadband_tr101`   | No       | `{"type":"boolean"}`                                                                                                   |
+| `use_framed_as_classless`   | No       | `{"type":"boolean"}`                                                                                                   |
+| `client_mac_limit`          | No       | `{"anyOf":[{"type":"string","const":"unlimited"},{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}]}` |
+| `name`                      | Yes      | `{"type":"string"}`                                                                                                    |
+| `interface`                 | Yes      | `{"type":"string"}`                                                                                                    |
+| `lease_time`                | No       | Lease duration e.g. "1d", "12h", "30m", "1h30m" `{"default":"1d","type":"string"}`                                     |
+| `address_pool`              | No       | `{"type":"string"}`                                                                                                    |
+| `disabled`                  | No       | `{"default":false,"type":"boolean"}`                                                                                   |
+| `authoritative`             | No       | `{"default":"yes","type":"string","enum":["yes","no","after-2sec-delay","after-10sec-delay"]}`                         |
+| `delay_threshold`           | No       | `{"type":"string"}`                                                                                                    |
+| `add_arp`                   | No       | Add dynamic ARP entry for each lease (use with reply-only ARP on the interface) `{"type":"boolean"}`                   |
+| `always_broadcast`          | No       | Always send replies as broadcast `{"type":"boolean"}`                                                                  |
+| `ipv6_only_preferred`       | No       | RouterOS 7.25+ advertise DHCP option 108 for IPv6-only preferred clients `{"type":"boolean"}`                          |
+| `bootp_support`             | No       | Which BOOTP requests to answer `{"type":"string","enum":["none","static","dynamic"]}`                                  |
+| `conflict_detection`        | No       | Ping/ARP-probe an address before offering it to detect conflicts `{"type":"boolean"}`                                  |
+| `use_radius`                | No       | Use RADIUS for leases (accounting = RADIUS accounting only) `{"type":"string","enum":["yes","no","accounting"]}`       |
+| `relay`                     | No       | DHCP relay address this server services `{"type":"string"}`                                                            |
+| `server_address`            | No       | Override the server identifier address sent to clients `{"type":"string"}`                                             |
+| `lease_script`              | No       | Script run on lease assign/release `{"type":"string"}`                                                                 |
+| `comment`                   | No       | `{"type":"string"}`                                                                                                    |
 
 ## list_dhcp_servers
 
