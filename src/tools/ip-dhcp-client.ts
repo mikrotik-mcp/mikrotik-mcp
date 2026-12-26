@@ -129,6 +129,13 @@ export const ipDhcpClientTools: ToolModule = [
       "`add_default_route`, `use_peer_dns`, `use_peer_ntp`, or `disabled`. No-ops if nothing is " +
       "supplied. Returns the updated detail.",
     inputSchema: {
+      default_route_tables: z.string().trim().min(1).optional(),
+      check_gateway: z.enum(["none", "arp", "ping", "bfd"]).optional(),
+      use_broadcast: z.enum(["always", "never", "both"]).optional(),
+      vlan_priority: z.number().int().min(0).max(7).optional(),
+      dscp: z.number().int().min(0).max(63).optional(),
+      allow_reconfigure: z.boolean().optional(),
+
       interface: z.string(),
       add_default_route: z.boolean().optional(),
       default_route_distance: routeDistance()
@@ -161,6 +168,12 @@ export const ipDhcpClientTools: ToolModule = [
         .opt("client-id", a.client_id)
         .opt("host-name", a.host_name)
         .opt("script", a.script)
+        .opt("default-route-tables", a.default_route_tables)
+        .opt("check-gateway", a.check_gateway)
+        .opt("use-broadcast", a.use_broadcast)
+        .opt("vlan-priority", a.vlan_priority)
+        .opt("dscp", a.dscp)
+        .bool("allow-reconfigure", a.allow_reconfigure)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .build();

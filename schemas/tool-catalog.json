@@ -17593,6 +17593,31 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "default_route_tables": {
+            "type": "string",
+            "minLength": 1
+          },
+          "check_gateway": {
+            "type": "string",
+            "enum": ["none", "arp", "ping", "bfd"]
+          },
+          "use_broadcast": {
+            "type": "string",
+            "enum": ["always", "never", "both"]
+          },
+          "vlan_priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "dscp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "allow_reconfigure": {
+            "type": "boolean"
+          },
           "interface": {
             "type": "string"
           },

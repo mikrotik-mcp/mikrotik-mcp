@@ -289,3 +289,13 @@ test("add_dhcp_client builds the requested command", async () => {
   expect(issued()).toContain("default-route-tables=main:1");
   expect(issued()).toContain("use-broadcast=both");
 });
+
+test("set_dhcp_client builds the requested command", async () => {
+  await run("set_dhcp_client", {
+    interface: "wan",
+    default_route_tables: "main:1",
+    use_broadcast: "both",
+  });
+  expect(issued()).toContain("default-route-tables=main:1");
+  expect(issued()).toContain("use-broadcast=both");
+});
