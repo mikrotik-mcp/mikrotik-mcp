@@ -132,7 +132,8 @@
         "explain_bgp_prefix",
         "diagnose_ospf_adjacency",
         "audit_vrrp_pair",
-        "audit_evpn_vxlan"
+        "audit_evpn_vxlan",
+        "verify_wan_recovery"
       ]
     },
     {
@@ -3552,6 +3553,14 @@
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "verify_wan_recovery",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": true,
       "requires": null,
       "ui": null
     },

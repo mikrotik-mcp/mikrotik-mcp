@@ -278,3 +278,19 @@ test("audit_evpn_vxlan handles scoped evidence", async () => {
   expect(r.sites[0].status).toBe("VNI absent");
   expect(r.underlay).toBe("unverified");
 });
+
+test("verify_wan_recovery handles scoped evidence", async () => {
+  const r = await json("verify_wan_recovery", {
+    incident_id: "i",
+    expected_primary: "p",
+    contracts: ["dns"],
+    samples: [
+      { at: 0, checks: { dns: "fail" } },
+      { at: 5000, path: "b", checks: { dns: "pass" } },
+      { at: 6000, path: "p", checks: { dns: "pass" } },
+      { at: 36000, path: "p", checks: { dns: "pass" } },
+    ],
+  });
+  expect(r.observed_outage_ms).toBe(5000);
+  expect(r.stable_primary_since).toBe(6000);
+});

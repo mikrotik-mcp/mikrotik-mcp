@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1431,
+  "toolCount": 1432,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -2803,6 +2803,90 @@
           }
         },
         "required": ["devices", "vni"]
+      }
+    },
+    {
+      "name": "verify_wan_recovery",
+      "title": "Verify WAN recovery",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Analyze recorded observations for one incident. Separate primary link loss, service restoration on a backup, and stable return to the expected primary. Gaps larger than max_gap_seconds break the stability window. No live outage.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expected_primary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "contracts": {
+            "minItems": 1,
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "stable_seconds": {
+            "default": 30,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "max_gap_seconds": {
+            "default": 60,
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 3600
+          },
+          "samples": {
+            "minItems": 2,
+            "maxItems": 4096,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "Unix epoch milliseconds"
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "checks": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "enum": ["pass", "fail", "unknown"]
+                  }
+                }
+              },
+              "required": ["at", "checks"]
+            }
+          }
+        },
+        "required": ["incident_id", "expected_primary", "contracts", "samples"]
       }
     },
     {

@@ -15,6 +15,7 @@ import { explainBgpPrefix } from "./explain-bgp-prefix";
 import { diagnoseOspfAdjacency } from "./diagnose-ospf-adjacency";
 import { auditVrrpPair } from "./audit-vrrp-pair";
 import { auditEvpnVxlan } from "./audit-evpn-vxlan";
+import { verifyWanRecovery } from "./verify-wan-recovery";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -32,4 +33,5 @@ export const operations: ToolModule = [
   diagnoseOspfAdjacency,
   auditVrrpPair,
   auditEvpnVxlan,
+  verifyWanRecovery,
 ];

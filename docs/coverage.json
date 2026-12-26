@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1431,
+  "toolCount": 1432,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -98,7 +98,8 @@
         "explain_bgp_prefix",
         "diagnose_ospf_adjacency",
         "audit_vrrp_pair",
-        "audit_evpn_vxlan"
+        "audit_evpn_vxlan",
+        "verify_wan_recovery"
       ]
     },
     {

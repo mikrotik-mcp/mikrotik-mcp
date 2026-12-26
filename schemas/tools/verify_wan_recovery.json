@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "verify_wan_recovery",
+  "type": "object",
+  "properties": {
+    "incident_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "expected_primary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "contracts": {
+      "minItems": 1,
+      "maxItems": 16,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "stable_seconds": {
+      "default": 30,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "max_gap_seconds": {
+      "default": 60,
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 3600
+    },
+    "samples": {
+      "minItems": 2,
+      "maxItems": 4096,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "Unix epoch milliseconds"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "checks": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "additionalProperties": {
+              "type": "string",
+              "enum": ["pass", "fail", "unknown"]
+            }
+          }
+        },
+        "required": ["at", "checks"]
+      }
+    }
+  },
+  "required": ["incident_id", "expected_primary", "contracts", "samples"]
+}
