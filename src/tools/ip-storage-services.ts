@@ -240,4 +240,30 @@ export const ipStorageServicesTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
   }),
+  rowOperation({
+    name: "update_media_share",
+    title: "Update media share",
+    path: "/ip media",
+    operation: "set",
+    description:
+      "Update one DLNA share. Review the directory, local interface and permitted client before confirming",
+    fields: {
+      path: z
+        .string()
+        .trim()
+        .min(1)
+        .max(255)
+        .refine(
+          (v) =>
+            !v.startsWith("/") &&
+            !v.split("/").some((part) => !part || part === ".." || part === "."),
+        )
+        .optional(),
+      interface: z.string().trim().min(1).optional(),
+      friendly_name: z.string().trim().min(1).optional(),
+      allowed_ip: z.ipv4().optional(),
+      allowed_hostname: z.string().trim().min(1).optional(),
+      disabled: z.boolean().optional(),
+    },
+  }),
 ];

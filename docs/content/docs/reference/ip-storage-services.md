@@ -15,6 +15,7 @@ description: "SMB file sharing, TFTP provisioning server, and DLNA media server 
 - [Get DLNA Media Server Settings & Shares](#get_media_settings)
 - [Update DLNA Media Server Settings](#update_media_settings)
 - [Add media share](#add_media_share)
+- [Update media share](#update_media_share)
 
 ## get_smb_settings
 
@@ -132,3 +133,22 @@ Add one DLNA share. Review the directory, local interface and permitted client b
 | `disabled`         | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `confirm`          | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
 | `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## update_media_share
+
+**Update media share** · Risk: **dangerous**
+
+Update one DLNA share. Review the directory, local interface and permitted client before confirming (/ip media set). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter          | Required | Definition                                                                                                                                                                                                                                                   |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `path`             | No       | `{"type":"string","minLength":1,"maxLength":255}`                                                                                                                                                                                                            |
+| `interface`        | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `friendly_name`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `allowed_ip`       | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
+| `allowed_hostname` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
+| `disabled`         | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
+| `unset`            | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| `id`               | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                            |
+| `confirm`          | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                          |
+| `reason`           | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                            |

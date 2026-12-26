@@ -970,3 +970,25 @@ test("add_media_share refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("update_media_share builds the requested command", async () => {
+  await run("update_media_share", {
+    confirm: true,
+    id: "*A",
+    path: "usb/photos",
+    interface: "bridge",
+  });
+  expect(issued()).toContain("path=usb/photos");
+});
+
+test("update_media_share refuses unconfirmed writes", async () => {
+  expect(
+    await run("update_media_share", {
+      id: "*A",
+      path: "usb/photos",
+      interface: "bridge",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});
