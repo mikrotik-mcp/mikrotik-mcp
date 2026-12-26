@@ -156,3 +156,19 @@ test("list_gmp_entries builds the requested command", async () => {
   expect(issued()).toContain("disabled=no");
   expect(issued()).toContain("show-ids");
 });
+
+test("update_pimsm_rp builds the requested command", async () => {
+  await run("update_pimsm_rp", { confirm: true, id: "*A", address: "192.0.2.2" });
+  expect(issued()).toContain("address=192.0.2.2");
+});
+
+test("update_pimsm_rp refuses unconfirmed writes", async () => {
+  expect(
+    await run("update_pimsm_rp", {
+      id: "*A",
+      address: "192.0.2.2",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});

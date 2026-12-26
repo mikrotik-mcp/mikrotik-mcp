@@ -1300,7 +1300,8 @@
         "list_pimsm_rps",
         "add_pimsm_rp",
         "remove_pimsm_rp",
-        "list_pimsm_neighbors"
+        "list_pimsm_neighbors",
+        "update_pimsm_rp"
       ]
     },
     {
@@ -8519,6 +8520,14 @@
         "visibility": ["model", "app"],
         "automatic": true
       }
+    },
+    {
+      "name": "update_pimsm_rp",
+      "module": "routing-pimsm",
+      "group": "Dynamic Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
     },
     {
       "name": "get_igmp_proxy_settings",

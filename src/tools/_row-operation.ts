@@ -1,0 +1,117 @@
+import { z } from "zod";
+import { unsetProperties } from "../core/schema";
+import { Cmd, looksLikeError } from "../core/routeros";
+import { DANGEROUS, defineTool } from "../core/registry";
+import { executeMikrotikCommand } from "../core/connector";
+
+export const rowId = z
+  .string()
+  .regex(/^\*[0-9a-fA-F]+$/)
+  .describe("Stable .id from a fresh listing");
+
+export function rowOperation({
+  name,
+  title,
+  path: menu,
+  operation: mode,
+  description,
+  fields,
+  staticOnly = false,
+  serverSelector = false,
+  required = [],
+  validate,
+  paths,
+}: {
+  name: string;
+  title: string;
+  path: string;
+  operation: "add" | "set" | "remove" | "manage";
+  description: string;
+  required?: string[];
+  paths?: Record<string, string>;
+  validate?: (a: Record<string, unknown>, op: string) => string | undefined;
+  fields: z.ZodRawShape;
+  staticOnly?: boolean;
+  serverSelector?: boolean;
+}) {
+  const inputSchema = {
+    ...fields,
+    ...(mode === "set" ? { unset: unsetProperties } : {}),
+    ...(paths ? { direction: z.enum(Object.keys(paths) as [string, ...string[]]) } : {}),
+    ...(mode === "add"
+      ? {}
+      : mode === "manage"
+        ? { action: z.enum(["add", "set", "remove"]), id: rowId.optional() }
+        : { id: rowId }),
+    confirm: z.boolean().describe("Set true after reviewing the target and impact"),
+  };
+  return defineTool({
+    name,
+    title,
+    annotations: DANGEROUS,
+    description: `${description} (${menu} ${
+      mode
+    }). Confirm the target. Refresh before retrying an unverified write.`,
+    inputSchema,
+    async handler(input, ctx) {
+      const a = z.object(inputSchema).parse(input) as Record<string, unknown>;
+      if (a.confirm !== true) return "Error: Confirm this change.";
+      const id = typeof a.id === "string" ? a.id : undefined;
+      const operation = mode === "manage" ? String(a.action) : mode;
+      const path = paths ? paths[String(a.direction)]! : menu;
+      if ((operation === "add") !== (id === undefined))
+        return "Error: Supply a stable ID only for set and remove.";
+      if (operation === "add" && required.some((k) => a[k] === undefined))
+        return `Error: Creation requires ${required.join(", ")}.`;
+      if (operation === "remove" && Object.keys(fields).some((k) => a[k] !== undefined))
+        return "Error: Removal does not accept field changes.";
+      const invalid = validate?.(a, operation);
+      if (invalid) return `Error: ${invalid}`;
+      const count = async (target: string) => {
+        const check = new Cmd(`${path} print count-only where`).set(".id", target);
+        if (staticOnly) check.raw("and").bool("dynamic", false);
+        if (serverSelector) check.raw("and").set("server", String(a.server));
+        return (await executeMikrotikCommand(check.build(), ctx)).trim();
+      };
+      const cmd = new Cmd(`${path} ${operation}`);
+      if (id) cmd.set("numbers", id);
+      let changes = 0;
+      for (const key of Object.keys(fields)) {
+        if (serverSelector && key === "server") continue;
+        const v = a[key];
+        if (v === undefined) continue;
+        const field = key.replaceAll("_", "-");
+        if (typeof v === "boolean") cmd.bool(field, v);
+        else if (typeof v === "string" || typeof v === "number") cmd.set(field, v);
+        else return "Error: Unsupported field value.";
+        changes++;
+      }
+      if (mode === "set" && Array.isArray(a.unset)) {
+        const unset = a.unset.map((key: string) => key.replaceAll("-", "_"));
+        for (const key of unset) {
+          if (!Object.hasOwn(fields, key) || (serverSelector && key === "server"))
+            return "Error: Only editable properties may be unset.";
+          if (a[key] !== undefined) return "Error: Cannot set and unset the same property.";
+        }
+        cmd.unset([...new Set(unset)]);
+        changes += unset.length;
+      }
+      if (!changes && operation !== "remove") return "Error: Supply at least one change.";
+      if (id && (await count(id)) !== "1") return "Error: Expected one matching editable row.";
+      const output = (
+        await executeMikrotikCommand(
+          operation === "add" ? new Cmd(":put").raw(`[${cmd.build()}]`).build() : cmd.build(),
+          ctx,
+        )
+      ).trim();
+      if (looksLikeError(output)) return "Error: RouterOS rejected the operation.";
+      const target = id ?? output;
+      if (
+        !rowId.safeParse(target).success ||
+        (await count(target)) !== (operation === "remove" ? "0" : "1")
+      )
+        return "Error: Change unverified. Refresh before retrying.";
+      return `${title} accepted for ${target}. Row ${operation === "remove" ? "absence" : "presence"} verified.`;
+    },
+  });
+}

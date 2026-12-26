@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 /** PIM-SM — `/routing pimsm` (instance, interface-template, rp, neighbor) — RouterOS v7. */
 import { isRouterOS6 } from "../core/routeros-v6";
 import { z } from "zod";
@@ -381,6 +382,20 @@ export const routingPimsmTools: ToolModule = [
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No PIM-SM neighbors found." : `PIM-SM NEIGHBORS:\n\n${result}`;
+    },
+  }),
+  rowOperation({
+    name: "update_pimsm_rp",
+    title: "Update pimsm rp",
+    path: "/routing pimsm static-rp",
+    operation: "set",
+    description: "Edit one static multicast rendezvous point by ID",
+    fields: {
+      instance: z.string().trim().min(1).optional(),
+      address: z.union([z.ipv4(), z.ipv6()]).optional(),
+      group: z.string().trim().min(1).optional(),
+      comment: z.string().optional(),
+      disabled: z.boolean().optional(),
     },
   }),
 ];
