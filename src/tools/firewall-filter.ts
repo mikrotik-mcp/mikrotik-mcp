@@ -77,6 +77,19 @@ async function updateFilterRule(
     connection_nat_state?: string;
     src_address_list?: string;
     dst_address_list?: string;
+    in_bridge_port?: string;
+    in_bridge_port_list?: string;
+    out_bridge_port?: string;
+    out_bridge_port_list?: string;
+    tos?: string;
+    tls_host?: string;
+    dst_limit?: string;
+    ingress_priority?: string;
+    ipv4_options?: string;
+    per_connection_classifier?: string;
+    psd?: string;
+    realm?: string;
+    p2p?: string;
     limit?: string;
     tcp_flags?: string;
     src_mac_address?: string;
@@ -145,6 +158,19 @@ async function updateFilterRule(
   put("connection-nat-state", a.connection_nat_state);
   put("src-address-list", a.src_address_list);
   put("dst-address-list", a.dst_address_list);
+  put("in-bridge-port", a.in_bridge_port);
+  put("in-bridge-port-list", a.in_bridge_port_list);
+  put("out-bridge-port", a.out_bridge_port);
+  put("out-bridge-port-list", a.out_bridge_port_list);
+  put("tos", a.tos);
+  put("tls-host", a.tls_host);
+  put("dst-limit", a.dst_limit);
+  put("ingress-priority", a.ingress_priority);
+  put("ipv4-options", a.ipv4_options);
+  put("per-connection-classifier", a.per_connection_classifier);
+  put("psd", a.psd);
+  put("realm", a.realm);
+  put("p2p", a.p2p);
   put("limit", a.limit);
   put("tcp-flags", a.tcp_flags);
   put("src-mac-address", a.src_mac_address);
@@ -658,6 +684,20 @@ export const firewallFilterTools: ToolModule = [
       'tcp_flags: RouterOS flag expression e.g. "syn,!ack". ' +
       'Pass "" to clear an optional field (e.g. src_address="").',
     inputSchema: {
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      tls_host: z.string().trim().min(1).optional(),
+      dst_limit: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      ipv4_options: z.string().trim().min(1).optional(),
+      per_connection_classifier: z.string().trim().min(1).optional(),
+      psd: z.string().trim().min(1).optional(),
+      realm: z.string().trim().min(1).optional(),
+      p2p: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       rule_id: z.string(),
       chain: z.string().optional(),

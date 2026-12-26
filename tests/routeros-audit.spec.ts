@@ -335,3 +335,8 @@ test("create_filter_rule builds the requested command", async () => {
   await run("create_filter_rule", { chain: "forward", action: "accept", in_bridge_port: "ether3" });
   expect(issued()).toContain("in-bridge-port=ether3");
 });
+
+test("update_filter_rule builds the requested command", async () => {
+  await run("update_filter_rule", { rule_id: "*A", in_bridge_port: "ether3" });
+  expect(issued()).toContain("in-bridge-port=ether3");
+});
