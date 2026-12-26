@@ -108,7 +108,7 @@ const snapshotCommands = {
   "/disk/monitor-traffic": ["numbers", "once"],
   "/disk/smart-info": ["numbers", "duration=2s"],
   "/file/sync/monitor": ["numbers", "once"],
-  "/interface/bonding/monitor-slaves": ["bond", "once"],
+  "/interface/bonding/monitor-slaves": ["bond", "duration=1s"],
   "/caps-man/radio/hw-info": ["number", ""],
   "/caps-man/interface/hw-info": ["interface", ""],
   "/caps-man/interface/possible-channels": ["interface", ""],
