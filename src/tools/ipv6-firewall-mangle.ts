@@ -183,8 +183,23 @@ export const ipv6FirewallMangleTools: ToolModule = [
       "place_before accepts a rule number or ID (*N) to control insertion position. " +
       "Returns the created rule's detail including its `.id`.",
     inputSchema: {
-      chain: z.enum(["prerouting", "input", "forward", "output", "postrouting"]),
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      tls_host: z.string().trim().min(1).optional(),
+      address_list: z.string().trim().min(1).optional(),
+      address_list_timeout: z.string().trim().min(1).optional(),
+      connection_nat_state: z.string().trim().min(1).optional(),
+      src_prefix: z.string().trim().min(1).optional(),
+      dst_prefix: z.string().trim().min(1).optional(),
+      sniff_id: z.string().trim().min(1).optional(),
+
+      chain: z.string().trim().min(1).max(64).describe("Built-in or custom chain name"),
       action: z.enum([
+        "add-src-to-address-list",
+        "add-dst-to-address-list",
         "accept",
         "drop",
         "mark-connection",
@@ -269,6 +284,11 @@ export const ipv6FirewallMangleTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Creating IPv6 firewall mangle rule: chain=${a.chain}, action=${a.action}`);
 
+      if (
+        ["add-src-to-address-list", "add-dst-to-address-list"].includes(a.action) &&
+        !a.address_list
+      )
+        return "Error: Provide address_list.";
       const cmd = new Cmd("/ipv6 firewall mangle add")
         .set("chain", a.chain)
         .set("action", a.action)
@@ -307,6 +327,18 @@ export const ipv6FirewallMangleTools: ToolModule = [
         .opt("hop-limit", a.hop_limit)
         .opt("content", a.content)
         .opt("headers", a.headers)
+        .opt("in-bridge-port", a.in_bridge_port)
+        .opt("in-bridge-port-list", a.in_bridge_port_list)
+        .opt("out-bridge-port", a.out_bridge_port)
+        .opt("out-bridge-port-list", a.out_bridge_port_list)
+        .opt("tos", a.tos)
+        .opt("tls-host", a.tls_host)
+        .opt("address-list", a.address_list)
+        .opt("address-list-timeout", a.address_list_timeout)
+        .opt("connection-nat-state", a.connection_nat_state)
+        .opt("src-prefix", a.src_prefix)
+        .opt("dst-prefix", a.dst_prefix)
+        .opt("sniff-id", a.sniff_id)
         .opt("limit", a.limit)
         .opt("dst-limit", a.dst_limit)
         .opt("connection-mark", a.connection_mark)
