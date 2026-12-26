@@ -84,6 +84,8 @@ test.each(["undo", "redo"])("%s requires review of the unchanged history", async
     .mockResolvedValueOnce("");
   const { approval } = JSON.parse((await run("apply_routeros_history_step", { action })) as string);
   expect(approval).toHaveLength(64);
+  expect(command.mock.calls[0]?.[0]).toContain("/system history print as-value]");
+  expect(command.mock.calls[0]?.[0]).not.toMatch(/->"(undo|redo)"/);
   expect(await run("apply_routeros_history_step", { action, approval })).toMatch(/^Error/);
   expect(command).toHaveBeenCalledTimes(2);
   expect(await run("apply_routeros_history_step", { action, approval })).toContain("One history");

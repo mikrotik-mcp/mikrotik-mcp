@@ -441,9 +441,15 @@ export const systemTools: ToolModule = [
     },
     async handler(a, ctx) {
       const action = z.enum(["undo", "redo"]).parse(a.action);
-      const query = new Cmd("/system history print as-value")
-        .set("proplist", ".id,action,by,time,undoable,redoable")
-        .jsonResult(true);
+      // History flags cannot be selected with proplist. Project on-device so
+      // the undo and redo command bodies never cross the SSH boundary.
+      const query = new Cmd(':local rows [:toarray ""];')
+        .raw(":foreach item in=[/system history print as-value] do={")
+        .raw(':set ($rows->[:len $rows]) {".id"=($item->".id");"action"=($item->"action");')
+        .raw('"by"=($item->"by");"time"=($item->"time");')
+        .raw('"undoable"=(($item->"undoable")=true);"redoable"=(($item->"redoable")=true)} };')
+        .raw(":put [:serialize to=json value=$rows]")
+        .build();
       const raw = await executeMikrotikCommand(query, ctx);
       if (looksLikeError(raw)) return "Error: Cannot verify history.";
       try {
