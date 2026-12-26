@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 /** IGMP Proxy — `/routing igmp-proxy` (settings, interface, mfc) — RouterOS v7. */
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
@@ -244,5 +245,20 @@ export const routingIgmpProxyTools: ToolModule = [
         ? "IGMP proxy forwarding cache is empty."
         : `IGMP PROXY FORWARDING CACHE:\n\n${result}`;
     },
+  }),
+  rowOperation({
+    name: "add_igmp_proxy_mfc",
+    title: "Add igmp proxy mfc",
+    path: "/routing igmp-proxy mfc",
+    operation: "add",
+    description: "Add one static multicast forwarding rule. Dynamic rows are excluded",
+    fields: {
+      group: z.ipv4(),
+      source: z.ipv4(),
+      upstream_interface: z.string().trim().min(1),
+      downstream_interfaces: z.string().trim().min(1).optional(),
+      disabled: z.boolean().optional(),
+    },
+    staticOnly: true,
   }),
 ];

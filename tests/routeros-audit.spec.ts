@@ -721,3 +721,26 @@ test("add_ospf_instance builds the requested command", async () => {
   await run("add_ospf_instance", { name: "ospf", routing_table: "blue" });
   expect(issued()).toContain("routing-table=blue");
 });
+
+test("add_igmp_proxy_mfc builds the requested command", async () => {
+  command.mockResolvedValueOnce("*F");
+  await run("add_igmp_proxy_mfc", {
+    confirm: true,
+    group: "239.1.1.1",
+    source: "192.0.2.1",
+    upstream_interface: "wan",
+  });
+  expect(issued()).toContain("group=239.1.1.1");
+});
+
+test("add_igmp_proxy_mfc refuses unconfirmed writes", async () => {
+  expect(
+    await run("add_igmp_proxy_mfc", {
+      group: "239.1.1.1",
+      source: "192.0.2.1",
+      upstream_interface: "wan",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});

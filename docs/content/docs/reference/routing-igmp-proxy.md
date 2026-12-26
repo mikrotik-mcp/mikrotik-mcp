@@ -13,6 +13,7 @@ description: "IGMP proxy settings, interfaces and forwarding cache (`/routing ig
 - [Remove IGMP Proxy Interface](#remove_igmp_proxy_interface)
 - [Enable or Disable IGMP Proxy Interface](#set_igmp_proxy_interface_enabled)
 - [List IGMP Proxy Multicast Forwarding Cache](#list_igmp_proxy_mfc)
+- [Add igmp proxy mfc](#add_igmp_proxy_mfc)
 
 ## get_igmp_proxy_settings
 
@@ -101,3 +102,19 @@ Enable or disable a single IGMP proxy interface by name (`/routing igmp-proxy in
 List the live multicast forwarding cache (MFC) entries (`/routing igmp-proxy mfc print detail`). Shows each active IPv4 (source, group) pair and the downstream interfaces each is currently being forwarded to — runtime state populated by IGMP join messages, not user-configured entries. Read-only; entries cannot be created or removed via this tool. For interface configuration see `list_igmp_proxy_interfaces`; for global settings see `get_igmp_proxy_settings`.
 
 No tool-specific parameters.
+
+## add_igmp_proxy_mfc
+
+**Add igmp proxy mfc** · Risk: **dangerous**
+
+Add one static multicast forwarding rule. Dynamic rows are excluded (/routing igmp-proxy mfc add). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter               | Required | Definition                                                                                                                                                                        |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group`                 | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `source`                | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `upstream_interface`    | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `downstream_interfaces` | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `confirm`               | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`                | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
