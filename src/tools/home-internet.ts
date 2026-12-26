@@ -4,6 +4,7 @@ import type { ToolModule } from "../core/registry";
 import { resolveDeviceName } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
 import { diagnosisInput, compareInput, policyInput, macInput, enabled } from "../home/model";
+import { routerOSVersion } from "../core/routeros-v6";
 import { diagnoseInternet, comparePaths, rows } from "../home/read";
 import { previewPolicy, applyPolicy, undoPolicy } from "../home/policies";
 import { homeStore } from "../home/store";
@@ -62,7 +63,10 @@ export const homeInternetTools: ToolModule = [
         "address,mac-address,host-name,status",
         ctx,
       );
-      const tables = await rows("/routing table", "name,fib,disabled", ctx);
+      const tables =
+        (await routerOSVersion(ctx.device))?.major === 6
+          ? []
+          : await rows("/routing table", "name,fib,disabled", ctx);
       const store = await homeStore(),
         old = store.clients(device),
         now = Date.now();
