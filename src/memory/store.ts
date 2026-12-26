@@ -81,6 +81,7 @@ export interface MemoryStore {
   revise(input: ReviseInput): MemoryFact;
   facts(input: BrowseInput): MemoryPage;
   recall(input: RecallInput): MemoryRecall;
+  fact(id: number): MemoryFact;
   history(id: number): MemoryRevision[];
   health(): MemoryHealth;
   scope(entityName: string): MemoryScope;
@@ -555,7 +556,7 @@ class SqliteMemoryStore implements MemoryStore {
 
   // ── Dashboard helpers ────────────────────────────────────────────────────
 
-  private fact(id: number): MemoryFact {
+  fact(id: number): MemoryFact {
     const row = this.db
       .query(`SELECT id, entity_name AS entityName, content, fact_key AS key,
       COALESCE((SELECT scope FROM memory_scopes WHERE entity_name = observations.entity_name), 'device') AS scope,

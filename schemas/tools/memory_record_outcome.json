@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "memory_record_outcome",
+  "type": "object",
+  "properties": {
+    "call_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "before_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "check_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "snapshot_id": {
+      "description": "Saved capture/get/diff config snapshot call ID.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "observed",
+        "inferred",
+        "applied",
+        "verified",
+        "failed",
+        "reverted",
+        "superseded",
+        "unverified"
+      ]
+    },
+    "check": {
+      "description": "Exact top-level field and expected value in the later READ JSON or TOON result. For plain text, field=$line matches a complete line.",
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "required": ["field", "expected"]
+    },
+    "fact_id": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "revision": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "share": {
+      "default": "device",
+      "type": "string",
+      "enum": ["device", "group", "shared"]
+    },
+    "group": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "confirmSharing": {
+      "type": "boolean"
+    },
+    "expectedVersion": {
+      "default": 0,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": ["call_id", "state"]
+}

@@ -16,6 +16,7 @@ export interface ToolContext {
   /** Correlates this invocation with its result and saved activity record. */
   callId?: string;
   discovery?: import("../observability/task-sessions").TaskDiscovery;
+  taskOwner?: string;
   taskControl?: (input: import("../observability/task-sessions").TaskInput) => unknown;
   recordCommand?: (device: string, text: string) => void;
   /** Informational progress message. */

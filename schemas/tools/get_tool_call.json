@@ -3,6 +3,18 @@
   "title": "get_tool_call",
   "type": "object",
   "properties": {
+    "context_before": {
+      "description": "Preceding calls in this task and device.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "context_after": {
+      "description": "Following calls in this task and device.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
     "call_id": {
       "type": "string",
       "minLength": 1,

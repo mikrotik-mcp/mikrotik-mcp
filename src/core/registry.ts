@@ -1002,6 +1002,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
           def.name.startsWith("veyr_") ||
           (def.dispatcher && typeof args.name === "string" && args.name.trim() === "task_session");
         const link = journal ? taskLink(server, opts.taskOwner, agent ?? "unknown") : undefined;
+        ctx.taskOwner = link?.owner;
         if (journal && link && control)
           ctx.taskControl = (input) => {
             const result = journal.control(link, input);

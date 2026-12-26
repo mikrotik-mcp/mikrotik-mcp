@@ -2984,6 +2984,12 @@
       "description": "Persistent knowledge-graph memory — entities, relations and observations that survive across sessions. Create, search and manage structured knowledge the AI can reference.",
       "alwaysOn": true,
       "tools": [
+        "memory_recall_operations",
+        "memory_session_sketch",
+        "memory_get_evidence",
+        "memory_record_outcome",
+        "memory_find_similar_incidents",
+        "memory_export_trajectory",
         "task_session",
         "memory_prepare",
         "memory_record_batch",
@@ -16431,6 +16437,54 @@
       "name": "apply_config_template",
       "module": "config-template",
       "group": "Automation",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_recall_operations",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_session_sketch",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_get_evidence",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_record_outcome",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_find_similar_incidents",
+      "module": "memory",
+      "group": "Memory",
+      "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "memory_export_trajectory",
+      "module": "memory",
+      "group": "Memory",
       "noDevice": true,
       "requires": null,
       "ui": null

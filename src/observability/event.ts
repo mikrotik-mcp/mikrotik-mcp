@@ -157,6 +157,7 @@ function nestedTool(tool: string, args: unknown) {
 // Invalid fetch arguments may still be audited. Even an otherwise valid path
 // can contain a signed URL, so keep the method and source, never the URL.
 function auditInputFor(tool: string, args: unknown): unknown {
+  if (tool === "memory_record_outcome") return { assessment: REDACTED };
   if (
     (tool === "manage_bluetooth_peripheral" || tool === "decode_bluetooth_sensor_sample") &&
     args &&
@@ -183,6 +184,31 @@ export function auditArguments(tool: string, args: unknown, broad: boolean): unk
 export function auditOutput(tool: string, args: unknown, output: string, isError: boolean) {
   if (!output) return output;
   const name = nestedTool(tool, args);
+  const input =
+    name !== tool && args && typeof args === "object" && "arguments" in args
+      ? args.arguments
+      : args;
+  if (
+    [
+      "memory_recall_operations",
+      "memory_find_similar_incidents",
+      "memory_session_sketch",
+      "memory_export_trajectory",
+      "memory_get_evidence",
+      "memory_record_outcome",
+    ].includes(name) ||
+    ([
+      "memory_history",
+      "memory_review",
+      "memory_session_brief",
+      "memory_recall",
+      "memory_prepare",
+    ].includes(name) &&
+      input &&
+      typeof input === "object" &&
+      ("includeEvidence" in input || "includeOperations" in input || "task_id" in input))
+  )
+    return "Operational evidence omitted. Re-read with current permissions.";
   if ((name === "get_tool_call" || name === "list_tool_calls") && !isError)
     return "History retrieved. Evidence is not duplicated in lookup history; inspect the requested call_id with get_tool_call to apply current access checks.";
   if (name === "manage_bluetooth_peripheral" || name === "decode_bluetooth_sensor_sample")

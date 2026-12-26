@@ -117,6 +117,8 @@ Open `http://127.0.0.1:9090`. The dashboard brings together:
 - **MCP workspace:** tool-call tracing, configuration, memory, prompts and module controls.
 - **Enterprise MCP & observability:** live `notifications/progress` updates, interactive MCP Elicitation approvals, subscribable `mikrotik://live/*` resources, OAuth 2.1/OIDC JWT + JWKS authentication with RBAC roles (`viewer`, `vpn-operator`, `firewall-admin`, `operator`, `admin`) and sliding-window rate limiting on Streamable HTTP, native RouterOS 6.43+ Binary API/API-SSL (`8728`/`8729`) client, GitOps config history/diff/revision tools, and zero-dependency OpenTelemetry OTLP/HTTP tracing (`OTEL_EXPORTER_OTLP_ENDPOINT`).
 
+Use [operational memory](docs/content/docs/dashboard/memory.md#operational-memory) to search recorded tasks, trace a change to its verification, compare explicitly shared outcomes and export anonymized ATIF trajectories.
+
 See [every dashboard page](https://mikrotik-mcp.usestrict.dev/docs/dashboard), with full-page previews and instructions for its controls and limitations.
 
 ### MikroTik MCP in action

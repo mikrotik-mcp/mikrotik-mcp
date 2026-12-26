@@ -37,6 +37,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 1000000
+    },
+    "includeEvidence": {
+      "description": "Attach visible call links for this exact revision. Requires recorded history.",
+      "type": "boolean"
     }
   }
 }

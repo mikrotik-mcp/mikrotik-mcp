@@ -59,6 +59,8 @@ COMMANDS
                   --host / --port    where to serve it here  (default 127.0.0.1:9090)
   auth-check    Connect over SSH to every configured device and probe it
   devices       List the configured devices (name · host · auth)
+  memory export --format atif --device <name> [--task <id>] [--since <ISO date>]
+                Print one anonymized JSON trajectory per task, one per line
   tools         Print the full tool catalog (name · risk · title)
   version       Print the version
 
@@ -214,6 +216,45 @@ async function main(): Promise<void> {
   }
   if (command === "devices") {
     await listDevicesCli();
+    return;
+  }
+  if (command === "memory") {
+    const flags = parseFlags(argv);
+    if (
+      argv[1] !== "export" ||
+      flags.format !== "atif" ||
+      !flags.device ||
+      flags.device === "true" ||
+      flags.task === "true"
+    )
+      throw new Error(
+        "Usage: mikrotik-mcp memory export --format atif --device <name> [--task <id>] [--since <ISO date>]",
+      );
+    const since = flags.since === undefined ? 0 : Date.parse(flags.since);
+    if (!Number.isFinite(since)) throw new TypeError("Invalid --since timestamp");
+    const cfg = loadConfig(argv);
+    if (!cfg.memory.enabled) throw new Error("Memory disabled.");
+    setConfig(cfg);
+    const { evaluateAccess, getAccessPolicy } = await import("./core/access");
+    const access = evaluateAccess(getAccessPolicy(), {
+      tool: "memory_export_trajectory",
+      device: flags.device,
+      risk: "READ",
+      now: Date.now(),
+    });
+    if (!access.allowed) throw new Error(access.reason);
+    const { exportRecordedTasks } = await import("./observability/store");
+    let found = false;
+    for await (const trajectory of exportRecordedTasks(
+      cfg.dashboard.dbPath,
+      flags.device,
+      flags.task,
+      since,
+    )) {
+      process.stdout.write(`${JSON.stringify(trajectory)}\n`);
+      found = true;
+    }
+    if (!found) throw new Error("No matching recorded task operations.");
     return;
   }
   if (command === "dashboard") {

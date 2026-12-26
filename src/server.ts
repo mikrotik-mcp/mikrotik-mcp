@@ -181,6 +181,12 @@ task so context is never lost between conversations:
      new fact retires an older one that says something else about the same
      subject; \`memory_as_of\` reads memory as it was at a past moment.
 
+     For a recurring incident with dashboard history, use \`memory_find_similar_incidents\`
+     or opt into includeOperations. Use \`memory_session_sketch\` to resume a task
+     and \`memory_get_evidence\` to inspect calls. Record measured outcomes with
+     \`memory_record_outcome\` only after a distinct later READ of the expected
+     condition. Keep sharing device-local unless explicitly authorized.
+
 Shared memory protocol (logical applicability within this MCP database, NOT tenant isolation):
   5. Device scope is the default and preserves legacy knowledge. Store IPs, routes,
      MTUs, firmware and device-specific outcomes on that exact device entity.

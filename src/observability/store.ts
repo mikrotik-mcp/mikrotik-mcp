@@ -20,6 +20,7 @@ import {
   openSync,
 } from "node:fs";
 import { dirname } from "node:path";
+import { Operations } from "../memory/operations";
 import { TaskSessions } from "./task-sessions";
 import type { Database } from "bun:sqlite";
 import { auditArguments, auditOutput, redactAuditText } from "./event";
@@ -28,6 +29,7 @@ import type { Risk, ToolEvent } from "./event";
 /** Filters accepted by {@link EventStore.query}. */
 export interface EventFilter {
   taskId?: string;
+  anchor?: { side: "before" | "after"; ts: number; id: string };
   limit?: number;
   offset?: number;
   tool?: string;
@@ -48,6 +50,7 @@ type SummaryWindow = Pick<EventFilter, "since" | "limit">;
 /** Storage interface (a SQLite implementation today; swappable for tests). */
 export interface EventStore {
   tasks?: TaskSessions;
+  readonly operations?: Operations;
   insert(e: ToolEvent): void;
   query(filter: EventFilter): ToolEvent[];
   /** Dashboard aggregations do not need captured commands, bodies or diagnostic logs. */
@@ -177,10 +180,18 @@ const MIGRATIONS = [
 ];
 
 class SqliteEventStore implements EventStore {
-  readonly tasks: TaskSessions;
+  readonly tasks?: TaskSessions;
+  private history?: Operations;
+  get operations(): Operations {
+    return (this.history ??= new Operations(this.db, this, this.readOnly));
+  }
   private readonly db: Database;
-  constructor(db: Database) {
+  constructor(
+    db: Database,
+    private readOnly = false,
+  ) {
     this.db = db;
+    if (readOnly) return;
     db.run("PRAGMA journal_mode = WAL");
     db.run("PRAGMA synchronous = NORMAL");
     for (const stmt of SCHEMA_STATEMENTS) db.run(stmt);
@@ -295,6 +306,13 @@ class SqliteEventStore implements EventStore {
   query(filter: EventFilter): ToolEvent[] {
     const where: string[] = [];
     const params: Record<string, string | number> = {};
+    const order = filter.anchor?.side === "after" ? "ASC" : "DESC";
+    if (filter.anchor) {
+      const op = order === "ASC" ? ">" : "<";
+      where.push(`(ts,id) ${op} ($anchorTs,$anchorId)`);
+      params.$anchorTs = filter.anchor.ts;
+      params.$anchorId = filter.anchor.id;
+    }
     if (filter.taskId) {
       where.push("task_id = $task");
       params.$task = filter.taskId;
@@ -338,7 +356,7 @@ class SqliteEventStore implements EventStore {
       const matches: ToolEvent[] = [];
       let visible = 0;
       const candidates = this.db.query<Row, Record<string, string | number>>(
-        `SELECT * FROM events ${clause} ORDER BY ts DESC`,
+        `SELECT * FROM events ${clause} ORDER BY ts ${order},id ${order}`,
       );
       for (const row of candidates.iterate(params)) {
         const event = rowToEvent(row);
@@ -359,7 +377,9 @@ class SqliteEventStore implements EventStore {
       return matches;
     }
     const rows = this.db
-      .query(`SELECT * FROM events ${clause} ORDER BY ts DESC LIMIT $limit OFFSET $offset`)
+      .query(
+        `SELECT * FROM events ${clause} ORDER BY ts ${order},id ${order} LIMIT $limit OFFSET $offset`,
+      )
       .all({ ...params, $limit: limit, $offset: offset }) as Row[];
     return rows.map(rowToEvent);
   }
@@ -410,7 +430,7 @@ class SqliteEventStore implements EventStore {
   }
 
   close(): void {
-    this.tasks.close();
+    this.tasks?.close();
     this.db.close();
   }
 }
@@ -469,4 +489,25 @@ export async function openSqliteStore(path: string): Promise<EventStore> {
   const { Database } = await import("bun:sqlite");
   const db = new Database(path, { create: true });
   return new SqliteEventStore(db);
+}
+
+/** Standalone export must not run migrations, resume tasks or start the dashboard. */
+export async function* exportRecordedTasks(path: string, device: string, task?: string, since = 0) {
+  const { Database } = await import("bun:sqlite");
+  const db = new Database(path, { readonly: true });
+  const store = new SqliteEventStore(db, true);
+  try {
+    const tasks = db.query<
+      { id: string },
+      [string, number, string | null, string | null]
+    >(`SELECT task_id AS id FROM events
+      WHERE device=? AND ts>=? AND task_id IS NOT NULL AND (? IS NULL OR task_id=?)
+      GROUP BY task_id ORDER BY min(ts),task_id`);
+    for (const { id } of tasks.iterate(device, since, task ?? null, task ?? null)) {
+      const rows = store.operations.rows(device, id).filter((e) => e.ts >= since);
+      if (rows.length) yield store.operations.trajectory(rows);
+    }
+  } finally {
+    store.close();
+  }
 }

@@ -3,6 +3,24 @@
   "title": "list_tool_calls",
   "type": "object",
   "properties": {
+    "context_before": {
+      "description": "Preceding calls in this task and device.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "context_after": {
+      "description": "Following calls in this task and device.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "task_id": {
+      "description": "Only this task session.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
     "tool": {
       "description": "Exact tool name filter, e.g. 'run_routeros_command'.",
       "type": "string",

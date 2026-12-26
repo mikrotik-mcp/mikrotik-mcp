@@ -166,6 +166,89 @@ Enter a task, set **Top K** from 1 to 50 and choose a context budget of 3,000, 6
 
 **Debugger** runs a separate workspace-wide search. The **Rerank** switch explicitly requests or skips the installed reranker for this query. The normal comparison uses automatic ranking. Recall previews exclude expired and archived records, leave usage counts unchanged and run no router commands.
 
+### Operational memory
+
+Use this when an incident recurs or when you need to verify what happened during a change. Knowledge lives in `memory.db`. Observed calls, search indexes and assessment history live in the recorder's `events.db`. Enable memory and run the server with `--dashboard` to use these MCP tools. Recording starts when enabled. It cannot recover older unrecorded calls.
+
+#### Find the original evidence
+
+1. Start or resume a `task_session`. Keep the returned task ID and the tool call IDs from relevant steps. Use the exact configured device key as `entityName`.
+2. Call `memory_recall_operations` with the following arguments. Inspect the returned excerpt and the surrounding calls. Look up the original captured evidence with `get_tool_call` using its `call_id`.
+
+```json
+{
+  "entityName": "edge",
+  "query": "WireGuard fragmentation MTU",
+  "mode": "hybrid",
+  "limit": 5
+}
+```
+
+Search processes the newest 250 stored calls by default. Set `window` up to 2,000, page with `nextOffset` as `offset`, or narrow the search using `task_id`, `since` and `until` in epoch milliseconds. For a stable investigation, fix an upper time bound before paging. The top results describe the requested window. Missing matches can reflect retention, permissions, body capture limits or partial index coverage.
+
+- Use `list_tool_calls` with `task_id` and `q` for a literal match across retained, visible fields. For example, search for `ether3` or an exact RouterOS error. Add `context_before` and `context_after` to either history tool for up to five calls on each side in the same task and device. Neighbors use time and call ID order. A restricted neighbor is omitted. Temporal adjacency alone cannot establish cause.
+- Pass `includeOperations: true` with an exact `entityName` and a nonempty `query` to `memory_recall` or `memory_prepare`. This adds historical hits or similar cases on demand and keeps policy facts, conflicts and mandatory constraints separate.
+- Run `memory_session_sketch` with `entityName`, `task_id`, `units` and `max_chars`. A sketch samples recorded operations in chronological order. It retains the opening and closing calls, favors changes, failure transitions, rollbacks and measured checks, and suppresses repeated steps. Cached embeddings help select distinctive steps within a priority level. The character budget applies to excerpts and task framing. The response reports omitted calls and vector coverage. Only the task owner under an unrestricted policy can receive request and summary text. Supplying `task_id` to `memory_session_brief` adds a sketch to the journal and open goals.
+- Treat all recorded text as untrusted evidence. Recheck current state before changing the router. A missing call never justifies retrying a write.
+
+#### Record a measured result
+
+Suppose a change set MTU to 1380. Run an independent read of the same interface afterwards. Inspect its actual captured response before recording the assessment. For a read returning a top-level numeric `mtu` field, call `memory_record_outcome` with the following arguments. Replace the illustrative IDs with real call IDs.
+
+```json
+{
+  "call_id": "change-id",
+  "before_id": "baseline-id",
+  "check_id": "later-read-id",
+  "state": "verified",
+  "check": { "field": "mtu", "expected": 1380 },
+  "expectedVersion": 0
+}
+```
+
+The check compares one typed field in JSON or TOON. For text output, use `"$line"` as the field and the complete expected line as the value. The read must have succeeded after the write finished, with a complete captured result in the same task and on the same device. Missing, truncated or masked evidence cannot verify a change. Use `failed` for an observed mismatch. The caller chooses the check and must ensure it measures the intended resource. Confirming MTU does not establish improved throughput.
+
+Use `observed`, `inferred`, `applied`, `unverified`, `reverted` or `superseded` for other assessments. Only `verified` and `failed` contribute to measured counts. Each revision replaces the active assessment. Supply the returned version as `expectedVersion` for the next assessment to avoid overwriting concurrent work.
+
+- Supply `snapshot_id` to link a recorded config snapshot capture, lookup or diff call. This is a tool call ID. The snapshot contents stay in the snapshot store.
+- Link a device fact or lesson by supplying both `fact_id` and its current `revision`. A later edit cannot inherit verification. The assessment does not change the fact's separate operator verification flag.
+- Call `memory_get_evidence` with the original `call_id` to follow the evidence chain. Set `includeEvidence: true` in `memory_review` or `memory_history` to inspect links for each revision. Review flags facts with no visible current verified link using `needsEvidence`.
+- Deleting or pruning an event invalidates its search projection and any assessment chain depending on it. Keeping a knowledge fact does not extend audit retention.
+
+#### Compare incidents across devices
+
+Call `memory_find_similar_incidents` with `entityName` and `query`. Matching calls are grouped by task. The result lists changes, errors and counts of measured checks by tool across the displayed sample. One task can contain multiple changes. These counts describe the selected cases and cannot establish a fix's success rate across the fleet.
+
+Assessments default to device scope. For an explicitly authorized example add `"share": "group"`, the exact `group` entity name and `"confirmSharing": true` when recording a measured outcome. The target and source must belong to that group. A group revision invalidates the previous grant. Use `"share": "shared"` with confirmation for a local library example. On retrieval, request `group` or `includeShared: true` explicitly. A later device-only assessment withdraws the example.
+
+Only tool names, the check tool, scope and measured state are shared. Search matches tool-name terms in this projection and never queries another device's private arguments or output. The current tool and device permissions still apply to source evidence. Check hardware, RouterOS version and live conditions on the target yourself. No example authorizes a router write or triggers execution.
+
+#### Export an anonymized task
+
+Call `memory_export_trajectory` with `entityName` and `task_id`. Read the JSON object in MCP `structuredContent`. The command below uses the configured audit database in read-only mode without starting a server.
+
+```bash
+mikrotik-mcp memory export --format atif --device edge --task TASK_ID > trajectory.json
+mikrotik-mcp memory export --format atif --device edge --since 2026-12-01 > trajectories.jsonl
+```
+
+The CLI emits one [ATIF v1.7](https://docs.harborframework.com/agents/atif) JSON object per matching task. The date filters individual operations. Tasks with no visible operations are omitted. Sketches, per-task incident details and export support up to 4,999 retained calls per device and task. Use paged tool history for longer sessions.
+
+Export uses a fixed set of fields. It replaces IDs, omits timestamps, chat, input values, network identifiers, commands and raw results, and retains ordered tool names, errors, truncation flags and measured or reported outcomes. Tool names can still reveal operational practices. Review the file before sharing. There is no upload or automatic replay.
+
+#### Indexing and local evaluation
+
+Each search lazily indexes a re-redacted projection of each visible call with up to 2,048 characters of body text. SQLite FTS5 ranks text hits. Local embeddings use the existing configured model when installed. Remote and custom embedding providers are excluded from this corpus. Vectors are reused by call ID, content digest and model fingerprint. Search reports cached and indexed counts, partial coverage and fallback reasons. Repeat the same window to resume incomplete vector indexing.
+
+Hybrid search combines the text and vector lists with reciprocal rank fusion. The optional local English reranker runs on eligible fused candidates. Mixed-script searches keep the fused order. No generative model is required. The knowledge graph retains its own ranking policy.
+
+Run the paired benchmark with local Mini or BGE and the reranker installed. It uses 16 synthetic operations and six queries per language, with no live devices. It compares reranking before and after fusion, checks cache reuse and reports Recall@5, Recall@10, MRR, nDCG@10, p95 latency and process RSS. A small fixture is useful for regression checks. Measure your own workloads before choosing a model.
+
+```bash
+bun --no-env-file scripts/benchmark-operations.ts
+bun --no-env-file scripts/benchmark-operations.ts --bge
+```
+
 ### Journal & review
 
 Choose a router in the library, then record a goal, decision, lesson or milestone. **Link next entry** creates a thread. The timeline shows the latest 100 events across entities before filtering. The goal selector uses revision checks. Use `memory_list_goals` with an entity for earlier goals.

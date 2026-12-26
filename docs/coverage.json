@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1447,
+  "toolCount": 1453,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -2210,6 +2210,12 @@
     {
       "slug": "memory",
       "tools": [
+        "memory_recall_operations",
+        "memory_session_sketch",
+        "memory_get_evidence",
+        "memory_record_outcome",
+        "memory_find_similar_incidents",
+        "memory_export_trajectory",
         "task_session",
         "memory_prepare",
         "memory_record_batch",

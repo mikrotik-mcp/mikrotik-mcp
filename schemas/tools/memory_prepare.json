@@ -35,6 +35,10 @@
     },
     "explain": {
       "type": "boolean"
+    },
+    "includeOperations": {
+      "description": "Also search retained operations for entityName and a nonempty query.",
+      "type": "boolean"
     }
   },
   "required": ["entityName"]

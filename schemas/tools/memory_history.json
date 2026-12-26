@@ -7,6 +7,10 @@
       "type": "integer",
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991
+    },
+    "includeEvidence": {
+      "description": "Attach visible call links for this exact revision. Requires recorded history.",
+      "type": "boolean"
     }
   },
   "required": ["id"]
