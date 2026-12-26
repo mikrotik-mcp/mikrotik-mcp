@@ -12,6 +12,7 @@ description: "Hardware switch ACL/redirect rules (`/interface ethernet switch ru
 - [Remove Switch Chip ACL Rule](#remove_switch_rule)
 - [Enable Switch Chip ACL Rule](#enable_switch_rule)
 - [Disable Switch Chip ACL Rule](#disable_switch_rule)
+- [Manage switch vlan](#manage_switch_vlan)
 
 ## add_switch_rule
 
@@ -145,3 +146,22 @@ Deactivates a hardware switch ACL/redirect rule without deleting it (`/interface
 | Parameter | Required | Definition          |
 | --------- | -------- | ------------------- |
 | `rule_id` | Yes      | `{"type":"string"}` |
+
+## manage_switch_vlan
+
+**Manage switch vlan** · Risk: **dangerous**
+
+Manage switch-chip VLAN membership. Use only on supported chips. Add requires switch, ports and vlan_id. Confirm management reachability first. (/interface ethernet switch vlan manage). Confirm the target. Refresh before retrying an unverified write.
+
+| Parameter              | Required | Definition                                                                                                                                                                        |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `switch`               | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `ports`                | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `vlan_id`              | No       | `{"type":"integer","minimum":1,"maximum":4094}`                                                                                                                                   |
+| `independent_learning` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `disabled`             | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `comment`              | No       | `{"type":"string"}`                                                                                                                                                               |
+| `action`               | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
+| `id`                   | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`              | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`               | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

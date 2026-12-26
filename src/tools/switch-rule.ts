@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 /** Switch chip ACL/redirect rules — `/interface ethernet switch rule`. */
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
@@ -367,5 +368,22 @@ export const switchRuleTools: ToolModule = [
     async handler(a, ctx) {
       return updateSwitchRule({ rule_id: a.rule_id, disabled: true }, ctx);
     },
+  }),
+  rowOperation({
+    name: "manage_switch_vlan",
+    title: "Manage switch vlan",
+    path: "/interface ethernet switch vlan",
+    operation: "manage",
+    description:
+      "Manage switch-chip VLAN membership. Use only on supported chips. Add requires switch, ports and vlan_id. Confirm management reachability first.",
+    fields: {
+      switch: z.string().trim().min(1).optional(),
+      ports: z.string().trim().min(1).optional(),
+      vlan_id: z.number().int().min(1).max(4094).optional(),
+      independent_learning: z.boolean().optional(),
+      disabled: z.boolean().optional(),
+      comment: z.string().optional(),
+    },
+    required: ["switch", "ports", "vlan_id"],
   }),
 ];
