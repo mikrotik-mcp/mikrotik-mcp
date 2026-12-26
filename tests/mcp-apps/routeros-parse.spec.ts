@@ -268,6 +268,9 @@ describe("parseRecords — columnar format", () => {
 });
 
 describe("parseRecords — fallbacks", () => {
+  it("does not count a flags-only firewall or PPTP table as a record", () => {
+    expect(parseRecords("Flags: X - disabled, I - invalid; D - dynamic \r\n\r\n").rows).toEqual([]);
+  });
   it("treats single key:value output as one record", () => {
     const { format, rows } = parseRecords("  uptime: 1w2d\n  version: 7.16.1");
     expect(format).toBe("keyvalue");

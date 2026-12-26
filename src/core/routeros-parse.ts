@@ -495,7 +495,8 @@ export function parseRecords(text: string): ParsedRecords {
     }
   }
 
-  const kv = parseKeyValues(text);
+  // Do not turn an empty table's Flags legend into a phantom record.
+  const kv = parseKeyValues(lines.join("\n"));
   if (Object.keys(kv).length) {
     return { format: "keyvalue", columns: Object.keys(kv), rows: [kv] };
   }
