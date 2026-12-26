@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "diagnose_link_degradation",
+  "type": "object",
+  "properties": {
+    "local_port": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "peer_device": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "peer_port": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "sample_seconds": {
+      "default": 1,
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 5
+    }
+  },
+  "required": ["local_port"]
+}

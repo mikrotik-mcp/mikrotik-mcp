@@ -13,6 +13,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Diagnose client access](#diagnose_client_access)
 - [Diagnose dual-stack service access](#diagnose_dual_stack)
 - [Measure path MTU bounds](#measure_path_mtu)
+- [Diagnose Ethernet link degradation](#diagnose_link_degradation)
 
 ## audit_routeros_coverage
 
@@ -133,3 +134,16 @@ Bounded RouterOS ICMP probes to one operator-approved alias. Size is the RouterO
 | `min_bytes`    | No       | `{"default":1280,"type":"integer","minimum":68,"maximum":9216}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `max_bytes`    | No       | `{"default":1500,"type":"integer","minimum":68,"maximum":9216}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `probe_budget` | No       | `{"default":10,"type":"integer","minimum":1,"maximum":12}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+## diagnose_link_degradation
+
+**Diagnose Ethernet link degradation** · Risk: **read**
+
+Sample one or both authorized ends twice. Compare rate and duplex, optical loss flags, error and drop deltas. Missing module telemetry stays unknown. Decreasing counters indicate a reset or wrap. No cable tests.
+
+| Parameter        | Required | Definition                                                |
+| ---------------- | -------- | --------------------------------------------------------- |
+| `local_port`     | Yes      | `{"type":"string","minLength":1,"maxLength":128}`         |
+| `peer_device`    | No       | `{"type":"string","minLength":1,"maxLength":128}`         |
+| `peer_port`      | No       | `{"type":"string","minLength":1,"maxLength":128}`         |
+| `sample_seconds` | No       | `{"default":1,"type":"number","minimum":0.1,"maximum":5}` |

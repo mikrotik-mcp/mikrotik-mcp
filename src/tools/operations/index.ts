@@ -7,6 +7,7 @@ import { explainRouteSelection } from "./explain-route-selection";
 import { diagnoseClientAccess } from "./diagnose-client-access";
 import { diagnoseDualStack } from "./diagnose-dual-stack";
 import { measurePathMtu } from "./measure-path-mtu";
+import { diagnoseLinkDegradation } from "./diagnose-link-degradation";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -16,4 +17,5 @@ export const operations: ToolModule = [
   diagnoseClientAccess,
   diagnoseDualStack,
   measurePathMtu,
+  diagnoseLinkDegradation,
 ];

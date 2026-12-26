@@ -180,3 +180,15 @@ test("measure_path_mtu handles scoped evidence", async () => {
   expect(r.smallest_rejection).toBeNull();
   expect(command.mock.calls[0]?.[0]).toContain("do-not-fragment");
 });
+
+test("diagnose_link_degradation handles scoped evidence", async () => {
+  let n = 0;
+  command.mockImplementation(async (c) =>
+    c.includes("monitor") ? "rate: 1Gbps" : `0 name=ether1 rx-fcs-error=${++n}`,
+  );
+  const r = await json("diagnose_link_degradation", { local_port: "ether1", sample_seconds: 0.1 });
+  expect(r.ends[0].delta["rx-fcs-error"]).toBe(1);
+  expect(await run("diagnose_link_degradation", { local_port: "x", peer_port: "y" })).toContain(
+    "Error:",
+  );
+});

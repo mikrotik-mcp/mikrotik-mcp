@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1423,
+  "toolCount": 1424,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -2355,6 +2355,45 @@
           }
         },
         "required": ["target_alias"]
+      }
+    },
+    {
+      "name": "diagnose_link_degradation",
+      "title": "Diagnose Ethernet link degradation",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Sample one or both authorized ends twice. Compare rate and duplex, optical loss flags, error and drop deltas. Missing module telemetry stays unknown. Decreasing counters indicate a reset or wrap. No cable tests.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "local_port": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "peer_device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "peer_port": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "sample_seconds": {
+            "default": 1,
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 5
+          }
+        },
+        "required": ["local_port"]
       }
     },
     {

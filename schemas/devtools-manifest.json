@@ -124,7 +124,8 @@
         "explain_route_selection",
         "diagnose_client_access",
         "diagnose_dual_stack",
-        "measure_path_mtu"
+        "measure_path_mtu",
+        "diagnose_link_degradation"
       ]
     },
     {
@@ -3477,6 +3478,14 @@
     },
     {
       "name": "measure_path_mtu",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "diagnose_link_degradation",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
