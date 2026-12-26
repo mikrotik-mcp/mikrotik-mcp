@@ -30,6 +30,7 @@ import { inspectSwitchAcl } from "./inspect-switch-acl";
 import { readGpioState } from "./read-gpio-state";
 import { getRouterboardUsbMode } from "./get-routerboard-usb-mode";
 import { inspectSnmpConfiguration } from "./inspect-snmp-configuration";
+import { analyzeLteHandover } from "./analyze-lte-handover";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -62,4 +63,5 @@ export const operations: ToolModule = [
   readGpioState,
   getRouterboardUsbMode,
   inspectSnmpConfiguration,
+  analyzeLteHandover,
 ];

@@ -496,3 +496,15 @@ test("inspect_snmp_configuration handles scoped evidence", async () => {
   expect(r.status).toEqual({ enabled: "yes" });
   expect(r.access[0]).not.toHaveProperty("name");
 });
+
+test("analyze_lte_handover handles scoped evidence", async () => {
+  const r = await json("analyze_lte_handover", {
+    interface: "lte1",
+    samples: [
+      { interface: "lte1", at: 1, cell: "a", rsrp: -80 },
+      { interface: "lte1", at: 2, cell: "b", rsrp: -96 },
+    ],
+  });
+  expect(r.transitions[0].delta.rsrp).toBe(-16);
+  expect(r.transitions[0].delta.sinr).toBeNull();
+});

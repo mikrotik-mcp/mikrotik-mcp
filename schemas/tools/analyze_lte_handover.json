@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "analyze_lte_handover",
+  "type": "object",
+  "properties": {
+    "interface": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "carrier_filter": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "window_ms": {
+      "default": 300000,
+      "description": "Time before the newest supplied sample in milliseconds",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400000
+    },
+    "samples": {
+      "minItems": 2,
+      "maxItems": 4096,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "description": "Unix epoch milliseconds"
+          },
+          "interface": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "carrier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "cell": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "band": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "rsrp": {
+            "type": "number"
+          },
+          "rsrq": {
+            "type": "number"
+          },
+          "sinr": {
+            "type": "number"
+          },
+          "loss_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "reconnected": {
+            "type": "boolean"
+          }
+        },
+        "required": ["at", "interface"]
+      }
+    }
+  },
+  "required": ["interface", "samples"]
+}

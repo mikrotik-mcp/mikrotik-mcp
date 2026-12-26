@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1446,
+  "toolCount": 1447,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -3719,6 +3719,95 @@
             ]
           }
         }
+      }
+    },
+    {
+      "name": "analyze_lte_handover",
+      "title": "Analyze LTE handovers",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Correlate retained LTE cell and band transitions with changes in RSRP, RSRQ, SINR, loss and reconnection events on one interface. Time-aligned observations do not prove causation. Omit measurements the modem lacks.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "carrier_filter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "window_ms": {
+            "default": 300000,
+            "description": "Time before the newest supplied sample in milliseconds",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400000
+          },
+          "samples": {
+            "minItems": 2,
+            "maxItems": 4096,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8640000000000000,
+                  "description": "Unix epoch milliseconds"
+                },
+                "interface": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "carrier": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "cell": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "band": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "rsrp": {
+                  "type": "number"
+                },
+                "rsrq": {
+                  "type": "number"
+                },
+                "sinr": {
+                  "type": "number"
+                },
+                "loss_pct": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "reconnected": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["at", "interface"]
+            }
+          }
+        },
+        "required": ["interface", "samples"]
       }
     },
     {

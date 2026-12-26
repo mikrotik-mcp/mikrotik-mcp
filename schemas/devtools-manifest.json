@@ -147,7 +147,8 @@
         "inspect_switch_acl",
         "read_gpio_state",
         "get_routerboard_usb_mode",
-        "inspect_snmp_configuration"
+        "inspect_snmp_configuration",
+        "analyze_lte_handover"
       ]
     },
     {
@@ -3691,6 +3692,14 @@
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "analyze_lte_handover",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": true,
       "requires": null,
       "ui": null
     },
