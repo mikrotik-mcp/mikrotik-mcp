@@ -2038,7 +2038,8 @@
         "add_user_manager_profile_limitation",
         "save_user_manager_database",
         "prepare_user_manager_output",
-        "update_user_manager_profile"
+        "update_user_manager_profile",
+        "update_user_manager_limitation"
       ]
     },
     {
@@ -12052,6 +12053,16 @@
     },
     {
       "name": "update_user_manager_profile",
+      "module": "user-manager",
+      "group": "AAA",
+      "noDevice": false,
+      "requires": {
+        "packages": ["user-manager"]
+      },
+      "ui": null
+    },
+    {
+      "name": "update_user_manager_limitation",
       "module": "user-manager",
       "group": "AAA",
       "noDevice": false,

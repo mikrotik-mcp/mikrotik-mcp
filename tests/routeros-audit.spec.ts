@@ -593,3 +593,19 @@ test("update_user_manager_profile refuses unconfirmed writes", async () => {
   ).toContain("Error:");
   expect(command).not.toHaveBeenCalled();
 });
+
+test("update_user_manager_limitation builds the requested command", async () => {
+  await run("update_user_manager_limitation", { confirm: true, id: "*A", transfer_limit: "1G" });
+  expect(issued()).toContain("transfer-limit=1G");
+});
+
+test("update_user_manager_limitation refuses unconfirmed writes", async () => {
+  expect(
+    await run("update_user_manager_limitation", {
+      id: "*A",
+      transfer_limit: "1G",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});

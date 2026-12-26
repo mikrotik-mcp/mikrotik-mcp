@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1397,
+  "toolCount": 1398,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -41041,6 +41041,120 @@
             "maximum": 4294967295
           },
           "price": {
+            "type": "string",
+            "minLength": 1
+          },
+          "comment": {
+            "type": "string"
+          },
+          "unset": {
+            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Set true after reviewing the target and impact"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["id", "confirm", "reason"]
+      }
+    },
+    {
+      "name": "update_user_manager_limitation",
+      "title": "Update user manager limitation",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Edit one User Manager limitation without deleting the row or replacing credentials (/user-manager limitation set). Confirm the target. Refresh before retrying an unverified write.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_rx": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_tx": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_min_rx": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_min_tx": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_burst_rx": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_burst_tx": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_burst_threshold_rx": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_burst_threshold_tx": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_burst_time_rx": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_burst_time_tx": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate_limit_priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "transfer_limit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "upload_limit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "download_limit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uptime_limit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reset_counters_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reset_counters_start_time": {
             "type": "string",
             "minLength": 1
           },

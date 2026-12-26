@@ -998,6 +998,35 @@ const userManagerToolsDefs: ToolModule = [
       comment: z.string().optional(),
     },
   }),
+  rowOperation({
+    name: "update_user_manager_limitation",
+    title: "Update user manager limitation",
+    path: "/user-manager limitation",
+    operation: "set",
+    description:
+      "Edit one User Manager limitation without deleting the row or replacing credentials",
+    fields: {
+      name: z.string().trim().min(1).optional(),
+      rate_limit_rx: z.string().trim().min(1).optional(),
+      rate_limit_tx: z.string().trim().min(1).optional(),
+      rate_limit_min_rx: z.string().trim().min(1).optional(),
+      rate_limit_min_tx: z.string().trim().min(1).optional(),
+      rate_limit_burst_rx: z.string().trim().min(1).optional(),
+      rate_limit_burst_tx: z.string().trim().min(1).optional(),
+      rate_limit_burst_threshold_rx: z.string().trim().min(1).optional(),
+      rate_limit_burst_threshold_tx: z.string().trim().min(1).optional(),
+      rate_limit_burst_time_rx: z.string().trim().min(1).optional(),
+      rate_limit_burst_time_tx: z.string().trim().min(1).optional(),
+      rate_limit_priority: z.number().int().min(1).max(8).optional(),
+      transfer_limit: z.string().trim().min(1).optional(),
+      upload_limit: z.string().trim().min(1).optional(),
+      download_limit: z.string().trim().min(1).optional(),
+      uptime_limit: z.string().trim().min(1).optional(),
+      reset_counters_interval: z.string().trim().min(1).optional(),
+      reset_counters_start_time: z.string().trim().min(1).optional(),
+      comment: z.string().optional(),
+    },
+  }),
 ];
 
 // User Manager ships as a separate, optional package.
