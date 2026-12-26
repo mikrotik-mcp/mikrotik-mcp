@@ -204,6 +204,60 @@ export async function comparePaths(
   )
     throw new Error("Choose an existing enabled FIB routing table.");
   const paths = [];
+  let service: Comparison["service"];
+  if (a.service_alias) {
+    service = { alias: a.service_alias, dns: "unknown", observations: [] };
+    const { resolveAlias } = await import("../tools/operations/probe");
+    const resolved = await resolveAlias(a.service_alias, 3000).catch(() => null);
+    const address = resolved?.ips.find((ip) => ip.includes(":") === a.target.includes(":"));
+    if (resolved && address) {
+      service.dns = "approved host answer";
+      if (resolved.target.kind === "https") {
+        const { fetchCommand } = await import("../service-routing/service");
+        const vrfs = names.some((n) => n !== "main")
+          ? await rows("/ip vrf", "name,disabled", ctx, read).catch(() => [])
+          : [];
+        const target = resolved.target;
+        for (const table of names) {
+          if (table !== "main" && !vrfs.some((v) => v.name === table && enabled(v))) {
+            service.observations.push({ table, state: "unknown: no matching VRF" });
+            continue;
+          }
+          const start = Date.now();
+          try {
+            const result = JSON.parse(
+              await checkedRead(
+                fetchCommand(
+                  address,
+                  table,
+                  target.host,
+                  target.path,
+                  target.port,
+                  undefined,
+                  `${resolved.ms}ms`,
+                ),
+                ctx,
+                read,
+              ),
+            );
+            service.observations.push({
+              table,
+              state:
+                result.status === "finished" &&
+                (result.code === undefined || (result.code >= 200 && result.code < 300))
+                  ? "HTTPS passed"
+                  : "HTTPS not confirmed",
+              elapsed_ms: Date.now() - start,
+            });
+          } catch {
+            service.observations.push({ table, state: "unknown: router HTTPS failed" });
+          }
+        }
+      } else if (resolved.target.kind !== "dns")
+        throw new Error("Select an approved HTTPS or DNS alias.");
+    }
+  }
+
   for (const table of names) {
     try {
       paths.push(
@@ -231,6 +285,7 @@ export async function comparePaths(
     target: a.target,
     goal: a.goal,
     paths,
+    ...(service ? { service } : {}),
     recommended: recommendPath(paths, a.goal),
     explanation:
       a.goal === "download"

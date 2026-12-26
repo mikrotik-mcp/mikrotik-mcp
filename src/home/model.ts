@@ -12,7 +12,12 @@ export const diagnosisInput = z.object({
     .default("example.com"),
 });
 export const compareInput = z.object({
-  target: z.ipv4(),
+  target: z.union([z.ipv4(), z.ipv6()]),
+  service_alias: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{1,64}$/)
+    .optional()
+    .describe("Approved DNS or HTTPS alias. Fetch requires main or a matching VRF."),
   tables: z.array(z.string().min(1).max(64)).min(1).max(3),
   goal: z.enum(["calls", "gaming", "download"]).default("calls"),
 });
@@ -60,6 +65,11 @@ export interface Diagnosis {
   applicationHealth: "unverified";
 }
 export interface Comparison {
+  service?: {
+    alias: string;
+    dns: string;
+    observations: { table: string; state: string; elapsed_ms?: number }[];
+  };
   device: string;
   at: number;
   target: string;

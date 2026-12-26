@@ -600,3 +600,30 @@ test("inspect_flow_path handles scoped evidence", async () => {
   expect(query).toHaveBeenCalledTimes(2);
   await expect(run("inspect_flow_path", { ...data, window_seconds: 90000 })).rejects.toThrow();
 });
+
+test("compare_home_paths handles scoped evidence", async () => {
+  const { getConfig } = await import("../src/core/runtime");
+  getConfig().serviceProbes.targets.demo = {
+    host: "192.0.2.1",
+    kind: "https",
+    port: 443,
+    path: "/",
+    addresses: ["192.0.2.1"],
+  };
+  command.mockImplementation(async (c) =>
+    c.includes("/routing table")
+      ? "0 name=main fib=yes"
+      : c.includes("fetch")
+        ? '{"status":"finished","code":200}'
+        : "sent=5 received=5 packet-loss=0%",
+  );
+  const result = await json("compare_home_paths", {
+    tables: ["main"],
+    target: "192.0.2.1",
+    goal: "calls",
+    service_alias: "demo",
+  });
+  expect(result.service.observations[0].state).toBe("HTTPS passed");
+  await run("compare_home_paths", { tables: ["main"], target: "2001:db8::1", goal: "gaming" });
+  expect(command.mock.calls.at(-1)?.[0]).toContain("2001:db8::1");
+});
