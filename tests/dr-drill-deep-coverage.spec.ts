@@ -124,3 +124,19 @@ test("drill schema enforces target type and bounded ping count", () => {
   expect(schema.safeParse({ ...args, ping_count: 51 }).success).toBe(false);
   expect(schema.safeParse({ ...args, target_type: "bridge" }).success).toBe(false);
 });
+
+test("recovery probes start after rollback and stop on success", async () => {
+  expect(
+    await run({ ...args, verify_recovery: true, recovery_attempts: 2, recovery_interval_ms: 100 }),
+  ).toContain("Connectivity observed after");
+  expect(mocks.execute).toHaveBeenCalledTimes(1);
+  expect(mocks.execute.mock.invocationCallOrder[0]).toBeGreaterThan(
+    mocks.rollback.mock.invocationCallOrder[0]!,
+  );
+});
+test("failed safe mode command never replays the outage directly", async () => {
+  mocks.safeExecute.mockResolvedValueOnce("").mockRejectedValueOnce(new Error("lost session"));
+  expect(await run(args)).toContain("No direct replay");
+  expect(mocks.rollback).toHaveBeenCalledTimes(1);
+  expect(mocks.execute).not.toHaveBeenCalled();
+});
