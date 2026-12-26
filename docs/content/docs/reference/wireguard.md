@@ -129,26 +129,28 @@ allowed_address: CIDR, comma-separated for multiple e.g. "10.0.0.2/32" or "10.0.
 endpoint_address: remote host IP or hostname e.g. "203.0.113.1" (omit for road-warrior clients that dial in)
 persistent_keepalive: seconds as string e.g. "25"
 
-| Parameter              | Required | Definition                                                                                                |
-| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `interface`            | Yes      | `{"type":"string"}`                                                                                       |
-| `public_key`           | Yes      | `{"type":"string"}`                                                                                       |
-| `allowed_address`      | Yes      | CIDR, comma-separated for multiple e.g. "10.0.0.2/32" or "10.0.0.0/24,192.168.0.0/24" `{"type":"string"}` |
-| `endpoint_address`     | No       | remote host IP or hostname e.g. "203.0.113.1" `{"type":"string"}`                                         |
-| `endpoint_port`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                          |
-| `preshared_key`        | No       | `{"type":"string"}`                                                                                       |
-| `persistent_keepalive` | No       | seconds as string e.g. "25" `{"type":"string"}`                                                           |
-| `name`                 | No       | optional peer name label `{"type":"string"}`                                                              |
-| `private_key`          | No       | peer's private key (lets the router generate this peer's client config) `{"type":"string"}`               |
-| `responder`            | No       | only respond to handshakes, never initiate (for road-warrior clients) `{"type":"boolean"}`                |
-| `client_address`       | No       | client tunnel address(es) for the generated client config `{"type":"string"}`                             |
-| `client_dns`           | No       | DNS server(s) written into the generated client config `{"type":"string"}`                                |
-| `client_endpoint`      | No       | server endpoint host[:port] written into the generated client config `{"type":"string"}`                  |
-| `client_keepalive`     | No       | client persistent-keepalive for the generated config e.g. "25s" `{"type":"string"}`                       |
-| `client_listen_port`   | No       | listen-port written into the generated client config `{"type":"integer","minimum":1,"maximum":65535}`     |
-| `client_mtu`           | No       | RouterOS 7.25+ MTU in generated client configuration `{"type":"integer","minimum":576,"maximum":65535}`   |
-| `comment`              | No       | `{"type":"string"}`                                                                                       |
-| `disabled`             | No       | `{"default":false,"type":"boolean"}`                                                                      |
+| Parameter                | Required | Definition                                                                                                |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------------------------- |
+| `client_allowed_address` | No       | `{"type":"string","minLength":1}`                                                                         |
+| `place_before`           | No       | `{"type":"string","pattern":"^\\*[0-9A-Fa-f]+$"}`                                                         |
+| `interface`              | Yes      | `{"type":"string"}`                                                                                       |
+| `public_key`             | Yes      | `{"type":"string"}`                                                                                       |
+| `allowed_address`        | Yes      | CIDR, comma-separated for multiple e.g. "10.0.0.2/32" or "10.0.0.0/24,192.168.0.0/24" `{"type":"string"}` |
+| `endpoint_address`       | No       | remote host IP or hostname e.g. "203.0.113.1" `{"type":"string"}`                                         |
+| `endpoint_port`          | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                          |
+| `preshared_key`          | No       | `{"type":"string"}`                                                                                       |
+| `persistent_keepalive`   | No       | seconds as string e.g. "25" `{"type":"string"}`                                                           |
+| `name`                   | No       | optional peer name label `{"type":"string"}`                                                              |
+| `private_key`            | No       | peer's private key (lets the router generate this peer's client config) `{"type":"string"}`               |
+| `responder`              | No       | only respond to handshakes, never initiate (for road-warrior clients) `{"type":"boolean"}`                |
+| `client_address`         | No       | client tunnel address(es) for the generated client config `{"type":"string"}`                             |
+| `client_dns`             | No       | DNS server(s) written into the generated client config `{"type":"string"}`                                |
+| `client_endpoint`        | No       | server endpoint host[:port] written into the generated client config `{"type":"string"}`                  |
+| `client_keepalive`       | No       | client persistent-keepalive for the generated config e.g. "25s" `{"type":"string"}`                       |
+| `client_listen_port`     | No       | listen-port written into the generated client config `{"type":"integer","minimum":1,"maximum":65535}`     |
+| `client_mtu`             | No       | RouterOS 7.25+ MTU in generated client configuration `{"type":"integer","minimum":576,"maximum":65535}`   |
+| `comment`                | No       | `{"type":"string"}`                                                                                       |
+| `disabled`               | No       | `{"default":false,"type":"boolean"}`                                                                      |
 
 ## list_wireguard_peers
 

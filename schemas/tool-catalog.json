@@ -34705,6 +34705,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "client_allowed_address": {
+            "type": "string",
+            "minLength": 1
+          },
+          "place_before": {
+            "type": "string",
+            "pattern": "^\\*[0-9A-Fa-f]+$"
+          },
           "interface": {
             "type": "string"
           },

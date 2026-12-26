@@ -541,3 +541,13 @@ test("update_wireguard_interface builds the requested command", async () => {
   await run("update_wireguard_interface", { name: "wg1", vrf: "blue" });
   expect(issued()).toContain("vrf=blue");
 });
+
+test("add_wireguard_peer builds the requested command", async () => {
+  await run("add_wireguard_peer", {
+    interface: "wg1",
+    public_key: "test",
+    allowed_address: "192.0.2.1/32",
+    client_allowed_address: "10.0.0.0/8",
+  });
+  expect(issued()).toContain("client-allowed-address=10.0.0.0/8");
+});

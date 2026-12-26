@@ -345,6 +345,12 @@ export const wireguardTools: ToolModule = [
       '  endpoint_address: remote host IP or hostname e.g. "203.0.113.1" (omit for road-warrior clients that dial in)\n' +
       '  persistent_keepalive: seconds as string e.g. "25"',
     inputSchema: {
+      client_allowed_address: z.string().trim().min(1).optional(),
+      place_before: z
+        .string()
+        .regex(/^\*[0-9A-Fa-f]+$/)
+        .optional(),
+
       interface: z.string(),
       public_key: z.string(),
       allowed_address: z
@@ -417,6 +423,8 @@ export const wireguardTools: ToolModule = [
         .opt("client-address", a.client_address)
         .opt("client-dns", a.client_dns)
         .opt("client-endpoint", a.client_endpoint)
+        .opt("client-allowed-address", a.client_allowed_address)
+        .opt("place-before", a.place_before)
         .opt("client-keepalive", a.client_keepalive)
         .opt("client-listen-port", a.client_listen_port)
         .opt("client-mtu", a.client_mtu)
