@@ -3,6 +3,29 @@
   "title": "add_bgp_connection",
   "type": "object",
   "properties": {
+    "instance": {
+      "description": "Explicit BGP instance (required for a new connection since RouterOS 7.20)",
+      "type": "string",
+      "minLength": 1
+    },
+    "input_limit_process_routes_ipv4": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "input_limit_process_routes_ipv6": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "remote_ttl": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255
+    },
+    "output_remove_private_as": {
+      "type": "boolean"
+    },
     "name": {
       "type": "string",
       "description": "Unique connection name"
@@ -30,7 +53,7 @@
       "maximum": 4294967295
     },
     "local_role": {
-      "description": "local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ibgp-rr-client, …",
+      "description": "local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ebgp-peer, …",
       "type": "string"
     },
     "local_address": {

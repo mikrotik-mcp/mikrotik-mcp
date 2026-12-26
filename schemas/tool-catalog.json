@@ -23949,11 +23949,34 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer configuration that initiates or accepts a BGP session. At minimum supply `name`, `remote_address`, and `as`/`local_role` for the local side. `local_role` values: `ebgp`, `ibgp`, `ebgp-customer`, `ebgp-provider`, `ibgp-rr`, `ibgp-rr-client`. For `address_families` pass a comma-separated list, e.g. `\"ip\"` or `\"ip,ipv6,l2vpn\"`. For `hold_time`/`keepalive_time` use RouterOS duration strings, e.g. `\"3m\"` or `\"180s\"`. `input_filter`/`output_filter` reference `/routing filter` chain names. Common settings (AS, filters, timers) can be factored into a template referenced via `templates`; to create templates use `add_bgp_template`. To modify an existing connection use `update_bgp_connection`. Returns the created connection's full detail. Requires RouterOS v7 with the routing package.",
+      "description": "Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer configuration that initiates or accepts a BGP session. Since 7.20 supply `name`, `remote_address`, `instance` and `local_role` for the local side. `local_role` values: `ebgp`, `ibgp`, `ebgp-customer`, `ebgp-provider`, `ibgp-rr`, `ebgp-peer`. For `address_families` pass a comma-separated list, e.g. `\"ip\"` or `\"ip,ipv6,l2vpn\"`. For `hold_time`/`keepalive_time` use RouterOS duration strings, e.g. `\"3m\"` or `\"180s\"`. `input_filter`/`output_filter` reference `/routing filter` chain names. Common settings (AS, filters, timers) can be factored into a template referenced via `templates`; to create templates use `add_bgp_template`. To modify an existing connection use `update_bgp_connection`. Returns the created connection's full detail. Requires RouterOS v7 with the routing package.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "instance": {
+            "description": "Explicit BGP instance (required for a new connection since RouterOS 7.20)",
+            "type": "string",
+            "minLength": 1
+          },
+          "input_limit_process_routes_ipv4": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "input_limit_process_routes_ipv6": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "remote_ttl": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "output_remove_private_as": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string",
             "description": "Unique connection name"
@@ -23981,7 +24004,7 @@
             "maximum": 4294967295
           },
           "local_role": {
-            "description": "local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ibgp-rr-client, …",
+            "description": "local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ebgp-peer, …",
             "type": "string"
           },
           "local_address": {

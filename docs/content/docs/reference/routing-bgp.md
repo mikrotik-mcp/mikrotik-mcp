@@ -64,16 +64,21 @@ Fetches full configuration detail for a single BGP connection by name (`/routing
 
 **Add BGP Connection** · Risk: **write**
 
-Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer configuration that initiates or accepts a BGP session. At minimum supply `name`, `remote_address`, and `as`/`local_role` for the local side. `local_role` values: `ebgp`, `ibgp`, `ebgp-customer`, `ebgp-provider`, `ibgp-rr`, `ibgp-rr-client`. For `address_families` pass a comma-separated list, e.g. `"ip"` or `"ip,ipv6,l2vpn"`. For `hold_time`/`keepalive_time` use RouterOS duration strings, e.g. `"3m"` or `"180s"`. `input_filter`/`output_filter` reference `/routing filter` chain names. Common settings (AS, filters, timers) can be factored into a template referenced via `templates`; to create templates use `add_bgp_template`. To modify an existing connection use `update_bgp_connection`. Returns the created connection's full detail. Requires RouterOS v7 with the routing package.
+Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer configuration that initiates or accepts a BGP session. Since 7.20 supply `name`, `remote_address`, `instance` and `local_role` for the local side. `local_role` values: `ebgp`, `ibgp`, `ebgp-customer`, `ebgp-provider`, `ibgp-rr`, `ebgp-peer`. For `address_families` pass a comma-separated list, e.g. `"ip"` or `"ip,ipv6,l2vpn"`. For `hold_time`/`keepalive_time` use RouterOS duration strings, e.g. `"3m"` or `"180s"`. `input_filter`/`output_filter` reference `/routing filter` chain names. Common settings (AS, filters, timers) can be factored into a template referenced via `templates`; to create templates use `add_bgp_template`. To modify an existing connection use `update_bgp_connection`. Returns the created connection's full detail. Requires RouterOS v7 with the routing package.
 
 | Parameter                               | Required | Definition                                                                                                       |
 | --------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `instance`                              | No       | Explicit BGP instance (required for a new connection since RouterOS 7.20) `{"type":"string","minLength":1}`      |
+| `input_limit_process_routes_ipv4`       | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                             |
+| `input_limit_process_routes_ipv6`       | No       | `{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}`                                             |
+| `remote_ttl`                            | No       | `{"type":"integer","minimum":1,"maximum":255}`                                                                   |
+| `output_remove_private_as`              | No       | `{"type":"boolean"}`                                                                                             |
 | `name`                                  | Yes      | Unique connection name `{"type":"string"}`                                                                       |
 | `remote_address`                        | Yes      | Peer IP address (remote.address) `{"type":"string"}`                                                             |
 | `remote_as`                             | No       | Peer AS number (remote.as) `{"type":"integer","minimum":1,"maximum":4294967295}`                                 |
 | `remote_port`                           | No       | Peer TCP port (remote.port) `{"type":"integer","minimum":1,"maximum":65535}`                                     |
 | `as`                                    | No       | Local AS number `{"type":"integer","minimum":1,"maximum":4294967295}`                                            |
-| `local_role`                            | No       | local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ibgp-rr-client, … `{"type":"string"}`             |
+| `local_role`                            | No       | local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ebgp-peer, … `{"type":"string"}`                  |
 | `local_address`                         | No       | Local source address (local.address) `{"type":"string"}`                                                         |
 | `local_port`                            | No       | Local TCP port (local.port) `{"type":"integer","minimum":1,"maximum":65535}`                                     |
 | `router_id`                             | No       | Override router-id for this connection `{"type":"string"}`                                                       |

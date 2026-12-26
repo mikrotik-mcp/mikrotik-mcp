@@ -1,3 +1,4 @@
+import { getCapabilities } from "../core/capability-cache";
 /** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
 import { isRouterOS6 } from "../core/routeros-v6";
 import {
@@ -22,6 +23,16 @@ import {
   Cmd,
   quoted,
 } from "../core/routeros";
+
+async function explicitInstances(device?: string) {
+  let version;
+  try {
+    version = (await getCapabilities(device)).version;
+  } catch {
+    return false;
+  }
+  return !!version && (version.major > 7 || (version.major === 7 && version.minor >= 20));
+}
 
 const UNSUPPORTED =
   "BGP is not available on this device (requires RouterOS v7 with the routing package).";
@@ -130,15 +141,26 @@ export const routingBgpTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates a BGP peer connection (`/routing bgp connection add`) — the per-peer configuration that " +
-      "initiates or accepts a BGP session. At minimum supply `name`, `remote_address`, and `as`/`local_role` for " +
+      "initiates or accepts a BGP session. Since 7.20 supply `name`, `remote_address`, `instance` and `local_role` for " +
       "the local side. `local_role` values: `ebgp`, `ibgp`, `ebgp-customer`, `ebgp-provider`, `ibgp-rr`, " +
-      '`ibgp-rr-client`. For `address_families` pass a comma-separated list, e.g. `"ip"` or `"ip,ipv6,l2vpn"`. ' +
+      '`ebgp-peer`. For `address_families` pass a comma-separated list, e.g. `"ip"` or `"ip,ipv6,l2vpn"`. ' +
       'For `hold_time`/`keepalive_time` use RouterOS duration strings, e.g. `"3m"` or `"180s"`. ' +
       "`input_filter`/`output_filter` reference `/routing filter` chain names. Common settings (AS, filters, timers) " +
       "can be factored into a template referenced via `templates`; to create templates use `add_bgp_template`. " +
       "To modify an existing connection use `update_bgp_connection`. Returns the created connection's full detail. " +
       "Requires RouterOS v7 with the routing package.",
     inputSchema: {
+      instance: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Explicit BGP instance (required for a new connection since RouterOS 7.20)"),
+      input_limit_process_routes_ipv4: z.number().int().positive().optional(),
+      input_limit_process_routes_ipv6: z.number().int().positive().optional(),
+      remote_ttl: z.number().int().min(1).max(255).optional(),
+      output_remove_private_as: z.boolean().optional(),
+
       name: z.string().describe("Unique connection name"),
       remote_address: z.string().describe("Peer IP address (remote.address)"),
       remote_as: z
@@ -153,9 +175,7 @@ export const routingBgpTools: ToolModule = [
       local_role: z
         .string()
         .optional()
-        .describe(
-          "local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ibgp-rr-client, …",
-        ),
+        .describe("local.role: ebgp, ibgp, ebgp-customer, ebgp-provider, ibgp-rr, ebgp-peer, …"),
       local_address: z.string().optional().describe("Local source address (local.address)"),
       local_port: portNumber().optional().describe("Local TCP port (local.port)"),
       router_id: z.string().optional().describe("Override router-id for this connection"),
@@ -231,11 +251,37 @@ export const routingBgpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Adding BGP connection: ${a.name}`);
       const legacy = await isRouterOS6(ctx);
+      const modern = !legacy && (a.instance !== undefined || (await explicitInstances(ctx.device)));
+      if (
+        legacy &&
+        [
+          a.instance,
+          a.remote_ttl,
+          a.input_limit_process_routes_ipv4,
+          a.input_limit_process_routes_ipv6,
+          a.output_remove_private_as,
+        ].some((v) => v !== undefined)
+      )
+        return "Error: These settings require RouterOS v7.";
+      if (
+        modern &&
+        (a.router_id !== undefined ||
+          a.cluster_id !== undefined ||
+          a.input_ignore_as_path_len !== undefined)
+      )
+        return "Error: Configure router ID, cluster ID and AS path selection on the BGP instance.";
+      if (modern && (!a.instance || !a.local_role?.trim()))
+        return "Error: RouterOS 7.20+ requires instance and local_role.";
       const cmd = new Cmd(legacy ? "/routing bgp peer add" : "/routing bgp connection add")
         .set("name", a.name)
         .set(legacy ? "remote-address" : "remote.address", a.remote_address)
         .opt(legacy ? "remote-as" : "remote.as", a.remote_as)
         .opt(legacy ? "remote-port" : "remote.port", a.remote_port)
+        .opt("instance", a.instance)
+        .opt("input.limit-process-routes-ipv4", a.input_limit_process_routes_ipv4)
+        .opt("input.limit-process-routes-ipv6", a.input_limit_process_routes_ipv6)
+        .opt("remote.ttl", a.remote_ttl)
+        .bool("output.remove-private-as", a.output_remove_private_as)
         .opt("as", a.as)
         .opt("local.role", a.local_role)
         .opt(legacy ? "update-source" : "local.address", a.local_address)
@@ -243,7 +289,7 @@ export const routingBgpTools: ToolModule = [
         .opt("router-id", a.router_id)
         .opt("cluster-id", a.cluster_id)
         .opt("templates", a.templates)
-        .opt("address-families", a.address_families)
+        .opt(legacy ? "address-families" : "afi", a.address_families)
         .opt("hold-time", a.hold_time)
         .opt("keepalive-time", a.keepalive_time)
         .bool("multihop", a.multihop)
@@ -256,7 +302,7 @@ export const routingBgpTools: ToolModule = [
         .opt("input.accept-nlri", a.input_accept_nlri)
         .opt("input.allow-as", a.input_allow_as)
         .bool("input.ignore-as-path-len", a.input_ignore_as_path_len)
-        .opt(legacy ? "out-filter" : "output.filter", a.output_filter)
+        .opt(legacy ? "out-filter" : "output.filter-chain", a.output_filter)
         .opt("output.network", a.output_network)
         .opt("output.default-originate", a.output_default_originate)
         .opt("output.redistribute", a.output_redistribute)

@@ -67,3 +67,26 @@ test("update_ipv6_raw_rule builds the requested command", async () => {
   await run("update_ipv6_raw_rule", { rule_id: "*A", in_bridge_port: "ether3" });
   expect(issued()).toContain("in-bridge-port=ether3");
 });
+
+test("add_bgp_connection builds the requested command", async () => {
+  await run("add_bgp_connection", {
+    name: "test",
+    address_families: "ip",
+    output_filter: "egress",
+    instance: "edge",
+    local_role: "ebgp",
+    remote_address: "192.0.2.1",
+    remote_ttl: 3,
+  });
+  expect(issued()).toContain("afi=ip");
+  expect(issued()).toContain("output.filter-chain=egress");
+  expect(issued()).toContain("instance=edge");
+  expect(issued()).toContain("remote.ttl=3");
+});
+
+test("BGP 7.20 checks instance before writing", async () => {
+  expect(await run("add_bgp_connection", { name: "x", remote_address: "192.0.2.1" })).toContain(
+    "requires instance",
+  );
+  expect(issued()).toBe("");
+});
