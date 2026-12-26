@@ -227,3 +227,17 @@ test("audit_hardware_offload handles scoped evidence", async () => {
   expect(r.missing).toEqual(["q"]);
   expect(r.resources).toBeNull();
 });
+
+test("explain_bgp_prefix handles scoped evidence", async () => {
+  command
+    .mockResolvedValueOnce('[{"name":"transit","established":true}]')
+    .mockResolvedValueOnce("[]");
+  const r = await json("explain_bgp_prefix", {
+    peer: "transit",
+    prefix: "2001:db8::/32",
+    direction: "in",
+    pre_filter_received: true,
+  });
+  expect(r.next).toContain("import");
+  expect(command).toHaveBeenCalledTimes(2);
+});

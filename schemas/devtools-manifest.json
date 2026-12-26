@@ -128,7 +128,8 @@
         "diagnose_link_degradation",
         "detect_l2_instability",
         "forecast_dhcp_exhaustion",
-        "audit_hardware_offload"
+        "audit_hardware_offload",
+        "explain_bgp_prefix"
       ]
     },
     {
@@ -3513,6 +3514,14 @@
     },
     {
       "name": "audit_hardware_offload",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "explain_bgp_prefix",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
