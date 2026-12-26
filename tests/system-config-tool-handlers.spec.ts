@@ -25,7 +25,7 @@ test.each([
   ["get_note", "/system note print", "No system note"],
   ["get_ntp_server", "/system ntp server print", "No NTP server information"],
   ["get_watchdog", "/system watchdog print", "No watchdog information"],
-  ["list_special_login", "/system special-login print", "No special-login entries"],
+  ["list_special_login", "/special-login print detail", "No special-login entries"],
 ] as const)("%s reads the right menu and reports absent data", async (name, menu, emptyMessage) => {
   expect(await call(name)).toContain("fixture");
   expect(execute).toHaveBeenLastCalledWith(menu, ctx);

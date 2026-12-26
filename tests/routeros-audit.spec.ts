@@ -1159,3 +1159,12 @@ test("list_mac_server_sessions uses the full menu and a quoted interface", async
   await run("list_mac_server_sessions", { interface_filter: "guest port" });
   expect(issued()).toContain('/tool mac-server sessions print where interface="guest port"');
 });
+
+test("both special login names read the same bindings", async () => {
+  await run("list_special_login", {});
+  await run("list_special_logins", {});
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/special-login print detail",
+    "/special-login print detail",
+  ]);
+});

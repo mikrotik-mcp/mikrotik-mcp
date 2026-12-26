@@ -444,13 +444,13 @@ export const systemConfigTools: ToolModule = [
     },
   }),
 
-  // ── Special login `/system special-login` ───────────────────────────────
+  // ── Special login `/special-login` ───────────────────────────────
   defineTool({
     name: "list_special_login",
     title: "List Special Login Entries",
     annotations: READ,
     description:
-      "Lists special-login entries (`/system special-login`). " +
+      "Compatibility alias of list_special_logins. Lists special-login entries (`/special-login`). " +
       "Use to see auto-login rules that map a serial/console port to a user account " +
       "(e.g. serial-console auto-login without a password prompt). " +
       "For general console session entries use `list_system_console`; " +
@@ -458,7 +458,7 @@ export const systemConfigTools: ToolModule = [
       "Returns entries or a not-available message on hardware that lacks this feature.",
     async handler(_a, ctx) {
       ctx.info("Listing special login");
-      const result = await executeMikrotikCommand("/system special-login print", ctx);
+      const result = await executeMikrotikCommand("/special-login print detail", ctx);
       if (commandUnsupported(result)) return "Special login is not available on this device.";
       return isEmpty(result) ? "No special-login entries found." : `SPECIAL LOGIN:\n\n${result}`;
     },

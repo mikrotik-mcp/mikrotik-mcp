@@ -183,7 +183,7 @@ Sends a factory-reset command to the device (`/system reset-configuration`). Use
 
 **List Special Login Entries** · Risk: **read**
 
-Lists special-login entries (`/system special-login`). Use to see auto-login rules that map a serial/console port to a user account (e.g. serial-console auto-login without a password prompt). For general console session entries use `list_system_console`; for serial port line settings use `list_ports`. Returns entries or a not-available message on hardware that lacks this feature.
+Compatibility alias of list_special_logins. Lists special-login entries (`/special-login`). Use to see auto-login rules that map a serial/console port to a user account (e.g. serial-console auto-login without a password prompt). For general console session entries use `list_system_console`; for serial port line settings use `list_ports`. Returns entries or a not-available message on hardware that lacks this feature.
 
 No tool-specific parameters.
 
