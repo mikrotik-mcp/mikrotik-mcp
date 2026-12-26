@@ -90,3 +90,19 @@ test("BGP 7.20 checks instance before writing", async () => {
   );
   expect(issued()).toBe("");
 });
+
+test("update_bgp_connection builds the requested command", async () => {
+  await run("update_bgp_connection", {
+    name: "test",
+    address_families: "ip",
+    output_filter: "egress",
+    instance: "edge",
+    local_role: "ebgp",
+    remote_address: "192.0.2.1",
+    remote_ttl: 3,
+  });
+  expect(issued()).toContain("afi=ip");
+  expect(issued()).toContain("output.filter-chain=egress");
+  expect(issued()).toContain("instance=edge");
+  expect(issued()).toContain("remote.ttl=3");
+});

@@ -336,6 +336,20 @@ export const routingBgpTools: ToolModule = [
       "without touching other settings use `set_bgp_connection_enabled`. To delete a connection use " +
       "`remove_bgp_connection`. Returns the full updated connection detail on success.",
     inputSchema: {
+      templates: z.string().optional(),
+      vrf: z.string().optional(),
+
+      instance: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("Explicit BGP instance (required for a new connection since RouterOS 7.20)"),
+      input_limit_process_routes_ipv4: z.number().int().positive().optional(),
+      input_limit_process_routes_ipv6: z.number().int().positive().optional(),
+      remote_ttl: z.number().int().min(1).max(255).optional(),
+      output_remove_private_as: z.boolean().optional(),
+
       unset: unsetProperties,
       name: z.string().describe("Existing BGP connection name"),
       remote_address: z.string().optional(),
@@ -374,18 +388,44 @@ export const routingBgpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating BGP connection: ${a.name}`);
       const legacy = await isRouterOS6(ctx);
+      const modern = !legacy && (a.instance !== undefined || (await explicitInstances(ctx.device)));
+      if (
+        legacy &&
+        [
+          a.instance,
+          a.remote_ttl,
+          a.input_limit_process_routes_ipv4,
+          a.input_limit_process_routes_ipv6,
+          a.output_remove_private_as,
+        ].some((v) => v !== undefined)
+      )
+        return "Error: These settings require RouterOS v7.";
+      if (
+        modern &&
+        (a.router_id !== undefined ||
+          a.cluster_id !== undefined ||
+          a.input_ignore_as_path_len !== undefined)
+      )
+        return "Error: Configure router ID, cluster ID and AS path selection on the BGP instance.";
       const base = `${legacy ? "/routing bgp peer" : "/routing bgp connection"} set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
         .opt(legacy ? "remote-address" : "remote.address", a.remote_address)
         .opt(legacy ? "remote-as" : "remote.as", a.remote_as)
         .opt(legacy ? "remote-port" : "remote.port", a.remote_port)
+        .opt("templates", a.templates)
+        .opt("vrf", a.vrf)
+        .opt("instance", a.instance)
+        .opt("input.limit-process-routes-ipv4", a.input_limit_process_routes_ipv4)
+        .opt("input.limit-process-routes-ipv6", a.input_limit_process_routes_ipv6)
+        .opt("remote.ttl", a.remote_ttl)
+        .bool("output.remove-private-as", a.output_remove_private_as)
         .opt("as", a.as)
         .opt("local.role", a.local_role)
         .opt(legacy ? "update-source" : "local.address", a.local_address)
         .opt("local.port", a.local_port)
         .opt("router-id", a.router_id)
         .opt("cluster-id", a.cluster_id)
-        .opt("address-families", a.address_families)
+        .opt(legacy ? "address-families" : "afi", a.address_families)
         .opt("hold-time", a.hold_time)
         .opt("keepalive-time", a.keepalive_time)
         .opt("nexthop-choice", a.nexthop_choice)
@@ -393,7 +433,7 @@ export const routingBgpTools: ToolModule = [
         .opt(legacy ? "in-filter" : "input.filter", a.input_filter)
         .opt("input.accept-nlri", a.input_accept_nlri)
         .opt("input.allow-as", a.input_allow_as)
-        .opt(legacy ? "out-filter" : "output.filter", a.output_filter)
+        .opt(legacy ? "out-filter" : "output.filter-chain", a.output_filter)
         .opt("output.network", a.output_network)
         .opt("output.default-originate", a.output_default_originate)
         .opt("output.redistribute", a.output_redistribute)

@@ -343,6 +343,11 @@ function fixture(name: string) {
       }
     }
   }
+  if (name === "update_bgp_connection") {
+    delete input.router_id;
+    delete input.cluster_id;
+    delete input.input_ignore_as_path_len;
+  }
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 }
 
