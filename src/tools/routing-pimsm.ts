@@ -283,7 +283,7 @@ export const routingPimsmTools: ToolModule = [
     title: "List PIM-SM Rendezvous Points",
     annotations: READ,
     description:
-      "List statically configured PIM-SM Rendezvous Points (`/routing pimsm rp`). Each entry maps an RP IP " +
+      "List statically configured PIM-SM Rendezvous Points (`/routing pimsm static-rp`). Each entry maps an RP IP " +
       "address to the multicast group range it roots the shared distribution tree for. " +
       "For the parent instance configuration use list_pimsm_instances; " +
       "for interface PIM settings use list_pimsm_interface_templates; " +
@@ -291,7 +291,10 @@ export const routingPimsmTools: ToolModule = [
       "Returns a detail printout of all RP entries, or 'No PIM-SM RPs found.'",
     async handler(_a, ctx) {
       ctx.info("Listing PIM-SM RPs");
-      const result = await executeMikrotikCommand("/routing pimsm rp print detail", ctx);
+      const result = await executeMikrotikCommand(
+        "/routing pimsm static-rp print detail show-ids",
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No PIM-SM RPs found." : `PIM-SM RENDEZVOUS POINTS:\n\n${result}`;
     },

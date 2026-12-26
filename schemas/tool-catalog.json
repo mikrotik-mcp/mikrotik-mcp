@@ -25648,7 +25648,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List statically configured PIM-SM Rendezvous Points (`/routing pimsm rp`). Each entry maps an RP IP address to the multicast group range it roots the shared distribution tree for. For the parent instance configuration use list_pimsm_instances; for interface PIM settings use list_pimsm_interface_templates; for dynamically discovered PIM peers (not RPs) use list_pimsm_neighbors. Returns a detail printout of all RP entries, or 'No PIM-SM RPs found.'",
+      "description": "List statically configured PIM-SM Rendezvous Points (`/routing pimsm static-rp`). Each entry maps an RP IP address to the multicast group range it roots the shared distribution tree for. For the parent instance configuration use list_pimsm_instances; for interface PIM settings use list_pimsm_interface_templates; for dynamically discovered PIM peers (not RPs) use list_pimsm_neighbors. Returns a detail printout of all RP entries, or 'No PIM-SM RPs found.'",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

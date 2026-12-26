@@ -117,3 +117,10 @@ test("add_pimsm_instance builds the requested command", async () => {
   await run("add_pimsm_instance", { name: "edge", afi: "ipv4" });
   expect(issued()).toContain("afi=ip");
 });
+
+test("list_pimsm_rps builds the requested command", async () => {
+  await run("list_pimsm_rps", {});
+  expect(issued()).toContain("static-rp");
+  expect(issued()).toContain("print");
+  expect(issued()).toContain("show-ids");
+});
