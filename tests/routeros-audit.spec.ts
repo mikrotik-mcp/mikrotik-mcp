@@ -471,3 +471,14 @@ test("create_bridge builds the requested command", async () => {
   expect(issued()).toContain("ra-guard=yes");
   expect(issued()).toContain("multicast-querier=yes");
 });
+
+test("update_bridge builds the requested command", async () => {
+  await run("update_bridge", {
+    name: "lan",
+    ra_guard: true,
+    confirm_security_disruption: true,
+    multicast_querier: true,
+  });
+  expect(issued()).toContain("ra-guard=yes");
+  expect(issued()).toContain("multicast-querier=yes");
+});
