@@ -206,3 +206,16 @@ test("detect_l2_instability handles scoped evidence", async () => {
   expect(r.review).toHaveLength(1);
   expect(r.review[0].from).toBe("q");
 });
+
+test("forecast_dhcp_exhaustion handles scoped evidence", async () => {
+  command
+    .mockResolvedValueOnce('[{"ranges":"192.0.2.1-192.0.2.5,192.0.2.4-192.0.2.7"}]')
+    .mockResolvedValueOnce('[{"address":"192.0.2.3"}]');
+  const r = await json("forecast_dhcp_exhaustion", {
+    pool: "lan",
+    reserved_ips: ["192.0.2.3", "192.0.2.1"],
+  });
+  expect(r.capacity).toBe(7);
+  expect(r.free).toBe(5);
+  expect(r.hours_to_full).toBeNull();
+});

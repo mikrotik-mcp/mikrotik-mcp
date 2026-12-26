@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "forecast_dhcp_exhaustion",
+  "type": "object",
+  "properties": {
+    "pool": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "reserved_ips": {
+      "default": [],
+      "maxItems": 2048,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "ipv4",
+        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+      }
+    },
+    "reserve_percent": {
+      "default": 10,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "forecast_hours": {
+      "default": 24,
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 8760
+    },
+    "baseline": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8640000000000000,
+          "description": "Unix epoch milliseconds"
+        },
+        "used": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "capacity": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["at", "used", "capacity"]
+    }
+  },
+  "required": ["pool"]
+}

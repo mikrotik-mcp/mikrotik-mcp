@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1425,
+  "toolCount": 1426,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -92,7 +92,8 @@
         "diagnose_dual_stack",
         "measure_path_mtu",
         "diagnose_link_degradation",
-        "detect_l2_instability"
+        "detect_l2_instability",
+        "forecast_dhcp_exhaustion"
       ]
     },
     {

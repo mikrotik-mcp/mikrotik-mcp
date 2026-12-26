@@ -126,7 +126,8 @@
         "diagnose_dual_stack",
         "measure_path_mtu",
         "diagnose_link_degradation",
-        "detect_l2_instability"
+        "detect_l2_instability",
+        "forecast_dhcp_exhaustion"
       ]
     },
     {
@@ -3498,6 +3499,14 @@
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": true,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "forecast_dhcp_exhaustion",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
       "requires": null,
       "ui": null
     },
