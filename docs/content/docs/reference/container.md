@@ -212,34 +212,47 @@ Create one container after approved prerequisite, image/storage and network revi
 
 Update exactly one container. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.
 
-| Parameter       | Required | Definition                                                                                              |
-| --------------- | -------- | ------------------------------------------------------------------------------------------------------- |
-| `id`            | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`   |
-| `name`          | No       | Exact unique container name `{"type":"string","minLength":1}`                                           |
-| `tag`           | No       | Exact unique image tag, not a regex; prefer id when images are shared `{"type":"string","minLength":1}` |
-| `interface`     | No       | VETH interface(s); verify target syntax and image interface names `{"type":"string","minLength":1}`     |
-| `layer_dir`     | No       | Layer directory for this container only `{"type":"string","minLength":1}`                               |
-| `root_dir`      | No       | Dedicated root path on appropriate storage, not internal flash `{"type":"string","minLength":1}`        |
-| `env`           | No       | Sensitive inline environment; verify support on the target `{"type":"string"}`                          |
-| `envlists`      | No       | Current CLI named environment lists `{"type":"string"}`                                                 |
-| `envlist`       | No       | Legacy singular envlist; exclusive with envlists `{"type":"string"}`                                    |
-| `mount`         | No       | Inline mount expression supported by the target; not Docker syntax `{"type":"string"}`                  |
-| `mountlists`    | No       | Current CLI named mount lists `{"type":"string"}`                                                       |
-| `mounts`        | No       | Legacy mounts reference; exclusive with mountlists `{"type":"string"}`                                  |
-| `cmd`           | No       | Command override; may contain secrets `{"type":"string"}`                                               |
-| `entrypoint`    | No       | Entrypoint override; may contain secrets `{"type":"string"}`                                            |
-| `workdir`       | No       | `{"type":"string"}`                                                                                     |
-| `hostname`      | No       | `{"type":"string"}`                                                                                     |
-| `dns`           | No       | `{"type":"string"}`                                                                                     |
-| `user`          | No       | `{"type":"string"}`                                                                                     |
-| `stop_signal`   | No       | `{"type":"string"}`                                                                                     |
-| `devices`       | No       | Device passthrough; extra privilege requires explicit review `{"type":"string"}`                        |
-| `cpu_list`      | No       | `{"type":"string"}`                                                                                     |
-| `memory_high`   | No       | Soft memory pressure threshold, not a hard cap `{"type":"string"}`                                      |
-| `memory_max`    | No       | Hard memory limit only where supported; can terminate processes `{"type":"string"}`                     |
-| `logging`       | No       | `{"type":"boolean"}`                                                                                    |
-| `start_on_boot` | No       | `{"type":"boolean"}`                                                                                    |
-| `comment`       | No       | `{"type":"string"}`                                                                                     |
+| Parameter                    | Required | Definition                                                                                              |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `restart_policy`             | No       | `{"type":"string","enum":["no","on-failure","always"]}`                                                 |
+| `restart_interval`           | No       | `{"type":"string","minLength":1}`                                                                       |
+| `restart_max_count`          | No       | `{"type":"integer","minimum":0,"maximum":4294967295}`                                                   |
+| `healthcheck_interval`       | No       | `{"type":"string","minLength":1}`                                                                       |
+| `healthcheck_retries`        | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                        |
+| `healthcheck_timeout`        | No       | `{"type":"string","minLength":1}`                                                                       |
+| `healthcheck_start_interval` | No       | `{"type":"string","minLength":1}`                                                                       |
+| `healthcheck_start_period`   | No       | `{"type":"string","minLength":1}`                                                                       |
+| `stop_on_unhealthy`          | No       | `{"type":"boolean"}`                                                                                    |
+| `shm_size`                   | No       | `{"type":"string","minLength":1}`                                                                       |
+| `swap_max`                   | No       | `{"type":"string","minLength":1}`                                                                       |
+| `check_certificate`          | No       | `{"type":"boolean"}`                                                                                    |
+| `stop_time`                  | No       | `{"type":"string","minLength":1}`                                                                       |
+| `id`                         | No       | Stable .id from fresh discovery; never a row number `{"type":"string","pattern":"^\\*[\\da-fA-F]+$"}`   |
+| `name`                       | No       | Exact unique container name `{"type":"string","minLength":1}`                                           |
+| `tag`                        | No       | Exact unique image tag, not a regex; prefer id when images are shared `{"type":"string","minLength":1}` |
+| `interface`                  | No       | VETH interface(s); verify target syntax and image interface names `{"type":"string","minLength":1}`     |
+| `layer_dir`                  | No       | Layer directory for this container only `{"type":"string","minLength":1}`                               |
+| `root_dir`                   | No       | Dedicated root path on appropriate storage, not internal flash `{"type":"string","minLength":1}`        |
+| `env`                        | No       | Sensitive inline environment; verify support on the target `{"type":"string"}`                          |
+| `envlists`                   | No       | Current CLI named environment lists `{"type":"string"}`                                                 |
+| `envlist`                    | No       | Legacy singular envlist; exclusive with envlists `{"type":"string"}`                                    |
+| `mount`                      | No       | Inline mount expression supported by the target; not Docker syntax `{"type":"string"}`                  |
+| `mountlists`                 | No       | Current CLI named mount lists `{"type":"string"}`                                                       |
+| `mounts`                     | No       | Legacy mounts reference; exclusive with mountlists `{"type":"string"}`                                  |
+| `cmd`                        | No       | Command override; may contain secrets `{"type":"string"}`                                               |
+| `entrypoint`                 | No       | Entrypoint override; may contain secrets `{"type":"string"}`                                            |
+| `workdir`                    | No       | `{"type":"string"}`                                                                                     |
+| `hostname`                   | No       | `{"type":"string"}`                                                                                     |
+| `dns`                        | No       | `{"type":"string"}`                                                                                     |
+| `user`                       | No       | `{"type":"string"}`                                                                                     |
+| `stop_signal`                | No       | `{"type":"string"}`                                                                                     |
+| `devices`                    | No       | Device passthrough; extra privilege requires explicit review `{"type":"string"}`                        |
+| `cpu_list`                   | No       | `{"type":"string"}`                                                                                     |
+| `memory_high`                | No       | Soft memory pressure threshold, not a hard cap `{"type":"string"}`                                      |
+| `memory_max`                 | No       | Hard memory limit only where supported; can terminate processes `{"type":"string"}`                     |
+| `logging`                    | No       | `{"type":"boolean"}`                                                                                    |
+| `start_on_boot`              | No       | `{"type":"boolean"}`                                                                                    |
+| `comment`                    | No       | `{"type":"string"}`                                                                                     |
 
 ## start_container
 

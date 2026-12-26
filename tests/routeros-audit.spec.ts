@@ -570,3 +570,10 @@ test("add_container builds the requested command", async () => {
   expect(issued()).toContain("restart-policy=on-failure");
   expect(issued()).toContain("stop-on-unhealthy=no");
 });
+
+test("update_container builds the requested command", async () => {
+  command.mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("confirmed-stopped");
+  await run("update_container", { id: "*A", healthcheck_retries: 5, shm_size: "32M" });
+  expect(issued()).toContain("healthcheck-retries=5");
+  expect(issued()).toContain("shm-size=32M");
+});

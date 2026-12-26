@@ -526,10 +526,16 @@ const deviceTools: ToolModule = [
     annotations: WRITE_IDEMPOTENT,
     description:
       "Update exactly one container. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
-    inputSchema: { ...IDENTITY, ...SETTINGS },
+    inputSchema: {
+      ...runtimeSettings,
+      ...IDENTITY,
+      ...SETTINGS,
+    },
     async handler(a, ctx) {
       validateSettings(a);
-      const changes = Object.keys(SETTINGS).filter((key) => a[key] !== undefined);
+      const changes = Object.keys({ ...SETTINGS, ...runtimeSettings }).filter(
+        (key) => a[key] !== undefined,
+      );
       if (!changes.length) return "No updates specified.";
       const id = await target(a, ctx);
       if (changes.some((key) => !["logging", "comment", "start_on_boot"].includes(key)))

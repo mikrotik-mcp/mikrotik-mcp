@@ -53266,6 +53266,58 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "restart_policy": {
+            "type": "string",
+            "enum": ["no", "on-failure", "always"]
+          },
+          "restart_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "restart_max_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "healthcheck_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "healthcheck_retries": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "healthcheck_timeout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "healthcheck_start_interval": {
+            "type": "string",
+            "minLength": 1
+          },
+          "healthcheck_start_period": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stop_on_unhealthy": {
+            "type": "boolean"
+          },
+          "shm_size": {
+            "type": "string",
+            "minLength": 1
+          },
+          "swap_max": {
+            "type": "string",
+            "minLength": 1
+          },
+          "check_certificate": {
+            "type": "boolean"
+          },
+          "stop_time": {
+            "type": "string",
+            "minLength": 1
+          },
           "id": {
             "description": "Stable .id from fresh discovery; never a row number",
             "type": "string",
