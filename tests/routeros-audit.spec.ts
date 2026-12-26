@@ -577,3 +577,19 @@ test("update_container builds the requested command", async () => {
   expect(issued()).toContain("healthcheck-retries=5");
   expect(issued()).toContain("shm-size=32M");
 });
+
+test("update_user_manager_profile builds the requested command", async () => {
+  await run("update_user_manager_profile", { confirm: true, id: "*A", validity: "2d" });
+  expect(issued()).toContain("validity=2d");
+});
+
+test("update_user_manager_profile refuses unconfirmed writes", async () => {
+  expect(
+    await run("update_user_manager_profile", {
+      id: "*A",
+      validity: "2d",
+      confirm: false,
+    }),
+  ).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+});

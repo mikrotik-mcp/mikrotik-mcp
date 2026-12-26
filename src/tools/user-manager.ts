@@ -1,3 +1,4 @@
+import { rowOperation } from "./_row-operation";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -979,6 +980,22 @@ const userManagerToolsDefs: ToolModule = [
       } catch {
         return "Error: Unconfirmed request. Verify generated records or files before retrying.";
       }
+    },
+  }),
+  rowOperation({
+    name: "update_user_manager_profile",
+    title: "Update user manager profile",
+    path: "/user-manager profile",
+    operation: "set",
+    description: "Edit one User Manager profile without deleting the row or replacing credentials",
+    fields: {
+      name: z.string().trim().min(1).optional(),
+      name_for_users: z.string().trim().min(1).optional(),
+      validity: z.string().trim().min(1).optional(),
+      starts_when: z.enum(["first-auth", "assigned"]).optional(),
+      override_shared_users: z.number().int().min(1).max(4294967295).optional(),
+      price: z.string().trim().min(1).optional(),
+      comment: z.string().optional(),
     },
   }),
 ];
