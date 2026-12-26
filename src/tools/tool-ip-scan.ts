@@ -1,7 +1,7 @@
 /** IP scan — `/tool ip-scan`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { READ, defineTool } from "../core/registry";
+import { WRITE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { looksLikeError, isEmpty, Cmd } from "../core/routeros";
 
@@ -9,7 +9,7 @@ export const ipScanTools: ToolModule = [
   defineTool({
     name: "ip_scan",
     title: "Scan IPv4 Range for Live Hosts",
-    annotations: READ,
+    annotations: { ...WRITE, openWorldHint: true },
     description:
       "Actively probe an IPv4 address range or an interface's connected subnet for live hosts (`/tool ip-scan`). " +
       "Use this to discover which IPv4 addresses are reachable — the router sends active probes and collects " +

@@ -10,7 +10,7 @@ export const diagnosticExtrasTools: ToolModule = [
   defineTool({
     name: "mac_scan",
     title: "Layer-2 MAC Scan",
-    annotations: READ,
+    annotations: { ...WRITE, openWorldHint: true },
     description:
       "Scans an Ethernet/bridge interface for active Layer-2 MAC addresses (`/tool mac-scan ... duration=`) " +
       "and reports discovered MACs, optional IPv4 addresses, and hostnames.",

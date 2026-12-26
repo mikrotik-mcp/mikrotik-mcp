@@ -14,7 +14,7 @@ description: "MAC scan, ICMP ping-speed, RFC 2136 DNS update, and serial sigwatc
 
 ## mac_scan
 
-**Layer-2 MAC Scan** · Risk: **read**
+**Layer-2 MAC Scan** · Risk: **write**
 
 Scans an Ethernet/bridge interface for active Layer-2 MAC addresses (`/tool mac-scan ... duration=`) and reports discovered MACs, optional IPv4 addresses, and hostnames.
 

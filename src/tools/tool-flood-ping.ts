@@ -1,7 +1,7 @@
 /** Flood ping — `/tool flood-ping`. */
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
-import { READ, defineTool } from "../core/registry";
+import { DANGEROUS, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { looksLikeError, isEmpty, flattenLiveOutput, Cmd, quoteValue } from "../core/routeros";
 
@@ -9,7 +9,7 @@ export const floodPingTools: ToolModule = [
   defineTool({
     name: "flood_ping",
     title: "Flood Ping Host",
-    annotations: READ,
+    annotations: { ...DANGEROUS, openWorldHint: true },
     description:
       "Sends a burst of ICMP echo requests as fast as possible to a target host or IP " +
       "(`/tool flood-ping`). Use to stress-test packet loss and measure raw round-trip " +

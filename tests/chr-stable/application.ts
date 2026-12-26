@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { createServer } from "../../src/server";
+import { getConfig, setConfig } from "../../src/core/runtime";
 import { decode } from "@toon-format/toon";
 import { clientCheckRoutes } from "../../src/client-check/routes";
 import { createCheck } from "../../src/client-check/service";
@@ -121,4 +125,35 @@ await call(
   /Access scope narrowed/,
 );
 await call("get_access_scope", {}, /READ/);
+// Prove the restricted surface can still read this guest without exposing
+// network scans or traffic generation. Never send these requests to RouterOS.
+setConfig({ ...getConfig(), readOnly: true });
+const { server: restricted } = createServer();
+const reader = new Client({ name: "chr-reader", version: "1" });
+const [from, to] = InMemoryTransport.createLinkedPair();
+await restricted.connect(to);
+await reader.connect(from);
+const visible = new Set<string>();
+let cursor: string | undefined;
+do {
+  const page = await reader.listTools({ cursor });
+  for (const tool of page.tools) visible.add(tool.name);
+  cursor = page.nextCursor;
+} while (cursor);
+assert(visible.has("get_system_resources"));
+const resources = await reader.callTool({ name: "get_system_resources", arguments: {} });
+assert(!resources.isError);
+assert.match(JSON.stringify(resources.content), /7\.25\.3/);
+for (const name of [
+  "mac_scan",
+  "ip_scan",
+  "flood_ping",
+  "start_traffic_generator",
+  "stop_traffic_generator",
+  "test_local_generator_fixture",
+]) {
+  assert(!visible.has(name), name);
+  process.stdout.write(`RESTRICTED ${name}\n`);
+}
+await reader.close();
 process.exit(0);
