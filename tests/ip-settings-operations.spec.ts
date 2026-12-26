@@ -43,6 +43,21 @@ test.each(["ipv4", "ipv6"])("removes exactly one verified %s session", async (fa
     `${family === "ipv6" ? "/ipv6" : "/ip"} firewall connection remove numbers=*2A`,
   );
 });
+test("rechecks a stale entry without issuing a second removal", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0");
+  expect(
+    await run("remove_firewall_connections", {
+      family: "ipv4",
+      connection_id: "*A",
+      confirm: true,
+    }),
+  ).toContain("absent");
+  expect(command.mock.calls.filter(([cmd]) => String(cmd).includes(" remove "))).toHaveLength(1);
+});
 test("ignores an expired connection ID", async () => {
   command.mockResolvedValueOnce("0");
   expect(

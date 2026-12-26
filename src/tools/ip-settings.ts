@@ -300,9 +300,15 @@ export const ipSettingsTools: ToolModule = [
         ctx,
       );
       if (looksLikeError(result)) return "Error: RouterOS rejected connection removal.";
-      if ((await executeMikrotikCommand(check, ctx)).trim() !== "0")
-        return "Error: Connection removal not confirmed.";
-      return "The selected connection is absent. New traffic can create a new entry.";
+      // CHR can still report the removed ID on the first read. Never retry the removal.
+      for (let attempt = 0; attempt < 7; attempt++) {
+        const count = (await executeMikrotikCommand(check, ctx)).trim();
+        if (count === "0")
+          return "The selected connection is absent. New traffic can create a new entry.";
+        if (count !== "1" || attempt === 6) break;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      return "Error: Connection removal not confirmed.";
     },
   }),
 ];
