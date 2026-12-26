@@ -482,3 +482,14 @@ test("update_bridge builds the requested command", async () => {
   expect(issued()).toContain("ra-guard=yes");
   expect(issued()).toContain("multicast-querier=yes");
 });
+
+test("add_bridge_port builds the requested command", async () => {
+  await run("add_bridge_port", {
+    bridge: "lan",
+    interface: "ether1",
+    trusted_ra: false,
+    trusted_dhcpv6: true,
+  });
+  expect(issued()).toContain("trusted-ra=no");
+  expect(issued()).toContain("trusted-dhcpv6=yes");
+});

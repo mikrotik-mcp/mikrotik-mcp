@@ -157,6 +157,10 @@ Enslaves an interface as a member port of a bridge (`/interface bridge port add`
 
 | Parameter                 | Required | Definition                                                                                                                                  |
 | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trusted_dhcpv6`          | No       | `{"type":"boolean"}`                                                                                                                        |
+| `trusted_ra`              | No       | `{"type":"boolean"}`                                                                                                                        |
+| `mvrp_applicant_state`    | No       | `{"type":"string","minLength":1}`                                                                                                           |
+| `mvrp_registrar_state`    | No       | `{"type":"string","minLength":1}`                                                                                                           |
 | `bridge`                  | Yes      | Bridge to add the port to `{"type":"string"}`                                                                                               |
 | `interface`               | Yes      | Interface to enslave to the bridge `{"type":"string"}`                                                                                      |
 | `pvid`                    | No       | Port VLAN ID for untagged ingress `{"type":"integer","minimum":1,"maximum":4094}`                                                           |

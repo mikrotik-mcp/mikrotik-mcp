@@ -10913,6 +10913,20 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "trusted_dhcpv6": {
+            "type": "boolean"
+          },
+          "trusted_ra": {
+            "type": "boolean"
+          },
+          "mvrp_applicant_state": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mvrp_registrar_state": {
+            "type": "string",
+            "minLength": 1
+          },
           "bridge": {
             "type": "string",
             "description": "Bridge to add the port to"

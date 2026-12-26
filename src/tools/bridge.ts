@@ -441,6 +441,11 @@ export const bridgeTools: ToolModule = [
       "for standalone VLAN sub-interfaces use `create_vlan_interface`. " +
       "Returns the new port entry's detail.",
     inputSchema: {
+      trusted_dhcpv6: z.boolean().optional(),
+      trusted_ra: z.boolean().optional(),
+      mvrp_applicant_state: z.string().trim().min(1).optional(),
+      mvrp_registrar_state: z.string().trim().min(1).optional(),
+
       bridge: z.string().describe("Bridge to add the port to"),
       interface: z.string().describe("Interface to enslave to the bridge"),
       pvid: z
@@ -524,6 +529,10 @@ export const bridgeTools: ToolModule = [
         .bool("bpdu-guard", a.bpdu_guard)
         .bool("restricted-role", a.restricted_role)
         .bool("restricted-tcn", a.restricted_tcn)
+        .bool("trusted-dhcpv6", a.trusted_dhcpv6)
+        .bool("trusted-ra", a.trusted_ra)
+        .opt("mvrp-applicant-state", a.mvrp_applicant_state)
+        .opt("mvrp-registrar-state", a.mvrp_registrar_state)
         .bool("trusted", a.trusted)
         .bool("trusted-arp", a.trusted_arp)
         .opt("multicast-router", a.multicast_router)
