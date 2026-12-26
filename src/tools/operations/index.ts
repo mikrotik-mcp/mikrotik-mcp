@@ -24,6 +24,7 @@ import { verifyIpv6FilterPolicy } from "./verify-ipv6-filter-policy";
 import { managePtpClock } from "./manage-ptp-clock";
 import { managePtpPort } from "./manage-ptp-port";
 import { manageSwitchQosMap } from "./manage-switch-qos-map";
+import { manageZerotierMembership } from "./manage-zerotier-membership";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -50,4 +51,5 @@ export const operations: ToolModule = [
   managePtpClock,
   managePtpPort,
   manageSwitchQosMap,
+  manageZerotierMembership,
 ];

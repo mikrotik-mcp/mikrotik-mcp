@@ -436,3 +436,18 @@ test("manage_switch_qos_map handles scoped evidence", async () => {
   ).toContain("Conflict");
   expect(command).toHaveBeenCalledTimes(2);
 });
+
+test("manage_zerotier_membership handles scoped evidence", async () => {
+  command
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce('[{".id":"*C","authorized":false}]');
+  const r = await json("manage_zerotier_membership", {
+    action: "add",
+    network: "office",
+    zt_address: "0123456789",
+    confirm: true,
+  });
+  expect(r.verified).toBe("presence");
+  expect(command.mock.calls[1]?.[0]).toContain("authorized=no");
+});

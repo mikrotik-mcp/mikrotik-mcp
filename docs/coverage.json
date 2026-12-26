@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1440,
+  "toolCount": 1441,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -107,7 +107,8 @@
         "verify_ipv6_filter_policy",
         "manage_ptp_clock",
         "manage_ptp_port",
-        "manage_switch_qos_map"
+        "manage_switch_qos_map",
+        "manage_zerotier_membership"
       ]
     },
     {

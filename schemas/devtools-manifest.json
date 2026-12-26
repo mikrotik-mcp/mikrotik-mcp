@@ -141,7 +141,8 @@
         "verify_ipv6_filter_policy",
         "manage_ptp_clock",
         "manage_ptp_port",
-        "manage_switch_qos_map"
+        "manage_switch_qos_map",
+        "manage_zerotier_membership"
       ]
     },
     {
@@ -3630,6 +3631,14 @@
     },
     {
       "name": "manage_switch_qos_map",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "manage_zerotier_membership",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,
