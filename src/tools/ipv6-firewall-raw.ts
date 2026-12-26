@@ -25,6 +25,7 @@ async function updateRawRule(
     unset?: string[];
     chain?: string;
     action?: string;
+    jump_target?: string;
     src_address?: string;
     dst_address?: string;
     src_port?: string;
@@ -46,6 +47,25 @@ async function updateRawRule(
     packet_size?: string;
     dscp?: string;
     ipsec_policy?: string;
+    in_bridge_port?: string;
+    in_bridge_port_list?: string;
+    out_bridge_port?: string;
+    out_bridge_port_list?: string;
+    tos?: string;
+    tls_host?: string;
+    headers?: string;
+    content?: string;
+    dst_limit?: string;
+    icmp_options?: string;
+    ingress_priority?: string;
+    nth?: string;
+    packet_mark?: string;
+    per_connection_classifier?: string;
+    priority?: string;
+    random?: string;
+    time?: string;
+    address_list?: string;
+    address_list_timeout?: string;
     limit?: string;
     comment?: string;
     disabled?: boolean;
@@ -64,6 +84,10 @@ async function updateRawRule(
 
   if (a.chain) updates.push(`chain=${quoteValue(a.chain)}`);
   if (a.action) updates.push(`action=${quoteValue(a.action)}`);
+  if (a.jump_target && a.action && a.action !== "jump") return "Error: jump_target requires jump.";
+  if (a.jump_target && a.unset?.some((k) => k.replaceAll("_", "-") === "jump-target"))
+    return "Error: Conflicting jump_target.";
+  put("jump-target", a.jump_target);
   put("src-address", a.src_address);
   put("dst-address", a.dst_address);
   put("src-port", a.src_port);
@@ -85,6 +109,25 @@ async function updateRawRule(
   put("packet-size", a.packet_size);
   put("dscp", a.dscp);
   put("ipsec-policy", a.ipsec_policy);
+  put("in-bridge-port", a.in_bridge_port);
+  put("in-bridge-port-list", a.in_bridge_port_list);
+  put("out-bridge-port", a.out_bridge_port);
+  put("out-bridge-port-list", a.out_bridge_port_list);
+  put("tos", a.tos);
+  put("tls-host", a.tls_host);
+  put("headers", a.headers);
+  put("content", a.content);
+  put("dst-limit", a.dst_limit);
+  put("icmp-options", a.icmp_options);
+  put("ingress-priority", a.ingress_priority);
+  put("nth", a.nth);
+  put("packet-mark", a.packet_mark);
+  put("per-connection-classifier", a.per_connection_classifier);
+  put("priority", a.priority);
+  put("random", a.random);
+  put("time", a.time);
+  put("address-list", a.address_list);
+  put("address-list-timeout", a.address_list_timeout);
   put("limit", a.limit);
   if (a.comment !== undefined) updates.push(`comment=${quoteValue(a.comment)}`);
   if (a.disabled !== undefined) updates.push(`disabled=${a.disabled ? "yes" : "no"}`);
@@ -98,6 +141,21 @@ async function updateRawRule(
   const id = await resolveRuleId(a.rule_id, ctx);
   if (!id) return `IPv6 raw rule '${a.rule_id}' not found.`;
 
+  const clearsTarget = a.unset?.some((k) => k.replaceAll("_", "-") === "jump-target");
+  if ((a.action === "jump" && !a.jump_target) || (!a.action && (a.jump_target || clearsTarget))) {
+    const current = await executeMikrotikCommand(
+      new Cmd("/ipv6 firewall raw print terse proplist=action,jump-target where")
+        .set(".id", id)
+        .build(),
+      ctx,
+    );
+    if (!current.trim() || looksLikeError(current))
+      return "Error: Could not verify the current jump rule.";
+    if (a.action === "jump" && (clearsTarget || !/jump-target=[^;\s]+/.test(current)))
+      return "Error: Supply jump_target for jump.";
+    if (!a.action && (/\baction=jump\b/.test(current) ? clearsTarget : a.jump_target))
+      return "Error: Incompatible jump_target change.";
+  }
   const cmd = `/ipv6 firewall raw set ${id} ${updates.join(" ")}`;
   const result = await executeMikrotikCommand(cmd, ctx);
   if (looksLikeError(result)) return `Failed to update IPv6 firewall raw rule: ${result}`;
@@ -364,6 +422,28 @@ export const ipv6FirewallRawTools: ToolModule = [
       'rule_id takes the .id from list_ipv6_raw_rules. Pass "" for any optional string field to clear it. ' +
       "Returns the updated rule's full details.",
     inputSchema: {
+      in_bridge_port: z.string().trim().min(1).optional(),
+      in_bridge_port_list: z.string().trim().min(1).optional(),
+      out_bridge_port: z.string().trim().min(1).optional(),
+      out_bridge_port_list: z.string().trim().min(1).optional(),
+      tos: z.string().trim().min(1).optional(),
+      tls_host: z.string().trim().min(1).optional(),
+      headers: z.string().trim().min(1).optional(),
+      content: z.string().trim().min(1).optional(),
+      dst_limit: z.string().trim().min(1).optional(),
+      icmp_options: z.string().trim().min(1).optional(),
+      ingress_priority: z.string().trim().min(1).optional(),
+      nth: z.string().trim().min(1).optional(),
+      packet_mark: z.string().trim().min(1).optional(),
+      per_connection_classifier: z.string().trim().min(1).optional(),
+      priority: z.string().trim().min(1).optional(),
+      random: z.string().trim().min(1).optional(),
+      time: z.string().trim().min(1).optional(),
+      address_list: z.string().trim().min(1).optional(),
+      address_list_timeout: z.string().trim().min(1).optional(),
+
+      jump_target: z.string().trim().min(1).optional().describe("Destination chain for jump"),
+
       unset: unsetProperties,
       rule_id: z.string(),
       chain: z.string().optional(),

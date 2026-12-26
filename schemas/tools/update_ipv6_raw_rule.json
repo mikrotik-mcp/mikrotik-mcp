@@ -3,6 +3,87 @@
   "title": "update_ipv6_raw_rule",
   "type": "object",
   "properties": {
+    "in_bridge_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "in_bridge_port_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_bridge_port": {
+      "type": "string",
+      "minLength": 1
+    },
+    "out_bridge_port_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tos": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tls_host": {
+      "type": "string",
+      "minLength": 1
+    },
+    "headers": {
+      "type": "string",
+      "minLength": 1
+    },
+    "content": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dst_limit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "icmp_options": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ingress_priority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nth": {
+      "type": "string",
+      "minLength": 1
+    },
+    "packet_mark": {
+      "type": "string",
+      "minLength": 1
+    },
+    "per_connection_classifier": {
+      "type": "string",
+      "minLength": 1
+    },
+    "priority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "random": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "address_list": {
+      "type": "string",
+      "minLength": 1
+    },
+    "address_list_timeout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "jump_target": {
+      "description": "Destination chain for jump",
+      "type": "string",
+      "minLength": 1
+    },
     "unset": {
       "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
       "type": "array",

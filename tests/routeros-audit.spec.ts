@@ -57,3 +57,13 @@ test("create_ipv6_raw_rule builds the requested command", async () => {
   });
   expect(issued()).toContain("in-bridge-port=ether3");
 });
+
+test("update_ipv6_raw_rule forwards the jump target", async () => {
+  await run("update_ipv6_raw_rule", { rule_id: "*A", action: "jump", jump_target: "guest" });
+  expect(issued()).toContain("jump-target=guest");
+});
+
+test("update_ipv6_raw_rule builds the requested command", async () => {
+  await run("update_ipv6_raw_rule", { rule_id: "*A", in_bridge_port: "ether3" });
+  expect(issued()).toContain("in-bridge-port=ether3");
+});
