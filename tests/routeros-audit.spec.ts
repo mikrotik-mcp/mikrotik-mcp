@@ -551,3 +551,8 @@ test("add_wireguard_peer builds the requested command", async () => {
   });
   expect(issued()).toContain("client-allowed-address=10.0.0.0/8");
 });
+
+test("update_wireguard_peer builds the requested command", async () => {
+  await run("update_wireguard_peer", { peer_id: "*A", client_allowed_address: "10.0.0.0/8" });
+  expect(issued()).toContain("client-allowed-address=10.0.0.0/8");
+});

@@ -529,6 +529,9 @@ export const wireguardTools: ToolModule = [
       '  persistent_keepalive: seconds as string e.g. "25"\n' +
       '  Pass "" for endpoint_address or preshared_key to clear them.',
     inputSchema: {
+      client_allowed_address: z.string().trim().min(1).optional(),
+      interface: z.string().trim().min(1).optional(),
+
       unset: unsetProperties,
       peer_id: z.string().describe('"*N" or "N" from list output e.g. "*2"'),
       public_key: z
@@ -637,6 +640,8 @@ export const wireguardTools: ToolModule = [
               : `client-endpoint=${quoteValue(a.client_endpoint)}`
             : null,
         )
+        .opt("client-allowed-address", a.client_allowed_address)
+        .opt("interface", a.interface)
         .opt("client-keepalive", a.client_keepalive)
         .raw(a.client_listen_port === "" ? "!client-listen-port" : null)
         .opt("client-listen-port", a.client_listen_port === "" ? undefined : a.client_listen_port)
