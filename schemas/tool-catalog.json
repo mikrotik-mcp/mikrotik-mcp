@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1388,
+  "toolCount": 1389,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -25979,6 +25979,26 @@
           "group_filter": {
             "description": "Regex match on the multicast group address",
             "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "list_gmp_entries",
+      "title": "List configured GMP receivers",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read local multicast joins on RouterOS v7. Returns IDs for editing configured receivers. Does not report live downstream clients.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "type": "boolean"
           }
         }
       }

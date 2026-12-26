@@ -7,6 +7,7 @@ description: "Group Management Protocol (IGMP/MLD) interfaces and memberships (`
 
 - [List GMP Interfaces](#list_gmp_interfaces)
 - [List GMP Group Memberships](#list_gmp_group_memberships)
+- [List configured GMP receivers](#list_gmp_entries)
 
 ## list_gmp_interfaces
 
@@ -26,3 +27,13 @@ Read configured GMP multicast receivers from /routing gmp. This is local configu
 | ------------------ | -------- | -------------------------------------------------------------- |
 | `interface_filter` | No       | Show only memberships on this interface `{"type":"string"}`    |
 | `group_filter`     | No       | Regex match on the multicast group address `{"type":"string"}` |
+
+## list_gmp_entries
+
+**List configured GMP receivers** · Risk: **read**
+
+Read local multicast joins on RouterOS v7. Returns IDs for editing configured receivers. Does not report live downstream clients.
+
+| Parameter  | Required | Definition           |
+| ---------- | -------- | -------------------- |
+| `disabled` | No       | `{"type":"boolean"}` |

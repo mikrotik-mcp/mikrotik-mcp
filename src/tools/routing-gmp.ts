@@ -3,7 +3,14 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, isEmpty, commandUnsupported, quoted } from "../core/routeros";
+import {
+  Cmd,
+  looksLikeError,
+  whereClause,
+  isEmpty,
+  commandUnsupported,
+  quoted,
+} from "../core/routeros";
 
 const UNSUPPORTED =
   "GMP is not available on this device (requires RouterOS v7 with the routing/multicast package).";
@@ -48,6 +55,24 @@ export const routingGmpTools: ToolModule = [
       return isEmpty(result)
         ? "No GMP group memberships found."
         : `CONFIGURED GMP GROUP MEMBERSHIPS:\n\n${result}`;
+    },
+  }),
+  defineTool({
+    name: "list_gmp_entries",
+    title: "List configured GMP receivers",
+    annotations: READ,
+    description:
+      "Read local multicast joins on RouterOS v7. Returns IDs for editing configured receivers. Does not report live downstream clients.",
+    inputSchema: { disabled: z.boolean().optional() },
+    async handler(a, ctx) {
+      const cmd = new Cmd("/routing gmp print detail show-ids without-paging");
+      if (a.disabled !== undefined) cmd.raw("where").bool("disabled", a.disabled);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      return looksLikeError(result)
+        ? "Error: GMP listing unavailable."
+        : isEmpty(result)
+          ? "No GMP entries."
+          : result;
     },
   }),
 ];

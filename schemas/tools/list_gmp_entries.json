@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_gmp_entries",
+  "type": "object",
+  "properties": {
+    "disabled": {
+      "type": "boolean"
+    }
+  }
+}

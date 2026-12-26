@@ -1326,7 +1326,7 @@
       "group": "Dynamic Routing",
       "description": "Group Management Protocol (IGMP/MLD) interfaces and memberships (`/routing gmp`).",
       "alwaysOn": false,
-      "tools": ["list_gmp_interfaces", "list_gmp_group_memberships"]
+      "tools": ["list_gmp_interfaces", "list_gmp_group_memberships", "list_gmp_entries"]
     },
     {
       "slug": "routing-rpki",
@@ -8610,6 +8610,18 @@
     },
     {
       "name": "list_gmp_group_memberships",
+      "module": "routing-gmp",
+      "group": "Dynamic Routing",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "list_gmp_entries",
       "module": "routing-gmp",
       "group": "Dynamic Routing",
       "noDevice": false,
