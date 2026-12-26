@@ -23,6 +23,7 @@ import { traceWifiRoaming } from "./trace-wifi-roaming";
 import { verifyIpv6FilterPolicy } from "./verify-ipv6-filter-policy";
 import { managePtpClock } from "./manage-ptp-clock";
 import { managePtpPort } from "./manage-ptp-port";
+import { manageSwitchQosMap } from "./manage-switch-qos-map";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -48,4 +49,5 @@ export const operations: ToolModule = [
   verifyIpv6FilterPolicy,
   managePtpClock,
   managePtpPort,
+  manageSwitchQosMap,
 ];

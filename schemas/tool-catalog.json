@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "7.19.0",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1439,
+  "toolCount": 1440,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -3394,6 +3394,68 @@
           }
         },
         "required": ["action", "reason"]
+      }
+    },
+    {
+      "name": "manage_switch_qos_map",
+      "title": "Manage switch QoS mapping",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Preview or change a hardware IP DSCP or VLAN PCP mapping. Creation needs map, profile and a code point. Verify the profile and check for overlapping code points before changing a map. Use only on supported switch chips.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["add", "set", "remove"]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
+          },
+          "confirm": {
+            "default": false,
+            "description": "Preview first. Confirm only after reviewing service impact and arranging rollback.",
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["ip", "vlan"]
+          },
+          "map": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "dscp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "pcp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "dei_only": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["action", "kind", "reason"]
       }
     },
     {

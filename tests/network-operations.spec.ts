@@ -416,3 +416,23 @@ test("manage_ptp_port handles scoped evidence", async () => {
   expect(r.status[0].state).toBe("slave");
   expect(command.mock.calls[1]?.[0]).toContain("sync-interval=0");
 });
+
+test("manage_switch_qos_map handles scoped evidence", async () => {
+  expect(await run("manage_switch_qos_map", { action: "add", kind: "ip", pcp: 2 })).toContain(
+    "Error:",
+  );
+  command
+    .mockResolvedValueOnce('[{"name":"voice"}]')
+    .mockResolvedValueOnce('[{".id":"*1","dscp":"40-48"}]');
+  expect(
+    await run("manage_switch_qos_map", {
+      action: "add",
+      kind: "ip",
+      map: "test",
+      profile: "voice",
+      dscp: 46,
+      confirm: true,
+    }),
+  ).toContain("Conflict");
+  expect(command).toHaveBeenCalledTimes(2);
+});

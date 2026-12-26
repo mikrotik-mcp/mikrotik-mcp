@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_switch_qos_map",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["add", "set", "remove"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "confirm": {
+      "default": false,
+      "description": "Preview first. Confirm only after reviewing service impact and arranging rollback.",
+      "type": "boolean"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["ip", "vlan"]
+    },
+    "map": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "profile": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "dscp": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 63
+    },
+    "pcp": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 7
+    },
+    "dei_only": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["action", "kind", "reason"]
+}

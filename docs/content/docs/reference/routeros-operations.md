@@ -29,6 +29,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Verify IPv6 filter policy](#verify_ipv6_filter_policy)
 - [Manage a PTP clock](#manage_ptp_clock)
 - [Manage a PTP port](#manage_ptp_port)
+- [Manage switch QoS mapping](#manage_switch_qos_map)
 
 ## audit_routeros_coverage
 
@@ -391,3 +392,22 @@ Preview, add, edit or remove a PTP port by stable ID. A new port requires ptp an
 | `delay_interval`    | No       | `{"type":"integer","minimum":-128,"maximum":127}`                                                                                                                                 |
 | `pdelay_interval`   | No       | `{"type":"integer","minimum":-128,"maximum":127}`                                                                                                                                 |
 | `reason`            | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
+
+## manage_switch_qos_map
+
+**Manage switch QoS mapping** · Risk: **dangerous**
+
+Preview or change a hardware IP DSCP or VLAN PCP mapping. Creation needs map, profile and a code point. Verify the profile and check for overlapping code points before changing a map. Use only on supported switch chips.
+
+| Parameter  | Required | Definition                                                                                                                                                                        |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`   | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
+| `id`       | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`  | No       | Preview first. Confirm only after reviewing service impact and arranging rollback. `{"default":false,"type":"boolean"}`                                                           |
+| `kind`     | Yes      | `{"type":"string","enum":["ip","vlan"]}`                                                                                                                                          |
+| `map`      | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `profile`  | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `dscp`     | No       | `{"type":"integer","minimum":0,"maximum":63}`                                                                                                                                     |
+| `pcp`      | No       | `{"type":"integer","minimum":0,"maximum":7}`                                                                                                                                      |
+| `dei_only` | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `reason`   | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

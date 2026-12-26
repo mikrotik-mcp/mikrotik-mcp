@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1439,
+  "toolCount": 1440,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -106,7 +106,8 @@
         "trace_wifi_roaming",
         "verify_ipv6_filter_policy",
         "manage_ptp_clock",
-        "manage_ptp_port"
+        "manage_ptp_port",
+        "manage_switch_qos_map"
       ]
     },
     {
