@@ -123,7 +123,8 @@
         "preflight_management_access",
         "explain_route_selection",
         "diagnose_client_access",
-        "diagnose_dual_stack"
+        "diagnose_dual_stack",
+        "measure_path_mtu"
       ]
     },
     {
@@ -3468,6 +3469,14 @@
     },
     {
       "name": "diagnose_dual_stack",
+      "module": "routeros-operations",
+      "group": "System & Ops",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "measure_path_mtu",
       "module": "routeros-operations",
       "group": "System & Ops",
       "noDevice": false,

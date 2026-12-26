@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "measure_path_mtu",
+  "type": "object",
+  "properties": {
+    "target_alias": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "family": {
+      "default": "ipv4",
+      "type": "string",
+      "enum": ["ipv4", "ipv6"]
+    },
+    "source": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
+    },
+    "table": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "min_bytes": {
+      "default": 1280,
+      "type": "integer",
+      "minimum": 68,
+      "maximum": 9216
+    },
+    "max_bytes": {
+      "default": 1500,
+      "type": "integer",
+      "minimum": 68,
+      "maximum": 9216
+    },
+    "probe_budget": {
+      "default": 10,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+    }
+  },
+  "required": ["target_alias"]
+}

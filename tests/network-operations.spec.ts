@@ -163,3 +163,20 @@ test("diagnose_dual_stack handles scoped evidence", async () => {
   expect(r[0]?.first_failure).toBeNull();
   expect(r[1]?.first_failure).toBe("tls");
 });
+
+test("measure_path_mtu handles scoped evidence", async () => {
+  expect(await run("measure_path_mtu", { target_alias: "missing" })).toContain("Error:");
+  const { getConfig } = await import("../src/core/runtime");
+  getConfig().serviceProbes.targets.demo = {
+    host: "192.0.2.1",
+    kind: "dns",
+    port: 443,
+    path: "/",
+    addresses: ["192.0.2.1"],
+  };
+  command.mockResolvedValueOnce("sent=1 received=1").mockResolvedValueOnce("timeout");
+  const r = await json("measure_path_mtu", { target_alias: "demo" });
+  expect(r.largest_reply).toBe(1280);
+  expect(r.smallest_rejection).toBeNull();
+  expect(command.mock.calls[0]?.[0]).toContain("do-not-fragment");
+});

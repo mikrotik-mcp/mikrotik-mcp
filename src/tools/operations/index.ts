@@ -6,6 +6,7 @@ import { preflightManagementAccess } from "./preflight-management-access";
 import { explainRouteSelection } from "./explain-route-selection";
 import { diagnoseClientAccess } from "./diagnose-client-access";
 import { diagnoseDualStack } from "./diagnose-dual-stack";
+import { measurePathMtu } from "./measure-path-mtu";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -14,4 +15,5 @@ export const operations: ToolModule = [
   explainRouteSelection,
   diagnoseClientAccess,
   diagnoseDualStack,
+  measurePathMtu,
 ];

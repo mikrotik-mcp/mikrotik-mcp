@@ -1,6 +1,6 @@
 {
   "version": "7.19.0",
-  "toolCount": 1422,
+  "toolCount": 1423,
   "moduleCount": 196,
   "dashboardCount": 61,
   "modules": [
@@ -89,7 +89,8 @@
         "preflight_management_access",
         "explain_route_selection",
         "diagnose_client_access",
-        "diagnose_dual_stack"
+        "diagnose_dual_stack",
+        "measure_path_mtu"
       ]
     },
     {
