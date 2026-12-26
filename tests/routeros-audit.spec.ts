@@ -112,3 +112,8 @@ test("add_bgp_template builds the requested command", async () => {
   expect(issued()).toContain("afi=ip");
   expect(issued()).toContain("output.filter-chain=egress");
 });
+
+test("add_pimsm_instance builds the requested command", async () => {
+  await run("add_pimsm_instance", { name: "edge", afi: "ipv4" });
+  expect(issued()).toContain("afi=ip");
+});

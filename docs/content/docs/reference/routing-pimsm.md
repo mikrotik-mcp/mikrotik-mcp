@@ -33,7 +33,7 @@ Create a PIM-SM protocol instance (`/routing pimsm instance`). An instance is re
 | Parameter                 | Required | Definition                                                                                                         |
 | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
 | `name`                    | Yes      | Unique instance name `{"type":"string"}`                                                                           |
-| `afi`                     | No       | Address family `{"default":"ipv4","type":"string","enum":["ipv4","ipv6"]}`                                         |
+| `afi`                     | No       | Address family `{"default":"ip","type":"string","enum":["ip","ipv4","ipv6"]}`                                      |
 | `vrf`                     | No       | `{"type":"string"}`                                                                                                |
 | `rp_set`                  | No       | Static RP-set name, if used `{"type":"string"}`                                                                    |
 | `ssm_range`               | No       | Source-Specific Multicast group range(s) for this instance `{"type":"string"}`                                     |

@@ -25454,10 +25454,10 @@
             "description": "Unique instance name"
           },
           "afi": {
-            "default": "ipv4",
+            "default": "ip",
             "description": "Address family",
             "type": "string",
-            "enum": ["ipv4", "ipv6"]
+            "enum": ["ip", "ipv4", "ipv6"]
           },
           "vrf": {
             "type": "string"

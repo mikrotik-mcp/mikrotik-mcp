@@ -51,7 +51,7 @@ export const routingPimsmTools: ToolModule = [
       "Returns the detail of the newly created instance including its name and settings.",
     inputSchema: {
       name: z.string().describe("Unique instance name"),
-      afi: z.enum(["ipv4", "ipv6"]).default("ipv4").describe("Address family"),
+      afi: z.enum(["ip", "ipv4", "ipv6"]).default("ip").describe("Address family"),
       vrf: z.string().optional(),
       rp_set: z.string().optional().describe("Static RP-set name, if used"),
       ssm_range: z
@@ -98,7 +98,7 @@ export const routingPimsmTools: ToolModule = [
       ctx.info(`Adding PIM-SM instance: ${a.name}`);
       const cmd = new Cmd("/routing pimsm instance add")
         .set("name", a.name)
-        .opt("afi", a.afi)
+        .opt("afi", a.afi === "ipv4" ? "ip" : a.afi)
         .opt("vrf", a.vrf)
         .opt("rp-set", a.rp_set)
         .opt("ssm-range", a.ssm_range)
