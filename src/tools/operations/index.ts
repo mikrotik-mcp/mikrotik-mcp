@@ -21,6 +21,7 @@ import { traceSubscriberSession } from "./trace-subscriber-session";
 import { explainWifiProvisioning } from "./explain-wifi-provisioning";
 import { traceWifiRoaming } from "./trace-wifi-roaming";
 import { verifyIpv6FilterPolicy } from "./verify-ipv6-filter-policy";
+import { managePtpClock } from "./manage-ptp-clock";
 export const operations: ToolModule = [
   auditRouterosCoverage,
   diffRouterosCapabilities,
@@ -44,4 +45,5 @@ export const operations: ToolModule = [
   explainWifiProvisioning,
   traceWifiRoaming,
   verifyIpv6FilterPolicy,
+  managePtpClock,
 ];

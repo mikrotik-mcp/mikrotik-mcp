@@ -27,6 +27,7 @@ description: "Network troubleshooting, coverage measurement and hardware operati
 - [Explain WiFi provisioning](#explain_wifi_provisioning)
 - [Trace WiFi roaming](#trace_wifi_roaming)
 - [Verify IPv6 filter policy](#verify_ipv6_filter_policy)
+- [Manage a PTP clock](#manage_ptp_clock)
 
 ## audit_routeros_coverage
 
@@ -347,3 +348,24 @@ Exhaustively partition static IPv6 source, destination and TCP/UDP port ranges a
 | `expect`            | No       | `{"default":"drop","type":"string","enum":["accept","drop","reject"]}`               |
 | `icmpv6_type`       | No       | `{"type":"integer","minimum":0,"maximum":255}`                                       |
 | `icmpv6_code`       | No       | `{"type":"integer","minimum":0,"maximum":255}`                                       |
+
+## manage_ptp_clock
+
+**Manage a PTP clock** · Risk: **dangerous**
+
+Preview or change a hardware PTP clock. Add requires a name. Removal requires an empty port list. Supply stable IDs from read_routeros_table. Verify the returned settings and synchronization separately.
+
+| Parameter    | Required | Definition                                                                                                                                                                        |
+| ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`     | Yes      | `{"type":"string","enum":["add","set","remove"]}`                                                                                                                                 |
+| `id`         | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`    | No       | Preview first. Confirm only after reviewing service impact and arranging rollback. `{"default":false,"type":"boolean"}`                                                           |
+| `name`       | No       | `{"type":"string","minLength":1,"maxLength":128}`                                                                                                                                 |
+| `domain`     | No       | `{"anyOf":[{"type":"string","const":"auto"},{"type":"integer","minimum":0,"maximum":255}]}`                                                                                       |
+| `profile`    | No       | `{"type":"string","enum":["default","802.1as","g8275.1","aes67","smpte-2059"]}`                                                                                                   |
+| `priority1`  | No       | `{"anyOf":[{"type":"string","const":"auto"},{"type":"integer","minimum":0,"maximum":255}]}`                                                                                       |
+| `priority2`  | No       | `{"anyOf":[{"type":"string","const":"auto"},{"type":"integer","minimum":0,"maximum":255}]}`                                                                                       |
+| `delay_mode` | No       | `{"type":"string","enum":["auto","e2e","p2p"]}`                                                                                                                                   |
+| `transport`  | No       | `{"type":"string","enum":["auto","ipv4","l2-non-forwardable","l2-forwardable"]}`                                                                                                  |
+| `ptp_mode`   | No       | `{"type":"string","enum":["ordinary-clock","transparent-clock"]}`                                                                                                                 |
+| `reason`     | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |

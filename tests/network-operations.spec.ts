@@ -387,3 +387,15 @@ test("verify_ipv6_filter_policy handles scoped evidence", async () => {
     ).status,
   ).toBe("unknown");
 });
+
+test("manage_ptp_clock handles scoped evidence", async () => {
+  expect((await json("manage_ptp_clock", { action: "add", name: "clock" })).applied).toBe(false);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce('[{".id":"*1","name":"c"}]')
+    .mockResolvedValueOnce('[{"interface":"p"}]');
+  expect(await run("manage_ptp_clock", { action: "remove", id: "*1", confirm: true })).toContain(
+    "detach",
+  );
+  expect(command).toHaveBeenCalledTimes(2);
+});

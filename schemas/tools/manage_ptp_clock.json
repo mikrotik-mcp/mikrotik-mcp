@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manage_ptp_clock",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["add", "set", "remove"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
+    },
+    "confirm": {
+      "default": false,
+      "description": "Preview first. Confirm only after reviewing service impact and arranging rollback.",
+      "type": "boolean"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "domain": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        }
+      ]
+    },
+    "profile": {
+      "type": "string",
+      "enum": ["default", "802.1as", "g8275.1", "aes67", "smpte-2059"]
+    },
+    "priority1": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        }
+      ]
+    },
+    "priority2": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        }
+      ]
+    },
+    "delay_mode": {
+      "type": "string",
+      "enum": ["auto", "e2e", "p2p"]
+    },
+    "transport": {
+      "type": "string",
+      "enum": ["auto", "ipv4", "l2-non-forwardable", "l2-forwardable"]
+    },
+    "ptp_mode": {
+      "type": "string",
+      "enum": ["ordinary-clock", "transparent-clock"]
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["action", "reason"]
+}
