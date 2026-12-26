@@ -663,3 +663,9 @@ test("describe_routeros_fields intersects the device and local policies", async 
   expect(result).not.toContain("private-key");
   expect(issued()).toContain("/console inspect");
 });
+
+test("create_ppp_profile builds the requested command", async () => {
+  await run("create_ppp_profile", { name: "branch", interface_list: "clients", use_ipv6: "yes" });
+  expect(issued()).toContain("interface-list=clients");
+  expect(issued()).toContain("use-ipv6=yes");
+});

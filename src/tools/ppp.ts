@@ -27,6 +27,19 @@ export const pppTools: ToolModule = [
       "For managing VPN user credentials themselves use create_ppp_secret. " +
       "Returns the created profile's full detail including all fields. Rate-limit format example: '10M/10M'.",
     inputSchema: {
+      interface_list: z.string().trim().min(1).optional(),
+      bridge_port_vid: z.number().int().min(1).max(4094).optional(),
+      bridge_port_trusted: z.boolean().optional(),
+      remote_ipv6_prefix_pool: z.string().trim().min(1).optional(),
+      remote_ipv6_prefix_reuse: z.boolean().optional(),
+      use_ipv6: z.enum(["default", "no", "yes", "required"]).optional(),
+      parent_queue: z.string().trim().min(1).optional(),
+      queue_type: z.string().trim().min(1).optional(),
+      dhcpv6_lease_time: z.string().trim().min(1).optional(),
+      dhcpv6_use_radius: z.string().trim().min(1).optional(),
+      insert_queue_before: z.string().trim().min(1).optional(),
+      bridge_learning: z.string().trim().min(1).optional(),
+
       name: z.string().describe("Name for the new PPP profile"),
       local_address: z.string().optional().describe("Server-side tunnel IP or pool name"),
       remote_address: z.string().optional().describe("Client IP or address pool name"),
@@ -77,6 +90,18 @@ export const pppTools: ToolModule = [
         .opt("use-compression", a.use_compression)
         .opt("change-tcp-mss", a.change_tcp_mss)
         .opt("only-one", a.only_one)
+        .opt("interface-list", a.interface_list)
+        .opt("bridge-port-vid", a.bridge_port_vid)
+        .bool("bridge-port-trusted", a.bridge_port_trusted)
+        .opt("remote-ipv6-prefix-pool", a.remote_ipv6_prefix_pool)
+        .bool("remote-ipv6-prefix-reuse", a.remote_ipv6_prefix_reuse)
+        .opt("use-ipv6", a.use_ipv6)
+        .opt("parent-queue", a.parent_queue)
+        .opt("queue-type", a.queue_type)
+        .opt("dhcpv6-lease-time", a.dhcpv6_lease_time)
+        .opt("dhcpv6-use-radius", a.dhcpv6_use_radius)
+        .opt("insert-queue-before", a.insert_queue_before)
+        .opt("bridge-learning", a.bridge_learning)
         .opt("bridge", a.bridge)
         .opt("bridge-horizon", a.bridge_horizon)
         .opt("bridge-path-cost", a.bridge_path_cost)

@@ -26,32 +26,44 @@ description: "Shared PPP backend: profiles, secrets, active sessions (`/ppp`)."
 
 Creates a reusable PPP profile (`/ppp profile add`) — a named template that defines local/remote address assignment, DNS push, TCP-MSS clamping, encryption policy, rate-limit, bridge, and single-session enforcement shared across L2TP, PPTP, SSTP, OpenVPN, and PPPoE sessions. Use this to standardise connection parameters without repeating them per-user; the profile name is then referenced in create_ppp_secret (`profile` field) and in tunnel client tools (create_l2tp_client, create_pptp_client, create_sstp_client, create_ovpn_client). For managing VPN user credentials themselves use create_ppp_secret. Returns the created profile's full detail including all fields. Rate-limit format example: '10M/10M'.
 
-| Parameter              | Required | Definition                                                                             |
-| ---------------------- | -------- | -------------------------------------------------------------------------------------- |
-| `name`                 | Yes      | Name for the new PPP profile `{"type":"string"}`                                       |
-| `local_address`        | No       | Server-side tunnel IP or pool name `{"type":"string"}`                                 |
-| `remote_address`       | No       | Client IP or address pool name `{"type":"string"}`                                     |
-| `dns_server`           | No       | `{"type":"string"}`                                                                    |
-| `wins_server`          | No       | WINS server IP(s) pushed to clients `{"type":"string"}`                                |
-| `address_list`         | No       | Address list to add the remote address to `{"type":"string"}`                          |
-| `incoming_filter`      | No       | Firewall chain for incoming packets `{"type":"string"}`                                |
-| `outgoing_filter`      | No       | Firewall chain for outgoing packets `{"type":"string"}`                                |
-| `rate_limit`           | No       | Rate limit, e.g. '10M/10M' `{"type":"string"}`                                         |
-| `session_timeout`      | No       | Max session duration, e.g. '1h' `{"type":"string"}`                                    |
-| `idle_timeout`         | No       | Disconnect after this idle time, e.g. '5m' `{"type":"string"}`                         |
-| `use_encryption`       | No       | `{"type":"string","enum":["default","yes","no","required"]}`                           |
-| `use_mpls`             | No       | MPLS over the link policy `{"type":"string","enum":["default","yes","no","required"]}` |
-| `use_compression`      | No       | Compression policy `{"type":"string","enum":["default","yes","no"]}`                   |
-| `change_tcp_mss`       | No       | `{"type":"string","enum":["default","yes","no"]}`                                      |
-| `only_one`             | No       | Allow only one session per user `{"type":"string","enum":["default","yes","no"]}`      |
-| `bridge`               | No       | `{"type":"string"}`                                                                    |
-| `bridge_horizon`       | No       | Bridge split-horizon group `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
-| `bridge_path_cost`     | No       | Bridge port path cost `{"type":"integer","minimum":1,"maximum":9007199254740991}`      |
-| `bridge_port_priority` | No       | Bridge port priority `{"type":"integer","minimum":0,"maximum":240}`                    |
-| `dhcpv6_pd_pool`       | No       | IPv6 prefix delegation pool name `{"type":"string"}`                                   |
-| `on_up`                | No       | Script to run when the session connects `{"type":"string"}`                            |
-| `on_down`              | No       | Script to run when the session disconnects `{"type":"string"}`                         |
-| `comment`              | No       | `{"type":"string"}`                                                                    |
+| Parameter                  | Required | Definition                                                                             |
+| -------------------------- | -------- | -------------------------------------------------------------------------------------- |
+| `interface_list`           | No       | `{"type":"string","minLength":1}`                                                      |
+| `bridge_port_vid`          | No       | `{"type":"integer","minimum":1,"maximum":4094}`                                        |
+| `bridge_port_trusted`      | No       | `{"type":"boolean"}`                                                                   |
+| `remote_ipv6_prefix_pool`  | No       | `{"type":"string","minLength":1}`                                                      |
+| `remote_ipv6_prefix_reuse` | No       | `{"type":"boolean"}`                                                                   |
+| `use_ipv6`                 | No       | `{"type":"string","enum":["default","no","yes","required"]}`                           |
+| `parent_queue`             | No       | `{"type":"string","minLength":1}`                                                      |
+| `queue_type`               | No       | `{"type":"string","minLength":1}`                                                      |
+| `dhcpv6_lease_time`        | No       | `{"type":"string","minLength":1}`                                                      |
+| `dhcpv6_use_radius`        | No       | `{"type":"string","minLength":1}`                                                      |
+| `insert_queue_before`      | No       | `{"type":"string","minLength":1}`                                                      |
+| `bridge_learning`          | No       | `{"type":"string","minLength":1}`                                                      |
+| `name`                     | Yes      | Name for the new PPP profile `{"type":"string"}`                                       |
+| `local_address`            | No       | Server-side tunnel IP or pool name `{"type":"string"}`                                 |
+| `remote_address`           | No       | Client IP or address pool name `{"type":"string"}`                                     |
+| `dns_server`               | No       | `{"type":"string"}`                                                                    |
+| `wins_server`              | No       | WINS server IP(s) pushed to clients `{"type":"string"}`                                |
+| `address_list`             | No       | Address list to add the remote address to `{"type":"string"}`                          |
+| `incoming_filter`          | No       | Firewall chain for incoming packets `{"type":"string"}`                                |
+| `outgoing_filter`          | No       | Firewall chain for outgoing packets `{"type":"string"}`                                |
+| `rate_limit`               | No       | Rate limit, e.g. '10M/10M' `{"type":"string"}`                                         |
+| `session_timeout`          | No       | Max session duration, e.g. '1h' `{"type":"string"}`                                    |
+| `idle_timeout`             | No       | Disconnect after this idle time, e.g. '5m' `{"type":"string"}`                         |
+| `use_encryption`           | No       | `{"type":"string","enum":["default","yes","no","required"]}`                           |
+| `use_mpls`                 | No       | MPLS over the link policy `{"type":"string","enum":["default","yes","no","required"]}` |
+| `use_compression`          | No       | Compression policy `{"type":"string","enum":["default","yes","no"]}`                   |
+| `change_tcp_mss`           | No       | `{"type":"string","enum":["default","yes","no"]}`                                      |
+| `only_one`                 | No       | Allow only one session per user `{"type":"string","enum":["default","yes","no"]}`      |
+| `bridge`                   | No       | `{"type":"string"}`                                                                    |
+| `bridge_horizon`           | No       | Bridge split-horizon group `{"type":"integer","minimum":0,"maximum":9007199254740991}` |
+| `bridge_path_cost`         | No       | Bridge port path cost `{"type":"integer","minimum":1,"maximum":9007199254740991}`      |
+| `bridge_port_priority`     | No       | Bridge port priority `{"type":"integer","minimum":0,"maximum":240}`                    |
+| `dhcpv6_pd_pool`           | No       | IPv6 prefix delegation pool name `{"type":"string"}`                                   |
+| `on_up`                    | No       | Script to run when the session connects `{"type":"string"}`                            |
+| `on_down`                  | No       | Script to run when the session disconnects `{"type":"string"}`                         |
+| `comment`                  | No       | `{"type":"string"}`                                                                    |
 
 ## list_ppp_profiles
 
